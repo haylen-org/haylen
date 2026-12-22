@@ -969,6 +969,7 @@ void DocumentParser::readMaterials() {
         material.doubleSided = readBool(object, "doubleSided", owner);
         material.extras = readExtras(object);
         material.extensions = readExtensions(object, owner);
+        material.lods = readLevels(material.extensions, owner, index, counts.materials, "material");
         readMaterialLayers(material, owner);
         document.materials.push_back(std::move(material));
     }
@@ -1157,6 +1158,8 @@ void DocumentParser::readNodes() {
             }
         }
 
+        node.lods = readLevels(node.extensions, owner, index, counts.nodes, "node");
+        node.lodCoverages = readCoverages(node, owner);
         if (const core::Json* light = findObject(node.extensions, kLightsPunctual, owner)) {
             node.light = readOptionalIndex(*light, "light", Diagnostics::key(kLightsPunctual, owner), counts.lights, "light");
             if (!node.light) {
@@ -1386,6 +1389,49 @@ bool DocumentParser::readNodeFlag(const core::Json& extensions, std::string_view
     }
 
     return readBool(*object, key, Diagnostics::key(extension, owner));
+}
+
+std::vector<std::size_t> DocumentParser::readLevels(const core::Json& extensions, const std::string& owner, std::size_t self, std::size_t count, std::string_view kind) {
+    const core::Json* lod = findExtension(extensions, kLod, owner);
+    if (lod == nullptr) {
+        return {};
+    }
+
+    const std::string lodOwner = Diagnostics::key(kLod, owner);
+    if (find(*lod, "ids") == nullptr) {
+        diagnostics.invalid(Problem::MissingProperty, lodOwner + " lacks the key \"ids\"");
+    }
+
+    std::vector<std::size_t> levels = readIndices(*lod, "ids", lodOwner, count, kind);
+    if (std::ranges::find(levels, self) != levels.end()) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("ids", lodOwner) + " names the " + std::string(kind) + " itself as a lower level");
+    }
+
+    return levels;
+}
+
+std::vector<float> DocumentParser::readCoverages(const Node& node, const std::string& owner) {
+    if (node.lods.empty() || find(node.extras, kScreenCoverage) == nullptr) {
+        return {};
+    }
+
+    const std::string extrasOwner = Diagnostics::key("extras", owner);
+    std::vector<float> coverages = readFloats(node.extras, kScreenCoverage, extrasOwner, std::nullopt);
+    const std::string key = Diagnostics::key(kScreenCoverage, extrasOwner);
+    if (coverages.size() != node.lods.size() && coverages.size() != node.lods.size() + 1) {
+        diagnostics.invalid(Problem::InvalidValue, key + " holds " + std::to_string(coverages.size()) + " shares for " + std::to_string(node.lods.size() + 1) + " levels of detail, while it needs one below which each level but the lowest gives way to the next, and may hold one more below which the lowest level gives way to nothing");
+    }
+
+    float above = 1.0F;
+    for (const float coverage : coverages) {
+        if (!(coverage > 0.0F && coverage < above)) {
+            diagnostics.invalid(Problem::InvalidValue, key + " holds shares that are not above 0, below 1 and each below the one before it");
+        }
+
+        above = coverage;
+    }
+
+    return coverages;
 }
 
 Animation DocumentParser::readAnimation(const core::Json& object, const std::string& owner) {

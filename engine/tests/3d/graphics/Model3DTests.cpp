@@ -321,6 +321,33 @@ TEST_F(Model3DTest, PlacesTheVisibilityOfNodesAndKeepsTheMetadataOfTheFile) {
     EXPECT_TRUE(load("cube.glb").getMetadata().is_null());
 }
 
+// A node of `MSFT_lod` draws a mesh of its own whose levels are the meshes of its levels with their materials, each level below the square root of the share of the screen of the file, and the share past its levels leaves the mesh for nothing.
+TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
+    const Model3D model = load("lod.glb");
+    ASSERT_EQ(model.getMeshes().size(), 4U);
+    ASSERT_EQ(model.getNodes()[0].mesh, std::optional<std::size_t>{3});
+    const Mesh3D& rock = model.getMeshes()[3];
+    ASSERT_EQ(rock.getSubmeshes().size(), 1U);
+    EXPECT_EQ(rock.getSubmeshes()[0].indexCount, 36U);
+
+    const std::span<const MeshData3D::Lod> lods = rock.getLods();
+    ASSERT_EQ(lods.size(), 3U);
+    EXPECT_NEAR(lods[0].screenSize, 0.5F, 1.0e-6F);
+    EXPECT_NEAR(lods[1].screenSize, 0.2F, 1.0e-6F);
+    EXPECT_NEAR(lods[2].screenSize, 0.05F, 1.0e-6F);
+    ASSERT_EQ(lods[0].submeshes.size(), 1U);
+    EXPECT_EQ(lods[0].submeshes[0].indexCount, 36U);
+    ASSERT_EQ(lods[1].submeshes.size(), 1U);
+    EXPECT_EQ(lods[1].submeshes[0].indexCount, 3U);
+    EXPECT_TRUE(lods[2].submeshes.empty());
+
+    const std::span<const Material3D> slots = model.getMeshMaterials(3);
+    ASSERT_EQ(slots.size(), 3U);
+    EXPECT_TRUE(slots[lods[0].submeshes[0].material] == slots[lods[1].submeshes[0].material]);
+    EXPECT_TRUE(slots[1] == model.getMaterials()[1]);
+    EXPECT_TRUE(slots[0] == model.getMaterials()[0]);
+}
+
 // The copies of a node of `EXT_mesh_gpu_instancing` become the batch of its mesh component, each its translation times its rotation times its scale in the space of the node, and the app takes the batch back.
 TEST_F(Model3DTest, PlacesTheCopiesOfANodeAsTheBatchOfItsMesh) {
     const Model3D model = load("instancing.glb");

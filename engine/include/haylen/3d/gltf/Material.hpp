@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
@@ -150,6 +151,9 @@ struct Material {
     std::optional<Transmission> transmission;
     std::optional<Volume> volume;
     bool unlit = false;
+
+    // The materials of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, which a file loads at first while the full material arrives, or none.
+    std::vector<std::size_t> lods;
 
     // The extras and extensions of the part `pbrMetallicRoughness`, apart from those of the material.
     core::Json pbrExtras;

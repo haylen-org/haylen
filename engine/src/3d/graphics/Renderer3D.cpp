@@ -553,6 +553,9 @@ struct Renderer3D::State {
         std::vector<Draw> draws;
         std::vector<ViewPass> passes;
 
+        // The instances at the last level of detail of their meshes that draws nothing, whose level the frame keeps as it keeps the level of every draw.
+        std::vector<Draw> hiddenLevels;
+
         // The draws of the casters of depth and of the transparent casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
         std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> casters;
         std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> transparentCasters;
@@ -3460,6 +3463,7 @@ void Renderer3D::State::cull(View& view) const {
     const math::Vec3 eye = sight.position;
     const math::Vec3 forward = sight.getForward();
     view.draws.clear();
+    view.hiddenLevels.clear();
     view.instances = 0;
     for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         reflection.listed = false;
@@ -3516,14 +3520,19 @@ void Renderer3D::State::cull(View& view) const {
         }
         // clang-format on
 
-        ++view.instances;
         const Mesh3D& mesh = instances.meshes[place];
         const std::vector<Material3D>& materials = instances.materials[place];
         const float distance = math::Vec3::dot(bounds.center - eye, forward);
         const float share = bounds.radius * scale / (perspective ? std::max(range, sight.nearPlane) : 1.0F);
         const std::uint32_t level = chooseLevel(mesh.getLods(), share * instances.lodBiases[place], lodLevels[place]);
-        view.lodDraws += level > 0 ? 1U : 0U;
         const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
+        if (submeshes.empty()) {
+            view.hiddenLevels.push_back({.place = place, .level = level});
+            continue;
+        }
+
+        ++view.instances;
+        view.lodDraws += level > 0 ? 1U : 0U;
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = getMaterial(materials, submeshes[submesh].material);
             const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
@@ -3602,6 +3611,7 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
 void Renderer3D::State::follow(View& view, const View& leader) const {
     planner.begin(view.shadows, view.camera);
     view.draws = leader.draws;
+    view.hiddenLevels = leader.hiddenLevels;
     view.passes = leader.passes;
     view.instances = leader.instances;
     view.culled = leader.culled;
@@ -3677,7 +3687,7 @@ void Renderer3D::State::gatherOcclusion(View& view) {
     }
 }
 
-// A draw of a run keeps the level of every instance of the run.
+// A draw of a run keeps the level of every instance of the run, and an instance at a level that draws nothing keeps that level.
 void Renderer3D::State::keepLevels(View& view) noexcept {
     const std::span<std::uint8_t> lodLevels = view.world->getLodLevels();
     for (const Draw& draw : view.draws) {
@@ -3690,6 +3700,10 @@ void Renderer3D::State::keepLevels(View& view) noexcept {
         for (std::uint32_t member = draw.first; member < draw.first + draw.copies; ++member) {
             lodLevels[view.stream.runPlaces[member]] = level;
         }
+    }
+
+    for (const Draw& hidden : view.hiddenLevels) {
+        lodLevels[hidden.place] = static_cast<std::uint8_t>(hidden.level);
     }
 }
 

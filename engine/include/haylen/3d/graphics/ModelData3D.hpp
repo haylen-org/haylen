@@ -68,7 +68,7 @@ class ModelData3D final {
         float farPlane = 0.0F;
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -122,6 +122,8 @@ class ModelData3D final {
     [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
+    void readLevels(const gltf::Document& document);
+    [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     [[nodiscard]] static std::vector<std::size_t> findRoots(const gltf::Document& document);
 };

@@ -72,6 +72,13 @@ TEST_F(GltfTest, ReadsTheCopiesOfANode) {
     EXPECT_EQ(fixture.lua("local copies = fence.instanceAttributes return copies.TRANSLATION.count .. ' ' .. copies.ROTATION.componentType .. ' ' .. copies._ID.type .. ' ' .. tostring(next(gltf.read('instancing.glb').nodes[2].instanceAttributes))"), "3 short scalar nil");
 }
 
+// The levels of `MSFT_lod` are the lower nodes and materials themselves, with the shares of the screen of the node.
+TEST_F(GltfTest, ReadsTheLevelsOfDetailOfANodeAndAMaterial) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') rock = gltf.read('lod.glb')");
+    EXPECT_EQ(fixture.lua("local node = rock.nodes[1] return #node.lods .. ' ' .. node.lods[2].name .. ' ' .. string.format('%.2f', node.lodCoverages[2]) .. ' ' .. rock.materials[1].lods[1].name .. ' ' .. #rock.nodes[2].lods"), "2 Rock low 0.04 Coarse 0");
+}
+
 // The doubles of `KHR_accessor_float64` name their component type and read with every digit, while a float buffer rounds them.
 TEST_F(GltfTest, ReadsTheDoublesOfItsAccessors) {
     test::LuaFixture fixture(files());

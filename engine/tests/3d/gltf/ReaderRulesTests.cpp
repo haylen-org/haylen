@@ -380,6 +380,23 @@ TEST_F(ReaderRulesTest, RefusesDoublesThatBreakTheirRules) {
     EXPECT_EQ(doubles([](test::GltfFiles::File& file) { file.document["accessors"][0]["max"][0] = 6378138.0; }), Problem::BoundsMismatch);
 }
 
+// The levels of `MSFT_lod` name other objects of the same list, and the shares of the screen go down from below 1 to above 0, one for each lower level and at most one more.
+TEST_F(ReaderRulesTest, RefusesLevelsOfDetailThatBreakTheirRules) {
+    const auto levels = [](const Change& change) { return problemOfFile("lod.glb", change); };
+    // clang-format off
+    const auto coverages = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["nodes"][0]["extras"]["MSFT_screencoverage"];
+    };
+    // clang-format on
+    EXPECT_EQ(levels([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["nodes"][0]["extensions"]["MSFT_lod"]["ids"] = core::Json::array({0, 2}); }), Problem::InvalidValue);
+    EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["nodes"][0]["extensions"]["MSFT_lod"].erase("ids"); }), Problem::MissingProperty);
+    EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["materials"][0]["extensions"]["MSFT_lod"]["ids"] = core::Json::array({2}); }), Problem::InvalidIndex);
+    EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({0.25}); }), Problem::InvalidValue);
+    EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({0.04, 0.25}); }), Problem::InvalidValue);
+    EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({1.0, 0.25}); }), Problem::InvalidValue);
+}
+
 // The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.
 TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     // clang-format off

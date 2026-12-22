@@ -123,6 +123,16 @@ local placed = boxes:instantiate(tree)
 placed:find('Hidden').visible = true
 ```
 
+## Levels of detail of glTF
+
+A node of a file that uses `MSFT_lod` names the nodes of its lower levels of detail, each simpler than the one before it, and the `MSFT_screencoverage` of its `extras` gives the share of the screen below which each level gives way to the next. Such a node draws a mesh of its own: its mesh is the first level and the mesh of each lower node a [level of detail](meshes.md) of it, with the materials of that node. A level takes the square root of its share of the screen as its `screenSize`, the share of the narrower side of the view, since the file measures the area of the screen and the renderer one side of the view. A share past the lower levels, such as the last of `[0.25, 0.04, 0.0025]` for two lower levels, makes a last level that draws nothing, so a far rock disappears instead of drawing a few pixels. The mesh of a lower level takes the place of the mesh of the node, so the transform of a lower node counts for nothing, and a lower node with children, copies, a camera, a light or another skin than the node fails to load with a sentence that names it. A node without `MSFT_screencoverage` draws its first level, since the file gives no share to switch at, and so does a material with lower levels of `MSFT_lod`, whose levels let a viewer that streams a file show a simpler material while the full one arrives, while a model loads every material before it draws. The levels stay in the `lods` and `lodCoverages` of the node and the `lods` of the material in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes).
+
+```lua
+local gltf = require('haylen.gltf')
+local rock = gltf.read('models/rock.glb').nodes[1]
+print(#rock.lods, rock.lodCoverages[1])
+```
+
 ## Copies of a mesh
 
 A node of a file that uses `EXT_mesh_gpu_instancing` draws its mesh once for each copy that the extension lists, as the trees of an orchard, the posts of a fence or the grass of a field, in one draw call. Each copy is its `TRANSLATION` times its `ROTATION` times its `SCALE` in the space of the node, so moving the node moves every copy, and the mesh never draws at the node itself. The copies become the batch of the `mesh3d` component of the node, which [`graphics3d.batch`](../lua-api/graphics3d.md#graphics3dbatchcomponent) reads and [`graphics3d.setBatch`](../lua-api/graphics3d.md#graphics3dsetbatchcomponent-copies-tints) changes, and the attributes of the app, such as `_ID`, stay in the `instanceAttributes` of the node in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes). A node of more copies than the 65536 of one batch fails to load with a sentence that says to split them over several nodes.

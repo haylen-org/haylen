@@ -770,6 +770,7 @@ void GltfBinding::fillMaterial(lua_State* L, int graph, const haylen::gltf::Mate
     set(L, "alphaMode", material.alphaMode);
     set(L, "alphaCutoff", material.alphaCutoff);
     set(L, "doubleSided", material.doubleSided);
+    setIndices(L, graph, "lods", "materials", material.lods);
     setJson(L, "pbrExtras", material.pbrExtras);
     setJson(L, "pbrExtensions", material.pbrExtensions);
     fillMaterialLayers(L, graph, material);
@@ -922,6 +923,8 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     set(L, "localMatrix", node.getLocalMatrix());
     set(L, "weights", node.weights);
     setAttributes(L, graph, "instanceAttributes", node.instanceAttributes);
+    setIndices(L, graph, "lods", "nodes", node.lods);
+    set(L, "lodCoverages", node.lodCoverages);
     set(L, "visible", node.visible);
     set(L, "selectable", node.selectable);
     set(L, "hoverable", node.hoverable);

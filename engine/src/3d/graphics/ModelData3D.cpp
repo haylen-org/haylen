@@ -33,6 +33,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.readSkins(document);
     data.readNodes(document);
     data.readMeshes(document);
+    data.readLevels(document);
     data.variants = document.variants;
     data.roots = findRoots(document);
     data.readClips(document);
@@ -177,6 +178,46 @@ void ModelData3D::readMeshes(const gltf::Document& document) {
         skippedPrimitives += read.skippedPrimitives;
         meshes.push_back(std::move(read.mesh));
     }
+}
+
+// A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file.
+void ModelData3D::readLevels(const gltf::Document& document) {
+    for (std::size_t index = 0; index < document.nodes.size(); ++index) {
+        const gltf::Node& source = document.nodes[index];
+        if (source.lodCoverages.empty()) {
+            continue;
+        }
+
+        std::vector<std::size_t> levelMeshes{findLevelMesh(document, index, index)};
+        for (const std::size_t level : source.lods) {
+            levelMeshes.push_back(findLevelMesh(document, index, level));
+        }
+
+        std::vector<float> screenSizes;
+        for (const float coverage : source.lodCoverages) {
+            screenSizes.push_back(std::sqrt(coverage));
+        }
+
+        const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
+        GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount);
+        nodes[index].mesh = meshes.size();
+        meshes.push_back(std::move(read.mesh));
+    }
+}
+
+// The mesh of a level takes the place of the mesh of the node with the levels, so the node of a level holds a mesh with the skin of that node and nothing that its place would move or show.
+std::size_t ModelData3D::findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level) {
+    const gltf::Node& source = document.nodes[node];
+    const gltf::Node& entry = document.nodes[level];
+    if (!entry.mesh) {
+        throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The node {} of the glTF file \"{}\" is a level of detail of node {} without a mesh. Give the node with the levels of \"MSFT_lod\" and each of its levels a mesh, since the levels of a node are the levels of its mesh.", level, document.file, node));
+    }
+
+    if (level != node && (entry.skin != source.skin || !entry.children.empty() || !entry.instanceAttributes.empty() || entry.camera || entry.light)) {
+        throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The node {} of the glTF file \"{}\" is a lower level of detail of node {} with children, copies, a camera, a light or another skin. Keep only a mesh with the skin of node {} on it, since its mesh takes the place of the mesh of that node.", level, document.file, node, node));
+    }
+
+    return *entry.mesh;
 }
 
 std::vector<std::size_t> ModelData3D::findRoots(const gltf::Document& document) {

@@ -3026,6 +3026,28 @@ TEST_F(Renderer3DTest, PicksTheLevelOfDetailWithAMarginAroundEachScreenSize) {
     EXPECT_EQ(world->getLodLevel(instance), 0U);
 }
 
+// A last level without submeshes draws nothing while the instance covers less than its screen size, and the instance keeps that level, so it casts no shadow either.
+TEST_F(Renderer3DTest, DrawsNothingAtALastLevelOfDetailWithoutSubmeshes) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}, {.screenSize = 0.2F, .submeshes = {}}};
+    const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
+    const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
+    renderWorldEachFrame();
+
+    world->setLodBias(instance, 0.1F / share);
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 2U);
+    EXPECT_EQ(getRenderer().getStats().instances, 0U);
+
+    world->setLodBias(instance, 0.3F / share);
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 1U);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+}
+
 // The share of an instance is measured on the narrower side of the view, so a tall view and a wide view that see the same angle across their narrower side pick the same level, where the height of the tall view alone would pick a coarser one.
 TEST_F(Renderer3DTest, PicksTheSameLevelOfDetailInTallAndWideViewsOfOneNarrowerAngle) {
     MeshData3D data;

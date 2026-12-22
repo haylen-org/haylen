@@ -75,6 +75,10 @@ TEST_F(MeshData3DTest, RefusesWhatADrawCannotTakeWithClearSentences) {
     EXPECT_EQ(refusal(mesh), "The levels of detail of a mesh must have screen sizes above 0 and below 1, each below the one before it.");
 
     mesh = square();
+    mesh.lods = {{.screenSize = 0.5F, .submeshes = {}}, {.screenSize = 0.2F, .submeshes = {{.firstIndex = 0, .indexCount = 3, .material = 0}}}};
+    EXPECT_EQ(refusal(mesh), "The level of detail 1 of a mesh needs at least one submesh, since only the last level may draw nothing.");
+
+    mesh = square();
     mesh.morphTargets = {{.name = "smile", .positions = std::vector<math::Vec3>(2), .normals = {}, .tangents = {}}};
     EXPECT_EQ(refusal(mesh), "The morph target \"smile\" of a mesh moves 2 positions of a mesh of 4 vertices. Give it one offset for each vertex, or none.");
 

@@ -1725,7 +1725,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `indices` | list of integers or bytes | none | The three vertices of each triangle. A list counts the vertices from 1, and bytes count them from 0 in integers of the size of `indexType`, 32 bits when it is not set. Without indices the triangles take the vertices three by three. |
 | `indexType` | string | by the vertex count | `'uint16'` or `'uint32'`, the size of the indices on the GPU and of bytes of indices. Without it, the GPU takes 16 bits for up to 65536 vertices and 32 bits for more. |
 | `submeshes` | list of tables | one over every index | Ranges of triangles, each with `firstIndex`, counted from 1, `indexCount` and `material`, the material slot counted from 1. |
-| `lods` | list of tables | none | The levels of detail after the first, each with `screenSize`, the share of the narrower side of the view below which it draws, and its `submeshes`. |
+| `lods` | list of tables | none | The levels of detail after the first, each with `screenSize`, the share of the narrower side of the view below which it draws, and its `submeshes`, which only the last level may leave empty to draw nothing. |
 | `removeDegenerateTriangles` | boolean | `false` | Takes out the triangles that repeat a vertex or whose corners lie on one line. |
 | `generateNormals` | number | none | Generates the normals with this smoothing angle in radians, from 0 to pi. |
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |

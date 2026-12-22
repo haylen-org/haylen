@@ -55,7 +55,7 @@ class MeshData3D final {
         std::vector<math::Vec3> tangents{};
     };
 
-    // A simpler level of the mesh, which draws while the mesh covers less than its share of the narrower side of the view, with submeshes over the indices of the mesh.
+    // A simpler level of the mesh, which draws while the mesh covers less than its share of the narrower side of the view, with submeshes over the indices of the mesh. The last level may have no submeshes, so the mesh draws nothing and casts no shadow while it covers less than its share.
     struct Lod {
         float screenSize = 0.5F;
         std::vector<Submesh> submeshes{};

@@ -23,20 +23,7 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     result.mesh.variantMaterials.resize(document.variants.size());
 
     std::vector<MeshData3D> parts;
-    for (std::size_t primitive = 0; primitive < source.primitives.size(); ++primitive) {
-        const gltf::Mesh::Primitive& entry = source.primitives[primitive];
-        if (!drawsTriangles(entry.mode)) {
-            ++result.skippedPrimitives;
-            continue;
-        }
-
-        parts.push_back(readPrimitive(document, mesh, primitive, jointCount));
-        result.mesh.materials.push_back(entry.material);
-        for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
-            result.mesh.variantMaterials[variant].push_back(entry.findMaterial(variant));
-        }
-    }
-
+    result.skippedPrimitives = readParts(document, mesh, jointCount, result.mesh, parts);
     if (parts.empty()) {
         return result;
     }
@@ -48,6 +35,64 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     result.mesh.weights = source.weights;
     result.mesh.weights.resize(targets, 0.0F);
     return result;
+}
+
+GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount) {
+    const std::string owner = std::format("levels of detail of node {} of the glTF file \"{}\"", node, document.file);
+    Result result;
+    result.mesh.name = document.meshes.at(meshes.front()).name;
+    result.mesh.variantMaterials.resize(document.variants.size());
+
+    std::vector<MeshData3D> parts;
+    std::vector<std::size_t> firstParts;
+    for (const std::size_t mesh : meshes) {
+        firstParts.push_back(parts.size());
+        result.skippedPrimitives += readParts(document, mesh, jointCount, result.mesh, parts);
+        if (parts.size() == firstParts.back()) {
+            throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The mesh {} of the {} draws no triangles, so its level draws nothing. Give every level a mesh of triangles.", mesh, owner));
+        }
+    }
+
+    firstParts.push_back(parts.size());
+    result.mesh.data = join(parts, owner);
+
+    // The submeshes of the joined parts split into the mesh and its levels, and the screen sizes past the meshes leave the lowest level for nothing.
+    const std::vector<MeshData3D::Submesh> submeshes = std::move(result.mesh.data.submeshes);
+    const auto first = submeshes.begin();
+    result.mesh.data.submeshes.assign(first, first + static_cast<std::ptrdiff_t>(firstParts[1]));
+    for (std::size_t level = 1; level <= screenSizes.size(); ++level) {
+        MeshData3D::Lod lod{.screenSize = screenSizes[level - 1]};
+        if (level < meshes.size()) {
+            lod.submeshes.assign(first + static_cast<std::ptrdiff_t>(firstParts[level]), first + static_cast<std::ptrdiff_t>(firstParts[level + 1]));
+        }
+
+        result.mesh.data.lods.push_back(std::move(lod));
+    }
+
+    result.mesh.weights = document.meshes[meshes.front()].weights;
+    result.mesh.weights.resize(result.mesh.data.morphTargets.size(), 0.0F);
+    return result;
+}
+
+// Every primitive of triangles of a mesh becomes a part with the material of its slot, and the primitives of points and lines stay out, which the count returns.
+std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t mesh, std::size_t jointCount, ModelData3D::Mesh& into, std::vector<MeshData3D>& parts) {
+    std::size_t skipped = 0;
+    const gltf::Mesh& source = document.meshes.at(mesh);
+    for (std::size_t primitive = 0; primitive < source.primitives.size(); ++primitive) {
+        const gltf::Mesh::Primitive& entry = source.primitives[primitive];
+        if (!drawsTriangles(entry.mode)) {
+            ++skipped;
+            continue;
+        }
+
+        parts.push_back(readPrimitive(document, mesh, primitive, jointCount));
+        into.materials.push_back(entry.material);
+        for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
+            into.variantMaterials[variant].push_back(entry.findMaterial(variant));
+        }
+    }
+
+    return skipped;
 }
 
 // A primitive without normals is flat shaded, as glTF asks of a reader, so its triangles take the normals of their faces.

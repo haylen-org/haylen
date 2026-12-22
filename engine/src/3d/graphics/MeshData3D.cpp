@@ -119,8 +119,8 @@ void MeshData3D::validate() const {
         }
 
         above = lod.screenSize;
-        if (lod.submeshes.empty()) {
-            throw std::invalid_argument(std::format("The level of detail {} of a mesh needs at least one submesh.", level + 1));
+        if (lod.submeshes.empty() && level + 1 < lods.size()) {
+            throw std::invalid_argument(std::format("The level of detail {} of a mesh needs at least one submesh, since only the last level may draw nothing.", level + 1));
         }
 
         checkSubmeshes(lod.submeshes, std::format(" of the level of detail {}", level + 1));

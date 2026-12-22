@@ -783,6 +783,31 @@ class GltfFixtures:
         files["instancing.glb"] = builder.glb()
 
     @staticmethod
+    def lod_file(files: dict) -> None:
+        """Adds a cube with two lower levels of detail of `MSFT_lod`, a cube of another material and a triangle, with the shares of the screen of `MSFT_screencoverage` and one more below which nothing draws, and a material whose lower level is the material of the second cube."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["MSFT_lod"]
+        fine = builder.add("materials", {"name": "Fine", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.6, 0.4, 1.0]}})
+        coarse = builder.add("materials", {"name": "Coarse", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.6, 0.6, 1.0]}})
+        builder.document["materials"][fine]["extensions"] = {"MSFT_lod": {"ids": [coarse]}}
+        triangle = {
+            "positions": [(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.0, 0.5, 0.0)],
+            "normals": [(0.0, 0.0, 1.0)] * 3,
+            "tangents": [(1.0, 0.0, 0.0, 1.0)] * 3,
+            "uvs": [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)],
+            "indices": [0, 1, 2],
+        }
+        high = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), fine, "unsignedShort")
+        medium = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), coarse, "unsignedShort")
+        low = GltfFixtures.add_mesh(builder, triangle, coarse, "unsignedShort")
+        lod = {"MSFT_lod": {"ids": [1, 2]}}
+        builder.add("nodes", {"name": "Rock", "mesh": high, "translation": [0, 1, 0], "extensions": lod, "extras": {"MSFT_screencoverage": [0.25, 0.04, 0.0025]}})
+        builder.add("nodes", {"name": "Rock medium", "mesh": medium})
+        builder.add("nodes", {"name": "Rock low", "mesh": low})
+        builder.add("scenes", {"nodes": [0]})
+        files["lod.glb"] = builder.glb()
+
+    @staticmethod
     def stream(name: str) -> bytes:
         """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
         return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
@@ -965,6 +990,7 @@ class GltfFixtures:
         GltfFixtures.node_metadata_file(files)
         GltfFixtures.float64_file(files)
         GltfFixtures.instancing_file(files)
+        GltfFixtures.lod_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)
         GltfFixtures.draco_file(files)

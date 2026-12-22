@@ -575,6 +575,16 @@ TEST_F(ReaderTest, ReadsTheCopiesOfANode) {
     EXPECT_TRUE(document.nodes.at(1).instanceAttributes.empty());
 }
 
+// The levels of `MSFT_lod` name the lower nodes and materials, and the shares of the screen come from the extras of the node.
+TEST_F(ReaderTest, ReadsTheLevelsOfDetailOfANodeAndAMaterial) {
+    const Document document = read("lod.glb");
+    EXPECT_EQ(document.nodes.at(0).lods, (std::vector<std::size_t>{1, 2}));
+    EXPECT_EQ(document.nodes.at(0).lodCoverages, (std::vector<float>{0.25F, 0.04F, 0.0025F}));
+    EXPECT_TRUE(document.nodes.at(1).lods.empty());
+    EXPECT_EQ(document.materials.at(0).lods, (std::vector<std::size_t>{1}));
+    EXPECT_TRUE(document.materials.at(1).lods.empty());
+}
+
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");

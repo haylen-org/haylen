@@ -38,6 +38,10 @@ struct Node {
     // The attributes of the copies of the mesh of the node that `EXT_mesh_gpu_instancing` gives, sorted by name: `TRANSLATION`, `ROTATION` and `SCALE`, which place each copy in the space of the node, and the attributes of the app, which start with an underscore. Every accessor holds one element for each copy, and the list is empty for a node without copies.
     std::vector<Mesh::Attribute> instanceAttributes;
 
+    // The nodes of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and the shares of the screen of `MSFT_screencoverage` in its extras: the share below which each level but the lowest gives way to the next, from this node, and one more below which the lowest gives way to nothing. Both are empty without the extension, and the shares without the extras.
+    std::vector<std::size_t> lods;
+    std::vector<float> lodCoverages;
+
     // Whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select it and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each true without its extension.
     bool visible = true;
     bool selectable = true;
