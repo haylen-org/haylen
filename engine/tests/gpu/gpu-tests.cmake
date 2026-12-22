@@ -10,6 +10,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/DepthStencilTests.cpp"
   "${haylen_tests_dir}/gpu/DrawTests.cpp"
   "${haylen_tests_dir}/gpu/DriverIssuesTests.cpp"
+  "${haylen_tests_dir}/gpu/ExternalImageTests.cpp"
   "${haylen_tests_dir}/gpu/LifetimeTests.cpp"
   "${haylen_tests_dir}/gpu/MemoryTrimTests.cpp"
   "${haylen_tests_dir}/gpu/NativeSurfaceTests.cpp"
@@ -22,6 +23,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/TextureTests.cpp"
   "${haylen_tests_dir}/gpu/support/CompressedBlocks.cpp"
   "${haylen_tests_dir}/gpu/support/GpuFixture.cpp"
+  "${haylen_tests_dir}/gpu/support/ImageOwner.cpp"
   "${haylen_tests_dir}/gpu/support/ImageComparison.cpp"
   "${haylen_tests_dir}/gpu/support/LoggedErrors.cpp"
   "${haylen_tests_dir}/gpu/support/OffscreenSurface.cpp"
@@ -79,8 +81,8 @@ else()
 endif()
 # The Metal device loads the programs of the renderer from the libraries that the build precompiled and compiles the other sources in the compiler service of Metal.
 if("metal" IN_LIST HAYLEN_GRAPHICS_APIS)
-  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/metal/MetalLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm")
-  set_source_files_properties("${haylen_tests_dir}/gpu/metal/MetalLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/metal/MetalLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm" "${haylen_tests_dir}/gpu/support/metal/MetalImageOwner.mm")
+  set_source_files_properties("${haylen_tests_dir}/gpu/metal/MetalLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm" "${haylen_tests_dir}/gpu/support/metal/MetalImageOwner.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(haylen-gpu-tests PRIVATE "-framework Metal")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

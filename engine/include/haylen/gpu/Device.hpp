@@ -564,7 +564,7 @@ class Device {
         // Whether passes draw `kMultiviewViews` views at once with programs whose vertex stages require `multiview`: Vulkan, Metal on GPUs with layered rendering, OpenGL and OpenGL ES with `GL_OVR_multiview2` and WebGL2 with `OVR_multiview2`, while Direct3D 11, Direct3D 12, whose view instancing needs shaders of a newer shader model than the packages carry, and WebGPU lack them.
         bool multiview = false;
 
-        // Whether the device draws into the textures that `importImage` takes, and into the framebuffers of an owner outside it, which only the devices of OpenGL, OpenGL ES and WebGL2 have.
+        // Whether the device draws into the textures that `importImage` takes, which every device of a graphics API does, and into the framebuffers of an owner outside it, which only the devices of OpenGL, OpenGL ES and WebGL2 do.
         bool externalImages = false;
         bool externalFramebuffers = false;
 

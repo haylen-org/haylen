@@ -156,6 +156,7 @@ class Gl final {
 
     static constexpr Enum kTexture = 0x1702;
     static constexpr Enum kTexture2d = 0x0DE1;
+    static constexpr Enum kTextureBinding2d = 0x8069;
     static constexpr Enum kTexture3d = 0x806F;
     static constexpr Enum kTexture2dArray = 0x8C1A;
     static constexpr Enum kTexture2dMultisample = 0x9100;
@@ -246,6 +247,7 @@ class Gl final {
 
     static constexpr Enum kFramebuffer = 0x8D40;
     static constexpr Enum kReadFramebuffer = 0x8CA8;
+    static constexpr Enum kReadFramebufferBinding = 0x8CAA;
     static constexpr Enum kDrawFramebuffer = 0x8CA9;
     static constexpr Enum kRenderbuffer = 0x8D41;
     static constexpr Enum kColorAttachment0 = 0x8CE0;

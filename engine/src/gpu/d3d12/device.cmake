@@ -18,3 +18,6 @@ target_sources(haylen-gpu PRIVATE
 )
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_DIRECT3D12)
 target_link_libraries(haylen-gpu PRIVATE d3d12)
+
+# The GPU tests draw into textures that they make with Direct3D 12 themselves.
+list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/tests/gpu/support/d3d12/Direct3D12ImageOwner.cpp")

@@ -17,5 +17,5 @@ target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_WEBGPU)
 target_compile_options(haylen-gpu PUBLIC "--use-port=${emdawnwebgpu_SOURCE_DIR}/emdawnwebgpu.port.py")
 target_link_options(haylen-gpu INTERFACE "--use-port=${emdawnwebgpu_SOURCE_DIR}/emdawnwebgpu.port.py")
 
-# The GPU tests of the web check how the timeline of the device turns timestamps into the time of a frame.
-list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/tests/gpu/webgpu/PassTimelineTests.cpp")
+# The GPU tests of the web check how the timeline of the device turns timestamps into the time of a frame, and draw into textures that they make with WebGPU themselves.
+list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/tests/gpu/webgpu/PassTimelineTests.cpp" "${HAYLEN_ENGINE_DIR}/tests/gpu/support/webgpu/WebGpuImageOwner.cpp")

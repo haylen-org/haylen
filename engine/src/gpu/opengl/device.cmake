@@ -47,7 +47,8 @@ foreach(api IN ITEMS openGl openGlEs webGl2)
   endif()
 endforeach()
 
-# The GPU tests and the benchmarks draw through an offscreen context of EGL on Linux and Android, of WGL on Windows and of the canvas of the page on the web, where only the conformance suite runs, since the tests of the device make OpenGL and OpenGL ES contexts.
+# The GPU tests and the benchmarks draw through an offscreen context of EGL on Linux and Android, of WGL on Windows and of the canvas of the page on the web, where only the conformance suite runs, since the tests of the device make OpenGL and OpenGL ES contexts. The conformance suite draws into textures that it makes in the context itself.
+list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/tests/gpu/support/opengl/OpenGlImageOwner.cpp")
 if(EMSCRIPTEN)
   list(APPEND HAYLEN_GPU_OFFSCREEN_SOURCES "${HAYLEN_ENGINE_DIR}/tests/support/web/OffscreenGlContext.cpp")
 else()
