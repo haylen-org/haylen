@@ -1,5 +1,8 @@
 #include <windows.h>
 
+#include <dcomp.h>
+#include <wrl/client.h>
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -17,6 +20,7 @@
 #if defined(HAYLEN_GPU_DIRECT3D12)
 #include "gpu/d3d12/Device.hpp"
 #endif
+#include "gpu/Desktop.hpp"
 #include "gpu/direct3d/Adapter.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -318,6 +322,41 @@ TEST_P(Direct3DDeviceTest, ComposesATransparentWindow) {
     drawFrames(pipeline, vertices, 3);
 
     // A drawable of fewer pixels than its window, as when the app caps its pixel density, shows through a scaled visual.
+    device->resizeSurface({.width = 60, .height = 30, .windowWidth = 120, .windowHeight = 60});
+    drawFrames(pipeline, vertices, 3);
+    EXPECT_FALSE(device->isLost());
+}
+
+// A platform that stacks the frames of the app with visuals of its own hands the device one of them, which the swapchain fills and scales to the window as the drawable resizes.
+TEST_P(Direct3DDeviceTest, DrawsIntoAVisualThatThePlatformComposes) {
+    if (Desktop::isMissing()) {
+        GTEST_SKIP() << Desktop::kMissing;
+    }
+
+    Surface surface = openWindow(160, 90, true);
+    Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> composition;
+    ASSERT_TRUE(SUCCEEDED(DCompositionCreateDevice2(nullptr, IID_PPV_ARGS(composition.GetAddressOf()))));
+    Microsoft::WRL::ComPtr<IDCompositionTarget> target;
+    ASSERT_TRUE(SUCCEEDED(composition->CreateTargetForHwnd(static_cast<HWND>(surface.window), TRUE, target.GetAddressOf())));
+    Microsoft::WRL::ComPtr<IDCompositionVisual2> root;
+    Microsoft::WRL::ComPtr<IDCompositionVisual2> app;
+    ASSERT_TRUE(SUCCEEDED(composition->CreateVisual(root.GetAddressOf())));
+    ASSERT_TRUE(SUCCEEDED(composition->CreateVisual(app.GetAddressOf())));
+    ASSERT_TRUE(SUCCEEDED(root->AddVisual(app.Get(), FALSE, nullptr)));
+    ASSERT_TRUE(SUCCEEDED(target->SetRoot(root.Get())));
+
+    surface.kind = Surface::Kind::DirectComposition;
+    surface.layer = static_cast<IDCompositionVisual*>(app.Get());
+    surface.display = static_cast<IDCompositionDevice2*>(composition.Get());
+    surface.transparent = false;
+    startOnWindow(surface);
+    if (IsSkipped()) {
+        return;
+    }
+
+    const Pipeline pipeline = makePipeline(true);
+    const Buffer vertices = makeTriangle({-0.5F, -0.5F, 0.0F, 0.5F, 0.5F, -0.5F});
+    drawFrames(pipeline, vertices, 3);
     device->resizeSurface({.width = 60, .height = 30, .windowWidth = 120, .windowHeight = 60});
     drawFrames(pipeline, vertices, 3);
     EXPECT_FALSE(device->isLost());

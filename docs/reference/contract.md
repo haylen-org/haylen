@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 143 of the contract.
+The engine follows version 144 of the contract.
 
 ## The context ai
 
@@ -3643,6 +3643,7 @@ What the handles of a surface that the GPU device draws into are.
 | --- | --- |
 | `metalLayer` | A `CAMetalLayer` in `layer`. |
 | `win32` | An `HWND` in `window` and the `HINSTANCE` of the process in `display`. |
+| `directComposition` | An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it. |
 | `xlib` | An X11 `Window` in `window` and its `Display` in `display`. |
 | `wayland` | A Wayland `wl_surface` in `window` and its `wl_display` in `display`. |
 | `android` | An `ANativeWindow` in `window`. |
@@ -3689,9 +3690,9 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<GpuSurfaceKind>` | What the handles are. |
-| `layer` | `u64` | The layer of a `metalLayer` surface. |
+| `layer` | `u64` | The layer of a `metalLayer` surface or the visual of a `directComposition` surface. |
 | `window` | `u64` | The window of the surface. |
-| `display` | `u64` | The display or the process that the window belongs to. |
+| `display` | `u64` | The display or the process that the window belongs to, or the device of DirectComposition of a `directComposition` surface. |
 | `canvas` | `string` | The selector of the canvas of a `webCanvas` surface. |
 | `gl` | `u64` | The context of a `gl` surface. |
 | `width` | `i32` | The width of the drawable. |

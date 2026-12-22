@@ -7,6 +7,7 @@
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/HResult.hpp"
 #include "gpu/windows/DisplayHeadroom.hpp"
+#include "haylen/core/Log.hpp"
 
 namespace haylen::gpu::direct3d {
 
@@ -17,14 +18,20 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     QueryPerformanceFrequency(&frequency);
     ticksPerSecond = frequency.QuadPart;
 
-    if (surface.kind != Surface::Kind::Win32 || surface.window == nullptr) {
-        throw std::runtime_error("Direct3D draws only into the window of a surface of Windows.");
+    hosted = surface.kind == Surface::Kind::DirectComposition;
+    if (surface.kind != Surface::Kind::Win32 && !hosted) {
+        throw std::runtime_error("Direct3D draws only into a window of Windows or into a visual of DirectComposition that a window shows.");
+    }
+
+    if (surface.window == nullptr || (hosted && (surface.layer == nullptr || surface.display == nullptr))) {
+        throw std::runtime_error("The surface of Direct3D lacks its window, or the visual of DirectComposition and the device that made it.");
     }
 
     window = static_cast<HWND>(surface.window);
 
     // Composition swapchains never tear, so only the swapchains of windows take the flag of tearing, and every resize repeats the flags.
-    tearing = !surface.transparent && Adapter::canTear(factory);
+    const bool composed = surface.transparent || hosted;
+    tearing = !composed && Adapter::canTear(factory);
     flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | (tearing ? static_cast<UINT>(DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) : 0U);
 
     DXGI_SWAP_CHAIN_DESC1 desc{};
@@ -39,9 +46,9 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     desc.Flags = flags;
 
     ComPtr<IDXGISwapChain1> made;
-    if (surface.transparent) {
-        desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
-        HResult::check(factory.CreateSwapChainForComposition(&presenter, &desc, nullptr, made.GetAddressOf()), "create the swapchain of a transparent window");
+    if (composed) {
+        desc.AlphaMode = surface.transparent ? DXGI_ALPHA_MODE_PREMULTIPLIED : DXGI_ALPHA_MODE_IGNORE;
+        HResult::check(factory.CreateSwapChainForComposition(&presenter, &desc, nullptr, made.GetAddressOf()), "create the swapchain for composition");
     } else {
         desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
         HResult::check(factory.CreateSwapChainForHwnd(&presenter, window, &desc, nullptr, nullptr, made.GetAddressOf()), "create the swapchain of the window");
@@ -60,12 +67,27 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
         throw std::runtime_error("The swapchain of the window gave no object to wait for the display with.");
     }
 
-    if (surface.transparent) {
+    if (hosted) {
+        host(surface);
+    } else if (surface.transparent) {
         compose();
     }
 
     // The first frame waits like every later one, so one frame at most waits to be shown from the start.
     waitForFrame();
+}
+
+// The visual of a hosted surface belongs to the platform and outlives the swapchain, so it lets go of the buffers as the swapchain goes.
+Swapchain::~Swapchain() {
+    if (!hosted || visual == nullptr) {
+        return;
+    }
+
+    const HRESULT cleared = visual->SetContent(nullptr);
+    const HRESULT committed = SUCCEEDED(cleared) ? composition->Commit() : cleared;
+    if (FAILED(committed)) {
+        core::Log::error("Direct3D could not take its swapchain out of the visual of DirectComposition of the window ({}).", HResult::describe(committed));
+    }
 }
 
 bool Swapchain::canShowExtendedRange(IDXGIFactory6& factory, IUnknown& presenter) {
@@ -126,11 +148,23 @@ void Swapchain::compose() {
         throw std::runtime_error("The transparent window needs DirectComposition, and \"dcomp.dll\" has no function \"DCompositionCreateDevice2\".");
     }
 
-    HResult::check(create(nullptr, IID_PPV_ARGS(composition.GetAddressOf())), "start DirectComposition for the transparent window");
-    HResult::check(composition->CreateTargetForHwnd(window, TRUE, target.GetAddressOf()), "compose the transparent window");
-    HResult::check(composition->CreateVisual(visual.GetAddressOf()), "make the visual of the transparent window");
-    HResult::check(visual->SetContent(swapchain.Get()), "show the swapchain in the transparent window");
-    HResult::check(target->SetRoot(visual.Get()), "show the visual in the transparent window");
+    ComPtr<IDCompositionDesktopDevice> desktop;
+    HResult::check(create(nullptr, IID_PPV_ARGS(desktop.GetAddressOf())), "start DirectComposition for the transparent window");
+    HResult::check(desktop->CreateTargetForHwnd(window, TRUE, target.GetAddressOf()), "compose the transparent window");
+    ComPtr<IDCompositionVisual2> root;
+    HResult::check(desktop->CreateVisual(root.GetAddressOf()), "make the visual of the transparent window");
+    HResult::check(root->SetContent(swapchain.Get()), "show the swapchain in the transparent window");
+    HResult::check(target->SetRoot(root.Get()), "show the visual in the transparent window");
+    composition = desktop;
+    visual = root;
+    scaleVisual();
+}
+
+// The platform owns the composition of a hosted surface and shows the visual where it wants among visuals of its own, so the swapchain only fills the visual and commits what it changes through the device that made the visual.
+void Swapchain::host(const Surface& surface) {
+    composition = static_cast<IDCompositionDevice2*>(surface.display);
+    visual = static_cast<IDCompositionVisual*>(surface.layer);
+    HResult::check(visual->SetContent(swapchain.Get()), "show the swapchain in its visual of DirectComposition");
     scaleVisual();
 }
 
@@ -139,8 +173,8 @@ void Swapchain::scaleVisual() {
     D2D_MATRIX_3X2_F scale{};
     scale._11 = static_cast<FLOAT>(size.windowWidth) / static_cast<FLOAT>(size.width);
     scale._22 = static_cast<FLOAT>(size.windowHeight) / static_cast<FLOAT>(size.height);
-    HResult::check(visual->SetTransform(scale), "scale the visual of the transparent window");
-    HResult::check(composition->Commit(), "commit the composition of the transparent window");
+    HResult::check(visual->SetTransform(scale), "scale the visual of the swapchain");
+    HResult::check(composition->Commit(), "commit the composition of the swapchain");
 }
 
 HRESULT Swapchain::present() {

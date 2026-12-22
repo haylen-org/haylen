@@ -16,7 +16,7 @@
 
 namespace haylen::gpu::direct3d {
 
-// The flip model swapchain of a window of Windows, which a device of Direct3D 11 makes on its device and a device of Direct3D 12 on its command queue. A transparent window takes its frames through DirectComposition, which composites them with their premultiplied alpha over what lies behind the window, since only a swapchain for composition keeps the alpha. A swapchain without vertical sync presents with tearing where the display allows it, so frames reach the screen without waiting for its refresh. Its buffers take the size of the drawable, which DXGI stretches over the window and DirectComposition scales to it, so a drawable smaller than its window fills the window. The swapchain paces the frames through its frame latency waitable object, which lets one frame wait to be shown at a time, so a frame starts, and reads its input, only once the display can take it. A swapchain of extended range holds half floats of linear light in the color space of `ExtendedRange`, and follows the SDR white of the monitor that shows its window, which it reads again when the window moves to another monitor or the advanced color of the monitor changes.
+// The flip model swapchain of a window of Windows, which a device of Direct3D 11 makes on its device and a device of Direct3D 12 on its command queue. A transparent window takes its frames through DirectComposition, which composites them with their premultiplied alpha over what lies behind the window, since only a swapchain for composition keeps the alpha, and a surface of the kind `DirectComposition` takes them through the visual that the platform composes with visuals of its own. A swapchain without vertical sync presents with tearing where the display allows it, so frames reach the screen without waiting for its refresh. Its buffers take the size of the drawable, which DXGI stretches over the window and DirectComposition scales to it, so a drawable smaller than its window fills the window. The swapchain paces the frames through its frame latency waitable object, which lets one frame wait to be shown at a time, so a frame starts, and reads its input, only once the display can take it. A swapchain of extended range holds half floats of linear light in the color space of `ExtendedRange`, and follows the SDR white of the monitor that shows its window, which it reads again when the window moves to another monitor or the advanced color of the monitor changes.
 class Swapchain final {
   public:
     static constexpr UINT kBufferCount = 3;
@@ -27,9 +27,10 @@ class Swapchain final {
     // How long a frame waits for the display at most, the bound that the documentation of DXGI waits with, after which the frame goes on.
     static constexpr DWORD kFrameWaitMilliseconds = 1000;
 
-    // Makes the swapchain on the window of the surface, at the size of the drawable of the surface, which is never zero, in extended range when `extended` asks for it. Throws `std::runtime_error` when the driver of the GPU refuses the color space of extended range.
+    // Makes the swapchain on the window or the visual of the surface, at the size of the drawable of the surface, which is never zero, in extended range when `extended` asks for it. Throws `std::runtime_error` for a surface that is neither, or when the driver of the GPU refuses the color space of extended range.
     Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface& surface, bool extended);
     Swapchain(const Swapchain&) = delete;
+    ~Swapchain();
 
     // Whether the driver of the GPU shows swapchains of extended range, which a small swapchain for composition on the presenter tells without a window, so a device settles its range before it makes any pipeline.
     [[nodiscard]] static bool canShowExtendedRange(IDXGIFactory6& factory, IUnknown& presenter);
@@ -94,19 +95,21 @@ class Swapchain final {
 
     void showExtendedRange();
     void compose();
+    void host(const Surface& surface);
     void scaleVisual();
 
     Microsoft::WRL::ComPtr<IDXGISwapChain3> swapchain;
     std::unique_ptr<std::remove_pointer_t<HMODULE>, LibraryRelease> compositionLibrary;
-    Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> composition;
+    Microsoft::WRL::ComPtr<IDCompositionDevice2> composition;
     Microsoft::WRL::ComPtr<IDCompositionTarget> target;
-    Microsoft::WRL::ComPtr<IDCompositionVisual2> visual;
+    Microsoft::WRL::ComPtr<IDCompositionVisual> visual;
     Microsoft::WRL::Wrappers::Event frameReady;
     HWND window = nullptr;
     HMONITOR monitor = nullptr;
     std::unique_ptr<AdvancedColorChanges> colorChanges;
     float whiteScale = 1.0F;
     UINT flags = 0;
+    bool hosted = false;
     bool vsync = true;
     bool tearing = false;
     Surface::Size size;

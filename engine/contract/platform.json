@@ -34,6 +34,7 @@
       "values": [
         {"name": "metalLayer", "documentation": "A `CAMetalLayer` in `layer`."},
         {"name": "win32", "documentation": "An `HWND` in `window` and the `HINSTANCE` of the process in `display`."},
+        {"name": "directComposition", "documentation": "An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it."},
         {"name": "xlib", "documentation": "An X11 `Window` in `window` and its `Display` in `display`."},
         {"name": "wayland", "documentation": "A Wayland `wl_surface` in `window` and its `wl_display` in `display`."},
         {"name": "android", "documentation": "An `ANativeWindow` in `window`."},
@@ -78,9 +79,9 @@
       "documentation": "A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.",
       "fields": [
         {"name": "kind", "type": "enum<GpuSurfaceKind>", "documentation": "What the handles are."},
-        {"name": "layer", "type": "u64", "documentation": "The layer of a `metalLayer` surface."},
+        {"name": "layer", "type": "u64", "documentation": "The layer of a `metalLayer` surface or the visual of a `directComposition` surface."},
         {"name": "window", "type": "u64", "documentation": "The window of the surface."},
-        {"name": "display", "type": "u64", "documentation": "The display or the process that the window belongs to."},
+        {"name": "display", "type": "u64", "documentation": "The display or the process that the window belongs to, or the device of DirectComposition of a `directComposition` surface."},
         {"name": "canvas", "type": "string", "documentation": "The selector of the canvas of a `webCanvas` surface."},
         {"name": "gl", "type": "u64", "documentation": "The context of a `gl` surface."},
         {"name": "width", "type": "i32", "documentation": "The width of the drawable."},

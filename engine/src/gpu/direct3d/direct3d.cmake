@@ -14,6 +14,6 @@ target_sources(haylen-gpu PRIVATE
 )
 target_link_libraries(haylen-gpu PRIVATE dxgi dxguid)
 
-# The tests of both devices on WARP and in windows, and of the shader compiler they share, which run on every Windows machine.
+# The tests of both devices on WARP and in windows, and of the shader compiler they share, which run on every Windows machine. The tests compose visuals of DirectComposition as a platform does, while the devices load it only for the windows that need it.
 list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/tests/gpu/direct3d/Direct3DDeviceTests.cpp" "${HAYLEN_ENGINE_DIR}/tests/gpu/direct3d/ShaderCompilerTests.cpp")
-list(APPEND HAYLEN_GPU_TEST_LIBRARIES dxgi dxguid)
+list(APPEND HAYLEN_GPU_TEST_LIBRARIES dxgi dxguid dcomp)

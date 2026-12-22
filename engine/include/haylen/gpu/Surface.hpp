@@ -36,6 +36,8 @@ struct Surface {
         MetalLayer,
         // An `HWND` in `window` and the `HINSTANCE` of the process in `display`.
         Win32,
+        // An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The platform owns the composition, so it stacks the frames of the app with visuals of its own, such as the native views of plugins. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it.
+        DirectComposition,
         // An X11 `Window` in `window` and its `Display` in `display`.
         Xlib,
         // A Wayland `wl_surface` in `window` and its `wl_display` in `display`.
