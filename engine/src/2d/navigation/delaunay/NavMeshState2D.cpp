@@ -1,4 +1,4 @@
-#include "2d/navigation/NavMeshState2D.hpp"
+#include "2d/navigation/delaunay/NavMeshState2D.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -7,8 +7,8 @@
 #include <string>
 #include <utility>
 
-#include "2d/navigation/NavMeshState2D.hpp"
 #include "2d/navigation/NavigationDrawing2D.hpp"
+#include "2d/navigation/delaunay/NavMeshState2D.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Geometry2D.hpp"
 

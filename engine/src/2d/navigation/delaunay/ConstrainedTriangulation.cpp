@@ -1,4 +1,4 @@
-#include "2d/navigation/ConstrainedTriangulation.hpp"
+#include "2d/navigation/delaunay/ConstrainedTriangulation.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -1,4 +1,4 @@
-#include "2d/navigation/TileGrid2D.hpp"
+#include "2d/navigation/delaunay/TileGrid2D.hpp"
 
 #include <algorithm>
 #include <cmath>

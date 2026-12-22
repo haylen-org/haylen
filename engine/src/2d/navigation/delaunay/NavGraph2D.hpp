@@ -8,9 +8,9 @@
 #include <span>
 #include <vector>
 
-#include "2d/navigation/BucketGrid2D.hpp"
-#include "2d/navigation/MeshLink2D.hpp"
-#include "2d/navigation/NavTile2D.hpp"
+#include "2d/navigation/delaunay/BucketGrid2D.hpp"
+#include "2d/navigation/delaunay/MeshLink2D.hpp"
+#include "2d/navigation/delaunay/NavTile2D.hpp"
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Segment2D.hpp"

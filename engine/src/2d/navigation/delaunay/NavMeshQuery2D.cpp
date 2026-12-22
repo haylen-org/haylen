@@ -1,4 +1,4 @@
-#include "2d/navigation/NavMeshQuery2D.hpp"
+#include "2d/navigation/delaunay/NavMeshQuery2D.hpp"
 
 #include <algorithm>
 #include <cmath>

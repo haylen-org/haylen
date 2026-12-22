@@ -1,4 +1,4 @@
-#include "2d/navigation/NavMeshFile2D.hpp"
+#include "2d/navigation/delaunay/NavMeshFile2D.hpp"
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "2d/navigation/TileGrid2D.hpp"
+#include "2d/navigation/delaunay/TileGrid2D.hpp"
 #include "content/format/BinaryReader.hpp"
 #include "content/format/BinaryWriter.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"

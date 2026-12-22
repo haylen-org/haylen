@@ -1,4 +1,4 @@
-#include "2d/navigation/CrowdState2D.hpp"
+#include "2d/navigation/delaunay/CrowdState2D.hpp"
 
 #include <algorithm>
 #include <cmath>

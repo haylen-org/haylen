@@ -7,9 +7,9 @@
 #include <optional>
 #include <vector>
 
-#include "2d/navigation/NavMeshQuery2D.hpp"
-#include "2d/navigation/NavMeshState2D.hpp"
 #include "2d/navigation/ProximityGrid2D.hpp"
+#include "2d/navigation/delaunay/NavMeshQuery2D.hpp"
+#include "2d/navigation/delaunay/NavMeshState2D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 

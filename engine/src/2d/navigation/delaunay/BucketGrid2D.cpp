@@ -1,4 +1,4 @@
-#include "2d/navigation/BucketGrid2D.hpp"
+#include "2d/navigation/delaunay/BucketGrid2D.hpp"
 
 #include <algorithm>
 #include <cmath>

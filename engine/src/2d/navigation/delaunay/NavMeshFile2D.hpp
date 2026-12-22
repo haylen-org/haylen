@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "2d/navigation/MeshLink2D.hpp"
-#include "2d/navigation/NavTile2D.hpp"
+#include "2d/navigation/delaunay/MeshLink2D.hpp"
+#include "2d/navigation/delaunay/NavTile2D.hpp"
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 

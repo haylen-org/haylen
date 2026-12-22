@@ -1314,10 +1314,7 @@ haylen_add_plugin(haylen.particles2d CLASS haylen::particles2d::Particles2DPlugi
 )
 haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPlugin HEADER haylen/2d/navigation/Navigation2DPlugin.hpp SOURCES
     src/2d/navigation/Avoidance2D.cpp
-    src/2d/navigation/BucketGrid2D.cpp
-    src/2d/navigation/ConstrainedTriangulation.cpp
     src/2d/navigation/Crowd2D.cpp
-    src/2d/navigation/CrowdState2D.cpp
     src/2d/navigation/DijkstraMap.cpp
     src/2d/navigation/FlowField.cpp
     src/2d/navigation/Graph.cpp
@@ -1325,21 +1322,24 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/Grid.cpp
     src/2d/navigation/GridSearch.cpp
     src/2d/navigation/HierarchicalPathfinder.cpp
-    src/2d/navigation/NavGraph2D.cpp
     src/2d/navigation/NavMesh2D.cpp
-    src/2d/navigation/NavMeshFile2D.cpp
-    src/2d/navigation/NavMeshQuery2D.cpp
     src/2d/navigation/NavMeshSettings2D.cpp
-    src/2d/navigation/NavMeshState2D.cpp
     src/2d/navigation/NavQueryFilter2D.cpp
-    src/2d/navigation/NavTile2D.cpp
     src/2d/navigation/Navigation2DPlugin.cpp
     src/2d/navigation/NavigationDrawing2D.cpp
     src/2d/navigation/ProximityGrid2D.cpp
     src/2d/navigation/SourceGeometry2D.cpp
     src/2d/navigation/SteeringAgent2D.cpp
-    src/2d/navigation/TileGrid2D.cpp
     src/2d/navigation/Wanderer2D.cpp
+    src/2d/navigation/delaunay/BucketGrid2D.cpp
+    src/2d/navigation/delaunay/ConstrainedTriangulation.cpp
+    src/2d/navigation/delaunay/CrowdState2D.cpp
+    src/2d/navigation/delaunay/NavGraph2D.cpp
+    src/2d/navigation/delaunay/NavMeshFile2D.cpp
+    src/2d/navigation/delaunay/NavMeshQuery2D.cpp
+    src/2d/navigation/delaunay/NavMeshState2D.cpp
+    src/2d/navigation/delaunay/NavTile2D.cpp
+    src/2d/navigation/delaunay/TileGrid2D.cpp
 )
 haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp SOURCES
     src/3d/gltf/AccessorReader.cpp

@@ -4,8 +4,8 @@
 #include <stdexcept>
 #include <string>
 
-#include "2d/navigation/CrowdState2D.hpp"
 #include "2d/navigation/NavigationDrawing2D.hpp"
+#include "2d/navigation/delaunay/CrowdState2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 

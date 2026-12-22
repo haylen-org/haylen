@@ -1,4 +1,4 @@
-#include "2d/navigation/NavGraph2D.hpp"
+#include "2d/navigation/delaunay/NavGraph2D.hpp"
 
 #include <algorithm>
 #include <bit>

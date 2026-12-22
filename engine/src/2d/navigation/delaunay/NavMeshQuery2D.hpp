@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "2d/navigation/NavGraph2D.hpp"
+#include "2d/navigation/delaunay/NavGraph2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/2d/navigation/NavRayHit2D.hpp"

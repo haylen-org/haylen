@@ -11,12 +11,12 @@
 #include <string_view>
 #include <vector>
 
-#include "2d/navigation/MeshLink2D.hpp"
-#include "2d/navigation/NavGraph2D.hpp"
-#include "2d/navigation/NavMeshFile2D.hpp"
-#include "2d/navigation/NavMeshQuery2D.hpp"
-#include "2d/navigation/NavTile2D.hpp"
-#include "2d/navigation/TileGrid2D.hpp"
+#include "2d/navigation/delaunay/MeshLink2D.hpp"
+#include "2d/navigation/delaunay/NavGraph2D.hpp"
+#include "2d/navigation/delaunay/NavMeshFile2D.hpp"
+#include "2d/navigation/delaunay/NavMeshQuery2D.hpp"
+#include "2d/navigation/delaunay/NavTile2D.hpp"
+#include "2d/navigation/delaunay/TileGrid2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 
 namespace haylen::navigation2d {

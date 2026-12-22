@@ -1,4 +1,4 @@
-#include "2d/navigation/NavTile2D.hpp"
+#include "2d/navigation/delaunay/NavTile2D.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "2d/navigation/ConstrainedTriangulation.hpp"
+#include "2d/navigation/delaunay/ConstrainedTriangulation.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 
