@@ -19253,7 +19253,7 @@ Tarefas: um patch da Box2D, o menor possível e documentado em `docs/tools/build
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 - **Dependencies:** [KB-111](#kb-111): o asset de modelo e o `graphics3d::Model3D`.
-- **Progress:** Na `main`: as texturas de transmissão e espessura dos materiais glTF como mapas de `Material3D`, as trilhas de pesos dos clipes 3D tocando nos morph targets dos componentes `mesh3d` com `animator:morphWeights(node)`, e `KHR_lights_punctual` lido em `Document::lights` e `Node::light` com regras de entrada hostil. Faltam os componentes `light3d` e `camera3d` que a instanciação do modelo adiciona, a descompressão Draco e meshopt, o orçamento de envio para a GPU e a deduplicação com recarga no lugar.
+- **Progress:** Na `main`: as texturas de transmissão e espessura dos materiais glTF como mapas de `Material3D`, as trilhas de pesos nos morph targets com `animator:morphWeights(node)`, `KHR_lights_punctual` em `Document::lights` e `Node::light`, as câmeras e luzes do glTF como componentes `camera3d` e `light3d` na instanciação, com `graphics3d.camera` e `graphics3d.setCamera`, e a descompressão de meshopt, Draco e quantização pela linha de tooling. Faltam o orçamento de envio para a GPU e a deduplicação com recarga no lugar.
 
 #### Description
 
