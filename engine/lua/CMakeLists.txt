@@ -308,6 +308,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/ScriptedItemSource.cpp
   src/ui/ScriptedPageSource.cpp
   src/ui/ScriptedScreen.cpp
+  src/ui/SurfaceBinding.cpp
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
   src/viewport/ViewportBinding.cpp

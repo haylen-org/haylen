@@ -81,6 +81,18 @@ struct PointerEvent {
 
 namespace haylen::core {
 
+template <> struct EnumNames<haylen::ui::PointerEvent::Kind> : EnumTable<haylen::ui::PointerEvent::Kind> {
+    static constexpr std::array<Entry, 7> kNames{{
+        {"down", Value::Down},
+        {"move", Value::Move},
+        {"up", Value::Up},
+        {"cancel", Value::Cancel},
+        {"wheel", Value::Wheel},
+        {"enter", Value::Enter},
+        {"leave", Value::Leave},
+    }};
+};
+
 template <> struct EnumNames<haylen::ui::PointerEvent::Device> : EnumTable<haylen::ui::PointerEvent::Device> {
     static constexpr std::array<Entry, 3> kNames{{
         {"mouse", Value::Mouse},

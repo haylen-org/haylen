@@ -1,0 +1,160 @@
+#include "ui/SurfaceRunner.hpp"
+
+#include <algorithm>
+#include <tuple>
+#include <utility>
+
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/localization/Catalog.hpp"
+#include "haylen/platform/Output.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/Window.hpp"
+#include "haylen/text/TextPlugin.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/GuiHandover.hpp"
+#include "haylen/viewport/ScalingPolicy.hpp"
+#include "ui/editing/TextSession.hpp"
+
+namespace haylen::ui {
+
+// A surface shows no native views, which only the system composes on the window, so the nodes of the views that show in layers draw their placeholders there.
+SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme) : surface(std::move(shown)), lifetime(std::move(owner)), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
+    layers.add(guiLayer);
+    context = std::make_unique<Context>(backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
+    context->setTheme(theme);
+    backend.getTextSession().setOnWindow(false);
+    textHandlesView = std::make_unique<TextHandlesView>(*context, *guiLayer, backend.getTextSession(), engine.getSystem().getInfo().os);
+    textEditMenuView = std::make_unique<TextEditMenuView>(*context, *guiLayer, backend.getTextSession());
+    updateViewport();
+}
+
+void SurfaceRunner::updateViewport() {
+    const math::Vec2 pixels = surface->getPixelSize();
+    const float scale = surface->getScale();
+    const math::Rect2D safe = surface->getSafeRect();
+    const math::Vec2 size = surface->getSize();
+    const math::Insets insets{.left = safe.x * scale, .top = safe.y * scale, .right = (size.x - safe.getRight()) * scale, .bottom = (size.y - safe.getBottom()) * scale};
+    viewport.update(pixels, pixels, viewport::ScalingPolicy::Stretch, insets);
+    backend.setScale(scale);
+    router.setMapping(&viewport, {}, scale);
+}
+
+// The pointer of an output arrives in its points, which the viewport of the surface takes in pixels.
+void SurfaceRunner::queuePointer(const platform::Event& input) {
+    const float scale = surface->getScale();
+    platform::Event scaled = input;
+    scaled.position = scaled.position * scale;
+    scaled.delta = scaled.delta * scale;
+    for (platform::TouchPoint& touch : scaled.touches) {
+        touch.position = touch.position * scale;
+    }
+
+    router.queue(scaled);
+}
+
+void SurfaceRunner::queue(const platform::Event& input) {
+    router.queue(input);
+}
+
+void SurfaceRunner::handleInput() {
+    router.handleQueued();
+    surface->takePointers(pointers);
+    const float scale = surface->getScale();
+    for (PointerEvent pointer : pointers) {
+        pointer.framebufferPosition = pointer.position * scale;
+        pointer.time = elapsed;
+        static_cast<void>(router.handle(pointer));
+    }
+
+    guiLayer->advance(elapsed);
+}
+
+// A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus.
+void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys) {
+    drawing = surface->getTarget().isValid();
+    if (!drawing) {
+        return;
+    }
+
+    updateViewport();
+    elapsed = frame.elapsed;
+    const NavigationInput& navigation = holdsKeys ? frame.navigation : idle;
+    const input::Input& devices = engine.getService<input::Input>();
+    items.beginFrame();
+    router.handleActions(navigation);
+    guiLayer->beginFrame(frame.delta, viewport, devices, navigation, router);
+    guiLayer->trackPointer(backend.getPointer().getPosition(), backend.getPointer().isFingerLike());
+    guiLayer->configure(backend.getPointsPerUnit(), frame.longPressDuration);
+    router.setTime(frame.elapsed);
+
+    context->setTextScale(frame.textCurve);
+    context->setSystemConditions(frame.conditions);
+    context->noticeScreen(backend.getDensity(), backend.getPointsPerUnit());
+    context->beginFrame(frame.elapsed, frame.delta);
+    context->setBaseWriting(frame.direction, std::string(frame.language));
+    focus.update(navigation, backend.getKeys(), guiLayer->getWithheldActions(), devices.getLastDevice(), engine.getWindow().hasPointerDevice(), backend.getPointer());
+}
+
+// The target of an output goes away when the output closes, which a frame that began before may find.
+void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Renderer2D& renderer) {
+    if (!drawing || !surface->getTarget().isValid()) {
+        return;
+    }
+
+    drawn.clear();
+    for (const GuiHost::Mounted& entry : guis) {
+        if (entry.surface == surface.get()) {
+            drawn.push_back(&entry);
+        }
+    }
+
+    std::ranges::sort(drawn, [](const GuiHost::Mounted* lhs, const GuiHost::Mounted* rhs) { return std::tie(lhs->layer, lhs->order) < std::tie(rhs->layer, rhs->order); });
+
+    // Collections bind their cells before anything draws, where Lua may run.
+    for (const GuiHost::Mounted* entry : drawn) {
+        if (entry->gui->isVisible()) {
+            entry->gui->prepare(*context);
+        }
+    }
+
+    backend.noticeSafeArea(viewport);
+    guiLayer->beginShowing();
+    focus.beginDraw();
+    context->beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
+    for (const GuiHost::Mounted* entry : drawn) {
+        const math::Rect2D area = entry->gui->getPlacement() == Placement::Screen ? backend.getDisplayRect() : backend.getSafeRect();
+        context->pushId(entry->gui.get());
+        entry->gui->draw(*context, area);
+        context->popId();
+        guiLayer->show(entry->gui, std::nullopt, false);
+    }
+
+    textHandlesView->draw(backend.getLiftedSafeRect());
+    textEditMenuView->draw(backend.getLiftedSafeRect());
+    context->endPane();
+    focus.endDraw();
+    guiLayer->endShowing(context->getFrame());
+    backend.renderInto(renderer, surface->getTarget(), surface->getClearColor());
+}
+
+void SurfaceRunner::showTheme(const Theme& theme, const Theme::Changes& changes, ComponentRegistry& components) {
+    context->setTheme(theme);
+    context->changeTheme(changes, components);
+}
+
+bool SurfaceRunner::isMoving() const {
+    return context->isFrameRequested() || router.hasQueued() || guiLayer->isAnimating();
+}
+
+bool SurfaceRunner::isUsingKeyboard() const {
+    return router.isUsingKeyboard();
+}
+
+void SurfaceRunner::forget(const Gui& gui) {
+    focus.forget(gui);
+}
+
+} // namespace haylen::ui

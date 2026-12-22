@@ -553,14 +553,36 @@ void Backend::drawPanes(graphics2d::Renderer2D& renderer, std::span<const Panes:
     camera.setZoom({scale, scale});
     renderer.beginWorld(camera, {.debugDrawings = false});
     rendering = &renderer;
+    replayPanes(stacked);
+    rendering = nullptr;
+}
+
+// A surface clears its target in every frame it draws, so a surface without GUIs shows its clear color alone.
+void Backend::renderInto(graphics2d::Renderer2D& renderer, const graphics::RenderTarget& target, math::Color clear) {
+    if (!frameActive) {
+        return;
+    }
+
+    frameActive = false;
+    textSession->publish();
+    panes.takeGroup(nullptr, stackedPanes);
+
+    graphics2d::Camera camera;
+    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    camera.setZoom({scale, scale});
+    renderer.beginTarget(target, camera, {.clear = clear, .debugDrawings = false});
+    rendering = &renderer;
+    replayPanes(stackedPanes);
+    rendering = nullptr;
+}
+
+void Backend::replayPanes(std::span<const Panes::Pane* const> stacked) {
     for (const Panes::Pane* pane : stacked) {
         drawnPanes.push_back(pane->id);
         for (const Panes::Command& command : pane->commands) {
             replay(command);
         }
     }
-
-    rendering = nullptr;
 }
 
 Backend::Cut Backend::getCut() const {

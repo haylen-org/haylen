@@ -100,6 +100,10 @@ void GuiHost::collectGuis(core::Engine& engine, const core::SceneView& view, boo
 
     drawnGuis.clear();
     for (const Mounted& entry : guis) {
+        if (entry.surface != nullptr) {
+            continue;
+        }
+
         if (!entry.scened) {
             if (freeGuis) {
                 drawnGuis.push_back(&entry);
@@ -163,7 +167,9 @@ std::optional<math::Rect2D> GuiHost::findArea(const Mounted& entry) const {
 void GuiHost::prepareGuis() {
     preparing.clear();
     for (const Mounted& entry : guis) {
-        preparing.push_back(entry.gui);
+        if (entry.surface == nullptr) {
+            preparing.push_back(entry.gui);
+        }
     }
 
     for (const std::shared_ptr<Gui>& gui : preparing) {
@@ -490,9 +496,9 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
         accessibilityProviders.describe(context.getAccessibility(), context, backend.getDisplayRect());
     }
 
-    // The GUIs that no view shows, such as those of a covered scene, hear that they stopped backend.
+    // The GUIs that no view shows, such as those of a covered scene, hear that they stopped drawing, while a surface draws its own GUIs.
     for (const Mounted& entry : guis) {
-        if (std::ranges::find(shownGuis, entry.gui.get()) == shownGuis.end()) {
+        if (entry.surface == nullptr && std::ranges::find(shownGuis, entry.gui.get()) == shownGuis.end()) {
             entry.gui->skip(context);
         }
     }
@@ -576,6 +582,15 @@ const GuiHost::Mounted& GuiHost::findRegionHost(const Region& region) const {
 
 bool GuiHost::isMounted(const Gui& gui) const {
     return std::ranges::any_of(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
+}
+
+bool GuiHost::hasGuis(const Surface& surface) const {
+    return std::ranges::any_of(guis, [&surface](const Mounted& entry) { return entry.surface == &surface; });
+}
+
+const Surface* GuiHost::findSurface(const Gui& gui) const {
+    const auto found = std::ranges::find(guis, &gui, [](const Mounted& entry) { return entry.gui.get(); });
+    return found != guis.end() ? found->surface : nullptr;
 }
 
 std::shared_ptr<Gui> GuiHost::findMounted(const Gui* gui) const {

@@ -471,6 +471,46 @@ local marker = ui.mount(ui.panel{padding = 8, ui.label{text = 'Objective'}})
 marker:anchorTo(goal)
 ```
 
+### GUIs on surfaces
+
+A GUI can draw somewhere other than the screen, on a surface. A surface is a place with its own size, scale, safe area, focus and input. A surface of a render target, such as a terminal on the wall of a 3D room or the screen of a console in a game, is a texture that the app shows anywhere, on a sprite, on a quad of 2D or on a material of 3D. A surface of an [output](../platform/displays.md#content-on-another-display) shows GUIs on another display, such as a scoreboard on a TV, with the size, the scale and the work area of the output. The function [`ui.newSurface`](../lua-api/ui.md#uinewsurfaceoptions) makes one, and the `surface` option of `ui.mount` mounts a GUI on it.
+
+The GUIs of a surface lay out in its area in UI units, where the scale of the surface says how many pixels one unit covers, and draw into its target in every frame before any view draws, so a 3D panel that shows the target shows what they drew in that frame. The UI hands a surface of an output the pointer over the window of the output, in its points. The app hands a surface of a render target its pointer with [`surface:pointer`](../lua-api/ui.md#surfacepointerkind-x-y-options), at the place in UI units where the pointer meets the picture, such as where a ray from the camera meets a panel, so the UI never guesses how the app shows the texture. Every surface keeps a focus of its own. The keys, the text and the navigation of the player go to the screen, or to the one surface that [`surface.focused`](../lua-api/ui.md#surfacefocused) names, such as a terminal that the player walked up to, while the focus of the screen waits where it was. The bounds and the hit tests of a GUI on a surface are in the UI units of the surface, the same places that `surface:pointer` takes.
+
+A surface shares the themes, the pictures, the fonts and the drag and drop of the UI. It draws no native views, whose nodes draw their placeholders there, since only the system puts a native view on its window, and screen readers read the GUIs of the screen alone. A surface ends when its owner ends, when the app closes it or when its output closes, and its GUIs unmount in the next update.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+local ui = require('haylen.ui')
+
+local screen = ui.newSurface({width = 512, height = 320, scale = 2, clearColor = '#FF1B2430'})
+ui.mount(ui.column{
+    padding = 12,
+    gap = 8,
+    ui.label{text = 'Door control'},
+    ui.button{id = 'open', text = 'Open', onClick = function() print('The door opens.') end},
+}, {surface = screen})
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+local quad = graphics3d.newMesh(graphics3d.primitives.quad({size = m.vec2(1.6, 1)}), {pickable = true})
+local material = graphics3d.newMaterial({model = 'unlit', baseColorTexture = screen.target.texture})
+local panel = world:add({mesh = quad, materials = {material}, transform = m.compose({0, 1.5, -2})})
+
+-- The texture coordinates of a hit on the panel run from its top left corner, so times the size of the surface in UI units they give the place of the pointer.
+local Door = {}
+
+function Door.press(ray, kind)
+    local hit = world:raycast(ray)
+    if hit and hit.instance == panel then
+        screen:pointer(kind, hit.uv.x * screen.width / screen.scale, hit.uv.y * screen.height / screen.scale)
+    end
+end
+```
+
+C++ code makes a surface with `ui::Ui::createSurface`, from `ui::Surface::Options` or from a `std::shared_ptr<platform::Output>`, mounts a GUI on it with the `mount` that takes a `ui::Surface&`, hands it a pointer with `ui::Surface::pointer` and gives it the keys with `ui::Ui::setFocusedSurface`.
+
 ### Layers and drawing order
 
 GUIs draw in the order of their `layer` option, and GUIs on the same layer in the order you mounted them. So a later GUI covers an earlier one, with everything it holds. Inside a GUI, nodes draw in the order of the tree, and the [`zIndex`](#absolute-position-and-stacking-order) of a node moves it above or below its siblings. A scroll draws its content at the place of its node, so the nodes after it cover what scrolls, such as a sheet anchored to the bottom.

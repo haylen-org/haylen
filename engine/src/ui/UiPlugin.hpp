@@ -30,6 +30,7 @@ class UiPlugin final : public core::Plugin {
     void handleInput(core::Engine& engine, const core::Plugin::StageContext& stage);
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
     void update(core::Engine& engine, const core::Plugin::StageContext& stage);
+    void drawSurfaces(core::Engine& engine, const core::Plugin::StageContext& stage);
     void render(core::Engine& engine, const core::Plugin::StageContext& stage);
     void renderUi(core::Engine& engine, const core::Plugin::StageContext& stage);
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& stage);

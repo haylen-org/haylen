@@ -41,6 +41,8 @@
 #include "haylen/platform/EmbeddedRuntime.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Output.hpp"
+#include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
@@ -67,6 +69,7 @@
 #include "ui/PixelReads.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
+#include "ui/SurfaceRunner.hpp"
 #include "ui/VideoLibrary.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 #include "ui/editing/TextEditMenuView.hpp"
@@ -136,8 +139,9 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     }, first));
     // clang-format on
 
-    // The UI hears the input of the player in the order of the plugins, before the scenes, and the router hands it to the layers in the stage of the input.
+    // The UI hears the input of the player in the order of the plugins, before the scenes, and the router hands it to the layers in the stage of the input, while the pointer over an output reaches the surface that the output shows.
     listeners.add(engine.getService<input::Input>().listen([this](const platform::Event& input) { event(input); }, pluginLifetime));
+    listeners.add(bus.on<platform::Outputs::OutputInput>([this](const platform::Outputs::OutputInput& received, core::EventBus::Event&) { receiveOutputInput(*received.input); }, first));
 
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
     scaling = engine.getConfig().uiScaling;
@@ -147,7 +151,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     pixelReads = std::make_unique<ui::PixelReads>();
     videos = std::make_unique<ui::VideoLibrary>(engine);
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
-    ui::Context::Sources sources{
+    contextSources = ui::Context::Sources{
         .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },
         .imageSizes = [this](std::string_view path) { return images->getSize(path, getTheme().getImageFilter()); },
         .fonts = [&library](std::string_view name) { return library.findFamily(name); },
@@ -164,7 +168,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .closedVideos = [this](const graphics::Video& video) { videos->close(video); },
         .runtimes = [&engine](std::uint64_t id) { return findRuntime(engine, id); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
     nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient);
     context->setNativeViews(nativeViews.get());
@@ -208,6 +212,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
 
 void Ui::stop(core::Engine& engine) {
     listeners.clear();
+    focusedSurface = nullptr;
     if (context) {
         context->releaseControls(engine.getService<input::VirtualInput>());
     }
@@ -243,6 +248,8 @@ void Ui::stop(core::Engine& engine) {
     }
 
     host.reset();
+    surfaces.clear();
+    contextSources = {};
     events.clear();
     context.reset();
     nativeViews.reset();
@@ -306,8 +313,33 @@ ui::DebugLayer& Ui::getDebugLayer() {
     return *debugLayer;
 }
 
+// While a surface holds the keys, the keys, the text and the other input without a pointer go to it, and a released key reaches every router, so no key stays down where the keys moved away from.
 void Ui::event(const platform::Event& input) {
+    if (input.type == platform::Event::Type::KeyUp) {
+        for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+            runner->queue(input);
+        }
+
+        router.queue(input);
+        return;
+    }
+
+    if (focusedSurface != nullptr && !input.isPointer()) {
+        focusedSurface->queue(input);
+        return;
+    }
+
     router.queue(input);
+}
+
+void Ui::receiveOutputInput(const platform::Event& input) {
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        const std::shared_ptr<platform::Output>& output = runner->getSurface()->getOutput();
+        if (output && output->getId() == input.output) {
+            runner->queuePointer(input);
+            return;
+        }
+    }
 }
 
 // The layers whose owner ended leave before the input reaches them, and the input of every frame reaches the layers, a frame that draws nothing included, as it reaches the game.
@@ -315,6 +347,9 @@ void Ui::handleInput(core::Engine&, const core::Plugin::StageContext&) {
     layers.removeEnded();
     router.handleQueued();
     guiLayer->advance(elapsed);
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->handleInput();
+    }
 }
 
 ui::Navigation& Ui::getNavigation() {
@@ -366,17 +401,23 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     }
 
     advanceThemeMotion(delta);
-    context->setTextScale(textScale ? platform::TextCurve::uniform(*textScale) : settings.textCurve);
+    const platform::TextCurve textCurve = textScale ? platform::TextCurve::uniform(*textScale) : settings.textCurve;
     const ui::StyleKey forcing = shownForcedColors ? ui::StyleKey::of(ui::StyleKey::Condition::ForcedColors) : ui::StyleKey();
-    context->setSystemConditions(getSystemConditions(engine) | forcing);
-    router.handleActions(navigationInput);
-    guiLayer->beginFrame(delta, viewport, engine.getService<input::Input>(), navigationInput, router);
+    const ui::StyleKey conditions = getSystemConditions(engine) | forcing;
+    context->setTextScale(textCurve);
+    context->setSystemConditions(conditions);
+
+    // The screen reads the navigation of the player as idle while a surface holds the keys.
+    const ui::NavigationInput& screenNavigation = focusedSurface != nullptr ? idleNavigation : navigationInput;
+    router.handleActions(screenNavigation);
+    guiLayer->beginFrame(delta, viewport, engine.getService<input::Input>(), screenNavigation, router);
     guiLayer->trackPointer(backend->getPointer().getPosition(), backend->getPointer().isFingerLike());
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);
 
-    guiLayer->configure(backend->getPointsPerUnit(), getTheme().getMetric(ui::Theme::Metric::LongPressDuration));
+    const float longPressDuration = getTheme().getMetric(ui::Theme::Metric::LongPressDuration);
+    guiLayer->configure(backend->getPointsPerUnit(), longPressDuration);
 
     noticeLayoutSources();
     context->beginFrame(elapsed, delta);
@@ -387,7 +428,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());
-    focus.update(navigationInput, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
+    focus.update(screenNavigation, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     // The actions of screen readers reach the elements of the last frame, which the tree forgets once it starts the elements of this one.
     platform::Accessibility& accessibility = engine.getAccessibility();
@@ -400,6 +441,11 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     tree.setEnabled(accessibility.isTreeWanted());
     tree.beginFrame();
+
+    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = catalog.getLanguage(), .longPressDuration = longPressDuration};
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->beginFrame(engine, frame, runner.get() == focusedSurface);
+    }
 }
 
 // A button that takes no focus hears its press while it draws, and the actions on the other elements reach their focus targets. A selection and a new text reach a field as it draws next, as a value that the system filled into it does.
@@ -489,6 +535,7 @@ math::Rect2D Ui::toFramebuffer(const graphics::Viewport& viewport, const math::R
 
 // The navigation moves on with the real time of the UI, after the events of the GUIs, so a screen that a handler pushes starts its transition in this frame.
 void Ui::update(core::Engine& engine, const core::Plugin::StageContext&) {
+    endSurfaces();
     unmountEnded();
     deliverEvents();
     if (std::exchange(backRequested, false)) {
@@ -572,6 +619,18 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
         drawCurrent(engine, view);
     } else if (!view.scenes.empty()) {
         host->drawLeaving(engine, view);
+    }
+}
+
+void Ui::drawSurfaces(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (!engine.isDrawing() || surfaces.empty()) {
+        return;
+    }
+
+    const debug::ProfileScope scope(engine.getProfiler(), "uiSurfaces");
+    haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->draw(host->getGuis(), renderer);
     }
 }
 
@@ -728,6 +787,107 @@ void Ui::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<co
     attach(gui);
 }
 
+std::shared_ptr<ui::Surface> Ui::createSurface(const ui::Surface::Options& options, core::Lifetime lifetime) {
+    if (owner == nullptr) {
+        throw std::logic_error("The UI plugin has not started.");
+    }
+
+    auto surface = std::make_shared<ui::Surface>(owner->getGraphics(), options);
+    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme));
+    return surface;
+}
+
+std::shared_ptr<ui::Surface> Ui::createSurface(std::shared_ptr<platform::Output> output, core::Lifetime lifetime) {
+    if (owner == nullptr) {
+        throw std::logic_error("The UI plugin has not started.");
+    }
+
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (output && runner->getSurface()->getOutput() == output && !runner->isEnded()) {
+            throw std::invalid_argument("The output shows another surface of the UI. Close that surface first.");
+        }
+    }
+
+    auto surface = std::make_shared<ui::Surface>(owner->getGraphics(), std::move(output));
+    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme));
+    return surface;
+}
+
+ui::SurfaceRunner& Ui::findRunner(const ui::Surface& surface) const {
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (runner->getSurface().get() == &surface && !runner->isEnded()) {
+            return *runner;
+        }
+    }
+
+    throw std::invalid_argument("The surface is not open in the UI. Make it with \"ui.surface\" and mount before it closes.");
+}
+
+void Ui::mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer, core::Lifetime lifetime) {
+    if (gui && gui->getPlacement() == ui::Placement::Region) {
+        throw std::invalid_argument("Only the navigation mounts a GUI of the region placement, as the GUI of a screen.");
+    }
+
+    checkMountable(gui);
+    ui::SurfaceRunner& runner = findRunner(surface);
+    runner.getContext().getHandover().give(runner.getContext(), *gui);
+    host->add({.gui = gui, .lifetime = std::move(lifetime), .layer = layer, .surface = &surface});
+    attach(gui);
+}
+
+void Ui::setFocusedSurface(const ui::Surface* value) {
+    focusedSurface = value != nullptr ? &findRunner(*value) : nullptr;
+}
+
+const ui::Surface* Ui::getFocusedSurface() const noexcept {
+    return focusedSurface != nullptr ? focusedSurface->getSurface().get() : nullptr;
+}
+
+const ui::Surface* Ui::findSurface(const ui::Gui& gui) const {
+    return host ? host->findSurface(gui) : nullptr;
+}
+
+// A GUI keeps the context of its surface until it leaves, also once the surface ended.
+ui::Context& Ui::getContext(const ui::Gui& gui) {
+    const ui::Surface* surface = findSurface(gui);
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (runner->getSurface().get() == surface) {
+            return runner->getContext();
+        }
+    }
+
+    return getContext();
+}
+
+// The GUIs of a surface that ended unmount before the surface leaves, so their last events reach the app and the UI keeps no GUI that names a surface that is gone, and a surface whose owner ended reads as closed.
+void Ui::endSurfaces() {
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (!runner->isEnded()) {
+            continue;
+        }
+
+        ui::Surface* surface = runner->getSurface().get();
+        surface->close();
+        for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
+            if (entry.surface == surface) {
+                ended.push_back(entry.gui);
+            }
+        }
+    }
+
+    for (const std::shared_ptr<ui::Gui>& gui : ended) {
+        unmount(*gui);
+    }
+
+    ended.clear();
+    if (focusedSurface != nullptr && focusedSurface->isEnded()) {
+        focusedSurface = nullptr;
+    }
+
+    // A surface that ended while the GUIs left, inside a listener, keeps its runner until its own GUIs left in the next update.
+    std::erase_if(surfaces, [this](const std::unique_ptr<ui::SurfaceRunner>& runner) { return runner->isEnded() && !host->hasGuis(*runner->getSurface()); });
+}
+
 // Unmounting runs listeners that may mount and unmount GUIs, so the GUIs that leave are taken first, into storage that the next update reuses.
 void Ui::unmountEnded() {
     for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
@@ -787,6 +947,10 @@ bool Ui::unmount(const ui::Gui& gui) {
     }
 
     focus.forget(*unmounted);
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->forget(*unmounted);
+    }
+
     const ui::EventQueue unmounts = unmounted->detach();
     for (std::size_t index = 0; index < unmounts.size(); ++index) {
         deliverAtOnce(*unmounted, unmounts[index]);
@@ -1016,8 +1180,13 @@ ui::Theme Ui::buildShownTheme() const {
 
 void Ui::showTheme(const ui::Theme::Changes& changes) {
     context->setTheme(shownTheme);
-    if (components) {
-        context->changeTheme(changes, *components);
+    if (!components) {
+        return;
+    }
+
+    context->changeTheme(changes, *components);
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->showTheme(shownTheme, changes, *components);
     }
 }
 
@@ -1174,6 +1343,10 @@ bool Ui::isMoving() const {
         return true;
     }
 
+    if (std::ranges::any_of(surfaces, [](const std::unique_ptr<ui::SurfaceRunner>& runner) { return runner->isMoving(); })) {
+        return true;
+    }
+
     return std::ranges::any_of(host->getGuis(), [](const ui::GuiHost::Mounted& entry) { return entry.gui->hasEvents(); });
 }
 
@@ -1190,8 +1363,13 @@ bool Ui::isUsingPointer(std::uint64_t touchId) const {
     return backend != nullptr && router.isUsingPointer(touchId);
 }
 
+// A surface that holds the keys uses them while its GUIs take them, as the screen does.
 bool Ui::isUsingKeyboard() const {
-    return backend != nullptr && router.isUsingKeyboard();
+    if (backend == nullptr) {
+        return false;
+    }
+
+    return focusedSurface != nullptr ? focusedSurface->isUsingKeyboard() : router.isUsingKeyboard();
 }
 
 } // namespace haylen::ui

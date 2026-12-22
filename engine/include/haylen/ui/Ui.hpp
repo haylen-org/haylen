@@ -38,6 +38,7 @@
 #include "haylen/ui/Placement.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/accessibility/AccessibilityProviders.hpp"
 #include "haylen/ui/input/InputRouter.hpp"
@@ -69,6 +70,7 @@ class NativeViewCompositor;
 class PixelReads;
 class PresentationView;
 class SoundLibrary;
+class SurfaceRunner;
 class TextEditMenuView;
 class TextHandlesView;
 class VideoLibrary;
@@ -114,6 +116,9 @@ class Ui final {
     void update(core::Engine& engine, const core::Plugin::StageContext& stage);
     void render(core::Engine& engine, const core::Plugin::StageContext& stage);
     void renderUi(core::Engine& engine, const core::Plugin::StageContext& stage);
+
+    // Draws the GUIs of every surface into its target in the stage `haylen.stage.prepareRender`, before any view draws, so what shows a target shows what its GUIs drew in the same frame.
+    void drawSurfaces(core::Engine& engine, const core::Plugin::StageContext& stage);
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
@@ -169,6 +174,21 @@ class Ui final {
 
     // GUIs draw in layer order, and GUIs on the same layer in the order they were mounted. A GUI of a scene draws only while its scene shows and goes into the image of its scene during a transition, so it travels with its scene, while a GUI of no scene draws above the scenes the app runs, on the screen above a transition too, where it takes no input until the transition ends. Mounting and unmounting publish `guiMounted` and `guiUnmounted` with the shared pointer of the GUI. A GUI whose collections bind cells or whose composite nodes make their children refuses to unmount. A GUI whose owner ended unmounts at the start of the next update. Throws `std::invalid_argument` for a GUI of the region placement, which only the navigation mounts as the GUI of a screen.
     void mount(std::shared_ptr<ui::Gui> gui, int layer = 0, const std::shared_ptr<const core::Scene>& scene = nullptr, core::Lifetime lifetime = {});
+
+    // Makes a surface of a render target, or of an output on another display, where GUIs mount with their own layout, focus and input until its owner ends, the app closes it or its output closes, after which they unmount. Throws `std::invalid_argument` as `ui::Surface` does and for an output that another surface shows.
+    [[nodiscard]] std::shared_ptr<ui::Surface> createSurface(const ui::Surface::Options& options, core::Lifetime lifetime = {});
+    [[nodiscard]] std::shared_ptr<ui::Surface> createSurface(std::shared_ptr<platform::Output> output, core::Lifetime lifetime = {});
+
+    // Mounts a GUI on a surface, where it lays out in the area of the surface and draws in layer order with the other GUIs of the surface. Throws `std::invalid_argument` for a surface that the UI did not make or that ended, and as `mount` does.
+    void mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer = 0, core::Lifetime lifetime = {});
+
+    // The surface that takes the keys, the text and the navigation of the player in place of the screen, such as a panel that the player turned to, or null for the screen, which is how the UI starts. Throws `std::invalid_argument` for a surface that the UI did not make or that ended.
+    void setFocusedSurface(const ui::Surface* value);
+    [[nodiscard]] const ui::Surface* getFocusedSurface() const noexcept;
+
+    // The surface that a GUI is mounted on, or null for a GUI of the screen, and the context it draws with, whose units its bounds are in.
+    [[nodiscard]] const ui::Surface* findSurface(const ui::Gui& gui) const;
+    [[nodiscard]] ui::Context& getContext(const ui::Gui& gui);
 
     // Throws `std::invalid_argument` for a region whose GUI is not mounted or has no node with the id.
     void checkRegion(const ui::Region& region) const;
@@ -335,8 +355,11 @@ class Ui final {
     [[nodiscard]] math::Rect2D toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const;
     void deliverEvents();
 
-    // Unmounts the GUIs whose owner ended.
+    // Unmounts the GUIs whose owner ended, and the GUIs of the surfaces that ended, which leave the UI.
     void unmountEnded();
+    void endSurfaces();
+    [[nodiscard]] ui::SurfaceRunner& findRunner(const ui::Surface& surface) const;
+    void receiveOutputInput(const platform::Event& input);
     void deliver(ui::Gui& gui, const ui::NodeEvent& event);
     void deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event);
 
@@ -398,6 +421,12 @@ class Ui final {
     std::optional<float> textScale;
     std::optional<platform::SystemColors> forcedColors;
     std::unique_ptr<ui::GuiHost> host;
+
+    // The surfaces of the UI with the sources of the pictures, fonts and sounds that their contexts share with the context of the screen, the surface that holds the keys, and the navigation that the screen reads while a surface holds them.
+    ui::Context::Sources contextSources;
+    std::vector<std::unique_ptr<ui::SurfaceRunner>> surfaces;
+    ui::SurfaceRunner* focusedSurface = nullptr;
+    ui::NavigationInput idleNavigation;
 
     // The GUIs whose events the update delivers and the GUIs whose owner ended, kept between frames so they allocate nothing.
     std::vector<std::shared_ptr<ui::Gui>> delivering;

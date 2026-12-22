@@ -40,6 +40,7 @@ class Painter;
 class Presentation;
 class PresentationView;
 class Screen;
+class Surface;
 class TextEditMenuView;
 class TextHandlesView;
 
@@ -74,6 +75,8 @@ class GuiHost final {
         std::string hostNode{};
         int drawLayer = 0;
         std::uint64_t drawOrder = 0;
+        // The surface that a GUI of a surface draws on, which draws it in place of the screen.
+        const Surface* surface = nullptr;
     };
 
     // What the host draws with, which the UI owns and which outlives the host.
@@ -107,6 +110,10 @@ class GuiHost final {
     // Returns the mounted GUI of a region. Throws `std::invalid_argument` for a region whose GUI is not mounted or has no node with the id.
     [[nodiscard]] const Mounted& findRegionHost(const Region& region) const;
     [[nodiscard]] bool isMounted(const Gui& gui) const;
+
+    // Whether a GUI is mounted on the surface, and the surface a mounted GUI is on, or null for a GUI of the screen.
+    [[nodiscard]] bool hasGuis(const Surface& surface) const;
+    [[nodiscard]] const Surface* findSurface(const Gui& gui) const;
     [[nodiscard]] std::shared_ptr<Gui> findMounted(const Gui* gui) const;
     [[nodiscard]] std::span<const Mounted> getGuis() const noexcept {
         return guis;

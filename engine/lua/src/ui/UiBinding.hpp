@@ -10,6 +10,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "runtime/Owners.hpp"
 
@@ -58,7 +59,7 @@ class UiBinding final {
   private:
     // The registry keeps one entry per mounted GUI, keyed by the GUI address: its userdata and the handlers of its nodes by id and event name.
     static constexpr const char* kHandlersKey = "haylen.ui.handlers";
-    static constexpr std::array<std::string_view, 5> kMountFields{"placement", "layer", "owner", "sharedFocus", "model"};
+    static constexpr std::array<std::string_view, 6> kMountFields{"placement", "layer", "owner", "sharedFocus", "model", "surface"};
     static constexpr std::array<std::string_view, 1> kSetThemeFields{"transition"};
     static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
 
@@ -89,6 +90,8 @@ class UiBinding final {
     static void pushCell(lua_State* L, const haylen::ui::NodeEvent::Cell& cell);
     static void callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);
     template <typename Mount> static void pushGuiEvent(lua_State* L, const Mount& event);
+
+    [[nodiscard]] static haylen::math::Rect2D toAppUnits(lua_State* L, const haylen::ui::Gui& gui, const haylen::math::Rect2D& bounds);
 
     static int mount(lua_State* L);
     static int guiSet(lua_State* L);

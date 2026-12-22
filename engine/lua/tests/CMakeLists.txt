@@ -260,6 +260,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/SceneGuiTests.cpp
   ui/ScrollbarTests.cpp
   ui/StyleTests.cpp
+  ui/SurfaceTests.cpp
   ui/TextInputTests.cpp
   ui/ThemeSoundTests.cpp
   ui/TransformTests.cpp

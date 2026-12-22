@@ -123,6 +123,11 @@ class TextSession final {
         keyboard = frame;
     }
 
+    // Whether the fields lie on the window, where the platform finds them by their place, which the fields of a surface of the UI do not, so the platform edits them without a place and the edit menu of the UI serves them.
+    void setOnWindow(bool value) noexcept {
+        onWindow = value;
+    }
+
     // The area of the screen that the on-screen keyboard covers in UI units, empty while it is hidden.
     [[nodiscard]] const math::Rect2D& getKeyboardFrame() const noexcept {
         return keyboard;
@@ -290,6 +295,7 @@ class TextSession final {
     std::vector<platform::TextInput::Field> visibleFields;
     std::vector<platform::TextInput::Field> sentFields;
     float sentTapSlop = 0.0F;
+    bool onWindow = true;
     std::optional<platform::TextInput::Field> published;
     std::optional<platform::TextInput::Edit> pending;
     std::optional<SelectionRequest> selectionRequest;

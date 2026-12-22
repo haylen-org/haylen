@@ -354,6 +354,11 @@ void TextSession::showEditMenu() {
         commands.push_back(platform::TextInput::EditCommand::SelectAll);
     }
 
+    if (!onWindow) {
+        editMenu = EditMenu{.field = active, .target = *request.target, .atPoint = request.point.has_value(), .commands = std::move(commands)};
+        return;
+    }
+
     try {
         input.showEditMenu(active, toFramebuffer(*request.target), commands);
         systemMenuShown = true;
@@ -419,8 +424,8 @@ void TextSession::publish() {
         }
     } else if (active != yielded && !composing && !isOpenedByAHeldPress()) {
         // The field compares with the one the platform has in place, so a field that did not change costs no copy of its text.
-        const math::Rect2D fieldBounds = toFramebuffer(bounds);
-        const math::Rect2D caret = toFramebuffer(caretRect);
+        const math::Rect2D fieldBounds = onWindow ? toFramebuffer(bounds) : math::Rect2D{};
+        const math::Rect2D caret = onWindow ? toFramebuffer(caretRect) : math::Rect2D{};
         const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd && published->windowStart == windowStart;
         const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options && published->form == form;
         if (!same) {
@@ -434,7 +439,10 @@ void TextSession::publish() {
         }
     }
 
-    publishVisibleFields();
+    if (onWindow) {
+        publishVisibleFields();
+    }
+
     if (submittedForm != 0) {
         input.submitForm(submittedForm);
     }

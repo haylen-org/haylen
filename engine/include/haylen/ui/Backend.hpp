@@ -11,6 +11,8 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -123,6 +125,9 @@ class Backend final {
 
     // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.
     void renderPanes(graphics2d::Renderer2D& renderer, const void* group);
+
+    // Ends the frame and draws the panes without a group into a render target that clears to the color first, such as the GUIs of a surface of the UI, which leave the cursor of the window alone.
+    void renderInto(graphics2d::Renderer2D& renderer, const graphics::RenderTarget& target, math::Color clear);
 
     [[nodiscard]] bool isFrameActive() const noexcept {
         return frameActive;
@@ -319,6 +324,7 @@ class Backend final {
     void record(Panes::Command::Kind kind, std::size_t index);
     void replay(const Panes::Command& command);
     void drawPanes(graphics2d::Renderer2D& renderer, std::span<const Panes::Pane* const> stacked);
+    void replayPanes(std::span<const Panes::Pane* const> stacked);
 
     platform::Window& window;
     platform::System& system;

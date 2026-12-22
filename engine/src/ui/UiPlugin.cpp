@@ -46,6 +46,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
     definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
     definition.hook<&UiPlugin::update>(core::Stages::kUpdate);
+    definition.hook<&UiPlugin::drawSurfaces>(core::Stages::kPrepareRender);
     definition.hook<&UiPlugin::render>(core::Stages::kRender);
     definition.hook<&UiPlugin::renderUi>(core::Stages::kUi);
     definition.hook<&UiPlugin::endFrame>(core::Stages::kEndFrame);
@@ -150,6 +151,10 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
 void UiPlugin::update(core::Engine& engine, const core::Plugin::StageContext& stage) {
     textInputSessionsService.update();
     ui.update(engine, stage);
+}
+
+void UiPlugin::drawSurfaces(core::Engine& engine, const core::Plugin::StageContext& stage) {
+    ui.drawSurfaces(engine, stage);
 }
 
 void UiPlugin::render(core::Engine& engine, const core::Plugin::StageContext& stage) {

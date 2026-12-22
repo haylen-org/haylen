@@ -4590,6 +4590,7 @@ Builds a GUI from the node table `tree`, shows it and returns its [`Gui`](#gui).
 | `owner` | table or userdata | none | Closes the GUI when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). |
 | `sharedFocus` | boolean | `false` | Joins the navigation space of the other GUIs that share the focus, as [`gui.sharedFocus`](#guisharedfocus) describes. |
 | `model` | [`UiModel`](#uimodel) | none | Binds the nodes of the GUI to the fields of the model, as [`ui.model`](#uimodelfields) describes. |
+| `surface` | [`Surface`](#surface) | none | Mounts the GUI on a surface instead of the screen, where it lays out in the area of the surface, the safe area of the surface for the `'safe'` placement, and takes the input of the surface, as [`ui.newSurface`](#uinewsurfaceoptions) describes. A scene as `owner` then only closes the GUI with the scene. |
 
 A scene of the stack as `owner` also makes the GUI part of the scene. The GUI draws only while the scene shows, so a scene pushed over it hides it, and it keeps its state until its scene shows again. During a transition, it goes into the image of its scene, so it never flashes over the other scene. A scene that owns its GUIs needs no `exit` to unmount them, and no `pause` and `resume` to hide them. A GUI without a scene as owner stays on screen above the scenes until `gui:close()`, even when scenes change, which suits the HUD of an autoload. Without an `owner`, a GUI that a module mounts at its top level in development belongs to that module, so a reload of the module unmounts it.
 
@@ -4618,6 +4619,33 @@ scene.push({
         ui.mount(ui.label{text = 'Level 1'}, {owner = self})
     end,
 })
+```
+
+#### ui.newSurface(options)
+
+Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, with its own size, scale, safe area, focus and input. A surface of a render target has the size in pixels that `width` and `height` give, from 1 to 4096 each, and the app shows its [`target`](#surfacetarget) anywhere, such as on a sprite or on a panel of a 3D world, and hands it the pointer with [`surface:pointer`](#surfacepointerkind-x-y-options). A surface of an [`Output`](display.md#output) shows its GUIs on another display, takes the size, the scale and the work area of the output, and takes the pointer over the window of the output by itself. The GUIs that the `surface` option of `ui.mount` puts on a surface draw into its target in every frame, before any view draws, so a view that shows the target shows what they drew in the same frame. Every surface keeps a focus of its own, and the surface that [`surface.focused`](#surfacefocused) names takes the keys, the text and the navigation of the player in place of the screen.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | integer | none | The width of the target in pixels, for a surface of a render target. |
+| `height` | integer | none | The height of the target in pixels, for a surface of a render target. |
+| `scale` | number | `1` | The pixels of one UI unit, so a surface of 400 by 200 pixels at the scale 2 lays its GUIs out in 200 by 100 units. |
+| `safeInsets` | number or table | `0` | The insets of the safe area in UI units, one number for every side or a table with `left`, `top`, `right` and `bottom`, where the GUIs of the `'safe'` placement lay out. |
+| `clearColor` | color | transparent, or the clear color of the output | The color that the target clears to before the GUIs draw. |
+| `output` | [`Output`](display.md#output) | none | The output that the surface shows, which takes no `width`, `height`, `scale` or `safeInsets`. |
+| `owner` | table or userdata | the default owner | Closes the surface when the owner is released, like the other [owners of `haylen.events`](events.md#owners). |
+
+A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. A surface shows no native views, whose nodes draw their placeholders there, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
+
+```lua
+local ui = require('haylen.ui')
+
+local panel = ui.newSurface({width = 512, height = 256, scale = 2, clearColor = '#FF1B2430'})
+ui.mount(ui.column{
+    padding = 12,
+    ui.label{text = 'Gate'},
+    ui.button{id = 'open', text = 'Open', onClick = function() print('The gate opens.') end},
+}, {surface = panel})
 ```
 
 #### ui.model(fields)
@@ -6770,6 +6798,98 @@ marker:anchorTo(graphics3d.newAnchor(camera, m.vec3(0, 0, 0)))
 print(marker.anchor.visibility)
 ```
 
+## Surface
+
+A `Surface`, named `haylen.Surface` in messages, is a place besides the screen where GUIs draw, which [`ui.newSurface`](#uinewsurfaceoptions) makes. Its GUIs report their [`bounds`](#guiboundsid) and take [`hitTest`](#guihittestx-y) points in the UI units of the surface, from its top left corner, which are the places that `surface:pointer` takes.
+
+### surface:pointer(kind, x, y, options)
+
+Hands the surface a pointer at a place in its UI units, which its GUIs hear in the next frame, such as where a ray from the camera meets a panel that shows the surface. The `kind` is `'down'`, `'move'`, `'up'`, `'cancel'`, `'wheel'`, `'enter'` or `'leave'`. The table `options` is optional, with the `id` of the pointer, `0` by default, its `device`, `'mouse'`, `'touch'` or `'pen'`, `'mouse'` by default, the `button` of a press, `'left'` by default, and the `scrollX` and `scrollY` of a wheel in steps, with positive values for scrolling up and to the left. A place that is not a finite number raises `The position of a pointer on a surface of the UI must be finite.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local panel = ui.newSurface({width = 512, height = 256, scale = 2})
+
+-- The texture coordinates u and v run from 0 to 1 across the picture, such as the uv of a hit of mesh:raycast.
+local Panel = {}
+
+function Panel.press(u, v)
+    local x, y = u * panel.width / panel.scale, v * panel.height / panel.scale
+    panel:pointer('down', x, y)
+    panel:pointer('up', x, y)
+end
+```
+
+### surface:reshape(options)
+
+Gives a surface of a render target a new `width`, `height`, `scale` or `safeInsets`, where a field that the table leaves out keeps its value, and a new size gives the surface a new target. A surface of an output takes its shape from the output and raises `The surface of an output takes its size, scale and safe area from its output.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local panel = ui.newSurface({width = 512, height = 256})
+panel:reshape({width = 1024, scale = 2})
+```
+
+### surface:close()
+
+Closes the surface, whose GUIs unmount in the next update, and gives the keys back to the screen when it held them.
+
+```lua
+local ui = require('haylen.ui')
+
+local panel = ui.newSurface({width = 256, height = 256})
+panel:close()
+print(panel.closed)
+```
+
+### Properties
+
+#### surface.width
+
+The width of the target in pixels, read-only, which is `0` while the output of a surface does not show.
+
+#### surface.height
+
+The height of the target in pixels, read-only, which is `0` while the output of a surface does not show.
+
+#### surface.scale
+
+The pixels of one UI unit, read-only.
+
+#### surface.safeArea
+
+The safe area in UI units from the top left corner, as a `haylen.Rect2D`, read-only, which is the work area of the output for a surface of an output.
+
+#### surface.target
+
+The [`RenderTarget`](graphics.md#rendertarget) that the GUIs draw into, read-only, which is `nil` while the output of a surface does not show. A sprite or a material shows it like any other target.
+
+#### surface.output
+
+The [`Output`](display.md#output) of a surface of an output, or `nil`, read-only.
+
+#### surface.closed
+
+Whether the surface ended, read-only.
+
+#### surface.focused
+
+A readable and writable boolean, `false` at first. A surface that takes `true` takes the keys, the text and the navigation of the player from the screen or from the surface that held them, and a surface that takes `false` while it holds them gives them back to the screen.
+
+```lua
+local ui = require('haylen.ui')
+
+local terminal = ui.newSurface({width = 640, height = 400})
+ui.mount(ui.textField{id = 'command', autofocus = true}, {surface = terminal})
+terminal.focused = true
+```
+
+#### surface.clearColor
+
+A readable and writable color that the target clears to before the GUIs draw.
+
 ## UiModel
 
 A `UiModel`, named `haylen.UiModel` in messages, holds the fields that [`ui.model`](#uimodelfields) gives it for the GUIs that bind them. Its fields read and write by their names, such as `settings.volume`, and a field that the model does not hold reads as `nil`. Writing a field changes every node that binds it before the next drawing of its GUI, and writing the value that the field already holds changes nothing. A field holds a boolean, a number, a string or a table of them, and any other value, such as a function, raises `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.`. Writing a field named `on` raises the error of `ui.model`. One model serves any number of GUIs, such as a form and the summary of its values.
@@ -6862,6 +6982,15 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 
 | Message | Cause |
 | --- | --- |
+| `Give "ui.newSurface" a "width" and a "height" in pixels, or an "output".` | Raised by `ui.newSurface` without options. |
+| `A surface of the UI is between 1 and 4096 pixels on each side.` | Raised by `ui.newSurface` and `surface:reshape` for a size out of range. |
+| `The scale of a surface of the UI, the pixels of one UI unit, must be a finite number above 0.` | Raised by `ui.newSurface` and `surface:reshape` for a wrong `scale`. |
+| `The safe insets of a surface of the UI are numbers of 0 or more that leave room inside the surface.` | Raised by `ui.newSurface` and `surface:reshape` for wrong `safeInsets`. |
+| `A surface of an output takes its size, scale and safe area from the output, so leave out "width", "height", "scale" and "safeInsets".` | Raised by `ui.newSurface` for an `output` with a shape. |
+| `The output shows another surface of the UI. Close that surface first.` | Raised by `ui.newSurface` for an output that another surface shows. |
+| `The surface is not open in the UI. Make it with "ui.newSurface" and mount before it closes.` | Raised by `ui.mount` and `surface.focused` for a surface that closed. |
+| `The "surface" option must be a surface that "ui.newSurface" made.` | Raised by `ui.mount` for any other value. |
+| `The position of a pointer on a surface of the UI must be finite.` | Raised by `surface:pointer`. |
 | `The property "axis" of a "scroll" must be "vertical" or "horizontal".` | Raised by `ui.scroll`, as its section explains. |
 | `The property "expanded" of an "accordion" must be a list of item ids.` | Raised by `ui.accordion`, as its section explains. |
 | `The property "iconColor" of a "button" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by `ui.button`, as its section explains. |

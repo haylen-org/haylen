@@ -1,0 +1,109 @@
+#include "haylen/ui/Surface.hpp"
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/platform/Output.hpp"
+
+namespace haylen::ui {
+
+// The target samples smoothly, since the app shows it at any size and angle, such as on a panel that turns in a 3D world.
+Surface::Surface(graphics::Device& device, const Options& value) : graphics(device), options(value) {
+    checkOptions(options);
+    target = graphics.createRenderTarget(options.width, options.height, {.filter = graphics::Texture::Filter::Linear});
+}
+
+Surface::Surface(graphics::Device& device, std::shared_ptr<platform::Output> shown) : graphics(device), output(std::move(shown)) {
+    if (!output) {
+        throw std::invalid_argument("The surface of an output needs an output that \"display.open\" opened.");
+    }
+
+    options.clear = output->getClearColor();
+}
+
+void Surface::checkOptions(const Options& value) {
+    if (value.width < 1 || value.height < 1 || value.width > kMaxSide || value.height > kMaxSide) {
+        throw std::invalid_argument("A surface of the UI is between 1 and 4096 pixels on each side.");
+    }
+
+    if (!std::isfinite(value.scale) || value.scale <= 0.0F) {
+        throw std::invalid_argument("The scale of a surface of the UI, the pixels of one UI unit, must be a finite number above 0.");
+    }
+
+    const math::Insets& insets = value.safeInsets;
+    const bool finite = std::isfinite(insets.left) && std::isfinite(insets.top) && std::isfinite(insets.right) && std::isfinite(insets.bottom);
+    const float width = static_cast<float>(value.width) / value.scale;
+    const float height = static_cast<float>(value.height) / value.scale;
+    if (!finite || insets.left < 0.0F || insets.top < 0.0F || insets.right < 0.0F || insets.bottom < 0.0F || insets.left + insets.right >= width || insets.top + insets.bottom >= height) {
+        throw std::invalid_argument("The safe insets of a surface of the UI are numbers of 0 or more that leave room inside the surface.");
+    }
+}
+
+const graphics::RenderTarget& Surface::getTarget() const noexcept {
+    return output ? output->getTarget() : target;
+}
+
+math::Vec2 Surface::getPixelSize() const noexcept {
+    if (output) {
+        const graphics::RenderTarget& shown = output->getTarget();
+        return shown.isValid() ? shown.getTexture().getSize() : math::Vec2{};
+    }
+
+    return {static_cast<float>(options.width), static_cast<float>(options.height)};
+}
+
+float Surface::getScale() const noexcept {
+    return output ? output->getScale() : options.scale;
+}
+
+math::Vec2 Surface::getSize() const noexcept {
+    const float scale = getScale();
+    const math::Vec2 pixels = getPixelSize();
+    return {pixels.x / scale, pixels.y / scale};
+}
+
+// The work area of an output is in its points, which are the UI units of its surface.
+math::Rect2D Surface::getSafeRect() const noexcept {
+    if (output) {
+        return output->getWorkArea();
+    }
+
+    const math::Vec2 size = getSize();
+    const math::Insets& insets = options.safeInsets;
+    return {insets.left, insets.top, size.x - insets.left - insets.right, size.y - insets.top - insets.bottom};
+}
+
+void Surface::reshape(const Options& value) {
+    if (output) {
+        throw std::logic_error("The surface of an output takes its size, scale and safe area from its output.");
+    }
+
+    checkOptions(value);
+    if (value.width != options.width || value.height != options.height) {
+        target = graphics.createRenderTarget(value.width, value.height, {.filter = graphics::Texture::Filter::Linear});
+    }
+
+    options = value;
+}
+
+void Surface::pointer(const PointerEvent& event) {
+    if (!std::isfinite(event.position.x) || !std::isfinite(event.position.y)) {
+        throw std::invalid_argument("The position of a pointer on a surface of the UI must be finite.");
+    }
+
+    pointers.push_back(event);
+}
+
+bool Surface::isClosed() const noexcept {
+    return closed || (output && output->getState() == platform::Output::State::Closed);
+}
+
+void Surface::takePointers(std::vector<PointerEvent>& out) {
+    out.clear();
+    std::swap(out, pointers);
+}
+
+} // namespace haylen::ui

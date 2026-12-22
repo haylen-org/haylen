@@ -68,6 +68,7 @@
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"
 #include "ui/PropertyEditorBinding.hpp"
+#include "ui/SurfaceBinding.hpp"
 #include "ui/TransformBinding.hpp"
 
 namespace haylen::lua {
@@ -422,11 +423,12 @@ haylen::ui::Gui& UiBinding::checkGui(lua_State* L) {
     return lua::Userdata::check<haylen::ui::Gui>(L, 1);
 }
 
-// Mounts a tree with `mount(tree[, {placement = 'safe' or 'screen', layer = 0, owner = scene, sharedFocus = false, model = model}])` and returns the GUI. A GUI with an owner is unmounted when the owner is released, such as a scene when it unloads.
+// Mounts a tree with `mount(tree[, {placement = 'safe' or 'screen', layer = 0, owner = scene, sharedFocus = false, model = model, surface = surface}])` and returns the GUI. A GUI with an owner is unmounted when the owner is released, such as a scene when it unloads, and a GUI on a surface lays out and takes its input there.
 int UiBinding::mount(lua_State* L) {
     haylen::ui::Placement placement = haylen::ui::Placement::Safe;
     int layer = 0;
     bool sharedFocus = false;
+    std::shared_ptr<haylen::ui::Surface> surface;
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kMountFields});
     if (fields) {
         const int kind = lua_getfield(L, 2, "placement");
@@ -442,6 +444,10 @@ int UiBinding::mount(lua_State* L) {
         lua_pop(L, 1);
         fields->read("layer", layer);
         fields->read("sharedFocus", sharedFocus);
+        if (fields->push("surface")) {
+            surface = SurfaceBinding::toSurface(L, -1);
+            lua_pop(L, 1);
+        }
     }
 
     const int owner = lua::Owners::pushOwner(L, fields);
@@ -452,10 +458,14 @@ int UiBinding::mount(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it.
-    const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
+    // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it, while a GUI on a surface draws whenever its surface draws.
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    getUi(L).mount(created, layer, scene, lifetime);
+    if (surface) {
+        getUi(L).mount(created, *surface, layer, lifetime);
+    } else {
+        const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
+        getUi(L).mount(created, layer, scene, lifetime);
+    }
 
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::MountLink>(getUi(L), created));
@@ -655,23 +665,29 @@ int UiBinding::guiMeasure(lua_State* L) {
     return 1;
 }
 
-// Returns where a node was last drawn with `bounds(id)`, in the design coordinates of screen canvases, or `nil` before it was drawn.
+// The bounds of a node of the screen are in design units, and those of a node of a surface in the UI units of the surface, where `surface:pointer` takes its places.
+haylen::math::Rect2D UiBinding::toAppUnits(lua_State* L, const haylen::ui::Gui& gui, const haylen::math::Rect2D& bounds) {
+    return getUi(L).findSurface(gui) != nullptr ? bounds : getUi(L).getContext().toDesign(bounds);
+}
+
+// Returns where a node was last drawn with `bounds(id)`, in the design coordinates of screen canvases or the units of its surface, or `nil` before it was drawn.
 int UiBinding::guiBounds(lua_State* L) {
-    const haylen::ui::Component* component = checkGui(L).find(lua::Stack::read<std::string_view>(L, 2));
+    const haylen::ui::Gui& self = checkGui(L);
+    const haylen::ui::Component* component = self.find(lua::Stack::read<std::string_view>(L, 2));
     if (component == nullptr || component->getBounds().isEmpty()) {
         lua_pushnil(L);
         return 1;
     }
 
-    lua::Stack::push(L, getUi(L).getContext().toDesign(component->getBounds()));
+    lua::Stack::push(L, toAppUnits(L, self, component->getBounds()));
     return 1;
 }
 
-// Returns the topmost node at a point in design units that takes the pointer as the GUI drew it in its last frame, as `{id = "save", kind = "button"}`, or `nil` where every node lets the point through.
+// Returns the topmost node at a point in design units, or in the UI units of the surface of the GUI, that takes the pointer as the GUI drew it in its last frame, as `{id = "save", kind = "button"}`, or `nil` where every node lets the point through.
 int UiBinding::guiHitTest(lua_State* L) {
     const haylen::ui::Gui& self = checkGui(L);
     const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::ui::Component* node = self.hitTest(getUi(L).getContext().toUi(point));
+    const haylen::ui::Component* node = self.hitTest(getUi(L).findSurface(self) != nullptr ? point : getUi(L).getContext().toUi(point));
     if (node == nullptr) {
         lua_pushnil(L);
         return 1;
@@ -715,7 +731,7 @@ int UiBinding::guiCommand(lua_State* L) {
     const auto id = lua::Stack::read<std::string_view>(L, 2);
     const auto name = lua::Stack::read<std::string_view>(L, 3);
     const haylen::core::Json arguments = lua_isnoneornil(L, 4) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 4);
-    self.command(getUi(L).getContext(), id, name, arguments);
+    self.command(getUi(L).getContext(self), id, name, arguments);
     return 0;
 }
 
@@ -1559,6 +1575,7 @@ int UiBinding::open(lua_State* L) {
         {"addFilePreview", &lua::Binding::native<&FilePreviewBinding::add>},
         {"addComponent", &lua::Binding::native<&ComponentKindBinding::add>},
         {"model", &lua::Binding::native<&ModelBinding::create>},
+        {"newSurface", &lua::Binding::native<&SurfaceBinding::create>},
         {"themeColor", &lua::Binding::native<&themeColor>},
         {"themeMetric", &lua::Binding::native<&themeMetric>},
         {"themeFont", &lua::Binding::native<&themeFont>},
@@ -1612,6 +1629,7 @@ void UiBinding::install(lua_State* L) {
     ModelBinding::install(L);
     CollectionBinding::install(L);
     NavigationBinding::install(L);
+    SurfaceBinding::install(L);
     // clang-format off
     lua::ClassBuilder<haylen::ui::Gui>(L)
         .function("set", &lua::Binding::native<&guiSet>)
