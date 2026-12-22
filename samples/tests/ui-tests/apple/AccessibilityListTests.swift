@@ -7,12 +7,6 @@ class AccessibilityListTests: TestProjectCase {
         "GUI-001"
     }
 
-    // Whether the runner drives a Mac Catalyst app, whose bundle names the device families of UIKit.
-    var drivesMacCatalyst: Bool {
-        let path = Self.info["HaylenUIAppPath"] as? String ?? ""
-        return Bundle(path: path)?.object(forInfoDictionaryKey: "UIDeviceFamily") != nil
-    }
-
     func testAListHoldsItsItemsAsChildren() throws {
         try XCTSkipIf(drivesMacCatalyst, "A Mac Catalyst app reads its elements through UIKit, which lists them in one flat list of its view, without children of a list.")
         waitFor(element("North"))

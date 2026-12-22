@@ -169,6 +169,8 @@ using haylen::platform::BoundaryGuard;
     self.accessibilityEnabled = !element.has(AccessibilityElement::Disabled);
     self.accessibilitySelected = element.has(AccessibilityElement::Selected);
     self.accessibilityExpanded = element.has(AccessibilityElement::Expanded);
+    // The element that holds the focus of the UI reads as focused, as a control of AppKit with the keyboard focus does, so screen readers and UI tests see where the focus is. The setter of the element moves the focus of the UI, which the element already holds.
+    [super setAccessibilityFocused:element.has(AccessibilityElement::Focused)];
 }
 
 // The frame on the screen of the part of the element that shows.

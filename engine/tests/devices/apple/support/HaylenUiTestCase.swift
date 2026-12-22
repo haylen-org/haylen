@@ -113,6 +113,12 @@ class HaylenUiTestCase: XCTestCase {
     }
 
 #if os(macOS)
+    // Whether the runner drives a Mac Catalyst app, whose bundle names the device families of UIKit.
+    var drivesMacCatalyst: Bool {
+        let path = Self.info["HaylenUIAppPath"] as? String ?? ""
+        return Bundle(path: path)?.object(forInfoDictionaryKey: "UIDeviceFamily") != nil
+    }
+
     func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(element(label), file: file, line: line).click()
     }

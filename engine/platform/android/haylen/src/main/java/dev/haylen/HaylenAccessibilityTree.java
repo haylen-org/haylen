@@ -32,7 +32,6 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private static final int DISABLED = 1;
     private static final int CHECKED = 1 << 1;
     private static final int SELECTED = 1 << 2;
-    private static final int FOCUSED = 1 << 3;
     private static final int EXPANDED = 1 << 4;
     private static final int ACTION_FOCUS = 1;
     private static final int ACTION_ACTIVATE = 1 << 1;
@@ -538,16 +537,42 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         moveFocus(focusedId);
     }
 
-    // A focus that moved in the UI moves the accessibility focus of a running screen reader along.
+    // A focus that moved in the UI moves the input focus of the virtual views and the accessibility focus of a running screen reader along.
     private void moveFocus(long focusedId) {
+        Integer virtualId = latest.getVirtualId(focusedId);
+        followInputFocus(virtualId);
         if (focusedId == focused) {
             return;
         }
 
         focused = focusedId;
-        Integer virtualId = latest.getVirtualId(focusedId);
         if (virtualId != null && manager.isTouchExplorationEnabled()) {
             getAccessibilityNodeProvider(view).performAction(virtualId, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS, null);
+        }
+    }
+
+    // The node of the control that holds the focus of the UI reads as focused, as the node of a native control that holds the input focus does, so services and UI tests see where the focus is. Each update of the elements moves it, and the virtual views take the input focus only while the surface holds the focus of its window, since a native view that edits a field holds it then.
+    private void followInputFocus(@Nullable Integer virtualId) {
+        if (!view.isFocused()) {
+            return;
+        }
+
+        if (virtualId == null) {
+            if (getKeyboardFocusedVirtualViewId() != INVALID_ID) {
+                clearKeyboardFocusForVirtualView(getKeyboardFocusedVirtualViewId());
+            }
+            return;
+        }
+
+        requestKeyboardFocusForVirtualView(virtualId);
+    }
+
+    // A service that moves the input focus to a node, such as the focus action of switch access, moves the focus of the UI there.
+    @Override
+    protected void onVirtualViewKeyboardFocusChanged(int virtualViewId, boolean hasFocus) {
+        Element element = hasFocus ? latest.findByVirtualId(virtualViewId) : null;
+        if (element != null && (element.actions & ACTION_FOCUS) != 0 && element.id != focused) {
+            nativePerform(element.id, ACTION_FOCUS, 0, 0, null);
         }
     }
 
@@ -712,7 +737,6 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
 
         node.setFocusable((element.actions & ACTION_FOCUS) != 0);
-        node.setFocused((element.states & FOCUSED) != 0);
         HaylenNativeViewHost host = element.nativeView != 0 ? HaylenNativeViews.findHost(element.nativeView) : null;
         if (host != null && host.isGrafted()) {
             node.addChild(host);

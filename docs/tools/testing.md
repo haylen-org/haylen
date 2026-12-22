@@ -741,6 +741,25 @@ class MenuTests : HaylenUiTestCase() {
 }
 ```
 
+The element of the control that holds the focus of a GUI reads as focused, as the [screen readers guide](../lua-api/accessibility.md#screen-readers) describes, so a test that moves the focus waits for the control it expects: on Android the node that `device.findObject(By.focused(true))` finds, on macOS the element whose `hasKeyboardFocus` is true, and on Windows the element whose `CurrentHasKeyboardFocus` is true, which `wait_for_focus` waits for. UIKit reads no focus of the elements of the engine, so on iPhones, iPads, Apple TV and Mac Catalyst a test follows the focus through what the app shows.
+
+```kotlin
+package com.haylen.app.uitests
+
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FocusTests : HaylenUiTestCase() {
+    @Test
+    fun theDirectionalPadMovesTheFocus() {
+        device.pressDPadRight()
+        assertEquals("Options", labelOf(device.wait(Until.findObject(By.focused(true)), TIMEOUT)))
+    }
+}
+```
+
 A test class starts the app somewhere through its launch arguments, which the app reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments). The test project opens the test that `--test <code>` names, so its UI tests start on the test they check. A test that opens another test through the search of the menu calls `openFoundTest`, which ends the editing with a tap on the caption of the menu and waits until the keyboard is gone before it taps the result, since XCUITest never sees the animations of the keyboard go idle when a field takes the keyboard back while it is still hiding.
 
 ### Apple platforms
