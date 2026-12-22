@@ -84,6 +84,12 @@ void ExternalTexture::push(BufferFrame&& frame) {
     release(dropped.frame);
 }
 
+bool ExternalTexture::importsFrames(gpu::Device::ExternalFrame::Kind kind, gpu::Device::ExternalFrame::Format format) const noexcept {
+    const std::uint32_t known = imports.load();
+    const std::uint32_t needed = kImportsKnown | (1U << static_cast<unsigned>(kind)) | (1U << (static_cast<unsigned>(format) + kFormatShift));
+    return (known & needed) == needed;
+}
+
 bool ExternalTexture::hasNewFrame() {
     const std::scoped_lock lock(mutex);
     return fresh != Arrival::None;

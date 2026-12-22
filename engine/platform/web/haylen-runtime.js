@@ -1189,6 +1189,31 @@ class HaylenVideoDecoder {
     }
 }
 
+// The video frames that the engine samples, each by an id that the graphics device of WebGL2 reads and that the engine closes once the device copied the frame into its texture, or once a newer frame replaced it.
+class HaylenVideoFrames {
+    static kLastId = 0x7fffffff;
+
+    constructor() {
+        this.frames = new Map();
+        this.lastId = 0;
+    }
+
+    keep(frame) {
+        this.lastId = this.lastId === HaylenVideoFrames.kLastId ? 1 : this.lastId + 1;
+        this.frames.set(this.lastId, frame);
+        return this.lastId;
+    }
+
+    get(id) {
+        return this.frames.get(id);
+    }
+
+    close(id) {
+        this.frames.get(id).close();
+        this.frames.delete(id);
+    }
+}
+
 // The streams of the web parts of plugins by the key of the page side, each with its handle in the engine and a block of wasm memory for its pushes.
 class HaylenStreams {
     constructor(runtime) {
@@ -1233,9 +1258,13 @@ class HaylenStreams {
         this.runtime.page.streamOpened(key, true, HaylenStreams.roomOf(stream));
     }
 
-    // Draws a source of a video stream, an element, a canvas, an image or a `VideoFrame`, into a canvas of its size and hands its RGBA pixels to the engine.
+    // Hands a source of a video stream, an element, a canvas, an image or a `VideoFrame`, to the engine as a `VideoFrame` where the graphics API of the engine samples them, and otherwise draws it into a canvas of its size and hands its RGBA pixels to the engine.
     pushVideo(key, source, width, height, time) {
         const stream = this.open.get(key);
+        if (Module._haylen_web_video_stream_takes_frames(stream.handle) === 1) {
+            return this.pushFrame(stream, source, width, height, time);
+        }
+
         if (!stream.canvas || stream.canvas.width !== width || stream.canvas.height !== height) {
             stream.canvas = new OffscreenCanvas(width, height);
             stream.context = stream.canvas.getContext("2d", { willReadFrequently: true });
@@ -1247,6 +1276,13 @@ class HaylenStreams {
         const memory = HaylenStreams.reserveMemory(stream, pixels.length);
         Module.HEAPU8.set(pixels, memory);
         return HaylenEngineCalls.checked(Module._haylen_web_push_video_frame(stream.handle, memory, width, height, time), Module._haylen_web_stream_error) === 1;
+    }
+
+    // The engine keeps a frame of its own, a clone of a `VideoFrame`, which shares its pixels, or a frame of any other source, so the source stays with the plugin.
+    pushFrame(stream, source, width, height, time) {
+        const frame = source instanceof VideoFrame ? source.clone() : new VideoFrame(source, { timestamp: Math.round(time * 1e6) });
+        const id = this.runtime.videoFrames.keep(frame);
+        return HaylenEngineCalls.checked(Module._haylen_web_push_gpu_video_frame(stream.handle, id, width, height, time), Module._haylen_web_stream_error) === 1;
     }
 
     pushAudio(key, samples, channels) {
@@ -1942,6 +1978,7 @@ class HaylenRuntime {
         this.downloads = new HaylenDownloads(this);
         this.mixer = new HaylenMixer(this);
         this.videoDecoder = new HaylenVideoDecoder(this);
+        this.videoFrames = new HaylenVideoFrames();
         this.streams = new HaylenStreams(this);
         this.contextLoss = new HaylenContextLoss();
         this.formatter = new HaylenFormatter();

@@ -46,6 +46,9 @@ class ExternalTexture final {
     // Takes the frame of a buffer from any thread. A newer frame replaces one that the app has not received yet, whose release runs on the thread of the push. Throws `std::invalid_argument` for a size that is not positive, or once an engine drew the texture, for a kind of buffer or a format that its graphics API does not import, whose message names the kind or the format and the API, and runs the release of the frame before it throws.
     void push(BufferFrame&& frame);
 
+    // Whether the graphics API of the last engine that drew the texture imports frames of the kind and the format, from any thread, which is `false` until an engine drew it, so a producer that can hand over pixels instead, such as a web page, picks the buffer only where it shows.
+    [[nodiscard]] bool importsFrames(gpu::Device::ExternalFrame::Kind kind, gpu::Device::ExternalFrame::Format format) const noexcept;
+
     // Whether a frame arrived that the next update uploads.
     [[nodiscard]] bool hasNewFrame();
 

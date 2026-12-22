@@ -163,6 +163,14 @@ EMSCRIPTEN_KEEPALIVE int haylen_web_push_video_frame(void* stream, const std::ui
     return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Streams>().pushVideoFrame(stream, pixels, width, height, timestamp); });
 }
 
+EMSCRIPTEN_KEEPALIVE int haylen_web_push_gpu_video_frame(void* stream, std::uint32_t frame, int width, int height, double timestamp) {
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Streams>().pushGpuVideoFrame(stream, frame, width, height, timestamp); });
+}
+
+EMSCRIPTEN_KEEPALIVE int haylen_web_video_stream_takes_frames(void* stream) {
+    return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::web::Streams::takesVideoFrames(stream); });
+}
+
 EMSCRIPTEN_KEEPALIVE void* haylen_web_open_audio_stream(const char* plugin, const char* name, int sampleRate, int channels, int capacityFrames) {
     return haylen::platform::BoundaryGuard::run(__func__, nullptr, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Streams>().openAudioStream(plugin, name, sampleRate, channels, capacityFrames); });
 }

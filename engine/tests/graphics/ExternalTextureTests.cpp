@@ -139,7 +139,7 @@ TEST_F(ExternalTextureTest, HoldsTheBufferOfTheShownFrameUntilAnotherReplacesIt)
     EXPECT_EQ(releases.load(), 4) << "A texture that ends lets go of the buffer that no update received.";
 }
 
-// A buffer of a kind that the graphics API does not import fails its update with a sentence that names the kind and the API, and once an engine drew the texture its push fails at once, with the release of the frame run each time.
+// A buffer of a kind that the graphics API does not import fails its update with a sentence that names the kind and the API, and once an engine drew the texture its push fails at once, with the release of the frame run each time, while a producer asks which kinds show before it pushes.
 TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport) {
     std::atomic<int> releases = 0;
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
@@ -149,6 +149,7 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
     ExternalTexture picture(0, 0);
     const std::string refusal = "The graphics API \"vulkan\" of this device does not import the hardware buffers of Android, so it cannot show the frame without a copy. Push the pixels of the frame instead.";
 
+    EXPECT_FALSE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::PixelBuffer, gpu::Device::ExternalFrame::Format::Rgba8)) << "No engine drew the texture yet.";
     picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 0.0));
     try {
         (void)picture.update(device);
@@ -158,6 +159,8 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
     }
 
     EXPECT_EQ(releases.load(), 1);
+    EXPECT_TRUE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::PixelBuffer, gpu::Device::ExternalFrame::Format::Rgba8));
+    EXPECT_FALSE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::HardwareBuffer, gpu::Device::ExternalFrame::Format::Rgba8));
 
     try {
         picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 1.0));

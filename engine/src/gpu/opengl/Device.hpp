@@ -251,6 +251,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] std::uint8_t getSampledCounts(const Conversions::Pixel& pixel) const;
     [[nodiscard]] Gl::Uint makeRenderbuffer(const ImageDesc& desc, const Conversions::Pixel& pixel);
     [[nodiscard]] Gl::Uint makeMultisampledTexture(const ImageDesc& desc, const Conversions::Pixel& pixel);
+    [[nodiscard]] Image importPageFrame(const ExternalFrame& desc, const ImageRules::Description& description);
     [[nodiscard]] Gl::Uint makeTexture(const ImageDesc& desc, const Conversions::Pixel& pixel, Gl::Enum target);
     void uploadTexture(const ImageDesc& desc, const ImageRecord& record);
     [[nodiscard]] std::size_t checkImageWrites(std::span<const ImageWrite> writes);

@@ -18,6 +18,22 @@ EM_JS(int, haylen_js_enables_webgl_multiview, (), {
 EM_JS(void, haylen_js_framebuffer_texture_multiview, (std::uint32_t target, std::uint32_t attachment, std::uint32_t texture, std::int32_t level, std::int32_t baseView, std::int32_t views), {
     GL.currentContext.GLctx.haylenMultiview.framebufferTextureMultiviewOVR(target, attachment, GL.textures[texture], level, baseView, views);
 });
+
+// The engine side of the page keeps the video frames of producers by id, in a browser that has `VideoFrame`, and `texImage2D` copies one on the GPU, in the colors of 8-bit RGBA whatever the format of its planes.
+EM_JS(int, haylen_js_has_video_frames, (), {
+    return typeof VideoFrame === "undefined" ? 0 : 1;
+});
+
+EM_JS(int, haylen_js_tex_image_video_frame, (std::uint32_t frame, std::int32_t width, std::int32_t height), {
+    const source = Module.haylenRuntime.videoFrames.get(frame >>> 0);
+    if (!source || source.displayWidth !== width || source.displayHeight !== height) {
+        return 0;
+    }
+
+    const context = GL.currentContext.GLctx;
+    context.texImage2D(context.TEXTURE_2D, 0, context.RGBA8, context.RGBA, context.UNSIGNED_BYTE, source);
+    return 1;
+});
 // clang-format on
 #endif
 
@@ -288,10 +304,11 @@ void Gl::loadCore(GlContext& context) {
     require(context, endQuery, "glEndQuery");
     require(context, getQueryObjectuiv, "glGetQueryObjectuiv");
 
-    // OpenGL ES reads buffers back only by mapping them, and WebGL2 only by copying them out with a function that Emscripten offers in its header of WebGL2 and not through the context.
+    // OpenGL ES reads buffers back only by mapping them, and WebGL2 only by copying them out with a function that Emscripten offers in its header of WebGL2 and not through the context, while only WebGL2 fills textures with the video frames of the page.
     if (isWeb()) {
 #if defined(__EMSCRIPTEN__)
         getBufferSubData = &glGetBufferSubData;
+        texImageVideoFrame = haylen_js_has_video_frames() != 0 ? &haylen_js_tex_image_video_frame : nullptr;
 #endif
     } else {
         require(context, mapBufferRange, "glMapBufferRange");

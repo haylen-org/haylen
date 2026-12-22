@@ -1,14 +1,26 @@
 #include "runtime/web/Streams.hpp"
 
+#include <emscripten/em_js.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <span>
 #include <stdexcept>
+#include <utility>
 
+#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/VideoStream.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/web/Call.hpp"
+
+// The JavaScript of the page goes into the module as it is written.
+// clang-format off
+EM_JS(void, haylen_js_close_video_frame, (std::uint32_t frame), {
+    Module.haylenRuntime.videoFrames.close(frame);
+});
+// clang-format on
 
 namespace haylen::platform::web {
 
@@ -28,6 +40,26 @@ int Streams::pushVideoFrame(void* stream, const std::uint8_t* pixels, int width,
         return 1;
     });
     // clang-format on
+}
+
+int Streams::pushGpuVideoFrame(void* stream, std::uint32_t frame, int width, int height, double timestamp) {
+    gpu::Device::ExternalFrame buffer{.kind = gpu::Device::ExternalFrame::Kind::VideoFrame, .handle = frame, .width = width, .height = height, .release = [frame] { closeVideoFrame(frame); }, .label = "Video frame of a plugin"};
+
+    // clang-format off
+    return Call::answer(lastError, [&] {
+        static_cast<VideoStream*>(stream)->push(std::move(buffer), timestamp);
+        return 1;
+    });
+    // clang-format on
+}
+
+int Streams::takesVideoFrames(void* stream) noexcept {
+    const VideoStream& target = *static_cast<VideoStream*>(stream);
+    return target.getExternalTexture()->importsFrames(gpu::Device::ExternalFrame::Kind::VideoFrame, gpu::Device::ExternalFrame::Format::Rgba8) ? 1 : 0;
+}
+
+void Streams::closeVideoFrame(std::uint32_t frame) noexcept {
+    haylen_js_close_video_frame(frame);
 }
 
 void* Streams::openAudioStream(const char* plugin, const char* name, int sampleRate, int channels, int capacityFrames) {

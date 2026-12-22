@@ -228,9 +228,14 @@ void Device::readCapabilities() {
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
 
-    // A context with the extensions of EGL for the buffers of the platform samples the video frames of producers in those buffers.
+    // A context with the extensions of EGL for the buffers of the platform samples the video frames of producers in those buffers, and WebGL2 copies the video frames of the page on the GPU.
     if (frameBuffers->isSupported()) {
         capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::HardwareBuffer));
+        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+    }
+
+    if (gl.texImageVideoFrame != nullptr) {
+        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::VideoFrame));
         capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
     }
 
@@ -680,12 +685,16 @@ Device::Image Device::importImage(const ExternalImage& desc) {
     return {images.add(std::move(record))};
 }
 
-// A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, which the GPU reads once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it.
+// A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, which the GPU reads once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it. A video frame of the page fills a texture of its own through one copy on the GPU, after which the page closes it at once.
 Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
         return {};
+    }
+
+    if (desc.kind == ExternalFrame::Kind::VideoFrame) {
+        return importPageFrame(desc, description);
     }
 
     const std::optional<void*> image = frameBuffers->importFrame(desc.handle, desc.width, desc.height, static_cast<int>(desc.fence));
@@ -700,6 +709,22 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
     gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
     debug.label(Gl::kTexture, record.name, desc.label);
     return {images.add(std::move(record))};
+}
+
+Device::Image Device::importPageFrame(const ExternalFrame& desc, const ImageRules::Description& description) {
+    Gl::Uint name = 0;
+    gl.genTextures(1, &name);
+    state.bindTexture(0, Gl::kTexture2d, name);
+    state.bindBuffer(Gl::kPixelUnpackBuffer, 0);
+    if (gl.texImageVideoFrame(static_cast<Gl::Uint>(desc.handle), desc.width, desc.height) == 0) {
+        gl.deleteTextures(1, &name);
+        state.forgetTexture(name);
+        ImageRules::refuseFrame();
+    }
+
+    gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
+    debug.label(Gl::kTexture, name, desc.label);
+    return {images.add(ImageRecord{.name = name, .target = Gl::kTexture2d, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = description})};
 }
 
 // A view is a texture of its own that shares the immutable storage of its image over the range of the view, in the format the image is stored in. The layers of a view of a volume are its one layer of slices, and those of a cube or a cube array count faces.

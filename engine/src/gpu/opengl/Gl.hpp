@@ -401,6 +401,9 @@ class Gl final {
     void (*textureView)(Uint texture, Enum target, Uint original, Enum format, Uint firstLevel, Uint levels, Uint firstLayer, Uint layers) = nullptr;
     void (*texStorage2DMultisample)(Enum target, Sizei samples, Enum format, Sizei width, Sizei height, Boolean fixedLocations) = nullptr;
 
+    // Fills the texture bound to `kTexture2d` with the `VideoFrame` of the page of the id as 8-bit RGBA at its display size, through `texImage2D` of WebGL2, and answers 0 when the page holds no frame of the id at the size. Only WebGL2 has it.
+    Int (*texImageVideoFrame)(Uint frame, Sizei width, Sizei height) = nullptr;
+
     void (*genSamplers)(Sizei count, Uint* samplers) = nullptr;
     void (*deleteSamplers)(Sizei count, const Uint* samplers) = nullptr;
     void (*bindSampler)(Uint unit, Uint sampler) = nullptr;
