@@ -881,6 +881,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/AnchoredLayout.cpp
   src/ui/Backend.cpp
   src/ui/BuiltInNavigationEffect.cpp
+  src/ui/BuiltInPresentationStyle.cpp
   src/ui/Component.cpp
   src/ui/ComponentKindsService.cpp
   src/ui/ComponentRegistry.cpp
@@ -996,6 +997,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractInput.cpp
   src/ui/ContractLayer.cpp
   src/ui/ContractNavigationEffect.cpp
+  src/ui/ContractPresentationStyle.cpp
   src/ui/ContractScreen.cpp
   src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp
@@ -1072,6 +1074,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Popup.cpp
   src/ui/PopupPlacement.cpp
   src/ui/Presentation.cpp
+  src/ui/PresentationStyle.cpp
+  src/ui/PresentationStyles.cpp
+  src/ui/PresentationStylesService.cpp
   src/ui/PresentationView.cpp
   src/ui/PropertyReader.cpp
   src/ui/PropertyWriter.cpp

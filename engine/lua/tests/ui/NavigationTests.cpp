@@ -18,6 +18,7 @@
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/Presentation.hpp"
+#include "haylen/ui/PresentationStyle.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -169,6 +170,47 @@ TEST_F(NavigationTest, PosesTheScreensWithAnEffectThatAScriptAdds) {
     EXPECT_FLOAT_EQ(getBounds(*settings->getGui(), "open").y, list.y);
 }
 
+// A style that a script adds lays out the presentations that name it, may make them another style on a frame, and its end takes its presentations away at once.
+TEST_F(NavigationTest, LaysOutAPresentationWithAStyleThatAScriptAdds) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        m = require('haylen.math')
+        side = ui.addPresentationStyle('side', {
+            modeless = true,
+            transition = {effect = 'fade'},
+            adapt = function(frame)
+                if frame.compact then
+                    return 'sheet'
+                end
+            end,
+            layout = function(frame)
+                local width = frame.width or 300
+                local panel = m.rect2d(frame.safe.x + frame.safe.width - width, frame.safe.y, width, frame.safe.height)
+                return {area = panel, surface = panel, shadow = true, backdrop = false}
+            end,
+        })
+    )");
+    // clang-format on
+
+    const auto panel = make("panel");
+    const std::shared_ptr<haylen::ui::Presentation> shown = getNavigation().present(panel, {.style = "side", .modal = false, .width = 400.0F});
+    settle();
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
+    EXPECT_FLOAT_EQ(getBounds(*panel->getGui(), "open").x, safe.getRight() - 400.0F);
+    EXPECT_EQ(getFixture().lua("return ui.presentations()[1].style"), "side");
+
+    usePhone();
+    settle();
+    const haylen::math::Rect2D phone = getUi().getBackend().getLiftedSafeRect();
+    EXPECT_FLOAT_EQ(getBounds(*panel->getGui(), "open").x, phone.x);
+
+    getFixture().runLua("side:disconnect()");
+    settle();
+    EXPECT_TRUE(shown->isDismissed());
+    EXPECT_EQ(shown->getReason(), haylen::ui::Presentation::Reason::Owner);
+}
+
 // The screens of a change take no input until it ends, while the frame keeps its input.
 TEST_F(NavigationTest, TakesNoInputInTheScreensOfAChangeThatPlays) {
     const auto home = make("home");
@@ -245,7 +287,7 @@ TEST_F(NavigationTest, HoldsATransitionUntilThePicturesOfTheScreenThatComesArriv
 TEST_F(NavigationTest, HoldsAPresentationUntilThePicturesOfItsScreenArrived) {
     frames(2);
     const auto sheet = makePicture("sheet");
-    const std::shared_ptr<haylen::ui::Presentation> shown = getNavigation().present(sheet, {.style = haylen::ui::Presentation::Style::FullScreen});
+    const std::shared_ptr<haylen::ui::Presentation> shown = getNavigation().present(sheet, {.style = std::string(haylen::ui::Presentation::kFullScreen)});
     frames(2);
     const float bottom = getUi().getBackend().getLiftedDisplayRect().getBottom();
     EXPECT_GE(getBounds(*sheet->getGui(), "picture").y, bottom);
@@ -383,7 +425,7 @@ TEST_F(NavigationTest, MovesTheDetailOntoTheListWhenTheSplitCollapses) {
 // A presentation draws above everything, and the GUIs under it take no input until it leaves.
 TEST_F(NavigationTest, PresentsAScreenThatTakesTheInputOfTheGuisUnderIt) {
     const auto compose = make("compose");
-    const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(compose, {.style = haylen::ui::Presentation::Style::FullScreen});
+    const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(compose, {.style = std::string(haylen::ui::Presentation::kFullScreen)});
     settle();
     ASSERT_EQ(compose->getState(), haylen::ui::Screen::State::Shown);
 
@@ -676,7 +718,7 @@ TEST_F(NavigationTest, ShowsAnActionSheetNextToItsAnchorOrFromTheBottom) {
     settle();
     const haylen::math::Rect2D anchor = getBounds(*frame, "home");
     const haylen::math::Rect2D copy = getBounds(*wide->getScreen()->getGui(), "copy");
-    EXPECT_EQ(wide->getStyle(), haylen::ui::Presentation::Style::Popover);
+    EXPECT_EQ(wide->getStyle(), haylen::ui::Presentation::kPopover);
     EXPECT_GT(copy.y, anchor.getBottom() + haylen::ui::Presentation::kArrowSize);
     EXPECT_LT(copy.y, anchor.getBottom() + 300.0F);
     clickUi(copy.getCenter());
@@ -696,7 +738,7 @@ TEST_F(NavigationTest, ShowsAnActionSheetNextToItsAnchorOrFromTheBottom) {
 // A popover floats under the control it points at with its arrow at the middle of the control, and becomes a sheet across the width of a compact screen.
 TEST_F(NavigationTest, PointsAPopoverAtItsAnchorAndMakesItASheetOnACompactScreen) {
     const auto info = make("info");
-    const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(info, {.style = haylen::ui::Presentation::Style::Popover, .width = 400.0F, .anchor = getArea("home")});
+    const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(info, {.style = std::string(haylen::ui::Presentation::kPopover), .width = 400.0F, .anchor = getArea("home")});
     settle();
     const haylen::math::Rect2D anchor = getBounds(*frame, "home");
     const haylen::math::Rect2D content = getBounds(*info->getGui(), "open");
@@ -708,19 +750,19 @@ TEST_F(NavigationTest, PointsAPopoverAtItsAnchorAndMakesItASheetOnACompactScreen
 
     usePhone();
     const auto adapted = make("adapted");
-    static_cast<void>(getNavigation().present(adapted, {.style = haylen::ui::Presentation::Style::Popover, .anchor = getArea("home")}));
+    static_cast<void>(getNavigation().present(adapted, {.style = std::string(haylen::ui::Presentation::kPopover), .anchor = getArea("home")}));
     settle();
     const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     EXPECT_FLOAT_EQ(getBounds(*adapted->getGui(), "open").x, safe.x);
     EXPECT_FLOAT_EQ(getBounds(*adapted->getGui(), "open").width, safe.width);
-    EXPECT_THROW(static_cast<void>(getNavigation().present(make("lost"), {.style = haylen::ui::Presentation::Style::Popover})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getNavigation().present(make("lost"), {.style = std::string(haylen::ui::Presentation::kPopover)})), std::invalid_argument);
 }
 
 // A drawer slides in from the start edge, the right one in a right to left interface, and a drag toward that edge takes it away.
 TEST_F(NavigationTest, SlidesADrawerFromTheStartEdgeAndOutByADrag) {
     const std::string tree = R"({"kind": "column", "children": [{"kind": "button", "id": "open", "text": "Inbox"}]})";
     const auto menu = std::make_shared<test::RecordingScreen>(getUi(), "menu", log, tree);
-    const std::shared_ptr<haylen::ui::Presentation> drawer = getNavigation().present(menu, {.style = haylen::ui::Presentation::Style::Drawer, .width = 500.0F});
+    const std::shared_ptr<haylen::ui::Presentation> drawer = getNavigation().present(menu, {.style = std::string(haylen::ui::Presentation::kDrawer), .width = 500.0F});
     frames(8);
     const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
     EXPECT_LT(getBounds(*menu->getGui(), "open").x, safe.x);
@@ -734,7 +776,7 @@ TEST_F(NavigationTest, SlidesADrawerFromTheStartEdgeAndOutByADrag) {
 
     getUi().setDirection(haylen::text::Direction::RightToLeft);
     const auto mirrored = std::make_shared<test::RecordingScreen>(getUi(), "mirrored", log, tree);
-    const std::shared_ptr<haylen::ui::Presentation> start = getNavigation().present(mirrored, {.style = haylen::ui::Presentation::Style::Drawer, .width = 500.0F});
+    const std::shared_ptr<haylen::ui::Presentation> start = getNavigation().present(mirrored, {.style = std::string(haylen::ui::Presentation::kDrawer), .width = 500.0F});
     settle();
     EXPECT_FLOAT_EQ(getBounds(*mirrored->getGui(), "open").getRight(), safe.getRight());
     clickUi({safe.x + 8.0F, safe.getCenter().y});
@@ -747,7 +789,7 @@ TEST_F(NavigationTest, FadesADrawerInPlaceWhileMotionIsReduced) {
     getFixture().device().setAccessibilitySettings({.reducedMotion = true});
     frames(2);
     const auto menu = make("menu");
-    static_cast<void>(getNavigation().present(menu, {.style = haylen::ui::Presentation::Style::Drawer}));
+    static_cast<void>(getNavigation().present(menu, {.style = std::string(haylen::ui::Presentation::kDrawer)}));
     frames(4);
     EXPECT_FLOAT_EQ(getBounds(*menu->getGui(), "open").x, getUi().getBackend().getLiftedSafeRect().x);
 }
@@ -774,7 +816,7 @@ TEST_F(NavigationTest, LeavesTheAppItsInputUnderASheetThatIsNotModal) {
     EXPECT_FALSE(getNavigation().canGoBack());
     EXPECT_FALSE(getNavigation().goBack());
     EXPECT_FALSE(sheet->isDismissed());
-    EXPECT_THROW(static_cast<void>(getNavigation().present(make("card"), {.style = haylen::ui::Presentation::Style::Dialog, .modal = false})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getNavigation().present(make("card"), {.style = std::string(haylen::ui::Presentation::kDialog), .modal = false})), std::invalid_argument);
 }
 
 // A form sheet that is not modal shows as a card without detents on a wide screen, so the system back goes past it to the app under it.
@@ -793,8 +835,8 @@ TEST_F(NavigationTest, GoesBackPastACardThatIsNotModal) {
 
 // The GUIs behind a modal sheet shrink as it nears the top of a compact screen, and stay whole behind a sheet on a wide screen or one that is not modal.
 TEST_F(NavigationTest, ShrinksTheGuisBehindASheetNearTheTopOfACompactScreen) {
-    const haylen::ui::Presentation::Frame phone{.display = {0.0F, 0.0F, 800.0F, 1600.0F}, .safe = {0.0F, 60.0F, 800.0F, 1500.0F}, .radius = 16.0F};
-    const haylen::ui::Presentation::Frame tablet{.display = {0.0F, 0.0F, 2000.0F, 1500.0F}, .safe = {0.0F, 40.0F, 2000.0F, 1440.0F}, .radius = 16.0F};
+    const haylen::ui::PresentationStyle::Frame phone{.display = {0.0F, 0.0F, 800.0F, 1600.0F}, .safe = {0.0F, 60.0F, 800.0F, 1500.0F}, .radius = 16.0F};
+    const haylen::ui::PresentationStyle::Frame tablet{.display = {0.0F, 0.0F, 2000.0F, 1500.0F}, .safe = {0.0F, 40.0F, 2000.0F, 1440.0F}, .radius = 16.0F};
     const std::vector<haylen::ui::Presentation::Detent> detents{{.kind = haylen::ui::Presentation::Detent::Kind::Medium}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}};
     const std::shared_ptr<haylen::ui::Presentation> half = getNavigation().present(make("half"), {.detents = detents});
     const std::shared_ptr<haylen::ui::Presentation> full = getNavigation().present(make("full"), {.detents = detents, .detent = 1});
@@ -809,20 +851,20 @@ TEST_F(NavigationTest, ShrinksTheGuisBehindASheetNearTheTopOfACompactScreen) {
 
 // A screen narrower than a form sheet in points is compact whatever the scale of its UI, such as a phone that lays out a wide design, and the sheets and popovers fill its width.
 TEST_F(NavigationTest, MakesAScreenCompactByItsWidthInPoints) {
-    const haylen::ui::Presentation::Frame phone{.display = {0.0F, 0.0F, 1920.0F, 4000.0F}, .safe = {0.0F, 0.0F, 1920.0F, 4000.0F}, .pointsPerUnit = 0.2F, .radius = 16.0F};
-    const haylen::ui::Presentation::Frame tablet{.display = {0.0F, 0.0F, 1920.0F, 1300.0F}, .safe = {0.0F, 0.0F, 1920.0F, 1300.0F}, .pointsPerUnit = 0.6F, .radius = 16.0F};
+    const haylen::ui::PresentationStyle::Frame phone{.display = {0.0F, 0.0F, 1920.0F, 4000.0F}, .safe = {0.0F, 0.0F, 1920.0F, 4000.0F}, .pointsPerUnit = 0.2F, .radius = 16.0F};
+    const haylen::ui::PresentationStyle::Frame tablet{.display = {0.0F, 0.0F, 1920.0F, 1300.0F}, .safe = {0.0F, 0.0F, 1920.0F, 1300.0F}, .pointsPerUnit = 0.6F, .radius = 16.0F};
     const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("sheet"), {});
-    const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(make("popover"), {.style = haylen::ui::Presentation::Style::Popover, .anchor = getArea("home")});
-    EXPECT_TRUE(sheet->getLayout(phone).compact);
+    const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(make("popover"), {.style = std::string(haylen::ui::Presentation::kPopover), .anchor = getArea("home")});
+    EXPECT_TRUE(haylen::ui::PresentationStyle::isCompact(phone));
     EXPECT_FLOAT_EQ(sheet->getLayout(phone).surface.width, phone.display.width);
     EXPECT_FALSE(popover->getLayout(phone).arrow.has_value());
-    EXPECT_FALSE(sheet->getLayout(tablet).compact);
+    EXPECT_FALSE(haylen::ui::PresentationStyle::isCompact(tablet));
     EXPECT_FLOAT_EQ(sheet->getLayout(tablet).surface.width, haylen::ui::Presentation::kSheetWidth);
 }
 
 // A form sheet on a wide screen rests at no detent, so it shows no grabber and a new detent leaves it where it is, and it is as tall as its screen when every detent fits its screen.
 TEST_F(NavigationTest, FloatsACardWithoutDetentsThatFitsItsScreen) {
-    const haylen::ui::Presentation::Frame tablet{.display = {0.0F, 0.0F, 2000.0F, 1500.0F}, .safe = {0.0F, 40.0F, 2000.0F, 1440.0F}, .radius = 16.0F, .contentHeight = 300.0F};
+    const haylen::ui::PresentationStyle::Frame tablet{.display = {0.0F, 0.0F, 2000.0F, 1500.0F}, .safe = {0.0F, 40.0F, 2000.0F, 1440.0F}, .radius = 16.0F, .contentHeight = 300.0F};
     const std::vector<haylen::ui::Presentation::Detent> detents{{.kind = haylen::ui::Presentation::Detent::Kind::Medium}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}};
     const auto queue = make("queue");
     const std::shared_ptr<haylen::ui::Presentation> card = getNavigation().present(queue, {.detents = detents});
@@ -858,7 +900,7 @@ TEST_F(NavigationTest, ShowsStillScreensWithoutAllocating) {
 
     const std::shared_ptr<haylen::ui::Presentation> queue = getNavigation().present(make("queue"), {.modal = false, .detents = {{.kind = haylen::ui::Presentation::Detent::Kind::Medium}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}}});
     const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("compose"), {.detents = {{.kind = haylen::ui::Presentation::Detent::Kind::Fit}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}}, .detent = 1});
-    const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(make("info"), {.style = haylen::ui::Presentation::Style::Popover, .anchor = getArea("home")});
+    const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(make("info"), {.style = std::string(haylen::ui::Presentation::kPopover), .anchor = getArea("home")});
     settle();
     EXPECT_EQ(measure(), frameAlone);
 }
@@ -1098,7 +1140,7 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
     EXPECT_EQ(getFixture().lua("local shown = ui.presentations() return tostring(shown[#shown] == side) .. ' ' .. tostring(shown[#shown - 1] == menu)"), "true true");
     EXPECT_NE(getFixture().lua("ui.present(Page, {detents = {'half'}})").find("A detent is \"medium\", \"large\", \"fit\" or a height in UI units, not half."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present(Page, {detents = {'large'}, detent = 3})").find("from 1 to 1"), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.present({build = Page.build}, {style = 'popover'})").find("A popover needs the node it points at as its anchor."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.present({build = Page.build}, {style = 'popover'})").find("A presentation of the style \"popover\" needs the node it points at as its anchor."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.presentAlert{title = 'Hi'}").find("An alert lists its actions in \"actions\""), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.presentAlert{actions = {{id = 'ok', role = 'maybe'}}}").find("maybe"), std::string::npos);
     EXPECT_NE(getFixture().lua("side:dismiss({result = function() end})").find("cannot be converted to JSON"), std::string::npos);
@@ -1112,8 +1154,9 @@ TEST_F(NavigationTest, ReportsMistakesFromLua) {
     EXPECT_NE(getFixture().lua("stack:push(5)").find("A screen is a table with a \"build\" method, not number."), std::string::npos);
     EXPECT_NE(getFixture().lua("stack:push({build = function() end}, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(getFixture().lua("stack:push({build = function() end}, {effect = 'spin'})").find("No navigation effect is named \"spin\"."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {style = 'popup'})").find("No presentation style is named \"popup\"."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.addPresentationStyle('bare', {})").find("needs the function \"layout\""), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {}}").find("at least one tab"), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {style = 'popup'})").find("error: "), std::string::npos);
 
     // Durations, widths and heights are finite numbers.
     EXPECT_NE(getFixture().lua("stack:push({build = function() end}, {duration = 0 / 0})").find("The \"duration\" of a navigation transition is a finite number of seconds, 0 or more."), std::string::npos);

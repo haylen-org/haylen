@@ -415,7 +415,7 @@ TEST_F(FocusTest, OpensPopoversWithTheFocusInsideAndTheBackClosesThem) {
     std::vector<std::string> log;
     const auto inside = std::make_shared<test::RecordingScreen>(getUi(), "inside", log, R"({"kind": "column", "children": [{"kind": "button", "id": "inner", "text": "Inner", "autofocus": true}, {"kind": "button", "id": "more", "text": "More"}]})");
     key(input::Key::Enter);
-    const std::shared_ptr<Presentation> popover = getUi().getNavigation().present(inside, {.style = Presentation::Style::Popover, .anchor = Region{.gui = gui, .node = "help"}});
+    const std::shared_ptr<Presentation> popover = getUi().getNavigation().present(inside, {.style = std::string(Presentation::kPopover), .anchor = Region{.gui = gui, .node = "help"}});
     frames(20);
     EXPECT_TRUE(isFocused(*inside->getGui(), "inner"));
     key(input::Key::Down);

@@ -24,8 +24,8 @@ namespace haylen::ui {
 PresentationView::PresentationView(Backend& drawing, Context& drawingContext, GuiLayer& pointerLayer) : backend(drawing), context(drawingContext), layer(pointerLayer) {}
 
 // The anchor of a popover counts only while its node drew in this frame or the last one, so a popover whose control went away floats in the middle.
-Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& gui) {
-    Presentation::Frame frame{
+PresentationStyle::Frame PresentationView::prepare(Presentation& presentation, Gui& gui) {
+    PresentationStyle::Frame frame{
         .display = backend.getDisplayRect(),
         .safe = backend.getSafeRect(),
         .pointsPerUnit = backend.getPointsPerUnit(),
@@ -47,20 +47,18 @@ Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& g
 }
 
 // A presentation moves across the width of its surface and down by the room under the top of what rises.
-Transform PresentationView::getPose(const Presentation::Layout& layout, const Navigation::Look& look) const {
+Transform PresentationView::getPose(const PresentationStyle::Layout& layout, const Navigation::Look& look) const {
     const math::Rect2D display = backend.getDisplayRect();
     const float width = layout.surface.isEmpty() ? layout.area.width : layout.surface.width;
     const float top = layout.surface.isEmpty() ? layout.area.y : std::min(layout.area.y, layout.surface.y);
     return look.pose(width, display.getBottom() - top, context.isRightToLeft());
 }
 
-void PresentationView::drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, const Transform& pose, bool interactive) {
+void PresentationView::drawChrome(Presentation& presentation, const PresentationStyle::Layout& layout, const Navigation::Look& look, const Transform& pose, bool interactive) {
     const float shown = 1.0F - look.distance;
-    const Presentation::Style style = presentation.getStyle();
-    const bool floating = style == Presentation::Style::Popover && !layout.compact;
     const math::Vec2 offset = pose.offset;
     // The chrome moves and fades with the screen every frame, so it records into lists of the frame that play under the screen, the surface posed around its center as the screen is.
-    if (presentation.isModal() && style != Presentation::Style::FullScreen && !floating) {
+    if (presentation.isModal() && layout.backdrop) {
         DrawList& backdrop = context.getFrameDrawList();
         Painter painter(backdrop);
         paintBackdrop(painter, shown);
@@ -93,11 +91,9 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
         layer.showRegion(presentation.backdropRegion, backend.getLiftedDisplayRect(), pane);
     }
 
-    const bool card = presentation.isCard(*presentation.lastFrame);
-    const bool sheet = style == Presentation::Style::Sheet || (style == Presentation::Style::Popover && layout.compact);
-    const bool drawer = style == Presentation::Style::Drawer;
-    const bool movable = !look.inert && (sheet || card || drawer) && (presentation.getOptions().detents.size() > 1 || presentation.isDismissible());
-    presentation.surfaceRegion->setInterest(movable ? GestureInterest{.pansHorizontally = drawer, .pansVertically = !drawer} : GestureInterest{});
+    const bool sideways = layout.drag == PresentationStyle::Drag::Start;
+    const bool movable = !look.inert && layout.drag != PresentationStyle::Drag::None && (presentation.getOptions().detents.size() > 1 || presentation.isDismissible());
+    presentation.surfaceRegion->setInterest(movable ? GestureInterest{.pansHorizontally = sideways, .pansVertically = !sideways} : GestureInterest{});
     if (!surface.isEmpty()) {
         layer.showRegion(presentation.surfaceRegion, surface, pane);
     }
@@ -112,7 +108,7 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
 }
 
 // The grabber cycles the detents on a tap, a drag of the surface or the grabber moves the presentation and a press on the backdrop dismisses it.
-void PresentationView::followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect2D& surface, std::optional<Panes::Id> pane) {
+void PresentationView::followRegions(Presentation& presentation, const PresentationStyle::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect2D& surface, std::optional<Panes::Id> pane) {
     if (!layout.grabber.isEmpty()) {
         const math::Rect2D grabber = layout.grabber.translated(offset);
         const math::Rect2D reach = math::Rect2D::fromCenter(grabber.getCenter(), {grabber.width * 2.0F, Presentation::kGrabberBand});
@@ -131,7 +127,7 @@ void PresentationView::followRegions(Presentation& presentation, const Presentat
         }
     }
 
-    followDrag(presentation);
+    followDrag(presentation, layout.drag);
     followBackdrop(presentation, layout.surface.isEmpty() ? layout.surface : surface, look);
 }
 
@@ -142,23 +138,21 @@ void PresentationView::paintBackdrop(Painter& painter, float shown) {
 }
 
 // The surface moves with its screen, a floating card or popover casts the shadow of the theme, and a sheet shows its grabber in the band along its top.
-void PresentationView::paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, math::Vec2 offset) {
+void PresentationView::paintSurface(Painter& painter, const Presentation& presentation, const PresentationStyle::Layout& layout, math::Vec2 offset) {
     if (layout.surface.isEmpty()) {
         return;
     }
 
-    const Presentation::Style style = presentation.getStyle();
-    const Theme::Color role = style == Presentation::Style::FullScreen ? Theme::Color::Background : Theme::Color::Panel;
+    const Theme::Color role = layout.background ? Theme::Color::Background : Theme::Color::Panel;
     const math::Color color = presentation.getOptions().color.value_or(context.getColor(role));
     const math::Rect2D surface = layout.surface.translated(offset);
-    const bool card = presentation.isCard(*presentation.lastFrame);
-    if (card || (style == Presentation::Style::Popover && !layout.compact)) {
+    if (layout.shadow) {
         Surfaces::drawShadow(painter, context, surface, layout.radii[0]);
     }
 
     painter.drawShape({.bounds = surface, .radii = layout.radii, .color = color});
     if (layout.arrow) {
-        Presentation::Layout moved = layout;
+        PresentationStyle::Layout moved = layout;
         moved.arrow = *layout.arrow + offset;
         paintArrow(painter, moved, color);
     }
@@ -171,7 +165,7 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
 }
 
 // The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them. Its sides meet at a right angle at the tip, so it is the half of a square turned by 45 degrees that the clip keeps between the tip and the base.
-void PresentationView::paintArrow(Painter& painter, const Presentation::Layout& layout, math::Color color) {
+void PresentationView::paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color) {
     const math::Vec2 tip = *layout.arrow;
     const float reach = Presentation::kArrowSize + 1.0F;
     const float toward = layout.arrowUp ? 1.0F : -1.0F;
@@ -182,8 +176,8 @@ void PresentationView::paintArrow(Painter& painter, const Presentation::Layout& 
     painter.popClip();
 }
 
-float PresentationView::getDragDistance(const Presentation& presentation, math::Vec2 dragged) const {
-    if (presentation.getStyle() != Presentation::Style::Drawer) {
+float PresentationView::getDragDistance(PresentationStyle::Drag drag, math::Vec2 dragged) const {
+    if (drag != PresentationStyle::Drag::Start) {
         return dragged.y;
     }
 
@@ -191,7 +185,7 @@ float PresentationView::getDragDistance(const Presentation& presentation, math::
 }
 
 // The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed, with a speed that follows the last moments of the motion. The drag ends when the press lets go, which the next update settles.
-void PresentationView::followDrag(Presentation& presentation) {
+void PresentationView::followDrag(Presentation& presentation, PresentationStyle::Drag drag) {
     for (const std::shared_ptr<PointerRegion>& region : {presentation.surfaceRegion, presentation.grabberRegion}) {
         const std::optional<PointerState::Press>& press = region->getState().getPress();
         const bool panning = press && press->isHeld() && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
@@ -203,7 +197,7 @@ void PresentationView::followDrag(Presentation& presentation) {
             presentation.dragStart = presentation.offset;
         }
 
-        const float distance = presentation.dragStart + getDragDistance(presentation, press->position - press->start);
+        const float distance = presentation.dragStart + getDragDistance(drag, press->position - press->start);
         const float seconds = std::max(context.getDeltaSeconds(), 1.0e-4F);
         const float motion = (distance - presentation.offset) / seconds;
         const float weight = std::min(1.0F, seconds / kSpeedWindow);

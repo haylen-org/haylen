@@ -198,6 +198,33 @@ A drawer slides in from the start edge, which is the right edge of a right-to-le
 
 A context menu belongs to a control rather than to the flow, so it is the [`contextMenu`](../lua-api/ui.md#uicontextmenuproperties) node of the GUI. It opens with a right click, a long press or the menu key, and closes with the system back before the navigation goes back.
 
+## Styles of presentations
+
+A style says where a presentation lays out its screen and how it looks: its area, its surface with its corners, shadow and color, its grabber and arrow, whether a modal presentation dims what lies under it, and how the person drags it. The built-in styles are `sheet`, `fullScreen`, `dialog`, `drawer` and `popover`. The navigation keeps its styles by name, and the `style` of a presentation names one. As a presentation opens, the navigation reads the traits of its style: the transition it plays when the presentation names none, whether it may leave the input of the app, and whether it needs an anchor. In every frame it then asks the style whether the presentation becomes another style on that frame, as a popover becomes a sheet on a compact screen, and asks the layout of the style it shows as. The layout reads the screen, the options of the presentation and where a drag or a glide moved it, so a style that rests at detents moves like a sheet.
+
+[`ui.addPresentationStyle`](../lua-api/ui.md#uiaddpresentationstylename-style-options) adds a style from Lua, `Navigation::getPresentationStyles().add` adds a `ui::PresentationStyle` from C++, and a plugin of any language adds one through the service `haylen.ui.PresentationStyles` of the contract. The style added last for a name answers, so a style named `sheet` covers the built-in sheet for the whole app. A presentation keeps the style it was presented with, and leaves at once if that style leaves before it.
+
+```lua
+local ui = require('haylen.ui')
+local m = require('haylen.math')
+
+-- A panel of tools along the end edge, which leaves the app its input and becomes a sheet on a phone.
+ui.addPresentationStyle('tools', {
+    modeless = true,
+    adapt = function(frame)
+        if frame.compact then
+            return 'sheet'
+        end
+    end,
+    layout = function(frame)
+        local panel = m.rect2d(frame.safe.x + frame.safe.width - 360, frame.safe.y, 360, frame.safe.height)
+        return {area = panel, surface = panel, shadow = true, backdrop = false}
+    end,
+}, {owner = scene})
+
+ui.present(Tools(), {style = 'tools', modal = false})
+```
+
 ## Alerts and action sheets
 
 An alert interrupts with a decision, such as whether to delete a draft. An action sheet offers the choices of one control, such as the ways to share a picture. The engine builds both from a title, a message and a list of actions, so they look and behave the same in every app, with the keyboard, a gamepad, a remote and a screen reader.
@@ -393,7 +420,7 @@ class Frame final {
 
 ## From plugins
 
-A plugin of any language drives the same navigation through the service `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ client is `haylen::ui::NavigationClient`. Its screens are objects of the interface `haylen.ui.Screen`: `build` returns the tree of nodes of the GUI of the screen, as `haylen.ui.Guis` mounts a tree, and the other functions hear the same steps of its life as a `ui::Screen`, until `remove` ends it. A stack, tabs and a split show their screens in the area of a node of a GUI that the plugin mounted through `haylen.ui.Guis`, and each returns a handle that goes stale once it closed, whoever closed it, while the end of the owner it was created with closes it. `createStack` makes a stack that `push`, `pop`, `popToRoot` and `replace` change, `createTabs` makes tabs whose stacks `getTabStack` returns and `selectTab` shows, `createSplit` makes a split whose detail `showDetail` and `clearDetail` change and `setSplitLayout` expands or collapses, and `present` shows a screen as a sheet, a full screen cover, a dialog, a drawer or a popover until `dismiss`. A transition names its effect, a built-in one or one that the service `haylen.ui.NavigationEffects` added, or leaves it empty for the effect of the change, and a duration of 0 takes the duration of the engine. An effect of the interface `haylen.ui.NavigationEffect` answers `pose` with every field of the pose, so a screen at rest has no offset, a scale of 1, an opacity of 1 and a white tint. The [reference of the contract](../reference/contract.md) lists every function and option.
+A plugin of any language drives the same navigation through the service `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ client is `haylen::ui::NavigationClient`. Its screens are objects of the interface `haylen.ui.Screen`: `build` returns the tree of nodes of the GUI of the screen, as `haylen.ui.Guis` mounts a tree, and the other functions hear the same steps of its life as a `ui::Screen`, until `remove` ends it. A stack, tabs and a split show their screens in the area of a node of a GUI that the plugin mounted through `haylen.ui.Guis`, and each returns a handle that goes stale once it closed, whoever closed it, while the end of the owner it was created with closes it. `createStack` makes a stack that `push`, `pop`, `popToRoot` and `replace` change, `createTabs` makes tabs whose stacks `getTabStack` returns and `selectTab` shows, `createSplit` makes a split whose detail `showDetail` and `clearDetail` change and `setSplitLayout` expands or collapses, and `present` shows a screen in a style of `haylen.ui.PresentationStyles`, a sheet, a full screen cover, a dialog, a drawer, a popover or a style that a plugin added, until `dismiss`. A style of the interface `haylen.ui.PresentationStyle` answers `describe` with its traits once as the service adds it, `adapt` with the name of the style that a presentation takes on a frame or an empty name, and `layout` with every field of the layout. A transition names its effect, a built-in one or one that the service `haylen.ui.NavigationEffects` added, or leaves it empty for the effect of the change, and a duration of 0 takes the duration of the engine. An effect of the interface `haylen.ui.NavigationEffect` answers `pose` with every field of the pose, so a screen at rest has no offset, a scale of 1, an opacity of 1 and a white tint. The [reference of the contract](../reference/contract.md) lists every function and option.
 
 ```cpp
 #include "haylen/ui/NavigationClient.hpp"

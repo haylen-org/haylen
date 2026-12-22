@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `71b7f27f892f0241944344b8f683f3c21d5e7f5a170a45a01bb842f9e0d29825`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8b0c0cf7fa1e0e20c220da180c104607b2ac6b330a25a9765ca1ca694eb0a24b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -50,6 +50,67 @@ typedef struct HaylenUiNavigationEffectPose {
 
 // The id of the type of `HaylenUiNavigationEffectPose`, the hash of `haylen.ui.NavigationEffect.Pose`.
 static const uint64_t HAYLEN_UI_NAVIGATION_EFFECT_POSE_TYPE = 0x53CDCE5EBD5002E8ULL;
+
+// How the person drags the surface toward where it closes.
+enum HaylenUiPresentationStyleDrag { HAYLEN_UI_PRESENTATION_STYLE_DRAG_NONE = 0, HAYLEN_UI_PRESENTATION_STYLE_DRAG_DOWN = 1, HAYLEN_UI_PRESENTATION_STYLE_DRAG_START = 2, HAYLEN_UI_PRESENTATION_STYLE_DRAG_DETENTS = 3 };
+
+// What every presentation of the style takes as it is presented.
+typedef struct HaylenUiPresentationStyleTraits {
+    HaylenStruct header;
+    HaylenString effect;
+    float duration;
+    bool modeless;
+    bool anchored;
+} HaylenUiPresentationStyleTraits;
+
+// The id of the type of `HaylenUiPresentationStyleTraits`, the hash of `haylen.ui.PresentationStyle.Traits`.
+static const uint64_t HAYLEN_UI_PRESENTATION_STYLE_TRAITS_TYPE = 0xD75CC04C6A3FC136ULL;
+
+// What the layout of a presentation depends on, with the options of the presentation.
+typedef struct HaylenUiPresentationStyleFrame {
+    HaylenStruct header;
+    HaylenRect display;
+    HaylenRect safe;
+    float pointsPerUnit;
+    float radius;
+    float contentHeight;
+    bool anchored;
+    HaylenRect anchor;
+    bool rightToLeft;
+    bool compact;
+    float offset;
+    float top;
+    float highest;
+    float lowest;
+    bool modal;
+    float width;
+    float maxWidth;
+    float maxHeight;
+    bool grabber;
+} HaylenUiPresentationStyleFrame;
+
+// The id of the type of `HaylenUiPresentationStyleFrame`, the hash of `haylen.ui.PresentationStyle.Frame`.
+static const uint64_t HAYLEN_UI_PRESENTATION_STYLE_FRAME_TYPE = 0x6382354624473678ULL;
+
+// Where a presentation lays out its screen and how it looks.
+typedef struct HaylenUiPresentationStyleLayout {
+    HaylenStruct header;
+    HaylenRect area;
+    HaylenRect surface;
+    HaylenVec4 radii;
+    HaylenRect grabber;
+    bool arrow;
+    HaylenVec2 arrowTip;
+    bool arrowUp;
+    float behindScale;
+    bool backdrop;
+    bool shadow;
+    bool background;
+    uint32_t drag;
+} HaylenUiPresentationStyleLayout;
+
+// The id of the type of `HaylenUiPresentationStyleLayout`, the hash of `haylen.ui.PresentationStyle.Layout`.
+static const uint64_t HAYLEN_UI_PRESENTATION_STYLE_LAYOUT_TYPE = 0xC04533701D293139ULL;
 
 // What a pointer did.
 enum HaylenUiLayerPointerPhase { HAYLEN_UI_LAYER_POINTER_PHASE_DOWN = 0, HAYLEN_UI_LAYER_POINTER_PHASE_MOVE = 1, HAYLEN_UI_LAYER_POINTER_PHASE_UP = 2, HAYLEN_UI_LAYER_POINTER_PHASE_CANCEL = 3, HAYLEN_UI_LAYER_POINTER_PHASE_WHEEL = 4, HAYLEN_UI_LAYER_POINTER_PHASE_ENTER = 5, HAYLEN_UI_LAYER_POINTER_PHASE_LEAVE = 6 };
@@ -285,9 +346,6 @@ static const uint64_t HAYLEN_UI_THEMES_CHANGE_TYPE = 0x8565ADC308768722ULL;
 // How a split lays out its list and its detail.
 enum HaylenUiNavigationSplitLayout { HAYLEN_UI_NAVIGATION_SPLIT_LAYOUT_EXPANDED = 0, HAYLEN_UI_NAVIGATION_SPLIT_LAYOUT_COLLAPSED = 1 };
 
-// The kinds of presentations.
-enum HaylenUiNavigationPresentationStyle { HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_SHEET = 0, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_FULL_SCREEN = 1, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_DIALOG = 2, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_DRAWER = 3, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_POPOVER = 4 };
-
 // How a sheet shows on a wide screen.
 enum HaylenUiNavigationSheetSize { HAYLEN_UI_NAVIGATION_SHEET_SIZE_FORM = 0, HAYLEN_UI_NAVIGATION_SHEET_SIZE_PAGE = 1 };
 
@@ -373,7 +431,7 @@ static const uint64_t HAYLEN_UI_NAVIGATION_DETENT_TYPE = 0xB58373BB8026066CULL;
 typedef struct HaylenUiNavigationPresentation {
     HaylenStruct header;
     HaylenObject screen;
-    uint32_t style;
+    HaylenString style;
     HaylenUiNavigationTransition transition;
     bool dismissible;
     bool modal;
@@ -493,6 +551,16 @@ typedef struct HaylenUiNavigationEffectTable {
     // Returns how the screen draws at a point of its transition.
     HaylenResult (*pose)(void* self, const HaylenUiNavigationEffectFrame* frame, HaylenUiNavigationEffectPose* result, HaylenError* error);
 } HaylenUiNavigationEffectTable;
+
+// How the presentations of a style lay out, look and move, which `haylen.ui.PresentationStyles` keeps by name, such as a panel that slides in from the end edge. The navigation reads the traits of the style once as it presents a screen, and in every frame that the presentation draws asks whether the style becomes another one on that frame, then asks the layout of the style it shows as.
+typedef struct HaylenUiPresentationStyleTable {
+    // Returns the traits of the style.
+    HaylenResult (*describe)(void* self, HaylenUiPresentationStyleTraits* result, HaylenError* error);
+    // Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style.
+    HaylenResult (*adapt)(void* self, const HaylenUiPresentationStyleFrame* frame, HaylenString* result, HaylenError* error);
+    // Returns where a presentation lays out its screen and how it looks on a frame.
+    HaylenResult (*layout)(void* self, const HaylenUiPresentationStyleFrame* frame, HaylenUiPresentationStyleLayout* result, HaylenError* error);
+} HaylenUiPresentationStyleTable;
 
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
@@ -641,6 +709,17 @@ typedef struct HaylenUiNavigationEffectsTable {
     // Removes an effect, so its name answers with the effect added before it.
     HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
 } HaylenUiNavigationEffectsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiPresentationStylesTable`.
+static const char HAYLEN_UI_PRESENTATION_STYLES_SERVICE[] = "haylen.ui.PresentationStyles";
+
+// The styles that presentations name, the built-in `sheet`, `fullScreen`, `dialog`, `drawer` and `popover` and those that the app and its plugins add. The style added last for a name answers, so a plugin covers a built-in style, and the one before it answers again once it leaves. A presentation keeps the style it was presented with and leaves at once if that style leaves before it.
+typedef struct HaylenUiPresentationStylesTable {
+    // Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject style, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a style, so its name answers with the style added before it.
+    HaylenResult (*remove)(void* self, HaylenHandle style, HaylenError* error);
+} HaylenUiPresentationStylesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.
 static const char HAYLEN_UI_COMPONENT_KINDS_SERVICE[] = "haylen.ui.ComponentKinds";

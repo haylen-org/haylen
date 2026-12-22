@@ -136,11 +136,11 @@ std::shared_ptr<Presentation> Navigation::presentAlert(Alert alert) {
     const Alert& shown = screen->getAlert();
     Presentation::Options options{.dismissible = shown.findCancel() != nullptr};
     if (shown.style == Alert::Style::Alert) {
-        options.style = Presentation::Style::Dialog;
+        options.style = Presentation::kDialog;
         return present(std::move(screen), std::move(options));
     }
 
-    options.style = shown.anchor ? Presentation::Style::Popover : Presentation::Style::Sheet;
+    options.style = shown.anchor ? Presentation::kPopover : Presentation::kSheet;
     options.dismissible = true;
     options.anchor = shown.anchor;
     options.detents = {{.kind = Presentation::Detent::Kind::Fit}};

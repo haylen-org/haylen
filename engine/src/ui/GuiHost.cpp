@@ -22,6 +22,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Presentation.hpp"
+#include "haylen/ui/PresentationStyle.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -305,8 +306,8 @@ void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, cons
 }
 
 void GuiHost::drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert) {
-    const Presentation::Frame frame = presentationView.prepare(presentation, *entry.gui);
-    const Presentation::Layout layout = presentation.getLayout(frame);
+    const PresentationStyle::Frame frame = presentationView.prepare(presentation, *entry.gui);
+    const PresentationStyle::Layout layout = presentation.getLayout(frame);
     const Transform pose = presentationView.getPose(layout, look);
     const float lift = backend.getKeyboardOffset();
     Transform lifted = pose;

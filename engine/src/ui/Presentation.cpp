@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,24 +37,19 @@ Presentation::Presentation(Navigation& owner, std::shared_ptr<Screen> presented,
         throw std::invalid_argument("The height of a detent must be finite and positive.");
     }
 
-    if (!options.modal && options.style != Style::Sheet) {
-        throw std::invalid_argument("Only a sheet can leave the input of the app under it, so only a sheet can be not modal.");
+    style = navigation.getPresentationStyles().get(options.style);
+    const PresentationStyle::Traits traits = style.entry->getTraits();
+    if (!options.modal && !traits.modeless) {
+        throw std::invalid_argument(std::format("A presentation of the style \"{}\" takes the input and the focus of everything under it, so only a style that leaves them, such as a sheet, can be not modal.", options.style));
     }
 
-    if (options.style == Style::Popover && !options.anchor) {
-        throw std::invalid_argument("A popover needs the node it points at as its anchor.");
+    if (traits.anchored && !options.anchor) {
+        throw std::invalid_argument(std::format("A presentation of the style \"{}\" needs the node it points at as its anchor.", options.style));
     }
 
     detent = options.detent;
     restedDetent = detent;
-    NavigationTransition fallback{.effect = std::string(NavigationTransition::kRise)};
-    if (options.style == Style::Dialog || options.style == Style::Popover) {
-        fallback = {.effect = std::string(NavigationTransition::kFade), .duration = kDialogDuration};
-    } else if (options.style == Style::Drawer) {
-        fallback = {.effect = std::string(NavigationTransition::kSlide)};
-    }
-
-    transition = options.transition.value_or(fallback);
+    transition = options.transition.value_or(traits.transition);
     effect = navigation.getEffects().get(transition.effect);
 }
 
@@ -118,15 +114,24 @@ void Presentation::setDetent(std::size_t index) {
         return;
     }
 
-    if (lastFrame && !isCard(*lastFrame)) {
-        const float shown = getSheetLayout(*lastFrame).surface.y;
-        offset = shown - getDetentTop(*lastFrame, index);
+    if (lastFrame) {
+        const PresentationStyle::Layout shown = getLayout(*lastFrame);
+        if (shown.drag == PresentationStyle::Drag::Detents) {
+            offset = shown.surface.y - getDetentTop(*lastFrame, index);
+        }
     }
 
     detent = index;
 }
 
+// A presentation whose style left leaves at once, since nothing lays it out any longer.
 void Presentation::advance(float deltaSeconds) {
+    if (style.get() == nullptr && phase != Phase::Gone) {
+        reason = reason.value_or(Reason::Owner);
+        finishLeaving();
+        return;
+    }
+
     if (!dragging && offset != 0.0F && phase != Phase::Leaving) {
         offset -= offset * std::min(1.0F, deltaSeconds * kGlideSpeed);
         offset = std::fabs(offset) < 0.5F ? 0.0F : offset;
@@ -204,30 +209,14 @@ float Presentation::getDistance() const {
     return 1.0F;
 }
 
-// A screen is compact while its safe area is narrower than a form sheet with its margins, in UI units or in the points that sheet spans in the physical scale mode, such as a phone in portrait whatever the scale of its UI, or too short to float a card in.
-bool Presentation::isCompact(const Frame& frame) const {
-    const float formWidth = kSheetWidth + kSheetMargin * 2.0F;
-    const bool narrow = frame.safe.width < formWidth || frame.safe.width * frame.pointsPerUnit < formWidth * Scaling::kPointsPerUnit;
-    return narrow || frame.safe.height < kSheetMargin * 4.0F;
-}
-
-bool Presentation::isCard(const Frame& frame) const {
-    return options.style == Style::Sheet && options.size == Size::Form && !isCompact(frame);
-}
-
 bool Presentation::canLowerDetent() const {
-    return detent > 0 && lastFrame && isSheet(*lastFrame) && !isCard(*lastFrame);
-}
-
-bool Presentation::isSheet(const Frame& frame) const {
-    return options.style == Style::Sheet || (options.style == Style::Popover && isCompact(frame));
+    return detent > 0 && lastFrame && getLayout(*lastFrame).drag == PresentationStyle::Drag::Detents;
 }
 
 // A detent rests the top of the surface: at the top of the safe area for the large one, at half the screen for the medium one, and above the bottom of the safe area by the height of the screen, or the height of the detent, plus the band of the grabber.
-float Presentation::getDetentTop(const Frame& frame, std::size_t index) const {
+float Presentation::getDetentTop(const PresentationStyle::Frame& frame, std::size_t index) const {
     const float largeTop = frame.safe.y + kSheetTop;
-    const bool grabbed = options.grabber.value_or(options.detents.size() > 1);
-    const float band = grabbed ? kGrabberBand : 0.0F;
+    const float band = hasGrabber() ? kGrabberBand : 0.0F;
     const Detent& entry = options.detents[index];
     float top = largeTop;
     switch (entry.kind) {
@@ -247,156 +236,53 @@ float Presentation::getDetentTop(const Frame& frame, std::size_t index) const {
     return std::clamp(top, largeTop, std::max(largeTop, frame.safe.getBottom() - band));
 }
 
-Presentation::Layout Presentation::getLayout(const Frame& frame) const {
-    switch (options.style) {
-    case Style::FullScreen:
-        return {.area = frame.safe, .surface = frame.display};
-    case Style::Dialog:
-        return {.area = frame.safe};
-    case Style::Drawer:
-        return getDrawerLayout(frame);
-    case Style::Popover:
-        return isCompact(frame) ? getSheetLayout(frame) : getPopoverLayout(frame);
-    case Style::Sheet:
-        break;
-    }
-
-    return getSheetLayout(frame);
-}
-
-float Presentation::getAreaWidth(const Frame& frame) const {
-    return getLayout(frame).area.width;
-}
-
-// A sheet rests at its detent, grows and shrinks as a drag moves it between detents, stretches a little past its highest detent, and moves down whole below its lowest one. A form sheet on a wide screen floats as a card in the middle that a drag moves down whole, and since it rests at no detent it shows no grabber.
-Presentation::Layout Presentation::getSheetLayout(const Frame& frame) const {
-    const bool compact = isCompact(frame);
-    const float radius = frame.radius;
-    Layout layout{.compact = compact};
-    if (isCard(frame)) {
-        const float width = std::min(options.maxWidth, frame.safe.width - kSheetMargin * 2.0F);
-        const float height = std::min(getCardHeight(frame), frame.safe.height - kSheetMargin * 2.0F);
-        const float moved = offset >= 0.0F ? offset : offset * kStretch;
-        const math::Rect2D card{frame.safe.getCenter().x - width * 0.5F, frame.safe.getCenter().y - height * 0.5F + moved, width, height};
-        layout.surface = card;
-        layout.area = card;
-        layout.radii = {radius, radius, radius, radius};
-        return layout;
-    }
-
-    const bool grabbed = options.grabber.value_or(options.detents.size() > 1);
-    const float band = grabbed ? kGrabberBand : 0.0F;
-
-    float highest = frame.display.getBottom();
-    float lowest = frame.display.y;
+// The top of the surface follows the detent it rests at and the move of a drag or a glide, and stretches a little past the highest detent.
+PresentationStyle::Frame Presentation::complete(const PresentationStyle::Frame& frame) const {
+    PresentationStyle::Frame completed = frame;
+    completed.compact = PresentationStyle::isCompact(frame);
+    completed.offset = offset;
+    completed.highest = frame.display.getBottom();
+    completed.lowest = frame.display.y;
     for (std::size_t index = 0; index < options.detents.size(); ++index) {
         const float top = getDetentTop(frame, index);
-        highest = std::min(highest, top);
-        lowest = std::max(lowest, top);
+        completed.highest = std::min(completed.highest, top);
+        completed.lowest = std::max(completed.lowest, top);
     }
 
-    float top = getDetentTop(frame, detent) + offset;
-    if (top < highest) {
-        top = highest - (highest - top) * kStretch;
+    completed.top = getDetentTop(frame, detent) + offset;
+    if (completed.top < completed.highest) {
+        completed.top = completed.highest - (completed.highest - completed.top) * kStretch;
     }
 
-    const float resized = std::min(top, lowest);
-    const float shift = top - resized;
-    float left = frame.display.x;
-    float width = frame.display.width;
-    float areaLeft = frame.safe.x;
-    float areaWidth = frame.safe.width;
-    if (!compact) {
-        width = std::min(kPageWidth, frame.safe.width - kSheetMargin * 2.0F);
-        left = frame.safe.getCenter().x - width * 0.5F;
-        areaLeft = left;
-        areaWidth = width;
-    }
-
-    layout.surface = {left, resized + shift, width, frame.display.getBottom() - resized};
-    layout.area = {areaLeft, resized + band + shift, areaWidth, std::max(0.0F, frame.safe.getBottom() - resized - band)};
-    layout.radii = {radius, radius, 0.0F, 0.0F};
-    layout.grabber = grabbed ? math::Rect2D::fromCenter({left + width * 0.5F, layout.surface.y + band * 0.5F}, kGrabberSize) : math::Rect2D{};
-
-    // The GUIs behind a modal sheet shrink as it nears the top of the screen, from half the screen up.
-    const float half = frame.display.getBottom() - frame.display.height * 0.5F;
-    const float largeTop = frame.safe.y + kSheetTop;
-    if (compact && options.modal && half > largeTop) {
-        const float near = std::clamp((half - top) / (half - largeTop), 0.0F, 1.0F);
-        layout.behindScale = 1.0F - (1.0F - kBehindScale) * near;
-    }
-
-    return layout;
+    return completed;
 }
 
-// A card is as tall as its tallest detent when every detent is the height its screen measures or a height of its own, such as a picker, and otherwise as tall as a form sheet grows.
-float Presentation::getCardHeight(const Frame& frame) const {
-    float tallest = 0.0F;
-    for (const Detent& entry : options.detents) {
-        switch (entry.kind) {
-        case Detent::Kind::Fit:
-            tallest = std::max(tallest, frame.contentHeight);
-            break;
-        case Detent::Kind::Height:
-            tallest = std::max(tallest, entry.height);
-            break;
-        case Detent::Kind::Medium:
-        case Detent::Kind::Large:
-            return options.maxHeight;
-        }
+const PresentationStyle& Presentation::getShownStyle(const PresentationStyle::Frame& frame) const {
+    const PresentationStyle& own = *style.get();
+    const std::string adapted = own.adapt(*this, frame);
+    if (adapted.empty()) {
+        return own;
     }
 
-    return std::min(tallest, options.maxHeight);
+    const PresentationStyle* shown = navigation.getPresentationStyles().find(adapted);
+    if (shown == nullptr) {
+        throw std::invalid_argument(std::format("The presentation style \"{}\" becomes the style \"{}\" on this screen, which no one added.", options.style, adapted));
+    }
+
+    return *shown;
 }
 
-// A drawer covers the whole height at the start edge, as wide as its width within most of the screen, rounds its end corners, and a drag toward the start moves it out.
-Presentation::Layout Presentation::getDrawerLayout(const Frame& frame) const {
-    const float width = std::min(options.width.value_or(kDrawerWidth), frame.display.width * 0.85F);
-    const float moved = std::max(0.0F, offset);
-    const float radius = frame.radius;
-    Layout layout;
-    if (frame.rightToLeft) {
-        const float left = frame.display.getRight() - width + moved;
-        const float inset = frame.display.getRight() - frame.safe.getRight();
-        layout.surface = {left, frame.display.y, width, frame.display.height};
-        layout.area = {left, frame.safe.y, std::max(0.0F, width - inset), frame.safe.height};
-        layout.radii = {radius, 0.0F, 0.0F, radius};
-        return layout;
+PresentationStyle::Layout Presentation::getLayout(const PresentationStyle::Frame& frame) const {
+    if (style.get() == nullptr) {
+        return {.backdrop = false};
     }
 
-    const float left = frame.display.x - moved;
-    const float inset = frame.safe.x - frame.display.x;
-    layout.surface = {left, frame.display.y, width, frame.display.height};
-    layout.area = {left + inset, frame.safe.y, std::max(0.0F, width - inset), frame.safe.height};
-    layout.radii = {0.0F, radius, radius, 0.0F};
-    return layout;
+    const PresentationStyle::Frame completed = complete(frame);
+    return getShownStyle(completed).layout(*this, completed);
 }
 
-// A popover sits under its anchor when its screen fits there or there is more room below than above, and over it otherwise, within the safe area, with its arrow at the middle of the anchor as far as its rounded corners allow. A popover whose anchor did not draw floats in the middle.
-Presentation::Layout Presentation::getPopoverLayout(const Frame& frame) const {
-    const float width = std::min(options.width.value_or(kPopoverWidth), frame.safe.width - kSheetMargin * 2.0F);
-    const float radius = frame.radius;
-    Layout layout{.radii = {radius, radius, radius, radius}};
-    if (!frame.anchor) {
-        const float height = std::min(frame.contentHeight, frame.safe.height - kSheetMargin * 2.0F);
-        layout.surface = math::Rect2D::fromCenter(frame.safe.getCenter(), {width, height});
-        layout.area = layout.surface;
-        return layout;
-    }
-
-    const math::Rect2D& anchor = *frame.anchor;
-    const float below = frame.safe.getBottom() - anchor.getBottom() - kArrowSize - kSheetMargin;
-    const float above = anchor.y - frame.safe.y - kArrowSize - kSheetMargin;
-    const bool under = frame.contentHeight <= below || below >= above;
-    const float height = std::max(0.0F, std::min(frame.contentHeight, under ? below : above));
-    const float left = std::clamp(anchor.getCenter().x - width * 0.5F, frame.safe.x + kSheetMargin, std::max(frame.safe.x + kSheetMargin, frame.safe.getRight() - kSheetMargin - width));
-    const float top = under ? anchor.getBottom() + kArrowSize : anchor.y - kArrowSize - height;
-    layout.surface = {left, top, width, height};
-    layout.area = layout.surface;
-    const float tipX = std::clamp(anchor.getCenter().x, left + radius + kArrowSize, std::max(left + radius + kArrowSize, left + width - radius - kArrowSize));
-    layout.arrow = math::Vec2{tipX, under ? anchor.getBottom() : anchor.y};
-    layout.arrowUp = under;
-    return layout;
+float Presentation::getAreaWidth(const PresentationStyle::Frame& frame) const {
+    return getLayout(frame).area.width;
 }
 
 void Presentation::drag(float distance, float value) {
@@ -405,18 +291,21 @@ void Presentation::drag(float distance, float value) {
     speed = value;
 }
 
-// A sheet heads to the detent nearest to where its speed would carry it, and past half the room under its lowest detent it leaves. A card, a drawer and a page leave once dragged a third of their length or flung, and glide back otherwise.
+// A sheet heads to the detent nearest to where its speed would carry it, and past half the room under its lowest detent it leaves. A card and a drawer leave once dragged a third of their length or flung, and glide back otherwise.
 void Presentation::release() {
     dragging = false;
     if (!lastFrame) {
         return;
     }
 
-    const Frame& frame = *lastFrame;
-    const Layout layout = getLayout(frame);
-    const bool sliding = options.style == Style::Drawer || isCard(frame);
-    if (sliding) {
-        const float length = options.style == Style::Drawer ? layout.surface.width : layout.surface.height;
+    const PresentationStyle::Frame& frame = *lastFrame;
+    const PresentationStyle::Layout layout = getLayout(frame);
+    if (layout.drag == PresentationStyle::Drag::None) {
+        return;
+    }
+
+    if (layout.drag != PresentationStyle::Drag::Detents) {
+        const float length = layout.drag == PresentationStyle::Drag::Start ? layout.surface.width : layout.surface.height;
         if (offset > length / 3.0F || (speed > kFlingSpeed && offset > 0.0F)) {
             static_cast<void>(dismissByPerson());
         }

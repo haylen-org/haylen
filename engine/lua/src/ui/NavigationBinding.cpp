@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,10 +37,13 @@
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/Presentation.hpp"
+#include "haylen/ui/PresentationStyle.hpp"
+#include "haylen/ui/PresentationStyles.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "runtime/Owners.hpp"
 #include "ui/ScriptedNavigationEffect.hpp"
+#include "ui/ScriptedPresentationStyle.hpp"
 #include "ui/ScriptedScreen.hpp"
 #include "ui/UiBinding.hpp"
 
@@ -673,6 +677,33 @@ int NavigationBinding::addEffect(lua_State* L) {
     return 1;
 }
 
+// Adds a style of presentations with `ui.addPresentationStyle(name, {layout = function(frame) return {area = area} end, adapt = function(frame) end, transition, modeless, anchored}, {owner})`, which presentations then name in their `style`, and returns the connection that removes it.
+int NavigationBinding::addPresentationStyle(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const lua::Options fields(L, 2, {kPresentationStyleFields});
+    haylen::ui::PresentationStyle::Traits traits;
+    fields.read("modeless", traits.modeless);
+    fields.read("anchored", traits.anchored);
+    if (lua_getfield(L, 2, "transition") != LUA_TNIL) {
+        traits.transition = readTransition(L, -1, traits.transition);
+    }
+
+    lua_pop(L, 1);
+    if (lua_getfield(L, 2, "layout") != LUA_TFUNCTION) {
+        throw std::invalid_argument("The presentation style \"" + name + "\" needs the function \"layout\", which returns where a presentation lays out and how it looks.");
+    }
+
+    lua_pop(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
+    auto layOut = lua::Owners::readFunction(L, 2, "layout", listener.owner);
+    auto adapt = lua::Owners::readFunction(L, 2, "adapt", listener.owner);
+    auto style = std::make_shared<ScriptedPresentationStyle>(L, std::move(traits), std::move(layOut), std::move(adapt));
+    haylen::core::Connection connection = getNavigation(L).getPresentationStyles().add(std::move(name), std::move(style), listener.lifetime);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
 // Shows a message with `ui.showMessage{style = 'snackbar', text = 'Photo deleted.', action = 'Undo', priority = 'high', owner = scene, onAction = function(event) end, onDismiss = function(event) end}`.
 int NavigationBinding::showMessage(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -1138,7 +1169,7 @@ int NavigationBinding::presentationScreen(lua_State* L) {
 }
 
 int NavigationBinding::presentationStyle(lua_State* L) {
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Presentation::Style>::name(lua::Userdata::check<haylen::ui::Presentation>(L, 1).getStyle()));
+    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Presentation>(L, 1).getStyle());
     return 1;
 }
 
@@ -1226,6 +1257,7 @@ void NavigationBinding::addTo(lua_State* L, int module) {
         {"presentAlert", &lua::Binding::native<&presentAlert>},
         {"showMessage", &lua::Binding::native<&showMessage>},
         {"addNavigationEffect", &lua::Binding::native<&addEffect>},
+        {"addPresentationStyle", &lua::Binding::native<&addPresentationStyle>},
         {"setMessageArea", &lua::Binding::native<&setMessageArea>},
         {"newRouter", &lua::Binding::native<&router>},
         {"goBack", &lua::Binding::native<&goBack>},

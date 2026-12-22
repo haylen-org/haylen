@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d49f500cb8cbf08c38210d90f0b179df3058307c2e9c4df1bca515f9980a5154`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e56ae895237414d8c783b8470c387ae730b5577829eabdd6d81280a5add4924f`.
 #pragma once
 
 #include <array>
@@ -24,15 +24,6 @@ class NavigationClient final {
     enum class SplitLayout : std::uint32_t {
         Expanded,
         Collapsed,
-    };
-
-    // The kinds of presentations.
-    enum class PresentationStyle : std::uint32_t {
-        Sheet,
-        FullScreen,
-        Dialog,
-        Drawer,
-        Popover,
     };
 
     // How a sheet shows on a wide screen.
@@ -231,7 +222,7 @@ class NavigationClient final {
     // How a screen shows over every GUI.
     struct Presentation {
         ScreenClient screen{};
-        NavigationClient::PresentationStyle style{};
+        std::string_view style{};
         NavigationClient::Transition transition{};
         bool dismissible{};
         bool modal{};
@@ -253,7 +244,7 @@ class NavigationClient final {
             result.header.type = HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE;
             result.header.next = value.next;
             result.screen = value.screen.getObject();
-            result.style = static_cast<std::uint32_t>(value.style);
+            result.style = haylen::core::ContractValues::toC(value.style);
             result.transition = NavigationClient::Transition::toC(value.transition);
             result.dismissible = value.dismissible;
             result.modal = value.modal;
@@ -274,7 +265,7 @@ class NavigationClient final {
         [[nodiscard]] static Presentation fromC(const HaylenUiNavigationPresentation& value) noexcept {
             Presentation result;
             result.screen = ScreenClient(value.screen);
-            result.style = static_cast<NavigationClient::PresentationStyle>(value.style);
+            result.style = haylen::core::ContractValues::fromC(value.style);
             result.transition = NavigationClient::Transition::fromC(value.transition);
             result.dismissible = value.dismissible;
             result.modal = value.modal;
@@ -469,10 +460,6 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::ui::NavigationClient::SplitLayout> : EnumTable<haylen::ui::NavigationClient::SplitLayout> {
     static constexpr std::array<Entry, 2> kNames{{{"expanded", Value::Expanded}, {"collapsed", Value::Collapsed}}};
-};
-
-template <> struct EnumNames<haylen::ui::NavigationClient::PresentationStyle> : EnumTable<haylen::ui::NavigationClient::PresentationStyle> {
-    static constexpr std::array<Entry, 5> kNames{{{"sheet", Value::Sheet}, {"fullScreen", Value::FullScreen}, {"dialog", Value::Dialog}, {"drawer", Value::Drawer}, {"popover", Value::Popover}}};
 };
 
 template <> struct EnumNames<haylen::ui::NavigationClient::SheetSize> : EnumTable<haylen::ui::NavigationClient::SheetSize> {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `325a95040cf209c6712cd04a01c5719119fdc980395fc6bb7c526a9a27e9224f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9b70acd4ff37549ff300e3395d96611a3c977aeecfbb3336d0a6757b1d9e3827`.
 #pragma once
 
 #include <array>
@@ -338,7 +338,7 @@ class NavigationClientBinding final {
         lua_pop(L, 1);
         lua_getfield(L, table, "style");
         if (!lua_isnil(L, -1)) {
-            result.style = haylen::lua::Stack::read<haylen::ui::NavigationClient::PresentationStyle>(L, -1);
+            result.style = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "transition");

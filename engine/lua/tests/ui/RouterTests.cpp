@@ -84,7 +84,7 @@ class RouterTest : public ::testing::Test, public test::LuaUiFixture {
             {.name = "home", .path = "home", .tab = "home"},
             {.name = "artist", .path = "artist/{artist}", .tab = "search", .screen = named("artist", "artist")},
             {.name = "album", .path = "artist/{artist}/album/{id:integer}", .query = {{"track", haylen::ui::Router::Type::Integer}}, .parent = "artist", .screen = named("album", "id")},
-            {.name = "player", .path = "player", .presentation = haylen::ui::Presentation::Options{.style = haylen::ui::Presentation::Style::FullScreen}, .screen = named("player")},
+            {.name = "player", .path = "player", .presentation = haylen::ui::Presentation::Options{.style = std::string(haylen::ui::Presentation::kFullScreen)}, .screen = named("player")},
         };
     }
 

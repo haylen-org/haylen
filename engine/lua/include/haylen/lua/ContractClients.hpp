@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e0779130905004530a48e006827d420519f3ec6361860e77a2f5b8fd346aa86b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec599660021ebdbeb059480089de3e4c483dad4332f413872865f446a60fe1cd`.
 #pragma once
 
 #include <array>
@@ -155,6 +155,8 @@
 #include "haylen/lua/ui/NavigationEffectClientBinding.hpp"
 #include "haylen/lua/ui/NavigationEffectsClientBinding.hpp"
 #include "haylen/lua/ui/PainterClientBinding.hpp"
+#include "haylen/lua/ui/PresentationStyleClientBinding.hpp"
+#include "haylen/lua/ui/PresentationStylesClientBinding.hpp"
 #include "haylen/lua/ui/ScreenClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionsClientBinding.hpp"
@@ -315,6 +317,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::ThemesClientBinding::kMetatable, haylen::lua::ui::ThemesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::NavigationClientBinding::kMetatable, haylen::lua::ui::NavigationClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::NavigationEffectsClientBinding::kMetatable, haylen::lua::ui::NavigationEffectsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::PresentationStylesClientBinding::kMetatable, haylen::lua::ui::PresentationStylesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ComponentKindsClientBinding::kMetatable, haylen::lua::ui::ComponentKindsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LayersClientBinding::kMetatable, haylen::lua::ui::LayersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProvidersClientBinding::kMetatable, haylen::lua::ui::AccessibilityProvidersClientBinding::getMethods());
@@ -326,6 +329,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::ComponentControlClientBinding::kMetatable, haylen::lua::ui::ComponentControlClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ScreenClientBinding::kMetatable, haylen::lua::ui::ScreenClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::NavigationEffectClientBinding::kMetatable, haylen::lua::ui::NavigationEffectClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::PresentationStyleClientBinding::kMetatable, haylen::lua::ui::PresentationStyleClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LayerClientBinding::kMetatable, haylen::lua::ui::LayerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityElementsClientBinding::kMetatable, haylen::lua::ui::AccessibilityElementsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProviderClientBinding::kMetatable, haylen::lua::ui::AccessibilityProviderClientBinding::getMethods());
@@ -415,6 +419,9 @@ class ContractClients final {
         if (registry == "haylen.ui.NavigationEffects") {
             return Contribution{.parameters = kUiNavigationEffects, .owner = 2};
         }
+        if (registry == "haylen.ui.PresentationStyles") {
+            return Contribution{.parameters = kUiPresentationStyles, .owner = 2};
+        }
         if (registry == "haylen.ui.ComponentKinds") {
             return Contribution{.parameters = kUiComponentKinds, .owner = 3};
         }
@@ -464,6 +471,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kStorageSettingsSections{"key", "section", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensEasings{"name", "easing", "owner"};
     static constexpr std::array<std::string_view, 3> kUiNavigationEffects{"name", "effect", "owner"};
+    static constexpr std::array<std::string_view, 3> kUiPresentationStyles{"name", "style", "owner"};
     static constexpr std::array<std::string_view, 4> kUiComponentKinds{"kind", "description", "component", "owner"};
     static constexpr std::array<std::string_view, 3> kUiLayers{"layer", "order", "owner"};
     static constexpr std::array<std::string_view, 3> kUiAccessibilityProviders{"label", "provider", "owner"};

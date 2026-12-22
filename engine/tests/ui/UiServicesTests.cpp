@@ -52,6 +52,9 @@
 #include "haylen/ui/NavigationEffectsClient.hpp"
 #include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/PainterClient.hpp"
+#include "haylen/ui/PresentationStyleClient.hpp"
+#include "haylen/ui/PresentationStyleProvider.hpp"
+#include "haylen/ui/PresentationStylesClient.hpp"
 #include "haylen/ui/ScreenProvider.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -237,6 +240,22 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         }
 
         std::vector<float> distances;
+    };
+
+    // A style of presentations of a plugin: a panel along the end edge of the safe area, as wide as the width that the presentation asks for, which fades in and may leave the app its input.
+    class EndPanel final : public PresentationStyleProvider {
+      public:
+        [[nodiscard]] PresentationStyleClient::Traits describe() override {
+            return {.effect = "fade", .duration = 0.0F, .modeless = true, .anchored = false};
+        }
+        [[nodiscard]] std::string_view adapt(const PresentationStyleClient::Frame&) override {
+            return {};
+        }
+        [[nodiscard]] PresentationStyleClient::Layout layout(const PresentationStyleClient::Frame& frame) override {
+            const float width = frame.width > 0.0F ? frame.width : 300.0F;
+            const math::Rect2D panel{frame.safe.getRight() - width, frame.safe.y, width, frame.safe.height};
+            return {.area = panel, .surface = panel, .grabber = {}, .arrowTip = {}, .behindScale = 1.0F, .backdrop = frame.modal, .shadow = true, .drag = PresentationStyleClient::Drag::None};
+        }
     };
 
     // A layer of a plugin over an area, which takes the pointer there, keeps the phases it heard and paints its area.
@@ -522,7 +541,7 @@ TEST_F(UiServicesTest, ShowsTheScreensOfAPluginInTabsASplitAndAPresentation) {
 
     Page sheet("Sheet", log);
     const std::array<HaylenUiNavigationDetent, 1> detents{NavigationClient::Detent::toC({.kind = NavigationClient::DetentKind::Medium, .height = 0.0F})};
-    const HaylenHandle presented = navigation.present({.screen = sheet.getClient(), .style = NavigationClient::PresentationStyle::Sheet, .dismissible = true, .modal = true, .detents = detents});
+    const HaylenHandle presented = navigation.present({.screen = sheet.getClient(), .dismissible = true, .modal = true, .detents = detents});
     frames(kSettleFrames);
     EXPECT_TRUE(hasText("Sheet"));
     ASSERT_EQ(getUi().getNavigation().getPresentations().size(), 1U);
@@ -532,6 +551,27 @@ TEST_F(UiServicesTest, ShowsTheScreensOfAPluginInTabsASplitAndAPresentation) {
     EXPECT_FALSE(hasText("Sheet"));
     EXPECT_TRUE(logged(log, "Sheet remove"));
     EXPECT_EQ(resultOf([&] { navigation.dismiss(presented); }), HAYLEN_RESULT_STALE);
+}
+
+// A style that a plugin adds lays out the presentations that name it, and a presentation whose style leaves leaves at once.
+TEST_F(UiServicesTest, LaysOutAPresentationWithTheStyleOfAPlugin) {
+    std::vector<std::string> log;
+    Page panel("Panel", log);
+    EndPanel style;
+    const auto styles = getEngine().getClient<PresentationStylesClient>();
+    const HaylenHandle added = styles.add("test.endPanel", style.getClient(), 0);
+    static_cast<void>(navigation.present({.screen = panel.getClient(), .style = "test.endPanel", .dismissible = true, .modal = false, .width = 400.0F}));
+    frames(kSettleFrames);
+    ASSERT_TRUE(hasText("Panel"));
+    const math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
+    EXPECT_GE(findDrawnText(getUi(), "Panel").origin.x, safe.getRight() - 400.0F);
+
+    styles.remove(added);
+    frames(kSettleFrames);
+    EXPECT_FALSE(hasText("Panel"));
+    EXPECT_TRUE(logged(log, "Panel remove"));
+    Page later("Later", log);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.present({.screen = later.getClient(), .style = "test.endPanel", .dismissible = true, .modal = true})); }), HAYLEN_RESULT_INVALID);
 }
 
 // A node of a kind of a plugin takes its typed properties from its JSON and from tools, measures and paints through the plugin, and the kind leaves with its owner.

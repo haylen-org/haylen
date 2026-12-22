@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5f26a3e5d907684b022b0459e2561dfff22b2edcb8fdcacd1597bb8c7f4bb7c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `18b2b36a6990754af5eec9cd2b45a232d7eb433484495bad8e02f5b91406dae6`.
 #pragma once
 
 #include <array>
@@ -87,6 +87,7 @@
 #include "haylen/lua/ui/ScriptedLayersProvider.hpp"
 #include "haylen/lua/ui/ScriptedNavigationEffectsProvider.hpp"
 #include "haylen/lua/ui/ScriptedNavigationProvider.hpp"
+#include "haylen/lua/ui/ScriptedPresentationStylesProvider.hpp"
 #include "haylen/lua/ui/ScriptedTextInputSessionsProvider.hpp"
 #include "haylen/lua/ui/ScriptedThemesProvider.hpp"
 #include "haylen/lua/viewport/ScriptedViewportProvider.hpp"
@@ -331,6 +332,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.ui.NavigationEffects") {
             return std::make_unique<haylen::lua::ui::ScriptedNavigationEffectsProvider>();
+        }
+        if (service == "haylen.ui.PresentationStyles") {
+            return std::make_unique<haylen::lua::ui::ScriptedPresentationStylesProvider>();
         }
         if (service == "haylen.ui.ComponentKinds") {
             return std::make_unique<haylen::lua::ui::ScriptedComponentKindsProvider>();

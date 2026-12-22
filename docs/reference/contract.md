@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 213 of the contract.
+The engine follows version 214 of the contract.
 
 ## The context ai
 
@@ -10965,6 +10965,84 @@ How the screen draws. Every field counts, so the pose of a screen where it rests
 | `opacity` | `f32` | The opacity of the screen, from 0 to 1. |
 | `tint` | `color` | The color that multiplies the colors of the screen. |
 
+### `haylen.ui.PresentationStyle`
+
+An interface. How the presentations of a style lay out, look and move, which `haylen.ui.PresentationStyles` keeps by name, such as a panel that slides in from the end edge. The navigation reads the traits of the style once as it presents a screen, and in every frame that the presentation draws asks whether the style becomes another one on that frame, then asks the layout of the style it shows as. The C++ layer calls it through `ui::PresentationStyleClient` and implements it through `ui::PresentationStyleProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `describe()` | `struct<Traits>` | `frame` | `failed` | Returns the traits of the style. |
+| `adapt(frame: struct<Frame>)` | `string` | `frame` | `failed`, `unsupported` | Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style. |
+| `layout(frame: struct<Frame>)` | `struct<Layout>` | `frame` | `failed`, `unsupported` | Returns where a presentation lays out its screen and how it looks on a frame. |
+
+#### The enum `PresentationStyle.Drag` of ui
+
+How the person drags the surface toward where it closes.
+
+| Value | Description |
+| --- | --- |
+| `none` | Not at all. |
+| `down` | Down, and it closes once the drag takes it a third of its height or flings it. |
+| `start` | Toward the start edge, and it closes once the drag takes it a third of its width or flings it. |
+| `detents` | Between the detents of the presentation, and it closes below the lowest one. |
+
+#### The struct `PresentationStyle.Traits` of ui
+
+What every presentation of the style takes as it is presented.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `effect` | `string` | The effect of the transition of a presentation that names none, or empty for `rise`. |
+| `duration` | `f32` | The duration of that transition in seconds, or 0 for the duration of the engine. |
+| `modeless` | `bool` | Whether a presentation of the style may leave the input and the focus of the app under it. |
+| `anchored` | `bool` | Whether a presentation of the style needs the node it points at as its anchor. |
+
+#### The struct `PresentationStyle.Frame` of ui
+
+What the layout of a presentation depends on, with the options of the presentation.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `display` | `rect` | The visible area of the screen in UI coordinates. |
+| `safe` | `rect` | The safe area of the screen in UI coordinates. |
+| `pointsPerUnit` | `f32` | The points of the screen that one UI unit spans. |
+| `radius` | `f32` | The corner radius of the panels of the theme, in UI units. |
+| `contentHeight` | `f32` | The height that the screen measures at the width of its area, in UI units. |
+| `anchored` | `bool` | Whether the node that the presentation points at drew in this frame or the last one. |
+| `anchor` | `rect` | Where the node that the presentation points at drew, while `anchored` is set. |
+| `rightToLeft` | `bool` | Whether the UI reads from right to left. |
+| `compact` | `bool` | Whether the screen is compact, narrower than a form sheet with its margins or too short to float a card in. |
+| `offset` | `f32` | How far a drag or a glide moved the surface from where it rests toward where it closes, in UI units. |
+| `top` | `f32` | The top of the surface at the detent the presentation rests at, moved by `offset` and stretched past the highest detent, in UI units. |
+| `highest` | `f32` | The top of the surface at the highest detent of the presentation. |
+| `lowest` | `f32` | The top of the surface at the lowest detent of the presentation. |
+| `modal` | `bool` | Whether the presentation takes the input and the focus of everything under it. |
+| `width` | `f32` | The width that the presentation asks for in UI units, or 0 when it asks for none. |
+| `maxWidth` | `f32` | The widest that the presentation grows, in UI units. |
+| `maxHeight` | `f32` | The tallest that the presentation grows, in UI units. |
+| `grabber` | `bool` | Whether the presentation shows the grabber of a sheet. |
+
+#### The struct `PresentationStyle.Layout` of ui
+
+Where a presentation lays out its screen and how it looks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `area` | `rect` | Where the screen lays out, in UI coordinates. |
+| `surface` | `rect` | Where the surface draws, or an empty rectangle for none, as a dialog that draws its own card. |
+| `radii` | `vec4` | The radius of each corner of the surface, from the top left clockwise. |
+| `grabber` | `rect` | Where the grabber draws, or an empty rectangle for none. |
+| `arrow` | `bool` | Whether an arrow points from the surface at the anchor. |
+| `arrowTip` | `vec2` | The tip of the arrow, while `arrow` is set. |
+| `arrowUp` | `bool` | Whether the arrow points up, from a surface under its anchor. |
+| `behindScale` | `f32` | How much the GUIs behind a modal presentation shrink, 1 for not at all. |
+| `backdrop` | `bool` | Whether a modal presentation dims what lies under it. |
+| `shadow` | `bool` | Whether the surface casts the shadow of the theme. |
+| `background` | `bool` | Whether the surface takes the background color of the theme instead of its panel color. |
+| `drag` | `enum<Drag>` | How the person drags the surface toward where it closes. |
+
 ### `haylen.ui.Layer`
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
@@ -11374,18 +11452,6 @@ How a split lays out its list and its detail.
 | `expanded` | The list and the detail show side by side in their areas. |
 | `collapsed` | The detail screens move on top of the list in its area, as one stack. |
 
-#### The enum `Navigation.PresentationStyle` of ui
-
-The kinds of presentations.
-
-| Value | Description |
-| --- | --- |
-| `sheet` | A sheet that rises from the bottom and rests at its detents. |
-| `fullScreen` | A cover of the whole screen. |
-| `dialog` | A card in the middle of the screen. |
-| `drawer` | A panel from the start edge. |
-| `popover` | A bubble that points at a node, which becomes a sheet on a compact screen. |
-
 #### The enum `Navigation.SheetSize` of ui
 
 How a sheet shows on a wide screen.
@@ -11488,7 +11554,7 @@ How a screen shows over every GUI.
 | Field | Type | Description |
 | --- | --- | --- |
 | `screen` | `object<Screen>` | The screen that the presentation shows. |
-| `style` | `enum<PresentationStyle>` | The kind of presentation. |
+| `style` | `string` | The name of a style of `haylen.ui.PresentationStyles`, such as `sheet`, `fullScreen`, `dialog`, `drawer`, `popover` or a style that a plugin added, or empty for a sheet. |
 | `transition` | `struct<Transition>` | How the presentation arrives and leaves. |
 | `dismissible` | `bool` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
 | `modal` | `bool` | Whether it takes the input and the focus of everything under it, which only a sheet may give up. |
@@ -11514,6 +11580,17 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, effect: object<NavigationEffect>, owner: owner)` | `handle<NavigationEffect>` | `frame` | `invalid`, `unsupported`, `stale` | Adds an effect under a name and an owner whose end removes it. |
 | `remove(effect: handle<NavigationEffect>)` | Nothing | `frame` | `stale` | Removes an effect, so its name answers with the effect added before it. |
+
+### `haylen.ui.PresentationStyles`
+
+A registry service. The styles that presentations name, the built-in `sheet`, `fullScreen`, `dialog`, `drawer` and `popover` and those that the app and its plugins add. The style added last for a name answers, so a plugin covers a built-in style, and the one before it answers again once it leaves. A presentation keeps the style it was presented with and leaves at once if that style leaves before it. The C++ layer calls it through `ui::PresentationStylesClient` and implements it through `ui::PresentationStylesProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, style: object<PresentationStyle>, owner: owner)` | `handle<PresentationStyle>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it. |
+| `remove(style: handle<PresentationStyle>)` | Nothing | `frame` | `stale` | Removes a style, so its name answers with the style added before it. |
 
 ### `haylen.ui.ComponentKinds`
 

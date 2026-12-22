@@ -199,11 +199,11 @@ void NavigationService::closeSplit(HaylenHandle split) {
     close(split, "split");
 }
 
-// The values that a plugin leaves at 0, a transparent color and no detents take what the engine gives every presentation.
+// The values that a plugin leaves at 0, an empty style, a transparent color and no detents take what the engine gives every presentation.
 HaylenHandle NavigationService::present(const NavigationClient::Presentation& options) {
     const core::Lifetime owner = lifetimes->toLifetime(options.owner);
     Presentation::Options presented{
-        .style = convert<Presentation::Style>(options.style, "presentation style"),
+        .style = options.style.empty() ? std::string(Presentation::kSheet) : std::string(options.style),
         .transition = toTransition(options.transition),
         .dismissible = options.dismissible,
         .modal = options.modal,

@@ -779,6 +779,282 @@
       ]
     },
     {
+      "name": "PresentationStyle",
+      "documentation": "How the presentations of a style lay out, look and move, which `haylen.ui.PresentationStyles` keeps by name, such as a panel that slides in from the end edge. The navigation reads the traits of the style once as it presents a screen, and in every frame that the presentation draws asks whether the style becomes another one on that frame, then asks the layout of the style it shows as.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "enums": [
+        {
+          "name": "Drag",
+          "documentation": "How the person drags the surface toward where it closes.",
+          "values": [
+            {
+              "name": "none",
+              "documentation": "Not at all."
+            },
+            {
+              "name": "down",
+              "documentation": "Down, and it closes once the drag takes it a third of its height or flings it."
+            },
+            {
+              "name": "start",
+              "documentation": "Toward the start edge, and it closes once the drag takes it a third of its width or flings it."
+            },
+            {
+              "name": "detents",
+              "documentation": "Between the detents of the presentation, and it closes below the lowest one."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Traits",
+          "documentation": "What every presentation of the style takes as it is presented.",
+          "fields": [
+            {
+              "name": "effect",
+              "type": "string",
+              "documentation": "The effect of the transition of a presentation that names none, or empty for `rise`."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "The duration of that transition in seconds, or 0 for the duration of the engine."
+            },
+            {
+              "name": "modeless",
+              "type": "bool",
+              "documentation": "Whether a presentation of the style may leave the input and the focus of the app under it."
+            },
+            {
+              "name": "anchored",
+              "type": "bool",
+              "documentation": "Whether a presentation of the style needs the node it points at as its anchor."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "What the layout of a presentation depends on, with the options of the presentation.",
+          "fields": [
+            {
+              "name": "display",
+              "type": "rect",
+              "documentation": "The visible area of the screen in UI coordinates."
+            },
+            {
+              "name": "safe",
+              "type": "rect",
+              "documentation": "The safe area of the screen in UI coordinates."
+            },
+            {
+              "name": "pointsPerUnit",
+              "type": "f32",
+              "documentation": "The points of the screen that one UI unit spans."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The corner radius of the panels of the theme, in UI units."
+            },
+            {
+              "name": "contentHeight",
+              "type": "f32",
+              "documentation": "The height that the screen measures at the width of its area, in UI units."
+            },
+            {
+              "name": "anchored",
+              "type": "bool",
+              "documentation": "Whether the node that the presentation points at drew in this frame or the last one."
+            },
+            {
+              "name": "anchor",
+              "type": "rect",
+              "documentation": "Where the node that the presentation points at drew, while `anchored` is set."
+            },
+            {
+              "name": "rightToLeft",
+              "type": "bool",
+              "documentation": "Whether the UI reads from right to left."
+            },
+            {
+              "name": "compact",
+              "type": "bool",
+              "documentation": "Whether the screen is compact, narrower than a form sheet with its margins or too short to float a card in."
+            },
+            {
+              "name": "offset",
+              "type": "f32",
+              "documentation": "How far a drag or a glide moved the surface from where it rests toward where it closes, in UI units."
+            },
+            {
+              "name": "top",
+              "type": "f32",
+              "documentation": "The top of the surface at the detent the presentation rests at, moved by `offset` and stretched past the highest detent, in UI units."
+            },
+            {
+              "name": "highest",
+              "type": "f32",
+              "documentation": "The top of the surface at the highest detent of the presentation."
+            },
+            {
+              "name": "lowest",
+              "type": "f32",
+              "documentation": "The top of the surface at the lowest detent of the presentation."
+            },
+            {
+              "name": "modal",
+              "type": "bool",
+              "documentation": "Whether the presentation takes the input and the focus of everything under it."
+            },
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width that the presentation asks for in UI units, or 0 when it asks for none."
+            },
+            {
+              "name": "maxWidth",
+              "type": "f32",
+              "documentation": "The widest that the presentation grows, in UI units."
+            },
+            {
+              "name": "maxHeight",
+              "type": "f32",
+              "documentation": "The tallest that the presentation grows, in UI units."
+            },
+            {
+              "name": "grabber",
+              "type": "bool",
+              "documentation": "Whether the presentation shows the grabber of a sheet."
+            }
+          ]
+        },
+        {
+          "name": "Layout",
+          "documentation": "Where a presentation lays out its screen and how it looks.",
+          "fields": [
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "Where the screen lays out, in UI coordinates."
+            },
+            {
+              "name": "surface",
+              "type": "rect",
+              "documentation": "Where the surface draws, or an empty rectangle for none, as a dialog that draws its own card."
+            },
+            {
+              "name": "radii",
+              "type": "vec4",
+              "documentation": "The radius of each corner of the surface, from the top left clockwise."
+            },
+            {
+              "name": "grabber",
+              "type": "rect",
+              "documentation": "Where the grabber draws, or an empty rectangle for none."
+            },
+            {
+              "name": "arrow",
+              "type": "bool",
+              "documentation": "Whether an arrow points from the surface at the anchor."
+            },
+            {
+              "name": "arrowTip",
+              "type": "vec2",
+              "documentation": "The tip of the arrow, while `arrow` is set."
+            },
+            {
+              "name": "arrowUp",
+              "type": "bool",
+              "documentation": "Whether the arrow points up, from a surface under its anchor."
+            },
+            {
+              "name": "behindScale",
+              "type": "f32",
+              "documentation": "How much the GUIs behind a modal presentation shrink, 1 for not at all."
+            },
+            {
+              "name": "backdrop",
+              "type": "bool",
+              "documentation": "Whether a modal presentation dims what lies under it."
+            },
+            {
+              "name": "shadow",
+              "type": "bool",
+              "documentation": "Whether the surface casts the shadow of the theme."
+            },
+            {
+              "name": "background",
+              "type": "bool",
+              "documentation": "Whether the surface takes the background color of the theme instead of its panel color."
+            },
+            {
+              "name": "drag",
+              "type": "enum<Drag>",
+              "documentation": "How the person drags the surface toward where it closes."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "describe",
+          "documentation": "Returns the traits of the style.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Traits>",
+            "documentation": "The traits."
+          }
+        },
+        {
+          "name": "adapt",
+          "documentation": "Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The frame."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The name of the style, or an empty name."
+          }
+        },
+        {
+          "name": "layout",
+          "documentation": "Returns where a presentation lays out its screen and how it looks on a frame.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The frame."
+            }
+          ],
+          "returns": {
+            "type": "struct<Layout>",
+            "documentation": "The layout."
+          }
+        }
+      ]
+    },
+    {
       "name": "Layer",
       "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
       "lua": {
@@ -2570,8 +2846,8 @@
             },
             {
               "name": "style",
-              "type": "enum<PresentationStyle>",
-              "documentation": "The kind of presentation."
+              "type": "string",
+              "documentation": "The name of a style of `haylen.ui.PresentationStyles`, such as `sheet`, `fullScreen`, `dialog`, `drawer`, `popover` or a style that a plugin added, or empty for a sheet."
             },
             {
               "name": "transition",
@@ -2658,32 +2934,6 @@
             {
               "name": "collapsed",
               "documentation": "The detail screens move on top of the list in its area, as one stack."
-            }
-          ]
-        },
-        {
-          "name": "PresentationStyle",
-          "documentation": "The kinds of presentations.",
-          "values": [
-            {
-              "name": "sheet",
-              "documentation": "A sheet that rises from the bottom and rests at its detents."
-            },
-            {
-              "name": "fullScreen",
-              "documentation": "A cover of the whole screen."
-            },
-            {
-              "name": "dialog",
-              "documentation": "A card in the middle of the screen."
-            },
-            {
-              "name": "drawer",
-              "documentation": "A panel from the start edge."
-            },
-            {
-              "name": "popover",
-              "documentation": "A bubble that points at a node, which becomes a sheet on a compact screen."
             }
           ]
         },
@@ -2794,6 +3044,63 @@
               "name": "effect",
               "type": "handle<NavigationEffect>",
               "documentation": "The handle of the effect."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PresentationStyles",
+      "kind": "registry",
+      "documentation": "The styles that presentations name, the built-in `sheet`, `fullScreen`, `dialog`, `drawer` and `popover` and those that the app and its plugins add. The style added last for a name answers, so a plugin covers a built-in style, and the one before it answers again once it leaves. A presentation keeps the style it was presented with and leaves at once if that style leaves before it.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that presentations give, such as `panels.side`, or the name of a built-in style that it covers."
+            },
+            {
+              "name": "style",
+              "type": "object<PresentationStyle>",
+              "documentation": "The style."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the style, or 0 for a style that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<PresentationStyle>",
+            "documentation": "The handle of the style, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a style, so its name answers with the style added before it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "style",
+              "type": "handle<PresentationStyle>",
+              "documentation": "The handle of the style."
             }
           ]
         }

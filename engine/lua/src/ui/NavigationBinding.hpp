@@ -68,6 +68,7 @@ class NavigationBinding final {
     static constexpr std::array<std::string_view, 3> kActionFields{"id", "text", "role"};
     static constexpr std::array<std::string_view, 2> kDismissFields{"result", "transition"};
     static constexpr std::array<std::string_view, 3> kTransitionFields{"effect", "duration", "ease"};
+    static constexpr std::array<std::string_view, 5> kPresentationStyleFields{"transition", "modeless", "anchored", "layout", "adapt"};
     static constexpr std::array<std::string_view, 5> kMessageHandlerFields{"owner", "onShow", "onAction", "onTap", "onDismiss"};
     static constexpr std::array<std::string_view, 9> kRouterFields{"routes", "tabs", "stack", "schemes", "hosts", "links", "restore", "owner", "onUnmatched"};
     static constexpr std::array<std::string_view, 8> kRouteFields{"name", "path", "query", "tab", "parent", "detail", "present", "screen"};
@@ -124,6 +125,7 @@ class NavigationBinding final {
     static int presentAlert(lua_State* L);
     static int showMessage(lua_State* L);
     static int addEffect(lua_State* L);
+    static int addPresentationStyle(lua_State* L);
     static int setMessageArea(lua_State* L);
     static int router(lua_State* L);
     static int goBack(lua_State* L);

@@ -5317,15 +5317,16 @@ Presents a screen over everything the app shows and returns its [`Presentation`]
 | `'dialog'` | The screen fades in over the dimmed screen and lays out in the safe area, where it draws its own card, usually a [`dialog`](#uidialogproperties). |
 | `'drawer'` | A panel the height of the screen that slides in from the start edge, the right edge of a right-to-left interface. |
 | `'popover'` | A floating card with an arrow under or over the node of `anchor`, as tall as its screen measures. On a compact screen it is a sheet. |
+| A name of [`ui.addPresentationStyle`](#uiaddpresentationstylename-style-options) | A style that the app or a plugin added, which lays the screen out its own way. |
 
 A screen is compact while its safe area is narrower than 824 UI units, or than the 618 points that those units span in the `'physical'` [scale mode](#uisetscalemodemode), such as a phone in portrait whatever the scale of its UI.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `style` | string | `'sheet'` | One of the styles above. |
-| `transition` | table | a rise, a slide for a drawer, or a fade of 0.2 seconds for a dialog and a popover | The [transition](#transitions) of the presentation and of its dismissal. |
+| `transition` | table | the transition of the style: a rise, a slide for a drawer, or a fade of 0.2 seconds for a dialog and a popover | The [transition](#transitions) of the presentation and of its dismissal. |
 | `dismissible` | boolean | `true` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
-| `modal` | boolean | `true` | The value `false` leaves the input and the focus of the app to the GUIs under a sheet, which draws no backdrop, such as the queue of a player that stays open while the person browses. Only a sheet can be not modal. |
+| `modal` | boolean | `true` | The value `false` leaves the input and the focus of the app to the GUIs under a sheet, which draws no backdrop, such as the queue of a player that stays open while the person browses. Only a sheet, or a style that allows it, can be not modal. |
 | `detents` | list | `{'large'}` | The heights a sheet rests at, from the lowest to the highest: `'medium'` for half the screen, `'large'` for nearly all of it, `'fit'` for the height its screen measures, or a number, the height of its screen in UI units. |
 | `detent` | integer | `1` | The place in `detents` of the detent the sheet opens at. |
 | `grabber` | boolean | `true` with more than one detent | Shows the grabber along the top of a sheet that rests at its detents, which a drag moves and a tap moves to the next detent. A card on a wide screen has none. |
@@ -5341,7 +5342,7 @@ A screen is compact while its safe area is narrower than 824 UI units, or than t
 
 A drag on the grabber, or on a part of the surface that no control takes, moves a sheet between its detents and glides it to the detent nearest to where it was heading. A sheet dragged well below its lowest detent, a card dragged down, and a drawer dragged toward its edge are dismissed, after the screen agreed through its `back` hook, and otherwise they glide back. On a compact screen, the GUIs behind a modal sheet shrink a little as it nears the top, so the sheet reads as a card over them. While the system asks for reduced motion, a slide and a rise cross fade instead.
 
-The backdrop takes the theme `overlay` color. A screen that a stack or another presentation holds raises `The screen already shows in a navigation stack or in a presentation.`, a width or height that is not finite and positive raises `The widths and heights of a presentation must be finite and positive.`, a detent that is not one of the names or a number raises `A detent is "medium", "large", "fit" or a height in UI units, not <value>.`, an empty list of detents raises `A sheet needs at least one detent.`, a detent height that is not finite and positive raises `The height of a detent must be finite and positive.`, a `detent` out of the list raises `The "detent" a sheet opens at is the place of one of its detents, from 1 to <count>.`, a presentation other than a sheet that is not modal raises `Only a sheet can leave the input of the app under it, so only a sheet can be not modal.`, and a popover without an anchor raises `A popover needs the node it points at as its anchor.`.
+The backdrop takes the theme `overlay` color. A screen that a stack or another presentation holds raises `The screen already shows in a navigation stack or in a presentation.`, a width or height that is not finite and positive raises `The widths and heights of a presentation must be finite and positive.`, a detent that is not one of the names or a number raises `A detent is "medium", "large", "fit" or a height in UI units, not <value>.`, an empty list of detents raises `A sheet needs at least one detent.`, a detent height that is not finite and positive raises `The height of a detent must be finite and positive.`, a `detent` out of the list raises `The "detent" a sheet opens at is the place of one of its detents, from 1 to <count>.`, a style that no one added raises `No presentation style is named "<name>". Use "sheet", "fullScreen", "dialog", "drawer", "popover" or a style that the app or a plugin added.`, a presentation that is not modal in a style that takes the input of the app raises `A presentation of the style "<style>" takes the input and the focus of everything under it, so only a style that leaves them, such as a sheet, can be not modal.`, and a popover without an anchor raises `A presentation of the style "popover" needs the node it points at as its anchor.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5356,6 +5357,77 @@ local color = ui.present(ColorPicker(), {style = 'popover', anchor = {gui = fram
 
 -- A menu of the app slides in from the start edge.
 ui.present(Menu(), {style = 'drawer'})
+```
+
+#### ui.addPresentationStyle(name, style, options)
+
+Adds a style of presentations under `name`, which the `style` of [`ui.present`](#uipresentscreen-options) then names, and returns the `Connection` that removes it. The style added last for a name answers, so a style named `'sheet'` covers the built-in sheet, and the one before it answers again once it leaves. A presentation keeps the style it was presented with and leaves at once, with the reason `'owner'`, if that style leaves before it. The option `owner` ends the style with its owner.
+
+| Field of `style` | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `layout` | function | required | Runs in every frame that a presentation of the style draws, with the table `frame`, and returns where the presentation lays out and how it looks. |
+| `adapt` | function | none | Runs before `layout` with the same `frame` and returns the name of the style that the presentation takes on that frame instead, such as `'sheet'` on a compact screen, or `nil` to keep this style. The navigation follows one change of style. |
+| `transition` | table | a rise | The [transition](#transitions) of a presentation that names none. |
+| `modeless` | boolean | `false` | Whether a presentation of the style may set `modal` to `false` and leave the input and the focus of the app to the GUIs under it. |
+| `anchored` | boolean | `false` | Whether a presentation of the style needs an `anchor`. |
+
+| Field of `frame` | Type | Meaning |
+| --- | --- | --- |
+| `display` | rect | The visible area of the screen in UI coordinates. |
+| `safe` | rect | The safe area of the screen in UI coordinates. |
+| `pointsPerUnit` | number | The points of the screen that one UI unit spans. |
+| `radius` | number | The corner radius of the panels of the theme. |
+| `contentHeight` | number | The height that the screen measures at the width of its area. |
+| `anchor` | rect or `nil` | Where the node of the `anchor` of the presentation drew, while it draws. |
+| `rightToLeft` | boolean | Whether the UI reads from right to left. |
+| `compact` | boolean | Whether the screen is compact, as the styles above explain. |
+| `offset` | number | How far a drag or a glide moved the surface from where it rests toward where it closes. |
+| `top` | number | The top of the surface at the detent the presentation rests at, moved by `offset` and stretched past the highest detent. |
+| `highest` | number | The top of the surface at the highest detent. |
+| `lowest` | number | The top of the surface at the lowest detent. |
+| `modal` | boolean | The option `modal` of the presentation. |
+| `width` | number or `nil` | The option `width` of the presentation. |
+| `maxWidth` | number | The option `maxWidth` of the presentation. |
+| `maxHeight` | number | The option `maxHeight` of the presentation. |
+| `grabber` | boolean | Whether the presentation shows the grabber of a sheet. |
+
+| Field of the result | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | rect | empty | Where the screen lays out. |
+| `surface` | rect | empty | Where the surface draws, in the color of the presentation or the theme `panel` color. An empty surface draws none, as a dialog that draws its own card. |
+| `radii` | vector | `vec4(0, 0, 0, 0)` | The radius of each corner of the surface, from the top left clockwise. |
+| `grabber` | rect | empty | Where the grabber of a sheet draws, which a tap moves to the next detent. |
+| `arrow` | vector | `nil` | The tip of an arrow from the surface to the anchor. |
+| `arrowUp` | boolean | `false` | Whether the arrow points up, from a surface under its anchor. |
+| `behindScale` | number | `1` | How much the GUIs behind a modal presentation shrink. |
+| `backdrop` | boolean | `true` | Whether a modal presentation dims what lies under it. |
+| `shadow` | boolean | `false` | Whether the surface casts the shadow of the theme. |
+| `background` | boolean | `false` | Whether the surface takes the theme `background` color instead of the `panel` color. |
+| `drag` | string | `'none'` | How the person drags the surface toward where it closes: `'none'`, `'down'` and `'start'`, which close it once dragged a third of its length or flung, or `'detents'`, which moves it between the detents of the presentation and closes it below the lowest one, with the surface at `top`. |
+
+A style without `layout` raises `The presentation style "<name>" needs the function "layout", which returns where a presentation lays out and how it looks.`. A `layout` that returns no table raises `The function "layout" of a presentation style returns a table of "area", "surface" and how the presentation looks.`, a result with another key raises `Unknown option "<key>".`, an `adapt` that returns something other than a name or `nil` raises `The function "adapt" of a presentation style returns the name of another style or nil.`, and an `adapt` that names a style that no one added raises `The presentation style "<name>" becomes the style "<other>" on this screen, which no one added.`.
+
+```lua
+local ui = require('haylen.ui')
+local m = require('haylen.math')
+
+-- An inspector slides in along the end edge on a wide screen and is a sheet on a compact one.
+ui.addPresentationStyle('inspector', {
+    modeless = true,
+    transition = {effect = 'fade'},
+    adapt = function(frame)
+        if frame.compact then
+            return 'sheet'
+        end
+    end,
+    layout = function(frame)
+        local width = frame.width or 420
+        local panel = m.rect2d(frame.safe.x + frame.safe.width - width, frame.safe.y, width, frame.safe.height)
+        return {area = panel, surface = panel, shadow = true, backdrop = frame.modal}
+    end,
+}, {owner = scene})
+
+ui.present(Inspector(), {style = 'inspector', modal = false})
 ```
 
 #### ui.presentAlert(options)
@@ -6229,7 +6301,7 @@ end
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `screen` | screen | The presented screen. Read only. |
-| `style` | string | `'sheet'`, `'fullScreen'`, `'dialog'`, `'drawer'` or `'popover'`. Read only. |
+| `style` | string | The name of the style it was presented with, such as `'sheet'`, `'fullScreen'`, `'dialog'`, `'drawer'`, `'popover'` or a style of [`ui.addPresentationStyle`](#uiaddpresentationstylename-style-options). Read only. |
 | `dismissible` | boolean | Whether the person dismisses it. Read only. |
 | `modal` | boolean | Whether it takes the input of the GUIs under it. Read only. |
 | `dismissed` | boolean | Whether the presentation leaves or left. Read only. |
@@ -7260,8 +7332,13 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `A sheet needs at least one detent.` | Raised by `ui.present`, as its section explains. |
 | `The height of a detent must be finite and positive.` | Raised by `ui.present`, as its section explains. |
 | `The "detent" a sheet opens at is the place of one of its detents, from 1 to <count>.` | Raised by `ui.present`, as its section explains. |
-| `Only a sheet can leave the input of the app under it, so only a sheet can be not modal.` | Raised by `ui.present`, as its section explains. |
-| `A popover needs the node it points at as its anchor.` | Raised by `ui.present`, as its section explains. |
+| `No presentation style is named "<name>". Use "sheet", "fullScreen", "dialog", "drawer", "popover" or a style that the app or a plugin added.` | Raised by `ui.present`, as its section explains. |
+| `A presentation of the style "<style>" takes the input and the focus of everything under it, so only a style that leaves them, such as a sheet, can be not modal.` | Raised by `ui.present`, as its section explains. |
+| `A presentation of the style "<style>" needs the node it points at as its anchor.` | Raised by `ui.present`, as its section explains. |
+| `The presentation style "<name>" needs the function "layout", which returns where a presentation lays out and how it looks.` | Raised by `ui.addPresentationStyle`, as its section explains. |
+| `The function "layout" of a presentation style returns a table of "area", "surface" and how the presentation looks.` | Raised by the layout of a presentation of a style of `ui.addPresentationStyle`, as its section explains. |
+| `The function "adapt" of a presentation style returns the name of another style or nil.` | Raised by the layout of a presentation of a style of `ui.addPresentationStyle`, as its section explains. |
+| `The presentation style "<name>" becomes the style "<other>" on this screen, which no one added.` | Raised by the layout of a presentation of a style of `ui.addPresentationStyle`, as its section explains. |
 | `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".` | Raised by `ui.presentAlert`, as its section explains. |
 | `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |
 | `The option "anchor" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |

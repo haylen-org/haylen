@@ -20,6 +20,7 @@
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/Presentation.hpp"
+#include "haylen/ui/PresentationStyles.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Router.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -125,6 +126,11 @@ class Navigation final {
     // The effects that the transitions of the navigation name, the built-in ones and those that the app and its plugins add.
     [[nodiscard]] NavigationEffects& getEffects() noexcept {
         return effects;
+    }
+
+    // The styles that presentations name, the built-in ones and those that the app and its plugins add.
+    [[nodiscard]] PresentationStyles& getPresentationStyles() noexcept {
+        return presentationStyles;
     }
 
     // The longest that a change waits for the GUI of the screen it shows to lay out with every picture, in seconds, after which it plays and a late picture shows when it arrives.
@@ -247,6 +253,7 @@ class Navigation final {
     core::Engine& engine;
     Ui& ui;
     NavigationEffects effects;
+    PresentationStyles presentationStyles;
     std::vector<std::shared_ptr<NavigationStack>> stacks;
     std::vector<std::shared_ptr<NavigationTabs>> tabs;
     std::vector<std::shared_ptr<NavigationSplit>> splits;
