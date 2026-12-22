@@ -44,7 +44,7 @@ void EmbeddedRuntimeBinding::Release::disconnect() {
     runtime.reset();
 }
 
-// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, and its owner destroys it when it ends.
+// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and its owner destroys it when it ends.
 int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     const std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
     EmbeddedRuntime::Options options;
@@ -61,6 +61,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
         fields->read("executionBudget", seconds);
         fields->read("memoryBudget", megabytes);
         fields->read("bus", options.bus);
+        fields->read("developmentServer", options.developmentServer);
     }
 
     if (seconds) {

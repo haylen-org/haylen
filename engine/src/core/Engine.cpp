@@ -51,6 +51,7 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/io/MountsClient.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
@@ -763,9 +764,8 @@ void Engine::requestLaunch(Launch launch) {
         throw std::invalid_argument("The address \"" + *launch.address + "\" of the launch holds no \"://\". Name the address that the package came from, such as \"https://example.com/apps/garden.zip\".");
     }
 
-    const std::string_view server = launch.developmentServer;
-    if (!server.empty() && !server.starts_with("ws://") && !server.starts_with("wss://")) {
-        throw std::invalid_argument("The development server \"" + launch.developmentServer + "\" is not an address that starts with \"ws://\" or \"wss://\".");
+    if (!launch.developmentServer.empty()) {
+        platform::DevelopmentSession::checkServer(launch.developmentServer);
     }
 
     state->launchRequest = std::move(launch);

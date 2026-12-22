@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <exception>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -21,6 +23,12 @@ DevelopmentSession::DevelopmentSession(core::Kernel& kernel, ConsoleRelay& conso
     if (!server.empty()) {
         connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, console, RuntimeServices::find<WebSocketsClient>(kernel));
         addReporter([target = connection.get()](const core::Json& value) { target->report(value); });
+    }
+}
+
+void DevelopmentSession::checkServer(std::string_view server) {
+    if (!server.starts_with("ws://") && !server.starts_with("wss://")) {
+        throw std::invalid_argument("The development server \"" + std::string(server) + "\" is not an address that starts with \"ws://\" or \"wss://\".");
     }
 }
 

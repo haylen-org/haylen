@@ -22,6 +22,7 @@ Makes an [`EmbeddedRuntime`](#embeddedruntime) for the app package at a path of 
 | `executionBudget` | number | `5` | The seconds that the code of the app may run each time the engine enters it, such as for one frame, from 0.1 to 600, before the app stops with an error. |
 | `memoryBudget` | number | `256` | The megabytes that the Lua state of the app may hold, from 16 to 4096, before the app stops with an error. |
 | `bus` | string | `'master'` | The bus of the mixer of [`haylen.audio`](audio.md) that the sound of the app plays through. |
+| `developmentServer` | string | `''` | The address of a development server, starting with `ws://` or `wss://`, which gives the app a development session of its own with hot reload and the Lua debugger, as the [embedded apps guide](../platform/embedded-apps.md#development-and-plugins) explains. |
 | `owner` | table or userdata | the default owner | The owner that destroys the app when it ends. |
 
 ```lua
@@ -238,6 +239,7 @@ runtime:start()
 | --- | --- |
 | `Unknown option "<key>".` | The options of `embedded.newRuntime`, `embedded.on`, `runtime:resize`, `runtime:captureAsync` or `runtime:on` hold another key. |
 | `No app package is at "<path>". Name a folder or a zip file that holds "haylen.json".` | The path of `embedded.newRuntime` names nothing. |
+| `The development server "<address>" is not an address that starts with "ws://" or "wss://".` | The option `developmentServer` of `embedded.newRuntime` names another kind of address. |
 | `An embedded app needs a size and a density that are positive numbers.` | A size or a density of `embedded.newRuntime` or `runtime:resize` is zero, negative or not finite. |
 | `The surface of an embedded app is <width> by <height> pixels. Give it a size whose sides in pixels run from 1 to 8192.` | The size times the density makes a surface larger than a texture of the app holds. |
 | `The execution budget of an embedded app must be from 0.1 to 600 seconds.` | The option `executionBudget` is out of range. |

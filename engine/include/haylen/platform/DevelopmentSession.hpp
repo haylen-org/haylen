@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -68,6 +69,9 @@ class DevelopmentSession final {
 
     // A session reaches the window and the network through the services of the platform in the kernel, and halts the frames of the app only where the player lets the frame thread halt. A session for a package folder takes the snapshot that changes count from at once, so nothing saved while the app starts is lost, and a session with the address of a development server connects to it. A server outside the device waits for the person to grant the local network where the platform asks for it, and a refusal says why the app never connects.
     DevelopmentSession(core::Kernel& kernel, ConsoleRelay& console, bool framesHalt, std::optional<std::filesystem::path> folder = std::nullopt, std::string server = {});
+
+    // Throws `std::invalid_argument` for the address of a development server that an app names and that starts with neither `ws://` nor `wss://`.
+    static void checkServer(std::string_view server);
     ~DevelopmentSession();
 
     DevelopmentSession(const DevelopmentSession&) = delete;

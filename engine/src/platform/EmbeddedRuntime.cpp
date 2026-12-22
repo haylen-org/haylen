@@ -3,12 +3,14 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "content/ReleasePackage.hpp"
 #include "core/FailedApplication.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "gpu/EmbeddedDevice.hpp"
@@ -22,10 +24,12 @@
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
+#include "io/OverlayPackage.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/EmbeddedChannel.hpp"
@@ -79,6 +83,35 @@ struct EmbeddedRuntime::State {
     // Whether the app has the input of the player, which an app in the background never has.
     [[nodiscard]] bool hasInput() const noexcept {
         return focused && !paused;
+    }
+
+    // The session of an app in development reaches the development server through the services of the process, and halts the frames of the app, and with them those of the app around it, only where the program lets frames halt.
+    void develop(std::string server) {
+        core::Kernel& kernel = host.getKernel();
+        launches.setDevelopmentSession(std::make_unique<DevelopmentSession>(kernel, console, kernel.getProgram().framesHalt, std::nullopt, std::move(server)));
+    }
+
+    // An app that a development server sends files to plays its package under an overlay that takes them, while a protected release plays as it ships, since no file of it is ever replaced.
+    [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const {
+        const DevelopmentSession* session = launches.getDevelopmentSession();
+        if (session == nullptr || !session->isConnected() || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
+            return source;
+        }
+
+        return std::make_shared<io::OverlayPackage>(std::move(source));
+    }
+
+    // The plugins of the contract that the program has for its apps and that the embedded app lists in `haylen.json` join its engine as they join every engine of the program, while a plugin whose engine part the program lacks runs its Lua API alone.
+    [[nodiscard]] std::vector<core::AppPlugins::Entry> findAppPlugins(const io::Package& source) const {
+        const std::map<std::string, core::AppConfig::Plugin> listed = core::AppConfig::readPlugins(source);
+        std::vector<core::AppPlugins::Entry> found;
+        for (const core::AppPlugins::Entry& entry : host.getKernel().getProgram().appPlugins) {
+            if (listed.contains(std::string(entry.id))) {
+                found.push_back(entry);
+            }
+        }
+
+        return found;
     }
 
     [[nodiscard]] core::Engine::Setup getSetup() noexcept {
@@ -142,8 +175,16 @@ EmbeddedRuntime::EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options o
         throw std::invalid_argument("The memory budget of an embedded app must be from 16 to 4096 megabytes.");
     }
 
+    if (!options.developmentServer.empty()) {
+        DevelopmentSession::checkServer(options.developmentServer);
+    }
+
     state = std::make_unique<State>(host, id, std::move(options));
     State& current = *state;
+    if (!current.options.developmentServer.empty()) {
+        current.develop(current.options.developmentServer);
+    }
+
     current.mixer = host.findClient<audio::MixerClient>();
     if (current.mixer.isPresent()) {
         const std::optional<HaylenHandle> bus = audio::MixerValues::findBus(current.mixer, current.options.bus);
@@ -330,7 +371,13 @@ void EmbeddedRuntime::capture(graphics::Device::ReadCallback done, core::Lifetim
 // The app runs its frame with its lines named after it, and the app around it hears what the frame did once the frame ended, so a listener that stops or restarts the app never runs inside its frame.
 void EmbeddedRuntime::frame(double seconds) {
     State& current = *state;
+
+    // No plugin pumps the development session of an app that is stopped, so the runtime keeps its connection going until the app starts again.
     if (current.engine == nullptr) {
+        if (DevelopmentSession* session = current.launches.getDevelopmentSession()) {
+            session->pump();
+        }
+
         return;
     }
 
@@ -398,16 +445,21 @@ core::Engine* EmbeddedRuntime::getEngine() noexcept {
 void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     State& current = *state;
     const State::Scope scope(current);
-    current.package = std::move(source);
-    core::Engine::Setup setup = current.getSetup();
+    current.package = current.withOverlay(std::move(source));
+    if (DevelopmentSession* session = current.launches.getDevelopmentSession()) {
+        session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(current.package));
+    }
 
+    core::Engine::Setup setup = current.getSetup();
+    const core::Kernel::Program& program = current.host.getKernel().getProgram();
     std::unique_ptr<core::Application> application;
     std::optional<core::PluginSet> plugins;
     core::AppConfig config;
     try {
         application = current.options.createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*current.package);
-        plugins.emplace(core::Engine::createPlugins(setup, *application, core::AppPlugins::getBuiltIns(), enginePlugins, {}, current.package));
+        const std::vector<core::AppPlugins::Entry> appPlugins = current.findAppPlugins(*current.package);
+        plugins.emplace(core::Engine::createPlugins(setup, *application, program.builtIns, enginePlugins, appPlugins, current.package));
         plugins->addBuiltIn(std::make_unique<EmbeddedHostPlugin>(current.channel));
         plugins->check(core::PluginDefinition::Scope::Engine);
         const std::vector<std::string> sections = PluginManifest::readConfigSections(*plugins, *current.package);
@@ -416,7 +468,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     } catch (const std::exception& error) {
         core::Log::error("The embedded app could not be loaded: {}", error.what());
         application = std::make_unique<core::FailedApplication>(std::string("The app could not be loaded. ") + error.what());
-        plugins.emplace(core::Engine::createPlugins(setup, *application, core::AppPlugins::getBuiltIns()));
+        plugins.emplace(core::Engine::createPlugins(setup, *application, program.builtIns));
         plugins->addBuiltIn(std::make_unique<EmbeddedHostPlugin>(current.channel));
         config = {};
     }
@@ -499,10 +551,14 @@ void EmbeddedRuntime::requireAlive() const {
     }
 }
 
-// A launched app opens like any package, and an app that it launched returns to it once it quits. An embedded app has no development session, so a launch that names a development server plays the package without one.
+// A launched app opens like any package, in development with a session of its own when it names a development server, and an app that it launched returns to it once it quits.
 void EmbeddedRuntime::launch(const core::Engine::Launch& request) {
     State& current = *state;
     current.launches.push(current.package, request);
+    if (!request.developmentServer.empty()) {
+        current.develop(request.developmentServer);
+    }
+
     try {
         reopen(std::shared_ptr<io::Package>(io::Package::open(request.package, request.address)));
     } catch (const std::exception& error) {

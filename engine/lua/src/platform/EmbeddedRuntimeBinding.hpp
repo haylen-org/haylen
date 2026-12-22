@@ -47,7 +47,7 @@ class EmbeddedRuntimeBinding final {
         std::weak_ptr<haylen::platform::EmbeddedRuntime> runtime;
     };
 
-    static constexpr std::array<std::string_view, 10> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "owner"};
+    static constexpr std::array<std::string_view, 11> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "developmentServer", "owner"};
     static constexpr std::array<std::string_view, 2> kResizeOptions{"density", "safeArea"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 

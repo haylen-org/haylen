@@ -55,6 +55,7 @@ struct Kernel::State {
     BackgroundTasks backgroundTasks{engineHolds};
     BackgroundTasksService backgroundTasksService{backgroundTasks, lifetimes};
     std::unique_ptr<PluginScope> scope;
+    Program program;
 
     // The providers of content keys leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
     content::KeyProvidersService keyProviders;
@@ -220,6 +221,10 @@ std::vector<std::string_view> Kernel::getConfigSections() const {
 
 ServiceRegistry& Kernel::getServices() noexcept {
     return state->services;
+}
+
+Kernel::Program& Kernel::getProgram() noexcept {
+    return state->program;
 }
 
 LifetimesService& Kernel::getLifetimes() noexcept {

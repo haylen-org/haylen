@@ -103,17 +103,7 @@ class Process final {
         return windowLaunchReason;
     }
 
-    // The optional built-in plugins that the program links, which every engine of the process adds at their places among the built-ins.
-    [[nodiscard]] std::span<const core::AppPlugins::BuiltIn> getBuiltIns() const noexcept {
-        return builtIns;
-    }
-
-    // The plugins of the contract that every engine of the process adds after the built-ins: those that the executable links in, then those of the libraries that the player loaded.
-    [[nodiscard]] std::span<const core::AppPlugins::Entry> getAppPlugins() const noexcept {
-        return appPlugins;
-    }
-
-    // Loads the libraries of the plugins of the app that the list names, which every engine of the process adds after the plugins that the executable links in. Throws `std::runtime_error` as `PluginLibraries::load` does.
+    // Loads the libraries of the plugins of the app that the list names, which the program of the kernel gives every engine of the process after the plugins that the executable links in. Throws `std::runtime_error` as `PluginLibraries::load` does.
     void loadPluginLibraries(const std::filesystem::path& list);
 
     // Adds the plugins of the process after the plugin of the runtime.
@@ -259,8 +249,6 @@ class Process final {
     std::function<void(core::PluginSet& set)> processPlugins;
     std::string windowLaunchReason;
     PluginLibraries pluginLibraries;
-    std::vector<core::AppPlugins::BuiltIn> builtIns;
-    std::vector<core::AppPlugins::Entry> appPlugins;
     std::unique_ptr<Player> player;
     std::atomic<NativeWindow*> window = nullptr;
     std::mutex postedMutex;

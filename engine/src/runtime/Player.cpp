@@ -51,7 +51,9 @@
 namespace haylen::platform {
 
 // The services of the runtime exist once the plugins of the process started, before the runtime creates the player.
-Player::Player(const Options& options) : allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())), appWindow(getKernel(), launches) {}
+Player::Player(const Options& options) : allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())), appWindow(getKernel(), launches) {
+    getKernel().getProgram().framesHalt = options.canHaltFrames;
+}
 
 const Player::Options& Player::getOptions() noexcept {
     return getCurrent().allowed;
@@ -394,7 +396,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         app.package = std::move(source);
         app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
-        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, Process::getCurrent().getBuiltIns(), enginePlugins, Process::getCurrent().getAppPlugins(), app.package));
+        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, getKernel().getProgram().builtIns, enginePlugins, getKernel().getProgram().appPlugins, app.package));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
         const std::vector<std::string> sections = PluginManifest::readConfigSections(*app.plugins, *app.package);
         app.config = core::AppConfig::fromPackage(*app.package, std::vector<std::string_view>(sections.begin(), sections.end()));
@@ -414,7 +416,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
 // A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone.
 Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
     App stopped{.package = std::move(source), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
-    stopped.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *stopped.application, Process::getCurrent().getBuiltIns()));
+    stopped.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *stopped.application, getKernel().getProgram().builtIns));
     return stopped;
 }
 
@@ -422,7 +424,7 @@ Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
 void Player::failLoad(App& app, const std::exception& error) {
     core::Log::error("The app could not be loaded: {}", error.what());
     app.application = std::make_unique<core::FailedApplication>(std::string("The app could not be loaded. ") + error.what());
-    app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, Process::getCurrent().getBuiltIns()));
+    app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, getKernel().getProgram().builtIns));
 }
 
 // A graphics API that the command line or the web page names wrongly fails the app with the reason on its error screen, which opens through the order of the app.
@@ -535,7 +537,7 @@ void Player::play(double seconds) {
 
 // The session scans the package folder it is given or connects to the development server whose address the launch gave, and the reporter of the platform, such as the page, hears what every batch of changes did, as the web editor shows it.
 void Player::enableDevelopment(std::optional<std::filesystem::path> folder, std::string server) {
-    auto session = std::make_unique<DevelopmentSession>(getKernel(), Process::getCurrent().getConsoleRelay(), allowed.canHaltFrames, std::move(folder), std::move(server));
+    auto session = std::make_unique<DevelopmentSession>(getKernel(), Process::getCurrent().getConsoleRelay(), getKernel().getProgram().framesHalt, std::move(folder), std::move(server));
     if (allowed.reportReloaded) {
         session->addReporter(allowed.reportReloaded);
     }

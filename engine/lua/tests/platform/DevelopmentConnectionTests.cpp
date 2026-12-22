@@ -186,6 +186,37 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
     EXPECT_TRUE(std::ranges::any_of(messages, [](const haylen::core::Json& message) { return message.at("type") == "hello"; }));
 }
 
+// An app that runs another app inside it with the address of a development server, as an editor runs the app it edits, plays that app in development with a session of its own, which takes the files the server sends while the app around it plays as it ships.
+TEST(DevelopmentConnectionTest, PlaysAnEmbeddedAppInDevelopmentWithTheServerItNames) {
+    PushingServer server;
+    test::TemporaryDirectory guest;
+    guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})");
+    guest.write("source/counter.lua", "return {value = 'packaged'}");
+    // clang-format off
+    guest.write("source/main.lua", R"(
+        local embedded = require('haylen.embedded')
+        local counter = require('counter')
+        require('haylen.scene').push({update = function(self)
+            if counter.value == 'pushed' and not self.sent then
+                self.sent = true
+                embedded.send('counter', {value = counter.value})
+            end
+        end})
+    )");
+    // clang-format on
+
+    test::LuaFixture fixture;
+    const std::string refused = fixture.lua("return select(2, pcall(require('haylen.embedded').newRuntime, '" + guest.getPath().generic_string() + "', {developmentServer = 'http://192.168.0.10:8000/'}))");
+    EXPECT_NE(refused.find("The development server \"http://192.168.0.10:8000/\" is not an address that starts with \"ws://\" or \"wss://\"."), std::string::npos);
+
+    fixture.runLua("app = require('haylen.embedded').newRuntime('" + guest.getPath().generic_string() + "', {developmentServer = '" + server.getUrl() + "'})");
+    fixture.runLua("app:on('message', function(name, data) heard = data.value end)");
+    fixture.runLua("app:start()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return heard") == "pushed"; }));
+    EXPECT_EQ(fixture.engine().getDevelopmentSession(), nullptr);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A line of the console that the server sends just before the session ends, such as the session of a launched app that quits in the frame the line arrives, never answers into the connection that is gone.
 TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;

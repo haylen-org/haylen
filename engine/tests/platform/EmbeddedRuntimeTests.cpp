@@ -13,11 +13,15 @@
 #include <utility>
 #include <vector>
 
+#include "CounterPlugin.h"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -65,9 +69,14 @@ class EmbeddedRuntimeTest : public ::testing::Test {
         EmbeddedRuntimeTest& test;
     };
 
-    [[nodiscard]] std::shared_ptr<EmbeddedRuntime> create(std::string_view manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child"})") {
+    [[nodiscard]] std::shared_ptr<EmbeddedRuntime> create(std::string_view manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child"})", const std::map<std::string, std::string>& files = {}) {
         EmbeddedRuntime::Options options;
-        options.package = std::make_shared<io::MemoryPackage>("child", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end())}});
+        auto package = std::make_shared<io::MemoryPackage>("child", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end())}});
+        for (const auto& [path, text] : files) {
+            package->setFile(path, std::vector<std::uint8_t>(text.begin(), text.end()));
+        }
+
+        options.package = std::move(package);
         options.size = {320.0F, 180.0F};
         options.density = 2.0F;
         // clang-format off
@@ -325,6 +334,21 @@ TEST_F(EmbeddedRuntimeTest, ReportsWhatTheAppAsksOfItsWindow) {
     app.frames(2);
     EXPECT_EQ(titles, std::vector<std::string>{"Racer"});
     EXPECT_EQ(runtime->getWindowRequests().title, "Racer");
+}
+
+// The engine parts that the program has for its apps join the engine of an embedded app for the plugins that its `haylen.json` lists, and stay out of an app that lists none.
+TEST_F(EmbeddedRuntimeTest, AddsTheEnginePartsOfThePluginsThatTheAppLists) {
+    app.engine().getKernel().getProgram().appPlugins = {core::AppPlugins::Entry{.id = "c-counter", .entry = &haylen_plugin_c_counter}};
+    const std::string counter = R"({"contract": 1, "id": "c-counter", "name": "Counter", "version": "1.0.0", "description": "Counts the frames.", "platforms": ["macos"], "parts": {"lua": {}}})";
+    const std::shared_ptr<EmbeddedRuntime> listing = create(R"({"name": "Test Child", "identifier": "com.haylen.app.child", "plugins": {"c-counter": {}}})", {{"plugins/c-counter/plugin.json", counter}});
+    const std::shared_ptr<EmbeddedRuntime> plain = create();
+
+    listing->start();
+    plain->start();
+    ASSERT_NE(listing->getEngine(), nullptr);
+    ASSERT_NE(plain->getEngine(), nullptr);
+    EXPECT_NE(listing->getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE)).table, nullptr);
+    EXPECT_EQ(plain->getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE)).table, nullptr);
 }
 
 TEST_F(EmbeddedRuntimeTest, EndsWithTheEngineOfTheAppAroundIt) {

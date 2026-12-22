@@ -108,6 +108,20 @@ end)
 embedded.send('score', {points = 120})
 ```
 
+## Development and plugins
+
+An embedded app that the option `developmentServer` of `embedded.newRuntime` opens with the address of a development server plays in development with a session of its own, as an app that `haylen.launch` launches with the same option does: the server sends it the files that the developer saves, which reload in place, the Lua debugger and the console of `haylen app run` reach it, and its package plays under an overlay that takes the files. An editor runs the app that it edits this way while the editor itself plays as it ships. A halt of the debugger in the embedded app holds the frame thread, which the host shares, so the host stops too until the editor lets the app go on, on the platforms where frames halt at all. An app that the embedded app launches with a development server gets a session of its own too, and an embedded app without the option has none.
+
+```lua
+local embedded = require('haylen.embedded')
+local storage = require('haylen.storage')
+
+local game = embedded.newRuntime(storage.root() .. '/projects/racer', {developmentServer = 'ws://192.168.0.10:8000/haylen/development?token=run', owner = self})
+game:start()
+```
+
+The engine parts of the native plugins that the program links in, or that the desktop player loads, join the engine of an embedded app for the plugins that its `haylen.json` lists, as they join every engine of the program, and stay out of an embedded app that does not list them. A plugin that the embedded app lists and whose engine part the program lacks runs its Lua API alone, as on a platform without a native part of the plugin.
+
 ## Failures stay inside
 
 An error of the embedded app shows its error screen in its texture and reaches the host as the event `error`, with the same report as the event `appErrorRaised` of the app that raised it. The host keeps running, and `runtime:restart()` starts the app again. A quit of the embedded app stops it alone and reaches the host as the event `quit` with its status.
@@ -140,4 +154,4 @@ void PreviewPlugin::start(haylen::core::Engine& engine) {
 
 ## Limits
 
-An embedded app has no development session of its own, so it runs without hot reload, the Lua debugger and the developer tools, and a launch that names a development server plays its package without one. The engine parts of native plugins, which the executable of an app links in, join only the app of the window, while the Lua of the plugins of an embedded app runs. Embedded apps draw through the GPU device of the host, so they end with the engine of the host when that device is lost.
+Embedded apps draw through the GPU device of the host. A lost device starts the host again on a new device, as it starts every app, so the embedded apps end with the engine of the host and the host makes them again.

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/EventBus.hpp"
 
 namespace haylen::core {
@@ -34,6 +35,13 @@ class Kernel final {
     struct Exit {
         int status = 0;
         std::string reason;
+    };
+
+    // What the program of the process gives the engines of its apps, which the player and the embedded apps follow alike: the optional built-in plugins that it links, which every engine adds at their places among the built-ins, the plugins of the contract that every engine adds after the built-ins, those that the executable links in and then those of the libraries that the player loaded, and whether the frames of its apps may halt, such as at a breakpoint of the Lua debugger, which a page never lets them do.
+    struct Program {
+        std::vector<AppPlugins::BuiltIn> builtIns;
+        std::vector<AppPlugins::Entry> appPlugins;
+        bool framesHalt = false;
     };
 
     static constexpr std::string_view kService = "haylen.core.Kernel";
@@ -79,6 +87,9 @@ class Kernel final {
     [[nodiscard]] bool provides(std::string_view service) const;
     [[nodiscard]] std::vector<std::string_view> getConfigSections() const;
     [[nodiscard]] ServiceRegistry& getServices() noexcept;
+
+    // The program of the process, which the runtime of the platform describes before the first engine.
+    [[nodiscard]] Program& getProgram() noexcept;
 
     // The owners of the process, which the services of the kernel and of every engine turn into the lifetimes of their registrations.
     [[nodiscard]] LifetimesService& getLifetimes() noexcept;

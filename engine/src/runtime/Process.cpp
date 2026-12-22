@@ -19,14 +19,15 @@ Process* Process::current = nullptr;
 
 // The runtime provides the services of its capabilities before the plugin joins the process, and the services that every platform provides are checked whole before the process starts.
 Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().getClient()), screenOpeners(kernel.getLifetimes().getClient()), bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess), windowLaunchReason(value.windowLaunchReason) {
+    core::Kernel::Program& program = kernel.getProgram();
     if (value.builtIns) {
         const std::span<const core::AppPlugins::BuiltIn> linked = value.builtIns();
-        builtIns.assign(linked.begin(), linked.end());
+        program.builtIns.assign(linked.begin(), linked.end());
     }
 
     if (value.appPlugins) {
         const std::span<const core::AppPlugins::Entry> linked = value.appPlugins();
-        appPlugins.assign(linked.begin(), linked.end());
+        program.appPlugins.assign(linked.begin(), linked.end());
     }
 
     if (value.nativeLibraries) {
@@ -60,6 +61,7 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
 void Process::loadPluginLibraries(const std::filesystem::path& list) {
     pluginLibraries.load(list);
     const std::span<const core::AppPlugins::Entry> loaded = pluginLibraries.getEntries();
+    std::vector<core::AppPlugins::Entry>& appPlugins = kernel.getProgram().appPlugins;
     appPlugins.insert(appPlugins.end(), loaded.begin(), loaded.end());
 }
 
