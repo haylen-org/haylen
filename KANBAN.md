@@ -14572,7 +14572,7 @@ Roda depois do bloco 10 da GUI e do [KB-076](#kb-076). É dono das chamadas do r
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** Dividido: a metade 2D fica com a linha de renderização, depois dos cartões 2D que vêm antes ([KB-374](#kb-374), [KB-389](#kb-389), [KB-390](#kb-390) e [KB-391](#kb-391)), e a metade 3D com a linha 3D.
+- **Progress:** O 2D no contrato: os tipos de componente dos nós das duas dimensões, os mapas do Tiled, os índices espaciais, os geradores de mapas, a IA, as camadas do contrato de um contexto de uma dimensão na pasta da sua dimensão (422d57228 a 88e643f7d), os registros achados por nome no núcleo, os módulos das partículas 2D como registro e as trilhas e nós de mistura da animação (5b6caaa79, 86f50fc3f, 61b1988cd). Falta a física 2D e a metade 3D.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-523](#kb-523), [KB-156](#kb-156), [KB-157](#kb-157), [KB-367](#kb-367)
 
