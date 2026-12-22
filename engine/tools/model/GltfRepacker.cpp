@@ -1,0 +1,369 @@
+#include "model/GltfRepacker.hpp"
+
+#include <meshoptimizer.h>
+
+#include <algorithm>
+#include <cstring>
+#include <format>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
+#include "3d/gltf/AccessorView.hpp"
+#include "3d/gltf/FormatNames.hpp"
+#include "3d/gltf/GlbContainer.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "model/GltfFileWriter.hpp"
+
+namespace haylen::tools::model {
+
+GltfRepacker::GltfRepacker(const gltf::Document& source, core::Json text) : document(source), json(std::move(text)) {
+    for (const std::string& extension : document.extensionsUsed) {
+        if (extension == "EXT_mesh_manifold") {
+            throw std::invalid_argument(std::format("The glTF file \"{}\" uses \"EXT_mesh_manifold\", whose indices name the vertices that a preparation moves, so it cannot be prepared.", document.file));
+        }
+        if (std::ranges::find(gltf::Reader::kSupportedExtensions, extension) == gltf::Reader::kSupportedExtensions.end()) {
+            throw std::invalid_argument(std::format("The glTF file \"{}\" uses the extension \"{}\", which Haylen does not read, so a preparation would lose what it names. Remove the extension from the file, or leave the file out of the preparation.", document.file, extension));
+        }
+    }
+}
+
+std::size_t GltfRepacker::add(Data data) {
+    const std::uint32_t stride = getStride(data);
+    views.push_back({.bytes = spread(data, stride), .stride = stride, .count = data.count, .use = data.use, .image = false});
+    describedAccessors.push_back(describe(data, views.size() - 1));
+    return describedAccessors.size() - 1;
+}
+
+// The meshes that a preparation wrote already name their new accessors, and every other reference names an accessor or an image of the document, which the written file holds once for each use.
+std::vector<std::uint8_t> GltfRepacker::write(const std::set<std::size_t>& written, bool compress) {
+    renameMeshes(written);
+    renameSkins();
+    renameAnimations();
+    renameInstances();
+    renameImages();
+
+    // The data that the document decoded is plain now, so the extensions that compressed it go, and the buffers are those of the written file alone.
+    std::vector<std::uint8_t> binary;
+    std::uint64_t fallback = 0;
+    json["bufferViews"] = writeViews(compress, binary, fallback);
+    json["accessors"] = describedAccessors;
+    json["buffers"] = core::Json::array({{{"byteLength", binary.size()}}});
+    if (fallback > 0) {
+        json["buffers"].push_back({{"byteLength", fallback}, {"extensions", {{"KHR_meshopt_compression", {{"fallback", true}}}}}});
+    }
+
+    for (const char* list : {"extensionsUsed", "extensionsRequired"}) {
+        if (!json.contains(list)) {
+            continue;
+        }
+
+        core::Json names = core::Json::array();
+        for (const core::Json& name : json[list]) {
+            if (std::ranges::find(kDecodedExtensions, name.get<std::string>()) == kDecodedExtensions.end()) {
+                names.push_back(name);
+            }
+        }
+        json[list] = std::move(names);
+        if (json[list].empty()) {
+            json.erase(list);
+        }
+    }
+
+    if (fallback > 0) {
+        markExtension(json, "KHR_meshopt_compression", true);
+    }
+    return pack(binary);
+}
+
+std::size_t GltfRepacker::keep(std::size_t accessor, Use use) {
+    const auto found = kept.find({accessor, use});
+    if (found != kept.end()) {
+        return found->second;
+    }
+
+    const std::size_t index = add(readAccessor(accessor, use));
+    kept.emplace(std::pair{accessor, use}, index);
+    return index;
+}
+
+std::size_t GltfRepacker::keepImage(std::size_t view) {
+    const auto found = keptImages.find(view);
+    if (found != keptImages.end()) {
+        return found->second;
+    }
+
+    const gltf::BufferView& source = document.bufferViews.at(view);
+    const std::vector<std::uint8_t>& data = document.buffers.at(source.buffer).data;
+    const auto first = data.begin() + static_cast<std::ptrdiff_t>(source.byteOffset);
+    views.push_back({.bytes = {first, first + static_cast<std::ptrdiff_t>(source.byteLength)}, .stride = 0, .count = 0, .use = Use::Other, .image = true});
+    keptImages.emplace(view, views.size() - 1);
+    return views.size() - 1;
+}
+
+void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
+    if (!json.contains("meshes")) {
+        return;
+    }
+
+    for (std::size_t mesh = 0; mesh < json["meshes"].size(); ++mesh) {
+        if (written.contains(mesh)) {
+            continue;
+        }
+
+        for (core::Json& primitive : json["meshes"][mesh]["primitives"]) {
+            renameAttributes(primitive["attributes"], Use::Vertices);
+            if (primitive.contains("targets")) {
+                for (core::Json& target : primitive["targets"]) {
+                    renameAttributes(target, Use::Vertices);
+                }
+            }
+
+            const bool triangles = primitive.value("mode", 4) == 4;
+            if (primitive.contains("indices")) {
+                primitive["indices"] = keep(primitive["indices"].get<std::size_t>(), triangles ? Use::Triangles : Use::Other);
+            }
+            if (primitive.contains("extensions")) {
+                primitive["extensions"].erase("KHR_draco_mesh_compression");
+            }
+        }
+    }
+}
+
+void GltfRepacker::renameSkins() {
+    if (!json.contains("skins")) {
+        return;
+    }
+
+    for (core::Json& skin : json["skins"]) {
+        if (skin.contains("inverseBindMatrices")) {
+            skin["inverseBindMatrices"] = keep(skin["inverseBindMatrices"].get<std::size_t>(), Use::Other);
+        }
+    }
+}
+
+void GltfRepacker::renameAnimations() {
+    if (!json.contains("animations")) {
+        return;
+    }
+
+    for (core::Json& animation : json["animations"]) {
+        for (core::Json& sampler : animation["samplers"]) {
+            sampler["input"] = keep(sampler["input"].get<std::size_t>(), Use::Other);
+            sampler["output"] = keep(sampler["output"].get<std::size_t>(), Use::Other);
+        }
+    }
+}
+
+void GltfRepacker::renameInstances() {
+    if (!json.contains("nodes")) {
+        return;
+    }
+
+    for (core::Json& node : json["nodes"]) {
+        if (node.contains("extensions") && node["extensions"].contains("EXT_mesh_gpu_instancing")) {
+            renameAttributes(node["extensions"]["EXT_mesh_gpu_instancing"]["attributes"], Use::Other);
+        }
+    }
+}
+
+void GltfRepacker::renameImages() {
+    if (!json.contains("images")) {
+        return;
+    }
+
+    for (core::Json& image : json["images"]) {
+        if (image.contains("bufferView")) {
+            image["bufferView"] = keepImage(image["bufferView"].get<std::size_t>());
+        }
+    }
+}
+
+void GltfRepacker::renameAttributes(core::Json& attributes, Use use) {
+    for (auto& [name, accessor] : attributes.items()) {
+        accessor = keep(accessor.get<std::size_t>(), use);
+    }
+}
+
+// Each element keeps the numbers it stores, so integers stay exact, and the values of a sparse part take their places.
+GltfRepacker::Data GltfRepacker::readAccessor(std::size_t accessor, Use use) const {
+    const gltf::AccessorView view(document, accessor);
+    const gltf::Accessor& source = view.getAccessor();
+    const std::size_t size = gltf::Accessor::getComponentSize(source.componentType);
+    const std::size_t components = view.getComponents();
+    const bool matrix = source.type == gltf::Accessor::Type::Mat2 || source.type == gltf::Accessor::Type::Mat3 || source.type == gltf::Accessor::Type::Mat4;
+    if (matrix && size < 4) {
+        throw std::invalid_argument(std::format("The glTF file \"{}\" holds matrices of small integers in accessor {}, which a preparation does not write.", document.file, accessor));
+    }
+
+    Data data{.componentType = source.componentType, .type = source.type, .normalized = source.normalized, .count = source.count, .bytes = std::vector<std::uint8_t>(source.count * components * size), .min = source.min, .max = source.max, .use = use};
+    std::uint8_t* out = data.bytes.data();
+    // clang-format off
+    view.forEach([&](std::uint64_t, const std::array<double, gltf::AccessorView::kMaxComponents>& values) {
+        for (std::size_t component = 0; component < components; ++component) {
+            storeComponent(source.componentType, values[component], out);
+            out += size;
+        }
+    });
+    // clang-format on
+    return data;
+}
+
+void GltfRepacker::storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out) {
+    switch (componentType) {
+    case gltf::Accessor::ComponentType::Byte:
+        storeAs<std::int8_t>(value, out);
+        return;
+    case gltf::Accessor::ComponentType::UnsignedByte:
+        storeAs<std::uint8_t>(value, out);
+        return;
+    case gltf::Accessor::ComponentType::Short:
+        storeAs<std::int16_t>(value, out);
+        return;
+    case gltf::Accessor::ComponentType::UnsignedShort:
+        storeAs<std::uint16_t>(value, out);
+        return;
+    case gltf::Accessor::ComponentType::UnsignedInt:
+        storeAs<std::uint32_t>(value, out);
+        return;
+    case gltf::Accessor::ComponentType::Float:
+        storeAs<float>(value, out);
+        return;
+    case gltf::Accessor::ComponentType::Double:
+        storeAs<double>(value, out);
+        return;
+    }
+}
+
+core::Json GltfRepacker::describe(const Data& data, std::size_t view) {
+    core::Json described{{"bufferView", view}, {"componentType", gltf::FormatNames::getComponentTypeCode(data.componentType)}, {"count", data.count}, {"type", gltf::FormatNames::AccessorTypes::name(data.type)}};
+    if (data.normalized) {
+        described["normalized"] = true;
+    }
+    if (!data.min.empty()) {
+        described["min"] = data.min;
+        described["max"] = data.max;
+    }
+    return described;
+}
+
+// Every element of the attribute of a vertex starts on four bytes, as the format asks of the views of vertices, and the elements of every other accessor lie tightly.
+std::uint32_t GltfRepacker::getStride(const Data& data) {
+    const auto size = static_cast<std::uint32_t>(gltf::Accessor::getComponentSize(data.componentType) * gltf::Accessor::getComponentCount(data.type));
+    return data.use == Use::Vertices ? (size + 3U) / 4U * 4U : size;
+}
+
+std::vector<std::uint8_t> GltfRepacker::spread(const Data& data, std::uint32_t stride) {
+    const std::size_t size = data.count == 0 ? 0 : data.bytes.size() / data.count;
+    if (size == stride) {
+        return data.bytes;
+    }
+
+    std::vector<std::uint8_t> bytes(data.count * stride);
+    for (std::uint64_t element = 0; element < data.count; ++element) {
+        std::memcpy(bytes.data() + element * stride, data.bytes.data() + element * size, size);
+    }
+    return bytes;
+}
+
+// The codec of attributes takes strides of four bytes up to 256, and the codec of triangles takes whole triangles of indices of 16 or 32 bits.
+bool GltfRepacker::compresses(const View& view) noexcept {
+    if (view.image || view.count == 0) {
+        return false;
+    }
+    if (view.use == Use::Triangles) {
+        return (view.stride == 2 || view.stride == 4) && view.count % 3 == 0;
+    }
+    return view.stride % 4 == 0 && view.stride <= 256;
+}
+
+std::vector<std::uint8_t> GltfRepacker::encode(const View& view) {
+    if (view.use != Use::Triangles) {
+        std::vector<std::uint8_t> encoded(meshopt_encodeVertexBufferBound(view.count, view.stride));
+        encoded.resize(meshopt_encodeVertexBuffer(encoded.data(), encoded.size(), view.bytes.data(), view.count, view.stride));
+        return encoded;
+    }
+
+    std::vector<std::uint32_t> indices(view.count);
+    for (std::uint64_t index = 0; index < view.count; ++index) {
+        if (view.stride == 2) {
+            std::uint16_t value = 0;
+            std::memcpy(&value, view.bytes.data() + index * 2, 2);
+            indices[index] = value;
+        } else {
+            std::memcpy(&indices[index], view.bytes.data() + index * 4, 4);
+        }
+    }
+
+    const std::size_t vertices = std::ranges::max(indices) + std::size_t{1};
+    std::vector<std::uint8_t> encoded(meshopt_encodeIndexBufferBound(indices.size(), vertices));
+    encoded.resize(meshopt_encodeIndexBuffer(encoded.data(), encoded.size(), indices.data(), indices.size()));
+    return encoded;
+}
+
+// A compressed view keeps its plain bytes at their place in the fallback buffer, which holds none, and its stream in the binary chunk, and every view starts on four bytes.
+core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const {
+    core::Json described = core::Json::array();
+    for (const View& view : views) {
+        core::Json entry{{"buffer", 0}};
+        if (compress && compresses(view)) {
+            const std::vector<std::uint8_t> encoded = encode(view);
+            const std::string_view mode = view.use == Use::Triangles ? "TRIANGLES" : "ATTRIBUTES";
+            entry = {{"buffer", 1}, {"byteOffset", fallback}, {"byteLength", view.bytes.size()}};
+            entry["extensions"]["KHR_meshopt_compression"] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", mode}};
+            binary.insert(binary.end(), encoded.begin(), encoded.end());
+            fallback += (view.bytes.size() + 3U) / 4U * 4U;
+        } else {
+            entry["byteOffset"] = binary.size();
+            entry["byteLength"] = view.bytes.size();
+            binary.insert(binary.end(), view.bytes.begin(), view.bytes.end());
+        }
+
+        if (view.use == Use::Vertices) {
+            entry["byteStride"] = view.stride;
+        }
+        pad(binary, 0);
+        described.push_back(std::move(entry));
+    }
+    return described;
+}
+
+std::vector<std::uint8_t> GltfRepacker::pack(const std::vector<std::uint8_t>& binary) const {
+    std::string text = json.dump();
+    text.append((4 - text.size() % 4) % 4, ' ');
+    const std::size_t length = gltf::GlbContainer::kHeaderSize + 2 * gltf::GlbContainer::kChunkHeaderSize + text.size() + binary.size();
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(length);
+    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kMagic);
+    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kVersion);
+    GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(length));
+    GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(text.size()));
+    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kJsonChunk);
+    bytes.insert(bytes.end(), text.begin(), text.end());
+    GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(binary.size()));
+    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kBinaryChunk);
+    bytes.insert(bytes.end(), binary.begin(), binary.end());
+    return bytes;
+}
+
+void GltfRepacker::markExtension(core::Json& json, std::string_view extension, bool required) {
+    for (const char* list : {"extensionsUsed", "extensionsRequired"}) {
+        if (std::string_view(list) == "extensionsRequired" && !required) {
+            continue;
+        }
+
+        const std::string name(extension);
+        if (!json.contains(list)) {
+            json[list] = core::Json::array();
+        }
+        if (std::ranges::find(json[list], core::Json(name)) == json[list].end()) {
+            json[list].push_back(name);
+        }
+    }
+}
+
+void GltfRepacker::pad(std::vector<std::uint8_t>& bytes, std::uint8_t value) {
+    bytes.resize((bytes.size() + 3U) / 4U * 4U, value);
+}
+
+} // namespace haylen::tools::model

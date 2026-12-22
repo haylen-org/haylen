@@ -13,7 +13,7 @@
 
 namespace haylen::tools::model {
 
-// Rewrites the JSON of a glTF file of the content of an app, as the bakers of the content tool do: it opens the file as it is, adds data in a buffer of its own, a `data:` URI, and writes the result as a GLB file that keeps its binary chunk or as a `.gltf` file.
+// Rewrites the JSON of a glTF file of the content of an app, as the bakers of the model tool do: it opens the file as it is, adds data in a buffer of its own, a `data:` URI, and writes the result as a GLB file that keeps its binary chunk or as a `.gltf` file.
 class GltfFileWriter final {
   public:
     // Opens the file at `model` of the package, which the glTF reader already took.
@@ -29,10 +29,15 @@ class GltfFileWriter final {
     // Adds the new buffer and writes the file at `output` of the content of the app, through a temporary file that replaces it at once. Throws `std::runtime_error` when the file cannot be written.
     void write(const std::filesystem::path& app, std::string_view output);
 
+    // Writes the bytes of a glTF file at `output` of the content of the app, through a temporary file that replaces it at once. Throws `std::runtime_error` when the file cannot be written.
+    static void replace(const std::filesystem::path& app, std::string_view output, std::span<const std::uint8_t> bytes);
+
+    // Appends a word of 32 bits in the little-endian order of the format.
+    static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
+
   private:
     [[nodiscard]] std::vector<std::uint8_t> pack() const;
     [[nodiscard]] std::size_t getJsonLength() const;
-    static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
 
     std::vector<std::uint8_t> original;
     bool glb = false;

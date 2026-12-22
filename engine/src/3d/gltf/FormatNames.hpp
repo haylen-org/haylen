@@ -119,6 +119,8 @@ class FormatNames final {
     };
 
     [[nodiscard]] static std::optional<Accessor::ComponentType> findComponentType(std::uint64_t value) noexcept;
+    // The number that the format writes for a type of components, such as 5126 for floats.
+    [[nodiscard]] static std::uint64_t getComponentTypeCode(Accessor::ComponentType componentType) noexcept;
     [[nodiscard]] static std::optional<BufferView::Target> findTarget(std::uint64_t value) noexcept;
     [[nodiscard]] static std::optional<Sampler::Filter> findFilter(std::uint64_t value) noexcept;
     [[nodiscard]] static std::optional<Sampler::Wrap> findWrap(std::uint64_t value) noexcept;

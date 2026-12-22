@@ -39,14 +39,17 @@ std::size_t GltfFileWriter::addVectors(std::span<const math::Vec3> vectors) {
 
 void GltfFileWriter::write(const std::filesystem::path& app, std::string_view output) {
     json["buffers"].push_back({{"byteLength", data.size()}, {"uri", "data:application/octet-stream;base64," + core::Base64::encode(data)}});
-    const std::vector<std::uint8_t> baked = pack();
+    replace(app, output, pack());
+}
+
+void GltfFileWriter::replace(const std::filesystem::path& app, std::string_view output, std::span<const std::uint8_t> bytes) {
     const std::filesystem::path target = app / "content" / std::filesystem::path(output);
-    const std::filesystem::path temporary = target.parent_path() / (target.filename().string() + ".baking");
+    const std::filesystem::path temporary = target.parent_path() / (target.filename().string() + ".writing");
     {
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file.write(reinterpret_cast<const char*>(baked.data()), static_cast<std::streamsize>(baked.size()));
+        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         if (!file) {
-            throw std::runtime_error(std::format("The baked glTF file \"{}\" could not be written.", output));
+            throw std::runtime_error(std::format("The glTF file \"{}\" could not be written.", output));
         }
     }
 

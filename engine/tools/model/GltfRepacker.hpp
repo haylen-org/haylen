@@ -1,0 +1,99 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string_view>
+#include <vector>
+
+#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/core/Json.hpp"
+
+namespace haylen::tools::model {
+
+// Writes a glTF file again as one GLB file whose binary chunk holds only what the file still names: every accessor that its JSON keeps, written whole from the decoded document into a buffer view of its own, so the data that Draco, meshopt or a sparse part held comes out plain, every image that lies in a buffer view, and the accessors that a preparation adds. With compression, the buffer views of the accessors take `KHR_meshopt_compression` over a fallback buffer that holds no bytes, which the file then requires.
+class GltfRepacker final {
+  public:
+    // What an accessor serves, which decides how its elements lie and how its view compresses: every element of the attribute of a vertex starts on four bytes, and the indices of triangles compress as triangles.
+    enum class Use : std::uint8_t {
+        Vertices,
+        Triangles,
+        Other,
+    };
+
+    // The elements of an accessor that a preparation adds, stored tightly in its component type.
+    struct Data {
+        gltf::Accessor::ComponentType componentType = gltf::Accessor::ComponentType::Float;
+        gltf::Accessor::Type type = gltf::Accessor::Type::Scalar;
+        bool normalized = false;
+        std::uint64_t count = 0;
+        std::vector<std::uint8_t> bytes;
+        std::vector<double> min;
+        std::vector<double> max;
+        Use use = Use::Other;
+    };
+
+    // Takes the document that the reader made of the file and the JSON of the file. Throws `std::invalid_argument` with a sentence that names the file for an extension that the reader does not know, whose references to accessors and buffer views the repacking cannot follow, and for `EXT_mesh_manifold`, whose indices name the vertices that a preparation moves.
+    GltfRepacker(const gltf::Document& document, core::Json json);
+
+    [[nodiscard]] core::Json& getJson() noexcept {
+        return json;
+    }
+
+    // Adds an accessor and returns its index in the written file.
+    [[nodiscard]] std::size_t add(Data data);
+
+    // Renames every accessor and image that the JSON names to its place in the written file, except the primitives of the meshes of `written`, which name the accessors that `add` returned, and returns the bytes of the GLB file.
+    [[nodiscard]] std::vector<std::uint8_t> write(const std::set<std::size_t>& written, bool compress);
+
+    // Adds an extension to the extensions that the file uses, and to those it requires when `required` is true.
+    static void markExtension(core::Json& json, std::string_view extension, bool required);
+
+  private:
+    // The extensions whose data the document holds decoded, which the written file no longer needs.
+    static constexpr std::array<std::string_view, 3> kDecodedExtensions{"KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_meshopt_compression"};
+
+    // A buffer view of the written file: its bytes, the stride between elements, how many elements it holds and what they serve.
+    struct View {
+        std::vector<std::uint8_t> bytes;
+        std::uint32_t stride = 0;
+        std::uint64_t count = 0;
+        Use use = Use::Other;
+        bool image = false;
+    };
+
+    [[nodiscard]] std::size_t keep(std::size_t accessor, Use use);
+    [[nodiscard]] std::size_t keepImage(std::size_t view);
+    void renameMeshes(const std::set<std::size_t>& written);
+    void renameSkins();
+    void renameAnimations();
+    void renameInstances();
+    void renameImages();
+    void renameAttributes(core::Json& attributes, Use use);
+    [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
+    [[nodiscard]] static core::Json describe(const Data& data, std::size_t view);
+    static void storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out);
+    template <typename T> static void storeAs(double value, std::uint8_t* out) {
+        const auto stored = static_cast<T>(value);
+        std::memcpy(out, &stored, sizeof(T));
+    }
+    [[nodiscard]] static std::vector<std::uint8_t> spread(const Data& data, std::uint32_t stride);
+    [[nodiscard]] static std::uint32_t getStride(const Data& data);
+    [[nodiscard]] static std::vector<std::uint8_t> encode(const View& view);
+    [[nodiscard]] static bool compresses(const View& view) noexcept;
+    [[nodiscard]] core::Json writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const;
+    [[nodiscard]] std::vector<std::uint8_t> pack(const std::vector<std::uint8_t>& binary) const;
+    static void pad(std::vector<std::uint8_t>& bytes, std::uint8_t value);
+
+    const gltf::Document& document;
+    core::Json json;
+    std::vector<core::Json> describedAccessors;
+    std::vector<View> views;
+    std::map<std::pair<std::size_t, Use>, std::size_t> kept;
+    std::map<std::size_t, std::size_t> keptImages;
+};
+
+} // namespace haylen::tools::model

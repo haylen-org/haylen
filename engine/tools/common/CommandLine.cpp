@@ -83,13 +83,33 @@ std::optional<double> CommandLine::takeOptionalDecimal(std::string_view name) {
         return std::nullopt;
     }
 
-    // The stream reads the number in the classic locale, so a decimal point is a point on every machine.
-    std::istringstream stream(*text);
+    return parseDecimal(name, *text);
+}
+
+std::vector<double> CommandLine::takeDecimals(std::string_view name) {
+    const std::optional<std::string> text = takeOptional(name);
+    std::vector<double> values;
+    if (!text) {
+        return values;
+    }
+
+    std::size_t start = 0;
+    while (start <= text->size()) {
+        const std::size_t end = std::min(text->find(',', start), text->size());
+        values.push_back(parseDecimal(name, text->substr(start, end - start)));
+        start = end + 1;
+    }
+    return values;
+}
+
+// The stream reads the number in the classic locale, so a decimal point is a point on every machine.
+double CommandLine::parseDecimal(std::string_view name, const std::string& text) {
+    std::istringstream stream(text);
     stream.imbue(std::locale::classic());
     double value = 0.0;
     stream >> value;
     if (stream.fail() || !stream.eof() || !std::isfinite(value)) {
-        throw std::invalid_argument("The option \"--" + std::string(name) + "\" takes a number, such as \"0.5\", not \"" + *text + "\".");
+        throw std::invalid_argument("The option \"--" + std::string(name) + "\" takes a number, such as \"0.5\", not \"" + text + "\".");
     }
 
     return value;

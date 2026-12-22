@@ -3,10 +3,12 @@
 #include <filesystem>
 #include <format>
 #include <stdexcept>
+#include <vector>
 
 #include "model/CollisionBaker.hpp"
 #include "model/ExrConverter.hpp"
 #include "model/FractureBaker.hpp"
+#include "model/ModelPreparer.hpp"
 
 namespace haylen::tools::model {
 
@@ -18,7 +20,7 @@ int ModelTool::run(std::span<const std::string> arguments) {
 
 void ModelTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"collision\", \"fracture\" or \"texture\".");
+        throw std::invalid_argument("Name a command: \"collision\", \"fracture\", \"prepare\" or \"texture\".");
     }
 
     const std::string& command = arguments.front();
@@ -27,10 +29,12 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
         runCollision(rest);
     } else if (command == "fracture") {
         runFracture(rest);
+    } else if (command == "prepare") {
+        runPrepare(rest);
     } else if (command == "texture") {
         runTexture(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"collision\", \"fracture\" and \"texture\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"collision\", \"fracture\", \"prepare\" and \"texture\".");
     }
 }
 
@@ -59,6 +63,28 @@ void ModelTool::runFracture(common::CommandLine& arguments) {
     const FractureBaker::Result result = FractureBaker::bake(app, model, target, node, options);
     output << std::format("Split the node {} into {} pieces.\n", result.node, result.pieces);
     output << std::format("Wrote the pieces into \"{}\".\n", target);
+}
+
+void ModelTool::runPrepare(common::CommandLine& arguments) {
+    const std::filesystem::path app = arguments.takeOption("app");
+    const std::string model = arguments.takeOption("model");
+    const std::string target = arguments.takeOptional("output").value_or(model);
+    const auto options = arguments.takeOptions<ModelPreparer::Options>();
+    const std::vector<double> levels = arguments.takeDecimals("levels");
+    arguments.finish();
+
+    const ModelPreparer::Result result = ModelPreparer::prepare(app, model, target, options, levels);
+    for (const ModelPreparer::Mesh& mesh : result.meshes) {
+        if (!mesh.kept.empty()) {
+            output << std::format("Kept the mesh {} as it is, since {}.\n", mesh.mesh, mesh.kept);
+            continue;
+        }
+
+        const std::string levelsText = mesh.levels == 0 ? "" : std::format(", with {} levels of detail", mesh.levels);
+        output << std::format("Prepared the mesh {} from {} to {} vertices and from {} to {} triangles{}.\n", mesh.mesh, mesh.verticesBefore, mesh.vertices, mesh.trianglesBefore, mesh.triangles, levelsText);
+    }
+
+    output << std::format("Wrote \"{}\" in {} bytes, which were {}.\n", target, result.bytes, result.bytesBefore);
 }
 
 void ModelTool::runTexture(common::CommandLine& arguments) {

@@ -41,6 +41,10 @@ std::optional<Accessor::ComponentType> FormatNames::findComponentType(std::uint6
     return lookUp(kComponentTypes, value);
 }
 
+std::uint64_t FormatNames::getComponentTypeCode(Accessor::ComponentType componentType) noexcept {
+    return std::ranges::find(kComponentTypes, componentType, &std::pair<std::uint64_t, Accessor::ComponentType>::second)->first;
+}
+
 std::optional<BufferView::Target> FormatNames::findTarget(std::uint64_t value) noexcept {
     if (value == 34962) {
         return BufferView::Target::ArrayBuffer;

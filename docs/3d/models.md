@@ -60,6 +60,16 @@ haylen app export --model models/ship.glb --format usdz --output exports/ship.us
 
 The option `--scale` gives the meters of one unit for a format without a unit, such as `0.01` for an OBJ file in centimeters. The command `haylen app export` writes a model of the app in the formats of Blender, such as USDZ for the previews of augmented reality and STL for 3D printing. The [command reference](../reference/commands.md#app-import) lists their options, and `haylen doctor` shows the Blender that they run.
 
+## Preparing a model
+
+The model tool `haylen-model` of the desktop SDK prepares the meshes of a GLB file of the content of an app for the GPU, so a file exported from a modeling tool loads smaller and draws faster. Each step is off until its option asks for it. The option `--weld` joins the vertices that hold the same values, `--optimize` orders the triangles and vertices for the caches of the GPU, `--quantize` keeps the normals, tangents, texture coordinates, colors and weights in fewer bits through `KHR_mesh_quantization`, `--compress meshopt` compresses the buffers through `KHR_meshopt_compression`, `--tangents` gives the meshes without tangents those of their normal maps and `--lightmapUvs` gives the meshes without a second set of texture coordinates the coordinates of a lightmap.
+
+```sh
+haylen-model prepare --app . --model models/rock.glb --weld --optimize --quantize --compress meshopt --levels 0.5,0.25
+```
+
+The option `--levels` gives the share of the triangles of each coarser [level of detail](#levels-of-detail-of-gltf), such as `0.5,0.25`, and the tool writes each level as a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks. A mesh that the tool cannot keep exactly as it was, such as one that draws points or lines or holds an attribute that the meshes of Haylen do not keep, stays as it is, and the tool says why. The tool writes the file named by `--output`, or the model itself without it, and prints the vertices and triangles of each mesh before and after.
+
 ## Placing a model in a tree
 
 The function `model:instantiate(parent, properties)` builds the nodes of a model under a node, or at the root of a tree when `parent` is the tree, and returns the root node of the model. The root takes the properties of [`tree:add`](../lua-api/nodes3d.md#treeaddproperties), such as its name, place, turn and scale, and its name is the file name of the model by default. The nodes of the scene of the file sit under the root with the names, transforms, hierarchy and `extras` of the file, each node with a mesh holds a `mesh3d` component with the materials of each submesh of its mesh, and the cameras and lights of the file become components of their nodes, as [cameras and lights of a file](#cameras-and-lights-of-a-file) explains.

@@ -1,0 +1,130 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/io/Package.hpp"
+#include "model/ModelTool.hpp"
+#include "support/GltfFiles.hpp"
+#include "support/TemporaryDirectory.hpp"
+
+namespace haylen::tools::model {
+
+// Prepares a flat grid of one by one meters whose quads each hold four vertices of their own, so welding joins them and simplification takes most of its triangles.
+class ModelPreparerTest : public ::testing::Test {
+  protected:
+    ModelPreparerTest() {
+        app.write("haylen.json", R"({"name": "Prepare Test", "identifier": "com.haylen.app.prepare"})");
+        std::vector<float> positions;
+        std::vector<float> normals;
+        std::vector<float> uvs;
+        std::vector<std::uint16_t> indices;
+        for (int row = 0; row < kCells; ++row) {
+            for (int column = 0; column < kCells; ++column) {
+                const auto first = static_cast<std::uint16_t>(positions.size() / 3);
+                for (const auto [x, z] : {std::pair{column, row}, std::pair{column + 1, row}, std::pair{column, row + 1}, std::pair{column + 1, row + 1}}) {
+                    const float u = static_cast<float>(x) / kCells;
+                    const float v = static_cast<float>(z) / kCells;
+                    positions.insert(positions.end(), {u, 0.0F, v});
+                    normals.insert(normals.end(), {0.0F, 1.0F, 0.0F});
+                    uvs.insert(uvs.end(), {u, v});
+                }
+                indices.insert(indices.end(), {first, static_cast<std::uint16_t>(first + 2), static_cast<std::uint16_t>(first + 1), static_cast<std::uint16_t>(first + 1), static_cast<std::uint16_t>(first + 2), static_cast<std::uint16_t>(first + 3)});
+            }
+        }
+
+        test::GltfFiles::File file;
+        const std::uint32_t positionsAt = test::GltfFiles::append(file.binary, positions);
+        const std::uint32_t normalsAt = test::GltfFiles::append(file.binary, normals);
+        const std::uint32_t uvsAt = test::GltfFiles::append(file.binary, uvs);
+        const std::uint32_t indicesAt = test::GltfFiles::append(file.binary, indices);
+        const std::size_t vertices = positions.size() / 3;
+        file.document = {
+            {"asset", {{"version", "2.0"}}}, {"buffers", {{{"byteLength", file.binary.size()}}}}, {"bufferViews", {{{"buffer", 0}, {"byteOffset", positionsAt}, {"byteLength", positions.size() * 4}}, {{"buffer", 0}, {"byteOffset", normalsAt}, {"byteLength", normals.size() * 4}}, {{"buffer", 0}, {"byteOffset", uvsAt}, {"byteLength", uvs.size() * 4}}, {{"buffer", 0}, {"byteOffset", indicesAt}, {"byteLength", indices.size() * 2}}}}, {"accessors", {{{"bufferView", 0}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC3"}, {"min", {0.0, 0.0, 0.0}}, {"max", {1.0, 0.0, 1.0}}}, {{"bufferView", 1}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC3"}}, {{"bufferView", 2}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC2"}}, {{"bufferView", 3}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}}}}, {"materials", {{{"name", "Grass"}}}}, {"meshes", {{{"name", "Grid"}, {"primitives", {{{"attributes", {{"POSITION", 0}, {"NORMAL", 1}, {"TEXCOORD_0", 2}}}, {"indices", 3}, {"material", 0}}}}}, {{"name", "Edges"}, {"primitives", {{{"attributes", {{"POSITION", 0}}}, {"mode", 1}}}}}}}, {"nodes", {{{"name", "Grid"}, {"mesh", 0}}, {{"name", "Edges"}, {"mesh", 1}}}}, {"scenes", {{{"nodes", {0, 1}}}}}, {"scene", 0},
+        };
+        const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
+        app.write("content/models/grid.glb", std::string(glb.begin(), glb.end()));
+    }
+
+    int run(std::vector<std::string> arguments) {
+        output.str("");
+        errors.str("");
+        arguments.insert(arguments.begin(), {"prepare", "--app", app.getPath().generic_string(), "--model", "models/grid.glb"});
+        return ModelTool(output, errors).run(arguments);
+    }
+
+    [[nodiscard]] gltf::Document read() const {
+        const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+        return gltf::Reader::read(*package, "models/grid.glb");
+    }
+
+    static constexpr int kCells = 8;
+    static constexpr std::size_t kVertices = kCells * kCells * 4;
+    static constexpr std::size_t kWelded = (kCells + 1) * (kCells + 1);
+
+    test::TemporaryDirectory app;
+    std::ostringstream output;
+    std::ostringstream errors;
+};
+
+TEST_F(ModelPreparerTest, WeldsAndQuantizesTheMeshesAndKeepsAMeshOfLinesWithTheReason) {
+    ASSERT_EQ(run({"--weld", "--optimize", "--quantize"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    const gltf::Mesh::Primitive& primitive = document.meshes[0].primitives.front();
+    const gltf::Accessor& normals = document.accessors[*primitive.findAttribute("NORMAL")];
+    const gltf::Accessor& uvs = document.accessors[*primitive.findAttribute("TEXCOORD_0")];
+    EXPECT_EQ(document.accessors[*primitive.findAttribute("POSITION")].count, kWelded);
+    EXPECT_EQ((std::pair{normals.componentType, normals.normalized}), (std::pair{gltf::Accessor::ComponentType::Byte, true}));
+    EXPECT_EQ(uvs.componentType, gltf::Accessor::ComponentType::UnsignedShort);
+    EXPECT_NE(std::ranges::find(document.extensionsRequired, "KHR_mesh_quantization"), document.extensionsRequired.end());
+    EXPECT_EQ(primitive.material, 0U);
+    EXPECT_EQ(document.meshes[1].primitives.front().mode, gltf::Mesh::Primitive::Mode::Lines);
+
+    const std::vector<float> normal = gltf::AccessorReader::readFloats(document, *primitive.findAttribute("NORMAL"));
+    EXPECT_FLOAT_EQ(normal[1], 1.0F);
+    EXPECT_NE(output.str().find("Prepared the mesh 0 from " + std::to_string(kVertices) + " to " + std::to_string(kWelded) + " vertices and from 128 to 128 triangles.\n"), std::string::npos) << output.str();
+    EXPECT_NE(output.str().find("Kept the mesh 1 as it is, since it draws points or lines.\n"), std::string::npos) << output.str();
+}
+
+TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNode) {
+    ASSERT_EQ(run({"--weld", "--levels", "0.5,0.25"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    const gltf::Node& node = document.nodes[0];
+    ASSERT_EQ(node.lods.size(), 2U);
+    EXPECT_EQ(node.lodCoverages, (std::vector<float>{0.25F, 0.0625F}));
+    const std::size_t base = document.accessors[*document.meshes[0].primitives.front().indices].count;
+    const std::size_t level = document.accessors[*document.meshes[*document.nodes[node.lods[0]].mesh].primitives.front().indices].count;
+    EXPECT_LT(level, base);
+    EXPECT_EQ(document.meshes[*document.nodes[node.lods[0]].mesh].primitives.front().material, 0U);
+}
+
+TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions) {
+    ASSERT_EQ(run({"--weld", "--output", "models/plain.glb"}), 0) << errors.str();
+    ASSERT_EQ(run({"--weld", "--compress", "meshopt"}), 0) << errors.str();
+
+    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const gltf::Document plain = gltf::Reader::read(*package, "models/plain.glb");
+    const gltf::Document compressed = read();
+    EXPECT_NE(std::ranges::find(compressed.extensionsRequired, "KHR_meshopt_compression"), compressed.extensionsRequired.end());
+    const std::size_t plainPositions = *plain.meshes[0].primitives.front().findAttribute("POSITION");
+    const std::size_t compressedPositions = *compressed.meshes[0].primitives.front().findAttribute("POSITION");
+    EXPECT_EQ(gltf::AccessorReader::readFloats(compressed, compressedPositions), gltf::AccessorReader::readFloats(plain, plainPositions));
+    EXPECT_LT(std::filesystem::file_size(app.getPath() / "content/models/grid.glb"), std::filesystem::file_size(app.getPath() / "content/models/plain.glb"));
+}
+
+TEST_F(ModelPreparerTest, RefusesAnOutputThatIsNoGlbFileAndLevelsThatDoNotShrink) {
+    EXPECT_EQ(run({"--output", "models/grid.gltf"}), 1);
+    EXPECT_EQ(errors.str(), "Error: The output \"models/grid.gltf\" is no GLB file. A preparation writes GLB files, such as \"models/ship.glb\".\n");
+    EXPECT_EQ(run({"--levels", "0.5,0.75"}), 1);
+    EXPECT_EQ(errors.str(), "Error: The share 0.75 of a level of detail must lie above 0 and below the share of the level before it, which is 0.5.\n");
+}
+
+} // namespace haylen::tools::model

@@ -1,4 +1,4 @@
-# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it converts OpenEXR images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, and the tests link its library to check it.
+# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, converts OpenEXR images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -6,8 +6,8 @@ find_package(Threads REQUIRED)
 target_link_libraries(haylen-vhacd PUBLIC Threads::Threads)
 haylen_disable_warnings(haylen-vhacd)
 
-# The bakers read glTF files with the reader and the 3D physics of the engine.
-foreach(plugin_option IN ITEMS HAYLEN_PLUGIN_GLTF HAYLEN_PLUGIN_PHYSICS3D HAYLEN_PLUGIN_PHYSICS3D_JOLT)
+# The bakers and the preparation read glTF files with the reader, the meshes of the 3D renderer and the 3D physics of the engine.
+foreach(plugin_option IN ITEMS HAYLEN_PLUGIN_GLTF HAYLEN_PLUGIN_GRAPHICS3D HAYLEN_PLUGIN_PHYSICS3D HAYLEN_PLUGIN_PHYSICS3D_JOLT)
   if(NOT ${plugin_option})
     message(FATAL_ERROR "The model tool bakes glTF files, so it needs \"${plugin_option}\" on. Turn it on, or turn \"HAYLEN_BUILD_TOOLS\" and \"HAYLEN_BUILD_TESTS\" off.")
   endif()
@@ -27,11 +27,13 @@ add_library(haylen-model-tool STATIC
   ExrConverter.cpp
   FractureBaker.cpp
   GltfFileWriter.cpp
+  GltfRepacker.cpp
   KtxFileWriter.cpp
+  ModelPreparer.cpp
   ModelTool.cpp
 )
 target_include_directories(haylen-model-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src")
-target_link_libraries(haylen-model-tool PUBLIC haylen-tool-common haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr libzstd_static)
+target_link_libraries(haylen-model-tool PUBLIC haylen-tool-common haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr haylen-meshoptimizer libzstd_static)
 haylen_enable_warnings(haylen-model-tool)
 haylen_enable_coverage(haylen-model-tool)
 

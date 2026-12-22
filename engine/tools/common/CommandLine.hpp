@@ -27,6 +27,8 @@ class CommandLine final {
     [[nodiscard]] std::optional<std::string> takeOptional(std::string_view name);
     [[nodiscard]] std::optional<std::uint64_t> takeOptionalNumber(std::string_view name);
     [[nodiscard]] std::optional<double> takeOptionalDecimal(std::string_view name);
+    // Reads an option of numbers apart by commas, such as `--levels 0.5,0.25`, or none without the option.
+    [[nodiscard]] std::vector<double> takeDecimals(std::string_view name);
     [[nodiscard]] std::uint64_t takeNumber(std::string_view name);
     [[nodiscard]] bool takeFlag(std::string_view name);
 
@@ -41,6 +43,7 @@ class CommandLine final {
 
   private:
     [[nodiscard]] static std::string toOptionName(std::string_view property);
+    [[nodiscard]] static double parseDecimal(std::string_view name, const std::string& text);
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
     static void checkRange(std::string_view name, const core::TypeDescriptor::Property& property, double value);
