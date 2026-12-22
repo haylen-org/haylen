@@ -82,8 +82,9 @@ class GuiTest : public ::testing::Test {
         }
     };
 
+    test::EngineFixture fixture;
     core::TypeRegistry types;
-    ComponentRegistry registry{types};
+    ComponentRegistry registry{types, fixture.engine().getAssets()};
 };
 
 TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
@@ -307,11 +308,12 @@ TEST(GuiReplaceTest, DrawsReplacedChildrenInTheFrameTheyArrive) {
 }
 
 TEST(ComponentRegistryTest, CreatesRegisteredKinds) {
+    test::EngineFixture fixture;
     core::TypeRegistry types;
-    ComponentRegistry registry(types);
+    ComponentRegistry registry(types, fixture.engine().getAssets());
     BuiltInComponents::registerAll(registry);
     const std::vector<std::string> expected{
-        "accordion", "alert", "avatar", "badge", "busyIndicator", "button", "card", "carousel", "chart", "checkbox", "chip", "circularProgress", "codeEditor", "collection", "colorField", "column", "combo", "commandPalette", "contextMenu", "dataGrid", "datePicker", "dialog", "divider", "emptyState", "filterField", "form", "formField", "grid", "icon", "image", "imageButton", "inspector", "keyCapture", "label", "list", "menuButton", "numberField", "pageHeader", "panel", "playArea", "progress", "radioGroup", "rangeSlider", "richText", "richTextEditor", "row", "safeArea", "scroll", "secretField", "sectionTitle", "segmentedControl", "settingsActions", "settingsForm", "settingsRow", "slider", "slotGrid", "spacer", "splitter", "stack", "statusIndicator", "stepper", "table", "tabs", "textArea", "textEditor", "textField", "timePicker", "timeline", "toggle", "touchButton", "touchStick", "tree", "treeTable", "window",
+        "accordion", "alert", "avatar", "badge", "busyIndicator", "button", "card", "carousel", "chart", "checkbox", "chip", "circularProgress", "codeEditor", "collection", "colorField", "column", "combo", "commandPalette", "contextMenu", "dataGrid", "datePicker", "dialog", "divider", "emptyState", "filePreview", "filterField", "form", "formField", "grid", "icon", "image", "imageButton", "imageView", "inspector", "keyCapture", "label", "list", "menuButton", "nativeView", "numberField", "pageHeader", "panel", "playArea", "progress", "radioGroup", "rangeSlider", "richText", "richTextEditor", "row", "safeArea", "scroll", "secretField", "sectionTitle", "segmentedControl", "settingsActions", "settingsForm", "settingsRow", "slider", "slotGrid", "soundView", "spacer", "splitter", "stack", "statusIndicator", "stepper", "table", "tabs", "textArea", "textEditor", "textField", "timePicker", "timeline", "toggle", "touchButton", "touchStick", "tree", "treeTable", "videoView", "window",
     };
     EXPECT_EQ(registry.getKinds(), expected);
     EXPECT_TRUE(registry.contains("button"));
@@ -322,8 +324,9 @@ TEST(ComponentRegistryTest, CreatesRegisteredKinds) {
 
 // Every kind registers its C++ type, its events and its properties in the type registry, with the values of a new node as their defaults, so tools find them by name.
 TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
+    test::EngineFixture fixture;
     core::TypeRegistry types;
-    ComponentRegistry registry(types);
+    ComponentRegistry registry(types, fixture.engine().getAssets());
     BuiltInComponents::registerAll(registry);
     for (const std::string& kind : registry.getKinds()) {
         const KindDescriptor* descriptor = registry.findKind(kind);
