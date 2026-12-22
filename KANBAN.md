@@ -19739,7 +19739,7 @@ Numa execução Debug da web, quando uma parte nativa muda, `haylen app run` rec
 #### Acceptance criteria
 
 - [ ] A página aberta recarrega com o build novo depois de uma recompilação das partes nativas.
-- [ ] Testes do servidor de desenvolvimento e da página, e docs (`docs/tools/development.md` ou a página do comando `app run`).
+- [ ] Testes do servidor de desenvolvimento e da página, e docs (`docs/tools/developer-tools.md` e `docs/reference/commands.md`).
 
 #### Attachments
 
