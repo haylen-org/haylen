@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "graphics/HdrImage.hpp"
 #include "graphics/PixelMemory.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "webp/decode.h"
@@ -96,6 +97,10 @@ Image Image::decode(std::span<const std::uint8_t> encoded, int maxSide, std::str
 
     if (holds(encoded, 4, "ftypavif") || holds(encoded, 4, "ftypavis")) {
         throw std::runtime_error(describe(file) + " is an AVIF image, a format that Haylen does not read. Save it as a PNG, JPEG or WebP image.");
+    }
+
+    if (HdrImage::isHdr(encoded)) {
+        throw std::runtime_error(describe(file) + " is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
     }
 
     const int size = static_cast<int>(encoded.size());

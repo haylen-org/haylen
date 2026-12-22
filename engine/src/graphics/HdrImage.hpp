@@ -1,0 +1,56 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace haylen::graphics {
+
+// The linear light of an image of high dynamic range, from a Radiance `.hdr` file, as four floats for each pixel, which a texture holds as half floats with mip levels that average the light.
+class HdrImage final {
+  public:
+    // Tells whether the data starts with the signature of a Radiance file.
+    [[nodiscard]] static bool isHdr(std::span<const std::uint8_t> encoded) noexcept;
+
+    // Decodes the data, checking the size its header declares and that the data holds at least the bytes of that many pixels before it allocates a pixel. Throws `std::runtime_error` for data that is damaged or declares a side longer than the largest side, with the name of the file in the message when the data comes from one.
+    [[nodiscard]] static HdrImage decode(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file = {});
+
+    [[nodiscard]] int getWidth() const noexcept {
+        return width;
+    }
+    [[nodiscard]] int getHeight() const noexcept {
+        return height;
+    }
+
+    // The half floats of each mip level from the largest, four for each pixel, down to one pixel when the texture keeps mipmaps. Light past the largest half float, 65504, keeps that value, the brightest that the texture holds.
+    [[nodiscard]] std::vector<std::vector<std::uint16_t>> toHalfLevels(bool mipmaps) const;
+
+  private:
+    // The bytes of a file and the place in them that the reader reached.
+    struct Reader {
+        std::span<const std::uint8_t> bytes;
+        std::size_t offset = 0;
+    };
+
+    HdrImage(int columns, int rows, std::vector<float> light) noexcept : pixels(std::move(light)), width(columns), height(rows) {}
+
+    [[nodiscard]] static std::string readLine(Reader& reader, const std::string& damaged);
+    [[nodiscard]] static bool readRunLengthRow(Reader& reader, std::span<std::uint8_t> row, int columns, const std::string& damaged);
+    [[nodiscard]] static std::size_t getSmallestRow(int columns) noexcept;
+    [[nodiscard]] static std::vector<float> halve(std::span<const float> level, int columns, int rows);
+    [[nodiscard]] static std::vector<std::uint16_t> toHalves(std::span<const float> level);
+    [[nodiscard]] static std::string describe(std::string_view file);
+
+    // The longest line of the header that the reader takes, far past the lines that Radiance writes.
+    static constexpr std::size_t kMaxLine = 4096;
+
+    std::vector<float> pixels;
+    int width = 0;
+    int height = 0;
+};
+
+} // namespace haylen::graphics

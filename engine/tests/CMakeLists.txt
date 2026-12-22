@@ -847,6 +847,7 @@ if(HAYLEN_BUILD_FUZZERS)
 
   add_executable(haylen-image-fuzzer fuzz/ImageFuzzer.cpp)
   set_target_properties(haylen-image-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-image-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
   target_link_libraries(haylen-image-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-image-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-image-fuzzer)

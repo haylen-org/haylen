@@ -370,8 +370,8 @@ TEST(DeviceTest, SettlesTheColorSpaceOfEachTexture) {
     refuses([&] { (void)device.createDynamicTexture(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3}); }, "Only a texture made from an image takes the color space \"displayP3\"");
     refuses([&] { (void)device.createRenderTarget(2, 2, {.colorSpace = ColorSpace::DisplayP3}); }, "Only a texture made from an image takes the color space \"displayP3\"");
     refuses([&] { (void)device.createTexture({.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba8Srgb, .levels = bytes}, {.colorSpace = ColorSpace::Linear}); }, "A texture in the format \"rgba8Srgb\" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space \"srgb\", not \"linear\".");
-    refuses([&] { device.replaceTexture(device.createDynamicTexture(graphics::Image(2, 2)), graphics::TextureImage::prepare(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3})); }, "A dynamic texture changes its pixels in place, so it takes no image of Display P3.");
-    refuses([&] { device.replaceTexture(wide, graphics::TextureImage::prepare(graphics::Image(8, 8), {.mipmaps = false, .colorSpace = ColorSpace::DisplayP3})); }, "The image of Display P3 was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
+    refuses([&] { device.replaceTexture(device.createDynamicTexture(graphics::Image(2, 2)), graphics::TextureImage::prepare(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3})); }, "A dynamic texture changes its pixels in place, so it takes no image of half floats.");
+    refuses([&] { device.replaceTexture(wide, graphics::TextureImage::prepare(graphics::Image(8, 8), {.mipmaps = false, .colorSpace = ColorSpace::DisplayP3})); }, "The image of half floats was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
 
     // Samplers know nothing of color spaces, so textures that differ only by them share one.
     EXPECT_EQ(image.getResource()->getSampler().id, data.getResource()->getSampler().id);

@@ -793,6 +793,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/GpuObject.cpp
   src/graphics/Gradient.cpp
   src/graphics/GraphicsPlugin.cpp
+  src/graphics/HdrImage.cpp
   src/graphics/ImageFilters.cpp
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp

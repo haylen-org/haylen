@@ -258,7 +258,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     return Texture(std::move(resource));
 }
 
-// The half floats of an image of Display P3 hold colors of sRGB with every mip level they were prepared with.
+// The half floats of a prepared image hold the colors of sRGB of an image of Display P3 or the linear light of an image of high dynamic range, with every mip level they were prepared with.
 Texture Device::createTexture(const TextureImage& image, Texture::Options options) {
     if (image.getFormat() == gpu::Device::PixelFormat::Rgba8) {
         return createTexture(image.getImage(), options);
@@ -271,7 +271,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
     }
 
     options.mipmaps = options.hasMipmaps();
-    options.colorSpace = Texture::ColorSpace::Srgb;
+    options.colorSpace = image.getHalfColorSpace();
     return createTexture(TextureData{.width = image.getWidth(), .height = image.getHeight(), .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels}, options);
 }
 
@@ -668,12 +668,12 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     }
 
     if (resource->dynamic) {
-        throw std::invalid_argument("A dynamic texture changes its pixels in place, so it takes no image of Display P3.");
+        throw std::invalid_argument("A dynamic texture changes its pixels in place, so it takes no image of half floats.");
     }
 
     const gpu::Device::ImageDesc shape{.width = image.getWidth(), .height = image.getHeight(), .format = gpu::Device::PixelFormat::Rgba16Float};
     if (resource->options.hasMipmaps() && image.getHalfLevels().size() != static_cast<std::size_t>(gpu::ImageInfo::getMaxMipLevels(shape))) {
-        throw std::invalid_argument("The image of Display P3 was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
+        throw std::invalid_argument("The image of half floats was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
     }
 
     const Texture made = createTexture(image, resource->options);

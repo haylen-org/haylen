@@ -4,6 +4,9 @@
 #include <cstddef>
 #include <utility>
 
+#include <stdexcept>
+
+#include "graphics/HdrImage.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "math/HalfFloat.hpp"
@@ -11,12 +14,31 @@
 namespace haylen::graphics {
 
 TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
+    if (HdrImage::isHdr(encoded)) {
+        return prepareHdr(encoded, options, file);
+    }
+
     Image image = Image::decode(encoded, Image::kMaxSide, file);
     if (options.filter == Texture::Filter::Linear) {
         image.bleed();
     }
 
     return prepare(std::move(image), options);
+}
+
+// A Radiance file holds linear light, which no curve of sRGB encodes, so its texture holds `Linear` values.
+TextureImage TextureImage::prepareHdr(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
+    if (options.colorSpace.value_or(Texture::ColorSpace::Linear) != Texture::ColorSpace::Linear) {
+        throw std::invalid_argument("A texture of a Radiance \".hdr\" file holds linear light, so its color space is \"linear\".");
+    }
+
+    const HdrImage image = HdrImage::decode(encoded, Image::kMaxSide, file);
+    TextureImage prepared;
+    prepared.width = image.getWidth();
+    prepared.height = image.getHeight();
+    prepared.halves = image.toHalfLevels(options.hasMipmaps());
+    prepared.halfColorSpace = Texture::ColorSpace::Linear;
+    return prepared;
 }
 
 // The mipmaps of an image of Display P3 average its encoded bytes, as those of an image of sRGB do, before each level moves to the primaries of sRGB.

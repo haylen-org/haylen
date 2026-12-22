@@ -41,6 +41,15 @@ The option `sky` picks where the light comes from:
 
 The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` turns the sky around the up axis in radians, so the sun of a panorama moves without editing the image. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
 
+A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats.
+
+```lua
+local assets = require('haylen.assets')
+
+local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
+world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = harbor})
+```
+
 ## Ambient light
 
 The option `ambient` picks where the soft light from every side comes from:

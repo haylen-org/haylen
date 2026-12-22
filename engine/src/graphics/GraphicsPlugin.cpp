@@ -66,7 +66,7 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
     // clang-format off
     assets.addType<Texture, TextureImage, TextureResource>({
         .name = "texture",
-        .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif"},
+        .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif", ".hdr"},
         .options = {TextureAssetOptions::kKeys.begin(), TextureAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return TextureAssetOptions::write(TextureAssetOptions::read(options)); },
         .decode = [](assets::Manager::Request& request) {

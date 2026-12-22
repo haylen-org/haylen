@@ -5,11 +5,12 @@
 #include <string_view>
 #include <vector>
 
+#include "graphics/HdrImage.hpp"
 #include "haylen/graphics/Image.hpp"
 
-// The entry point libFuzzer calls with each input it generates. The first byte picks a format, PNG, JPEG, GIF, BMP, WebP or TGA, and the bytes after it follow the signature of that format, which TGA lacks, so every decoder reads past its signature. The decoder must either make an image of at most 1024 pixels on a side, which bleeds and halves into mipmaps, or fail with the error of data that is not such an image.
+// The entry point libFuzzer calls with each input it generates. The first byte picks a format, PNG, JPEG, GIF, BMP, WebP, Radiance or TGA, and the bytes after it follow the signature of that format, which TGA lacks, so every decoder reads past its signature. The decoder must either make an image of at most 1024 pixels on a side, which bleeds and halves into mipmaps, or the half floats of a Radiance image with its mipmaps, or fail with the error of data that is not such an image.
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-    static constexpr std::array<std::string_view, 6> kSignatures = {std::string_view("\x89PNG\r\n\x1A\n", 8), "\xFF\xD8\xFF", "GIF89a", "BM", std::string_view("RIFF\xFF\xFF\xFF\x00WEBP", 12), ""};
+    static constexpr std::array<std::string_view, 7> kSignatures = {std::string_view("\x89PNG\r\n\x1A\n", 8), "\xFF\xD8\xFF", "GIF89a", "BM", std::string_view("RIFF\xFF\xFF\xFF\x00WEBP", 12), "#?RADIANCE\n", ""};
 
     if (size == 0) {
         return 0;
@@ -19,6 +20,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     std::vector<std::uint8_t> encoded(signature.begin(), signature.end());
     encoded.insert(encoded.end(), data + 1, data + size);
     try {
+        if (haylen::graphics::HdrImage::isHdr(encoded)) {
+            (void)haylen::graphics::HdrImage::decode(encoded, 1024).toHalfLevels(true);
+            return 0;
+        }
+
         haylen::graphics::Image image = haylen::graphics::Image::decode(encoded, 1024);
         image.bleed();
         image.buildMipmaps();
