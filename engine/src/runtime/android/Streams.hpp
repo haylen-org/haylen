@@ -28,8 +28,8 @@ class Streams final {
     // Pushes the pixels of an `ARGB_8888` bitmap, which Android keeps as RGBA bytes, while they stay locked.
     static void pushBitmap(JNIEnv& env, jlong stream, jobject bitmap, jdouble timestamp);
 
-    // Pushes a `HardwareBuffer` of RGBA colors that the GPU samples, without a copy, with the file descriptor of its fence or -1, and the runnable that hears when the engine let go of it.
-    static void pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint fence, jdouble timestamp, jobject released, FrameReleases& releases);
+    // Pushes a `HardwareBuffer` of RGBA colors or of video that the GPU samples, without a copy, with the file descriptor of its fence or -1, the `DataSpace` that its producer names, 0 where it names none, and the runnable that hears when the engine let go of it.
+    static void pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint fence, jint dataSpace, jdouble timestamp, jobject released, FrameReleases& releases);
 
     // Takes the format of `HaylenAudioStream.Format`, 0 for 32-bit floats and 1 for 16-bit integers.
     [[nodiscard]] static jlong openAudio(JNIEnv& env, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity);
@@ -63,6 +63,10 @@ class Streams final {
 
     // The format of the frames that a hardware buffer of the format of Android holds, or nothing for a format that no frame takes.
     [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Format> getFrameFormat(std::uint32_t format) noexcept;
+
+    // The color matrix and the range of video that the standard and the range of a `DataSpace` name, or nothing for a standard or a range that no conversion of a frame takes, which the driver then suggests.
+    [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Matrix> getFrameMatrix(std::int32_t dataSpace) noexcept;
+    [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Range> getFrameRange(std::int32_t dataSpace) noexcept;
     [[nodiscard]] static VideoStream& getVideo(jlong stream);
     [[nodiscard]] static AudioStream& getAudio(jlong stream);
 

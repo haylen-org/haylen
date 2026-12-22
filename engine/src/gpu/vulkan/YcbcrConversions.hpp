@@ -6,6 +6,8 @@
 
 #include <volk.h>
 
+#include "haylen/gpu/Device.hpp"
+
 namespace haylen::gpu::vulkan {
 
 class Context;
@@ -33,6 +35,10 @@ class YcbcrConversions final {
         VkSamplerYcbcrConversion conversion = VK_NULL_HANDLE;
         VkSampler sampler = VK_NULL_HANDLE;
     };
+
+    // The model and the range of Vulkan that convert the colors of a frame of the matrix and the range of the contract.
+    [[nodiscard]] static VkSamplerYcbcrModelConversion toModel(gpu::Device::ExternalFrame::Matrix matrix) noexcept;
+    [[nodiscard]] static VkSamplerYcbcrRange toRange(gpu::Device::ExternalFrame::Range range) noexcept;
 
     explicit YcbcrConversions(const Context& owner) noexcept : context(owner) {}
     ~YcbcrConversions();

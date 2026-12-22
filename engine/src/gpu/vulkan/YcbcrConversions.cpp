@@ -71,4 +71,21 @@ YcbcrConversions::Conversion YcbcrConversions::get(const Settings& settings, con
     return made;
 }
 
+VkSamplerYcbcrModelConversion YcbcrConversions::toModel(gpu::Device::ExternalFrame::Matrix matrix) noexcept {
+    switch (matrix) {
+    case gpu::Device::ExternalFrame::Matrix::Bt601:
+        return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_601;
+    case gpu::Device::ExternalFrame::Matrix::Bt709:
+        return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_709;
+    case gpu::Device::ExternalFrame::Matrix::Bt2020:
+        return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_2020;
+    }
+
+    return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_709;
+}
+
+VkSamplerYcbcrRange YcbcrConversions::toRange(gpu::Device::ExternalFrame::Range range) noexcept {
+    return range == gpu::Device::ExternalFrame::Range::Full ? VK_SAMPLER_YCBCR_RANGE_ITU_FULL : VK_SAMPLER_YCBCR_RANGE_ITU_NARROW;
+}
+
 } // namespace haylen::gpu::vulkan

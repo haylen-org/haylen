@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <span>
 #include <string>
 
@@ -27,8 +28,8 @@ class ImageRules final {
         bool framebuffer = false;
         bool frame = false;
         Device::ExternalFrame::Format frameFormat = Device::ExternalFrame::Format::Rgba8;
-        Device::ExternalFrame::Matrix frameMatrix = Device::ExternalFrame::Matrix::Bt709;
-        Device::ExternalFrame::Range frameRange = Device::ExternalFrame::Range::Video;
+        std::optional<Device::ExternalFrame::Matrix> frameMatrix{};
+        std::optional<Device::ExternalFrame::Range> frameRange{};
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;

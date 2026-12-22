@@ -38,8 +38,8 @@ final class HaylenRuntimeVideoStream implements HaylenVideoStream {
     }
 
     @Override
-    public void push(HardwareBuffer buffer, ParcelFileDescriptor fence, double timestamp, Runnable released) {
-        nativePushHardwareBuffer(stream, buffer, fence == null ? -1 : fence.getFd(), timestamp, released);
+    public void push(HardwareBuffer buffer, ParcelFileDescriptor fence, int dataSpace, double timestamp, Runnable released) {
+        nativePushHardwareBuffer(stream, buffer, fence == null ? -1 : fence.getFd(), dataSpace, timestamp, released);
     }
 
     // Runs the release of a frame of a hardware buffer, which the engine calls once it let go of the buffer.
@@ -55,5 +55,5 @@ final class HaylenRuntimeVideoStream implements HaylenVideoStream {
 
     private static native void nativePushBitmap(long stream, Bitmap bitmap, double timestamp);
 
-    private static native void nativePushHardwareBuffer(long stream, HardwareBuffer buffer, int fence, double timestamp, Runnable released);
+    private static native void nativePushHardwareBuffer(long stream, HardwareBuffer buffer, int fence, int dataSpace, double timestamp, Runnable released);
 }

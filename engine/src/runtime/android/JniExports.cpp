@@ -284,8 +284,8 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushBitmap
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushBitmap(*env, stream, bitmap, timestamp); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushHardwareBuffer(JNIEnv* env, jclass, jlong stream, jobject buffer, jint fence, jdouble timestamp, jobject released) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushHardwareBuffer(*env, stream, buffer, fence, timestamp, released, haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::FrameReleases>()); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushHardwareBuffer(JNIEnv* env, jclass, jlong stream, jobject buffer, jint fence, jint dataSpace, jdouble timestamp, jobject released) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushHardwareBuffer(*env, stream, buffer, fence, dataSpace, timestamp, released, haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::FrameReleases>()); });
 }
 
 JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenRuntimeAudioStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity) {

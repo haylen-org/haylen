@@ -90,7 +90,7 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& conte
     return made;
 }
 
-// The buffer of a producer, such as a frame that a plugin drew or a frame of the camera, is read as it is, so its size and its format must be those of the frame: colors that Vulkan reads as `R8G8B8A8_UNORM`, or the 8-bit and 10-bit video in planes of YCbCr of Android, whose conversion takes the colors that Android keeps with the buffer, as the driver suggests them, and the format of the driver where Vulkan names none.
+// The buffer of a producer, such as a frame that a plugin drew or a frame of the camera, is read as it is, so its size and its format must be those of the frame: colors that Vulkan reads as `R8G8B8A8_UNORM`, or the 8-bit and 10-bit video in planes of YCbCr of Android, through the format of the driver where Vulkan names none. Its conversion takes the matrix and the range that the producer names for the frame, and the ones that the driver suggests for the buffer where the producer names none, with the places of chroma and the order of the components that the driver suggests.
 std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, const gpu::Device::ExternalFrame& frame, YcbcrConversions& conversions) {
     auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(frame.handle));
     const VkExtent2D extent{static_cast<std::uint32_t>(frame.width), static_cast<std::uint32_t>(frame.height)};
@@ -125,8 +125,8 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
         const YcbcrConversions::Settings settings{
             .format = formatProperties.format,
             .externalFormat = driverFormat,
-            .model = formatProperties.suggestedYcbcrModel,
-            .range = formatProperties.suggestedYcbcrRange,
+            .model = frame.matrix ? YcbcrConversions::toModel(*frame.matrix) : formatProperties.suggestedYcbcrModel,
+            .range = frame.range ? YcbcrConversions::toRange(*frame.range) : formatProperties.suggestedYcbcrRange,
             .components = {components.r, components.g, components.b, components.a},
             .xChromaOffset = formatProperties.suggestedXChromaOffset,
             .yChromaOffset = formatProperties.suggestedYChromaOffset,

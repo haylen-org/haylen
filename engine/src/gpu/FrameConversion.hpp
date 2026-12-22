@@ -15,7 +15,7 @@ class FrameConversion final {
 
     FrameConversion() = delete;
 
-    [[nodiscard]] static Block make(const ImageRules::Description& image) noexcept;
+    [[nodiscard]] static Block make(const ImageRules::Description& image);
 
   private:
     // The weights of red and blue in the luma of each matrix, whose rest is the weight of green.

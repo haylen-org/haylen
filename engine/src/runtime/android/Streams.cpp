@@ -1,6 +1,7 @@
 #include "runtime/android/Streams.hpp"
 
 #include <android/bitmap.h>
+#include <android/data_space.h>
 #include <android/hardware_buffer_jni.h>
 
 #include <cstdint>
@@ -60,7 +61,7 @@ void Streams::pushBitmap(JNIEnv& env, jlong stream, jobject bitmap, jdouble time
 }
 
 // The engine takes a reference of the buffer of its own, so the plugin may close the `HardwareBuffer` at once, while it keeps the buffer and its fence as they are until the runnable runs.
-void Streams::pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint fence, jdouble timestamp, jobject released, FrameReleases& releases) {
+void Streams::pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint fence, jint dataSpace, jdouble timestamp, jobject released, FrameReleases& releases) {
     VideoStream& target = getVideo(stream);
     AHardwareBuffer* native = AHardwareBuffer_fromHardwareBuffer(&env, buffer);
     AHardwareBuffer_Desc description{};
@@ -74,7 +75,7 @@ void Streams::pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint
     // clang-format off
     raise(env, attempt([&] {
         AHardwareBuffer_acquire(native);
-        gpu::Device::ExternalFrame frame{.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(native), .width = static_cast<int>(description.width), .height = static_cast<int>(description.height), .format = *format, .fence = fence};
+        gpu::Device::ExternalFrame frame{.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(native), .width = static_cast<int>(description.width), .height = static_cast<int>(description.height), .format = *format, .matrix = getFrameMatrix(dataSpace), .range = getFrameRange(dataSpace), .fence = fence};
         try {
             frame.release = releases.makeRelease(env, released, native);
         } catch (...) {
@@ -151,6 +152,34 @@ std::optional<gpu::Device::ExternalFrame::Format> Streams::getFrameFormat(std::u
         return gpu::Device::ExternalFrame::Format::Nv12;
     case AHARDWAREBUFFER_FORMAT_YCbCr_P010:
         return gpu::Device::ExternalFrame::Format::P010;
+    default:
+        return std::nullopt;
+    }
+}
+
+// The constant luminance of BT.2020 and the standards of film and of other primaries convert with no matrix of a frame, and an extended range spans no range of video.
+std::optional<gpu::Device::ExternalFrame::Matrix> Streams::getFrameMatrix(std::int32_t dataSpace) noexcept {
+    switch (dataSpace & ADATASPACE_STANDARD_MASK) {
+    case ADATASPACE_STANDARD_BT601_625:
+    case ADATASPACE_STANDARD_BT601_625_UNADJUSTED:
+    case ADATASPACE_STANDARD_BT601_525:
+    case ADATASPACE_STANDARD_BT601_525_UNADJUSTED:
+        return gpu::Device::ExternalFrame::Matrix::Bt601;
+    case ADATASPACE_STANDARD_BT709:
+        return gpu::Device::ExternalFrame::Matrix::Bt709;
+    case ADATASPACE_STANDARD_BT2020:
+        return gpu::Device::ExternalFrame::Matrix::Bt2020;
+    default:
+        return std::nullopt;
+    }
+}
+
+std::optional<gpu::Device::ExternalFrame::Range> Streams::getFrameRange(std::int32_t dataSpace) noexcept {
+    switch (dataSpace & ADATASPACE_RANGE_MASK) {
+    case ADATASPACE_RANGE_LIMITED:
+        return gpu::Device::ExternalFrame::Range::Video;
+    case ADATASPACE_RANGE_FULL:
+        return gpu::Device::ExternalFrame::Range::Full;
     default:
         return std::nullopt;
     }

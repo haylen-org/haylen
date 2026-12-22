@@ -74,7 +74,7 @@ class NativeDemoVideo(private val stream: HaylenVideoStream) {
                 return
             }
             image.fence.use { it.awaitForever() }
-            stream.push(buffer, null, image.timestamp / 1e9) {
+            stream.push(buffer, null, image.dataSpace, image.timestamp / 1e9) {
                 buffer.close()
                 image.close()
             }

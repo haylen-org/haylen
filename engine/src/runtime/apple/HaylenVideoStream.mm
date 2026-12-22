@@ -75,6 +75,7 @@ using ExternalFrame = haylen::gpu::Device::ExternalFrame;
         break;
     case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
         frame.format = ExternalFrame::Format::Nv12;
+        frame.range = ExternalFrame::Range::Video;
         break;
     case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
         frame.format = ExternalFrame::Format::Nv12;
@@ -82,6 +83,7 @@ using ExternalFrame = haylen::gpu::Device::ExternalFrame;
         break;
     case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange:
         frame.format = ExternalFrame::Format::P010;
+        frame.range = ExternalFrame::Range::Video;
         break;
     case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
         frame.format = ExternalFrame::Format::P010;
@@ -91,6 +93,11 @@ using ExternalFrame = haylen::gpu::Device::ExternalFrame;
         return std::nullopt;
     }
 
+    if (!ExternalFrame::isVideo(frame.format)) {
+        return frame;
+    }
+
+    frame.matrix = ExternalFrame::Matrix::Bt709;
     const CFTypeRef matrix = CVBufferCopyAttachment(pixelBuffer, kCVImageBufferYCbCrMatrixKey, nullptr);
     if (matrix == nullptr) {
         return frame;
