@@ -135,6 +135,9 @@ class WebChecks:
         "the view follows its node through a scroll",
     ]
     # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output, on the page and in the Worker mode.
+    # The calendar check: the day that starts the weeks and the clock of a few languages, in a browser that tells the week of `Intl.Locale` and in one that does not, whose first day comes from the data of the CLDR.
+    CALENDAR_STEPS: ClassVar[list[str]] = ["ready", "tells the week as its mode asks", "monday for German", "sunday for American English", "saturday for the Arabic of Egypt"]
+    CALENDAR_BROWSERS: ClassVar[dict[str, str]] = {"told": "tells the week of a language", "untold": "does not tell the week of a language"}
     AUDIO_ROUTE_STEPS: ClassVar[list[str]] = [
         "ready",
         "plays the speakers of the page",
@@ -305,6 +308,7 @@ class WebChecks:
             "contextLoss": self.context_loss,
             "nativeViews": self.native_views,
             "audioRoute": self.audio_route,
+            "calendar": self.calendar,
         }
         reports = {}
         for place, (name, check) in enumerate(checks.items()):
@@ -557,6 +561,17 @@ class WebChecks:
                 WebChecks.check_steps(report, WebChecks.AUDIO_ROUTE_STEPS, f"The page of the audio route check{place}")
         self.context.terminal.success(
             "The mix of the app took the layout of the speakers of the page, rounded down to a layout of the mixer, and followed the speakers that the person plugged in, the app heard a route change at every change of the devices and none for the first speakers, and the page handed the destination of its context the channels of the output, on the page and in the Worker mode."
+        )
+
+    def calendar(self, api: str | None) -> None:
+        site = self.site(WebChecks.DATA / "web-calendar")
+        with ServedSite(site) as served:
+            for mode, browser in WebChecks.CALENDAR_BROWSERS.items():
+                self.context.terminal.step(f"Running the calendar check of the web in a headless browser that {browser}")
+                report = self.drive("calendar-check.mjs", (), "the calendar check of the web", served.page(WebChecks.query(api)), mode)
+                WebChecks.check_steps(report, WebChecks.CALENDAR_STEPS, f"The page of the calendar check in a browser that {browser}")
+        self.context.terminal.success(
+            "Each language started its weeks on its own day and kept its clock, from the browser where it tells the week of a language and from the data of the CLDR where it does not."
         )
 
     def clipboard(self, api: str | None) -> None:

@@ -42,9 +42,10 @@ std::string_view Formatter::formatList(std::string_view language, std::span<cons
 
 Formatter::Client::Calendar Formatter::getCalendar(std::string_view language) {
     const core::Json answer = ask({{"kind", "calendar"}, {"language", language}});
-    const auto firstDay = answer.at("firstDay").get<std::uint32_t>();
+    const core::Json& firstDay = answer.at("firstDay");
+    const Client::Weekday weekday = firstDay.is_null() ? cldr.getCalendar(language).firstDay : static_cast<Client::Weekday>(firstDay.get<std::uint32_t>());
     const bool twentyFour = answer.at("hourCycle").get<std::string>() == "h23";
-    return {.firstDay = static_cast<Client::Weekday>(firstDay), .hourCycle = twentyFour ? Client::HourCycle::H23 : Client::HourCycle::H12};
+    return {.firstDay = weekday, .hourCycle = twentyFour ? Client::HourCycle::H23 : Client::HourCycle::H12};
 }
 
 std::string_view Formatter::getMonthName(std::string_view language, std::int32_t month, Client::Width width) {
@@ -65,8 +66,7 @@ core::Json Formatter::ask(const core::Json& request) {
     core::Json answer = core::Json::parse(text);
     std::free(text);
     if (answer.contains("code")) {
-        const bool unsupported = answer.at("code").get<std::string>() == "unsupported";
-        throw core::ContractError(unsupported ? HAYLEN_RESULT_UNSUPPORTED : HAYLEN_RESULT_FAILED, answer.at("message").get<std::string>());
+        throw core::ContractError(HAYLEN_RESULT_FAILED, answer.at("message").get<std::string>());
     }
 
     return answer;

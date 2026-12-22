@@ -205,12 +205,12 @@ The service `haylen.localization.Formatter` of the plugin contract writes the nu
 | --- | --- |
 | Apple platforms | The formatters of Foundation. Foundation offers no compact numbers and no lists joined with "or" to Objective-C, so the data of the CLDR writes those. |
 | Android | The ICU of Android. Android joins lists with "or" from Android 13, so the data of the CLDR writes them on an older Android. |
-| Web | The `Intl` of the browser. A browser without the week of `Intl.Locale`, such as Firefox before 153, answers `unsupported` for the first day of the week. |
+| Web | The `Intl` of the browser. The data of the CLDR gives the first day of the week where the browser lacks the week of `Intl.Locale`, such as Firefox before 153. |
 | Windows | The ICU of Windows in `icu.dll`, which Windows 10 1903 and later hold. The data of the CLDR writes the lists joined with "or" on a Windows whose ICU lacks them. |
 | Linux | The data of the CLDR, since the system has no formatter of its own. |
 | Headless | The data of the CLDR, so the tests write the same text on every machine. |
 
-The data of the CLDR is the file `engine/data/cldr-locales.json`, which the command `uv run python -m haylen_art.cldr_tables` writes from a release of the CLDR and `--check` writes again and compares. The library `haylen-cldr` carries it on every platform but the web, where the browser writes everything.
+The data of the CLDR is the file `engine/data/cldr-locales.json`, which the command `uv run python -m haylen_art.cldr_tables` writes from a release of the CLDR and `--check` writes again and compares. The library `haylen-cldr` carries it on every platform.
 
 A plugin of the engine that provides `haylen.localization.Formatter` replaces the formatter of the platform for its engine, for the Lua functions, the date pickers and the time pickers alike, such as a plugin that brings a formatter of its own data:
 

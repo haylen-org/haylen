@@ -1809,7 +1809,7 @@ class HaylenContextLoss {
 
 // The formatter of numbers, dates and lists of the engine on the web, which writes them through the `Intl` of the browser in the Gregorian calendar. Each request and its answer cross as JSON, and an answer holds the text, the facts of a calendar or the code and the message of a failure.
 class HaylenFormatter {
-    // A failure answers its code and its sentence, the code "unsupported" for what the browser does not tell and "failed" for a text that the browser could not write.
+    // A failure answers the code "failed" with a sentence that names the language whose text the browser could not write.
     answer(request) {
         const call = JSON.parse(request);
         try {
@@ -1829,11 +1829,7 @@ class HaylenFormatter {
                 default:
                     return JSON.stringify({ text: this.nameDayPeriod(call) });
             }
-        } catch (error) {
-            if (error.code === "unsupported") {
-                return JSON.stringify({ code: error.code, message: error.message });
-            }
-
+        } catch {
             return JSON.stringify({ code: "failed", message: `The browser could not format the text of the language "${call.language}".` });
         }
     }
@@ -1893,19 +1889,13 @@ class HaylenFormatter {
         return new Intl.ListFormat(call.language, { type, style: "long" }).format(call.items);
     }
 
-    // The week of `Intl.Locale` counts its days from 1 for Monday to 7 for Sunday, through the method of the browsers that follow the current standard or the property of the earlier ones.
+    // The week of `Intl.Locale` counts its days from 1 for Monday to 7 for Sunday, through the method of the browsers that follow the current standard or the property of the earlier ones. A browser without it, such as Firefox before 153, answers no first day, which the engine takes from the data of the CLDR.
     readCalendar(language) {
         const locale = new Intl.Locale(language);
         const week = typeof locale.getWeekInfo === "function" ? locale.getWeekInfo() : locale.weekInfo;
-        if (week === undefined) {
-            const error = new Error("This browser does not tell the first day of the week of a language.");
-            error.code = "unsupported";
-            throw error;
-        }
-
         const cycle = new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions().hourCycle;
         const twentyFour = cycle === "h23" || cycle === "h24";
-        return { firstDay: week.firstDay % 7, hourCycle: twentyFour ? "h23" : "h12" };
+        return { firstDay: week === undefined ? null : week.firstDay % 7, hourCycle: twentyFour ? "h23" : "h12" };
     }
 
     // A month alone takes the form that names it on its own, as the heading of a calendar does.

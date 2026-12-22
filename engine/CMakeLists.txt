@@ -1754,7 +1754,7 @@ endif()
 haylen_enable_warnings(haylen-system-readers)
 haylen_enable_coverage(haylen-system-readers)
 
-# The formatter of the CLDR writes numbers, dates and lists by the data of the CLDR that `haylen_art.cldr_tables` writes into `data/cldr-locales.json`: everything on the headless platform and on Linux, and what the formatter of another system lacks. A page formats everything through the `Intl` of its browser, so the web carries no data of the CLDR.
+# The formatter of the CLDR writes numbers, dates and lists by the data of the CLDR that `haylen_art.cldr_tables` writes into `data/cldr-locales.json`: everything on the headless platform and on Linux, and what the formatter of another system lacks. A page formats through the `Intl` of its browser and takes from the data only the first day of the week that a browser without the week of `Intl.Locale` does not tell.
 add_library(haylen-cldr STATIC
   src/runtime/cldr/DatePattern.cpp
   src/runtime/cldr/Formatter.cpp
@@ -1923,10 +1923,7 @@ endif()
 add_library(haylen-runtime OBJECT ${HAYLEN_RUNTIME_SOURCES})
 add_library(haylen::runtime ALIAS haylen-runtime)
 target_include_directories(haylen-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-target_link_libraries(haylen-runtime PUBLIC haylen-portable-runtime haylen-gpu PRIVATE haylen-system-readers)
-if(NOT EMSCRIPTEN)
-  target_link_libraries(haylen-runtime PRIVATE haylen-cldr)
-endif()
+target_link_libraries(haylen-runtime PUBLIC haylen-portable-runtime haylen-gpu PRIVATE haylen-system-readers haylen-cldr)
 if(HAYLEN_PORT_PLATFORM)
   target_link_libraries(haylen-runtime PRIVATE ${HAYLEN_PORT_RUNTIME_LIBRARIES})
 elseif(NOT ANDROID)

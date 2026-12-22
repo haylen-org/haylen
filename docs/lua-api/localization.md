@@ -463,7 +463,7 @@ print(localization.formatList({'red', 'blue'}, {type = 'or', language = 'es'})) 
 
 ### Calendars
 
-The calendar of a language lays out date and time pickers, such as the [`datePicker` and `timePicker`](ui.md#uidatepickerproperties) of `haylen.ui`. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock, which the system of the device knows. A language that the system lacks takes the calendar of its base language, or of English. A browser without the week of `Intl.Locale`, such as Firefox before 153, raises `This browser does not tell the first day of the week of a language.` for the calendar, so for `firstDay`, `hourCycle` and the date and time pickers.
+The calendar of a language lays out date and time pickers, such as the [`datePicker` and `timePicker`](ui.md#uidatepickerproperties) of `haylen.ui`. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock, which the system of the device knows. A language that the system lacks takes the calendar of its base language, or of English. A browser without the week of `Intl.Locale`, such as Firefox before 153, takes the first day of the week from the data of the CLDR, so the date pickers start their weeks on the same day in every browser.
 
 #### localization.firstDay(options)
 
