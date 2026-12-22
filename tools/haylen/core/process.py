@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import IO
 
 from haylen.core.child import Child
+from haylen.core.clock import Clock
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
@@ -42,6 +43,8 @@ class Process:
     FAILURE_LINES = 60
     # How long a tool whose talk ended or broke off takes to end before it is ended.
     GRACE_SECONDS = 10
+    # How often the bound of a talk with a tool looks at its clock.
+    WATCH_SECONDS = 0.1
 
     def __init__(self, terminal: Terminal) -> None:
         self.terminal = terminal
@@ -136,9 +139,19 @@ class Process:
             )
 
     def exchange(
-        self, command: Sequence[object], first: str, answer: Callable[[str], bool], *, cwd: Path, env: Mapping[str, str] | None, seconds: float, last: str, scrub: Callable[[str], str]
+        self,
+        command: Sequence[object],
+        first: str,
+        answer: Callable[[str], bool],
+        *,
+        cwd: Path,
+        env: Mapping[str, str] | None,
+        clock: Clock,
+        seconds: float,
+        last: str,
+        scrub: Callable[[str], str],
     ) -> int:
-        """Talks with a tool in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. When the talk breaks off, by an error of `answer`, the bound or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace."""
+        """Talks with a tool in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. The bound of `seconds` runs on `clock` from the moment the tool holds `first`. When the talk breaks off, by an error of `answer`, the bound or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace."""
         parts = [str(part) for part in command]
         log_path = self.terminal.log
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -152,13 +165,14 @@ class Process:
             errors = threading.Thread(target=Process.keep_errors, args=(process.stderr, log, scrub), daemon=True)
             errors.start()
             expired = threading.Event()
-            bound = threading.Timer(seconds, Process.stop, args=(process, expired))
-            bound.start()
+            talked = threading.Event()
+            bound = threading.Thread(target=Process.watch, args=(process, clock, seconds, expired, talked), daemon=True)
             ended = False
             with process:
                 try:
                     process.stdin.write(first + "\n")
                     process.stdin.flush()
+                    bound.start()
                     for line in process.stdout:
                         if answer(line):
                             ended = True
@@ -169,11 +183,23 @@ class Process:
                     Process.break_off(process, last)
                     raise
                 finally:
-                    bound.cancel()
+                    talked.set()
+                    if bound.is_alive():
+                        bound.join()
                     errors.join(Process.GRACE_SECONDS)
         if expired.is_set():
             raise Process.expired(Path(parts[0]).name, seconds)
         return code
+
+    @staticmethod
+    def watch(process: subprocess.Popen, clock: Clock, seconds: float, expired: threading.Event, talked: threading.Event) -> None:
+        """Ends a tool once the bound of `seconds` passes on `clock` before its talk ended, checking at every step of `WATCH_SECONDS` of that clock."""
+        deadline = clock.monotonic() + seconds
+        while not talked.is_set():
+            if clock.monotonic() >= deadline:
+                Process.stop(process, expired)
+                return
+            clock.sleep(Process.WATCH_SECONDS)
 
     @staticmethod
     def keep_errors(lines: IO[str], log: IO[str], scrub: Callable[[str], str]) -> None:

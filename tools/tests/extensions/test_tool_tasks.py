@@ -15,6 +15,7 @@ from haylen.extensions.tool_tasks import ToolTasks
 from haylen.model.configuration import Configuration
 from haylen.model.resolved_product import ResolvedProduct
 from tests.support.fake_extension import FakeExtension
+from tests.support.manual_clock import ManualClock
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -48,16 +49,19 @@ else:
     sys.exit(3)
 """
 
-    def extension(self, tmp_path: Path, environment: dict[str, str]) -> tuple[ToolingFixture, ToolExtension, ResolvedProduct]:
+    def extension(self, tmp_path: Path, environment: dict[str, str], bound: dict[str, int] | None = None) -> tuple[ToolingFixture, ToolExtension, ResolvedProduct]:
+        """The extension of the tests with the normal bound of the tasks, or with the bound of `bound` on a clock that only the bound moves, so no case waits for real time."""
         fixture = ToolingFixture(tmp_path)
         fixture.context = dataclasses.replace(fixture.context, environment=environment)
+        if bound is not None:
+            fixture.context = dataclasses.replace(fixture.context, clock=ManualClock())
         fixture.sdk()
         app = fixture.app({"plugins": {"tiles": {"parameters": {"style": "dark"}}}})
         parameters = {
             "style": {"type": "string", "description": "The style."},
             "token": {"type": "string", "description": "The token of the store.", "secret": True, "environment": "TILES_TOKEN", "required": True},
         }
-        FakeExtension.add(fixture, app, "tiles", {"kinds": ["command"], "commands": ["tiles"], "seconds": 1}, ToolTasksTest.SCRIPT, parameters)
+        FakeExtension.add(fixture, app, "tiles", {"kinds": ["command"], "commands": ["tiles"], **(bound or {})}, ToolTasksTest.SCRIPT, parameters)
         product = fixture.resolve(app)
         return fixture, ToolExtension.of(product.primary.plugins, product.primary.contributions, "command")[0], product
 
@@ -89,13 +93,17 @@ else:
             ("garbage", "wrote a line that is no JSON object of the protocol of tool extensions."),
             ("unknown", 'wrote a line that is no message of an extension, such as "log" or "result".'),
             ("exit", "ended with exit code 3 before it wrote a result or a failure."),
-            ("sleep", "did not end within 1 seconds, so it was stopped."),
         ],
     )
     def test_a_task_that_ends_without_a_result_fails_with_why(self, tmp_path, mode: str, message: str):
         fixture, extension, product = self.extension(tmp_path, {"TILES_TOKEN": ToolTasksTest.SECRET})
         with pytest.raises(BuildError, match=re.escape(message)):
             self.run(fixture, extension, product, mode)
+
+    def test_a_task_that_passes_its_bound_is_stopped(self, tmp_path):
+        fixture, extension, product = self.extension(tmp_path, {"TILES_TOKEN": ToolTasksTest.SECRET}, {"seconds": 1})
+        with pytest.raises(BuildError, match=re.escape("did not end within 1 seconds, so it was stopped.")):
+            self.run(fixture, extension, product, "sleep")
 
     def test_a_required_secret_that_the_environment_lacks_fails_before_the_task(self, tmp_path):
         fixture, extension, product = self.extension(tmp_path, {})
