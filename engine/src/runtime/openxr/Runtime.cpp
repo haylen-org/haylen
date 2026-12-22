@@ -154,7 +154,7 @@ haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request
     }
 
     const gpu::Device& device = *Player::getGpuDevice();
-    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles(), .panel = startsAsPanel(), .foveatedImages = device.getCapabilities().foveatedImages};
+    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles(), .panel = startsAsPanel(), .foveatedImages = device.getCapabilities().foveatedImages, .multiview = device.getCapabilities().multiview};
     session = std::make_unique<Session>(*this, start, request, std::move(callback), tracking);
     listen();
     return session->getClient();

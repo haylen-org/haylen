@@ -3,6 +3,7 @@
 #include <openxr/openxr.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -32,7 +33,7 @@ namespace haylen::platform::openxr {
 
 class Runtime;
 
-// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. Each eye draws into the images of a swapchain of its own at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes the layers of the app through `Layers`, keeps the anchors of the app through `Anchors` and foveates the views through `Foveation` where the runtime offers their extensions, and answers `unsupported` where it does not, so the engine draws the layers into the views and keeps the anchors itself. The session of an app that the system started as a panel shows through a spatial container of its own instead, through `Container`, whose views the frames locate and whose layers they show.
+// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. On a device that draws passes of two views, the two eyes draw into the two layers of the images of one swapchain when the runtime recommends the same size for both, and otherwise each eye draws into the images of a swapchain of its own, at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes the layers of the app through `Layers`, keeps the anchors of the app through `Anchors` and foveates the views through `Foveation` where the runtime offers their extensions, and answers `unsupported` where it does not, so the engine draws the layers into the views and keeps the anchors itself. The session of an app that the system started as a panel shows through a spatial container of its own instead, through `Container`, whose views the frames locate and whose layers they show.
 class Session final : public haylen::xr::SessionProvider {
   public:
     // What the session starts with: the instance and the system of the runtime, the binding of the graphics API of the device, the objects of the device and whether the system started the app as a panel, so the session shows through a spatial container.
@@ -44,6 +45,8 @@ class Session final : public haylen::xr::SessionProvider {
         bool panel = false;
         // Whether the device draws into images with the foveation that the runtime gives them.
         bool foveatedImages = false;
+        // Whether the device draws passes of two views, so both eyes share the layers of one swapchain.
+        bool multiview = false;
     };
 
     // The features that a session of OpenXR may grant besides the spaces, whose names are features too.
@@ -157,16 +160,23 @@ class Session final : public haylen::xr::SessionProvider {
     void release() noexcept override;
 
   private:
-    // The swapchain of one eye, with its images as the handles that the device draws into and the image that the frame holds.
-    struct Eye {
+    // A swapchain of the views, with its images as the handles that the device draws into, the layers of each image and the image that the frame holds.
+    struct Chain {
         Handle<XrSwapchain, &xrDestroySwapchain> swapchain;
         std::vector<std::uint64_t> images;
         // The maps of density of the images, where the swapchain is foveated through them.
         std::vector<std::uint64_t> foveations;
         std::uint32_t width = 0;
         std::uint32_t height = 0;
+        std::uint32_t layers = 1;
         std::uint32_t acquired = 0;
         bool held = false;
+    };
+
+    // Where a view draws: its swapchain and the layer of its images.
+    struct Place {
+        std::size_t chain = 0;
+        std::uint32_t layer = 0;
     };
 
     // The view configuration of a headset, one view for each eye.
@@ -181,7 +191,8 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] bool grants(std::string_view name) const;
     [[nodiscard]] bool tracksHands() const;
     void readBlendModes(haylen::xr::RuntimeClient::Mode mode);
-    void makeSwapchains(bool densityMaps);
+    void makeSwapchains(bool densityMaps, bool multiview);
+    void makeSwapchain(const XrViewConfigurationView& configuration, std::uint32_t arraySize, bool densityMaps);
     void readFrameRates();
     [[nodiscard]] XrSpace findSpace(haylen::xr::SessionClient::Space value);
     void begin();
@@ -217,7 +228,8 @@ class Session final : public haylen::xr::SessionProvider {
     std::vector<XrEnvironmentBlendMode> blendModes;
     XrEnvironmentBlendMode blendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8Srgb;
-    std::vector<Eye> eyes;
+    std::vector<Chain> chains;
+    std::vector<Place> places;
     std::vector<XrView> views;
     std::uint32_t viewCount = 0;
     float viewScale = 1.0F;
