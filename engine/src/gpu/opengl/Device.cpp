@@ -44,6 +44,7 @@ std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Sur
         device->displayP3Missing = surface->gl->showDisplayP3();
     }
 
+    device->configureWindowFrames();
     return device;
 }
 
@@ -66,7 +67,7 @@ std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface
     return made;
 }
 
-Device::Device(Api flavour, const Surface& surface, bool validation) : context(makeContext(flavour, surface)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), adapterName(gl.getString(Gl::kRenderer)), debug(gl, validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
+Device::Device(Api flavour, const Surface& surface, bool validation) : context(makeContext(flavour, surface)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), surfaceTransparent(surface.transparent), adapterName(gl.getString(Gl::kRenderer)), debug(gl, validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
     gl.pixelStorei(Gl::kPackAlignment, 1);
     gl.pixelStorei(Gl::kUnpackAlignment, 1);
 
@@ -84,6 +85,10 @@ Device::Device(Api flavour, const Surface& surface, bool validation) : context(m
     readCapabilities();
     scaleDrawable(surfaceScaled, surfaceSize);
     gl.genVertexArrays(1, &uploadVertexArray);
+
+    if (surface.transactions != nullptr) {
+        windowFrames = std::make_unique<WindowFrames>(*context, *surface.transactions);
+    }
 }
 
 // The parts of the device are destroyed after it and read whether the objects are gone from the context, which stops asking the window, since a readback may outlive the device.
@@ -1073,11 +1078,11 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     state.applyBlendColor(math::Color::transparent());
 }
 
-// A pass into a surface makes its drawable current, whose default framebuffer the context then draws into.
+// A pass into a surface makes its drawable current, whose default framebuffer the context then draws into, or the framebuffer that its window shows larger. A frame that presents with the window draws into a buffer of the window instead, whose first row the compositor shows at the top, so the pass keeps the first row at the top, as the passes into render targets do.
 void Device::beginSwapchainPass(const PassDesc& desc) {
     pass.swapchain = true;
     pass.surface = desc.surface;
-    const ScaledDrawable* scaled = nullptr;
+    Gl::Uint framebuffer = 0;
     if (desc.surface == 0) {
         if (!surfaceAttached || surfaceSize.width <= 0 || surfaceSize.height <= 0) {
             pass.skipped = true;
@@ -1086,9 +1091,20 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
         leaveDrawable(0);
         makeDrawableCurrent(0, *surfaceContext);
+        if (!acquireWindowFrame()) {
+            pass.skipped = true;
+            return;
+        }
+
         pass.width = surfaceSize.width;
         pass.height = surfaceSize.height;
-        scaled = surfaceScaled.get();
+        if (windowFrame) {
+            framebuffer = windowFrames->getFramebuffer(*windowFrame);
+            pass.upright = false;
+            state.setRowsFlipped(true);
+        } else if (surfaceScaled) {
+            framebuffer = surfaceScaled->getFramebuffer();
+        }
     } else {
         const Drawable& drawable = requireDrawable(desc.surface);
         if (drawable.size.width <= 0 || drawable.size.height <= 0) {
@@ -1100,14 +1116,14 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         makeDrawableCurrent(desc.surface, *drawable.context);
         pass.width = drawable.size.width;
         pass.height = drawable.size.height;
-        scaled = drawable.scaled.get();
+        framebuffer = drawable.scaled ? drawable.scaled->getFramebuffer() : 0;
     }
 
     timer.beginPass();
-    state.bindDrawFramebuffer(scaled != nullptr ? scaled->getFramebuffer() : 0);
+    state.bindDrawFramebuffer(framebuffer);
     state.setFramebufferSrgb(false);
 
-    if (desc.load == Load::DontCare && scaled != nullptr) {
+    if (desc.load == Load::DontCare && framebuffer != 0) {
         const std::array<Gl::Enum, 2> attachments{Gl::kColorAttachment0, Gl::kDepthStencilAttachment};
         gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(attachments.size()), attachments.data());
         return;
@@ -1607,6 +1623,7 @@ std::size_t Device::getSpareBytes() const noexcept {
 void Device::commit() {
     if (isLost()) {
         rules.abandonFrame();
+        endWindowFrame();
         return;
     }
 
@@ -1615,6 +1632,7 @@ void Device::commit() {
     beginFrame();
     timer.endFrame();
     presentCurrentDrawable();
+    endWindowFrame();
 
     for (Drawable& drawable : drawables) {
         presentedSinceWait = presentedSinceWait || drawable.presented;
@@ -1645,8 +1663,10 @@ void Device::commit() {
     frameStarted = false;
 }
 
-// OpenGL hands its frames to the window system through the swap of its context, which joins no transaction of the window, and a page shows the frame of WebGL2 with the changes of the document that the same task made, so the frame presents as always.
-void Device::presentWithWindow() {}
+// The swap of the context joins no transaction of the window, so a frame of OpenGL ES draws into a buffer that the transactions of the window show, where the platform offers them and the driver draws into its buffers, and presents through the swap elsewhere. A page shows the frame of WebGL2 with the changes of the document that the same task made, so the frame presents as always there.
+void Device::presentWithWindow() {
+    withWindow = true;
+}
 
 bool Device::paceWindow(int, std::function<void()>) {
     rules.requireNoPass();
@@ -1714,6 +1734,10 @@ void Device::detachSurface() {
     rules.requireNoPass();
     surfaceAttached = false;
     currentSurface = -1;
+
+    if (windowFrames) {
+        windowFrames->destroyBuffers();
+    }
 }
 
 // The objects of the device live in its context, so the platform keeps the context while the window is away and hands the same one back with the new drawable, whose size replaces any size that the window had before it went.
@@ -1729,6 +1753,8 @@ void Device::attachSurface(const Surface& surface) {
     scaleDrawable(surfaceScaled, surface.size);
     surfaceAttached = true;
     surfaceVsync = surface.vsync;
+    surfaceTransparent = surface.transparent;
+    configureWindowFrames();
 }
 
 std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
@@ -1817,6 +1843,7 @@ void Device::applySizes() {
     if (nextSurfaceSize) {
         surfaceSize = *nextSurfaceSize;
         scaleDrawable(surfaceScaled, surfaceSize);
+        configureWindowFrames();
         nextSurfaceSize.reset();
     }
 
@@ -1889,6 +1916,13 @@ void Device::leaveDrawable(int next) {
 }
 
 void Device::presentCurrentDrawable() {
+    if (currentSurface == 0 && drewSwapchain && windowFrame) {
+        windowFrames->present(*std::exchange(windowFrame, std::nullopt));
+        drewSwapchain = false;
+        presentedSwapchain = true;
+        return;
+    }
+
     if (currentSurface == 0 && drewSwapchain) {
         presentDrawable(0, *surfaceContext, surfaceScaled.get());
         drewSwapchain = false;
@@ -1904,6 +1938,62 @@ void Device::presentCurrentDrawable() {
             drawable.presented = true;
         }
     }
+}
+
+// The frames that present with the window take the size and the samples of the drawable of the window and the colors that the window shows.
+void Device::configureWindowFrames() {
+    if (!windowFrames) {
+        return;
+    }
+
+    const bool displayP3 = displayP3Asked && displayP3Missing.empty();
+    const WindowTransactions::ColorSpace colorSpace = displayP3 ? WindowTransactions::ColorSpace::DisplayP3 : WindowTransactions::ColorSpace::Srgb;
+    windowFrames->configure({.width = surfaceSize.width, .height = surfaceSize.height, .samples = surfaceSamples, .colorSpace = colorSpace, .transparent = surfaceTransparent});
+}
+
+// A frame that moves native views presents with the window where the window takes such frames, and so does every frame while the window has not shown the last frame that it took, so the frames keep their order.
+bool Device::presentsWithWindow() {
+    if (!windowFrames) {
+        return false;
+    }
+
+    if (!withWindow && windowFrames->getWindow().preparePlainPresent()) {
+        return false;
+    }
+
+    return windowFrames->isAvailable() && windowFrames->makeBuffers();
+}
+
+// The first pass of a frame into the window tells whether the frame presents with the window. A window that keeps every buffer that long leaves the frame without one, as a swapchain that keeps every image does, so the passes of the frame into the window draw nothing and the next frame asks again.
+bool Device::acquireWindowFrame() {
+    if (std::exchange(windowFrameAsked, true)) {
+        return !windowFrameMissing;
+    }
+
+    if (!presentsWithWindow()) {
+        return true;
+    }
+
+    std::uint32_t index = 0;
+    if (!windowFrames->acquire(WindowFrames::kAcquireTimeout, index)) {
+        windowFrameMissing = true;
+        return false;
+    }
+
+    windowFrame = index;
+    return true;
+}
+
+// A frame that ends without presenting its buffer, such as one of a lost context, gives the buffer back.
+void Device::endWindowFrame() noexcept {
+    if (windowFrame) {
+        windowFrames->abandon(*windowFrame);
+        windowFrame.reset();
+    }
+
+    windowFrameAsked = false;
+    windowFrameMissing = false;
+    withWindow = false;
 }
 
 // The depth and stencil of a drawable are never kept past the frame, so they are invalidated before the swap, and a drawable that its window shows larger is drawn over the window first.

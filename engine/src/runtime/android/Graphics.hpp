@@ -19,7 +19,7 @@ class Graphics final {
         bool vsync = true;
     };
 
-    // Takes the window of the activity and the transactions of that window, which the device of Vulkan presents the frames that move native views through.
+    // Takes the window of the activity and the transactions of that window, which the devices of Vulkan and OpenGL ES present the frames that move native views through.
     Graphics(const Window& activityWindow, gpu::WindowTransactions& windowTransactions) noexcept : window(activityWindow), transactions(windowTransactions) {}
 
     // Takes the settings of the window, before the first device.

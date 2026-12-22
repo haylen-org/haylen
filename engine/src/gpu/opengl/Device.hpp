@@ -34,6 +34,7 @@
 #include "gpu/opengl/UniformRing.hpp"
 #include "gpu/opengl/UploadRing.hpp"
 #include "gpu/opengl/VertexArray.hpp"
+#include "gpu/opengl/WindowFrames.hpp"
 #include "haylen/gpu/Devices.hpp"
 #if !defined(__EMSCRIPTEN__)
 #include "gpu/renderdoc/Capturer.hpp"
@@ -250,6 +251,10 @@ class Device final : public gpu::Device {
     void presentDrawable(int number, GlContext& drawable, ScaledDrawable* scaled);
     void leaveDrawable(int next);
     void presentCurrentDrawable();
+    void configureWindowFrames();
+    [[nodiscard]] bool presentsWithWindow();
+    [[nodiscard]] bool acquireWindowFrame();
+    void endWindowFrame() noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
@@ -280,6 +285,14 @@ class Device final : public gpu::Device {
     std::unique_ptr<ScaledDrawable> surfaceScaled;
     bool surfaceAttached = false;
     bool surfaceVsync = true;
+    bool surfaceTransparent = false;
+
+    // The frames of the window that present with its transactions, where the platform hands them, the buffer that the frame draws into, whether the frame asked for one and found none, and whether the frame moves native views.
+    std::unique_ptr<WindowFrames> windowFrames;
+    std::optional<std::uint32_t> windowFrame;
+    bool windowFrameAsked = false;
+    bool windowFrameMissing = false;
+    bool withWindow = false;
 
     // The drawables of the surfaces beyond the window at their numbers less one, with an empty place for a surface that went away, and the surface whose drawable is current.
     std::vector<Drawable> drawables;

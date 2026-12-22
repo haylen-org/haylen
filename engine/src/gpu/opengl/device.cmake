@@ -17,7 +17,14 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/UniformRing.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/UploadRing.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/VertexArray.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/WindowFrames.cpp"
 )
+# The frames that present with the transactions of the window draw into the hardware buffers of Android, which the other systems lack.
+if(ANDROID)
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/android/HardwareBuffers.cpp")
+else()
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/HardwareBuffers.cpp")
+endif()
 
 # Linux completes the handles of a context of GLX with its framebuffer configuration and its visual, which a runtime that composes what the context draws binds to and whose list GLX hands out in memory of Xlib.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

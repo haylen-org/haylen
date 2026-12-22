@@ -307,6 +307,8 @@ class Gl final {
         bool cubeArrays = false;
         bool textureView = false;
         bool multisampledTextures = false;
+        // Whether renderbuffers take their storage from images of EGL, such as the buffers that the compositor of Android shows.
+        bool eglImage = false;
     };
 
     // Loads every entry point of the flavour from the context, which must be current, and throws `std::runtime_error` when the context is older than the flavour needs or lacks one of them.

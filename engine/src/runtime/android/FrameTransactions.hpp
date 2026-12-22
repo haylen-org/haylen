@@ -15,7 +15,7 @@
 
 namespace haylen::platform::android {
 
-// The transactions of the window of the activity from Android 14 on, through which the device of Vulkan shows the frames that move native views in the frame that moves them. Each such frame is the buffer of a child of the `SurfaceControl` of the surface of the app, which `dev.haylen.HaylenFrameTransactions` keeps, and its transaction reaches the main thread with the calls of the native views of the frame, which apply it with the draw that moves the views. The next frame of the surface hides the child again in the frame that it shows. The compositor tells from its own threads when it showed a transaction and let go of the buffer before it.
+// The transactions of the window of the activity from Android 14 on, through which the devices of Vulkan and OpenGL ES show the frames that move native views in the frame that moves them. Each such frame is the buffer of a child of the `SurfaceControl` of the surface of the app, which `dev.haylen.HaylenFrameTransactions` keeps, and its transaction reaches the main thread with the calls of the native views of the frame, which apply it with the draw that moves the views. The next frame of the surface hides the child again in the frame that it shows. The compositor tells from its own threads when it showed a transaction and let go of the buffer before it.
 class FrameTransactions final : public gpu::WindowTransactions {
   public:
     explicit FrameTransactions(std::shared_ptr<Jni> value);

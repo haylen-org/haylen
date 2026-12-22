@@ -8,7 +8,7 @@ import android.view.View;
 import androidx.annotation.RequiresApi;
 import java.util.function.Consumer;
 
-// The transactions of the window through which the device of Vulkan shows the frames that move native views in the frame that moves them, from Android 14 on. Each such frame is a buffer of a child of the `SurfaceControl` of the surface of the app, which the frame thread sets in the transaction that `begin` starts and the main thread applies with the draw that moves the views, and the next frame of the surface hides the child again in the frame that it shows. The frame thread and the main thread both reach it, so its state stays under one lock.
+// The transactions of the window through which the devices of Vulkan and OpenGL ES show the frames that move native views in the frame that moves them, from Android 14 on. Each such frame is a buffer of a child of the `SurfaceControl` of the surface of the app, which the frame thread sets in the transaction that `begin` starts and the main thread applies with the draw that moves the views, and the next frame of the surface hides the child again in the frame that it shows. The frame thread and the main thread both reach it, so its state stays under one lock.
 final class HaylenFrameTransactions {
     private static final Object lock = new Object();
     private static SurfaceView surface;

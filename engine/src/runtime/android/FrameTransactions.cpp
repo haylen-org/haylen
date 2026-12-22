@@ -162,7 +162,7 @@ void FrameTransactions::release(const Record& record, int fence) noexcept {
     }
 }
 
-// The window shows the buffer with the inverse of the turn that the device drew it with, as the swapchain of Vulkan does with its images.
+// The window shows the buffer with the inverse of the turn that the device drew it with, as the swapchain of Vulkan does with its images, while the device of OpenGL ES draws it unturned.
 std::int32_t FrameTransactions::toTransform(int turns) noexcept {
     switch (turns & 3) {
     case 1:
