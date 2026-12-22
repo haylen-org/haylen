@@ -178,7 +178,7 @@ class Material3D final {
         // The light map, which holds the light from every side that reaches a lit surface, baked ahead as RGBM: its color times its alpha times the light map range, linear, which takes the place of the light of the ambient and hemisphere lights, usually along the second texture coordinates of the mesh, as a scene of baked light reads it.
         float lightMapRange = 8.0F;
 
-        // The maps of the material, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, the red of the subsurface with the colors of its color, the red of the alpha map, which scales the alpha, the red of the height map, the colors of the detail color and normal maps and the colors and alpha of the light map. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
+        // The maps of the material, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, the red of the subsurface with the colors of its color, the red of the alpha map, which scales the alpha, the red of the height map, the colors of the detail color and normal maps, the colors and alpha of the light map, the red of the transmission map, which scales the transmission, and the green of the thickness map, which scales the thickness. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
         graphics::Texture mapTexture{};
         Map clearcoatMap{};
         Map clearcoatRoughnessMap{};
@@ -199,6 +199,8 @@ class Material3D final {
         Map detailColorMap{};
         Map detailNormalMap{};
         Map lightMap{};
+        Map transmissionMap{};
+        Map thicknessMap{};
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
@@ -272,7 +274,7 @@ class Material3D final {
     [[nodiscard]] bool hasExtendedAlpha() const noexcept;
 
     // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, and the light map.
-    [[nodiscard]] static std::array<const Map*, 19> getMaps(const Options& options) noexcept;
+    [[nodiscard]] static std::array<const Map*, 21> getMaps(const Options& options) noexcept;
 
     // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
     [[nodiscard]] static std::array<const TextureTransform*, 5> getTransforms(const Options& options) noexcept;

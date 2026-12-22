@@ -748,7 +748,7 @@ struct Renderer3D::State {
         std::array<float, 4> subsurface{};
         std::array<float, 4> subsurfaceRadius{};
         std::array<float, 4> relief{};
-        std::array<std::array<float, 4>, 38> maps{};
+        std::array<std::array<float, 4>, 42> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -2342,7 +2342,7 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
         .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, 0.0F},
     };
 
-    const std::array<const Material3D::Map*, 19> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 21> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
         TransformRows rows = makeTransformRows(map.transform);

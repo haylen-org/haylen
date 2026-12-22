@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -672,6 +672,21 @@ class GltfFixtures:
         files["texture-basisu.glb"] = builder.glb()
 
     @staticmethod
+    def transmission_file(files: dict) -> None:
+        """Adds a glass cube whose transmission texture in bands and thickness texture in a checker reach the maps of its material through the extensions of transmission and volume."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_materials_transmission", "KHR_materials_volume"]
+        bands = builder.add("textures", {"source": builder.image(GltfFixtures.metal_roughness(), "image/png")})
+        checker = builder.add("textures", {"source": builder.image(GltfFixtures.gray_checker(), "image/jpeg")})
+        transmission = {"transmissionFactor": 1.0, "transmissionTexture": {"index": bands}}
+        volume = {"thicknessFactor": 0.5, "thicknessTexture": {"index": checker}, "attenuationDistance": 2.0, "attenuationColor": [0.9, 1.0, 0.95]}
+        builder.add("materials", {"name": "Glass", "alphaMode": "BLEND", "extensions": {"KHR_materials_transmission": transmission, "KHR_materials_volume": volume}})
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), 0, "unsignedShort")
+        builder.add("nodes", {"name": "Glass", "mesh": mesh})
+        builder.add("scenes", {"nodes": [0]})
+        files["transmission-volume.glb"] = builder.glb()
+
+    @staticmethod
     def invalid_files(files: dict) -> None:
         """Adds the broken files that the reader must refuse, each with the one mistake its name says."""
         cube = GltfFixtures.textured_cube().glb()
@@ -732,6 +747,7 @@ class GltfFixtures:
         GltfFixtures.samplers_file(files)
         GltfFixtures.webp_file(files)
         GltfFixtures.basisu_file(files)
+        GltfFixtures.transmission_file(files)
         GltfFixtures.invalid_files(files)
         return files
 

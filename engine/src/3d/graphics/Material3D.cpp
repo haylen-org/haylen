@@ -140,8 +140,8 @@ bool Material3D::hasExtendedAlpha() const noexcept {
     return options.mapTexture.isValid() || options.projection != Projection::Uv || options.stochasticTiling;
 }
 
-std::array<const Material3D::Map*, 19> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap};
+std::array<const Material3D::Map*, 21> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {

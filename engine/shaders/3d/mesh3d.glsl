@@ -1,4 +1,4 @@
-// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, with `HAYLEN_PROJECTED` for a surface whose material projects its textures on a mesh without texture coordinates, which reads its base color texture along the projection and, for a lit surface, every texture of its material, and with `HAYLEN_EXTENSIONS` for a surface whose material has extensions, which reads the layers of a lit surface, the maps of its map texture, the flakes of its base, its relief, its detail maps, its alpha map and its light map, and reads its textures along a projection or by stochastic tiling.
+// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, with `HAYLEN_PROJECTED` for a surface whose material projects its textures on a mesh without texture coordinates, which reads its base color texture along the projection and, for a lit surface, every texture of its material, and with `HAYLEN_EXTENSIONS` for a surface whose material has extensions, which reads the layers of a lit surface, the maps of its map texture, the flakes of its base, its relief, its detail maps, its alpha map, its light map and the maps of its transmission and thickness, and reads its textures along a projection or by stochastic tiling.
 @feature maps HAYLEN_MAPS HAYLEN_UV
 @feature projected HAYLEN_PROJECTED
 @include haylen/surface3d.glsl
@@ -64,7 +64,7 @@ layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_subsurface;
     vec4 layer_subsurface_radius;
     vec4 layer_relief;
-    vec4 map_rows[38];
+    vec4 map_rows[42];
 };
 
 const int kLayerClearcoat = 0;
@@ -86,6 +86,8 @@ const int kLayerHeight = 15;
 const int kLayerDetailColor = 16;
 const int kLayerDetailNormal = 17;
 const int kLayerLightMap = 18;
+const int kLayerTransmission = 19;
+const int kLayerThickness = 20;
 
 // The maps of the material, one layer each of one texture array of the material, whose sampler repeats, so each map wraps itself by its own wrap.
 layout(binding=9) uniform texture2DArray map_texture;
@@ -500,6 +502,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.subsurface_color = layer_subsurface.rgb * haylen_decode_srgb(read_map(kLayerSubsurfaceColor, f, vec4(1.0)).rgb);
     s.subsurface_radius = layer_subsurface_radius.xyz;
     s.subsurface_anisotropy = layer_subsurface_radius.w;
+    s.transmission *= read_map(kLayerTransmission, f, vec4(1.0)).r;
+    s.thickness *= read_map(kLayerThickness, f, vec4(1.0)).g;
     if (layer_flakes.x > 0.0) {
         layer_add_flakes(f, s);
     }

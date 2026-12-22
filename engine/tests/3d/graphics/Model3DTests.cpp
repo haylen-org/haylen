@@ -118,6 +118,19 @@ TEST_F(Model3DTest, TranscodesTheKtx2ImagesOfTexturesForTheDevice) {
     EXPECT_NEAR(static_cast<int>(maps->pixels[7 * 4 + 2]), 220, 8);
 }
 
+// The transmission and thickness textures of glTF become the maps of the material, each a layer of its map texture, next to the factors that they scale.
+TEST_F(Model3DTest, ReadsTheTransmissionAndThicknessTexturesAsMaps) {
+    const ModelData3D data = read("transmission-volume.glb");
+    ASSERT_EQ(data.materials.size(), 1U);
+    const ModelData3D::Material& glass = data.materials[0];
+    EXPECT_FLOAT_EQ(glass.options.transmission, 1.0F);
+    EXPECT_FLOAT_EQ(glass.options.thickness, 0.5F);
+    EXPECT_EQ(glass.options.transmissionMap.layer, 0);
+    EXPECT_EQ(glass.options.thicknessMap.layer, 1);
+    ASSERT_TRUE(glass.maps.has_value());
+    EXPECT_EQ(glass.maps->count, 2);
+}
+
 // Primitives of points and lines are counted and left out, and the triangles, strips and fans become the submeshes of their mesh.
 TEST_F(Model3DTest, LeavesOutPrimitivesOfPointsAndLines) {
     const ModelData3D data = read("primitive-modes.gltf");

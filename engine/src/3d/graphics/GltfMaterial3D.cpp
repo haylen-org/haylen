@@ -157,6 +157,14 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         options.diffuseTransmissionColorMap = readMap(source.diffuseTransmission->colorTexture, images, owner);
     }
 
+    if (source.transmission) {
+        options.transmissionMap = readMap(source.transmission->texture, images, owner);
+    }
+
+    if (source.volume) {
+        options.thicknessMap = readMap(source.volume->thicknessTexture, images, owner);
+    }
+
     if (images.empty()) {
         return;
     }
