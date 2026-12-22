@@ -9,6 +9,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.fake_writer import FakeWriter
 from haylen.contract.lua_client_writer import LuaClientWriter
 from haylen.contract.lua_provider_writer import LuaProviderWriter
 from haylen.contract.reference_writer import ReferenceWriter
@@ -30,7 +31,7 @@ class ContractGenerator:
 
     @dataclass(frozen=True)
     class Paths:
-        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, and the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`. A description of the tests writes every context into one folder and has no Lua providers, no version header and no reference page of its own."""
+        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`, and the fakes of every service and interface go to the public headers of the test kit in `fakes`. A description of the tests writes every context into one folder and has no Lua providers, no fakes, no version header and no reference page of its own."""
 
         root: Path
         description: Path
@@ -38,6 +39,7 @@ class ContractGenerator:
         include: Path
         layers: dict[str, Path]
         scripted: Path | None
+        fakes: Path | None
         version: Path | None
         reference: Path | None
 
@@ -55,6 +57,7 @@ class ContractGenerator:
             include=include,
             layers={ContractGenerator.CORE: include, "lua": root / "engine" / "lua" / "include"},
             scripted=root / "engine" / "lua" / "include",
+            fakes=root / "engine" / "test" / "include",
             version=include / CHeaderWriter.VERSION,
             reference=root / "docs" / "reference" / "contract.md",
         )
@@ -71,6 +74,7 @@ class ContractGenerator:
             include=folder / "include",
             layers={ContractGenerator.CORE: folder / "include", "lua": folder / "include"},
             scripted=None,
+            fakes=None,
             version=None,
             reference=None,
         )
@@ -131,6 +135,7 @@ class ContractGenerator:
         """Every generated file with its content."""
         c_header = CHeaderWriter(description)
         cpp_layer = CppLayerWriter(description)
+        fakes = FakeWriter(description)
         sources: dict[Path, tuple[str, str]] = {}
         if self.paths.version is not None:
             version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
@@ -141,6 +146,9 @@ class ContractGenerator:
             sources[include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
             for relative, text in cpp_layer.files(document).items():
                 sources[include / relative] = (source, text)
+            if self.paths.fakes is not None:
+                for relative, text in fakes.files(document).items():
+                    sources[self.paths.fakes / relative] = (source, text)
         if self.paths.scripted is not None:
             scripted = LuaProviderWriter(description).files() | LuaClientWriter(description).files()
             for relative, text in scripted.items():
@@ -164,9 +172,10 @@ class ContractGenerator:
         return f'// The command "haylen engine contract" generates this file from `{source}`, and the digest of the rest of the file is `{digest}`.\n{text}'
 
     def generated_files(self) -> list[Path]:
-        """The files under the public headers of every library that start with the line of a generated file."""
+        """The files under the public headers of every library and of the test kit that start with the line of a generated file."""
+        folders = set(self.paths.layers.values()) | ({self.paths.fakes} if self.paths.fakes is not None else set())
         found = []
-        for path in sorted({path for include in set(self.paths.layers.values()) for path in include.rglob("*")}):
+        for path in sorted({path for include in folders for path in include.rglob("*")}):
             if path.suffix in (".h", ".hpp") and path.is_file():
                 with path.open(encoding="utf-8") as file:
                     first = file.readline().rstrip("\n")

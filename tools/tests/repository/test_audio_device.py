@@ -8,8 +8,8 @@ class AudioDeviceTest:
 
     CONTROL = re.compile(r"\b(?:suspendOutput|resumeOutput|restartOutput|setOutputMuted|beginInterruption|endInterruption)\s*\(|make_unique\s*<\s*(?:audio::)?Mixer\s*>")
     OWNERS = ("engine/src/audio/", "engine/include/haylen/audio/", "engine/lua/src/audio/", "engine/lua/include/haylen/lua/audio/")
-    # The tests drive mixers of their own to check what the output does.
-    OUTSIDE = ("engine/tests/", "engine/lua/tests/", "engine/bench/")
+    # The tests drive mixers of their own to check what the output does, and the fakes of the test kit only record the calls that reach them.
+    OUTSIDE = ("engine/tests/", "engine/lua/tests/", "engine/bench/", "engine/test/")
 
     @staticmethod
     def controls() -> list[str]:

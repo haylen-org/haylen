@@ -1268,6 +1268,12 @@ endif()
 # Native libraries load through the dynamic linker, which Linux keeps in its own library.
 target_link_libraries(haylen-engine PRIVATE ${CMAKE_DL_LIBS})
 
+# The test kit of plugins and apps holds the fakes of every service and interface of the plugin contract, which "haylen engine contract" generates from its description and which record the calls and answer what a test sets.
+add_library(haylen-test INTERFACE)
+add_library(haylen::test ALIAS haylen-test)
+target_include_directories(haylen-test INTERFACE "${CMAKE_CURRENT_LIST_DIR}/test/include")
+target_link_libraries(haylen-test INTERFACE haylen::engine)
+
 # Apple platforms reach Foundation through Objective-C.
 if(APPLE)
   target_link_libraries(haylen-engine PRIVATE "-framework Foundation")

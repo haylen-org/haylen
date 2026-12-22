@@ -239,6 +239,22 @@ if (relay.lifetime.isEnded()) {
 }
 ```
 
+## The fakes of the test kit
+
+The command `haylen engine contract` also writes a fake of every service and interface into the test kit `haylen::test`, `test::Fake<Context><Name>` in `engine/test/include/haylen/test/`, such as `test::FakeCoreLog` and `test::FakeCoreAppConfig`, which the SDK installs with the other headers. A fake derives the provider of the C++ layer, records the name of every call in `calls`, in the order of the calls, and answers each call through the function of `answers` of the same name, which receives the arguments of the call. A call that the test sets no answer for returns the empty value of its type and releases the callbacks that it received, and an answer that throws reaches the caller as the failure of the call, as the table of every provider does. A test hands the object or the client of a fake to the code that it checks, such as a plugin that requires the service, and reads what reached it.
+
+```cpp
+#include "haylen/test/FakeCoreLog.hpp"
+
+haylen::test::FakeCoreLog log;
+std::vector<std::string> messages;
+log.answers.write = [&messages](const haylen::core::LogClient::Record& record) { messages.emplace_back(record.message); };
+const HaylenObject object = log.getObject();
+// The plugin under test writes through the object, and the test reads "log.calls" and "messages".
+```
+
+A project links the CMake target `haylen::test`, which links `haylen::engine`, and the fakes of the contexts of the Lua layer, such as `test::FakeLuaModules`, need `haylen::lua` as well.
+
 ## The description of the tests
 
 The folder `engine/tests/data/contract/description` holds a description of the tests of the engine, the context `test` with the registry `haylen.test.Painters`, its interface `Painter` and its event `Painted`, which proves the events and the registries that the generator writes. The command `haylen engine contract` writes its layers into `engine/tests/data/contract/include`, which only the engine tests include, and grows its own version in its `contract.json`, while it writes neither the version header nor the reference page of the contract.

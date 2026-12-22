@@ -1,0 +1,148 @@
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `c16c542d839e8f072cb8e5bea9ce5f37ad248562df2261b1077828c95f6b44ec`.
+#pragma once
+
+#include <functional>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/tweens/TweensProvider.hpp"
+
+namespace haylen::test {
+
+// A fake of the service `haylen.tweens.Tweens`, which records every call in `calls` and answers through the function of `answers` of the same name, or with an empty value and the release of the callbacks of the call while the test sets none.
+class FakeTweensTweens final : public haylen::tweens::TweensProvider {
+  public:
+    struct Answers {
+        std::function<HaylenHandle(HaylenInstance object, std::string_view property, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options)> animate;
+        std::function<void(HaylenHandle tween)> cancel;
+        std::function<void(HaylenHandle tween)> complete;
+        std::function<void(HaylenHandle tween)> pause;
+        std::function<void(HaylenHandle tween)> resume;
+        std::function<void(std::string_view tag)> cancelTag;
+        std::function<HaylenHandle(haylen::tweens::TweenClient tween)> play;
+        std::function<void(HaylenHandle tween)> overwrite;
+        std::function<void(std::string_view tag, const haylen::tweens::TweensClient::Completion& options)> completeTag;
+        std::function<void(std::string_view tag)> pauseTag;
+        std::function<void(std::string_view tag)> resumeTag;
+        std::function<void()> cancelAll;
+        std::function<void(std::string_view tag, float scale)> setTimeScale;
+        std::function<float(std::string_view tag)> getTimeScale;
+        std::function<std::uint32_t()> getCount;
+    };
+
+    Answers answers;
+    std::vector<std::string_view> calls;
+
+    [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options) override {
+        calls.emplace_back("animate");
+        if (answers.animate) {
+            return answers.animate(object, property, finished, options);
+        }
+        haylen::core::ContractCallback(finished).release();
+        return {};
+    }
+
+    void cancel(HaylenHandle tween) override {
+        calls.emplace_back("cancel");
+        if (answers.cancel) {
+            answers.cancel(tween);
+        }
+    }
+
+    void complete(HaylenHandle tween) override {
+        calls.emplace_back("complete");
+        if (answers.complete) {
+            answers.complete(tween);
+        }
+    }
+
+    void pause(HaylenHandle tween) override {
+        calls.emplace_back("pause");
+        if (answers.pause) {
+            answers.pause(tween);
+        }
+    }
+
+    void resume(HaylenHandle tween) override {
+        calls.emplace_back("resume");
+        if (answers.resume) {
+            answers.resume(tween);
+        }
+    }
+
+    void cancelTag(std::string_view tag) override {
+        calls.emplace_back("cancelTag");
+        if (answers.cancelTag) {
+            answers.cancelTag(tag);
+        }
+    }
+
+    [[nodiscard]] HaylenHandle play(haylen::tweens::TweenClient tween) override {
+        calls.emplace_back("play");
+        if (answers.play) {
+            return answers.play(tween);
+        }
+        return {};
+    }
+
+    void overwrite(HaylenHandle tween) override {
+        calls.emplace_back("overwrite");
+        if (answers.overwrite) {
+            answers.overwrite(tween);
+        }
+    }
+
+    void completeTag(std::string_view tag, const haylen::tweens::TweensClient::Completion& options) override {
+        calls.emplace_back("completeTag");
+        if (answers.completeTag) {
+            answers.completeTag(tag, options);
+        }
+    }
+
+    void pauseTag(std::string_view tag) override {
+        calls.emplace_back("pauseTag");
+        if (answers.pauseTag) {
+            answers.pauseTag(tag);
+        }
+    }
+
+    void resumeTag(std::string_view tag) override {
+        calls.emplace_back("resumeTag");
+        if (answers.resumeTag) {
+            answers.resumeTag(tag);
+        }
+    }
+
+    void cancelAll() override {
+        calls.emplace_back("cancelAll");
+        if (answers.cancelAll) {
+            answers.cancelAll();
+        }
+    }
+
+    void setTimeScale(std::string_view tag, float scale) override {
+        calls.emplace_back("setTimeScale");
+        if (answers.setTimeScale) {
+            answers.setTimeScale(tag, scale);
+        }
+    }
+
+    [[nodiscard]] float getTimeScale(std::string_view tag) noexcept override {
+        calls.emplace_back("getTimeScale");
+        if (answers.getTimeScale) {
+            return answers.getTimeScale(tag);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::uint32_t getCount() noexcept override {
+        calls.emplace_back("getCount");
+        if (answers.getCount) {
+            return answers.getCount();
+        }
+        return {};
+    }
+};
+
+} // namespace haylen::test

@@ -1,0 +1,56 @@
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `7cf9d38da01c281f2b46644b30be43e6cc4db73a997fdc7d2f330f33ab520313`.
+#pragma once
+
+#include <functional>
+#include <string_view>
+#include <vector>
+
+#include "haylen/nodes/ComponentTypeProvider.hpp"
+
+namespace haylen::test {
+
+// A fake of the interface `haylen.nodes.ComponentType`, which records every call in `calls` and answers through the function of `answers` of the same name, or with an empty value and the release of the callbacks of the call while the test sets none.
+class FakeNodesComponentType final : public haylen::nodes::ComponentTypeProvider {
+  public:
+    struct Answers {
+        std::function<HaylenInstance(const haylen::nodes::ComponentTypeClient::Component& options)> create;
+        std::function<void(HaylenInstance component)> destroy;
+        std::function<void(haylen::nodes::Phase phase, const haylen::nodes::ComponentTypeClient::Batch& batch)> run;
+        std::function<bool(std::span<const HaylenInstance> components)> isAnimating;
+    };
+
+    Answers answers;
+    std::vector<std::string_view> calls;
+
+    [[nodiscard]] HaylenInstance create(const haylen::nodes::ComponentTypeClient::Component& options) override {
+        calls.emplace_back("create");
+        if (answers.create) {
+            return answers.create(options);
+        }
+        return {};
+    }
+
+    void destroy(HaylenInstance component) noexcept override {
+        calls.emplace_back("destroy");
+        if (answers.destroy) {
+            answers.destroy(component);
+        }
+    }
+
+    void run(haylen::nodes::Phase phase, const haylen::nodes::ComponentTypeClient::Batch& batch) override {
+        calls.emplace_back("run");
+        if (answers.run) {
+            answers.run(phase, batch);
+        }
+    }
+
+    [[nodiscard]] bool isAnimating(std::span<const HaylenInstance> components) noexcept override {
+        calls.emplace_back("isAnimating");
+        if (answers.isAnimating) {
+            return answers.isAnimating(components);
+        }
+        return {};
+    }
+};
+
+} // namespace haylen::test

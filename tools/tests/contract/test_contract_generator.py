@@ -326,8 +326,18 @@ class ContractGeneratorTest:
         include = "engine/tests/data/contract/include"
         assert f"{include}/haylen/contract/c/HaylenTest.h" in written
         assert f"{include}/haylen/test/ShapesClient.hpp" in written
+        assert not any("/Fake" in name for name in written)
         assert not any(name.endswith(CHeaderWriter.VERSION) for name in written)
         assert not (tmp_path / "docs").exists()
+        assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
+
+    def test_the_repository_writes_the_fakes_of_the_test_kit_and_the_description_of_the_tests_none(self, tmp_path):
+        ContractGeneratorTest.folder(tmp_path, [ContractGeneratorTest.document()])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        written = generator.generate(ToolingFixture(tmp_path).context.process)["written"]
+
+        assert "engine/test/include/haylen/test/FakeTestShapes.hpp" in written
+        assert "engine/test/include/haylen/test/FakeTestPainter.hpp" in written
         assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
 
     def test_a_context_of_the_lua_layer_writes_its_layers_into_the_headers_of_the_lua_layer(self, tmp_path):
@@ -517,4 +527,9 @@ class ContractGeneratorTest:
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
         removed = generator.generate(ToolingFixture(tmp_path).context.process)["removed"]
         painter = ["engine/include/haylen/test/PainterClient.hpp", "engine/include/haylen/test/PainterProvider.hpp"]
-        assert removed == [*painter, "engine/lua/include/haylen/lua/test/PainterClientBinding.hpp", "engine/lua/include/haylen/lua/test/ScriptedPainterProvider.hpp"]
+        assert removed == [
+            *painter,
+            "engine/lua/include/haylen/lua/test/PainterClientBinding.hpp",
+            "engine/lua/include/haylen/lua/test/ScriptedPainterProvider.hpp",
+            "engine/test/include/haylen/test/FakeTestPainter.hpp",
+        ]

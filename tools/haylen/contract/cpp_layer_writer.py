@@ -486,23 +486,27 @@ class CppLayerWriter:
         escaped = text.replace("\\", "\\\\").replace('"', '\\"')
         return f'"{escaped}"'
 
-    def parameter(self, context: str, owner: str, parameter: dict[str, Any]) -> str:
+    def parameter(self, context: str, owner: str, parameter: dict[str, Any], namespace: str | None = None) -> str:
         parsed = ContractType.parse(parameter["type"])
-        cpp = self.cpp_type(context, owner, parsed)
+        cpp = self.cpp_type(context, owner, parsed, namespace)
         if parsed.kind in CppLayerWriter.BY_REFERENCE:
             return f"const {cpp}& {parameter['name']}"
         return f"{cpp} {parameter['name']}"
 
-    def provider_declaration(self, context: str, owner: str, function: dict[str, Any]) -> str:
-        fails = bool(function.get("errors"))
+    def provider_signature(self, context: str, owner: str, function: dict[str, Any], namespace: str | None = None) -> tuple[str, str, str]:
+        """The type that the function of a provider returns, its parameters and its qualifier, as code in the namespace `haylen::<namespace>` names them, the namespace of the context by default."""
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
-        result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
+        result_type = self.cpp_type(context, owner, returned, namespace) if returned is not None else "void"
         # A provider keeps the variant it returns, whose text the caller borrows until the next call of the provider.
         if returned is not None and returned.kind == "variant":
             result_type = f"const {result_type}&"
-        parameters = ", ".join(self.parameter(context, owner, parameter) for parameter in function["parameters"])
-        nodiscard = "[[nodiscard]] " if returned is not None else ""
-        qualifier = "" if fails else " noexcept"
+        parameters = ", ".join(self.parameter(context, owner, parameter, namespace) for parameter in function["parameters"])
+        qualifier = "" if function.get("errors") else " noexcept"
+        return result_type, parameters, qualifier
+
+    def provider_declaration(self, context: str, owner: str, function: dict[str, Any]) -> str:
+        result_type, parameters, qualifier = self.provider_signature(context, owner, function)
+        nodiscard = "[[nodiscard]] " if "returns" in function else ""
         return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
 
     def provider_entry(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
@@ -589,13 +593,15 @@ class CppLayerWriter:
         arguments = [f"{core}ContractChecks::Thread::{ContractNames.pascal(thread)}", f"{ContractNames.client(owner)}::kName", f'"{function["name"]}"', "{" + ", ".join(passed) + "}"]
         return ", ".join(arguments)
 
-    def cpp_type(self, context: str, owner: str | None, parsed: ContractType | None) -> str:
+    def cpp_type(self, context: str, owner: str | None, parsed: ContractType | None, namespace: str | None = None) -> str:
+        """The C++ type of a type of a context, as code in the namespace `haylen::<namespace>` names it, the namespace of the context by default."""
+        seen = namespace or context
         if parsed is None:
             return "void"
         if parsed.kind in ContractType.CPP_SCALARS:
             scalar = ContractType.CPP_SCALARS[parsed.kind]
-            namespace, _, local = scalar.partition("::")
-            return ContractNames.scope(context, namespace) + local if namespace in ("core", "math") else scalar
+            scalar_namespace, _, local = scalar.partition("::")
+            return ContractNames.scope(seen, scalar_namespace) + local if scalar_namespace in ("core", "math") else scalar
         if parsed.kind == "list" and parsed.item is not None:
             return f"std::span<{ContractType.constant(self.c_type(context, owner, parsed.item))}>"
         simple = {"handle": "HaylenHandle", "callback": "HaylenCallback", "sink": "HaylenSink"}
@@ -604,7 +610,7 @@ class CppLayerWriter:
         entry = self.description.resolve(context, owner, parsed.argument or "")
         if entry is None:
             raise InvalidManifestError(f'The type "{parsed.text()}" of the description of the context "{context}" names no entry of the description. Describe it, or name one that exists.')
-        return entry.cpp_type(context)
+        return entry.cpp_type(seen)
 
     def c_type(self, context: str, owner: str | None, parsed: ContractType) -> str:
         return CHeaderWriter(self.description).c_type(context, owner, parsed)
