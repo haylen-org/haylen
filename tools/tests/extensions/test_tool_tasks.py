@@ -10,6 +10,7 @@ from haylen.contract.tool_protocol import ToolProtocol
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.host import Host
+from haylen.core.process import Process
 from haylen.extensions.tool_extension import ToolExtension
 from haylen.extensions.tool_tasks import ToolTasks
 from haylen.model.configuration import Configuration
@@ -54,7 +55,8 @@ else:
         fixture = ToolingFixture(tmp_path)
         fixture.context = dataclasses.replace(fixture.context, environment=environment)
         if bound is not None:
-            fixture.context = dataclasses.replace(fixture.context, clock=ManualClock())
+            clock = ManualClock()
+            fixture.context = dataclasses.replace(fixture.context, process=Process(fixture.context.terminal, clock), clock=clock)
         fixture.sdk()
         app = fixture.app({"plugins": {"tiles": {"parameters": {"style": "dark"}}}})
         parameters = {

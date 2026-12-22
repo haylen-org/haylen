@@ -14,11 +14,12 @@ class RecordedCommands:
     def __init__(self, folder: Path, environment: Mapping[str, str] | None = None, answer: Callable[[list[str]], str] | None = None) -> None:
         self.output = io.StringIO()
         terminal = Terminal(self.output, self.output, {}, folder / "logs" / "test.log")
-        process = Process(terminal)
+        clock = Clock()
+        process = Process(terminal, clock)
         process.run = self.run
         process.capture = self.capture
         process.attempt = self.attempt
-        self.context = ToolingContext(terminal, process, Clock(), 4, dict(environment or {}))
+        self.context = ToolingContext(terminal, process, clock, 4, dict(environment or {}))
         self.answer = answer or (lambda command: "")
         self.commands: list[list[str]] = []
         self.options: list[dict[str, object]] = []

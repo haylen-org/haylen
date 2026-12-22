@@ -44,7 +44,6 @@ class ToolTasks:
             lambda line: self.answer(extension, line, secrets, ended),
             cwd=app.folder,
             env=dict(self.context.environment),
-            clock=self.context.clock,
             seconds=extension.seconds,
             last=json.dumps({"message": "cancel"}),
             scrub=lambda text: ToolTasks.masked(text, secrets),

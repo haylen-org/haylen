@@ -114,7 +114,8 @@ class AndroidUiTestsTest:
         adb.chmod(0o755)
         output = io.StringIO()
         terminal = Terminal(output, output, {}, tmp_path / "logs" / "test.log")
-        context = ToolingContext(terminal, Process(terminal), Clock(), 1, {"ANDROID_HOME": str(tmp_path / "sdk")})
+        clock = Clock()
+        context = ToolingContext(terminal, Process(terminal, clock), clock, 1, {"ANDROID_HOME": str(tmp_path / "sdk")})
         assert AndroidUiTests(context).acceleration("emulator-5554") == "0:9.77631:0.812349"
 
     def test_the_android_run_leaves_the_accelerometer_alone_while_no_test_turns_the_emulator(self, tmp_path):

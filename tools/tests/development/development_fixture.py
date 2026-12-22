@@ -40,7 +40,8 @@ class DevelopmentFixture:
         self.write("content/data.json", "{}", later=False)
         self.output = io.StringIO()
         terminal = Terminal(self.output, self.output, environment or {}, folder / "logs" / "test.log")
-        self.context = ToolingContext(terminal, Process(terminal), Clock(), 1, dict(os.environ))
+        clock = Clock()
+        self.context = ToolingContext(terminal, Process(terminal, clock), clock, 1, dict(os.environ))
         self.layout = PackageLayout.of(self.folder, {}, True)
         self.manifest = DevelopmentServer.hash_files(self.layout.files())
 

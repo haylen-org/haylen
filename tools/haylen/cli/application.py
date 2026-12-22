@@ -33,7 +33,8 @@ class Application:
         terminal.log.unlink(missing_ok=True)
         # The OpenSSL build that Varn adds runs as many jobs as `CMAKE_BUILD_PARALLEL_LEVEL` named when its tree was configured, so every build keeps to its `--jobs` without it.
         os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
-        session = CommandSession(ToolingContext(terminal, Process(terminal), Clock(), arguments.jobs, os.environ), arguments.json)
+        clock = Clock()
+        session = CommandSession(ToolingContext(terminal, Process(terminal, clock), clock, arguments.jobs, os.environ), arguments.json)
 
         try:
             result = command.run(arguments, session)

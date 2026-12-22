@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pytest
 
+from haylen.core.clock import Clock
 from haylen.core.errors.build_error import BuildError
 from haylen.core.process import Process
 from haylen.core.terminal import Terminal
+from tests.support.manual_clock import ManualClock
 
 
 class ProcessTest:
@@ -16,7 +18,7 @@ class ProcessTest:
         with (tmp_path / "stdout").open("w+", encoding="utf-8") as stdout, (tmp_path / "stderr").open("w+", encoding="utf-8") as stderr:
             terminal = Terminal(stdout, stderr, {}, tmp_path / "command.log", structured=True)
             terminal.verbose = True
-            Process(terminal).run([sys.executable, "-c", "print('The tool streams this line.')"], cwd=tmp_path)
+            Process(terminal, Clock()).run([sys.executable, "-c", "print('The tool streams this line.')"], cwd=tmp_path)
 
         assert (tmp_path / "stdout").read_text(encoding="utf-8") == ""
         assert "The tool streams this line." in (tmp_path / "stderr").read_text(encoding="utf-8")
@@ -28,7 +30,7 @@ class ProcessTest:
             output = io.StringIO()
             terminal = Terminal(output, output, {}, tmp_path / "command.log")
             terminal.verbose = verbose
-            Process(terminal).run(command, cwd=tmp_path, stream=True)
+            Process(terminal, Clock()).run(command, cwd=tmp_path, stream=True)
             printed.append(output.getvalue())
 
         assert printed == ["", f"$ {Terminal.command_line(command)}\n"]
@@ -36,7 +38,7 @@ class ProcessTest:
     def test_a_quiet_tool_writes_its_command_line_into_the_log_and_never_into_the_terminal(self, tmp_path):
         command = [sys.executable, "-c", "print('The tool writes this line.')"]
         output = io.StringIO()
-        Process(Terminal(output, output, {}, tmp_path / "command.log")).run(command, cwd=tmp_path)
+        Process(Terminal(output, output, {}, tmp_path / "command.log"), Clock()).run(command, cwd=tmp_path)
 
         assert output.getvalue() == ""
         assert (tmp_path / "command.log").read_text(encoding="utf-8") == f"$ {Terminal.command_line(command)}\nThe tool writes this line.\n"
@@ -45,7 +47,7 @@ class ProcessTest:
         # A driver of the web checks once waited six hours for a browser, so a tool that a check bounds ends with its bound in every way it runs.
         command = [sys.executable, "-c", "import time; print('The tool starts.', flush=True); time.sleep(60)"]
         output = io.StringIO()
-        process = Process(Terminal(output, output, {}, tmp_path / "command.log"))
+        process = Process(Terminal(output, output, {}, tmp_path / "command.log"), Clock())
         expired = f'The command "{Path(sys.executable).name}" did not end within 2 seconds, so it was stopped.'
 
         started = time.monotonic()
@@ -64,9 +66,20 @@ class ProcessTest:
         assert streamed.value.message == expired
         assert time.monotonic() - started < 30
 
+    def test_a_quiet_tool_ends_with_the_bound_that_passes_on_the_clock_of_the_context(self, tmp_path):
+        command = [sys.executable, "-c", "import time; time.sleep(600)"]
+        output = io.StringIO()
+        process = Process(Terminal(output, output, {}, tmp_path / "command.log"), ManualClock())
+
+        started = time.monotonic()
+        with pytest.raises(BuildError) as captured:
+            process.run(command, cwd=tmp_path, seconds=300)
+        assert captured.value.message.startswith(f'The command "{Path(sys.executable).name}" did not end within 300 seconds, so it was stopped.')
+        assert time.monotonic() - started < 30
+
     def test_a_cleanup_that_fails_warns_with_the_reason_and_what_stays_and_never_raises(self, tmp_path):
         output = io.StringIO()
-        process = Process(Terminal(output, output, {}, tmp_path / "command.log"))
+        process = Process(Terminal(output, output, {}, tmp_path / "command.log"), Clock())
         left = 'The app "com.haylen.app.tests" stays installed. Uninstall it by hand.'
 
         process.settle([sys.executable, "-c", "import sys; sys.exit('Failure [DELETE_FAILED_INTERNAL_ERROR]')"], seconds=60, left=left, cwd=tmp_path)

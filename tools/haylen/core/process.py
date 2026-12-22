@@ -17,7 +17,7 @@ from haylen.core.terminal import Terminal
 
 
 class Process:
-    """Runs the native tools of the builds. A tool whose output the developer reads, such as the results of tests, streams it, and so does every tool with "--verbose". Any other tool writes its output to the log of the command, shows its latest line in place and on a failure prints its last lines with where the whole output is. A check captures what a tool answers, and a long-running child, such as an app, starts through `spawn`, and every wait for a tool or a child has a bound."""
+    """Runs the native tools of the builds. A tool whose output the developer reads, such as the results of tests, streams it, and so does every tool with "--verbose". Any other tool writes its output to the log of the command, shows its latest line in place and on a failure prints its last lines with where the whole output is. A check captures what a tool answers, and a long-running child, such as an app, starts through `spawn`, and every wait for a tool or a child has a bound, which a tool that runs quietly or talks in lines keeps on the clock of the context."""
 
     @dataclass(frozen=True)
     class Answer:
@@ -43,11 +43,12 @@ class Process:
     FAILURE_LINES = 60
     # How long a tool whose talk ended or broke off takes to end before it is ended.
     GRACE_SECONDS = 10
-    # How often the bound of a talk with a tool looks at its clock.
+    # How often the bound of a tool looks at its clock.
     WATCH_SECONDS = 0.1
 
-    def __init__(self, terminal: Terminal) -> None:
+    def __init__(self, terminal: Terminal, clock: Clock) -> None:
         self.terminal = terminal
+        self.clock = clock
 
     @staticmethod
     def missing(executable: str) -> MissingToolchainError:
@@ -112,7 +113,8 @@ class Process:
                 raise Process.missing(parts[0]) from error
             # The output of the tool ends only with the tool, so a tool that passes its bound is stopped while its lines are read.
             expired = threading.Event()
-            bound = threading.Timer(seconds, Process.stop, args=(process, expired)) if seconds is not None else None
+            ended = threading.Event()
+            bound = threading.Thread(target=Process.watch, args=(process, self.clock, seconds, expired, ended), daemon=True) if seconds is not None else None
             if bound is not None:
                 bound.start()
             with process:
@@ -124,8 +126,9 @@ class Process:
                             self.terminal.progress(line)
                     code = process.wait()
                 finally:
+                    ended.set()
                     if bound is not None:
-                        bound.cancel()
+                        bound.join()
                     self.terminal.end_progress()
 
         if expired.is_set():
@@ -146,12 +149,11 @@ class Process:
         *,
         cwd: Path,
         env: Mapping[str, str] | None,
-        clock: Clock,
         seconds: float,
         last: str,
         scrub: Callable[[str], str],
     ) -> int:
-        """Talks with a tool in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. The bound of `seconds` runs on `clock` from the moment the tool holds `first`. When the talk breaks off, by an error of `answer`, the bound or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace."""
+        """Talks with a tool in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. The bound of `seconds` runs on the clock of the context from the moment the tool holds `first`. When the talk breaks off, by an error of `answer`, the bound or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace."""
         parts = [str(part) for part in command]
         log_path = self.terminal.log
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -166,7 +168,7 @@ class Process:
             errors.start()
             expired = threading.Event()
             talked = threading.Event()
-            bound = threading.Thread(target=Process.watch, args=(process, clock, seconds, expired, talked), daemon=True)
+            bound = threading.Thread(target=Process.watch, args=(process, self.clock, seconds, expired, talked), daemon=True)
             ended = False
             with process:
                 try:
@@ -192,10 +194,10 @@ class Process:
         return code
 
     @staticmethod
-    def watch(process: subprocess.Popen, clock: Clock, seconds: float, expired: threading.Event, talked: threading.Event) -> None:
-        """Ends a tool once the bound of `seconds` passes on `clock` before its talk ended, checking at every step of `WATCH_SECONDS` of that clock."""
+    def watch(process: subprocess.Popen, clock: Clock, seconds: float, expired: threading.Event, ended: threading.Event) -> None:
+        """Ends a tool once the bound of `seconds` passes on `clock` before `ended` is set, checking at every step of `WATCH_SECONDS` of that clock."""
         deadline = clock.monotonic() + seconds
-        while not talked.is_set():
+        while not ended.is_set():
             if clock.monotonic() >= deadline:
                 Process.stop(process, expired)
                 return

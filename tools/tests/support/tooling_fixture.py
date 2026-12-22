@@ -30,7 +30,8 @@ class ToolingFixture:
         self.folder = folder
         self.output = io.StringIO()
         terminal = Terminal(self.output, self.output, {}, folder / "logs" / "test.log")
-        self.context = ToolingContext(terminal, Process(terminal), Clock(), 1, {})
+        clock = Clock()
+        self.context = ToolingContext(terminal, Process(terminal, clock), clock, 1, {})
         self.sdks: list[SdkManifest] = []
 
     def registry(self, backends: list[type] | None = None) -> BackendRegistry:
