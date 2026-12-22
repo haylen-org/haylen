@@ -1,0 +1,279 @@
+#include "2d/graphics/DrawLists2DService.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "core/kernel/LifetimesService.hpp"
+#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/graphics/BlendMode.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Style.hpp"
+
+namespace haylen::graphics2d {
+
+void DrawLists2DService::stop() noexcept {
+    lists.clear();
+    engine = nullptr;
+}
+
+const DrawList2D& DrawLists2DService::getClosed(HaylenHandle list) {
+    const List& found = find(list);
+    if (found.clips != 0 || found.fades != 0 || found.filters != 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The draw list {} left a clip, a fade or a filter open. End each one with \"popClip\", \"popFade\" or \"popFilter\" before the list draws.", list));
+    }
+
+    return found.draws;
+}
+
+// The lists whose owners ended leave with every new one, so the handles never pile up.
+HaylenHandle DrawLists2DService::create(HaylenOwner owner, const DrawLists2DClient::Options& options) {
+    std::erase_if(lists, [](const auto& entry) { return entry.second->owner.isEnded(); });
+    auto made = std::make_unique<List>(List{.owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    made->draws.reserve(options.capacity);
+    const HaylenHandle handle = next++;
+    lists.emplace(handle, std::move(made));
+    return handle;
+}
+
+void DrawLists2DService::release(HaylenHandle list) {
+    (void)find(list);
+    lists.erase(list);
+}
+
+void DrawLists2DService::clear(HaylenHandle list) {
+    List& found = find(list);
+    found.draws.clear();
+    found.clips = 0;
+    found.fades = 0;
+    found.filters = 0;
+}
+
+void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Shape& shape) {
+    List& found = find(list);
+    const Shape converted = toShape(shape);
+    const graphics::BlendMode::Type blend = convert<graphics::BlendMode::Type>(shape.blend, "blend");
+
+    DrawList2D::Shape& recorded = found.draws.add<DrawList2D::Shape>();
+    recorded.shape = converted;
+    recorded.blend = blend;
+}
+
+void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Shape& shape, const DrawLists2DClient::Glass& glass) {
+    List& found = find(list);
+    const Shape converted = toShape(shape);
+    const Filter2D::ColorMatrix colors = toMatrix(glass.colors);
+
+    DrawList2D::Glass& recorded = found.draws.add<DrawList2D::Glass>();
+    recorded.shape = converted;
+    recorded.glass = {.blur = glass.blur, .saturation = glass.saturation, .brightness = glass.brightness, .colors = colors, .tint = glass.tint, .rim = glass.rim, .rimWidth = glass.rimWidth, .refraction = glass.refraction};
+}
+
+void DrawLists2DService::addBox(HaylenHandle list, math::Rect2D rect, const DrawLists2DClient::Box& box) {
+    List& found = find(list);
+    Box2D converted = toBox(box);
+
+    DrawList2D::Box& recorded = found.draws.add<DrawList2D::Box>();
+    recorded.rect = rect;
+    recorded.box = std::move(converted);
+}
+
+void DrawLists2DService::addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, math::Color color) {
+    List& found = find(list);
+    if (points.size() < 3) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A polygon of a draw list needs at least 3 points.");
+    }
+
+    DrawList2D::Polygon& recorded = found.draws.add<DrawList2D::Polygon>();
+    copyPoints(points, recorded.points);
+    recorded.color = color;
+}
+
+void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) {
+    List& found = find(list);
+    if (points.size() < 2) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A line of a draw list needs at least 2 points.");
+    }
+
+    const Stroke::Join join = convert<Stroke::Join>(line.join, "join");
+    const Stroke::Cap cap = convert<Stroke::Cap>(line.cap, "cap");
+
+    DrawList2D::Polyline& recorded = found.draws.add<DrawList2D::Polyline>();
+    copyPoints(points, recorded.points);
+    recorded.width = line.width;
+    recorded.color = line.color;
+    recorded.join = join;
+    recorded.cap = cap;
+    recorded.closed = line.closed;
+}
+
+// The text lays out once as the list records it, through the family of its name in the font library of the text plugin, so the list draws it every frame without laying it out again.
+void DrawLists2DService::addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) {
+    List& found = find(list);
+    text::FontLibrary* library = engine->findService<text::FontLibrary>();
+    if (library == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the text plugin \"haylen.text\", so a draw list draws no text.");
+    }
+
+    std::shared_ptr<text::FontFamily> family = library->findFamily(text.family);
+    if (!family) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("No font family is named \"{}\". Name \"default\", \"monospace\" or a family that the app or a plugin added.", text.family));
+    }
+
+    if (!(text.size > 0.0F)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The size of a text of a draw list must be above 0.");
+    }
+
+    text::Style style;
+    style.size = text.size;
+    style.color = text.color;
+    style.maxWidth = text.maxWidth;
+    style.bold = text.bold;
+    style.italic = text.italic;
+    std::shared_ptr<const text::Layout> layout = family->layout(content, style);
+
+    DrawList2D::Text& recorded = found.draws.add<DrawList2D::Text>();
+    recorded.layout = std::move(layout);
+    recorded.family = std::move(family);
+    recorded.content.assign(content);
+    recorded.position = text.position;
+    recorded.style = style;
+    recorded.colors.clear();
+}
+
+void DrawLists2DService::pushClip(HaylenHandle list, math::Rect2D rect, float radius) {
+    List& found = find(list);
+    DrawList2D::PushClip& recorded = found.draws.add<DrawList2D::PushClip>();
+    recorded.rect = rect;
+    recorded.radius = radius;
+    ++found.clips;
+}
+
+void DrawLists2DService::popClip(HaylenHandle list) {
+    List& found = find(list);
+    close(found.clips, "pushClip", "popClip");
+    static_cast<void>(found.draws.add<DrawList2D::PopClip>());
+}
+
+void DrawLists2DService::pushFade(HaylenHandle list, const DrawLists2DClient::Fade& fade) {
+    List& found = find(list);
+    DrawList2D::PushFade& recorded = found.draws.add<DrawList2D::PushFade>();
+    recorded.rect = fade.rect;
+    recorded.fade = {.length = fade.length, .left = fade.left, .top = fade.top, .right = fade.right, .bottom = fade.bottom};
+    ++found.fades;
+}
+
+void DrawLists2DService::popFade(HaylenHandle list) {
+    List& found = find(list);
+    close(found.fades, "pushFade", "popFade");
+    static_cast<void>(found.draws.add<DrawList2D::PopFade>());
+}
+
+void DrawLists2DService::pushFilter(HaylenHandle list, std::span<const float> colors) {
+    List& found = find(list);
+    if (colors.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A filter of a draw list needs its color matrix of 20 numbers.");
+    }
+
+    const Filter2D::ColorMatrix matrix = toMatrix(colors);
+    found.draws.add<DrawList2D::PushFilter>().colors = matrix;
+    ++found.filters;
+}
+
+void DrawLists2DService::popFilter(HaylenHandle list) {
+    List& found = find(list);
+    close(found.filters, "pushFilter", "popFilter");
+    static_cast<void>(found.draws.add<DrawList2D::PopFilter>());
+}
+
+DrawLists2DService::List& DrawLists2DService::find(HaylenHandle list) {
+    const auto found = lists.find(list);
+    if (found == lists.end() || found->second->owner.isEnded()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The draw list {} was released or its owner ended.", list));
+    }
+
+    return *found->second;
+}
+
+void DrawLists2DService::close(std::uint32_t& open, std::string_view push, std::string_view pop) {
+    if (open == 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The draw list has nothing for \"{}\" to end. Call \"{}\" once for each \"{}\".", pop, pop, push));
+    }
+
+    --open;
+}
+
+Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) {
+    return {
+        .kind = convert<Shape::Kind>(shape.kind, "shape kind"),
+        .bounds = shape.bounds,
+        .radii = {shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w},
+        .rotation = shape.rotation,
+        .startAngle = shape.startAngle,
+        .sweep = shape.sweep,
+        .color = shape.color,
+        .borderWidth = shape.borderWidth,
+        .borderColor = shape.borderColor,
+        .softness = shape.softness,
+    };
+}
+
+// The exponent shapes only superellipse corners, so the other shapes keep the default one.
+Box2D DrawLists2DService::toBox(const DrawLists2DClient::Box& box) {
+    const Box2D::CornerShape corner = convert<Box2D::CornerShape>(box.corner, "corner shape");
+    const bool superellipse = corner == Box2D::CornerShape::Superellipse;
+    if (superellipse && !(box.exponent >= Box2D::kMinExponent && box.exponent <= Box2D::kMaxExponent)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The exponent of the superellipse corners of a box must be from {} to {}.", Box2D::kMinExponent, Box2D::kMaxExponent));
+    }
+
+    const float exponent = superellipse ? box.exponent : Box2D::kDefaultExponent;
+    const std::array<float, 4> radii{box.radii.x, box.radii.y, box.radii.z, box.radii.w};
+    const std::array<float, 4> widths{box.borderWidths.x, box.borderWidths.y, box.borderWidths.z, box.borderWidths.w};
+
+    Box2D converted;
+    converted.background.color = box.color;
+    for (std::size_t index = 0; index < converted.corners.size(); ++index) {
+        converted.corners[index] = {.radius = {radii[index], radii[index]}, .shape = corner, .exponent = exponent};
+        converted.border.sides[index] = {.width = widths[index], .color = box.borderColor};
+    }
+
+    converted.border.style = convert<Box2D::BorderStyle>(box.borderStyle, "border style");
+    converted.border.align = convert<Box2D::BorderAlign>(box.borderAlign, "border alignment");
+    converted.border.dash = box.dash;
+    converted.border.gap = box.gap;
+    converted.outline = {.width = box.outlineWidth, .color = box.outlineColor, .offset = box.outlineOffset};
+    converted.shadows.reserve(box.shadows.size());
+    for (const HaylenGraphics2DDrawLists2DShadow& item : box.shadows) {
+        const DrawLists2DClient::Shadow shadow = DrawLists2DClient::Shadow::fromC(item);
+        converted.shadows.push_back({.offset = shadow.offset, .blur = shadow.blur, .spread = shadow.spread, .color = shadow.color, .inset = shadow.inset});
+    }
+
+    return converted;
+}
+
+// An empty list keeps the colors, and any other list holds the four rows of five numbers of the matrix.
+Filter2D::ColorMatrix DrawLists2DService::toMatrix(std::span<const float> colors) {
+    Filter2D::ColorMatrix matrix;
+    if (colors.empty()) {
+        return matrix;
+    }
+
+    if (colors.size() != matrix.values.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A color matrix of a draw list holds {} numbers, four rows of five, not {}.", matrix.values.size(), colors.size()));
+    }
+
+    std::ranges::copy(colors, matrix.values.begin());
+    return matrix;
+}
+
+void DrawLists2DService::copyPoints(std::span<const HaylenVec2> points, std::vector<math::Vec2>& target) {
+    target.clear();
+    for (const HaylenVec2& point : points) {
+        target.push_back(core::ContractValues::fromC(point));
+    }
+}
+
+} // namespace haylen::graphics2d

@@ -127,6 +127,11 @@ class DrawList2D final {
 
     using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>;
 
+    // Makes room for a count of commands at once, so recording that many allocates no room for them.
+    void reserve(std::size_t count) {
+        commands.reserve(count);
+    }
+
     // Forgets the commands and keeps the storage they used.
     void clear() noexcept {
         used = 0;

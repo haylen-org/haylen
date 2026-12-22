@@ -1486,6 +1486,30 @@ void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics
 }
 ```
 
+### Draw lists of plugins of any language
+
+Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines and texts into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen or of a world and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
+
+```cpp
+#include "haylen/2d/graphics/Canvases2DClient.hpp"
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+
+using haylen::graphics2d::Canvases2DClient;
+using haylen::graphics2d::DrawLists2DClient;
+
+HaylenHandle recordBadge(const DrawLists2DClient& lists, HaylenOwner owner) {
+    const HaylenHandle badge = lists.create(owner, {.capacity = 2});
+    lists.addShape(badge, {.kind = DrawLists2DClient::ShapeKind::Ellipse, .bounds = {0.0F, 0.0F, 32.0F, 32.0F}, .sweep = 6.2831853F, .color = haylen::math::Color::white()});
+    lists.addText(badge, "7", {.family = "default", .size = 20.0F, .color = haylen::math::Color::black(), .position = {10.0F, 4.0F}});
+    return badge;
+}
+
+void drawBadge(const Canvases2DClient& canvases, HaylenHandle badge) {
+    canvases.beginScreen({.order = 10});
+    canvases.draw(badge);
+}
+```
+
 ## Using the renderer from C++
 
 C++ apps and plugins reach the same renderer through `engine.getService<haylen::graphics2d::Renderer2D>()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:

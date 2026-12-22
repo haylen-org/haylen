@@ -1,0 +1,544 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `455c9e1772d417faf487ad1e01cc952273dad4ecc954590df345578f5969e222`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenGraphics2D.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec4.hpp"
+
+namespace haylen::graphics2d {
+
+// The client of the service `haylen.graphics2d.DrawLists2D`, which calls the table of its provider. The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing.
+class DrawLists2DClient final {
+  public:
+    // The outline of a shape.
+    enum class ShapeKind : std::uint32_t {
+        Rectangle,
+        Ellipse,
+    };
+
+    // How a draw mixes with what lies below it.
+    enum class Blend : std::uint32_t {
+        Alpha,
+        Additive,
+        Multiply,
+        Screen,
+        Premultiplied,
+        Erase,
+        Opaque,
+        Overlay,
+        Darken,
+        Lighten,
+        ColorDodge,
+        ColorBurn,
+        HardLight,
+        SoftLight,
+        Difference,
+        Exclusion,
+    };
+
+    // How the segments of a line meet.
+    enum class Join : std::uint32_t {
+        Miter,
+        Round,
+        Bevel,
+    };
+
+    // How a line that is not closed ends.
+    enum class Cap : std::uint32_t {
+        Butt,
+        Round,
+        Square,
+    };
+
+    // The curve of the corners of a box.
+    enum class CornerShape : std::uint32_t {
+        Round,
+        Cut,
+        Superellipse,
+        Continuous,
+    };
+
+    // How a border or an outline draws.
+    enum class BorderStyle : std::uint32_t {
+        Solid,
+        Dashed,
+        Dotted,
+    };
+
+    // Where the border of a box lies against its rectangle.
+    enum class BorderAlign : std::uint32_t {
+        Inside,
+        Center,
+        Outside,
+    };
+
+    // How a list is made.
+    struct Options {
+        std::uint32_t capacity{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DOptions toC(const Options& value) noexcept {
+            HaylenGraphics2DDrawLists2DOptions result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.capacity = value.capacity;
+            return result;
+        }
+        [[nodiscard]] static Options fromC(const HaylenGraphics2DDrawLists2DOptions& value) noexcept {
+            Options result;
+            result.capacity = value.capacity;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.
+    struct Shape {
+        DrawLists2DClient::ShapeKind kind{};
+        haylen::math::Rect2D bounds{};
+        haylen::math::Vec4 radii{};
+        float rotation{};
+        float startAngle{};
+        float sweep{};
+        haylen::math::Color color{};
+        float borderWidth{};
+        haylen::math::Color borderColor{};
+        float softness{};
+        DrawLists2DClient::Blend blend{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DShape toC(const Shape& value) noexcept {
+            HaylenGraphics2DDrawLists2DShape result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
+            result.radii = haylen::core::ContractValues::toC(value.radii);
+            result.rotation = value.rotation;
+            result.startAngle = value.startAngle;
+            result.sweep = value.sweep;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.borderWidth = value.borderWidth;
+            result.borderColor = haylen::core::ContractValues::toC(value.borderColor);
+            result.softness = value.softness;
+            result.blend = static_cast<std::uint32_t>(value.blend);
+            return result;
+        }
+        [[nodiscard]] static Shape fromC(const HaylenGraphics2DDrawLists2DShape& value) noexcept {
+            Shape result;
+            result.kind = static_cast<DrawLists2DClient::ShapeKind>(value.kind);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
+            result.radii = haylen::core::ContractValues::fromC(value.radii);
+            result.rotation = value.rotation;
+            result.startAngle = value.startAngle;
+            result.sweep = value.sweep;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.borderWidth = value.borderWidth;
+            result.borderColor = haylen::core::ContractValues::fromC(value.borderColor);
+            result.softness = value.softness;
+            result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
+    struct Glass {
+        float blur{};
+        float saturation{};
+        float brightness{};
+        std::span<const float> colors{};
+        haylen::math::Color tint{};
+        float rim{};
+        float rimWidth{};
+        float refraction{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DGlass toC(const Glass& value) noexcept {
+            HaylenGraphics2DDrawLists2DGlass result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_GLASS_TYPE;
+            result.header.next = value.next;
+            result.blur = value.blur;
+            result.saturation = value.saturation;
+            result.brightness = value.brightness;
+            result.colors = value.colors.data();
+            result.colorsCount = value.colors.size();
+            result.tint = haylen::core::ContractValues::toC(value.tint);
+            result.rim = value.rim;
+            result.rimWidth = value.rimWidth;
+            result.refraction = value.refraction;
+            return result;
+        }
+        [[nodiscard]] static Glass fromC(const HaylenGraphics2DDrawLists2DGlass& value) noexcept {
+            Glass result;
+            result.blur = value.blur;
+            result.saturation = value.saturation;
+            result.brightness = value.brightness;
+            result.colors = value.colorsCount == 0 ? std::span<const float>() : std::span<const float>(value.colors, value.colorsCount);
+            result.tint = haylen::core::ContractValues::fromC(value.tint);
+            result.rim = value.rim;
+            result.rimWidth = value.rimWidth;
+            result.refraction = value.refraction;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A shadow of a box, blurred by a Gaussian whose deviation is half the blur.
+    struct Shadow {
+        haylen::math::Vec2 offset{};
+        float blur{};
+        float spread{};
+        haylen::math::Color color{};
+        bool inset{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DShadow toC(const Shadow& value) noexcept {
+            HaylenGraphics2DDrawLists2DShadow result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHADOW_TYPE;
+            result.header.next = value.next;
+            result.offset = haylen::core::ContractValues::toC(value.offset);
+            result.blur = value.blur;
+            result.spread = value.spread;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.inset = value.inset;
+            return result;
+        }
+        [[nodiscard]] static Shadow fromC(const HaylenGraphics2DDrawLists2DShadow& value) noexcept {
+            Shadow result;
+            result.offset = haylen::core::ContractValues::fromC(value.offset);
+            result.blur = value.blur;
+            result.spread = value.spread;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.inset = value.inset;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The look of a box of an interface, such as a card, a button or a panel, whose edges fade over one pixel at any size and zoom.
+    struct Box {
+        haylen::math::Color color{};
+        haylen::math::Vec4 radii{};
+        DrawLists2DClient::CornerShape corner{};
+        float exponent{};
+        haylen::math::Vec4 borderWidths{};
+        haylen::math::Color borderColor{};
+        DrawLists2DClient::BorderStyle borderStyle{};
+        DrawLists2DClient::BorderAlign borderAlign{};
+        float dash{};
+        float gap{};
+        float outlineWidth{};
+        haylen::math::Color outlineColor{};
+        float outlineOffset{};
+        std::span<const HaylenGraphics2DDrawLists2DShadow> shadows{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DBox toC(const Box& value) noexcept {
+            HaylenGraphics2DDrawLists2DBox result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BOX_TYPE;
+            result.header.next = value.next;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.radii = haylen::core::ContractValues::toC(value.radii);
+            result.corner = static_cast<std::uint32_t>(value.corner);
+            result.exponent = value.exponent;
+            result.borderWidths = haylen::core::ContractValues::toC(value.borderWidths);
+            result.borderColor = haylen::core::ContractValues::toC(value.borderColor);
+            result.borderStyle = static_cast<std::uint32_t>(value.borderStyle);
+            result.borderAlign = static_cast<std::uint32_t>(value.borderAlign);
+            result.dash = value.dash;
+            result.gap = value.gap;
+            result.outlineWidth = value.outlineWidth;
+            result.outlineColor = haylen::core::ContractValues::toC(value.outlineColor);
+            result.outlineOffset = value.outlineOffset;
+            result.shadows = value.shadows.data();
+            result.shadowsCount = value.shadows.size();
+            return result;
+        }
+        [[nodiscard]] static Box fromC(const HaylenGraphics2DDrawLists2DBox& value) noexcept {
+            Box result;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.radii = haylen::core::ContractValues::fromC(value.radii);
+            result.corner = static_cast<DrawLists2DClient::CornerShape>(value.corner);
+            result.exponent = value.exponent;
+            result.borderWidths = haylen::core::ContractValues::fromC(value.borderWidths);
+            result.borderColor = haylen::core::ContractValues::fromC(value.borderColor);
+            result.borderStyle = static_cast<DrawLists2DClient::BorderStyle>(value.borderStyle);
+            result.borderAlign = static_cast<DrawLists2DClient::BorderAlign>(value.borderAlign);
+            result.dash = value.dash;
+            result.gap = value.gap;
+            result.outlineWidth = value.outlineWidth;
+            result.outlineColor = haylen::core::ContractValues::fromC(value.outlineColor);
+            result.outlineOffset = value.outlineOffset;
+            result.shadows = value.shadowsCount == 0 ? std::span<const HaylenGraphics2DDrawLists2DShadow>() : std::span<const HaylenGraphics2DDrawLists2DShadow>(value.shadows, value.shadowsCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a line through points draws, whose edges fade over one pixel.
+    struct Line {
+        float width{};
+        haylen::math::Color color{};
+        DrawLists2DClient::Join join{};
+        DrawLists2DClient::Cap cap{};
+        bool closed{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DLine toC(const Line& value) noexcept {
+            HaylenGraphics2DDrawLists2DLine result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_LINE_TYPE;
+            result.header.next = value.next;
+            result.width = value.width;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.join = static_cast<std::uint32_t>(value.join);
+            result.cap = static_cast<std::uint32_t>(value.cap);
+            result.closed = value.closed;
+            return result;
+        }
+        [[nodiscard]] static Line fromC(const HaylenGraphics2DDrawLists2DLine& value) noexcept {
+            Line result;
+            result.width = value.width;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.join = static_cast<DrawLists2DClient::Join>(value.join);
+            result.cap = static_cast<DrawLists2DClient::Cap>(value.cap);
+            result.closed = value.closed;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a block of text draws.
+    struct Text {
+        std::string_view family{};
+        float size{};
+        haylen::math::Color color{};
+        haylen::math::Vec2 position{};
+        float maxWidth{};
+        bool bold{};
+        bool italic{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DText toC(const Text& value) noexcept {
+            HaylenGraphics2DDrawLists2DText result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE;
+            result.header.next = value.next;
+            result.family = haylen::core::ContractValues::toC(value.family);
+            result.size = value.size;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.maxWidth = value.maxWidth;
+            result.bold = value.bold;
+            result.italic = value.italic;
+            return result;
+        }
+        [[nodiscard]] static Text fromC(const HaylenGraphics2DDrawLists2DText& value) noexcept {
+            Text result;
+            result.family = haylen::core::ContractValues::fromC(value.family);
+            result.size = value.size;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.maxWidth = value.maxWidth;
+            result.bold = value.bold;
+            result.italic = value.italic;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.
+    struct Fade {
+        haylen::math::Rect2D rect{};
+        float length{};
+        float left{};
+        float top{};
+        float right{};
+        float bottom{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DFade toC(const Fade& value) noexcept {
+            HaylenGraphics2DDrawLists2DFade result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FADE_TYPE;
+            result.header.next = value.next;
+            result.rect = haylen::core::ContractValues::toC(value.rect);
+            result.length = value.length;
+            result.left = value.left;
+            result.top = value.top;
+            result.right = value.right;
+            result.bottom = value.bottom;
+            return result;
+        }
+        [[nodiscard]] static Fade fromC(const HaylenGraphics2DDrawLists2DFade& value) noexcept {
+            Fade result;
+            result.rect = haylen::core::ContractValues::fromC(value.rect);
+            result.length = value.length;
+            result.left = value.left;
+            result.top = value.top;
+            result.right = value.right;
+            result.bottom = value.bottom;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.graphics2d.DrawLists2D";
+
+    DrawLists2DClient() = default;
+    explicit DrawLists2DClient(HaylenObject object) noexcept : table(static_cast<const HaylenGraphics2DDrawLists2DTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const DrawLists2DClient::Options& options) const {
+        const HaylenGraphics2DDrawLists2DOptions optionsValue = DrawLists2DClient::Options::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->create(self, owner, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "create");
+        return result;
+    }
+
+    void release(HaylenHandle list) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->release(self, list, failure.getError());
+        failure.check(code, kName, "release");
+    }
+
+    void clear(HaylenHandle list) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->clear(self, list, failure.getError());
+        failure.check(code, kName, "clear");
+    }
+
+    void addShape(HaylenHandle list, const DrawLists2DClient::Shape& shape) const {
+        const HaylenGraphics2DDrawLists2DShape shapeValue = DrawLists2DClient::Shape::toC(shape);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addShape(self, list, &shapeValue, failure.getError());
+        failure.check(code, kName, "addShape");
+    }
+
+    void addGlass(HaylenHandle list, const DrawLists2DClient::Shape& shape, const DrawLists2DClient::Glass& glass) const {
+        const HaylenGraphics2DDrawLists2DShape shapeValue = DrawLists2DClient::Shape::toC(shape);
+        const HaylenGraphics2DDrawLists2DGlass glassValue = DrawLists2DClient::Glass::toC(glass);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addGlass(self, list, &shapeValue, &glassValue, failure.getError());
+        failure.check(code, kName, "addGlass");
+    }
+
+    void addBox(HaylenHandle list, haylen::math::Rect2D rect, const DrawLists2DClient::Box& box) const {
+        const HaylenGraphics2DDrawLists2DBox boxValue = DrawLists2DClient::Box::toC(box);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addBox(self, list, haylen::core::ContractValues::toC(rect), &boxValue, failure.getError());
+        failure.check(code, kName, "addBox");
+    }
+
+    void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addPolygon(self, list, points.data(), points.size(), haylen::core::ContractValues::toC(color), failure.getError());
+        failure.check(code, kName, "addPolygon");
+    }
+
+    void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) const {
+        const HaylenGraphics2DDrawLists2DLine lineValue = DrawLists2DClient::Line::toC(line);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addPolyline(self, list, points.data(), points.size(), &lineValue, failure.getError());
+        failure.check(code, kName, "addPolyline");
+    }
+
+    void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) const {
+        const HaylenGraphics2DDrawLists2DText textValue = DrawLists2DClient::Text::toC(text);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addText(self, list, haylen::core::ContractValues::toC(content), &textValue, failure.getError());
+        failure.check(code, kName, "addText");
+    }
+
+    void pushClip(HaylenHandle list, haylen::math::Rect2D rect, float radius) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pushClip(self, list, haylen::core::ContractValues::toC(rect), radius, failure.getError());
+        failure.check(code, kName, "pushClip");
+    }
+
+    void popClip(HaylenHandle list) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->popClip(self, list, failure.getError());
+        failure.check(code, kName, "popClip");
+    }
+
+    void pushFade(HaylenHandle list, const DrawLists2DClient::Fade& fade) const {
+        const HaylenGraphics2DDrawLists2DFade fadeValue = DrawLists2DClient::Fade::toC(fade);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pushFade(self, list, &fadeValue, failure.getError());
+        failure.check(code, kName, "pushFade");
+    }
+
+    void popFade(HaylenHandle list) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->popFade(self, list, failure.getError());
+        failure.check(code, kName, "popFade");
+    }
+
+    void pushFilter(HaylenHandle list, std::span<const float> colors) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pushFilter(self, list, colors.data(), colors.size(), failure.getError());
+        failure.check(code, kName, "pushFilter");
+    }
+
+    void popFilter(HaylenHandle list) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->popFilter(self, list, failure.getError());
+        failure.check(code, kName, "popFilter");
+    }
+
+  private:
+    const HaylenGraphics2DDrawLists2DTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::ShapeKind> : EnumTable<haylen::graphics2d::DrawLists2DClient::ShapeKind> {
+    static constexpr std::array<Entry, 2> kNames{{{"rectangle", Value::Rectangle}, {"ellipse", Value::Ellipse}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::Blend> : EnumTable<haylen::graphics2d::DrawLists2DClient::Blend> {
+    static constexpr std::array<Entry, 16> kNames{{{"alpha", Value::Alpha}, {"additive", Value::Additive}, {"multiply", Value::Multiply}, {"screen", Value::Screen}, {"premultiplied", Value::Premultiplied}, {"erase", Value::Erase}, {"opaque", Value::Opaque}, {"overlay", Value::Overlay}, {"darken", Value::Darken}, {"lighten", Value::Lighten}, {"colorDodge", Value::ColorDodge}, {"colorBurn", Value::ColorBurn}, {"hardLight", Value::HardLight}, {"softLight", Value::SoftLight}, {"difference", Value::Difference}, {"exclusion", Value::Exclusion}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::Join> : EnumTable<haylen::graphics2d::DrawLists2DClient::Join> {
+    static constexpr std::array<Entry, 3> kNames{{{"miter", Value::Miter}, {"round", Value::Round}, {"bevel", Value::Bevel}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::Cap> : EnumTable<haylen::graphics2d::DrawLists2DClient::Cap> {
+    static constexpr std::array<Entry, 3> kNames{{{"butt", Value::Butt}, {"round", Value::Round}, {"square", Value::Square}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::CornerShape> : EnumTable<haylen::graphics2d::DrawLists2DClient::CornerShape> {
+    static constexpr std::array<Entry, 4> kNames{{{"round", Value::Round}, {"cut", Value::Cut}, {"superellipse", Value::Superellipse}, {"continuous", Value::Continuous}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BorderStyle> : EnumTable<haylen::graphics2d::DrawLists2DClient::BorderStyle> {
+    static constexpr std::array<Entry, 3> kNames{{{"solid", Value::Solid}, {"dashed", Value::Dashed}, {"dotted", Value::Dotted}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BorderAlign> : EnumTable<haylen::graphics2d::DrawLists2DClient::BorderAlign> {
+    static constexpr std::array<Entry, 3> kNames{{{"inside", Value::Inside}, {"center", Value::Center}, {"outside", Value::Outside}}};
+};
+
+} // namespace haylen::core

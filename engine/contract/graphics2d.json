@@ -1,0 +1,977 @@
+{
+  "context": "graphics2d",
+  "documentation": "The 2D renderer of the engine, which the built-in plugin `haylen.graphics2d` provides: the canvases of each frame and the draw lists that plugins of every language record once and send to a canvas in one call, as the UI sends what its nodes paint.",
+  "services": [
+    {
+      "name": "Canvases2D",
+      "kind": "singleton",
+      "documentation": "The canvases of the 2D renderer that a frame draws, which plugins of every language begin while the app draws a frame, such as in a hook of the stage `haylen.stage.render`. A canvas lasts until the next one begins or the frame ends, and canvases reach the screen by their order, lowest first.",
+      "lua": {
+        "reason": "Scripts draw through the canvases and the draw functions of `haylen.graphics2d`, which reach the 2D renderer itself and keep their lists in it."
+      },
+      "enums": [
+        {
+          "name": "Sort",
+          "documentation": "How the draws of a canvas sort.",
+          "values": [
+            {
+              "name": "layer",
+              "documentation": "By their layer, and draws of one layer in the order they came."
+            },
+            {
+              "name": "depth",
+              "documentation": "By their layer and then their depth."
+            },
+            {
+              "name": "y",
+              "documentation": "By their layer and then the bottom of what they draw, so what stands lower draws in front."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Canvas",
+          "documentation": "How a canvas draws.",
+          "fields": [
+            {
+              "name": "order",
+              "type": "i32",
+              "documentation": "Where the canvas reaches the screen among the canvases of the frame, lowest first, and canvases of one order in the order they began."
+            },
+            {
+              "name": "sort",
+              "type": "enum<Sort>",
+              "documentation": "How its draws sort."
+            }
+          ]
+        },
+        {
+          "name": "Camera",
+          "documentation": "The view of a canvas of a world.",
+          "fields": [
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The point of the world at the center of the view."
+            },
+            {
+              "name": "zoom",
+              "type": "f32",
+              "documentation": "The zoom of the view, above 0."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the view, in radians."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "beginScreen",
+          "documentation": "Begins a canvas in the units of the screen, with the origin at the top left of the visible screen.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "canvas",
+              "type": "struct<Canvas>",
+              "documentation": "How the canvas draws."
+            }
+          ]
+        },
+        {
+          "name": "beginWorld",
+          "documentation": "Begins a canvas of a world, seen through a camera.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "struct<Camera>",
+              "documentation": "The view of the world."
+            },
+            {
+              "name": "canvas",
+              "type": "struct<Canvas>",
+              "documentation": "How the canvas draws."
+            }
+          ]
+        },
+        {
+          "name": "draw",
+          "documentation": "Draws a list into the canvas that is open, in one call, in the order it recorded its draws.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list, whose clips, fades and filters are all ended."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DrawLists2D",
+      "kind": "singleton",
+      "documentation": "The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing.",
+      "lua": {
+        "reason": "Scripts draw through the canvases and the draw functions of `haylen.graphics2d`, which reach the 2D renderer itself and keep their lists in it."
+      },
+      "enums": [
+        {
+          "name": "ShapeKind",
+          "documentation": "The outline of a shape.",
+          "values": [
+            {
+              "name": "rectangle",
+              "documentation": "A rectangle that rounds its corners by their radii."
+            },
+            {
+              "name": "ellipse",
+              "documentation": "An ellipse that fills the bounds."
+            }
+          ]
+        },
+        {
+          "name": "Blend",
+          "documentation": "How a draw mixes with what lies below it.",
+          "values": [
+            {
+              "name": "alpha",
+              "documentation": "Mixes by the alpha of what draws."
+            },
+            {
+              "name": "additive",
+              "documentation": "Adds the colors, which lights what lies below."
+            },
+            {
+              "name": "multiply",
+              "documentation": "Multiplies the colors, which darkens what lies below."
+            },
+            {
+              "name": "screen",
+              "documentation": "Lightens by the inverse of a multiply."
+            },
+            {
+              "name": "premultiplied",
+              "documentation": "Mixes colors whose alpha already multiplies them."
+            },
+            {
+              "name": "erase",
+              "documentation": "Erases what lies below by the alpha of what draws."
+            },
+            {
+              "name": "opaque",
+              "documentation": "Replaces what lies below."
+            },
+            {
+              "name": "overlay",
+              "documentation": "Multiplies the dark colors and screens the light ones of what lies below."
+            },
+            {
+              "name": "darken",
+              "documentation": "Keeps the darker of the two colors."
+            },
+            {
+              "name": "lighten",
+              "documentation": "Keeps the lighter of the two colors."
+            },
+            {
+              "name": "colorDodge",
+              "documentation": "Brightens what lies below by the color."
+            },
+            {
+              "name": "colorBurn",
+              "documentation": "Darkens what lies below by the color."
+            },
+            {
+              "name": "hardLight",
+              "documentation": "Multiplies or screens by the color of what draws."
+            },
+            {
+              "name": "softLight",
+              "documentation": "Darkens or lightens softly by the color of what draws."
+            },
+            {
+              "name": "difference",
+              "documentation": "Takes the difference of the two colors."
+            },
+            {
+              "name": "exclusion",
+              "documentation": "Takes the difference of the two colors with less contrast."
+            }
+          ]
+        },
+        {
+          "name": "Join",
+          "documentation": "How the segments of a line meet.",
+          "values": [
+            {
+              "name": "miter",
+              "documentation": "In a sharp corner."
+            },
+            {
+              "name": "round",
+              "documentation": "In a round corner."
+            },
+            {
+              "name": "bevel",
+              "documentation": "In a cut corner."
+            }
+          ]
+        },
+        {
+          "name": "Cap",
+          "documentation": "How a line that is not closed ends.",
+          "values": [
+            {
+              "name": "butt",
+              "documentation": "Flat at its last point."
+            },
+            {
+              "name": "round",
+              "documentation": "Round past its last point."
+            },
+            {
+              "name": "square",
+              "documentation": "Flat past its last point by half its width."
+            }
+          ]
+        },
+        {
+          "name": "CornerShape",
+          "documentation": "The curve of the corners of a box.",
+          "values": [
+            {
+              "name": "round",
+              "documentation": "An ellipse."
+            },
+            {
+              "name": "cut",
+              "documentation": "A straight line."
+            },
+            {
+              "name": "superellipse",
+              "documentation": "The curve of the exponent of the box."
+            },
+            {
+              "name": "continuous",
+              "documentation": "A smooth curve that leaves the sides without a kink, as the corners of app icons do."
+            }
+          ]
+        },
+        {
+          "name": "BorderStyle",
+          "documentation": "How a border or an outline draws.",
+          "values": [
+            {
+              "name": "solid",
+              "documentation": "As one line."
+            },
+            {
+              "name": "dashed",
+              "documentation": "As dashes."
+            },
+            {
+              "name": "dotted",
+              "documentation": "As round dots."
+            }
+          ]
+        },
+        {
+          "name": "BorderAlign",
+          "documentation": "Where the border of a box lies against its rectangle.",
+          "values": [
+            {
+              "name": "inside",
+              "documentation": "Inside the rectangle."
+            },
+            {
+              "name": "center",
+              "documentation": "Centered on its edge."
+            },
+            {
+              "name": "outside",
+              "documentation": "Outside the rectangle."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a list is made.",
+          "fields": [
+            {
+              "name": "capacity",
+              "type": "u32",
+              "documentation": "The draws that the list makes room for when it is made, so recording that many draws allocates no room for them, or 0 for a list that grows as it records."
+            }
+          ]
+        },
+        {
+          "name": "Shape",
+          "documentation": "A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<ShapeKind>",
+              "documentation": "The outline of the shape."
+            },
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The area of the shape before it turns."
+            },
+            {
+              "name": "radii",
+              "type": "vec4",
+              "documentation": "The radius of the top-left, top-right, bottom-right and bottom-left corners of a rectangle, each at most half the shorter side."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the shape around its center, in radians."
+            },
+            {
+              "name": "startAngle",
+              "type": "f32",
+              "documentation": "Where the part that draws starts, in radians clockwise from the x axis of the shape."
+            },
+            {
+              "name": "sweep",
+              "type": "f32",
+              "documentation": "How far the part that draws turns clockwise from its start, in radians, where a full turn draws the whole shape."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the fill."
+            },
+            {
+              "name": "borderWidth",
+              "type": "f32",
+              "documentation": "The width of the border, which runs inside the edge over the fill, at most half the shorter side."
+            },
+            {
+              "name": "borderColor",
+              "type": "color",
+              "documentation": "The color of the border."
+            },
+            {
+              "name": "softness",
+              "type": "f32",
+              "documentation": "Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow."
+            },
+            {
+              "name": "blend",
+              "type": "enum<Blend>",
+              "documentation": "How the shape mixes with what lies below it."
+            }
+          ]
+        },
+        {
+          "name": "Glass",
+          "documentation": "How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.",
+          "fields": [
+            {
+              "name": "blur",
+              "type": "f32",
+              "documentation": "The radius that blurs the image behind, where 0 keeps it sharp."
+            },
+            {
+              "name": "saturation",
+              "type": "f32",
+              "documentation": "Scales the colors away from their gray, where 0 makes them gray, 1 keeps them and more makes them richer."
+            },
+            {
+              "name": "brightness",
+              "type": "f32",
+              "documentation": "Multiplies the colors, where 1 keeps them and more makes the glass lighter."
+            },
+            {
+              "name": "colors",
+              "type": "list<f32>",
+              "documentation": "The color matrix that grades the colors after the saturation and the brightness, four rows of five numbers that make red, green, blue and alpha, or an empty list that keeps the colors."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "The color that mixes over the image behind by its alpha, such as the white haze of frosted glass."
+            },
+            {
+              "name": "rim",
+              "type": "f32",
+              "documentation": "Brightens a band along the edge as if light caught it, from 0 for none to 1."
+            },
+            {
+              "name": "rimWidth",
+              "type": "f32",
+              "documentation": "The width of the band of the rim."
+            },
+            {
+              "name": "refraction",
+              "type": "f32",
+              "documentation": "Bends the image near the edge, which shows what lies up to this far past the edge at the edge itself."
+            }
+          ]
+        },
+        {
+          "name": "Shadow",
+          "documentation": "A shadow of a box, blurred by a Gaussian whose deviation is half the blur.",
+          "fields": [
+            {
+              "name": "offset",
+              "type": "vec2",
+              "documentation": "How far the shadow moves."
+            },
+            {
+              "name": "blur",
+              "type": "f32",
+              "documentation": "The blur of the shadow."
+            },
+            {
+              "name": "spread",
+              "type": "f32",
+              "documentation": "How far an outer shadow grows or an inner one moves in."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the shadow."
+            },
+            {
+              "name": "inset",
+              "type": "bool",
+              "documentation": "Whether the shadow falls inside the border instead of outside the box."
+            }
+          ]
+        },
+        {
+          "name": "Box",
+          "documentation": "The look of a box of an interface, such as a card, a button or a panel, whose edges fade over one pixel at any size and zoom.",
+          "fields": [
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the background."
+            },
+            {
+              "name": "radii",
+              "type": "vec4",
+              "documentation": "The radius of the top-left, top-right, bottom-right and bottom-left corners."
+            },
+            {
+              "name": "corner",
+              "type": "enum<CornerShape>",
+              "documentation": "The curve of every corner."
+            },
+            {
+              "name": "exponent",
+              "type": "f32",
+              "documentation": "The exponent of superellipse corners, from 1 to 32, where 2 is round and a larger one squarer."
+            },
+            {
+              "name": "borderWidths",
+              "type": "vec4",
+              "documentation": "The width of the top, right, bottom and left sides of the border."
+            },
+            {
+              "name": "borderColor",
+              "type": "color",
+              "documentation": "The color of the border."
+            },
+            {
+              "name": "borderStyle",
+              "type": "enum<BorderStyle>",
+              "documentation": "How the border draws."
+            },
+            {
+              "name": "borderAlign",
+              "type": "enum<BorderAlign>",
+              "documentation": "Where the border lies against the rectangle."
+            },
+            {
+              "name": "dash",
+              "type": "f32",
+              "documentation": "The length of the dashes of a dashed border, or 0 for 3 times the widest side."
+            },
+            {
+              "name": "gap",
+              "type": "f32",
+              "documentation": "The gap between the dashes or the dots of the border, or 0 for its default."
+            },
+            {
+              "name": "outlineWidth",
+              "type": "f32",
+              "documentation": "The width of the line around the box outside its border, or 0 for none."
+            },
+            {
+              "name": "outlineColor",
+              "type": "color",
+              "documentation": "The color of the outline."
+            },
+            {
+              "name": "outlineOffset",
+              "type": "f32",
+              "documentation": "How far outside the border the outline runs."
+            },
+            {
+              "name": "shadows",
+              "type": "list<struct<Shadow>>",
+              "documentation": "The shadows from the one on top, where the outer ones fall below the box and the inner ones over its background."
+            }
+          ]
+        },
+        {
+          "name": "Line",
+          "documentation": "How a line through points draws, whose edges fade over one pixel.",
+          "fields": [
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width of the line."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the line."
+            },
+            {
+              "name": "join",
+              "type": "enum<Join>",
+              "documentation": "How its segments meet."
+            },
+            {
+              "name": "cap",
+              "type": "enum<Cap>",
+              "documentation": "How its ends look."
+            },
+            {
+              "name": "closed",
+              "type": "bool",
+              "documentation": "Whether the line joins its last point back to its first."
+            }
+          ]
+        },
+        {
+          "name": "Text",
+          "documentation": "How a block of text draws.",
+          "fields": [
+            {
+              "name": "family",
+              "type": "string",
+              "documentation": "The name of the font family, such as `default`, `monospace` or one that the app or a plugin added."
+            },
+            {
+              "name": "size",
+              "type": "f32",
+              "documentation": "The size of the font."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the text."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the top left of the block lands."
+            },
+            {
+              "name": "maxWidth",
+              "type": "f32",
+              "documentation": "The width that wraps the lines, or 0 for lines that never wrap."
+            },
+            {
+              "name": "bold",
+              "type": "bool",
+              "documentation": "Whether the text takes the bold face of the family."
+            },
+            {
+              "name": "italic",
+              "type": "bool",
+              "documentation": "Whether the text takes the italic face of the family."
+            }
+          ]
+        },
+        {
+          "name": "Fade",
+          "documentation": "How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.",
+          "fields": [
+            {
+              "name": "rect",
+              "type": "rect",
+              "documentation": "The rectangle."
+            },
+            {
+              "name": "length",
+              "type": "f32",
+              "documentation": "How far in from each edge the fade reaches."
+            },
+            {
+              "name": "left",
+              "type": "f32",
+              "documentation": "The strength of the left edge, where 0 keeps the draws and 1 leaves nothing of them at the edge."
+            },
+            {
+              "name": "top",
+              "type": "f32",
+              "documentation": "The strength of the top edge."
+            },
+            {
+              "name": "right",
+              "type": "f32",
+              "documentation": "The strength of the right edge."
+            },
+            {
+              "name": "bottom",
+              "type": "f32",
+              "documentation": "The strength of the bottom edge."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an empty list, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the list."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the list is made."
+            }
+          ],
+          "returns": {
+            "type": "handle<DrawList2D>",
+            "documentation": "The handle of the list."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a list.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            }
+          ]
+        },
+        {
+          "name": "clear",
+          "documentation": "Forgets the draws of a list and keeps its storage, so the draws that it records next reuse it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            }
+          ]
+        },
+        {
+          "name": "addShape",
+          "documentation": "Records a shape.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "shape",
+              "type": "struct<Shape>",
+              "documentation": "The shape."
+            }
+          ]
+        },
+        {
+          "name": "addGlass",
+          "documentation": "Records a glass shape, which blurs and grades what lies behind it.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "shape",
+              "type": "struct<Shape>",
+              "documentation": "The shape of the glass, whose color tints it."
+            },
+            {
+              "name": "glass",
+              "type": "struct<Glass>",
+              "documentation": "How the glass shows what lies behind it."
+            }
+          ]
+        },
+        {
+          "name": "addBox",
+          "documentation": "Records a box.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "rect",
+              "type": "rect",
+              "documentation": "The rectangle of the box."
+            },
+            {
+              "name": "box",
+              "type": "struct<Box>",
+              "documentation": "The look of the box."
+            }
+          ]
+        },
+        {
+          "name": "addPolygon",
+          "documentation": "Records a filled polygon, whose outline fades over a fringe one pixel wide.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points of the outline, at least 3."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the fill."
+            }
+          ]
+        },
+        {
+          "name": "addPolyline",
+          "documentation": "Records a line through points, whose segments meet in the joins of one stroke.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points of the line, at least 2."
+            },
+            {
+              "name": "line",
+              "type": "struct<Line>",
+              "documentation": "How the line draws."
+            }
+          ]
+        },
+        {
+          "name": "addText",
+          "documentation": "Records a block of text, which the list lays out once as it records it.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "content",
+              "type": "string",
+              "documentation": "The text in UTF-8."
+            },
+            {
+              "name": "text",
+              "type": "struct<Text>",
+              "documentation": "How the text draws."
+            }
+          ]
+        },
+        {
+          "name": "pushClip",
+          "documentation": "Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "rect",
+              "type": "rect",
+              "documentation": "The rectangle of the clip."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of the corners."
+            }
+          ]
+        },
+        {
+          "name": "popClip",
+          "documentation": "Ends the clip that the last `pushClip` began.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            }
+          ]
+        },
+        {
+          "name": "pushFade",
+          "documentation": "Fades what the list draws after the call toward the edges of a rectangle, until `popFade`.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "fade",
+              "type": "struct<Fade>",
+              "documentation": "The fade."
+            }
+          ]
+        },
+        {
+          "name": "popFade",
+          "documentation": "Ends the fade that the last `pushFade` began.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            }
+          ]
+        },
+        {
+          "name": "pushFilter",
+          "documentation": "Grades the colors of what the list draws after the call through a color matrix, as one group, until `popFilter`.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "colors",
+              "type": "list<f32>",
+              "documentation": "Four rows of five numbers that make red, green, blue and alpha."
+            }
+          ]
+        },
+        {
+          "name": "popFilter",
+          "documentation": "Ends the filter that the last `pushFilter` began.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

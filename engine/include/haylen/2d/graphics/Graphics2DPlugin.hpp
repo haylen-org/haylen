@@ -21,10 +21,19 @@ class Font;
 
 namespace haylen::graphics2d {
 
-// Runs the 2D renderer of the engine, which every 2D module and the UI draw through, provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code and plugins find with `engine.getService<graphics2d::Renderer2D>()`, adds it to the frame composer as a source of the frame, gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. It registers the component types `sprite2d`, `text2d`, `frame2d` and `skeleton2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
+class Canvases2DService;
+class DrawLists2DService;
+
+// Runs the 2D renderer of the engine, which every 2D module and the UI draw through, provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code and plugins find with `engine.getService<graphics2d::Renderer2D>()`, provides `haylen.graphics2d.Canvases2D` and `haylen.graphics2d.DrawLists2D`, through which plugins of every language begin canvases and draw lists of their own, adds it to the frame composer as a source of the frame, gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. It registers the component types `sprite2d`, `text2d`, `frame2d` and `skeleton2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
 class Graphics2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics2d.Graphics2D";
+
+    Graphics2DPlugin();
+    ~Graphics2DPlugin() override;
+
+    Graphics2DPlugin(const Graphics2DPlugin&) = delete;
+    Graphics2DPlugin& operator=(const Graphics2DPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -48,6 +57,8 @@ class Graphics2DPlugin final : public core::Plugin {
     static void requireType(const nodes::Component& component, const std::shared_ptr<const nodes::ComponentType>& type);
 
     Renderer2D renderer;
+    std::unique_ptr<DrawLists2DService> drawLists;
+    std::unique_ptr<Canvases2DService> canvases;
     std::unique_ptr<ScreenCanvas2D> screenCanvas;
     std::vector<core::Connection> effects;
     NodeDrawer2D drawer;

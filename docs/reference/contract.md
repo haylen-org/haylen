@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 154 of the contract.
+The engine follows version 155 of the contract.
 
 ## The context ai
 
@@ -2077,6 +2077,271 @@ In Lua: A frame source renders inside the passes of the GPU device, which no scr
 | `remove(source: handle<FrameSource>)` | Nothing | `frame` | `stale` | Removes a source, whose entries of the frame that renders draw no more. |
 | `addEntry(source: handle<FrameSource>, entry: u64, order: i32)` | `u64` | `frame` | `invalid`, `stale` | Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders. |
 | `addOffscreenEntry(source: handle<FrameSource>, entry: u64)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders. |
+
+## The context graphics2d
+
+The 2D renderer of the engine, which the built-in plugin `haylen.graphics2d` provides: the canvases of each frame and the draw lists that plugins of every language record once and send to a canvas in one call, as the UI sends what its nodes paint.
+
+### `haylen.graphics2d.Canvases2D`
+
+A singleton service. The canvases of the 2D renderer that a frame draws, which plugins of every language begin while the app draws a frame, such as in a hook of the stage `haylen.stage.render`. A canvas lasts until the next one begins or the frame ends, and canvases reach the screen by their order, lowest first. The C++ layer calls it through `graphics2d::Canvases2DClient` and implements it through `graphics2d::Canvases2DProvider`.
+
+In Lua: Scripts draw through the canvases and the draw functions of `haylen.graphics2d`, which reach the 2D renderer itself and keep their lists in it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `beginScreen(canvas: struct<Canvas>)` | Nothing | `frame` | `invalid`, `unsupported` | Begins a canvas in the units of the screen, with the origin at the top left of the visible screen. |
+| `beginWorld(camera: struct<Camera>, canvas: struct<Canvas>)` | Nothing | `frame` | `invalid`, `unsupported` | Begins a canvas of a world, seen through a camera. |
+| `draw(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Draws a list into the canvas that is open, in one call, in the order it recorded its draws. |
+
+#### The enum `Canvases2D.Sort` of graphics2d
+
+How the draws of a canvas sort.
+
+| Value | Description |
+| --- | --- |
+| `layer` | By their layer, and draws of one layer in the order they came. |
+| `depth` | By their layer and then their depth. |
+| `y` | By their layer and then the bottom of what they draw, so what stands lower draws in front. |
+
+#### The struct `Canvases2D.Canvas` of graphics2d
+
+How a canvas draws.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `order` | `i32` | Where the canvas reaches the screen among the canvases of the frame, lowest first, and canvases of one order in the order they began. |
+| `sort` | `enum<Sort>` | How its draws sort. |
+
+#### The struct `Canvases2D.Camera` of graphics2d
+
+The view of a canvas of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The point of the world at the center of the view. |
+| `zoom` | `f32` | The zoom of the view, above 0. |
+| `rotation` | `f32` | The turn of the view, in radians. |
+
+### `haylen.graphics2d.DrawLists2D`
+
+A singleton service. The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing. The C++ layer calls it through `graphics2d::DrawLists2DClient` and implements it through `graphics2d::DrawLists2DProvider`.
+
+In Lua: Scripts draw through the canvases and the draw functions of `haylen.graphics2d`, which reach the 2D renderer itself and keep their lists in it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<DrawList2D>` | `frame` | `unsupported` | Makes an empty list, kept until it is released or the owner ends. |
+| `release(list: handle<DrawList2D>)` | Nothing | `frame` | `stale` | Lets go of a list. |
+| `clear(list: handle<DrawList2D>)` | Nothing | `frame` | `stale` | Forgets the draws of a list and keeps its storage, so the draws that it records next reuse it. |
+| `addShape(list: handle<DrawList2D>, shape: struct<Shape>)` | Nothing | `frame` | `stale`, `unsupported` | Records a shape. |
+| `addGlass(list: handle<DrawList2D>, shape: struct<Shape>, glass: struct<Glass>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a glass shape, which blurs and grades what lies behind it. |
+| `addBox(list: handle<DrawList2D>, rect: rect, box: struct<Box>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a box. |
+| `addPolygon(list: handle<DrawList2D>, points: list<vec2>, color: color)` | Nothing | `frame` | `stale`, `invalid` | Records a filled polygon, whose outline fades over a fringe one pixel wide. |
+| `addPolyline(list: handle<DrawList2D>, points: list<vec2>, line: struct<Line>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a line through points, whose segments meet in the joins of one stroke. |
+| `addText(list: handle<DrawList2D>, content: string, text: struct<Text>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a block of text, which the list lays out once as it records it. |
+| `pushClip(list: handle<DrawList2D>, rect: rect, radius: f32)` | Nothing | `frame` | `stale` | Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`. |
+| `popClip(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Ends the clip that the last `pushClip` began. |
+| `pushFade(list: handle<DrawList2D>, fade: struct<Fade>)` | Nothing | `frame` | `stale`, `unsupported` | Fades what the list draws after the call toward the edges of a rectangle, until `popFade`. |
+| `popFade(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Ends the fade that the last `pushFade` began. |
+| `pushFilter(list: handle<DrawList2D>, colors: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Grades the colors of what the list draws after the call through a color matrix, as one group, until `popFilter`. |
+| `popFilter(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Ends the filter that the last `pushFilter` began. |
+
+#### The enum `DrawLists2D.ShapeKind` of graphics2d
+
+The outline of a shape.
+
+| Value | Description |
+| --- | --- |
+| `rectangle` | A rectangle that rounds its corners by their radii. |
+| `ellipse` | An ellipse that fills the bounds. |
+
+#### The enum `DrawLists2D.Blend` of graphics2d
+
+How a draw mixes with what lies below it.
+
+| Value | Description |
+| --- | --- |
+| `alpha` | Mixes by the alpha of what draws. |
+| `additive` | Adds the colors, which lights what lies below. |
+| `multiply` | Multiplies the colors, which darkens what lies below. |
+| `screen` | Lightens by the inverse of a multiply. |
+| `premultiplied` | Mixes colors whose alpha already multiplies them. |
+| `erase` | Erases what lies below by the alpha of what draws. |
+| `opaque` | Replaces what lies below. |
+| `overlay` | Multiplies the dark colors and screens the light ones of what lies below. |
+| `darken` | Keeps the darker of the two colors. |
+| `lighten` | Keeps the lighter of the two colors. |
+| `colorDodge` | Brightens what lies below by the color. |
+| `colorBurn` | Darkens what lies below by the color. |
+| `hardLight` | Multiplies or screens by the color of what draws. |
+| `softLight` | Darkens or lightens softly by the color of what draws. |
+| `difference` | Takes the difference of the two colors. |
+| `exclusion` | Takes the difference of the two colors with less contrast. |
+
+#### The enum `DrawLists2D.Join` of graphics2d
+
+How the segments of a line meet.
+
+| Value | Description |
+| --- | --- |
+| `miter` | In a sharp corner. |
+| `round` | In a round corner. |
+| `bevel` | In a cut corner. |
+
+#### The enum `DrawLists2D.Cap` of graphics2d
+
+How a line that is not closed ends.
+
+| Value | Description |
+| --- | --- |
+| `butt` | Flat at its last point. |
+| `round` | Round past its last point. |
+| `square` | Flat past its last point by half its width. |
+
+#### The enum `DrawLists2D.CornerShape` of graphics2d
+
+The curve of the corners of a box.
+
+| Value | Description |
+| --- | --- |
+| `round` | An ellipse. |
+| `cut` | A straight line. |
+| `superellipse` | The curve of the exponent of the box. |
+| `continuous` | A smooth curve that leaves the sides without a kink, as the corners of app icons do. |
+
+#### The enum `DrawLists2D.BorderStyle` of graphics2d
+
+How a border or an outline draws.
+
+| Value | Description |
+| --- | --- |
+| `solid` | As one line. |
+| `dashed` | As dashes. |
+| `dotted` | As round dots. |
+
+#### The enum `DrawLists2D.BorderAlign` of graphics2d
+
+Where the border of a box lies against its rectangle.
+
+| Value | Description |
+| --- | --- |
+| `inside` | Inside the rectangle. |
+| `center` | Centered on its edge. |
+| `outside` | Outside the rectangle. |
+
+#### The struct `DrawLists2D.Options` of graphics2d
+
+How a list is made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `capacity` | `u32` | The draws that the list makes room for when it is made, so recording that many draws allocates no room for them, or 0 for a list that grows as it records. |
+
+#### The struct `DrawLists2D.Shape` of graphics2d
+
+A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ShapeKind>` | The outline of the shape. |
+| `bounds` | `rect` | The area of the shape before it turns. |
+| `radii` | `vec4` | The radius of the top-left, top-right, bottom-right and bottom-left corners of a rectangle, each at most half the shorter side. |
+| `rotation` | `f32` | The turn of the shape around its center, in radians. |
+| `startAngle` | `f32` | Where the part that draws starts, in radians clockwise from the x axis of the shape. |
+| `sweep` | `f32` | How far the part that draws turns clockwise from its start, in radians, where a full turn draws the whole shape. |
+| `color` | `color` | The color of the fill. |
+| `borderWidth` | `f32` | The width of the border, which runs inside the edge over the fill, at most half the shorter side. |
+| `borderColor` | `color` | The color of the border. |
+| `softness` | `f32` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
+| `blend` | `enum<Blend>` | How the shape mixes with what lies below it. |
+
+#### The struct `DrawLists2D.Glass` of graphics2d
+
+How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `blur` | `f32` | The radius that blurs the image behind, where 0 keeps it sharp. |
+| `saturation` | `f32` | Scales the colors away from their gray, where 0 makes them gray, 1 keeps them and more makes them richer. |
+| `brightness` | `f32` | Multiplies the colors, where 1 keeps them and more makes the glass lighter. |
+| `colors` | `list<f32>` | The color matrix that grades the colors after the saturation and the brightness, four rows of five numbers that make red, green, blue and alpha, or an empty list that keeps the colors. |
+| `tint` | `color` | The color that mixes over the image behind by its alpha, such as the white haze of frosted glass. |
+| `rim` | `f32` | Brightens a band along the edge as if light caught it, from 0 for none to 1. |
+| `rimWidth` | `f32` | The width of the band of the rim. |
+| `refraction` | `f32` | Bends the image near the edge, which shows what lies up to this far past the edge at the edge itself. |
+
+#### The struct `DrawLists2D.Shadow` of graphics2d
+
+A shadow of a box, blurred by a Gaussian whose deviation is half the blur.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `offset` | `vec2` | How far the shadow moves. |
+| `blur` | `f32` | The blur of the shadow. |
+| `spread` | `f32` | How far an outer shadow grows or an inner one moves in. |
+| `color` | `color` | The color of the shadow. |
+| `inset` | `bool` | Whether the shadow falls inside the border instead of outside the box. |
+
+#### The struct `DrawLists2D.Box` of graphics2d
+
+The look of a box of an interface, such as a card, a button or a panel, whose edges fade over one pixel at any size and zoom.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `color` | `color` | The color of the background. |
+| `radii` | `vec4` | The radius of the top-left, top-right, bottom-right and bottom-left corners. |
+| `corner` | `enum<CornerShape>` | The curve of every corner. |
+| `exponent` | `f32` | The exponent of superellipse corners, from 1 to 32, where 2 is round and a larger one squarer. |
+| `borderWidths` | `vec4` | The width of the top, right, bottom and left sides of the border. |
+| `borderColor` | `color` | The color of the border. |
+| `borderStyle` | `enum<BorderStyle>` | How the border draws. |
+| `borderAlign` | `enum<BorderAlign>` | Where the border lies against the rectangle. |
+| `dash` | `f32` | The length of the dashes of a dashed border, or 0 for 3 times the widest side. |
+| `gap` | `f32` | The gap between the dashes or the dots of the border, or 0 for its default. |
+| `outlineWidth` | `f32` | The width of the line around the box outside its border, or 0 for none. |
+| `outlineColor` | `color` | The color of the outline. |
+| `outlineOffset` | `f32` | How far outside the border the outline runs. |
+| `shadows` | `list<struct<Shadow>>` | The shadows from the one on top, where the outer ones fall below the box and the inner ones over its background. |
+
+#### The struct `DrawLists2D.Line` of graphics2d
+
+How a line through points draws, whose edges fade over one pixel.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `f32` | The width of the line. |
+| `color` | `color` | The color of the line. |
+| `join` | `enum<Join>` | How its segments meet. |
+| `cap` | `enum<Cap>` | How its ends look. |
+| `closed` | `bool` | Whether the line joins its last point back to its first. |
+
+#### The struct `DrawLists2D.Text` of graphics2d
+
+How a block of text draws.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `family` | `string` | The name of the font family, such as `default`, `monospace` or one that the app or a plugin added. |
+| `size` | `f32` | The size of the font. |
+| `color` | `color` | The color of the text. |
+| `position` | `vec2` | Where the top left of the block lands. |
+| `maxWidth` | `f32` | The width that wraps the lines, or 0 for lines that never wrap. |
+| `bold` | `bool` | Whether the text takes the bold face of the family. |
+| `italic` | `bool` | Whether the text takes the italic face of the family. |
+
+#### The struct `DrawLists2D.Fade` of graphics2d
+
+How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rect` | `rect` | The rectangle. |
+| `length` | `f32` | How far in from each edge the fade reaches. |
+| `left` | `f32` | The strength of the left edge, where 0 keeps the draws and 1 leaves nothing of them at the edge. |
+| `top` | `f32` | The strength of the top edge. |
+| `right` | `f32` | The strength of the right edge. |
+| `bottom` | `f32` | The strength of the bottom edge. |
 
 ## The context input
 

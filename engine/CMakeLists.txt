@@ -100,9 +100,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/BoxInstance.cpp
   src/2d/graphics/Camera.cpp
   src/2d/graphics/CameraRig2D.cpp
+  src/2d/graphics/Canvases2DService.cpp
   src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DrawItem.cpp
   src/2d/graphics/DrawList2D.cpp
+  src/2d/graphics/DrawLists2DService.cpp
   src/2d/graphics/DrawablePool2D.cpp
   src/2d/graphics/FrameComponent2D.cpp
   src/2d/graphics/FrameSubmitter.cpp

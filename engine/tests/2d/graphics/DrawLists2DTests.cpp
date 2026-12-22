@@ -1,0 +1,194 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <vector>
+
+#include "2d/graphics/DrawLists2DService.hpp"
+#include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Canvases2DClient.hpp"
+#include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/graphics/BlendMode.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/FrameRenderer.hpp"
+
+namespace haylen::graphics2d {
+
+// Draws the lists that plugins of every language record through `haylen.graphics2d.DrawLists2D` into the canvases of `haylen.graphics2d.Canvases2D`: the frame they draw matches the same commands sent to the renderer by C++, and the lists refuse open scopes, unknown families and owners that ended.
+class DrawLists2DTest : public ::testing::Test {
+  protected:
+    // What the GPU device did in the last frame, pass by pass, which two frames that draw the same compare.
+    struct Recorded {
+        std::vector<int> draws;
+        std::vector<int> instances;
+        Renderer2D::Stats stats;
+    };
+
+    [[nodiscard]] Recorded record() {
+        Recorded recorded{.stats = fixture.engine().getService<Renderer2D>().getStats()};
+        for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
+            recorded.draws.push_back(pass.draws);
+            recorded.instances.push_back(pass.instances);
+        }
+
+        return recorded;
+    }
+
+    static constexpr math::Rect2D kArea{10.0F, 10.0F, 60.0F, 40.0F};
+    static constexpr std::array<HaylenVec2, 3> kTriangle{{{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}};
+
+    test::EngineFixture fixture;
+    DrawLists2DClient lists = fixture.engine().getClient<DrawLists2DClient>();
+    Canvases2DClient canvases = fixture.engine().getClient<Canvases2DClient>();
+};
+
+TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {
+    const HaylenHandle list = lists.create(0, {.capacity = 8});
+    const std::array<HaylenGraphics2DDrawLists2DShadow, 1> shadows{DrawLists2DClient::Shadow::toC({.offset = {0.0F, 2.0F}, .blur = 6.0F, .color = math::Color::black()})};
+    lists.addShape(list, {.kind = DrawLists2DClient::ShapeKind::Ellipse, .bounds = kArea, .sweep = 6.283F, .color = math::Color::white(), .blend = DrawLists2DClient::Blend::Additive});
+    lists.pushClip(list, kArea, 4.0F);
+    lists.addBox(list, kArea, {.color = math::Color::white(), .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .corner = DrawLists2DClient::CornerShape::Continuous, .borderWidths = {1.0F, 1.0F, 1.0F, 1.0F}, .borderColor = math::Color::black(), .shadows = shadows});
+    lists.addPolygon(list, kTriangle, math::Color::black());
+    lists.popClip(list);
+    lists.addPolyline(list, kTriangle, {.width = 2.0F, .color = math::Color::white(), .join = DrawLists2DClient::Join::Miter, .cap = DrawLists2DClient::Cap::Square, .closed = true});
+
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
+        canvases.beginScreen({.order = 0, .sort = Canvases2DClient::Sort::Layer});
+        canvases.draw(list);
+    });
+    // clang-format on
+    const Recorded sent = record();
+
+    DrawList2D direct;
+    direct.add<DrawList2D::Shape>() = {.shape = {.kind = Shape::Kind::Ellipse, .bounds = kArea, .sweep = 6.283F, .color = math::Color::white()}, .blend = graphics::BlendMode::Type::Additive};
+    direct.add<DrawList2D::PushClip>() = {.rect = kArea, .radius = 4.0F};
+    DrawList2D::Box& box = direct.add<DrawList2D::Box>();
+    box.rect = kArea;
+    box.box.background.color = math::Color::white();
+    for (Box2D::Corner& corner : box.box.corners) {
+        corner = {.radius = {6.0F, 6.0F}, .shape = Box2D::CornerShape::Continuous};
+    }
+    box.box.setBorder(1.0F, math::Color::black());
+    box.box.shadows = {{.offset = {0.0F, 2.0F}, .blur = 6.0F, .color = math::Color::black()}};
+    direct.add<DrawList2D::Polygon>() = {.points = {{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}, .color = math::Color::black()};
+    static_cast<void>(direct.add<DrawList2D::PopClip>());
+    direct.add<DrawList2D::Polyline>() = {.points = {{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}, .width = 2.0F, .color = math::Color::white(), .join = Stroke::Join::Miter, .cap = Stroke::Cap::Square, .closed = true};
+
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&direct](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<Renderer2D>();
+        renderer.beginScreen();
+        renderer.drawList(direct);
+    });
+    // clang-format on
+    const Recorded drawn = record();
+
+    EXPECT_EQ(sent.draws, drawn.draws);
+    EXPECT_EQ(sent.instances, drawn.instances);
+    EXPECT_GT(sent.stats.drawCalls, 0U);
+    EXPECT_EQ(sent.stats.drawCalls, drawn.stats.drawCalls);
+    EXPECT_EQ(sent.stats.vertices, drawn.stats.vertices);
+    lists.release(list);
+}
+
+TEST_F(DrawLists2DTest, LaysTextOutOnceInAFamilyOfTheFontLibrary) {
+    const HaylenHandle list = lists.create(0, {});
+    lists.addText(list, "Score 12", {.family = "default", .size = 24.0F, .color = math::Color::white(), .position = {8.0F, 8.0F}});
+    EXPECT_THROW(lists.addText(list, "Score 12", {.family = "missing", .size = 24.0F}), core::ContractError);
+
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
+        canvases.beginScreen({});
+        canvases.draw(list);
+    });
+    // clang-format on
+
+    EXPECT_GT(fixture.engine().getService<Renderer2D>().getStats().drawCalls, 0U);
+    lists.release(list);
+}
+
+TEST_F(DrawLists2DTest, RefusesAListThatLeftAScopeOpen) {
+    const HaylenHandle list = lists.create(0, {});
+    try {
+        lists.popFade(list);
+        FAIL() << "A fade ended that never began.";
+    } catch (const core::ContractError& failure) {
+        EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_INVALID);
+    }
+
+    lists.pushFilter(list, std::array<float, 20>{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F});
+    HaylenResult refusal = HAYLEN_RESULT_OK;
+
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [this, list, &refusal](core::Engine&) {
+        canvases.beginScreen({});
+        try {
+            canvases.draw(list);
+        } catch (const core::ContractError& failure) {
+            refusal = failure.getResult();
+        }
+    });
+    // clang-format on
+
+    EXPECT_EQ(refusal, HAYLEN_RESULT_INVALID);
+    lists.release(list);
+}
+
+TEST_F(DrawLists2DTest, ForgetsTheListsOfAnOwnerThatEnded) {
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    const HaylenHandle list = lists.create(owner, {});
+    lists.addPolygon(list, kTriangle, math::Color::white());
+    lifetimes.end(owner);
+
+    try {
+        lists.clear(list);
+        FAIL() << "A list of an owner that ended took a call.";
+    } catch (const core::ContractError& failure) {
+        EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_STALE);
+    }
+}
+
+// Every value of the enums of the contract names a value of the enum of the engine that the lists convert it to.
+TEST_F(DrawLists2DTest, ConvertsEveryValueOfTheContractEnums) {
+    for (const DrawLists2DClient::Blend value : core::EnumNames<DrawLists2DClient::Blend>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<graphics::BlendMode::Type>(value, "blend")));
+    }
+    for (const DrawLists2DClient::ShapeKind value : core::EnumNames<DrawLists2DClient::ShapeKind>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Shape::Kind>(value, "shape kind")));
+    }
+    for (const DrawLists2DClient::Join value : core::EnumNames<DrawLists2DClient::Join>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Stroke::Join>(value, "join")));
+    }
+    for (const DrawLists2DClient::Cap value : core::EnumNames<DrawLists2DClient::Cap>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Stroke::Cap>(value, "cap")));
+    }
+    for (const DrawLists2DClient::CornerShape value : core::EnumNames<DrawLists2DClient::CornerShape>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Box2D::CornerShape>(value, "corner shape")));
+    }
+    for (const DrawLists2DClient::BorderStyle value : core::EnumNames<DrawLists2DClient::BorderStyle>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Box2D::BorderStyle>(value, "border style")));
+    }
+    for (const DrawLists2DClient::BorderAlign value : core::EnumNames<DrawLists2DClient::BorderAlign>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Box2D::BorderAlign>(value, "border alignment")));
+    }
+    for (const Canvases2DClient::Sort value : core::EnumNames<Canvases2DClient::Sort>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Renderer2D::SortMode>(value, "sort")));
+    }
+
+    EXPECT_THROW(static_cast<void>(DrawLists2DService::convert<Shape::Kind>(static_cast<DrawLists2DClient::ShapeKind>(9), "shape kind")), core::ContractError);
+}
+
+} // namespace haylen::graphics2d

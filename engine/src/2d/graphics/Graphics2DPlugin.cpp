@@ -5,6 +5,8 @@
 #include <string>
 #include <utility>
 
+#include "2d/graphics/Canvases2DService.hpp"
+#include "2d/graphics/DrawLists2DService.hpp"
 #include "FrameComponent2D.hpp"
 #include "SkeletonComponent2D.hpp"
 #include "SpriteComponent2D.hpp"
@@ -19,17 +21,24 @@
 
 namespace haylen::graphics2d {
 
+Graphics2DPlugin::Graphics2DPlugin() : drawLists(std::make_unique<DrawLists2DService>()), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)) {}
+
+Graphics2DPlugin::~Graphics2DPlugin() = default;
+
 void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics2d");
     definition.setName("2D graphics");
     definition.provide(*this);
     definition.provide(renderer);
+    definition.provide(Canvases2DClient::kName, canvases->getObject());
+    definition.provide(DrawLists2DClient::kName, drawLists->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
 }
 
 void Graphics2DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer);
+    drawLists->start(engine);
     screenCanvas = std::make_unique<ScreenCanvas2D>(renderer);
     composer.addSource(renderer);
     composer.setScreenCanvas(screenCanvas.get());
@@ -71,6 +80,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
     }
 
     screenCanvas.reset();
+    drawLists->stop();
     renderer.stop();
 }
 

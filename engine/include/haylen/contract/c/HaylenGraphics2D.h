@@ -1,0 +1,233 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b52808a40479c48e12dacf3dff19da27430a0afad9f4425b383c99f236dc9556`.
+#pragma once
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The 2D renderer of the engine, which the built-in plugin `haylen.graphics2d` provides: the canvases of each frame and the draw lists that plugins of every language record once and send to a canvas in one call, as the UI sends what its nodes paint.
+
+// How the draws of a canvas sort.
+enum HaylenGraphics2DCanvases2DSort { HAYLEN_GRAPHICS2D_CANVASES2D_SORT_LAYER = 0, HAYLEN_GRAPHICS2D_CANVASES2D_SORT_DEPTH = 1, HAYLEN_GRAPHICS2D_CANVASES2D_SORT_Y = 2 };
+
+// How a canvas draws.
+typedef struct HaylenGraphics2DCanvases2DCanvas {
+    HaylenStruct header;
+    int32_t order;
+    uint32_t sort;
+} HaylenGraphics2DCanvases2DCanvas;
+
+// The id of the type of `HaylenGraphics2DCanvases2DCanvas`, the hash of `haylen.graphics2d.Canvases2D.Canvas`.
+static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE = 0x7A814F4210FA7383ULL;
+
+// The view of a canvas of a world.
+typedef struct HaylenGraphics2DCanvases2DCamera {
+    HaylenStruct header;
+    HaylenVec2 position;
+    float zoom;
+    float rotation;
+} HaylenGraphics2DCanvases2DCamera;
+
+// The id of the type of `HaylenGraphics2DCanvases2DCamera`, the hash of `haylen.graphics2d.Canvases2D.Camera`.
+static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE = 0xCBC9064D0ED773E8ULL;
+
+// The outline of a shape.
+enum HaylenGraphics2DDrawLists2DShapeKind { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_KIND_RECTANGLE = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_KIND_ELLIPSE = 1 };
+
+// How a draw mixes with what lies below it.
+enum HaylenGraphics2DDrawLists2DBlend { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_ALPHA = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_ADDITIVE = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_MULTIPLY = 2, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_SCREEN = 3, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_PREMULTIPLIED = 4, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_ERASE = 5, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_OPAQUE = 6, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_OVERLAY = 7, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_DARKEN = 8, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_LIGHTEN = 9, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_COLOR_DODGE = 10, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_COLOR_BURN = 11, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_HARD_LIGHT = 12, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_SOFT_LIGHT = 13, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_DIFFERENCE = 14, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLEND_EXCLUSION = 15 };
+
+// How the segments of a line meet.
+enum HaylenGraphics2DDrawLists2DJoin { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_JOIN_MITER = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_JOIN_ROUND = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_JOIN_BEVEL = 2 };
+
+// How a line that is not closed ends.
+enum HaylenGraphics2DDrawLists2DCap { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CAP_BUTT = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CAP_ROUND = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CAP_SQUARE = 2 };
+
+// The curve of the corners of a box.
+enum HaylenGraphics2DDrawLists2DCornerShape { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_ROUND = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_CUT = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_SUPERELLIPSE = 2, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_CONTINUOUS = 3 };
+
+// How a border or an outline draws.
+enum HaylenGraphics2DDrawLists2DBorderStyle { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_STYLE_SOLID = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_STYLE_DASHED = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_STYLE_DOTTED = 2 };
+
+// Where the border of a box lies against its rectangle.
+enum HaylenGraphics2DDrawLists2DBorderAlign { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_ALIGN_INSIDE = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_ALIGN_CENTER = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_ALIGN_OUTSIDE = 2 };
+
+// How a list is made.
+typedef struct HaylenGraphics2DDrawLists2DOptions {
+    HaylenStruct header;
+    uint32_t capacity;
+} HaylenGraphics2DDrawLists2DOptions;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DOptions`, the hash of `haylen.graphics2d.DrawLists2D.Options`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE = 0x7289CFE455726B66ULL;
+
+// A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.
+typedef struct HaylenGraphics2DDrawLists2DShape {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenRect bounds;
+    HaylenVec4 radii;
+    float rotation;
+    float startAngle;
+    float sweep;
+    HaylenColor color;
+    float borderWidth;
+    HaylenColor borderColor;
+    float softness;
+    uint32_t blend;
+} HaylenGraphics2DDrawLists2DShape;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DShape`, the hash of `haylen.graphics2d.DrawLists2D.Shape`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_TYPE = 0x8EADE3469B264EADULL;
+
+// How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
+typedef struct HaylenGraphics2DDrawLists2DGlass {
+    HaylenStruct header;
+    float blur;
+    float saturation;
+    float brightness;
+    const float* colors;
+    size_t colorsCount;
+    HaylenColor tint;
+    float rim;
+    float rimWidth;
+    float refraction;
+} HaylenGraphics2DDrawLists2DGlass;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DGlass`, the hash of `haylen.graphics2d.DrawLists2D.Glass`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_GLASS_TYPE = 0xBA21B3EF36F4C184ULL;
+
+// A shadow of a box, blurred by a Gaussian whose deviation is half the blur.
+typedef struct HaylenGraphics2DDrawLists2DShadow {
+    HaylenStruct header;
+    HaylenVec2 offset;
+    float blur;
+    float spread;
+    HaylenColor color;
+    bool inset;
+} HaylenGraphics2DDrawLists2DShadow;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DShadow`, the hash of `haylen.graphics2d.DrawLists2D.Shadow`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHADOW_TYPE = 0xEA4CC6F93FC34B7CULL;
+
+// The look of a box of an interface, such as a card, a button or a panel, whose edges fade over one pixel at any size and zoom.
+typedef struct HaylenGraphics2DDrawLists2DBox {
+    HaylenStruct header;
+    HaylenColor color;
+    HaylenVec4 radii;
+    uint32_t corner;
+    float exponent;
+    HaylenVec4 borderWidths;
+    HaylenColor borderColor;
+    uint32_t borderStyle;
+    uint32_t borderAlign;
+    float dash;
+    float gap;
+    float outlineWidth;
+    HaylenColor outlineColor;
+    float outlineOffset;
+    const HaylenGraphics2DDrawLists2DShadow* shadows;
+    size_t shadowsCount;
+} HaylenGraphics2DDrawLists2DBox;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DBox`, the hash of `haylen.graphics2d.DrawLists2D.Box`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BOX_TYPE = 0x0E07605564402B31ULL;
+
+// How a line through points draws, whose edges fade over one pixel.
+typedef struct HaylenGraphics2DDrawLists2DLine {
+    HaylenStruct header;
+    float width;
+    HaylenColor color;
+    uint32_t join;
+    uint32_t cap;
+    bool closed;
+} HaylenGraphics2DDrawLists2DLine;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DLine`, the hash of `haylen.graphics2d.DrawLists2D.Line`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_LINE_TYPE = 0x37AD7AE4FE973EE2ULL;
+
+// How a block of text draws.
+typedef struct HaylenGraphics2DDrawLists2DText {
+    HaylenStruct header;
+    HaylenString family;
+    float size;
+    HaylenColor color;
+    HaylenVec2 position;
+    float maxWidth;
+    bool bold;
+    bool italic;
+} HaylenGraphics2DDrawLists2DText;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DText`, the hash of `haylen.graphics2d.DrawLists2D.Text`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE = 0x5A925BA2609A8E7FULL;
+
+// How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.
+typedef struct HaylenGraphics2DDrawLists2DFade {
+    HaylenStruct header;
+    HaylenRect rect;
+    float length;
+    float left;
+    float top;
+    float right;
+    float bottom;
+} HaylenGraphics2DDrawLists2DFade;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DFade`, the hash of `haylen.graphics2d.DrawLists2D.Fade`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FADE_TYPE = 0xBB4E2F3882B2E8AEULL;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DCanvases2DTable`.
+static const char HAYLEN_GRAPHICS2D_CANVASES2D_SERVICE[] = "haylen.graphics2d.Canvases2D";
+
+// The canvases of the 2D renderer that a frame draws, which plugins of every language begin while the app draws a frame, such as in a hook of the stage `haylen.stage.render`. A canvas lasts until the next one begins or the frame ends, and canvases reach the screen by their order, lowest first.
+typedef struct HaylenGraphics2DCanvases2DTable {
+    // Begins a canvas in the units of the screen, with the origin at the top left of the visible screen.
+    HaylenResult (*beginScreen)(void* self, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
+    // Begins a canvas of a world, seen through a camera.
+    HaylenResult (*beginWorld)(void* self, const HaylenGraphics2DCanvases2DCamera* camera, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
+    // Draws a list into the canvas that is open, in one call, in the order it recorded its draws.
+    HaylenResult (*draw)(void* self, HaylenHandle list, HaylenError* error);
+} HaylenGraphics2DCanvases2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DDrawLists2DTable`.
+static const char HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SERVICE[] = "haylen.graphics2d.DrawLists2D";
+
+// The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing.
+typedef struct HaylenGraphics2DDrawLists2DTable {
+    // Makes an empty list, kept until it is released or the owner ends.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DDrawLists2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Lets go of a list.
+    HaylenResult (*release)(void* self, HaylenHandle list, HaylenError* error);
+    // Forgets the draws of a list and keeps its storage, so the draws that it records next reuse it.
+    HaylenResult (*clear)(void* self, HaylenHandle list, HaylenError* error);
+    // Records a shape.
+    HaylenResult (*addShape)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DShape* shape, HaylenError* error);
+    // Records a glass shape, which blurs and grades what lies behind it.
+    HaylenResult (*addGlass)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DShape* shape, const HaylenGraphics2DDrawLists2DGlass* glass, HaylenError* error);
+    // Records a box.
+    HaylenResult (*addBox)(void* self, HaylenHandle list, HaylenRect rect, const HaylenGraphics2DDrawLists2DBox* box, HaylenError* error);
+    // Records a filled polygon, whose outline fades over a fringe one pixel wide.
+    HaylenResult (*addPolygon)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, HaylenColor color, HaylenError* error);
+    // Records a line through points, whose segments meet in the joins of one stroke.
+    HaylenResult (*addPolyline)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, const HaylenGraphics2DDrawLists2DLine* line, HaylenError* error);
+    // Records a block of text, which the list lays out once as it records it.
+    HaylenResult (*addText)(void* self, HaylenHandle list, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenError* error);
+    // Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`.
+    HaylenResult (*pushClip)(void* self, HaylenHandle list, HaylenRect rect, float radius, HaylenError* error);
+    // Ends the clip that the last `pushClip` began.
+    HaylenResult (*popClip)(void* self, HaylenHandle list, HaylenError* error);
+    // Fades what the list draws after the call toward the edges of a rectangle, until `popFade`.
+    HaylenResult (*pushFade)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DFade* fade, HaylenError* error);
+    // Ends the fade that the last `pushFade` began.
+    HaylenResult (*popFade)(void* self, HaylenHandle list, HaylenError* error);
+    // Grades the colors of what the list draws after the call through a color matrix, as one group, until `popFilter`.
+    HaylenResult (*pushFilter)(void* self, HaylenHandle list, const float* colors, size_t colorsCount, HaylenError* error);
+    // Ends the filter that the last `pushFilter` began.
+    HaylenResult (*popFilter)(void* self, HaylenHandle list, HaylenError* error);
+} HaylenGraphics2DDrawLists2DTable;
+
+#ifdef __cplusplus
+}
+#endif
