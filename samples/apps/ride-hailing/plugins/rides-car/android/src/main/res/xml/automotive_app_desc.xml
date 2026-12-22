@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Tells Android Auto that the app shows its car display through the templates of the Car App Library. -->
-<automotiveApp>
-    <uses name="template" />
-</automotiveApp>

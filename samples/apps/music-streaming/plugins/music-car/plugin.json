@@ -21,6 +21,7 @@
             "sceneClass": "CPTemplateApplicationScene"
         },
         {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"UIBackgroundModes": ["audio"]}},
-        {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}}
+        {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}},
+        {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["media"]}
     ]
 }
