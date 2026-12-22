@@ -15,6 +15,15 @@
 
 namespace haylen::tools::content {
 
+// The values that V-HACD takes have no upper bound of their own, so a bake asks for as much work as it names.
+void CollisionBaker::Options::describe(core::TypeBuilder<Options>& type) {
+    type.name("CollisionBake");
+    type.field<&Options::maxHulls>("maxHulls", {.flags = {.serialize = true, .inspect = true}, .unit = "hulls", .hint = "The most convex hulls of one collider."});
+    type.field<&Options::resolution>("resolution", {.flags = {.serialize = true, .inspect = true}, .unit = "voxels", .hint = "The voxels that the mesh fills to find the hulls, which more detail needs."});
+    type.field<&Options::maxVertices>("maxVertices", {.flags = {.serialize = true, .inspect = true}, .unit = "points", .hint = "The most points of one hull."});
+    type.defaults();
+}
+
 std::vector<CollisionBaker::Split> CollisionBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, const Options& options) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
     const gltf::Document document = gltf::Reader::read(*package, model);

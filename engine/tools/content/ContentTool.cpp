@@ -24,6 +24,9 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -416,10 +419,7 @@ void ContentTool::runCollision(Arguments& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::string model = arguments.takeOption("model");
     const std::string target = arguments.takeOptional("output").value_or(model);
-    CollisionBaker::Options options;
-    options.maxHulls = static_cast<std::uint32_t>(arguments.takeOptionalNumber("max-hulls").value_or(options.maxHulls));
-    options.resolution = static_cast<std::uint32_t>(arguments.takeOptionalNumber("resolution").value_or(options.resolution));
-    options.maxVertices = static_cast<std::uint32_t>(arguments.takeOptionalNumber("max-vertices").value_or(options.maxVertices));
+    const auto options = readBake<CollisionBaker::Options>(arguments);
     arguments.finish();
 
     for (const CollisionBaker::Split& split : CollisionBaker::bake(app, model, target, options)) {
@@ -429,24 +429,56 @@ void ContentTool::runCollision(Arguments& arguments) {
     output << std::format("Wrote the hulls into \"{}\".\n", target);
 }
 
-// Bakes the pieces of a node of a glTF file of the app, in place or into another file of its content. The thinnest piece is in millimeters, since the options of the tool are whole numbers.
+// Bakes the pieces of a node of a glTF file of the app, in place or into another file of its content.
 void ContentTool::runFracture(Arguments& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::string model = arguments.takeOption("model");
     const std::string node = arguments.takeOption("node");
     const std::string target = arguments.takeOptional("output").value_or(model);
-    FractureBaker::Options options;
-    options.pieces = static_cast<std::size_t>(arguments.takeOptionalNumber("pieces").value_or(options.pieces));
-    options.seed = arguments.takeOptionalNumber("seed").value_or(options.seed);
-    const std::optional<std::uint64_t> thinnest = arguments.takeOptionalNumber("min-piece-millimeters");
-    if (thinnest) {
-        options.minPieceSize = static_cast<float>(*thinnest) / 1000.0F;
-    }
-
+    const auto options = readBake<FractureBaker::Options>(arguments);
     arguments.finish();
     const FractureBaker::Result result = FractureBaker::bake(app, model, target, node, options);
     output << std::format("Split the node {} into {} pieces.\n", result.node, result.pieces);
     output << std::format("Wrote the pieces into \"{}\".\n", target);
+}
+
+template <typename Options> Options ContentTool::readBake(Arguments& arguments) {
+    core::TypeRegistry types;
+    const core::TypeDescriptor& type = types.add<Options>();
+    Options options;
+    for (const core::TypeDescriptor::Property& property : type.getProperties()) {
+        const std::string name = toOptionName(property.getName());
+        const std::optional<std::uint64_t> given = arguments.takeOptionalNumber(name);
+        if (!given) {
+            continue;
+        }
+
+        const std::optional<core::TypeDescriptor::Range>& range = property.getRange();
+        const auto value = static_cast<double>(*given);
+        if (range && (value < range->min || value > range->max)) {
+            throw std::invalid_argument(std::format("The option \"--{}\" takes {} to {}, not {}.", name, range->min, range->max, *given));
+        }
+
+        type.write(&options, property, core::Variant::of(*given));
+    }
+
+    return options;
+}
+
+// Each capital letter of the name of a property starts a word of the option, such as `minPieceMillimeters`, which is `min-piece-millimeters`.
+std::string ContentTool::toOptionName(std::string_view property) {
+    std::string name;
+    for (const char letter : property) {
+        if (letter >= 'A' && letter <= 'Z') {
+            name += '-';
+            name += static_cast<char>(letter - 'A' + 'a');
+            continue;
+        }
+
+        name += letter;
+    }
+
+    return name;
 }
 
 // The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.

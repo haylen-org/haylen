@@ -11,6 +11,7 @@
 #include "content/GltfFileWriter.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::tools::content {
@@ -18,11 +19,13 @@ namespace haylen::tools::content {
 // Bakes the colliders of a glTF file of an app that a dynamic body cannot take, the triangle meshes of the colliders inside the bodies that move by their own motion, into convex hulls with V-HACD, and writes the hulls into the file through `KHR_physics_rigid_bodies`: each hull becomes a mesh of its points and a child of the node of the collider whose collider is the hull of that mesh, with the material and the filter of the collider, which the node no longer has. A GLB file keeps its binary chunk and a `.gltf` file its buffers, and the points of the hulls go into a buffer of their own, a `data:` URI. Throws `std::invalid_argument` with a sentence that names the file and the node for a file without such colliders and a hull too thin for the physics, and the errors of the glTF reader for a file it refuses.
 class CollisionBaker final {
   public:
-    // The most hulls of one collider, the voxels that the mesh fills to find them and the most points of one hull, which V-HACD takes.
+    // The most hulls of one collider, the voxels that the mesh fills to find them and the most points of one hull, which V-HACD takes. The type `CollisionBake` of the type registry describes them.
     struct Options {
         std::uint32_t maxHulls = 64;
         std::uint32_t resolution = 400000;
         std::uint32_t maxVertices = 64;
+
+        static void describe(core::TypeBuilder<Options>& type);
     };
 
     // A collider that the baker split, by its node, and the hulls it made.

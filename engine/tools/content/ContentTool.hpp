@@ -74,6 +74,10 @@ class ContentTool final {
 
     [[nodiscard]] static ReleaseInspector makeInspector(const KeyStore& store);
 
+    // Reads the options of a bake through the type that describes them, each from the option of the command named after its property in dashes, such as `--max-hulls` for `maxHulls`, within the range of the property, and keeps the default of every other.
+    template <typename Options> [[nodiscard]] static Options readBake(Arguments& arguments);
+    [[nodiscard]] static std::string toOptionName(std::string_view property);
+
     // The delivery rules of the app folder, with the rules that name preload groups replaced by the entries of the groups.
     [[nodiscard]] static core::AppConfig::Content readDeliveryRules(const std::filesystem::path& app);
     [[nodiscard]] static graphics3d::Features3D readFeatures(const std::filesystem::path& app);
