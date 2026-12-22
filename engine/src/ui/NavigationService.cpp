@@ -72,10 +72,12 @@ bool NavigationService::goBack() {
 
 // A message whose properties the navigation refuses, such as one without a text, fails as invalid with the sentence of the navigation.
 void NavigationService::showMessage(const core::Variant& properties) {
+    // clang-format off
     refuseInvalid([&] {
         const core::Json message = core::VariantJson::toJson(properties);
         static_cast<void>(ui.getNavigation().showMessage(message));
     });
+    // clang-format on
 }
 
 HaylenHandle NavigationService::createStack(const NavigationClient::Stack& options) {
