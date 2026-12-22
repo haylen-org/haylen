@@ -43,9 +43,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline) const override {
-        return false;
-    }
+    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;

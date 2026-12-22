@@ -41,6 +41,8 @@ Debug builds of iOS, iPadOS, Mac Catalyst, tvOS and visionOS check at every fram
 
 Shader packages carry three Metal languages: `msl-macos` for macOS, `msl-ios` for devices of iOS, iPadOS, tvOS and visionOS and for Mac Catalyst, and `msl-ios-simulator` for the simulators. The device compiles the source of each stage into a Metal library when a program is made. That takes time, so `prepareProgram` hands the source to the compiler service of Metal through the queue of preparations as soon as the engine knows a program, and the service compiles the sources side by side and calls back with each library. Programs that run the same source share its library, and a program whose source still compiles waits only for what is left.
 
+A pipeline state compiles the code of its library for the GPU, its blending and its formats, which a frame would wait for at its first draw. So the device makes an [asynchronous pipeline](rhi.md#objects) through `newRenderPipelineStateWithDescriptor:completionHandler:`, whose compiler service compiles the pipelines side by side on threads of its own. Each pipeline reaches its entry at the next pass after Metal called back, and `isPipelineCompiling` answers `false` from then on. A compilation that fails logs the reason that Metal gives.
+
 Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers take the indices after them. Textures and samplers take the indices that the shader compiler gives them, which count from 0 in each stage.
 
 ## Capabilities

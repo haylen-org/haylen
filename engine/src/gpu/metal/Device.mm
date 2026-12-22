@@ -16,6 +16,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -130,6 +131,21 @@ struct Device::Native {
         float depthBiasSlope = 0.0F;
         std::size_t buffers = 0;
         PipelineRules::Description description{};
+        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+    };
+
+    // A pipeline that Metal finished compiling on its own threads, with its state or the reason it failed.
+    struct CompiledPipeline {
+        std::uint64_t pipeline = 0;
+        id<MTLRenderPipelineState> state = nil;
+        std::string label;
+        std::string error;
+    };
+
+    // The pipelines that the threads of Metal finished, which the frame thread lands at the start of a pass, and which outlive a device whose compilations still run.
+    struct Compilations {
+        std::mutex mutex;
+        std::vector<CompiledPipeline> finished;
     };
 
     // What draws need from the pipeline that the pass applied, copied so objects made during the pass never move it.
@@ -163,6 +179,7 @@ struct Device::Native {
     [[nodiscard]] static std::string describeError(id<MTLCommandBuffer> commands);
     [[nodiscard]] static bool isLostError(NSInteger code) noexcept;
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
+    static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
     [[nodiscard]] BufferEntry& requireBuffer(Buffer buffer);
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
@@ -182,6 +199,9 @@ struct Device::Native {
     void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
+    [[nodiscard]] id<MTLRenderPipelineState> makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label);
+    void compilePipeline(MTLRenderPipelineDescriptor* described, std::uint64_t pipeline, std::string_view label);
+    void landPipelines();
 
     void releaseRetired(std::uint64_t completed);
     static void copyLevel(id<MTLBlitCommandEncoder> blit, id<MTLBuffer> source, NSUInteger offset, const ImageEntry& image, int level);
@@ -213,6 +233,9 @@ struct Device::Native {
     HandleTable<SamplerEntry> samplers{"sampler"};
     HandleTable<ProgramEntry> programs{"program"};
     HandleTable<PipelineEntry> pipelines{"pipeline"};
+    std::shared_ptr<Compilations> compilations = std::make_shared<Compilations>();
+    // The pipelines that the last landing took, whose storage the next landing reuses.
+    std::vector<CompiledPipeline> landing;
     std::unordered_map<std::uint64_t, id<MTLDepthStencilState>> depthStencilStates;
 
     MTLCommandBufferDescriptor* commandsDesc = nil;
@@ -611,6 +634,72 @@ void Device::Native::releaseLibraries(const ProgramEntry& entry) {
     if (entry.fragmentLibrary != nil) {
         libraries.release(entry.fragmentLibrary);
     }
+}
+
+// The reason of a failure leaves the pool of autoreleased objects before the throw, so no exception crosses the pool.
+id<MTLRenderPipelineState> Device::Native::makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label) {
+    id<MTLRenderPipelineState> state = nil;
+    std::string failure;
+    @autoreleasepool {
+        NSError* error = nil;
+        state = [device newRenderPipelineStateWithDescriptor:described error:&error];
+        if (state == nil) {
+            failure = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+        }
+    }
+
+    if (state == nil) {
+        throw std::runtime_error(std::format("Metal could not make the pipeline \"{}\". {}", label, failure));
+    }
+
+    return state;
+}
+
+// Metal compiles the pipeline on threads of its own and calls the handler there, which hands the state to the compilations that the frame thread lands, even once the device went.
+void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std::uint64_t pipeline, std::string_view label) {
+    std::shared_ptr<Compilations> held = compilations;
+    CompiledPipeline compiled{.pipeline = pipeline, .label = std::string(label)};
+    // clang-format off
+    [device newRenderPipelineStateWithDescriptor:described completionHandler:^(id<MTLRenderPipelineState> state, NSError* error) {
+        platform::BoundaryGuard::run("newRenderPipelineStateWithDescriptor", [&] {
+            CompiledPipeline finished = compiled;
+            finished.state = state;
+            receivePipeline(*held, std::move(finished), error);
+        });
+    }];
+    // clang-format on
+}
+
+void Device::Native::receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error) {
+    if (compiled.state == nil) {
+        compiled.error = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+    }
+
+    const std::lock_guard lock(landing.mutex);
+    landing.finished.push_back(std::move(compiled));
+}
+
+// A pipeline destroyed while it compiled lets its state go with the landing, since no command buffer ever referenced it, and one that failed breaks the contract when a pass applies it.
+void Device::Native::landPipelines() {
+    {
+        const std::lock_guard lock(compilations->mutex);
+        landing.swap(compilations->finished);
+    }
+
+    for (const CompiledPipeline& compiled : landing) {
+        PipelineEntry* entry = pipelines.find(compiled.pipeline);
+        if (entry == nullptr) {
+            continue;
+        }
+
+        entry->state = compiled.state;
+        entry->compile = compiled.state != nil ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        if (compiled.state == nil) {
+            core::Log::error("Metal could not make the pipeline \"{}\". {}", compiled.label, compiled.error);
+        }
+    }
+
+    landing.clear();
 }
 
 // The pixels of a level sit in rows of blocks, layer after layer from the offset, and a volume copies all its slices at once. The slices of a cube array in Metal are its layers, six faces for each cube.
@@ -1014,9 +1103,8 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         entry.indexSize = desc.indexType == IndexType::Uint32 ? 4 : 2;
     }
 
-    NSError* error = nil;
+    MTLRenderPipelineDescriptor* made = [MTLRenderPipelineDescriptor new];
     @autoreleasepool {
-        MTLRenderPipelineDescriptor* made = [MTLRenderPipelineDescriptor new];
         made.vertexFunction = program.vertex;
         made.fragmentFunction = program.fragment;
         made.inputPrimitiveTopology = Formats::toTopologyClass(desc.primitive);
@@ -1060,19 +1148,31 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         if (native->labels && !desc.label.empty()) {
             made.label = Native::toText(desc.label);
         }
-
-        entry.state = [native->device newRenderPipelineStateWithDescriptor:made error:&error];
     }
 
-    if (entry.state == nil) {
-        throw std::runtime_error(std::format("Metal could not make the pipeline \"{}\". {}", desc.label, error == nil ? "It gave no reason." : error.localizedDescription.UTF8String));
+    entry.compile = desc.asynchronous ? PipelineRules::Compile::Running : PipelineRules::Compile::Done;
+    if (!desc.asynchronous) {
+        entry.state = native->makePipelineState(made, desc.label);
     }
 
     entry.depthStencil = native->getDepthStencilState(desc.depthStencil, depth, stencil);
     RetireQueue<id>::Hold room = native->retired.hold();
-    const Pipeline made{native->pipelines.add(std::move(entry))};
+    const Pipeline pipeline{native->pipelines.add(std::move(entry))};
     room.keep();
-    return made;
+    if (desc.asynchronous) {
+        native->compilePipeline(made, pipeline.id, desc.label);
+    }
+
+    return pipeline;
+}
+
+// A lost device makes empty pipelines, which compile nothing.
+bool Device::isPipelineCompiling(Pipeline pipeline) const {
+    if (isLost()) {
+        return false;
+    }
+
+    return native->pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
 
 void Device::destroy(Buffer buffer) noexcept {
@@ -1243,6 +1343,7 @@ void Device::beginPass(const PassDesc& desc) {
     const std::optional<int> samples = chain != nullptr ? std::optional<int>(chain->getSampleCount()) : std::nullopt;
     const PassRules::Extent extent = native->rules.beginPass(desc, native->capabilities, samples, [this](Image image) { return native->findImage(image); });
     openFrame();
+    native->landPipelines();
 
     ++native->passSerial;
     native->applied = {};
@@ -1424,6 +1525,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     native->rules.requirePass();
     const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(entry.compile);
     native->rules.applyPipeline(pipeline, entry.description);
     native->applied = {.program = entry.program, .primitive = entry.primitive, .indexType = entry.indexType, .indexSize = entry.indexSize, .buffers = entry.buffers};
     native->bindingsApplied = false;
