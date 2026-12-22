@@ -39,7 +39,7 @@
 | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | — | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-594 · Subsurface, oclusão especular e compensação de energia no PBR](#kb-594)**<br>🟡 medium · `feature` · 6/10 |
 | **[KB-738 · A página aberta da web recarrega depois que as partes nativas recompilam](#kb-738)**<br>🟠 high · `feature` · 2/10 | — | — | — | — | **[KB-593 · Lightmap e oclusão no segundo UV, reflexo do ambiente por material e desvanecer por distância](#kb-593)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-754 · A parte de engine de um plugin de processo lê os parâmetros do plugin quando o processo começa](#kb-754)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-552 · O Runner tem um layout próprio para cada tipo de aparelho, com a TV sem barras de app de celular](#kb-552)**<br>🟠 high · `improvement` · 6/10 |
-| **[KB-757 · Pacotes de shader guardam o código de cada estágio uma vez, compartilhado entre as variantes](#kb-757)**<br>🟠 high · `performance` · 5/10 | — | — | — | — | **[KB-550 · Os exemplos do playground do site são as próprias samples da Haylen](#kb-550)**<br>🟠 high · `improvement` · 5/10 |
+| **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | — | — | — | — | **[KB-550 · Os exemplos do playground do site são as próprias samples da Haylen](#kb-550)**<br>🟠 high · `improvement` · 5/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-543 · Plugin `watch-companion` no repositório de plugins](#kb-543)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 |
@@ -20351,7 +20351,7 @@ O SDK de serviços online da Epic no Android exige o desugaring da biblioteca ce
 
 ### KB-757
 
-- **Title:** Pacotes de shader guardam o código de cada estágio uma vez, compartilhado entre as variantes
+- **Title:** Pacotes de shader menores nos alvos binários, SPIR-V e DXIL
 - **Status:** todo
 - **Type:** performance
 - **Priority:** high
@@ -20359,13 +20359,14 @@ O SDK de serviços online da Epic no Android exige o desugaring da biblioteca ce
 
 #### Description
 
-O pacote completo do `mesh3d.shader` passou de uns 107 MB para 176 MB com as variantes de estéreo, porque cada variante guarda o código dos seus dois estágios mesmo quando um recurso muda só um deles. O pacote passa a guardar o código de cada estágio como um pedaço próprio com a chave do hash do seu conteúdo, e o índice aponta as variantes para pedaços compartilhados, assim variantes que compilam para os mesmos bytes não custam nada. A ferramenta de conteúdo mantém só os pedaços que as variantes mantidas usam. O formato novo nasce no compilador de shaders, no commit único da versão 1.0.0, e chega à engine com um pino novo, ao leitor e à ferramenta de conteúdo.
+O pacote completo do `mesh3d.shader` tem 173,5 MB. O pacote já guarda o código de cada estágio uma vez por conteúdo e o índice já aponta as variantes para o código compartilhado, então o tamanho vem dos alvos binários: o DXIL ocupa 75 MB e o SPIR-V 61 MB, porque o zstd acha pouco para compartilhar entre contêineres binários em pedaços de 16 fontes, enquanto os alvos de texto ocupam de 5 a 7 MB cada. O compilador tira do SPIR-V os nomes de depuração e as instruções de fonte e de linha nos pacotes sem mapa de fontes, comprime os alvos binários melhor, com grupos de pedaços por alvo numa janela longa ou um dicionário do zstd treinado no código do pacote, e confere o que sobra no DXIL além do hash e da assinatura que a validação exige. O formato novo nasce no commit único da versão 1.0.0 do compilador e chega à engine com um pino novo, ao leitor e à ferramenta de conteúdo.
 
 #### Acceptance criteria
 
-- [ ] O compilador escreve cada estágio uma vez por conteúdo, e o índice aponta as variantes para os pedaços.
-- [ ] O leitor da engine e a ferramenta de conteúdo leem o formato novo, e o pacote do app guarda só os pedaços das variantes que ficam.
-- [ ] A tabela do tamanho de cada pacote antes e depois entra no relatório, e `docs/graphics/shaders.md` descreve o formato.
+- [ ] O SPIR-V dos pacotes sem mapa de fontes não leva nomes de depuração nem instruções de fonte e de linha, e a reflexão continua igual.
+- [ ] Os alvos binários ficam em pedaços comprimidos que compartilham o que se repete entre os contêineres, e o leitor da engine lê um programa sem decodificar o pacote inteiro.
+- [ ] O DXIL leva só as partes que o Direct3D 12 precisa.
+- [ ] A tabela do tamanho de cada alvo antes e depois entra no relatório, e `docs/graphics/shaders.md` descreve o formato.
 
 #### Attachments
 
