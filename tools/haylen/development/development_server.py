@@ -19,13 +19,9 @@ from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_client import DevelopmentClient
 from haylen.development.development_record import DevelopmentRecord
 from haylen.development.websocket import WebSocket
-from haylen.model.app_manifest import AppManifest
-from haylen.model.configuration import Configuration
 from haylen.model.package_layout import PackageLayout
 from haylen.model.selected_sdk import SelectedSdk
-from haylen.resolution.plugin_lock import PluginLock
-from haylen.resolution.plugin_resolver import PluginResolver
-from haylen.resolution.plugin_source import PluginSource
+from haylen.resolution.app_package import AppPackage
 from haylen.shaders.app_shaders import AppShaders
 
 
@@ -78,14 +74,6 @@ class DevelopmentServer:
         self.capturing = threading.Lock()
         self.record: Path | None = None
         self.stopped = threading.Event()
-
-    @staticmethod
-    def read_layout(context: ToolingContext, folder: Path) -> PackageLayout:
-        """Reads the layout of the package of an app from its `haylen.json`, with the folder of every plugin it lists, wherever the plugin comes from."""
-        app = AppManifest.load(folder)
-        source = PluginSource(app.folder, PluginLock.load(app.folder), context.process, context.terminal)
-        loaded = PluginResolver(app, source).load(Configuration.DEBUG)
-        return PackageLayout.of_app(app, {manifest.id: manifest.folder for _, manifest in loaded})
 
     @staticmethod
     def hash_files(files: Mapping[str, Path]) -> dict[str, str]:
@@ -150,7 +138,7 @@ class DevelopmentServer:
 
         self.layout_stamp = stamp
         try:
-            layout = DevelopmentServer.read_layout(self.context, self.folder)
+            layout = AppPackage.read(self.context, self.folder)
         except HaylenError as error:
             if error.message != self.layout_problem:
                 self.terminal.error(error.message, error.details)
@@ -246,10 +234,9 @@ class DevelopmentServer:
 
     def watch(self) -> None:
         """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, which the scan then pushes as compiled files, and reports their errors to the apps too."""
-        shaders = self.folder / "content" / "shaders"
-        seen = AppShaders.source_digest(self.folder) if shaders.is_dir() else ""
+        seen = AppShaders.source_digest(self.layout)
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
-            digest = AppShaders.source_digest(self.folder) if shaders.is_dir() else ""
+            digest = AppShaders.source_digest(self.layout)
             if digest != seen:
                 seen = digest
                 self.compile_shaders()
@@ -260,7 +247,7 @@ class DevelopmentServer:
 
     def compile_shaders(self) -> None:
         try:
-            AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk).update(self.folder)
+            AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk).update(self.layout)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
             message = {"type": "shaderError", "path": "content/shaders", "message": f"{error.message} {error.details}".strip()}

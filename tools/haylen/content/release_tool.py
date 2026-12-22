@@ -71,7 +71,7 @@ class ReleaseTool:
     def build(self, source: ReleasePackage, profile: str, previous: Path | None = None) -> ProtectedRelease:
         """Builds the protected release of a package for a content profile and warns when it is larger than the store of the profile accepts. The release follows the one that `previous` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder that the same identifier and keys signed."""
         app = source.app
-        AppShaders(self.context, self.tool.shader_features(app.folder)).update(app.folder)
+        AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
         key_folder = self.key_folder(app)
         keys = key_folder.ensure(self.tool)
         signer = key_folder.signer()
@@ -172,7 +172,7 @@ class ReleaseTool:
     def publish(self, source: ReleasePackage, profile: str, channel: str, tree: Path) -> str:
         """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed."""
         app = source.app
-        AppShaders(self.context, self.tool.shader_features(app.folder)).update(app.folder)
+        AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
         root = ReleaseTool.root(app)
         package = source.package.stage(root / f"{profile}.package")
         release = ReleaseTool.folder(app, profile)

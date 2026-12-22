@@ -48,7 +48,7 @@ class VersionedShadersTest:
             assert source.is_file(), f"The package `{package.relative_to(Repository.ROOT).as_posix()}` has no source beside it."
             compiled = source.with_suffix(".shader")
             compiled.unlink()
-            AppShaders(context, ShaderFeatures(draws3d=True, left_out=())).compile(source, compiled, None)
+            AppShaders(context, ShaderFeatures(draws3d=True, left_out=())).compile(source, compiled, None, "")
             if compiled.read_bytes() != package.read_bytes():
                 stale.append(package.relative_to(Repository.ROOT).as_posix())
 

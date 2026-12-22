@@ -15,6 +15,7 @@ from haylen.development.run_session import RunSession
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
 from haylen.model.product_folders import ProductFolders
+from haylen.resolution.app_package import AppPackage
 from haylen.shaders.app_shaders import AppShaders
 
 
@@ -35,8 +36,8 @@ class PackageServer:
             shown = Repository.shown(self.folder)
             raise DevelopmentError(f'The app `{shown}` is a C++ app, which has no package to serve. Run it with "haylen app run {shown}".')
 
-        AppShaders(self.context, self.content_tool.shader_features(app.folder)).update(app.folder)
-        layout = DevelopmentServer.read_layout(self.context, app.folder)
+        layout = AppPackage.read(self.context, app.folder)
+        AppShaders(self.context, self.content_tool.shader_features(app.folder)).update(layout)
         archive = ProductFolders.app_folder(app.folder) / "served" / "app.zip"
         layout.zip(archive)
         development = DevelopmentServer(self.context, layout, DevelopmentServer.archive_manifest(archive), self.content_tool)

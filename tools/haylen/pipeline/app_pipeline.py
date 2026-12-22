@@ -130,7 +130,7 @@ class AppPipeline:
         backend = self.backend(product, Operation.PREPARE)
         self.check_environment(product)
         features = self.content_tool().shader_features(product.app.folder)
-        AppShaders(self.context, features, product.primary.sdk).update(product.app.folder)
+        AppShaders(self.context, features, product.primary.sdk).update(product.package)
         self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         return backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))

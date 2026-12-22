@@ -279,7 +279,7 @@ local waves = assets.list('@ocean-kit/sounds')
 
 A plugin loads its own assets with its own id, so its Lua code works in every app that lists it. A path never leaves the content of its plugin, and the files of a plugin outside `content/`, such as its manifest and its Lua modules, are no assets. A path with the id of a plugin that the app does not list fails with `The asset "<path>" is in the content of the plugin "<id>", which the app does not list. Add the plugin to "plugins" of "haylen.json".`.
 
-The content of a plugin ships like the content of the app. A protected release keeps it in its content domain, encrypted with the content of the app, and the `delivery` rules of the `content` section of `haylen.json` decide when each file reaches the device, with patterns such as `@ocean-kit/**`. Hot reload reads a saved file of the content of a plugin again, and the development server pushes it from the folder of a referenced plugin.
+The content of a plugin ships like the content of the app. A protected release keeps it in its content domain, encrypted with the content of the app, and the `delivery` rules of the `content` section of `haylen.json` decide when each file reaches the device, with patterns such as `@ocean-kit/**`. Hot reload reads a saved file of the content of a plugin again, and the development server pushes it from the folder of a referenced plugin. The shaders under `content/shaders/` of a plugin compile with the shaders of the app, as [compiling shaders](../graphics/shaders.md#compiling) describes.
 
 ## The Lua API of a plugin
 
