@@ -4338,6 +4338,56 @@
           "returns": {"type": "object<SocketConnection>", "documentation": "The connection, which the caller releases."}
         }
       ]
+    },
+    {
+      "name": "FrameDriver",
+      "kind": "singleton",
+      "documentation": "Decides when the frames of the app start, which the runtime of every platform and of every port asks whenever the platform offers a frame: at each refresh that the display reports, such as the display link of Apple platforms, the Choreographer of Android and the animation frames of a page, or at each turn of a loop that waits on its own, such as the loop of the headless platform. The process provides the driver of the engine, which plays the offers that the frame rate of the app keeps, as `window.frameRate` of `haylen.json` and the app ask for, and advances each frame by the seconds that the offers measured since the frame before it. A plugin of the process wraps it to start the frames itself, such as a runtime of XR that waits for the frame of the headset and advances each frame by the period of its display, or a pacer of a studio that keeps a fixed step.",
+      "lua": {
+        "reason": "The frames start before any script of the frame runs, and scripts pick their frame rate with `window.frameRate`."
+      },
+      "structs": [
+        {
+          "name": "Start",
+          "documentation": "Whether a frame starts at the offer, and the seconds it advances the app.",
+          "fields": [
+            {"name": "plays", "type": "bool", "documentation": "Whether a frame starts now."},
+            {"name": "seconds", "type": "f64", "documentation": "The seconds that the frame advances the app, which the driver of the engine adds up over the offers that played no frame."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setFrameRate",
+          "documentation": "Takes the frames per second that the app asks for, which the driver of the engine keeps by playing the offers that come a whole number of refreshes after the frame before.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "framesPerSecond", "type": "i32", "documentation": "The frames per second, or 0 for every refresh of the display."}
+          ]
+        },
+        {
+          "name": "offer",
+          "documentation": "Tells whether a frame starts at a frame that the platform offers and how many seconds it advances the app. A driver may hold the frame thread until its frame is due, as the frame loop of a runtime of XR does, and the platform plays the frame as soon as the call returns.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "time", "type": "f64", "documentation": "The time of the offer in seconds of a monotonic clock, such as the time of the refresh that the display reports."},
+            {"name": "seconds", "type": "f64", "documentation": "The seconds since the offer before it as the platform measures them, smoothed where the platform wakes the frame thread a little early or late."}
+          ],
+          "returns": {"type": "struct<Start>", "documentation": "Whether the frame starts and its seconds."}
+        },
+        {
+          "name": "getWaitSeconds",
+          "documentation": "Returns the seconds from a time until an offer may start the next frame, for a platform whose loop waits on its own instead of on the display.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "time", "type": "f64", "documentation": "The time in seconds of the monotonic clock of the offers."}
+          ],
+          "returns": {"type": "f64", "documentation": "The seconds to wait, 0 when an offer may start a frame now."}
+        }
+      ]
     }
   ]
 }

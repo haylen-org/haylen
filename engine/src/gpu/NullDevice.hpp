@@ -229,6 +229,11 @@ class NullDevice final : public Device {
         return presentedWaits;
     }
 
+    // How many commits presented a swapchain, which a presenter that inserts frames of its own makes more than the frames of the engine.
+    [[nodiscard]] std::uint64_t getPresents() const noexcept {
+        return presents;
+    }
+
     // How many times the engine trimmed the device.
     [[nodiscard]] int getTrimCount() const noexcept {
         return trims;
@@ -476,6 +481,7 @@ class NullDevice final : public Device {
     bool presentedSinceWait = false;
     std::uint64_t displayWaits = 0;
     std::uint64_t presentedWaits = 0;
+    std::uint64_t presents = 0;
 
     // The bytes of the first level of the images and of the buffers that the device destroyed since the last trim, and the trims so far.
     std::size_t spare = 0;

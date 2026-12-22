@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
+#include "graphics/PresenterService.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/FrameSource.hpp"
@@ -77,7 +79,7 @@ struct FrameComposer::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange) {}
+    State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
 
     Device& device;
     core::JobSystem& jobs;
@@ -86,6 +88,21 @@ struct FrameComposer::State {
     bool extendedRange = false;
     bool displayP3 = false;
     bool convertsToDisplayP3 = false;
+
+    // The presenter of the engine and the presenter that the frames go through, what that presenter needs of the frame that draws, and the number of the frame.
+    PresenterService enginePresenter;
+    PresenterClient presenter;
+    PresenterClient::Needs needs;
+    std::uint64_t frameNumber = 0;
+
+    // The images that the presenter asked to keep, with their ids for the frame, whose storage the next frame reuses.
+    std::vector<RenderTarget> spareImages;
+    std::vector<std::uint64_t> spareIds;
+
+    // How the window of the frame draws: the color that clears it, whether it writes alpha and whether the screen drew into its image first.
+    math::Color screenClear = math::Color::black();
+    bool screenWritesAlpha = false;
+    bool screenImaged = false;
     std::vector<FrameSource*> sources;
     ScreenCanvas* screenCanvas = nullptr;
     Viewport viewport;
@@ -111,12 +128,13 @@ struct FrameComposer::State {
     bool passOpen = false;
     bool computePassOpen = false;
     bool submitting = false;
+    bool presenting = false;
     bool windowShown = true;
     bool cutsWindow = false;
     Stats stats;
 };
 
-FrameComposer::FrameComposer(Device& device, core::JobSystem& jobs) : state(std::make_unique<State>(device, jobs)) {}
+FrameComposer::FrameComposer(Device& device, core::JobSystem& jobs) : state(std::make_unique<State>(*this, device, jobs)) {}
 
 FrameComposer::~FrameComposer() = default;
 
@@ -157,6 +175,7 @@ ScreenCanvas& FrameComposer::getScreenCanvas() const {
 
 // A frame that reads the screen back sends every entry into an image of the visible area, which then covers the screen.
 void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor) {
+    state->needs = state->presenter.getNeeds();
     state->viewport = viewport;
     state->clearColor = clearColor;
     state->stats = {};
@@ -377,6 +396,7 @@ void FrameComposer::pushPendingGroups() {
 void FrameComposer::endFrame(bool transparent) {
     State& current = *state;
     try {
+        current.presenter.mark(PresenterClient::FrameMarker::RenderSubmitStart, current.frameNumber);
         visitSources([](FrameSource& source) { source.closeEntry(); });
         while (!current.openCaptures.empty()) {
             endCapture();
@@ -398,8 +418,10 @@ void FrameComposer::endFrame(bool transparent) {
             throw std::logic_error(std::format("The debug group \"{}\" is still open as the frame ends. Pop every debug group in the frame that pushed it.", current.debugGroups.back().name));
         }
 
+        current.presenting = true;
+        present();
+        current.presenting = false;
         current.submitting = false;
-        current.device.getGpu().commit();
     } catch (...) {
         closeFailedFrame();
         throw;
@@ -432,6 +454,7 @@ void FrameComposer::closeFailedFrame() {
     }
 
     current.debugGroups.clear();
+    current.presenting = false;
     if (current.submitting) {
         current.submitting = false;
         gpu.commit();
@@ -509,36 +532,50 @@ void FrameComposer::renderCapture(std::size_t index) {
     popDebugGroup();
 }
 
-// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, unless the frame cuts shapes out of the window, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, or whose swapchain takes encoded colors of Display P3, draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
+// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, unless the frame cuts shapes out of the window, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, whose swapchain takes encoded colors of Display P3 or whose presenter takes the image of the screen draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area. The swapchain pass of a presenter that takes the image is its own to draw.
 void FrameComposer::renderScreen(bool transparent) {
     State& current = *state;
-    const math::Color clear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
-    const bool writesAlpha = transparent || current.cutsWindow;
+    current.screenClear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
+    current.screenWritesAlpha = transparent || current.cutsWindow;
     const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source != nullptr && source->readsScreen(); });
-    const bool imaged = reads || current.convertsToDisplayP3;
+    current.screenImaged = reads || current.convertsToDisplayP3 || current.needs.screenImage;
     pushDebugGroup("haylen-screen");
-    if (imaged) {
+    if (current.screenImaged) {
         const math::Vec2 size = current.viewport.getFramebufferSize();
         const int width = std::max(1, static_cast<int>(std::lround(size.x)));
         const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+        const gpu::Device::PixelFormat format = getScreenFormat();
         if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-            // The image of a screen of extended range or of Display P3 holds half floats, so the light above the white of standard content and the colors beyond sRGB reach the swapchain.
-            const bool floats = current.extendedRange || current.displayP3;
-            const gpu::Device::PixelFormat format = floats ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
             current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
         }
 
-        beginImagePass(current.screenImage, clear);
-        compositeEntries(0, makeImagePass(current.screenImage, writesAlpha));
+        beginImagePass(current.screenImage, current.screenClear);
+        compositeEntries(0, makeImagePass(current.screenImage, current.screenWritesAlpha));
         endPass();
     } else {
         current.screenImage = {};
     }
 
-    beginPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-swapchain-pass"});
+    if (!current.needs.screenImage) {
+        drawWindow();
+    }
+
+    popDebugGroup();
+}
+
+// The image of a screen of extended range or of Display P3 holds half floats, so the light above the white of standard content and the colors beyond sRGB reach the swapchain.
+gpu::Device::PixelFormat FrameComposer::getScreenFormat() const noexcept {
+    const bool floats = state->extendedRange || state->displayP3;
+    return floats ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
+}
+
+void FrameComposer::drawWindow() {
+    State& current = *state;
+    beginPass({.load = gpu::Device::Load::Clear, .clear = current.screenClear, .label = "haylen-swapchain-pass"});
     ++current.stats.passes;
-    const FramePass swapchain{.kind = FramePass::Kind::Swapchain, .transparent = writesAlpha, .bounds = {0.0F, 0.0F, current.viewport.getFramebufferSize().x, current.viewport.getFramebufferSize().y}};
-    if (imaged) {
+    const math::Vec2 framebuffer = current.viewport.getFramebufferSize();
+    const FramePass swapchain{.kind = FramePass::Kind::Swapchain, .transparent = current.screenWritesAlpha, .bounds = {0.0F, 0.0F, framebuffer.x, framebuffer.y}};
+    if (current.screenImaged) {
         const math::Vec2 size = current.screenImage.getSize();
         copy(current.screenImage, {0.0F, 0.0F, size.x, size.y}, swapchain, false, Texture::Filter::Nearest);
     } else {
@@ -550,25 +587,144 @@ void FrameComposer::renderScreen(bool transparent) {
     }
 
     endPass();
-    popDebugGroup();
 }
 
-// Each presented image reaches the listeners of its output first and then covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.
+// The markers of the presentation surround the call of the presenter, which submits and presents the frame.
+void FrameComposer::present() {
+    State& current = *state;
+    const math::Vec2 size = current.viewport.getFramebufferSize();
+    keepSpareImages(size);
+    current.spareIds.clear();
+    for (const RenderTarget& spare : current.spareImages) {
+        current.spareIds.push_back(spare.getTexture().getResource()->getImage().id);
+    }
+
+    const bool handsScreen = current.needs.screenImage && current.windowShown;
+    const std::uint64_t screen = handsScreen ? current.screenImage.getTexture().getResource()->getImage().id : 0;
+    const PresenterClient::Frame frame{.number = current.frameNumber, .screen = screen, .spares = current.spareIds, .size = size, .shown = current.windowShown};
+    current.presenter.mark(PresenterClient::FrameMarker::RenderSubmitEnd, current.frameNumber);
+    current.presenter.mark(PresenterClient::FrameMarker::PresentStart, current.frameNumber);
+    current.presenter.present(frame);
+    current.presenter.mark(PresenterClient::FrameMarker::PresentEnd, current.frameNumber);
+}
+
+// The spare images follow the size of the framebuffer and the format of the image of the screen, so a presenter writes its frames in the colors of the screen.
+void FrameComposer::keepSpareImages(math::Vec2 size) {
+    State& current = *state;
+    const int width = std::max(1, static_cast<int>(std::lround(size.x)));
+    const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+    const gpu::Device::PixelFormat format = getScreenFormat();
+    current.spareImages.resize(current.needs.spareImages);
+    for (RenderTarget& spare : current.spareImages) {
+        if (!spare.isValid() || spare.getWidth() != width || spare.getHeight() != height) {
+            spare = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
+        }
+    }
+}
+
+HaylenObject FrameComposer::getPresenterObject() noexcept {
+    return state->enginePresenter.getObject();
+}
+
+void FrameComposer::setPresenter(PresenterClient value) noexcept {
+    state->presenter = value;
+}
+
+PresenterClient FrameComposer::getPresenter() const noexcept {
+    return state->presenter;
+}
+
+void FrameComposer::setFrameNumber(std::uint64_t value) noexcept {
+    state->frameNumber = value;
+}
+
+void FrameComposer::presentFrame(const PresenterClient::Frame& frame) {
+    State& current = *state;
+    if (!current.presenting || frame.number != current.frameNumber) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A presenter presents only the frame that the composer hands it, while that frame presents.");
+    }
+
+    const bool handed = current.needs.screenImage && current.windowShown;
+    if (frame.screen != 0 && (!handed || frame.screen != current.screenImage.getTexture().getResource()->getImage().id)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A presenter presents the frame with the image of the screen that the frame handed it, or with none.");
+    }
+
+    if (frame.screen != 0) {
+        pushDebugGroup("haylen-presenter");
+        drawWindow();
+        popDebugGroup();
+    }
+
+    current.device.getGpu().commit();
+}
+
+// An image that a presenter inserts is a frame of the GPU device of its own, whose submission takes along what the frame recorded until then, so the frame that the presenter presents next holds the passes that come after it.
+void FrameComposer::presentImage(std::uint64_t image, int surface) {
+    State& current = *state;
+    if (!current.presenting) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A presenter presents an image only while a frame presents.");
+    }
+
+    const RenderTarget* handed = findHandedImage(image);
+    if (handed == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, "A presenter presents only the image of the screen and the spare images that the frame handed it.");
+    }
+
+    if (surface == 0) {
+        if (!current.windowShown) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "The window shows nothing, so no image presents on it.");
+        }
+
+        drawImageInto(*handed, 0, current.viewport.getFramebufferSize(), current.screenClear, current.screenWritesAlpha, "haylen-presented-image-pass");
+        current.device.getGpu().commit();
+        return;
+    }
+
+    const auto shown = std::ranges::find(current.presentations, surface, &State::Presentation::surface);
+    if (shown == current.presentations.end()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The frame shows nothing on the surface {}, so no image presents on it.", surface));
+    }
+
+    drawImageInto(*handed, surface, shown->size, shown->clear, shown->transparent, "haylen-presented-image-pass");
+    current.device.getGpu().commit();
+}
+
+const RenderTarget* FrameComposer::findHandedImage(std::uint64_t image) const noexcept {
+    const State& current = *state;
+    if (current.needs.screenImage && current.screenImage.isValid() && current.screenImage.getTexture().getResource()->getImage().id == image) {
+        return &current.screenImage;
+    }
+
+    for (const RenderTarget& spare : current.spareImages) {
+        if (spare.getTexture().getResource()->getImage().id == image) {
+            return &spare;
+        }
+    }
+
+    return nullptr;
+}
+
+// Each presented image reaches the listeners of its output first and then reaches its surface.
 void FrameComposer::renderPresentations() {
     for (const State::Presentation& presentation : state->presentations) {
         outputDrawn.emit({.surface = presentation.surface, .image = presentation.target.getTexture().getResource()->getImage(), .size = presentation.target.getSize()});
-        const math::Color clear = presentation.transparent ? presentation.clear.getPremultiplied() : presentation.clear.withAlpha(1.0F);
-        beginPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-presentation-pass", .surface = presentation.surface});
-        ++state->stats.passes;
-
-        const math::Vec2 image = presentation.target.getSize();
-        const float fit = std::min(presentation.size.x / image.x, presentation.size.y / image.y);
-        const math::Vec2 shown{std::round(image.x * fit), std::round(image.y * fit)};
-        const math::Rect2D area{std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y};
-        const FramePass pass{.kind = FramePass::Kind::Swapchain, .transparent = presentation.transparent, .bounds = {0.0F, 0.0F, presentation.size.x, presentation.size.y}};
-        copy(presentation.target, area, pass, false, shown == image ? Texture::Filter::Nearest : Texture::Filter::Linear);
-        endPass();
+        drawImageInto(presentation.target, presentation.surface, presentation.size, presentation.clear, presentation.transparent, "haylen-presentation-pass");
     }
+}
+
+// An image covers the largest area of its aspect that fits in the middle of the surface, sampled from its pixels as they are when it fits them one to one, with bars of the clear color around it.
+void FrameComposer::drawImageInto(const RenderTarget& image, int surface, math::Vec2 size, math::Color clear, bool transparent, std::string_view label) {
+    const math::Color cleared = transparent ? clear.getPremultiplied() : clear.withAlpha(1.0F);
+    beginPass({.load = gpu::Device::Load::Clear, .clear = cleared, .label = label, .surface = surface});
+    ++state->stats.passes;
+
+    const math::Vec2 pixels = image.getSize();
+    const float fit = std::min(size.x / pixels.x, size.y / pixels.y);
+    const math::Vec2 shown{std::round(pixels.x * fit), std::round(pixels.y * fit)};
+    const math::Rect2D area{std::round((size.x - shown.x) * 0.5F), std::round((size.y - shown.y) * 0.5F), shown.x, shown.y};
+    const FramePass pass{.kind = FramePass::Kind::Swapchain, .transparent = transparent, .bounds = {0.0F, 0.0F, size.x, size.y}};
+    copy(image, area, pass, false, shown == pixels ? Texture::Filter::Nearest : Texture::Filter::Linear);
+    endPass();
 }
 
 // Draws the entries of a destination by their order and then in the order they began. A stable sort would take a buffer of its own in some standard libraries.

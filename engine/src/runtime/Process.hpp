@@ -32,6 +32,7 @@
 #include "platform/SystemStateService.hpp"
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/EventQueueService.hpp"
+#include "runtime/FrameDriverService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/RuntimeCapabilities.hpp"
 #include "runtime/RuntimePlugin.hpp"
@@ -137,6 +138,9 @@ class Process final {
         return embedding;
     }
 
+    // The driver that decides when the frames of the app start, as the plugins of the process wrap it, which the runtime asks at every frame that the platform offers. The plugin of the runtime provides the driver of the engine as `haylen.platform.FrameDriver`. Throws `std::logic_error` before the plugins of the process started.
+    [[nodiscard]] FrameDriverClient getFrameDriver();
+
     // What the native parts of plugins answer, which the plugin of the runtime provides as `haylen.platform.NativeReplies`.
     [[nodiscard]] NativeRepliesService& getNativeReplies() noexcept {
         return nativeReplies;
@@ -236,6 +240,7 @@ class Process final {
     SystemStateService systemState;
     EventQueueService eventQueue;
     EmbeddingService embedding;
+    FrameDriverService frameDriver;
     NativeRepliesService nativeReplies;
     ConsoleRelay consoleRelay;
     NativeLibraries nativeLibraries;

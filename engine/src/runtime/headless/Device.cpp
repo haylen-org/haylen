@@ -97,6 +97,19 @@ void Device::resize(math::Vec2 size) {
     Process::getCurrent().postEvent({.type = Event::Type::Resized});
 }
 
+bool Device::refresh() {
+    refreshTime += kRefresh;
+    const double time = std::chrono::duration<double>(refreshTime).count();
+    const double seconds = std::chrono::duration<double>(kRefresh).count();
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(time, seconds);
+    if (!start.plays) {
+        return false;
+    }
+
+    Process::getCurrent().getEmbedding().frame(start.seconds);
+    return true;
+}
+
 void Device::setClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback) {
     if (clipboardAnswer.state == SystemAnswer::State::Granted) {
         clipboard = value;

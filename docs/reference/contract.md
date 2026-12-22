@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 236 of the contract.
+The engine follows version 237 of the contract.
 
 ## The context ai
 
@@ -3075,6 +3075,55 @@ In Lua: A tap reads the images of the outputs on the GPU through `haylen.gpu.Nat
 | --- | --- | --- | --- | --- |
 | `add(tap: object<OutputTap>, owner: owner)` | `handle<OutputTap>` | `frame` | `invalid`, `stale` | Adds a tap until its owner ends or it is removed. |
 | `remove(tap: handle<OutputTap>)` | Nothing | `frame` | `stale` | Removes a tap. |
+
+### `haylen.graphics.Presenter`
+
+A singleton service. What brings each frame of an app onto the swapchains of its surfaces, which every engine provides and which the frame composer calls for every frame that draws: it hears the markers of the frame, waits before the platform reads the input of the next frame, takes the image of the screen where it asks for it and submits and presents the frame. A plugin wraps it to stand between the frames of the app and the display, such as the frame generation of a GPU vendor, which presents frames of its own between the frames of the app, or its latency reduction, which hears the markers and waits before the input of the next frame for as long as keeps the GPU from queuing frames. The C++ layer calls it through `graphics::PresenterClient` and implements it through `graphics::PresenterProvider`.
+
+In Lua: A presenter works on the swapchains and the images of the GPU device, which no script reaches.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getNeeds()` | `struct<Needs>` | `frame` | None | Returns what the presenter needs of the frames, which the composer reads as every frame begins. |
+| `mark(marker: enum<FrameMarker>, frame: u64)` | Nothing | `frame` | None | Hears a moment of a frame. The presenter of the engine keeps nothing of them, and a presenter that wraps it hands them to its middleware. |
+| `beforeInputSample(frame: u64)` | Nothing | `frame` | `failed` | Waits, once a frame ended and before the platform reads the input of the next frame, until the displays can take another frame, so the input of the next frame reaches the screen as soon as the displays allow. The presenter of the engine waits for the swapchains of the GPU device, and a latency reduction that wraps it waits for as long as its middleware asks instead. |
+| `present(frame: struct<Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Submits the passes of the frame and presents the swapchain of every surface that the frame drew into, after the image of the screen reached the swapchain of the window where the needs ask for that image. The presenter of the engine draws that image into the swapchain itself. |
+| `presentImage(image: u64, surface: i32)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Presents an image as a frame of its own, between the passes of the frame of the app that `present` presents, such as a frame that a plugin generated between two frames of the app: it draws the image into the swapchain of the surface and submits and presents it before the frame of the app goes on. |
+
+#### The enum `Presenter.FrameMarker` of graphics
+
+A moment of a frame, in the order that every frame reaches them.
+
+| Value | Description |
+| --- | --- |
+| `simulationStart` | The engine starts the frame, once the platform handed it the input of the frame. |
+| `simulationEnd` | The app finished updating the frame. |
+| `renderSubmitStart` | The composer starts recording the passes of the frame. |
+| `renderSubmitEnd` | The composer recorded every pass of the frame, before it presents. |
+| `presentStart` | The frame starts presenting. |
+| `presentEnd` | The frame presented. |
+| `inputSample` | The engine reads the input that the platform handed the frame. |
+
+#### The struct `Presenter.Needs` of graphics
+
+What the presenter needs of the frames that the composer composes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `screenImage` | `bool` | Whether the composer draws the screen into an image that `present` hands over and leaves the swapchain of the window to the presenter, instead of drawing the screen straight into the swapchain. |
+| `spareImages` | `u32` | How many images of the size and the format of the image of the screen the composer keeps for the presenter, such as the frames that it generates, which `present` hands over with the image of the screen. |
+
+#### The struct `Presenter.Frame` of graphics
+
+The frame that the composer presents.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `number` | `u64` | The number of the frame, which grows by one with every frame of the engine and which the markers of the frame name. |
+| `screen` | `u64` | The id in `haylen.gpu.NativeInterop` of the image that holds the screen of the frame, while the needs of the presenter ask for it, and 0 when the screen drew straight into the swapchain of the window. |
+| `spares` | `list<u64>` | The ids in `haylen.gpu.NativeInterop` of the spare images that the needs of the presenter ask for. |
+| `size` | `vec2` | The size of the framebuffer of the window in pixels. |
+| `shown` | `bool` | Whether the window shows, so the frame draws into its swapchain. |
 
 ## The context graphics2d
 
@@ -10824,6 +10873,27 @@ What happened to a connection, with what it carries.
 | `kind` | `enum<EventKind>` | What happened. |
 | `data` | `bytes` | The bytes that arrived, which stay valid while the callback runs. |
 | `text` | `string` | The sentence of a failure, which stays valid while the callback runs. |
+
+### `haylen.platform.FrameDriver`
+
+A singleton service. Decides when the frames of the app start, which the runtime of every platform and of every port asks whenever the platform offers a frame: at each refresh that the display reports, such as the display link of Apple platforms, the Choreographer of Android and the animation frames of a page, or at each turn of a loop that waits on its own, such as the loop of the headless platform. The process provides the driver of the engine, which plays the offers that the frame rate of the app keeps, as `window.frameRate` of `haylen.json` and the app ask for, and advances each frame by the seconds that the offers measured since the frame before it. A plugin of the process wraps it to start the frames itself, such as a runtime of XR that waits for the frame of the headset and advances each frame by the period of its display, or a pacer of a studio that keeps a fixed step. The C++ layer calls it through `platform::FrameDriverClient` and implements it through `platform::FrameDriverProvider`.
+
+In Lua: The frames start before any script of the frame runs, and scripts pick their frame rate with `window.frameRate`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setFrameRate(framesPerSecond: i32)` | Nothing | `frame` | None | Takes the frames per second that the app asks for, which the driver of the engine keeps by playing the offers that come a whole number of refreshes after the frame before. |
+| `offer(time: f64, seconds: f64)` | `struct<Start>` | `frame` | None | Tells whether a frame starts at a frame that the platform offers and how many seconds it advances the app. A driver may hold the frame thread until its frame is due, as the frame loop of a runtime of XR does, and the platform plays the frame as soon as the call returns. |
+| `getWaitSeconds(time: f64)` | `f64` | `frame` | None | Returns the seconds from a time until an offer may start the next frame, for a platform whose loop waits on its own instead of on the display. |
+
+#### The struct `FrameDriver.Start` of platform
+
+Whether a frame starts at the offer, and the seconds it advances the app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plays` | `bool` | Whether a frame starts now. |
+| `seconds` | `f64` | The seconds that the frame advances the app, which the driver of the engine adds up over the offers that played no frame. |
 
 ## The context procedural2d
 

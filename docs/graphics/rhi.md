@@ -35,9 +35,9 @@ The [architecture guide](../core/architecture.md#layers) describes the platform 
 2. Scripts and plugins record draws in `render` and `ui`. The renderer turns each draw into vertices or instances at once.
 3. `FrameComposer::endFrame` asks every renderer to prepare its frame, where the 2D renderer sorts the canvases, merges draws into batches and writes the data of the whole frame with `writeBuffer`. The composer sends the region that changed of every changed dynamic texture in one `writeImages` call.
 4. The renderers record their passes as the composer asks: the offscreen passes of render targets, lights and effects first, the captures, then the pass into the swapchain that the composer opens. Each pass applies pipelines, bindings and uniforms and draws.
-5. `commit` submits the frame to the GPU and presents the swapchain, with the changes of the window when the frame asked for it, as [presents with the window](#presents-with-the-window) describes.
+5. The presenter of the engine calls `commit`, which submits the frame to the GPU and presents the swapchain, with the changes of the window when the frame asked for it, as [presents with the window](#presents-with-the-window) describes.
 6. `graphics::Device::collectGarbage` hands the objects released during the frame to `destroy`, and `Device::processReads` starts the readbacks that scripts asked for.
-7. `Player::frame` ends with `waitForDisplay`, which returns once the displays can take another frame, and only then does the platform read the events of the next frame, as [frame pacing](#frame-pacing) describes.
+7. `Player::frame` ends with `beforeInputSample` of the presenter, where the presenter of the engine calls `waitForDisplay`, which returns once the displays can take another frame, and only then does the platform read the events of the next frame, as [frame pacing](#frame-pacing) describes.
 
 ### Why scripts never see the API
 
@@ -433,7 +433,7 @@ Two frames in flight keep the GPU drawing one frame while the CPU records the ne
 
 ### Frame pacing
 
-The input of a frame reaches the screen as soon as the display allows when the frame reads that input only once the display can take it. So every device waits for the display in `waitForDisplay`, and never inside a frame after its input. The platform calls it between frames, before it reads the events of the next frame: `Player::frame` ends with it on every platform layer, the main callbacks of SDL, the frame thread of Android and the worker of the web, since each of them reads the events of the next frame after the frame before returned. The wait covers every surface that the frames since the last wait presented, the window and the surfaces beyond it, and a frame that presented nothing leaves nothing to wait for. The readbacks that the engine starts once a frame committed come before the wait, and some devices record them into the next frame, so only a call inside a pass breaks the contract and throws `gpu::ContractError` with `Rule::PassOrder`.
+The input of a frame reaches the screen as soon as the display allows when the frame reads that input only once the display can take it. So every device waits for the display in `waitForDisplay`, and never inside a frame after its input. The platform calls it between frames, before it reads the events of the next frame: `Player::frame` ends with it, through `beforeInputSample` of the [presenter](rendering.md#presenters), on every platform layer, the main callbacks of SDL, the frame thread of Android and the worker of the web, since each of them reads the events of the next frame after the frame before returned. The wait covers every surface that the frames since the last wait presented, the window and the surfaces beyond it, and a frame that presented nothing leaves nothing to wait for. The readbacks that the engine starts once a frame committed come before the wait, and some devices record them into the next frame, so only a call inside a pass breaks the contract and throws `gpu::ContractError` with `Rule::PassOrder`.
 
 | Device | What `waitForDisplay` waits for |
 | --- | --- |

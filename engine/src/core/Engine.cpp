@@ -43,6 +43,8 @@
 #include "haylen/core/StageHooksClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/PresenterClient.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
@@ -106,7 +108,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, st
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 15> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, StageHooksClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
+    static constexpr std::array<std::string_view, 16> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, StageHooksClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -184,11 +186,14 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(assets::AssetsClient::kName, current.assetsService->getObject());
     current.services.set(content::PackSourcesClient::kName, current.packSourcesService->getObject());
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
+    current.services.set(graphics::PresenterClient::kName, current.composer->getPresenterObject());
     current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
     current.services.set(platform::SafeAreaClient::kName, current.platform->getSafeArea().getObject());
     // The parts that the plugins of the process start in each engine belong to the app of the window, so an embedded app starts none of them.
     current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.embedded ? nullptr : current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
+    // The plugins of the app wrap the presenter of the engine as their scope starts, so the frames go through the presenter that the scope resolved.
+    current.composer->setPresenter(platform::RuntimeServices::require<graphics::PresenterClient>(current.services));
     current.pluginsService.setScope(current.plugins.get());
     current.stageHooksService = std::make_unique<StageHooksService>(*current.plugins, lifetimes.getClient());
     current.services.set(StageHooksClient::kName, current.stageHooksService->getObject());
@@ -373,12 +378,18 @@ void Engine::frame(double frameSeconds) {
     current.frames.beginFrame(current.clock.getUnscaledDelta(), platform.canDraw());
     current.lifecycleFailed = false;
 
+    // The presenter hears the moments of the frame, such as the latency reduction of a GPU vendor that measures the time from the input to the screen.
+    const graphics::PresenterClient presenter = current.composer->getPresenter();
+    const std::uint64_t number = current.frames.getMarker().frame;
+    presenter.mark(graphics::PresenterClient::FrameMarker::SimulationStart, number);
+
     try {
         runner.runPlatformStage(delta);
     } catch (const std::exception& exception) {
         reportError(exception);
     }
 
+    presenter.mark(graphics::PresenterClient::FrameMarker::InputSample, number);
     runner.runInputStage(delta);
 
     try {
@@ -410,6 +421,7 @@ void Engine::frame(double frameSeconds) {
         reportError(exception);
     }
 
+    presenter.mark(graphics::PresenterClient::FrameMarker::SimulationEnd, number);
     if (runner.isDrawing()) {
         runner.drawFrame();
     }

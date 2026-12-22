@@ -117,6 +117,7 @@ Two folders hold the boundary with the operating system. The folder `engine/src/
 | `BridgeRelay` | `platform/` | Carries the answers and events of native code to the bridge of the running engine and numbers the calls of every bridge, so a restarted app never reuses the id of a call in flight. The `NativeRepliesService` of the process keeps the one relay, which native code reaches through `Process::getCurrent()` and the platform plugin of each engine through the `core::Engine::Setup` that the player hands it. |
 | `SystemStateService` | `platform/` | Provides `haylen.platform.SystemState`, the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings that the platform reports, and hands the memory warnings, the links and the actions of screen readers to the engine through its `MemoryWarning`, `LinkRelay` and `AccessibilityRelay`. The process keeps the one instance, which the runtimes reach through `Process::getCurrent()` and every engine through its `core::Engine::Setup`. |
 | `EventQueueService` | `runtime/` | Provides `haylen.platform.EventQueue`, which turns the events that a runtime of a port posts through the contract into the events of the player. |
+| `FrameDriverService` | `runtime/` | Provides `haylen.platform.FrameDriver`, the driver of the engine that decides which refreshes of the display play a frame by the frame rate of the app, as [the frame driver](#the-frame-driver) describes. The plugin of the runtime provides it, so a plugin of the process wraps it. |
 | `EmbeddingService` | `runtime/` | Provides `haylen.core.Embedding`, which the kernel of every process holds from its start: it runs the launch phases, creates the player for the command line, starts, plays, pauses and ends its apps and the process, and reports to its listeners when an app starts, fails to start, stops or finishes a frame, which the runtime of a port drives the player through alone. |
 | `VideoDecodersService`, `VideoDecoderService`, `NativeVideoDecoder` | `platform/` | Provide `haylen.platform.VideoDecoders` and `haylen.platform.VideoDecoder` for the decoders of the platforms of the engine, which implement `NativeVideoDecoder` and read the file that the video lends them through `io::ContractPackageReader`. |
 | `AccessibilityRelay` | `platform/` | Carries the actions of screen readers, which the system state service keeps and hands it. |
@@ -418,7 +419,7 @@ A platform layer provides the window of the engine and holds a runtime that driv
 3. **A runtime** that owns the entry point and drives the player:
     - It calls `Player::create` with the command line and its `Player::Options`. It hears the apps start, fail to start and stop and each frame end through the reports of `haylen.core.Embedding`, which the frame pacer of Apple platforms and the page of the web listen to.
     - It calls `Player::openGpuDevice` until it returns `true`, which opens the window through the window service for the graphics APIs of the app in order and starts the device of the first one that starts through `gpu::Devices`, then installs its window and calls `Player::initialize`. A runtime without a window to open before the first app calls `Player::initialize` alone, which starts the device the same way.
-    - It calls `Player::frame` with the seconds since the last frame. The player replaces a GPU device that stopped working at the start of the frame and starts the app again on the new one, and plays nothing while the device cannot take the frame, as the [RHI guide](../graphics/rhi.md#lost-devices) describes.
+    - It offers every refresh of its display to `haylen.platform.FrameDriver` and calls `Player::frame` with the seconds that the driver answers when the refresh plays a frame, as [the frame driver](#the-frame-driver) describes. The player replaces a GPU device that stopped working at the start of the frame and starts the app again on the new one, and plays nothing while the device cannot take the frame, as the [RHI guide](../graphics/rhi.md#lost-devices) describes.
     - It turns the events of its window into `platform::Event` values for `Player::handleEvent`. The player resizes the device to the surface of the window before the app hears the event `resized`.
     - It asks `Player::routeBack` where a press of the back button of the platform goes: to the system only from an app that nothing launched and that does not take back, and to the app as escape everywhere else.
     - It calls `Player::cleanup` when the window closes.
@@ -519,7 +520,7 @@ The frame ends with the `FrameQueue`, which runs the calls posted during the fra
 
 A halted app, which the lifecycle options decide by the app state, skips the stages from `haylen.stage.fixedUpdate` to `haylen.stage.lateUpdate` and advances the clock by zero. An app in the background, or under an opaque screen of a plugin, also skips the stages that draw, like a covered app once it drew its covered frame, as the [lifecycle guide](lifecycle.md) explains. The game pause of `Engine::setPaused` gates scenes, autoloads, timers and tweens by their `ProcessMode` inside those stages.
 
-Once `Engine::frame` returned, `Player::frame` waits for the display through `gpu::Device::waitForDisplay`, which returns once the displays can take another frame. Every platform layer reads the events of the next frame only after that, so input reaches the screen as soon as the display allows, as [frame pacing](../graphics/rhi.md#frame-pacing) describes.
+Once `Engine::frame` returned, `Player::frame` asks the presenter of the engine for `beforeInputSample` of the next frame, and the presenter of the engine waits for the display through `gpu::Device::waitForDisplay`, which returns once the displays can take another frame, as [presenters](../graphics/rendering.md#presenters) describe. Every platform layer reads the events of the next frame only after that, so input reaches the screen as soon as the display allows, as [frame pacing](../graphics/rhi.md#frame-pacing) describes.
 
 ### Frame rate
 
@@ -531,7 +532,7 @@ The platform layer plays a frame for every refresh of the display by default, at
 - Android asks the system for the refresh that suits the rate through `ANativeWindow_setFrameRate` from Android 11 on, and for the highest refresh of the display without a rate, since a window that asks for nothing may stay at 60 hertz on a faster display. The Choreographer then calls the frames at each refresh.
 - The web keeps the animation frames of the browser, one for each refresh, because timers fire too late to pace frames.
 
-Then `platform::FrameRateGate` decides which refreshes play a frame. A refresh plays when it comes no more than a quarter of a frame early, so frames always come a whole number of refreshes apart, and they average the rate when the display refreshes faster than it. A display of 120 hertz shows an app of 60 frames per second at every other refresh, and a display of 144 hertz shows it two or three refreshes apart. The app measures each frame from the one it played before, so the time it sees grows by the real time between its frames.
+Then the frame driver of the process decides which refreshes play a frame, as the next section describes, and the driver of the engine does it through `platform::FrameRateGate`. A refresh plays when it comes no more than a quarter of a frame early, so frames always come a whole number of refreshes apart, and they average the rate when the display refreshes faster than it. A display of 120 hertz shows an app of 60 frames per second at every other refresh, and a display of 144 hertz shows it two or three refreshes apart. The app measures each frame from the one it played before, so the time it sees grows by the real time between its frames.
 
 ```lua
 local window = require('haylen.window')
@@ -539,6 +540,44 @@ local window = require('haylen.window')
 window.setFrameRate(30)
 print(window.frameRate())
 ```
+
+### The frame driver
+
+The frame driver, the service `haylen.platform.FrameDriver` of the plugin contract, decides when a frame of the app starts. The runtime of every platform, and of every port, offers each refresh of its display to the driver with `offer`, the time of the refresh and the seconds since the refresh before, and plays a frame only when the driver answers that the refresh plays one, with the seconds that the frame advances the clock of the app. The process provides the driver of the engine, which plays the refreshes that the frame rate of the app keeps and advances each frame by the seconds of every refresh since the frame before, and the service window hands it the frame rate of the app through `setFrameRate`. The runtime asks `getWaitSeconds` how long it may sleep before the next frame is due where it paces the frames with a timer of its own.
+
+A plugin of the process wraps the driver to decide instead, such as an XR runtime that starts each frame when its compositor wants one, or a fixed step that plays every other refresh and advances each frame by the same time:
+
+```cpp
+class FixedPacing final : public haylen::core::Plugin, public haylen::platform::FrameDriverProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("my-studio.fixed-pacing");
+        definition.setScope(haylen::core::PluginDefinition::Scope::Process);
+        definition.wrap(haylen::platform::FrameDriverClient::kName, getObject(), inner);
+    }
+
+    void setFrameRate(std::int32_t framesPerSecond) noexcept override {
+        haylen::platform::FrameDriverClient(inner).setFrameRate(framesPerSecond);
+    }
+
+    // Plays every other refresh and advances each frame by the same step.
+    haylen::platform::FrameDriverClient::Start offer(double, double) noexcept override {
+        ++refreshes;
+        return {.plays = refreshes % 2 == 0, .seconds = kStep};
+    }
+
+    double getWaitSeconds(double time) noexcept override {
+        return haylen::platform::FrameDriverClient(inner).getWaitSeconds(time);
+    }
+
+  private:
+    static constexpr double kStep = 1.0 / 30.0;
+    HaylenObject inner{};
+    std::uint64_t refreshes = 0;
+};
+```
+
+The frames that the system itself asks for still play without an offer, such as the frames of the ambient mode of a watch and the frames of an Apple app that plays audio in the background, and the dedicated server `haylen-server` keeps the ticks of its own loop.
 
 ### Wayland
 

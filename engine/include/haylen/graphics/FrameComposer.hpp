@@ -8,12 +8,14 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Signal.hpp"
 #include "haylen/debug/StatsSource.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/PresenterClient.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -30,7 +32,7 @@ namespace haylen::graphics {
 class FrameSource;
 class ScreenCanvas;
 
-// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, commits the frame and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
+// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, presents the frame through its presenter and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
 class FrameComposer final : public debug::StatsSource {
   public:
     // The passes and draw calls that the composer itself made in the last frame: captures, the swapchain pass, the screen image and the outputs.
@@ -120,7 +122,21 @@ class FrameComposer final : public debug::StatsSource {
     // Marks the frame as one that cuts shapes out of the window, such as the native views that a web page with WebGL2 places under the canvas of the window, which the erase blend of the 2D renderer takes out of what lies over them. Such a frame writes the alpha of the window as a transparent window does, while an opaque window still clears it to 1, and the mark lasts until the frame ends.
     void cutWindow() noexcept;
 
-    // Renders and commits the frame. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
+    // The presenter that the frames go through, which starts as the presenter of the engine whose object `getPresenterObject` returns, and which an engine replaces with the presenter that the plugins of the app wrap around it.
+    [[nodiscard]] HaylenObject getPresenterObject() noexcept;
+    void setPresenter(PresenterClient value) noexcept;
+    [[nodiscard]] PresenterClient getPresenter() const noexcept;
+
+    // The number of the frame that presents next, which the markers of the frame and the presenter name.
+    void setFrameNumber(std::uint64_t value) noexcept;
+
+    // What the presenter of the engine does with a frame: it draws the image of the screen into the swapchain of the window, where the needs of the presenter had the screen drawn into an image, and submits and presents the frame. Throws `core::ContractError` for a frame that is not the one that presents.
+    void presentFrame(const PresenterClient::Frame& frame);
+
+    // Draws an image that the frame handed the presenter into the swapchain of a surface, as large as it fits, and submits and presents it as a frame of its own before the frame goes on. Throws `core::ContractError` for an image that the frame did not hand over and for a surface that the frame shows nothing on.
+    void presentImage(std::uint64_t image, int surface);
+
+    // Renders the frame and presents it through the presenter. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
     void endFrame(bool transparent);
 
     // Hands the GPU capture of the frame to its tool, reads the screen back for the reads that the frame answers and runs the reads of the device that finished.
@@ -142,6 +158,12 @@ class FrameComposer final : public debug::StatsSource {
     void renderOffscreen();
     void renderCapture(std::size_t index);
     void renderScreen(bool transparent);
+    void drawWindow();
+    void drawImageInto(const RenderTarget& image, int surface, math::Vec2 size, math::Color clear, bool transparent, std::string_view label);
+    [[nodiscard]] const RenderTarget* findHandedImage(std::uint64_t image) const noexcept;
+    [[nodiscard]] gpu::Device::PixelFormat getScreenFormat() const noexcept;
+    void keepSpareImages(math::Vec2 size);
+    void present();
     void renderPresentations();
     void compositeEntries(std::size_t destination, const FramePass& pass);
     [[nodiscard]] FramePass makeImagePass(const RenderTarget& image, bool transparent) const;

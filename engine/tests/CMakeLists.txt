@@ -306,6 +306,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/FrameComposerTests.cpp
   graphics/FrameSourcesTests.cpp
   graphics/NativeInteropTests.cpp
+  graphics/PresenterServiceTests.cpp
   graphics/GradientTests.cpp
   graphics/RenderGraphTests.cpp
   graphics/GizmoInputTests.cpp
@@ -420,7 +421,9 @@ set(HAYLEN_TEST_SOURCES
   platform/StreamTests.cpp
   runtime/SystemFontReaderTests.cpp
   runtime/FrameCallbackGateTests.cpp
+  runtime/FrameDriverServiceTests.cpp
   runtime/FrameRateGateTests.cpp
+  runtime/headless/DeviceTests.cpp
   runtime/ProcessorCheckTests.cpp
   platform/PixelDensityCapTests.cpp
   runtime/android/GamepadStatesTests.cpp

@@ -24,6 +24,7 @@
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
+#include "haylen/platform/FrameDriverClient.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
@@ -263,9 +264,7 @@ void Runtime::onFrameCallback(std::int64_t frameNanoseconds, void* data) {
 
         runtime.requestFrame();
         const double now = static_cast<double>(frameNanoseconds) / 1.0e9;
-        if (runtime.frameRate.takeFrame(now)) {
-            runtime.drawFrame(now);
-        }
+        runtime.offerFrame(now);
     });
     // clang-format on
 }
@@ -350,12 +349,13 @@ void Runtime::loop() {
 
         // A frame that presented nothing, such as one of an app that redraws on change while nothing changed, left no swap to pace the next one, so the refresh of the display paces it.
         const double now = getTime();
-        FrameRateGate& gate = frameRate.getTarget() == 0 && !Player::isDrawing() ? refreshRate : frameRate;
-        if (pacer.isDrawing() && gate.takeFrame(now)) {
-            drawFrame(now);
+        const bool refreshPaces = frameRate == 0 && !Player::isDrawing();
+        if (pacer.isDrawing() && (!refreshPaces || refreshRate.takeFrame(now))) {
+            offerFrame(now);
         }
 
-        ALooper_pollOnce(pacer.isDrawing() ? static_cast<int>(std::ceil(gate.getWaitSeconds(getTime()) * 1000.0)) : tick(), nullptr, nullptr, nullptr);
+        const double wait = refreshPaces ? refreshRate.getWaitSeconds(getTime()) : Process::getCurrent().getFrameDriver().getWaitSeconds(getTime());
+        ALooper_pollOnce(pacer.isDrawing() ? static_cast<int>(std::ceil(wait * 1000.0)) : tick(), nullptr, nullptr, nullptr);
     }
 }
 
@@ -506,7 +506,7 @@ void Runtime::setMaxPixelDensity(float cap) {
 }
 
 void Runtime::setFrameRate(int framesPerSecond) {
-    frameRate.setTarget(framesPerSecond);
+    frameRate = framesPerSecond;
     voteFrameRate();
 }
 
@@ -517,7 +517,7 @@ void Runtime::voteFrameRate() {
         return;
     }
 
-    float rate = static_cast<float>(frameRate.getTarget());
+    float rate = static_cast<float>(frameRate);
     if (rate == 0.0F) {
         rate = getHighestRefreshRate();
     }
@@ -552,7 +552,15 @@ void Runtime::startApp() {
 }
 
 // The app of an activity starts with the first frame, when the activity first shows its window.
-void Runtime::drawFrame(double now) {
+// The pacer measures the seconds since the last offer or tick, so the offers that play no frame keep their time in the driver for the frame that plays next.
+void Runtime::offerFrame(double now) {
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(now, pacer.takeElapsed(now));
+    if (start.plays) {
+        drawFrame(start.seconds);
+    }
+}
+
+void Runtime::drawFrame(double seconds) {
     if (ended) {
         return;
     }
@@ -562,7 +570,7 @@ void Runtime::drawFrame(double now) {
     }
 
     parts.outputs->beginFrame();
-    Player::frame(pacer.takeElapsed(now));
+    Player::frame(seconds);
     parts.outputs->endFrame();
     finishFrame();
 }
@@ -574,7 +582,7 @@ void Runtime::changeAmbient(const Ambient& value) {
     runOnFrameThread([this, active = value.active] {
         pacer.setAmbient(active);
         if (pacer.isAmbientShown()) {
-            drawFrame(getTime());
+            drawFrame(pacer.takeElapsed(getTime()));
         }
     });
     // clang-format on
@@ -584,7 +592,7 @@ void Runtime::updateAmbient() {
     // clang-format off
     runOnFrameThread([this] {
         if (pacer.isAmbientShown()) {
-            drawFrame(getTime());
+            drawFrame(pacer.takeElapsed(getTime()));
         }
     });
     // clang-format on

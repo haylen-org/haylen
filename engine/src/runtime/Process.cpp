@@ -1,6 +1,7 @@
 #include "runtime/Process.hpp"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -10,6 +11,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
@@ -49,6 +51,7 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
     plugin->provide(streams);
     plugin->provide(covers);
     plugin->provide(dataViews);
+    plugin->provide(frameDriver);
     value.provide(*plugin);
     checkRequired(*plugin);
     if (!bundledPackage) {
@@ -116,6 +119,17 @@ Process& Process::getCurrent() {
     }
 
     return *current;
+}
+
+// The plugins of the process may wrap the driver of the engine, so the runtime asks the one that the kernel holds once they started.
+FrameDriverClient Process::getFrameDriver() {
+    static const HaylenName name = core::Names::intern(FrameDriverClient::kName);
+    const std::optional<HaylenObject> object = kernel.getServices().find(name);
+    if (!object) {
+        throw std::logic_error("The frames of the app start only once the plugins of the process started. Launch the process before its runtime offers frames.");
+    }
+
+    return FrameDriverClient(*object);
 }
 
 void Process::setPlayer(std::unique_ptr<Player> value) noexcept {

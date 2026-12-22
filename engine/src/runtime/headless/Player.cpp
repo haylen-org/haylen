@@ -1,6 +1,7 @@
 #include "runtime/headless/Player.hpp"
 
 #include <charconv>
+#include <chrono>
 #include <exception>
 #include <filesystem>
 #include <optional>
@@ -97,10 +98,10 @@ int Player::play(const Options& options) {
             break;
         }
 
-        embedding.frame(std::chrono::duration<double>(kFrameTime).count());
+        static_cast<void>(device.refresh());
 
         ++frame;
-        next += kFrameTime;
+        next += Device::kRefresh;
         std::this_thread::sleep_until(next);
     }
 

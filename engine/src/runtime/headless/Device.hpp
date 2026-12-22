@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -228,6 +229,12 @@ class Device : public NativeWindow {
         focusable = value;
     }
     void keepScreenOn(bool value, const std::function<void(SystemAnswer answer)>& callback);
+    // The time between two refreshes of the display of the device.
+    static constexpr std::chrono::nanoseconds kRefresh{16'666'667};
+
+    // Offers the frame driver of the process the frame of the next refresh of the display, which comes `kRefresh` after the one before on a clock of the device, so every run offers the same frames whatever the machine, and plays the frame that the driver starts. Returns whether a frame played.
+    bool refresh();
+
     // The frame rate that the app asks for with `window.frameRate`, or 0 for the refresh of the display.
     [[nodiscard]] int getFrameRate() const noexcept {
         return frameRate;
@@ -317,6 +324,7 @@ class Device : public NativeWindow {
     bool closed = false;
     bool screenKeptOn = false;
     int frameRate = 0;
+    std::chrono::nanoseconds refreshTime{0};
     bool focusable = true;
     bool takingFrames = true;
     bool finishingHalts = false;

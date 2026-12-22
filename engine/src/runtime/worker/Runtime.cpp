@@ -15,6 +15,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/FrameDriverClient.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
@@ -77,7 +78,7 @@ Runtime* Runtime::find() noexcept {
 }
 
 void Runtime::setFrameRate(int framesPerSecond) {
-    frameRate.setTarget(framesPerSecond);
+    frameRate = framesPerSecond;
     updateTiming();
 }
 
@@ -217,12 +218,13 @@ void Runtime::frame() {
     }
 
     const double milliseconds = emscripten_get_now();
-    if (!frameRate.takeFrame(milliseconds / 1000.0)) {
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(milliseconds / 1000.0, timer.next(static_cast<std::uint64_t>(milliseconds * 1.0e6)));
+    if (!start.plays) {
         return;
     }
 
     readGamepads();
-    Player::frame(timer.next(static_cast<std::uint64_t>(milliseconds * 1.0e6)));
+    Player::frame(start.seconds);
 }
 
 // The app starts once its window opened, which takes some frames while WebGPU prepares, since the browser hands its adapter over in a later turn of the event loop of the worker.
@@ -284,7 +286,7 @@ void Runtime::updateTiming() {
         return;
     }
 
-    const int target = frameRate.getTarget();
+    const int target = frameRate;
     const int rate = target > 0 ? std::min(target, kHiddenRate) : kHiddenRate;
     emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, 1000 / rate);
 }

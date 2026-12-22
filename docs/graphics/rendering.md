@@ -190,6 +190,63 @@ const auto taps = engine.getClient<haylen::graphics::OutputTapsClient>();
 const HaylenHandle tap = taps.add(streamer.getClient(), owner);
 ```
 
+### Presenters
+
+The presenter, the service `haylen.graphics.Presenter` of the plugin contract, brings each frame of the app onto the swapchains of its surfaces. Every engine provides one, and the composer calls it for every frame that draws:
+
+- `getNeeds` tells, as every frame begins, whether the presenter takes the image of the screen and how many spare images of its size and format the composer keeps for it.
+- `mark` hears the moments of each frame by its number: the start and the end of the simulation, the moment the frame reads its input, the start and the end of the submit of the render and the start and the end of the present.
+- `beforeInputSample` runs once a frame ended and before the platform reads the input of the next frame. The presenter of the engine waits there for the displays through `gpu::Device::waitForDisplay`, as [frame pacing](rhi.md#frame-pacing) describes.
+- `present` submits the passes of the frame and presents the swapchain of every surface the frame drew into. When the needs ask for the image of the screen, the screen draws into that image instead of the swapchain of the window, and `present` hands it over with the spare images as ids of `haylen.gpu.NativeInterop`, so the presenter of the engine draws it into the swapchain itself.
+- `presentImage` presents one of those images as a frame of its own on a surface before the frame of the app, where surface 0 is the window and every other surface is an output that the frame drew. An image that the frame did not hand over fails with `stale`, and a call outside `present` or onto a surface that shows nothing fails with `invalid`.
+
+A plugin wraps the presenter to stand between the frames of the app and the display, such as the frame generation of a GPU vendor, which draws the frames between two frames of the app into the spare images through a native scope of the device and presents each one with `presentImage`, or its latency reduction, which hands the markers to its middleware and waits in `beforeInputSample` for as long as keeps the GPU from queuing frames:
+
+```cpp
+#include "haylen/graphics/PresenterClient.hpp"
+#include "haylen/graphics/PresenterProvider.hpp"
+
+class FrameGeneration final : public haylen::core::Plugin, public haylen::graphics::PresenterProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("my-studio.frame-generation");
+        definition.wrap(haylen::graphics::PresenterClient::kName, getObject(), inner);
+    }
+
+    haylen::graphics::PresenterClient::Needs getNeeds() noexcept override {
+        return {.screenImage = true, .spareImages = 1};
+    }
+
+    void mark(haylen::graphics::PresenterClient::FrameMarker marker, std::uint64_t frame) noexcept override {
+        haylen::graphics::PresenterClient(inner).mark(marker, frame);
+    }
+
+    void beforeInputSample(std::uint64_t frame) override {
+        haylen::graphics::PresenterClient(inner).beforeInputSample(frame);
+    }
+
+    // Presents the frame that it generates between the last frame and this one, then the frame of the app.
+    void present(const haylen::graphics::PresenterClient::Frame& frame) override {
+        const haylen::graphics::PresenterClient presenter(inner);
+        if (frame.screen != 0) {
+            generate(frame.screen, frame.spares[0]);
+            presenter.presentImage(frame.spares[0], 0);
+        }
+
+        presenter.present(frame);
+    }
+
+    void presentImage(std::uint64_t image, std::int32_t surface) override {
+        haylen::graphics::PresenterClient(inner).presentImage(image, surface);
+    }
+
+  private:
+    void generate(std::uint64_t screen, std::uint64_t target);
+
+    HaylenObject inner{};
+};
+```
+
 ## The render graph
 
 The render graph, `graphics::RenderGraph`, describes passes by what they read and draw, which 2D, 3D and XR share. The composer holds the graph of each frame, `FrameComposer::getRenderGraph()`, which the renderers build while the app draws and up to their `upload`, and whose passes run before the passes of the entries, so an entry reads the images that the graph drew.

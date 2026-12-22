@@ -144,7 +144,9 @@ class Runtime final {
     void voteFrameRate();
     [[nodiscard]] float getHighestRefreshRate() const;
     void startApp();
-    void drawFrame(double now);
+    // Offers the frame driver of the process the frame of the time and draws the frame that it starts.
+    void offerFrame(double now);
+    void drawFrame(double seconds);
     [[nodiscard]] int tick();
     void finishFrame();
     void reportBack();
@@ -170,7 +172,9 @@ class Runtime final {
     // What only the frame thread reaches: the activity attached to the app, its looper, the Choreographer that paces its frames from Android 10 on, and the state of the app.
     GameActivity* activity = nullptr;
     FramePacer pacer;
-    FrameRateGate frameRate;
+
+    // The frames per second that the app asks for, or 0 for every refresh, which the window votes for while the frame driver of the process decides which frames play.
+    int frameRate = 0;
 
     // Paces the frames that present nothing at the refresh of the display, on devices whose loop the swap of each frame paces instead of the Choreographer.
     FrameRateGate refreshRate;

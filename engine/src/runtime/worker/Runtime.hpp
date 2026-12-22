@@ -10,7 +10,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Pen.hpp"
 #include "platform/Touches.hpp"
-#include "runtime/FrameRateGate.hpp"
 #include "runtime/FrameTimer.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/worker/Events.hpp"
@@ -93,7 +92,9 @@ class Runtime final {
     Events events;
     Gamepads gamepads;
     FrameTimer timer;
-    FrameRateGate frameRate;
+
+    // The frames per second that the app asks for, or 0 for every refresh, which the timers of a hidden page follow while the frame driver of the process decides which frames play.
+    int frameRate = 0;
     bool started = false;
     bool closing = false;
     bool hidden = false;

@@ -100,6 +100,183 @@
         {"name": "add", "documentation": "Adds a tap until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "tap", "type": "object<OutputTap>", "documentation": "The tap, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the tap, or 0 for a tap that stays until it is removed."}], "returns": {"type": "handle<OutputTap>", "documentation": "The handle of the tap, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a tap.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "tap", "type": "handle<OutputTap>", "documentation": "The tap."}]}
       ]
+    },
+    {
+      "name": "Presenter",
+      "kind": "singleton",
+      "documentation": "What brings each frame of an app onto the swapchains of its surfaces, which every engine provides and which the frame composer calls for every frame that draws: it hears the markers of the frame, waits before the platform reads the input of the next frame, takes the image of the screen where it asks for it and submits and presents the frame. A plugin wraps it to stand between the frames of the app and the display, such as the frame generation of a GPU vendor, which presents frames of its own between the frames of the app, or its latency reduction, which hears the markers and waits before the input of the next frame for as long as keeps the GPU from queuing frames.",
+      "lua": {
+        "reason": "A presenter works on the swapchains and the images of the GPU device, which no script reaches."
+      },
+      "enums": [
+        {
+          "name": "FrameMarker",
+          "documentation": "A moment of a frame, in the order that every frame reaches them.",
+          "values": [
+            {
+              "name": "simulationStart",
+              "documentation": "The engine starts the frame, once the platform handed it the input of the frame."
+            },
+            {
+              "name": "simulationEnd",
+              "documentation": "The app finished updating the frame."
+            },
+            {
+              "name": "renderSubmitStart",
+              "documentation": "The composer starts recording the passes of the frame."
+            },
+            {
+              "name": "renderSubmitEnd",
+              "documentation": "The composer recorded every pass of the frame, before it presents."
+            },
+            {
+              "name": "presentStart",
+              "documentation": "The frame starts presenting."
+            },
+            {
+              "name": "presentEnd",
+              "documentation": "The frame presented."
+            },
+            {
+              "name": "inputSample",
+              "documentation": "The engine reads the input that the platform handed the frame."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Needs",
+          "documentation": "What the presenter needs of the frames that the composer composes.",
+          "fields": [
+            {
+              "name": "screenImage",
+              "type": "bool",
+              "documentation": "Whether the composer draws the screen into an image that `present` hands over and leaves the swapchain of the window to the presenter, instead of drawing the screen straight into the swapchain."
+            },
+            {
+              "name": "spareImages",
+              "type": "u32",
+              "documentation": "How many images of the size and the format of the image of the screen the composer keeps for the presenter, such as the frames that it generates, which `present` hands over with the image of the screen."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "The frame that the composer presents.",
+          "fields": [
+            {
+              "name": "number",
+              "type": "u64",
+              "documentation": "The number of the frame, which grows by one with every frame of the engine and which the markers of the frame name."
+            },
+            {
+              "name": "screen",
+              "type": "u64",
+              "documentation": "The id in `haylen.gpu.NativeInterop` of the image that holds the screen of the frame, while the needs of the presenter ask for it, and 0 when the screen drew straight into the swapchain of the window."
+            },
+            {
+              "name": "spares",
+              "type": "list<u64>",
+              "documentation": "The ids in `haylen.gpu.NativeInterop` of the spare images that the needs of the presenter ask for."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of the framebuffer of the window in pixels."
+            },
+            {
+              "name": "shown",
+              "type": "bool",
+              "documentation": "Whether the window shows, so the frame draws into its swapchain."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getNeeds",
+          "documentation": "Returns what the presenter needs of the frames, which the composer reads as every frame begins.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Needs>",
+            "documentation": "The needs. The presenter of the engine needs no image."
+          }
+        },
+        {
+          "name": "mark",
+          "documentation": "Hears a moment of a frame. The presenter of the engine keeps nothing of them, and a presenter that wraps it hands them to its middleware.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "marker",
+              "type": "enum<FrameMarker>",
+              "documentation": "The moment."
+            },
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The number of the frame."
+            }
+          ]
+        },
+        {
+          "name": "beforeInputSample",
+          "documentation": "Waits, once a frame ended and before the platform reads the input of the next frame, until the displays can take another frame, so the input of the next frame reaches the screen as soon as the displays allow. The presenter of the engine waits for the swapchains of the GPU device, and a latency reduction that wraps it waits for as long as its middleware asks instead.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The number of the frame whose input the platform reads next."
+            }
+          ]
+        },
+        {
+          "name": "present",
+          "documentation": "Submits the passes of the frame and presents the swapchain of every surface that the frame drew into, after the image of the screen reached the swapchain of the window where the needs ask for that image. The presenter of the engine draws that image into the swapchain itself.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The frame."
+            }
+          ]
+        },
+        {
+          "name": "presentImage",
+          "documentation": "Presents an image as a frame of its own, between the passes of the frame of the app that `present` presents, such as a frame that a plugin generated between two frames of the app: it draws the image into the swapchain of the surface and submits and presents it before the frame of the app goes on.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "image",
+              "type": "u64",
+              "documentation": "The id in `haylen.gpu.NativeInterop` of the image, one that `present` handed over, which fails with `stale` once the image is gone."
+            },
+            {
+              "name": "surface",
+              "type": "i32",
+              "documentation": "The surface, 0 for the window, which fails with `invalid` for a surface that the device does not have."
+            }
+          ]
+        }
+      ]
     }
   ]
 }

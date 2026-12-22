@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8e6236bd88bc45b786fbb19c5fb9635060bbf1ae0f7002ef5fb8b12c84cba85a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf74d39f128a0462ef25f98b863a7c2f6c7a61f894176c07b0edcdd0b490ea26`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1262,6 +1262,16 @@ typedef struct HaylenPlatformSocketsEvent {
 // The id of the type of `HaylenPlatformSocketsEvent`, the hash of `haylen.platform.Sockets.Event`.
 static const uint64_t HAYLEN_PLATFORM_SOCKETS_EVENT_TYPE = 0xEB4ED61061E75A73ULL;
 
+// Whether a frame starts at the offer, and the seconds it advances the app.
+typedef struct HaylenPlatformFrameDriverStart {
+    HaylenStruct header;
+    bool plays;
+    double seconds;
+} HaylenPlatformFrameDriverStart;
+
+// The id of the type of `HaylenPlatformFrameDriverStart`, the hash of `haylen.platform.FrameDriver.Start`.
+static const uint64_t HAYLEN_PLATFORM_FRAME_DRIVER_START_TYPE = 0x25086DF2C1B55C5AULL;
+
 // One hold of the time in the background, which lasts until its owner ends or it is released.
 typedef struct HaylenPlatformBackgroundHoldTable {
     // Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback.
@@ -2127,6 +2137,19 @@ typedef struct HaylenPlatformSocketsTable {
     // Opens a connection to a host and a port, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it.
     HaylenResult (*connect)(void* self, HaylenString host, int32_t port, const HaylenPlatformSocketsOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error);
 } HaylenPlatformSocketsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformFrameDriverTable`.
+static const char HAYLEN_PLATFORM_FRAME_DRIVER_SERVICE[] = "haylen.platform.FrameDriver";
+
+// Decides when the frames of the app start, which the runtime of every platform and of every port asks whenever the platform offers a frame: at each refresh that the display reports, such as the display link of Apple platforms, the Choreographer of Android and the animation frames of a page, or at each turn of a loop that waits on its own, such as the loop of the headless platform. The process provides the driver of the engine, which plays the offers that the frame rate of the app keeps, as `window.frameRate` of `haylen.json` and the app ask for, and advances each frame by the seconds that the offers measured since the frame before it. A plugin of the process wraps it to start the frames itself, such as a runtime of XR that waits for the frame of the headset and advances each frame by the period of its display, or a pacer of a studio that keeps a fixed step.
+typedef struct HaylenPlatformFrameDriverTable {
+    // Takes the frames per second that the app asks for, which the driver of the engine keeps by playing the offers that come a whole number of refreshes after the frame before.
+    void (*setFrameRate)(void* self, int32_t framesPerSecond);
+    // Tells whether a frame starts at a frame that the platform offers and how many seconds it advances the app. A driver may hold the frame thread until its frame is due, as the frame loop of a runtime of XR does, and the platform plays the frame as soon as the call returns.
+    void (*offer)(void* self, double time, double seconds, HaylenPlatformFrameDriverStart* result);
+    // Returns the seconds from a time until an offer may start the next frame, for a platform whose loop waits on its own instead of on the display.
+    double (*getWaitSeconds)(void* self, double time);
+} HaylenPlatformFrameDriverTable;
 
 #ifdef __cplusplus
 }

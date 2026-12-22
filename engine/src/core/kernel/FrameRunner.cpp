@@ -177,6 +177,7 @@ void FrameRunner::render() {
     try {
         const debug::ProfileScope scope(profiler, "submit");
         composer.setWindowShown(platform.isWindowShown());
+        composer.setFrameNumber(state.frames.getMarker().frame);
         composer.endFrame(platform.isFrameTransparent());
     } catch (const std::exception& exception) {
         engine.reportError(exception);

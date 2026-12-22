@@ -22,7 +22,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/NativeHandlesClient.hpp"
 #include "haylen/platform/Window.hpp"
-#include "runtime/FrameRateGate.hpp"
 #include "runtime/FrameTimer.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/sdl/Events.hpp"
@@ -256,7 +255,9 @@ class Runtime final {
     TextInput textInput{window};
 #endif
     FrameTimer timer;
-    FrameRateGate frameRate;
+
+    // The frames per second that the app asks for, or 0 for every refresh, which the pacer and the rate of the main callbacks follow while the frame driver of the process decides which of their frames play.
+    int frameRate = 0;
     std::vector<platform::Event> translated;
     bool transparent = false;
     bool started = false;

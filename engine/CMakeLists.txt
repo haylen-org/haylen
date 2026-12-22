@@ -525,6 +525,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/BasisTexture.cpp
   src/graphics/NativeInteropService.cpp
   src/graphics/OutputTapsService.cpp
+  src/graphics/PresenterService.cpp
   src/graphics/PixelMemory.cpp
   src/graphics/PlatformFrames.cpp
   src/graphics/Readbacks.cpp
@@ -1853,6 +1854,7 @@ haylen_enable_coverage(haylen-content-writer)
 # The parts of the runtime that compile on every platform, which the tests link without an app entry point: the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform.
 add_library(haylen-portable-runtime STATIC
   src/runtime/EmbeddingService.cpp
+  src/runtime/FrameDriverService.cpp
   src/runtime/EventQueueService.cpp
   src/runtime/ServiceWindow.cpp
   src/runtime/Player.cpp

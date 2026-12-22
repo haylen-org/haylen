@@ -208,6 +208,7 @@ class Player final {
     void play(double seconds);
     void replaceLostDevice();
     void endSplashScreenWhenDue();
+    void waitBeforeInput();
     void launch();
     void leaveFailedStart();
     void launchWhenReady();

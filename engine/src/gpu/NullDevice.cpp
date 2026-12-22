@@ -831,9 +831,10 @@ void NullDevice::commit() {
     // The records of both frames keep their storage, so a frame that repeats the one before it allocates nothing.
     lastFrame.passes.resize(recordedPasses);
 
+    bool presented = false;
     for (std::size_t index = 0; index < recordedPasses; ++index) {
         const PassRecord& made = currentFrame.passes[index];
-        presentedSinceWait = presentedSinceWait || made.swapchain;
+        presented = presented || made.swapchain;
         PassRecord& kept = lastFrame.passes[index];
         kept.swapchain = made.swapchain;
         kept.surface = made.surface;
@@ -848,6 +849,8 @@ void NullDevice::commit() {
         kept.groups.assign(made.groups);
     }
 
+    presentedSinceWait = presentedSinceWait || presented;
+    presents += presented ? 1 : 0;
     lastFrame.barriers.resize(recordedBarriers);
     for (std::size_t index = 0; index < recordedBarriers; ++index) {
         const BarrierRecord& made = currentFrame.barriers[index];

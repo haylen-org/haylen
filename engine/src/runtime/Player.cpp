@@ -23,10 +23,12 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -527,8 +529,8 @@ void Player::frame(double seconds) {
 
     Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::FrameFinished);
 
-    // Every platform reads the events of the next frame after this one returns, so the frame ends once the displays can take another frame, and that input reaches the screen as soon as they allow.
-    runtime.engine->getGraphics().getGpu().waitForDisplay();
+    // Every platform reads the events of the next frame after this one returns, so the frame ends with the wait of the presenter, which the presenter of the engine spends until the displays can take another frame, and that input reaches the screen as soon as they allow. A presenter that fails waits no more, and its failure reaches the app as an error of the frame.
+    runtime.waitBeforeInput();
 
     // A restart or a launch happens between frames, where no engine code is on the stack.
     if (runtime.engine->isRestartRequested()) {
@@ -586,6 +588,15 @@ void Player::launchPackage(const core::Engine::Launch& request) {
 void Player::returnToLauncher() {
     LaunchStack::Return launcher = launches.pop();
     replace(load([&launcher] { return std::move(launcher.package); }));
+}
+
+void Player::waitBeforeInput() {
+    const std::uint64_t next = engine->getFrames().getMarker().frame + 1;
+    try {
+        engine->getFrameComposer().getPresenter().beforeInputSample(next);
+    } catch (const std::exception& error) {
+        engine->reportError(error);
+    }
 }
 
 // The launch screen of the platform stays until the app drew its first complete frame and the splash of haylen.json lasted its duration since the launch. It ends as the next frame starts, which leaves the GPU a whole frame to present the complete one, so a window that shows at that moment never shows the frame before it.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c7aa21561fc08ffbf2c58255b40cb763244c255950f64ca130d435275d5804f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9dd6301968869a5917c8a8fea435dfc572819cca33e83d57066ba561c448a349`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -58,6 +58,33 @@ typedef struct HaylenGraphicsOutputTapImage {
 // The id of the type of `HaylenGraphicsOutputTapImage`, the hash of `haylen.graphics.OutputTap.Image`.
 static const uint64_t HAYLEN_GRAPHICS_OUTPUT_TAP_IMAGE_TYPE = 0x4BB6F5385DE799A8ULL;
 
+// A moment of a frame, in the order that every frame reaches them.
+enum HaylenGraphicsPresenterFrameMarker { HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_SIMULATION_START = 0, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_SIMULATION_END = 1, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_RENDER_SUBMIT_START = 2, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_RENDER_SUBMIT_END = 3, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_PRESENT_START = 4, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_PRESENT_END = 5, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_INPUT_SAMPLE = 6 };
+
+// What the presenter needs of the frames that the composer composes.
+typedef struct HaylenGraphicsPresenterNeeds {
+    HaylenStruct header;
+    bool screenImage;
+    uint32_t spareImages;
+} HaylenGraphicsPresenterNeeds;
+
+// The id of the type of `HaylenGraphicsPresenterNeeds`, the hash of `haylen.graphics.Presenter.Needs`.
+static const uint64_t HAYLEN_GRAPHICS_PRESENTER_NEEDS_TYPE = 0x42A3DB3B2A8DF116ULL;
+
+// The frame that the composer presents.
+typedef struct HaylenGraphicsPresenterFrame {
+    HaylenStruct header;
+    uint64_t number;
+    uint64_t screen;
+    const uint64_t* spares;
+    size_t sparesCount;
+    HaylenVec2 size;
+    bool shown;
+} HaylenGraphicsPresenterFrame;
+
+// The id of the type of `HaylenGraphicsPresenterFrame`, the hash of `haylen.graphics.Presenter.Frame`.
+static const uint64_t HAYLEN_GRAPHICS_PRESENTER_FRAME_TYPE = 0xFECF4E4529CF3A7AULL;
+
 // A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphicsFrameSourceTable {
     // Starts a frame, before the app draws it.
@@ -111,6 +138,23 @@ typedef struct HaylenGraphicsOutputTapsTable {
     // Removes a tap.
     HaylenResult (*remove)(void* self, HaylenHandle tap, HaylenError* error);
 } HaylenGraphicsOutputTapsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsPresenterTable`.
+static const char HAYLEN_GRAPHICS_PRESENTER_SERVICE[] = "haylen.graphics.Presenter";
+
+// What brings each frame of an app onto the swapchains of its surfaces, which every engine provides and which the frame composer calls for every frame that draws: it hears the markers of the frame, waits before the platform reads the input of the next frame, takes the image of the screen where it asks for it and submits and presents the frame. A plugin wraps it to stand between the frames of the app and the display, such as the frame generation of a GPU vendor, which presents frames of its own between the frames of the app, or its latency reduction, which hears the markers and waits before the input of the next frame for as long as keeps the GPU from queuing frames.
+typedef struct HaylenGraphicsPresenterTable {
+    // Returns what the presenter needs of the frames, which the composer reads as every frame begins.
+    void (*getNeeds)(void* self, HaylenGraphicsPresenterNeeds* result);
+    // Hears a moment of a frame. The presenter of the engine keeps nothing of them, and a presenter that wraps it hands them to its middleware.
+    void (*mark)(void* self, uint32_t marker, uint64_t frame);
+    // Waits, once a frame ended and before the platform reads the input of the next frame, until the displays can take another frame, so the input of the next frame reaches the screen as soon as the displays allow. The presenter of the engine waits for the swapchains of the GPU device, and a latency reduction that wraps it waits for as long as its middleware asks instead.
+    HaylenResult (*beforeInputSample)(void* self, uint64_t frame, HaylenError* error);
+    // Submits the passes of the frame and presents the swapchain of every surface that the frame drew into, after the image of the screen reached the swapchain of the window where the needs ask for that image. The presenter of the engine draws that image into the swapchain itself.
+    HaylenResult (*present)(void* self, const HaylenGraphicsPresenterFrame* frame, HaylenError* error);
+    // Presents an image as a frame of its own, between the passes of the frame of the app that `present` presents, such as a frame that a plugin generated between two frames of the app: it draws the image into the swapchain of the surface and submits and presents it before the frame of the app goes on.
+    HaylenResult (*presentImage)(void* self, uint64_t image, int32_t surface, HaylenError* error);
+} HaylenGraphicsPresenterTable;
 
 #ifdef __cplusplus
 }

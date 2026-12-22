@@ -12,6 +12,7 @@
 #include "platform/LaunchStack.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
 
 namespace haylen::platform {
 
@@ -171,7 +172,9 @@ void ServiceWindow::applyKeepScreenOn(bool value, std::function<void(SystemAnswe
     window.resumeScreenSaver(ContractAnswers::make(std::move(callback)));
 }
 
+// The driver of the frames keeps the rate of the app, and the window hands it to what paces the display, such as a display link or the vote of an Android window.
 void ServiceWindow::applyFrameRate(int value) {
+    Process::getCurrent().getFrameDriver().setFrameRate(value);
     window.setFrameRate(value);
 }
 

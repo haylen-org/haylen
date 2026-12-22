@@ -27,6 +27,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DesktopClient.hpp"
+#include "haylen/platform/FrameDriverClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/ContractDisplays.hpp"
@@ -389,7 +390,8 @@ SDL_AppResult Runtime::iterate() {
     }
 
     const std::uint64_t now = SDL_GetTicksNS();
-    if (!frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(static_cast<double>(now) / 1.0e9, timer.next(now));
+    if (!start.plays) {
         if (pacer != nullptr) {
             pacer->skipFrame();
         }
@@ -400,7 +402,7 @@ SDL_AppResult Runtime::iterate() {
     // A frame draws only while the window system takes frames, so the swapchain never waits for a compositor that holds its callbacks.
     const bool presentable = pacer == nullptr || pacer->beginFrame();
     takingFrames = presentable;
-    Player::frame(timer.next(now));
+    Player::frame(start.seconds);
     if (pacer != nullptr && presentable) {
         pacer->endFrame(Player::isDrawing());
     }
@@ -654,13 +656,13 @@ SDL_SystemCursor Runtime::toSystemCursor(platform::Window::Cursor cursor) noexce
 }
 
 void Runtime::setFrameRate(int framesPerSecond) {
-    frameRate.setTarget(framesPerSecond);
+    frameRate = framesPerSecond;
     updateCallbackRate();
 }
 
 // The iterations follow the frame rate of the app, which SDL keeps by sleeping between them, and the present of each frame paces them without one. A pacer plays the frames at that rate instead, such as a display link at the rate of the layer of the window where the GPU device has it. A hidden window, which no display paces, runs them at most at `kHiddenRate`, and the frames that present nothing run at the refresh of the display of the window, so input still reaches the app at once. A page keeps the animation frames of the browser, which the frame rate thins out, since the timers that would replace them fire late.
 void Runtime::updateCallbackRate() {
-    const int target = frameRate.getTarget();
+    const int target = frameRate;
     const int hiddenRate = target > 0 ? std::min(target, kHiddenRate) : kHiddenRate;
     if (pacer != nullptr) {
         pacer->pace(target, hiddenRate, hidden);
