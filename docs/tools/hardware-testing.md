@@ -228,6 +228,29 @@ The [UI tests of Windows](testing.md#windows) click and type into the desktop of
 
 Windows keeps an app that the tests start behind the window that is active, so any other window, such as the Start menu or an app that a click opened, takes the clicks meant for the app. The click of a test therefore fails with the name of the window that covers the element, instead of clicking into it.
 
+## XR
+
+Sessions of XR are checked in four places, and each one checks only what the places before it cannot show:
+
+| Place | What it checks |
+| --- | --- |
+| The test runtime | The engine tests of `haylen engine test` add a runtime of their own through `haylen.xr.Runtimes`, which opens sessions of every mode and hands them frames, views, images, sources of input and actions, so the states, the frame, the drawing of the views, the controllers, the actions of the app and the composition layers run on every platform without a headset. The tests `XRS-001` and `XRS-002` of the test project run on the runtimes `inline` and `simulator` of a window and of the browser. |
+| The simulator of visionOS | The runtime `compositorServices`: the immersive space that opens next to the window, the frames and views of the compositor and the pinches of the simulator, with `haylen app run --target visionos-simulator`. |
+| The emulator of Android XR | The runtime `openXr` of Android XR, the panel of the app and its spatial container, only once the owner of the project approves the emulator for the machine, since it installs a system image of its own. |
+| A headset | The run of ten minutes below, which only real hardware shows. |
+
+A headset plays the app under test in a focused immersive session for ten minutes, and the app logs what the session reports, so the run needs no person to read a screen. It checks five things:
+
+| Check | What passes |
+| --- | --- |
+| The pace of the frames | `session:stats()` read once a second, whose `missedFrames`, the periods in which the compositor showed no new frame of the app, stay under 1 percent of `frames` after the first ten seconds, while `frameSeconds` stays near the period of `session.frameRate`. |
+| The states | The session goes from `idle` through `ready`, `running` and `visible` to `focused`, back to `visible` under a menu of the system, and through `stopping` to `ended` when the app closes it, as `xrSessionStateChanged` reports. |
+| The predicted poses | Every frame predicts a display time after the time the frame began, and its views are located while the headset tracks. |
+| The permissions | A feature that a permission guards, such as the hands, answers with the state of the permission, granted or denied, and the session goes on without the feature when it is denied. |
+| The loss of tracking | A frame whose views are not located while the headset tracks nothing draws no view, and the sources of input report that they are not tracked, until tracking comes back. |
+
+Each check records `passed`, `failed` or `not run` with the headset, the version of its system, the runtime and the graphics API in [what the hardware covers](#what-the-hardware-covers). A check that the hardware at hand cannot run, such as a loss of tracking that nothing on the headset causes, records `not run` with the reason, never `passed`.
+
 ## What the hardware covers
 
 These machines and devices ran the whole battery on real GPUs, beyond what continuous integration, the simulators and the emulator show.
@@ -252,6 +275,14 @@ The Stress tests show how much each phone carries on Vulkan, as frames per secon
 | Google Pixel 9 | 35, 28.7 ms | 60, 15.3 ms | 60, 16.0 ms |
 | Google Pixel 10 | 38, 26.0 ms | 60, 14.7 ms | 60, 14.7 ms |
 | Xiaomi Redmi Note 13 | 20, 50.5 ms | 36, 27.8 ms | 36, 27.5 ms |
+
+No headset ran the checks of XR yet:
+
+| Headset | Runtime | Result |
+| --- | --- | --- |
+| Apple Vision Pro | `compositorServices` on Metal | Not run, since the project has no Apple Vision Pro. |
+| A headset of Android XR | `openXr` on Vulkan and OpenGL ES | Not run, since the project has no headset of Android XR. |
+| A headset of OpenXR on Windows | `openXr` on Direct3D 11, Direct3D 12, Vulkan and OpenGL | Not run, since the project has no headset of OpenXR. |
 
 What the hardware cannot show yet:
 
