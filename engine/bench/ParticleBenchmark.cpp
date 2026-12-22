@@ -32,8 +32,8 @@
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkLua.hpp"
-#include "support/BenchmarkTable.hpp"
 #include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 

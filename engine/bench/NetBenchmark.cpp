@@ -24,8 +24,8 @@
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
 #include "support/BenchmarkApp.hpp"
-#include "support/BenchmarkTable.hpp"
 #include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 

@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -29,8 +29,8 @@
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkLua.hpp"
-#include "support/BenchmarkTable.hpp"
 #include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 

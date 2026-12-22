@@ -17,9 +17,6 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/TypeBuilder.hpp"
-#include "haylen/core/TypeDescriptor.hpp"
-#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -27,14 +24,17 @@
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "varn/runtime/Runtime.h"
 #include "support/BenchmarkApp.hpp"
-#include "support/BenchmarkTable.hpp"
 #include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkTable.hpp"
+#include "varn/runtime/Runtime.h"
 
 namespace haylen::bench {
 
@@ -131,11 +131,13 @@ class CoreBenchmark final {
             connections.push_back(bus.on<BenchmarkPulse>([&calls](const BenchmarkPulse& pulse, core::EventBus::Event&) { calls += static_cast<std::uint64_t>(pulse.amount); }));
         }
 
+        // clang-format off
         BenchmarkTable::measure("emit to 100 C++ listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
                 (void)bus.emit(BenchmarkPulse{.amount = 1});
             }
         });
+        // clang-format on
 
         for (core::Connection& connection : connections) {
             connection.disconnect();
@@ -150,11 +152,13 @@ class CoreBenchmark final {
             end
         )");
         BenchmarkTable::measure("emit from Lua to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "local events = require('haylen.events') for emit = 1, 1000 do events.emit('benchmarkLua', 1) end"); });
+        // clang-format off
         BenchmarkTable::measure("emit from C++ to 100 Lua listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
                 (void)bus.emit(BenchmarkPulse{.amount = 1});
             }
         });
+        // clang-format on
         runLua(engine, R"(
             local signal = require('haylen.signal')
             benchmarkSignal = signal.newSignal()
@@ -167,6 +171,7 @@ class CoreBenchmark final {
 
     // Owners end what they hold when they are collected, which the frame queue finishes at the end of the frame.
     static void measureOwners(core::Engine& engine) {
+        // clang-format off
         BenchmarkTable::measure("1000 owned listeners, timers and tweens created and ended", 20, [&engine] {
             runLua(engine, R"(
                 local events = require('haylen.events')
@@ -183,6 +188,7 @@ class CoreBenchmark final {
             )");
             engine.frame(kFrameSeconds);
         });
+        // clang-format on
     }
 
     static void measureTimers() {
@@ -193,22 +199,26 @@ class CoreBenchmark final {
             (void)timers.every(10.0F + static_cast<float>(index), [&fired] { ++fired; });
         }
 
+        // clang-format off
         BenchmarkTable::measure("update 10000 waiting timers", 200, [&clock, &timers] {
             clock.advance(kFrameSeconds);
             timers.count(clock);
             timers.fire(clock);
         });
+        // clang-format on
 
         core::TimerScheduler due;
         for (int index = 0; index < kTimers; ++index) {
             (void)due.every(0.0F, [&fired] { ++fired; });
         }
 
+        // clang-format off
         BenchmarkTable::measure("update 10000 timers that fire every frame", 20, [&clock, &due] {
             clock.advance(kFrameSeconds);
             due.count(clock);
             due.fire(clock);
         });
+        // clang-format on
     }
 
     static void measureTweens() {
@@ -229,10 +239,12 @@ class CoreBenchmark final {
             tweens.add(std::move(tween));
         }
 
+        // clang-format off
         BenchmarkTable::measure("update 10000 native tweens", 200, [&clock, &tweens] {
             clock.advance(kFrameSeconds);
             tweens.update(clock);
         });
+        // clang-format on
     }
 
     // Tweens of Lua tables write their fields through Lua, and a tween with an owner asks the owner for its process mode on every update.
@@ -264,6 +276,7 @@ class CoreBenchmark final {
 
     static void measureJobs(core::Engine& engine) {
         core::JobSystem& jobs = engine.getJobs();
+        // clang-format off
         BenchmarkTable::measure("1000 jobs from the frame thread to a worker and back", 20, [&jobs] {
             int completed = 0;
             for (int index = 0; index < 1000; ++index) {
@@ -274,8 +287,10 @@ class CoreBenchmark final {
                 jobs.poll(kPollBudget);
             }
         });
+        // clang-format on
 
         std::vector<float> values(1000000, 1.0F);
+        // clang-format off
         BenchmarkTable::measure("parallelFor over a million values", 100, [&jobs, &values] {
             // clang-format off
             jobs.parallelFor(0, values.size(), 4096, [&values](std::size_t begin, std::size_t end) {
@@ -285,10 +300,12 @@ class CoreBenchmark final {
             });
             // clang-format on
         });
+        // clang-format on
     }
 
     static void measureAssets(core::Engine& engine) {
         assets::Manager& assets = engine.getAssets();
+        // clang-format off
         BenchmarkTable::measure("1000 JSON assets loaded in the background", 5, [&engine, &assets] {
             int loaded = 0;
             std::string failure;
@@ -318,6 +335,8 @@ class CoreBenchmark final {
             held.clear();
             (void)assets.releaseUnused();
         });
+        // clang-format on
+        // clang-format off
         BenchmarkTable::measure("1000 JSON assets loaded on the frame thread", 5, [&assets] {
             std::vector<std::shared_ptr<const core::Json>> held;
             held.reserve(kAssets);
@@ -328,6 +347,7 @@ class CoreBenchmark final {
             held.clear();
             (void)assets.releaseUnused();
         });
+        // clang-format on
     }
 };
 

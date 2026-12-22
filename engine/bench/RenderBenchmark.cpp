@@ -30,6 +30,7 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -59,7 +60,6 @@
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
@@ -73,9 +73,9 @@
 #include "platform/SdkShaders.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
-#include "support/BenchmarkTable.hpp"
 #include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkShaders.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 

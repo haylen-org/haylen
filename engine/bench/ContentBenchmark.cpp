@@ -21,16 +21,16 @@
 #include <thread>
 #include <vector>
 
+#include "content/BytecodeCompiler.hpp"
 #include "content/FolderStoreFiles.hpp"
 #include "content/LocalStore.hpp"
-#include "content/BytecodeCompiler.hpp"
 #include "content/RangePlanner.hpp"
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
+#include "content/crypto/Aead.hpp"
 #include "content/crypto/ContentKey.hpp"
 #include "content/crypto/KeyRing.hpp"
 #include "content/crypto/SigningKey.hpp"
-#include "content/crypto/Aead.hpp"
 #include "content/format/ChunkRecord.hpp"
 #include "content/format/Compression.hpp"
 #include "content/format/Compressor.hpp"

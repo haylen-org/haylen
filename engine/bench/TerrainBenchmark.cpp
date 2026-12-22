@@ -92,7 +92,6 @@ class TerrainBenchmark final {
 
   private:
     static constexpr int kResolution = 1025;
-
 };
 
 int BenchmarkProgram::run(int, char**) {

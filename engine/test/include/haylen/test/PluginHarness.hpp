@@ -26,8 +26,7 @@ class PluginHarness final {
             throw std::runtime_error("The entry of the plugin failed with the code " + std::to_string(result) + ".");
         }
         if (definition.contractVersion != HAYLEN_CONTRACT_VERSION) {
-            throw std::runtime_error(describe() + " was built for version " + std::to_string(definition.contractVersion) + " of the plugin contract, and the test kit follows version " +
-                                     std::to_string(HAYLEN_CONTRACT_VERSION) + ". Build it again with this SDK.");
+            throw std::runtime_error(describe() + " was built for version " + std::to_string(definition.contractVersion) + " of the plugin contract, and the test kit follows version " + std::to_string(HAYLEN_CONTRACT_VERSION) + ". Build it again with this SDK.");
         }
     }
 

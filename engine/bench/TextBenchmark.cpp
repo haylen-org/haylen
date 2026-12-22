@@ -108,36 +108,36 @@ class TextBenchmark final {
         std::string source;
         for (std::size_t line = 0; line < kLines; ++line) {
             switch (line % 10) {
-                case 0:
-                    source += "local function update" + std::to_string(line) + "(self, value)\n";
-                    break;
-                case 1:
-                    source += "    -- Moves the value toward its target.\n";
-                    break;
-                case 2:
-                    source += "    local next = value * 0.5 + self.offset[\"x\"] - 12\n";
-                    break;
-                case 3:
-                    source += "    --[[ A long comment\n";
-                    break;
-                case 4:
-                    source += "    that spans two lines. ]]\n";
-                    break;
-                case 5:
-                    source += "    if next > 100 and not self.locked then\n";
-                    break;
-                case 6:
-                    source += "        print('The value is ' .. tostring(next))\n";
-                    break;
-                case 7:
-                    source += "    end\n";
-                    break;
-                case 8:
-                    source += "    return next\n";
-                    break;
-                default:
-                    source += "end\n";
-                    break;
+            case 0:
+                source += "local function update" + std::to_string(line) + "(self, value)\n";
+                break;
+            case 1:
+                source += "    -- Moves the value toward its target.\n";
+                break;
+            case 2:
+                source += "    local next = value * 0.5 + self.offset[\"x\"] - 12\n";
+                break;
+            case 3:
+                source += "    --[[ A long comment\n";
+                break;
+            case 4:
+                source += "    that spans two lines. ]]\n";
+                break;
+            case 5:
+                source += "    if next > 100 and not self.locked then\n";
+                break;
+            case 6:
+                source += "        print('The value is ' .. tostring(next))\n";
+                break;
+            case 7:
+                source += "    end\n";
+                break;
+            case 8:
+                source += "    return next\n";
+                break;
+            default:
+                source += "end\n";
+                break;
             }
         }
 

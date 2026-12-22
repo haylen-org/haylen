@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "2d/navigation/delaunay/Backend2D.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
-#include "2d/navigation/delaunay/Backend2D.hpp"
 #include "3d/navigation/recast/Backend3D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
@@ -30,7 +30,6 @@
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/spatial/AabbTree2D.hpp"
 #include "haylen/2d/spatial/KdTree2D.hpp"
-#include "haylen/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/SpatialRayHit2D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
@@ -56,6 +55,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/spatial/Neighbor.hpp"
 #include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
