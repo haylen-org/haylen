@@ -11,5 +11,15 @@
         "apple": {"class": "{{NAME}}Plugin", "sources": "apple"},
         "android": {"module": "android", "class": "{{KOTLIN_PACKAGE}}.{{NAME}}Plugin"},
         "web": {"module": "web/{{ID}}.js"}
-    }
+    },
+    "contributions": [
+        {
+            "type": "toolExtension",
+            "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+            "name": "{{CAMEL}}",
+            "kinds": ["command"],
+            "commands": ["{{CAMEL}}Echo"],
+            "python": {"module": "extensions.echo"}
+        }
+    ]
 }

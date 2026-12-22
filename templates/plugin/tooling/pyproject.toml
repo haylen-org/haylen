@@ -1,0 +1,14 @@
+[project]
+name = "plugin-tooling"
+version = "0.0.1"
+description = "The tool extensions of the plugin, which the command haylen runs."
+requires-python = ">=3.13"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "extensions"
+module-root = ""

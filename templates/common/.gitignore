@@ -2,6 +2,8 @@
 /dist/
 # The signing keys of Android release builds with their passwords, which `haylen app sign` writes.
 platform/android/keystore/
+# The environments that uv makes for the tool extensions of the plugins.
+.venv/
 # Files of Finder and of the editors.
 .DS_Store
 .idea/

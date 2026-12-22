@@ -25,3 +25,12 @@ class PluginScaffoldTest:
         assert [path.name for path in sources] == ["EchoKitEngine.cpp", "EchoKitEngine.hpp", "EchoKitEngineTests.cpp"]
         assert checked.returncode == 0, checked.stderr
         assert SourceFormat.unguarded_lambdas(sources) == []
+
+    def test_a_new_plugin_brings_a_tool_extension_named_after_its_id_with_its_locked_project(self, tmp_path):
+        folder = tmp_path / PluginScaffoldTest.IDENTIFIER
+        manifest = PluginScaffold.create(folder, PluginScaffoldTest.IDENTIFIER)
+
+        [extension] = [contribution.fields for contribution in manifest.contributions if contribution.type == "toolExtension"]
+
+        assert (extension["name"], extension["commands"], extension["python"]) == ("echoKit", ("echoKitEcho",), {"module": "extensions.echo"})
+        assert [name for name in ("pyproject.toml", "uv.lock", "extensions/echo.py") if not (folder / "tooling" / name).is_file()] == []

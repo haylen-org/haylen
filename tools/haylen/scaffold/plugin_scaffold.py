@@ -16,11 +16,12 @@ class PluginScaffold:
 
     @staticmethod
     def tokens(identifier: str, package: str | None = None) -> dict[str, str]:
-        """The tokens of the template, one for each meaning: the id, the id with underscores, which C, C++ and the C++ namespace of the plugin take, the class name, the Kotlin package, `com.haylen.plugins.` with the id without dashes unless the caller names one, the name and the version of the contract."""
+        """The tokens of the template, one for each meaning: the id, the id with underscores, which C, C++ and the C++ namespace of the plugin take, the id in camelCase, which its tool extension and its command take, the class name, the Kotlin package, `com.haylen.plugins.` with the id without dashes unless the caller names one, the name and the version of the contract."""
         words = identifier.split("-")
         return {
             "{{ID}}": identifier,
             "{{SYMBOL}}": "_".join(words),
+            "{{CAMEL}}": words[0] + "".join(word.capitalize() for word in words[1:]),
             "{{NAME}}": "".join(word.capitalize() for word in words),
             "{{KOTLIN_PACKAGE}}": package or "com.haylen.plugins." + "".join(words),
             # The name of the plugin for people, which no identifier spells.

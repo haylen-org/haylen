@@ -4,6 +4,8 @@ build/
 .gradle/
 .kotlin/
 .cxx/
+# The environments that uv makes for the tool extensions of the plugins.
+.venv/
 # Files of Finder and of the editors.
 .DS_Store
 .idea/

@@ -57,6 +57,14 @@ The CMake project of `tests/` holds the tests of the engine part, which run it t
 haylen plugin test path/to/{{ID}}
 ```
 
+## Tool extension
+
+The Python package of `tooling/` is a tool extension of the plugin, whose command `{{CAMEL}}Echo` the command `haylen plugin run` starts in the folder of an app that lists the plugin, with the words after `--`, and which answers those words as its result:
+
+```sh
+haylen plugin run {{CAMEL}}Echo path/to/app -- hello
+```
+
 ## Parameters
 
 The plugin has no parameters yet, so its entry in `haylen.json` is an empty object.

@@ -33,7 +33,7 @@ A plugin declares each extension in a `toolExtension` [contribution](../referenc
 | `formats` | The package formats that a package step or a signer works on, every format without them, or the formats that a package format adds. |
 | `seconds` | The longest time that one task takes, 600 by default, after which the tooling stops the extension. |
 
-A Python extension lives in the folder `tooling` of the plugin, with its `pyproject.toml` and the `uv.lock` that the command `uv lock` writes, so every machine runs it with the same packages. A closed extension ships one executable for each machine that it runs on, and the tooling stops with the machines it has on any other.
+A Python extension lives in the folder `tooling` of the plugin, with its `pyproject.toml` and the `uv.lock` that the command `uv lock` writes, so every machine runs it with the same packages. The plugin that [`haylen plugin new`](../reference/commands.md#plugin-new) writes starts with one, the package `extensions` of its folder `tooling`, whose module `extensions.echo` is a command named after the id of the plugin in camelCase with `Echo` after it, such as `cameraScannerEcho`, which answers its arguments. A closed extension ships one executable for each machine that it runs on, and the tooling stops with the machines it has on any other.
 
 ## The protocol
 
