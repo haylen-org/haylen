@@ -123,7 +123,6 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
 
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
-    ++externalImages;
     return {images.add(ImageState{.description = description, .views = {}})};
 }
 
@@ -135,6 +134,7 @@ Device::Image NullDevice::importImage(const ExternalImage& desc) {
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
+    ++externalImages;
     return {images.add(ImageState{.description = description, .views = {}})};
 }
 
