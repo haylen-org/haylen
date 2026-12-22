@@ -51,6 +51,8 @@ class WebProject:
     LOADER = "loader.js"
     # The splash of the engine, which the web SDK installs next to the runtime and the page loads before the loader.
     SPLASH_SCRIPT = "haylen-splash.js"
+    # The feature of the Permissions-Policy that the immersive sessions of WebXR need, which a frame that holds the page must allow too.
+    XR_FEATURE = "xr-spatial-tracking"
 
     product: ResolvedProduct
     content: Path | None
@@ -70,6 +72,10 @@ class WebProject:
                 subtags.append(part.lower())
         return "-".join(subtags)
 
+    def features(self) -> tuple[str, ...]:
+        """The features of the Permissions-Policy that the engine uses for the app: the tracking of WebXR for an app whose `xr.modes` names immersive sessions."""
+        return (WebProject.XR_FEATURE,) if self.product.app.section("xr").get("modes") else ()
+
     def write(self, tree: GeneratedTree) -> None:
         files = ProjectFiles.of(WebProject.TEMPLATE, "")
         section = self.product.primary.settings.get("web", {})
@@ -82,7 +88,7 @@ class WebProject:
         workers = self.service_worker_scripts(files)
 
         import_map = WebProject.import_map(parts)
-        policy = WebPolicy.of(self.product.primary.of_type(WebContributions.POLICY), loaded, () if import_map is None else (import_map,))
+        policy = WebPolicy.of(self.product.primary.of_type(WebContributions.POLICY), loaded, () if import_map is None else (import_map,), self.features())
         self.check_isolation(policy)
         files["index.html"] = self.page(files, policy, import_map)
         files[WebSiteFiles.HEADERS] = ((json.dumps({"headers": policy.headers()}, indent=4) + "\n").encode(), None)

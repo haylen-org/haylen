@@ -180,6 +180,15 @@ class WebBackendTest:
         assert '<link rel="manifest" href="manifest.webmanifest">' in index
         assert index.index('http-equiv="Content-Security-Policy"') < index.index("<script")
 
+    def test_the_site_of_an_app_with_immersive_sessions_allows_the_tracking_of_webxr(self, fixture: DesktopFixture):
+        policy = {"permissionsPolicy": {"camera": ["self"], "xr-spatial-tracking": ["https://editor.example.com"]}}
+        app = self.app(fixture, {"xr": {"modes": ["immersiveVr"]}, "platforms": {"web": {"policy": policy}}})
+        product = fixture.resolve(app, "web")
+        project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+
+        headers = json.loads((project / "headers.json").read_text(encoding="utf-8"))["headers"]
+        assert headers["Permissions-Policy"] == 'camera=(self), xr-spatial-tracking=(self "https://editor.example.com")'
+
     def test_two_plugins_that_load_one_script_with_different_hashes_stop_the_preparation(self, fixture: DesktopFixture):
         app = self.app(fixture)
         for plugin, integrity in (("first", "sha384-aaa"), ("second", "sha384-bbb")):

@@ -43,8 +43,8 @@ class WebPolicy:
     isolated: bool
 
     @staticmethod
-    def of(policies: Sequence[MergedContribution], scripts: Sequence[str], inline_scripts: Sequence[str]) -> WebPolicy:
-        """Joins the base policy with the merged `web.policy` contribution, the addresses of the scripts that the page loads from other servers and the inline scripts of the page."""
+    def of(policies: Sequence[MergedContribution], scripts: Sequence[str], inline_scripts: Sequence[str], features: Sequence[str]) -> WebPolicy:
+        """Joins the base policy with the merged `web.policy` contribution, the addresses of the scripts that the page loads from other servers, the inline scripts of the page and the features of the Permissions-Policy that the engine uses for the sections of `haylen.json`, which the page allows for its own origin."""
         values: Mapping[str, object] = policies[0].fields["values"] if policies else {}
         added = {directive: tuple(sources) for directive, sources in values.get("contentSecurityPolicy", {}).items()}
         added["script-src"] = (*added.get("script-src", ()), *scripts, *(WebPolicy.hash(script) for script in inline_scripts))
@@ -57,6 +57,10 @@ class WebPolicy:
             current.extend(source for source in sources if source not in current)
 
         permissions = {feature: tuple(origins) for feature, origins in values.get("permissionsPolicy", {}).items()}
+        for feature in features:
+            origins = permissions.get(feature, ())
+            if "*" not in origins and "self" not in origins:
+                permissions[feature] = ("self", *origins)
         content_security = MappingProxyType({directive: tuple(sources) for directive, sources in directives.items()})
         return WebPolicy(content_security, MappingProxyType(permissions), values.get("crossOriginIsolated") is True)
 

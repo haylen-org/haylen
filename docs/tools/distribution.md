@@ -496,7 +496,7 @@ The generated site uses `wasmEncoding: "identity"` in `config.json` and loads `h
 
 ### Headers of the site
 
-The Content Security Policy starts from what the runtime needs: scripts and WebAssembly from the site, the blobs of the splash and the videos, inline styles, workers from the site, `'none'` for objects, and any server for connections, since apps reach their own servers through HTTP, WebSocket and WebTransport. The plugins add the addresses of their scripts and the sources of their `web.policy`, and the hash of the import map joins `script-src`. A `<meta>` element carries the policy on any host, while the Permissions-Policy and the isolation headers reach the page only as headers, so the server of the site sends every header of `headers.json` with every file:
+The Content Security Policy starts from what the runtime needs: scripts and WebAssembly from the site, the blobs of the splash and the videos, inline styles, workers from the site, `'none'` for objects, and any server for connections, since apps reach their own servers through HTTP, WebSocket and WebTransport. The plugins add the addresses of their scripts and the sources of their `web.policy`, the hash of the import map joins `script-src`, and an app whose `xr.modes` names immersive modes allows the feature `xr-spatial-tracking` of WebXR for its own origin. A `<meta>` element carries the policy on any host, while the Permissions-Policy and the isolation headers reach the page only as headers, so the server of the site sends every header of `headers.json` with every file:
 
 ```json
 {
