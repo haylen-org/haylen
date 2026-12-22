@@ -541,6 +541,10 @@ std::string_view Engine::getLaunchReason() const noexcept {
     return state->platform->getLaunchReason();
 }
 
+Engine::AppVariant Engine::getAppVariant() const noexcept {
+    return state->appVariant;
+}
+
 bool Engine::isEmbedded() const noexcept {
     return state->embedded;
 }

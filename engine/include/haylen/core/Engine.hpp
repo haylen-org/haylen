@@ -111,6 +111,12 @@ class Engine final {
         Offline,
     };
 
+    // Which product of the app the process runs: the app itself, or the App Clip of iOS that the system installs on demand with part of its content.
+    enum class AppVariant : std::uint8_t {
+        App,
+        AppClip,
+    };
+
     // Where the code that may fail runs, which decides whether a fixed error can resume the app. Frame code, such as updates, renders, events, timers, tweens and listeners, runs again in the next frame, and a reload in development changed nothing when it failed, so both can resume. A lifecycle step, such as the start of the app, a scene hook that loads, enters, exits, unloads, pauses or resumes, the start or stop of an autoload, or a task that cannot come back, stopped half way, so only a restart starts it cleanly.
     enum class Phase : std::uint8_t {
         Frame,
@@ -478,7 +484,7 @@ class Engine final {
         std::size_t memory = std::size_t{256} * 1024 * 1024;
     };
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, and the budget of its Lua.
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, and the budget of its Lua.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -493,6 +499,7 @@ class Engine final {
         platform::PluginStreams& pluginStreams;
         platform::ProvidedDisplays& providedDisplays;
         std::string_view launchReason = kWindowLaunchReason;
+        AppVariant appVariant = AppVariant::App;
         bool audioDevice = false;
         bool embedded = false;
         std::optional<Budget> budget;
@@ -687,6 +694,9 @@ class Engine final {
     // Why the engine started: `window` for the window of the app, or the reason of the hold that started it without one, such as `car`.
     [[nodiscard]] std::string_view getLaunchReason() const noexcept;
 
+    // Which product of the app the process runs, so an App Clip, which holds part of the content of the app, shows what it holds.
+    [[nodiscard]] AppVariant getAppVariant() const noexcept;
+
     // Whether the engine plays an app that another app runs inside it, which hears no links, holds no background task and draws into a texture of the app around it.
     [[nodiscard]] bool isEmbedded() const noexcept;
 
@@ -799,6 +809,10 @@ template <> struct EnumNames<haylen::core::Engine::AppState> : EnumTable<haylen:
 
 template <> struct EnumNames<haylen::core::Engine::NetworkState> : EnumTable<haylen::core::Engine::NetworkState> {
     static constexpr std::array<Entry, 3> kNames{{{"unknown", Value::Unknown}, {"online", Value::Online}, {"offline", Value::Offline}}};
+};
+
+template <> struct EnumNames<haylen::core::Engine::AppVariant> : EnumTable<haylen::core::Engine::AppVariant> {
+    static constexpr std::array<Entry, 2> kNames{{{"app", Value::App}, {"appClip", Value::AppClip}}};
 };
 
 template <> struct EnumNames<haylen::core::Engine::Phase> : EnumTable<haylen::core::Engine::Phase> {

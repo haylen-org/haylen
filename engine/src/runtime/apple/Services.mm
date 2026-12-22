@@ -305,6 +305,11 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     return io::Package::open(folder.string() + ".zip");
 }
 
+core::Engine::AppVariant Services::getAppVariant() {
+    const bool clip = [NSBundle.mainBundle objectForInfoDictionaryKey:@"NSAppClip"] != nil;
+    return clip ? core::Engine::AppVariant::AppClip : core::Engine::AppVariant::App;
+}
+
 std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
 #if TARGET_OS_TV
     // Apps on tvOS keep no permanent local files, so caches are the only writable place.

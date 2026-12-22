@@ -67,6 +67,9 @@ class EngineFixture {
 
         // Adds the native libraries that the executable of an app links in, while a fixture without them adds none.
         std::function<void(platform::NativeLibraries&)> nativeLibraries{};
+
+        // Which product of the app the process of the fixture runs, as the runtime of a platform reads it from the bundle.
+        core::Engine::AppVariant appVariant = core::Engine::AppVariant::App;
     };
 
     explicit EngineFixture(std::map<std::string, std::string> files = {}, std::unique_ptr<core::Application> application = nullptr);

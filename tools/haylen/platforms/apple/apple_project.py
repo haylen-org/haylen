@@ -23,6 +23,7 @@ from haylen.native.engine_part_list import EnginePartList
 from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.platforms.apple.app_clip import AppClip
 from haylen.platforms.apple.app_extension import AppExtension
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
@@ -42,7 +43,7 @@ from haylen.toolchains.xcodegen import XcodeGen
 
 
 class AppleProject:
-    """Generates the Xcode project of a product into `project/` of its folders: the XcodeGen spec `project.yml` with one app target for the platform of the target and a target per app extension, the files of the template of that platform, which the `files` of the sections of `haylen.json` replace, the Info.plist, entitlements and privacy manifest joined from the template, the engine, the plugins and the app, `haylen-plugins.json` at the root of the resources of the app with the class and the scenes of every plugin that runs a native part on the platform, the splash assets, the package or the protected release with its bootstrap, the native libraries with the list of those that link statically `HaylenAppNativeLibraries.cpp`, and the engine parts of the plugins with their list `HaylenAppPlugins.cpp`. The app compiles the Apple sources of its plugins, and a C++ app compiles its `cpp` sources too, against the headers of `Haylen.xcframework`, while an app that runs Lua links the Lua layer of `HaylenLua.xcframework`, whose Lua player is the application of a Lua app. XcodeGen writes `App.xcodeproj` into the build folder of the product whenever the spec changes."""
+    """Generates the Xcode project of a product into `project/` of its folders: the XcodeGen spec `project.yml` with one app target for the platform of the target and a target per app extension, the files of the template of that platform, which the `files` of the sections of `haylen.json` replace, the Info.plist, entitlements and privacy manifest joined from the template, the engine, the plugins and the app, `haylen-plugins.json` at the root of the resources of the app with the class and the scenes of every plugin that runs a native part on the platform, the splash assets, the package or the protected release with its bootstrap, the App Clip of an `appVariant` contribution with its own package or release, the native libraries with the list of those that link statically `HaylenAppNativeLibraries.cpp`, and the engine parts of the plugins with their list `HaylenAppPlugins.cpp`. The app compiles the Apple sources of its plugins, and a C++ app compiles its `cpp` sources too, against the headers of `Haylen.xcframework`, while an app that runs Lua links the Lua layer of `HaylenLua.xcframework`, whose Lua player is the application of a Lua app. XcodeGen writes `App.xcodeproj` into the build folder of the product whenever the spec changes."""
 
     TEMPLATE = Path(__file__).resolve().parent / "template"
     XCODE_PROJECT = "App.xcodeproj"
@@ -99,9 +100,13 @@ class AppleProject:
         for name, path in files.items():
             if name != AppleProject.INFO_PLIST:
                 self.tree.copy(name, path)
-        self.write_content()
-        self.write_info_plist(files[AppleProject.INFO_PLIST])
-        entitlements = self.write_entitlements()
+        clip = self.app_clip()
+        self.write_content(AppleProject.PACKAGE, ReleasePackage.of(self.product), self.product.request.previous_release)
+        self.write_bootstrap()
+        info = self.write_info_plist(files[AppleProject.INFO_PLIST])
+        entitlements = self.write_entitlements(clip)
+        if clip is not None:
+            self.write_clip(clip, info)
         self.write_privacy()
         self.tree.write_bytes(PluginList.FILE, self.plugin_list())
         if self.target.launch_screen:
@@ -117,7 +122,7 @@ class AppleProject:
         if companions:
             extensions |= WatchApp(self.tree, companions[0], self.product.app, self.app_groups(), self.signing(), self.in_project(AppleProject.CONFIG)).targets()
         self.tree.write_bytes(AppleProject.CONFIG, self.xcconfig().encode("utf-8"))
-        spec = self.spec(entitlements, native, extensions)
+        spec = self.spec(entitlements, native, extensions, clip)
         header = f"# Written by the Apple backend for XcodeGen {XcodeGen.VERSION} from `haylen.json`, the plugins of the app and the engine SDK.\n"
         self.tree.write_bytes(AppleProject.SPEC, (header + json.dumps(spec, indent=4) + "\n").encode("utf-8"))
         return self.tree
@@ -163,19 +168,39 @@ class AppleProject:
                 files |= {f"{destination}/{path.relative_to(given).as_posix()}": path for path in sorted(given.rglob("*")) if path.is_file() and path.name != ".DS_Store"}
         return files
 
-    def write_content(self) -> None:
-        """Writes the package of a Debug build as it is, or the part of the protected release of a Release build that ships with the app and the bootstrap that opens it."""
+    def write_content(self, folder: str, source: ReleasePackage, previous: Path | None) -> None:
+        """Writes into a folder of the project the package of a Debug build as it is, or the part of the protected release of a Release build that ships with the app, which follows the release that `previous` names."""
         if self.product.configuration is Configuration.DEBUG:
-            for name, path in self.product.package.files().items():
-                self.tree.copy(f"{AppleProject.PACKAGE}/{name}", path)
-            self.tree.write_bytes(AppleProject.BOOTSTRAP, AppleProject.DEVELOPMENT_BOOTSTRAP.encode("utf-8"))
+            for name, path in source.package.files().items():
+                self.tree.copy(f"{folder}/{name}", path)
             return
 
-        releases = ReleaseTool.of(self.context, self.product)
-        source = ReleasePackage.of(self.product)
-        release = releases.build(source, XcodeTarget.RELEASE_PROFILE, self.product.request.previous_release)
-        self.tree.copy_folder(AppleProject.PACKAGE, release.shipped)
-        self.tree.write_bytes(AppleProject.BOOTSTRAP, releases.bootstrap_source(source.app, XcodeTarget.RELEASE_PROFILE), ReleaseTool.BOOTSTRAP_MODE)
+        release = ReleaseTool.of(self.context, self.product).build(source, XcodeTarget.RELEASE_PROFILE, previous)
+        self.tree.copy_folder(folder, release.shipped)
+
+    def write_bootstrap(self) -> None:
+        """Writes the bootstrap that the app and its App Clip compile in: the one of a Debug build, which stops a release build, or the one that opens the protected releases of the app with its keys."""
+        if self.product.configuration is Configuration.DEBUG:
+            self.tree.write_bytes(AppleProject.BOOTSTRAP, AppleProject.DEVELOPMENT_BOOTSTRAP.encode("utf-8"))
+            return
+        source = ReleaseTool.of(self.context, self.product).bootstrap_source(self.product.app, XcodeTarget.RELEASE_PROFILE)
+        self.tree.write_bytes(AppleProject.BOOTSTRAP, source, ReleaseTool.BOOTSTRAP_MODE)
+
+    def app_clip(self) -> AppClip | None:
+        """The App Clip of the `appVariant` contribution of a plugin, or none."""
+        variants = self.project.of_type(CoreContributions.APP_VARIANT)
+        if not variants:
+            return None
+        clip = AppClip(variants[0], str(self.project.minimum_system_version.value))
+        clip.check_content(self.product.package)
+        return clip
+
+    def write_clip(self, clip: AppClip, info: Mapping[str, object]) -> None:
+        """Writes the package or the protected release of the App Clip with the content it keeps, its Info.plist and its entitlements."""
+        source = ReleasePackage.of(self.product).of_variant(AppClip.VARIANT, clip.content)
+        self.write_content(AppClip.PACKAGE, source, None)
+        self.tree.write_bytes(AppClip.INFO_PLIST, PropertyLists.dumps(clip.info_plist(info)))
+        self.tree.write_bytes(AppClip.ENTITLEMENTS, PropertyLists.dumps(clip.entitlements(self.app_groups())))
 
     @staticmethod
     def origin(contribution: MergedContribution) -> str:
@@ -214,7 +239,7 @@ class AppleProject:
             layers.append((AppleProject.origin(contribution), values))
         return layers
 
-    def write_info_plist(self, template: Path) -> None:
+    def write_info_plist(self, template: Path) -> dict:
         """Writes the Info.plist of the app target: the one of the template, or the one that `files` gives, with the keys of the engine, the scenes of the `apple.scene` contributions in the scene manifest, the URL types of the `urlScheme` contributions, the document types of the `fileType` contributions and the `apple.infoPlist` keys of the plugins and the app. The keys of the template that `InfoPlistKeys.FIXED` names hold their values, and its other keys are defaults that the plugins and the app replace."""
         values = PropertyLists.read(template)
         fixed = {key: value for key, value in values.items() if key in InfoPlistKeys.FIXED}
@@ -227,6 +252,7 @@ class AppleProject:
         for key, value in values.items():
             joined.setdefault(key, value)
         self.tree.write_bytes(AppleProject.INFO_PLIST, PropertyLists.dumps(joined))
+        return joined
 
     def plugin_list(self) -> bytes:
         """The list of the plugins whose class or scenes the runtime of the platform loads while the app launches, with the class of each one, where it has one, and its scenes."""
@@ -253,16 +279,17 @@ class AppleProject:
                 classes[plugin.id] = plugin_class
         return classes
 
-    def write_entitlements(self) -> bool:
-        """Writes the entitlements that the plugins and the app contribute, with the application groups of `storage.appGroups`, and returns whether the app has any."""
-        joined = PropertyLists.join([*self.app_groups(), *self.contributed(AppleContributions.ENTITLEMENTS)], f'the entitlements of "{self.target.name}"')
+    def write_entitlements(self, clip: AppClip | None) -> bool:
+        """Writes the entitlements that the plugins and the app contribute, with the application groups of `storage.appGroups` and the App Clip of the app, and returns whether the app has any."""
+        named = [clip.app_entitlements()] if clip is not None else []
+        joined = PropertyLists.join([*self.app_groups(), *named, *self.contributed(AppleContributions.ENTITLEMENTS)], f'the entitlements of "{self.target.name}"')
         if not joined:
             return False
         self.tree.write_bytes(AppleProject.ENTITLEMENTS, PropertyLists.dumps(joined))
         return True
 
     def app_groups(self) -> list[tuple[str, Mapping[str, object]]]:
-        """The layer of the entitlements of the app and its watch app with the application groups of `storage.appGroups`, none for an app without groups."""
+        """The layer of the entitlements of the app, its App Clip and its watch app with the application groups of `storage.appGroups`, none for an app without groups."""
         groups = self.product.app.app_groups
         return [(f'"storage.appGroups" at `{self.product.app.origin}`', {AppleProject.APPLICATION_GROUPS: list(groups)})] if groups else []
 
@@ -341,7 +368,7 @@ class AppleProject:
         return AppleBuildSettings.join(settings, self.owned_settings(settings, entitlements), self.given_settings(), self.product.app.origin)
 
     def signing(self) -> dict[str, str]:
-        """The settings that sign the app and its watch app: automatically with the team of the app on devices, and ad hoc on simulators and this Mac."""
+        """The settings that sign the app, its App Clip and its watch app: automatically with the team of the app on devices, and ad hoc on simulators and this Mac."""
         if self.target.device:
             return {"CODE_SIGN_STYLE": "Automatic", "DEVELOPMENT_TEAM": self.team()}
         return {"CODE_SIGN_IDENTITY": "-"}
@@ -397,7 +424,8 @@ class AppleProject:
             )
         return str(team)
 
-    def sources(self, entitlements: bool) -> list[dict]:
+    def sources(self, package: str, info_plist: str, entitlements: str | None) -> list[dict]:
+        """The sources of the app or its App Clip, which compile the same code and carry the package, the Info.plist and the entitlements that the project names for each."""
         sources: list[dict] = [
             {"path": self.in_project("main.m")},
             {"path": self.in_project(AppleProject.BOOTSTRAP)},
@@ -405,16 +433,16 @@ class AppleProject:
             {"path": self.in_project(LinkedLibraryList.FILE)},
             {"path": self.in_project(AppleSdkFiles.SWIFT_HELPERS_NAME)},
             {"path": self.in_project(AppleProject.BRIDGING_HEADER)},
-            {"path": self.in_project(AppleProject.INFO_PLIST), "buildPhase": "none"},
+            {"path": self.in_project(info_plist), "buildPhase": "none"},
             {"path": self.in_project(AppleProject.PRIVACY), "buildPhase": "resources"},
             {"path": self.in_project(PluginList.FILE), "buildPhase": "resources"},
             {"path": self.in_project("Assets.xcassets")},
-            {"path": self.in_project(AppleProject.PACKAGE), "type": "folder", "buildPhase": "resources"},
+            {"path": self.in_project(package), "type": "folder", "buildPhase": "resources"},
         ]
         if self.target.launch_screen:
             sources += [{"path": self.in_project("LaunchScreen.storyboard")}, {"path": self.in_project(SplashCatalog.FOLDER)}]
-        if entitlements:
-            sources.append({"path": self.in_project(AppleProject.ENTITLEMENTS), "buildPhase": "none"})
+        if entitlements is not None:
+            sources.append({"path": self.in_project(entitlements), "buildPhase": "none"})
 
         for plugin in self.project.plugins:
             part = plugin.part(PluginPart.APPLE)
@@ -491,27 +519,45 @@ class AppleProject:
             owners.setdefault(name, contribution.owners[0])
         return packages
 
-    def spec(self, entitlements: bool, native: AppleNativeLibraries.Placement, extensions: Mapping[str, dict]) -> dict:
+    def spec(self, entitlements: bool, native: AppleNativeLibraries.Placement, extensions: Mapping[str, dict], clip: AppClip | None) -> dict:
         settings = self.settings(native, entitlements)
         release = dict(AppleBuildSettings.RELEASE)
+        config = {"Debug": self.in_project(AppleProject.CONFIG), "Release": self.in_project(AppleProject.CONFIG)}
+        scripts = [Frozen.thaw(contribution.fields) for contribution in self.project.of_type(AppleContributions.BUILD_SCRIPT)]
         app: dict = {
             "type": "application",
             "platform": self.target.xcode_platform,
-            "configFiles": {"Debug": self.in_project(AppleProject.CONFIG), "Release": self.in_project(AppleProject.CONFIG)},
-            "sources": self.sources(entitlements),
+            "configFiles": config,
+            "sources": self.sources(AppleProject.PACKAGE, AppleProject.INFO_PLIST, AppleProject.ENTITLEMENTS if entitlements else None),
             "dependencies": self.dependencies(native, extensions),
             "settings": {"base": settings, "configs": {"Release": release}},
             "scheme": {},
         }
-        scripts = [Frozen.thaw(contribution.fields) for contribution in self.project.of_type(AppleContributions.BUILD_SCRIPT)]
         if scripts:
             app["postBuildScripts"] = scripts
+        targets = {AppleProject.TARGET: app, **extensions}
+
+        # The App Clip compiles the code of the app with the frameworks and packages of the app, and holds no app extension and no watch app.
+        if clip is not None:
+            clip_settings = clip.settings(settings, self.in_project(AppClip.INFO_PLIST), self.in_project(AppClip.ENTITLEMENTS))
+            targets[AppClip.TARGET] = {
+                "type": "application.on-demand-install-capable",
+                "platform": self.target.xcode_platform,
+                "deploymentTarget": clip.minimum,
+                "configFiles": config,
+                "sources": self.sources(AppClip.PACKAGE, AppClip.INFO_PLIST, AppClip.ENTITLEMENTS),
+                "dependencies": self.dependencies(native, {}),
+                "settings": {"base": clip_settings, "configs": {"Release": release}},
+            }
+            if scripts:
+                targets[AppClip.TARGET]["postBuildScripts"] = scripts
+            app["dependencies"].append({"target": AppClip.TARGET, "embed": True})
         spec: dict = {
             "name": "App",
             "options": {"deploymentTarget": {self.target.xcode_platform: str(self.project.minimum_system_version.value)}},
             # The app and the app extensions of the plugins compile their Swift in the Swift 6 language mode, with its checks of data races.
             "settings": {"base": {"SWIFT_VERSION": "6.0"}},
-            "targets": {AppleProject.TARGET: app, **extensions},
+            "targets": targets,
         }
         packages = self.packages()
         if packages:

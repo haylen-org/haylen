@@ -7,12 +7,13 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app, which each backend that declares it builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app and the second product that runs the engine with part of the content of the app, such as an App Clip, which each backend that declares them builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
     FILE_TYPE = "fileType"
     COMPANION_APP = "companionApp"
+    APP_VARIANT = "appVariant"
     PRODUCT_LIBRARY = "productLibrary"
     PRODUCT_FILE = "productFile"
     HELPER_EXECUTABLE = "helperExecutable"
@@ -29,6 +30,7 @@ class CoreContributions:
             URL_SCHEME,
             FILE_TYPE,
             COMPANION_APP,
+            APP_VARIANT,
             PRODUCT_LIBRARY,
             PRODUCT_FILE,
             HELPER_EXECUTABLE,
@@ -146,6 +148,24 @@ class CoreContributions:
             identity=(),
             merge=MergeMode.EXCLUSIVE,
             description=f"The app of {watch} that comes with the app, which runs without the engine.",
+        )
+
+    @staticmethod
+    def app_variant(platforms: frozenset[str], fields: Mapping[str, object], required: Collection[str], variant: str) -> ContributionType:
+        """The second product that runs the engine with part of the content of the app, which a backend declares for its platforms with the fields of its kind of product and `variant` names that kind. The field `content` lists the assets that the variant keeps."""
+        path = {
+            **CoreContributions.RELATIVE,
+            "description": 'An asset path, relative to "content" or under the prefix "@<id>/" of the content of a plugin, which names a file or a folder, such as "ui" or "@ocean-kit/sounds".',
+        }
+        content = {"type": "array", "minItems": 1, "uniqueItems": True, "items": path, "description": "The files and folders of the content that the variant keeps."}
+        schema = {"type": "object", "additionalProperties": False, "required": ["content", *required], "properties": {"content": content, **fields}}
+        return ContributionType(
+            name=CoreContributions.APP_VARIANT,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.EXCLUSIVE,
+            description=f"{variant}, a second product that runs the engine with part of the content of the app.",
         )
 
     @staticmethod

@@ -66,7 +66,9 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     std::function<void(platform::NativeLibraries&)> nativeLibraries = options.nativeLibraries ? std::move(options.nativeLibraries) : [](platform::NativeLibraries&) {};
     // clang-format on
     // The process copies the entries as it starts, while the runtime that holds them lives.
-    process = std::make_unique<platform::Process>(headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess), [appPlugins = std::move(options.appPlugins)] { return std::span<const core::AppPlugins::Entry>(appPlugins); }, std::move(nativeLibraries)));
+    platform::Process::Runtime runtime = headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess), [appPlugins = std::move(options.appPlugins)] { return std::span<const core::AppPlugins::Entry>(appPlugins); }, std::move(nativeLibraries));
+    runtime.appVariant = options.appVariant;
+    process = std::make_unique<platform::Process>(runtime);
 
     platform::EmbeddingService& embedding = process->getEmbedding();
     if (!embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {

@@ -43,14 +43,14 @@ class ReleaseTool:
         return ProductFolders.app_folder(app.folder) / "release"
 
     @staticmethod
-    def folder(app: AppManifest, profile: str) -> Path:
-        """The folder of the last protected release of an app for a content profile."""
-        return ReleaseTool.root(app) / profile
+    def folder(app: AppManifest, name: str) -> Path:
+        """The folder of the last protected release of an app by the name of its release: its content profile, or the profile and the variant of the app."""
+        return ReleaseTool.root(app) / name
 
     @staticmethod
-    def signer_file(app: AppManifest, profile: str) -> Path:
-        """The record of the identifier and the signing key that signed the last release of an app for a content profile."""
-        return ReleaseTool.root(app) / f"{profile}.signer.json"
+    def signer_file(app: AppManifest, name: str) -> Path:
+        """The record of the identifier and the signing key that signed the last release of an app by the name of its release."""
+        return ReleaseTool.root(app) / f"{name}.signer.json"
 
     def key_folder(self, app: AppManifest) -> KeyFolder:
         return KeyFolder.of(app.require_identifier(ReleaseTool.KEYS_IDENTIFIER), self.context.environment)
@@ -59,20 +59,21 @@ class ReleaseTool:
         """Returns the key folder of an app, creating its keys on the machine of the developer the first time."""
         return self.key_folder(app).ensure(self.tool)
 
-    def last_of_these_keys(self, app: AppManifest, profile: str, signer: dict[str, str]) -> Path | None:
+    def last_of_these_keys(self, app: AppManifest, name: str, signer: dict[str, str]) -> Path | None:
         """Returns the last release of the build folder when the same identifier and signing key made it, since a release of another identifier or of other keys is no earlier release of this app, such as the one left behind when the app takes a new identifier."""
-        folder = ReleaseTool.folder(app, profile)
+        folder = ReleaseTool.folder(app, name)
         if not (folder / ProtectedRelease.MANIFESTS[0]).is_file():
             return None
-        record = ReleaseTool.signer_file(app, profile)
+        record = ReleaseTool.signer_file(app, name)
         if record.is_file() and json.loads(record.read_text(encoding="utf-8")) == signer:
             return folder
         self.context.terminal.note(f'The last release in `{Repository.shown(folder)}` was not signed by the keys of "{signer["identifier"]}", so this release reuses none of its shards.')
         return None
 
     def build(self, source: ReleasePackage, profile: str, previous: Path | None = None) -> ProtectedRelease:
-        """Builds the protected release of a package for a content profile and warns when it is larger than the store of the profile accepts. The release follows the one that `previous` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder that the same identifier and keys signed."""
+        """Builds the protected release of a package for a content profile and warns when it is larger than the store of the profile accepts. The release follows the one that `previous` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder that the same identifier and keys signed. The release of a variant of the app lives under the name of its profile followed by the name of the variant, such as `apple-clip`."""
         app = source.app
+        name = profile if source.variant is None else f"{profile}-{source.variant}"
         AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
         AppTextures(self.context, self.tool).update(source.package)
         AssetIds.update(source.package)
@@ -80,26 +81,27 @@ class ReleaseTool:
         keys = key_folder.ensure(self.tool)
         signer = key_folder.signer()
         root = ReleaseTool.root(app)
-        folder = ReleaseTool.folder(app, profile)
-        staging = root / f"{profile}.new"
+        folder = ReleaseTool.folder(app, name)
+        staging = root / f"{name}.new"
         Folders.remove(staging)
-        package = source.package.stage(root / f"{profile}.package")
+        package = source.package.stage(root / f"{name}.package")
 
         command: list[object] = ["build", package, "--keys", keys, "--profile", profile, "--build", app.build, "--output", staging, "--cache", root.parent / "content-cache"]
-        earlier = previous.resolve() if previous is not None else self.last_of_these_keys(app, profile, signer)
+        earlier = previous.resolve() if previous is not None else self.last_of_these_keys(app, name, signer)
         if earlier is not None:
             command += ["--previous", earlier]
         content = ContentProfile.of(profile)
         if content.shard_target is not None:
             command += ["--shard-target", content.shard_target]
-        self.context.terminal.step(f'Building the protected release of `{Repository.shown(app.folder)}` for the profile "{profile}"')
+        variant = "" if source.variant is None else f' and its variant "{source.variant}"'
+        self.context.terminal.step(f'Building the protected release of `{Repository.shown(app.folder)}` for the profile "{profile}"{variant}')
         self.tool.run(command)
         Folders.remove(folder)
         staging.rename(folder)
-        ReleaseTool.signer_file(app, profile).write_text(json.dumps(signer), encoding="utf-8")
+        ReleaseTool.signer_file(app, name).write_text(json.dumps(signer), encoding="utf-8")
 
-        shipped = root / f"{profile}.shipped"
-        packs = root / f"{profile}.packs"
+        shipped = root / f"{name}.shipped"
+        packs = root / f"{name}.packs"
         Folders.remove(shipped)
         Folders.remove(packs)
         if not source.content_server and not source.packs:

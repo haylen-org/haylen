@@ -745,6 +745,22 @@ if haylen.launchReason() == 'car' then
 end
 ```
 
+#### haylen.appVariant()
+
+Returns which product of the app the process runs, as a string: `'app'` for the app itself, or `'appClip'` for the App Clip of iOS, the small app that the system installs on demand from a link, an App Clip Code, an NFC tag or a QR code. An App Clip runs the code of the app with the part of its content that the [`appVariant`](../reference/plugin-json.md#app-variants) contribution keeps, so the app checks the variant before it shows a screen whose assets only the full app holds. The [distribution guide](../tools/distribution.md#app-clips) describes how the App Clip builds.
+
+```lua
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+-- The App Clip opens straight on the order screen, whose assets it keeps.
+if haylen.appVariant() == 'appClip' then
+    scene.push(require('scenes.order')())
+else
+    scene.push(require('scenes.menu')())
+end
+```
+
 #### haylen.packageInfoAsync(path, options)
 
 Reads what an app package says about itself, such as the name and the logo that a list of downloaded apps shows, without running it. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. It returns a Varn promise that resolves on a later frame with a table, since it opens the package on the I/O pool.

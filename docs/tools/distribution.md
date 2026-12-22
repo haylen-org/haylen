@@ -519,6 +519,22 @@ The verification checks the companion of each build. On iPhones it checks that t
 
 The command `haylen devices` lists the watch simulators that pair with an iPhone simulator and the Apple Watches paired with an iPhone of this Mac, without a target of their own, since the watch app installs with the iPhone app, and the Wear OS emulators among the Android emulators.
 
+### App Clips
+
+An App Clip is the small app of iOS that the system installs on demand, from a link in Safari, Messages or Maps, an App Clip Code, an NFC tag or a QR code, and that hands over to the full app once the person installs it. A plugin of the app brings it with the contribution [`appVariant`](../reference/plugin-json.md#app-variants), such as the local plugin `app` of the app. It runs the engine with the code of the app and the part of the content that the contribution keeps, and the app tells it apart with [`haylen.appVariant()`](../lua-api/haylen.md#haylenappvariant). Android has no such product, since Google Play ended its instant apps. An app has one App Clip at most, from one plugin.
+
+The Apple project adds the target `AppClip`, an app that the system installs on demand, which compiles the sources of the app with its frameworks, its Swift packages and the Apple parts of its plugins, without its app extensions and its watch app:
+
+| Part | Value |
+| --- | --- |
+| Identity | The bundle identifier of the app followed by `.Clip`, the name, the version and the build of the app, signed like the app. |
+| Oldest iOS | The `minimumSystemVersion` of the contribution, never older than the one of the app, or the one of the app. |
+| `Info.plist` | The one of the app, with the keys of the contribution and the keys of `NSAppClip`, which ask for no notification and no confirmation of the location unless the contribution asks for them. The engine reads the key `NSAppClip` to tell that the App Clip runs. |
+| Entitlements | The app groups of [`storage.appGroups`](../core/storage.md#app-groups), through which the full app takes over what the App Clip saved, its parent app in `com.apple.developer.parent-application-identifiers` and the entitlements of the contribution, such as the `appclips:` domains of its links. The app names its App Clip in `com.apple.developer.associated-appclip-app-identifiers`. |
+| Content | In Debug the package of the app with the assets that the contribution keeps, the splash logo and the folder of `localization`, and in Release the protected release of that package, which the tooling builds with the keys of the app into `release/apple-clip/` of the build folder, so the bootstrap of the app, which both targets compile, opens it. |
+
+The app embeds the App Clip in its folder `AppClips`, and `haylen app package` archives it inside the app. The verification checks that the app embeds the App Clip with the identifier `<identifier>.Clip`, the version and the build of the app and the key `NSAppClip`, and that its signature holds. In Release it checks that the App Clip ships its content only inside its protected release, and that it stays within the size that the App Store accepts: 15,000,000 bytes, or 100,000,000 bytes when it runs on iOS 17 or newer and its `invocations` are `digital` alone. The verification counts every file of the App Clip with the largest slice of each universal binary, since the App Store measures the App Clip that it thins for one device. The App Store also keeps only the images of that device from the asset catalogs, so the size that the verification counts is never smaller than the one of the App Store. The code of the engine counts toward the limit, so an App Clip keeps only the content of the moment that it serves.
+
 ## The web site
 
 The web backend generates the project of the site into `project/` of the product:

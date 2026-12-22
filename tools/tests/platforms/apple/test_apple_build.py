@@ -6,6 +6,7 @@ import pytest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.merged_contribution import MergedContribution
 from haylen.model.product_component import ProductComponent
 from haylen.model.verification_check import VerificationCheck
 from haylen.native.linked_library_list import LinkedLibraryList
@@ -132,6 +133,23 @@ class AppleBuildTest:
         assert f'"CFBundleVersion" is "70" instead of "{app.build}"' in verifier.watch_app(bundle, "Watch", app).detail
         (watch / "Info.plist").write_bytes(plistlib.dumps(info | {"CFBundleVersion": str(app.build)}))
         assert verifier.watch_app(bundle, "Watch", app).outcome is VerificationCheck.Outcome.PASSED
+
+    def test_the_verification_checks_the_identity_of_the_app_clip_that_the_app_embeds(self, apple):
+        product = self.complete(apple)
+        resolved = product.prepared.product
+        app = resolved.app
+        bundle = AppBundle(apple.context, product.path, False)
+        verifier = AppleVerifier(apple.context)
+        variant = MergedContribution("appVariant", {"content": ["menu"], "invocations": ["digital"]}, ("clip",), ("plugin.json",), (product.path,))
+        assert "does not embed its App Clip" in verifier.app_clip(bundle, variant, resolved)[0].detail
+
+        clip = product.path / "AppClips" / "AppClip.app"
+        clip.mkdir(parents=True)
+        info = {"CFBundleIdentifier": f"{app.identifier}.Clip", "CFBundleShortVersionString": app.version, "CFBundleVersion": str(app.build)}
+        (clip / "Info.plist").write_bytes(plistlib.dumps(info))
+        assert 'its Info.plist lacks "NSAppClip"' in verifier.app_clip(bundle, variant, resolved)[0].detail
+        (clip / "Info.plist").write_bytes(plistlib.dumps(info | {"NSAppClip": {}}))
+        assert [check.outcome for check in verifier.app_clip(bundle, variant, resolved)] == [VerificationCheck.Outcome.PASSED]
 
     def test_the_apps_of_uikit_choose_to_link_a_library_statically(self, apple):
         # Scripts see Mac Catalyst and visionOS as iOS, so a library that an iOS app links statically links into their apps the same way.

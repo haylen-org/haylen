@@ -24,6 +24,10 @@ class AppleContributions:
     FILE_PLATFORMS = frozenset({"ios", "catalyst", "visionos", "macos"})
     # Only an iPhone pairs with an Apple Watch.
     WATCH_PLATFORMS = frozenset({"ios"})
+    # App Clips run on iPhones and iPads alone.
+    CLIP_PLATFORMS = frozenset({"ios"})
+    # How people open an App Clip: through links, or through App Clip Codes, NFC tags and QR codes.
+    CLIP_INVOCATIONS = ("digital", "physical")
     # App extensions build for every Apple platform but Mac Catalyst, whose apps take none.
     EXTENSION_PLATFORMS = frozenset({"ios", "tvos", "visionos", "macos"})
 
@@ -151,6 +155,23 @@ class AppleContributions:
             "entitlements": {"type": "object", "description": "Entitlements that the watch app is signed with, besides the app groups of the app."},
         }
         types[CoreContributions.COMPANION_APP] = CoreContributions.companion_app(AppleContributions.WATCH_PLATFORMS, watch, ("sources", "minimumSystemVersion"), "watchOS")
+        clip = {
+            "invocations": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": True,
+                "items": {"enum": list(AppleContributions.CLIP_INVOCATIONS)},
+                "description": 'How people open the App Clip: "digital" for links in Safari, Messages, Maps and other apps, and "physical" for App Clip Codes, NFC tags and QR codes.',
+            },
+            "minimumSystemVersion": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$",
+                "description": 'The oldest iOS that the App Clip runs on, such as "17.0", which is never older than the one of the app.',
+            },
+            "infoPlist": {"type": "object", "description": 'Keys of the Info.plist of the App Clip, such as the keys of "NSAppClip".'},
+            "entitlements": {"type": "object", "description": "Entitlements that the App Clip is signed with, besides the app groups of the app and its parent app, such as its associated domains."},
+        }
+        types[CoreContributions.APP_VARIANT] = CoreContributions.app_variant(AppleContributions.CLIP_PLATFORMS, clip, ("invocations",), "The App Clip of an iPhone and iPad app")
         types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(platforms, {"xcode": "Xcode"})
         # The system starts the executable of the bundle, so Apple apps take no launcher, and only a Mac app runs helper executables of its own.
         product = CoreContributions.product_types(platforms, "the app embeds and signs when it is dynamic and links when it is static")

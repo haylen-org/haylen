@@ -15,11 +15,14 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.core_contributions import CoreContributions
+from haylen.model.merged_contribution import MergedContribution
+from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.apple.app_bundle import AppBundle
+from haylen.platforms.apple.app_clip import AppClip
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_scenes import AppleScenes
@@ -32,7 +35,7 @@ from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class AppleVerifier:
-    """Examines a built Apple app for what the engine and the plugins of its target need: the architectures of its code, the system frameworks it links, the Objective-C classes of the plugins, the Info.plist keys, the entitlements it is signed with, the privacy declarations, the resources of the plugins and the watch app of a companion, and in Release that it ships only the protected release of the app and that its code and its symbols name no folder of this machine."""
+    """Examines a built Apple app for what the engine and the plugins of its target need: the architectures of its code, the system frameworks it links, the Objective-C classes of the plugins, the Info.plist keys, the entitlements it is signed with, the privacy declarations, the resources of the plugins, the watch app of a companion and the App Clip of an `appVariant` contribution with its size, and in Release that it ships only the protected release of the app and that its code and its symbols name no folder of this machine."""
 
     SOURCE = "apple"
     # The settings of the identity of an app that values of plugins name as `$(NAME)`, which Xcode replaces when it builds the Info.plist and the entitlements.
@@ -107,6 +110,9 @@ class AppleVerifier:
         companions = project.of_type(CoreContributions.COMPANION_APP)
         if companions:
             checks.append(self.watch_app(bundle, str(companions[0].fields["name"]), app))
+        variants = project.of_type(CoreContributions.APP_VARIANT)
+        if variants:
+            checks += self.app_clip(bundle, variants[0], resolved)
 
         absent_resources = [str(contribution.fields["path"]).rsplit("/", 1)[-1] for contribution in project.of_type(AppleContributions.RESOURCE)]
         absent_resources = [name for name in absent_resources if not (bundle.resources / name).exists()]
@@ -140,6 +146,36 @@ class AppleVerifier:
             different.append("its signature does not hold")
         failure = f"In the watch app `{WatchApp.FOLDER}/{name}.app`, {', '.join(different)}."
         return AppleVerifier.check("watchApp", not different, f"The app embeds the signed watch app `{WatchApp.FOLDER}/{name}.app` with its identity, version and build.", failure)
+
+    def app_clip(self, bundle: AppBundle, contribution: MergedContribution, resolved: ResolvedProduct) -> list[VerificationCheck]:
+        """Checks that the app embeds its App Clip with the identity, the version and the build of the app and that its signature holds, and in Release that the App Clip ships its content only inside its protected release and stays within the size that the App Store accepts."""
+        app = resolved.app
+        path = bundle.path / AppClip.FOLDER / f"{AppClip.TARGET}.app"
+        shown = f"{AppClip.FOLDER}/{AppClip.TARGET}.app"
+        if not (path / "Info.plist").is_file():
+            return [AppleVerifier.check("appClip", False, "", f"The app does not embed its App Clip `{shown}`.")]
+        info = PropertyLists.read(path / "Info.plist")
+        wanted = {"CFBundleIdentifier": AppClip.bundle_identifier(app.identifier), "CFBundleShortVersionString": app.version, "CFBundleVersion": str(app.build)}
+        different = [f'"{key}" is "{info.get(key)}" instead of "{value}"' for key, value in wanted.items() if info.get(key) != value]
+        if AppClip.KEY not in info:
+            different.append(f'its Info.plist lacks "{AppClip.KEY}"')
+        signature = self.context.process.attempt(["codesign", "--verify", "--strict", path], seconds=AppBundle.TOOL_SECONDS)
+        if signature.code != 0:
+            different.append("its signature does not hold")
+        failure = f"In the App Clip `{shown}`, {', '.join(different)}."
+        checks = [AppleVerifier.check("appClip", not different, f"The app embeds the signed App Clip `{shown}` with its identity, version and build.", failure)]
+        if resolved.configuration is not Configuration.RELEASE:
+            return checks
+
+        minimum = str(resolved.primary.minimum_system_version.value)
+        source = ReleasePackage.of(resolved).of_variant(AppClip.VARIANT, AppClip(contribution, minimum).content)
+        checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(path), bundle.package.name)
+        limit = AppClip.limit(contribution, minimum)
+        size = AppClip.size(path)
+        within = f"The App Clip `{shown}` holds {size} bytes, within the {limit} bytes that the App Store accepts for it."
+        over = f"The App Clip `{shown}` holds {size} bytes, more than the {limit} bytes that the App Store accepts for it. Keep less content in it, or let it run on iOS 17 or newer and open through links alone, which raises the limit to {AppClip.DIGITAL_LIMIT} bytes."
+        checks.append(AppleVerifier.check("appClipSize", size <= limit, within, over))
+        return checks
 
     def machine_folders(self, product: BuildProduct, bundle: AppBundle) -> VerificationCheck:
         """Checks that the Mach-O files of the app and the debug information of its dSYMs name no folder of this machine, apart from two outputs of the tools of Apple that no option maps. The field `binary-path` of the relocation map that `dsymutil` writes into a dSYM names the binary that Xcode handed it by its full path in the build folder of the product, so the check reads every other file of the dSYMs. The Swift module of the app, which the dSYM carries for the debugger, keeps the full path of the bridging header and its preprocessed contents, which name the headers of the engine in the derived data, so the check leaves out those two records."""

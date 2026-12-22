@@ -64,6 +64,9 @@ class Process final {
 
         // Why an engine starts for the window of the runtime, which scripts read as `haylen.launchReason()`, such as `server` for a window that no person sees.
         std::string_view windowLaunchReason = core::Engine::kWindowLaunchReason;
+
+        // Which product of the app the process runs, which scripts read as `haylen.appVariant()`, such as the App Clip that an iOS bundle declares with its key `NSAppClip`.
+        core::Engine::AppVariant appVariant = core::Engine::AppVariant::App;
     };
 
     // Starts the process with the plugin of the runtime and the services of its capabilities, which the first launch phase starts, and provides the player as `haylen.core.Embedding`. Throws `std::logic_error` while another process lives, and `std::invalid_argument` when the runtime provides no system, folders of user data or displays, or opens no bundled package.
@@ -101,6 +104,11 @@ class Process final {
     // Why an engine starts for the window of the runtime.
     [[nodiscard]] std::string_view getWindowLaunchReason() const noexcept {
         return windowLaunchReason;
+    }
+
+    // Which product of the app the process runs.
+    [[nodiscard]] core::Engine::AppVariant getAppVariant() const noexcept {
+        return appVariant;
     }
 
     // Loads the libraries of the plugins of the app that the list names, which the program of the kernel gives every engine of the process after the plugins that the executable links in. Throws `std::runtime_error` as `PluginLibraries::load` does.
@@ -248,6 +256,7 @@ class Process final {
     std::function<std::unique_ptr<core::Application>()> applications;
     std::function<void(core::PluginSet& set)> processPlugins;
     std::string windowLaunchReason;
+    core::Engine::AppVariant appVariant;
     PluginLibraries pluginLibraries;
     std::unique_ptr<Player> player;
     std::atomic<NativeWindow*> window = nullptr;

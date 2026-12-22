@@ -307,6 +307,55 @@ class AppleProjectTest:
         with pytest.raises(InvalidContributionError, match="names iPads alone, which pair with no watch"):
             apple.prepare(app)
 
+    def clip(self, apple: AppleFixture, app, fields: dict) -> None:
+        variant = {"type": "appVariant", "platforms": ["ios"], "content": ["menu"], "invocations": ["digital"], **fields}
+        apple.plugin(app, "clip", {"platforms": ["ios"], "contributions": [variant]})
+        for path in ("menu/title.png", "menu/icons/cup.png", "levels/one.json", "locale/en.json", "logo.svg"):
+            (app / "content" / path).parent.mkdir(parents=True, exist_ok=True)
+            (app / "content" / path).write_text(path, encoding="utf-8")
+
+    def test_an_app_clip_builds_the_code_of_the_app_with_the_content_it_keeps(self, apple):
+        document = {
+            "identifier": "com.haylen.app.cafe",
+            "plugins": {"clip": {}},
+            "splash": {"logo": "logo.svg"},
+            "localization": {"folder": "locale"},
+            "storage": {"appGroups": ["group.com.haylen.app.cafe"]},
+        }
+        app = apple.app(document)
+        self.clip(apple, app, {"minimumSystemVersion": "17.0", "infoPlist": {"NSAppClip": {"NSAppClipRequestLocationConfirmation": True}}})
+        prepared = apple.prepare(app)
+        targets = AppleFixture.spec(prepared)["targets"]
+        clip = targets["AppClip"]
+        assert (clip["type"], clip["platform"], clip["deploymentTarget"]) == ("application.on-demand-install-capable", "iOS", "17.0")
+        settings = clip["settings"]["base"]
+        assert (settings["PRODUCT_NAME"], settings["PRODUCT_BUNDLE_IDENTIFIER"]) == ("AppClip", "$(HAYLEN_BUNDLE_IDENTIFIER).Clip")
+        assert {"target": "AppClip", "embed": True} in targets["App"]["dependencies"]
+        assert {"path": str(prepared.folders.project / "clip" / "app"), "type": "folder", "buildPhase": "resources"} in clip["sources"]
+
+        kept = sorted(path.relative_to(prepared.folders.project / "clip" / "app").as_posix() for path in (prepared.folders.project / "clip" / "app").rglob("*") if path.is_file())
+        assert [path for path in kept if path.startswith("content/")] == ["content/locale/en.json", "content/logo.svg", "content/menu/icons/cup.png", "content/menu/title.png"]
+        assert "source/main.lua" in kept
+        assert (prepared.folders.project / "app" / "content" / "levels" / "one.json").is_file()
+
+        info = AppleFixture.plist(prepared, "clip/Info.plist")
+        assert info["NSAppClip"] == {"NSAppClipRequestEphemeralUserNotification": False, "NSAppClipRequestLocationConfirmation": True}
+        assert info["CFBundleIdentifier"] == AppleFixture.plist(prepared, "Info.plist")["CFBundleIdentifier"]
+        assert AppleFixture.plist(prepared, "clip/AppClip.entitlements") == {
+            "com.apple.security.application-groups": ["group.com.haylen.app.cafe"],
+            "com.apple.developer.parent-application-identifiers": ["$(AppIdentifierPrefix)$(HAYLEN_BUNDLE_IDENTIFIER)"],
+        }
+        assert AppleFixture.plist(prepared, "App.entitlements")["com.apple.developer.associated-appclip-app-identifiers"] == ["$(AppIdentifierPrefix)$(HAYLEN_BUNDLE_IDENTIFIER).Clip"]
+
+    def test_an_app_clip_keeps_only_content_that_the_app_holds_on_its_systems(self, apple):
+        app = apple.app({"plugins": {"clip": {}}})
+        self.clip(apple, app, {"content": ["shop"]})
+        with pytest.raises(InvalidContributionError, match='keeps "shop", which names no file or folder of the content of the app'):
+            apple.prepare(app)
+        self.clip(apple, app, {"minimumSystemVersion": "15.0"})
+        with pytest.raises(InvalidContributionError, match=r"runs on iOS 15\.0, older than the iOS"):
+            apple.prepare(app)
+
     def test_the_url_schemes_of_plugins_join_the_url_types_of_the_info_plist(self, apple):
         app = apple.app({"plugins": {"links": {}}})
         schemes = [{"type": "urlScheme", "platforms": ["ios"], "scheme": "island"}, {"type": "urlScheme", "platforms": ["ios"], "scheme": "island-links"}]

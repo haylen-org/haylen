@@ -123,6 +123,7 @@ Every backend of the platforms that open files with an app applies `fileType`: t
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
+| `appVariant` | `content` with `invocations`, `minimumSystemVersion`, `infoPlist` and `entitlements` on iOS | `exclusive` | A second product of the app that runs the engine with part of its content, the App Clip of iOS, as [App variants](#app-variants) describes. |
 | `companionApp` | `name` with `sources`, `minimumSystemVersion`, `widgets`, `frameworks`, `infoPlist` and `entitlements` on iPhones, or `name` with `module` on Android | `exclusive` | The app of a watch that comes with the app and runs without the engine, as [Companion apps](#companion-apps) describes. |
 | `developmentEnvironment` | One field for each variable | `dictionary` | The environment variables that the process of the app takes in its Debug runs, such as `STORE_APP_ID`, which no product carries, as the [guide of tool extensions](../tools/extensions.md#development-environment) describes. |
 | `fileType` | `identifier`, `name`, `extensions`, `mimeTypes`, `role`, `owned` | `unique` by `identifier` | A type of file that opens the app: its identifier in reverse domain order, such as `com.example.level`, the name that people read, the extensions without their dot, the MIME types, `viewer` or `editor` in `role`, `viewer` by default, and in `owned` whether the app owns the type, `false` by default. |
@@ -168,6 +169,24 @@ The [distribution guide](../tools/distribution.md#companion-apps) describes the 
 
 ```json
 {"type": "companionApp", "platforms": ["android"], "name": "Watch", "module": "wear"}
+```
+
+### App variants
+
+An `appVariant` brings a second product of the app, which runs the engine with the code of the app and part of its content. One plugin of an app alone gives it, such as the local plugin `app` of the app. The Apple backend reads it for `ios` as the App Clip, the small app that the system installs on demand from a link, an App Clip Code, an NFC tag or a QR code. Android has no such product, since Google Play ended its instant apps, so no other backend declares the type and a plugin that gives it for another platform stops the preparation.
+
+| Field | Value |
+| --- | --- |
+| `content` | The files and folders of the content that the App Clip keeps, each an asset path relative to `content` or under `@<id>/` for the content of a plugin, such as `order` or `@ocean-kit/sounds`. The App Clip also keeps the splash logo and the folder of `localization`, which the engine reads before any Lua runs, and every file outside the content, the Lua modules among them. |
+| `invocations` | How people open the App Clip: `digital` for links in Safari, Messages, Maps and other apps, and `physical` for App Clip Codes, NFC tags and QR codes. |
+| `minimumSystemVersion` | The oldest iOS that the App Clip runs on, such as `17.0`, which is never older than the one of the app and is the one of the app when the field is missing. |
+| `infoPlist` | Keys of the `Info.plist` of the App Clip besides those of the app, such as the keys of `NSAppClip`, optional. |
+| `entitlements` | Entitlements of the App Clip besides the app groups of the app and its parent app, such as `com.apple.developer.associated-domains` with the `appclips:` domains of its links, optional. |
+
+The [distribution guide](../tools/distribution.md#app-clips) describes the product that the Apple backend builds from it, its size limit and what the verification checks, and the app tells which product runs with [`haylen.appVariant()`](../lua-api/haylen.md#haylenappvariant).
+
+```json
+{"type": "appVariant", "platforms": ["ios"], "content": ["order", "fonts"], "invocations": ["digital"], "minimumSystemVersion": "17.0", "entitlements": {"com.apple.developer.associated-domains": ["appclips:cafe.example.com"]}}
 ```
 
 ### Toolchain requirements

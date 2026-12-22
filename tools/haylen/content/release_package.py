@@ -1,3 +1,5 @@
+import dataclasses
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,16 +22,22 @@ from haylen.resolution.project_resolver import ProjectResolver
 
 @dataclass(frozen=True)
 class ReleasePackage:
-    """The app and the package that a protected release is built from, with the plugins of the platform of a target, and what `haylen.json` says about its delivery: the server of its content updates and the named packs that stores deliver on their own, with the plugins and their merged contributions, whose tool extensions publish the release too. A backend and `content build` take it from the resolved product of a target, whose package carries the shader packages of 3D that the content tool writes from the SDK of the target, and `content publish`, which publishes only the content domain, resolves it without an SDK, since the content tool runs on the host."""
+    """The app and the package that a protected release is built from, with the plugins of the platform of a target, and what `haylen.json` says about its delivery: the server of its content updates and the named packs that stores deliver on their own, with the plugins and their merged contributions, whose tool extensions publish the release too. A backend and `content build` take it from the resolved product of a target, whose package carries the shader packages of 3D that the content tool writes from the SDK of the target, and `content publish`, which publishes only the content domain, resolves it without an SDK, since the content tool runs on the host. The release of a variant of the app, such as an App Clip, keeps part of the content under the name of the variant."""
 
     app: AppManifest
     package: PackageLayout
     plugins: tuple[ResolvedPlugin, ...] = ()
     contributions: tuple[MergedContribution, ...] = ()
+    # The name of the variant of the app whose release this is, such as `clip`, or none for the release of the app.
+    variant: str | None = None
 
     @staticmethod
     def of(product: ResolvedProduct) -> ReleasePackage:
         return ReleasePackage(product.app, product.package, product.primary.plugins, product.primary.contributions)
+
+    def of_variant(self, variant: str, kept: Sequence[str]) -> ReleasePackage:
+        """The package of a variant of the app, which keeps the assets that `kept` names and builds its release under the name of the variant."""
+        return dataclasses.replace(self, package=self.package.variant(self.app, kept), variant=variant)
 
     @staticmethod
     def resolve(app_folder: Path, target: AppTarget, context: ToolingContext, registry: BackendRegistry) -> ReleasePackage:

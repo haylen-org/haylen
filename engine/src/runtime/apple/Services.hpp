@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Engine.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -33,6 +34,9 @@ class Services final {
   public:
     static void provide(RuntimePlugin& runtime);
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
+
+    // The App Clip when the bundle declares one with its key `NSAppClip`, which only an App Clip of iOS holds, or else the app.
+    [[nodiscard]] static core::Engine::AppVariant getAppVariant();
 
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 

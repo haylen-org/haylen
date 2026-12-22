@@ -145,6 +145,17 @@ TEST(CoreTest, ReturnsWhyTheEngineStarted) {
     EXPECT_EQ(fixture.lua("return require('haylen').launchReason()"), "car");
 }
 
+// The app reads which product of it the process runs, such as the App Clip of an iOS bundle.
+TEST(CoreTest, ReturnsWhichProductOfTheAppRuns) {
+    {
+        test::LuaFixture app;
+        EXPECT_EQ(app.lua("return require('haylen').appVariant()"), "app");
+    }
+
+    test::LuaFixture clip({}, nullptr, {.appVariant = haylen::core::Engine::AppVariant::AppClip});
+    EXPECT_EQ(clip.lua("return require('haylen').appVariant()"), "appClip");
+}
+
 // An engine that a background task started without a window runs `source/background.lua` without the autoloads, which hears the task and finishes it, and starts again as the app with `source/main.lua` once its window comes.
 TEST(CoreTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
     // clang-format off
