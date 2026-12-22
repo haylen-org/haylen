@@ -1824,7 +1824,7 @@ end})
 
 #### ui.collection(properties)
 
-A collection shows any number of items of several types, in a vertical or horizontal list or in a grid that scrolls along one axis. It builds cells from the templates of its types and binds them to the items in view. As the player scrolls, it reuses the cells for other items. So its cost follows the visible items, not the item count, and a list of a hundred thousand items costs about what a list of a hundred does. The [long lists guide](../ui/ui.md#long-lists) explains how it works and what it costs.
+A collection shows any number of items of several types, in a vertical or horizontal list, in a grid or in a staggered grid that scrolls along one axis. It builds cells from the templates of its types and binds them to the items in view. As the player scrolls, it reuses the cells for other items. So its cost follows the visible items, not the item count, and a list of a hundred thousand items costs about what a list of a hundred does. The [long lists guide](../ui/ui.md#long-lists) explains how it works and what it costs.
 
 The app gives a collection its items through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns: as a Lua list with `setItems`, or in pages with `setPages`. The section [Collections](#collections) describes types, templates and bindings. The one child of the node, such as an `emptyState`, shows while the collection has no items.
 
@@ -1842,10 +1842,10 @@ The player scrolls a collection in these ways:
 | --- | --- | --- | --- |
 | `types` | object | required | The item types mapped to their definitions, as [types and templates](#types-and-templates) describes. |
 | `axis` | string | `'vertical'` | The scroll axis, `'vertical'` or `'horizontal'`. |
-| `layout` | string | `'linear'` | The value `'linear'` places one item per line. The value `'grid'` places cells in lanes across the axis. |
-| `lanes` | integer from 1 to 64 | `2` | The cells across the axis of a grid: the columns of a vertical grid, or the rows of a horizontal one. |
-| `minCellSize` | number from 0 to 10000 | `0` | Above zero, a grid fits as many lanes as hold cells at least this long across, instead of `lanes`. |
-| `cellAspect` | number from 0 to 100 | `0` | Above zero, grid cells that span less than the whole line are this many times as long along the axis as across. So they need no measuring. |
+| `layout` | string | `'linear'` | The value `'linear'` places one item per line. The value `'grid'` places cells in lanes across the axis, in lines as long as their longest cell. The value `'staggered'` places each cell at the end of the lane that ends first, at its own length, as a wall of pictures of different heights does. |
+| `lanes` | integer from 1 to 64 | `2` | The cells across the axis of a grid or a staggered grid: the columns of a vertical grid, or the rows of a horizontal one. |
+| `minCellSize` | number from 0 to 10000 | `0` | Above zero, a grid or a staggered grid fits as many lanes as hold cells at least this long across, instead of `lanes`. |
+| `cellAspect` | number from 0 to 100 | `0` | Above zero, the cells of a `'grid'` that span less than the whole line are this many times as long along the axis as across. So they need no measuring. The cells of a staggered grid keep their own lengths. |
 | `gap` | number from 0 to 10000 | theme `itemSpacing` | The space between lines and between lanes. |
 | `padding` | insets | `0` | The space between the edges of the view and the content. It scrolls with the content. |
 | `placeholder` | string | none | The type that shows the items of pages that did not load yet. Without it, those items take the theme `listRowHeight` and draw nothing. |
@@ -4331,7 +4331,7 @@ Each entry of `types` names a type and holds its definition. Every item names it
 | --- | --- | --- | --- |
 | `template` | node | required | The tree that every cell of the type is built from, in the [screen format](#screen-format). |
 | `estimatedSize` | number from 0 to 100000 | `0` | The length along the axis of an item of the type before it is measured. The value `0` learns it from the measured items of the type, starting from the theme `listRowHeight`. |
-| `span` | integer from 1 to 64, or `'full'` | `1` | The lanes a cell of a grid takes. The value `'full'` takes the whole line. |
+| `span` | integer from 1 to 64, or `'full'` | `1` | The lanes a cell of a grid takes. The value `'full'` takes the whole line. In a staggered grid, a cell that spans more than one lane takes the whole line below the longest lane, as a section header does. |
 | `sticky` | boolean | `false` | Pins the current item of the type at the start of the view while the items after it scroll under it, until the next one pushes it out, as section headers do. |
 | `interactive` | boolean | automatic | Makes the whole cell one focus target. It reports `select` when pressed and paints the cell surfaces of the theme behind it. By default, a cell is interactive when its template has no part that takes the focus. So a row of labels and pictures takes the focus as a whole, and a row with a toggle lets the toggle take it. |
 
@@ -4427,7 +4427,7 @@ The collection reports these errors when the GUI mounts or a `set` changes it:
 - `The template of the type "<type>" cannot hold a "scroll" or a kind of collection, such as "collection" or "dataGrid".`
 - `The template of the type "<type>" has a problem.`, followed by the error of the node, such as `The property "width" of a "label" must be a non-negative number or "auto".`
 - `The property "placeholder" of a "collection" names the type "<type>", which it does not declare.`
-- `The sticky type "<type>" of a grid collection must span the whole line.`
+- `The sticky type "<type>" of a grid collection must span the whole line.`, or of a `staggered` collection.
 - `The property "selected" of a "collection" must be a list of item ids.`, and the usual property errors, such as `The property "axis" of a "collection" must be "vertical" or "horizontal".`
 
 An item whose bound value a part does not accept stops the app when its cell binds. The message is `The item "<item>" gives the part "<part>" a value it does not accept.`, followed by the property error. For a node without a part, it names `a "<kind>" of its cell` instead.

@@ -32,13 +32,13 @@ namespace haylen::ui {
 
 class CellTypes;
 class CollectionCell;
-class CollectionLayout;
+class CollectionPlacement;
 class Painter;
 class Scrollbar;
 class Scroller;
 class SizeCache;
 
-// Shows any number of items of several types in a list or a grid that scrolls along one axis. It builds a few cells from the templates of its types, binds them to the items in view and reuses them as the player scrolls, so its cost follows the visible items, not the item count. A reorderable collection lets the player drag an item or carry it with accept to another place and reports the move, which the app makes. Its one child, such as an empty state, shows while it has no items. Indices count from zero in C++ and from one in its events.
+// Shows any number of items of several types in a list, a grid or a staggered grid that scrolls along one axis. It builds a few cells from the templates of its types, binds them to the items in view and reuses them as the player scrolls, so its cost follows the visible items, not the item count. A reorderable collection lets the player drag an item or carry it with accept to another place and reports the move, which the app makes. Its one child, such as an empty state, shows while it has no items. Indices count from zero in C++ and from one in its events.
 // Kinds of plugins and of the engine, such as a data grid, build on a collection by deriving from it: they describe its properties with `describeBehavior` and `describeItems`, give it the types they generate with `setTypes`, and act on the presses and paint the cells through the hooks, while the virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection.
 class Collection : public Component {
   public:
@@ -50,6 +50,7 @@ class Collection : public Component {
     enum class Arrangement : std::uint8_t {
         Linear,
         Grid,
+        Staggered,
     };
 
     enum class ScrollAlign : std::uint8_t {
@@ -462,6 +463,7 @@ class Collection : public Component {
     void updateGeometry(Context& context, float cross);
     void ensureArranged();
     void arrangeItems();
+    [[nodiscard]] std::unique_ptr<CollectionPlacement> makePlacement();
     [[nodiscard]] std::optional<Range> findWindow(float ahead, float behind) const;
     [[nodiscard]] std::optional<std::size_t> findSticky() const;
     [[nodiscard]] std::optional<Hold> findHold() const;
@@ -570,9 +572,9 @@ class Collection : public Component {
     std::vector<Binder> binders;
     std::shared_ptr<CollectionSource> source;
     core::ScopedConnection connection;
-    std::unique_ptr<CollectionLayout> layout;
-    std::optional<Arrangement> builtLayout;
     std::unique_ptr<SizeCache> sizes;
+    std::unique_ptr<CollectionPlacement> placement;
+    std::optional<Arrangement> builtLayout;
     float estimateFallback = 0.0F;
     std::unique_ptr<Scroller> scroller;
     std::unique_ptr<Scrollbar> scrollbar;
@@ -651,7 +653,7 @@ template <> struct EnumNames<haylen::ui::Collection::Axis> : EnumTable<haylen::u
 };
 
 template <> struct EnumNames<haylen::ui::Collection::Arrangement> : EnumTable<haylen::ui::Collection::Arrangement> {
-    static constexpr std::array<Entry, 2> kNames{{{"linear", Value::Linear}, {"grid", Value::Grid}}};
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"grid", Value::Grid}, {"staggered", Value::Staggered}}};
 };
 
 template <> struct EnumNames<haylen::ui::Collection::Selection> : EnumTable<haylen::ui::Collection::Selection> {

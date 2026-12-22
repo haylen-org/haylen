@@ -488,6 +488,56 @@ TEST_F(CollectionTest, PlacesGridSpansAndFullWidthHeaders) {
     EXPECT_FLOAT_EQ(getItemBounds(list, 7).width, width);
 }
 
+// Items of a staggered grid join the lane that ends first at their own lengths, a header takes the whole line below the longest lane, the focus moves down its lane, and the cells stay bounded through many items.
+TEST_F(CollectionTest, PlacesAStaggeredGridInLanesThatTheFocusFollows) {
+    // clang-format off
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "layout": "staggered", "lanes": 3, "gap": 10, "cacheAhead": 0, "cacheBehind": 0, "poolSize": 4, "types": {
+        "header": {"template": {"kind": "label", "part": "heading", "bind": {"text": "title"}, "height": 40}, "span": "full"},
+        "cell": {"template": {"kind": "label", "part": "title", "bind": {"text": "title", "height": "size"}}, "estimatedSize": 80}
+    }})");
+    // clang-format on
+    Collection& list = gui->getCollection("list");
+    const debug::ObjectCounter::Snapshot before = getCells();
+    const std::vector<int> pattern{120, 60, 90, 60, 60, 150, 70};
+    std::vector<CollectionItems::Item> items = makeItems(10000, 1, "cell");
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        items[index].fields["size"] = pattern[index % pattern.size()];
+    }
+
+    items[6].type = "header";
+    show(list, items);
+    frames(3);
+    const math::Rect2D area = list.getBounds();
+    const float lane = (area.width - 20.0F) / 3.0F;
+
+    EXPECT_NEAR(getItemBounds(list, 3).x, area.x + lane + 10.0F, 1.0F);
+    EXPECT_NEAR(getItemBounds(list, 3).y, area.y + 70.0F, 0.5F);
+    EXPECT_NEAR(getItemBounds(list, 4).x, area.x + (lane + 10.0F) * 2.0F, 1.0F);
+    EXPECT_NEAR(getItemBounds(list, 4).y, area.y + 100.0F, 0.5F);
+    EXPECT_NEAR(getItemBounds(list, 5).x, area.x, 1.0F);
+    EXPECT_NEAR(getItemBounds(list, 5).y, area.y + 130.0F, 0.5F);
+    EXPECT_FLOAT_EQ(getItemBounds(list, 6).width, area.width);
+    EXPECT_NEAR(getItemBounds(list, 6).y, area.y + 290.0F, 0.5F);
+
+    list.focusItem(1);
+    frames(3);
+    showRing();
+    key(input::Key::Down);
+    frames(3);
+    EXPECT_EQ(getFocusedItem(), "i4");
+
+    for (int step = 0; step < 30; ++step) {
+        wheel(area.getCenter(), -600.0F / 64.0F);
+        frames();
+        EXPECT_LE(getCells().alive - before.alive, 48U) << step;
+    }
+
+    list.setScrollOffset(1.0e12);
+    frames(3);
+    const math::Rect2D last = getItemBounds(list, 9999);
+    EXPECT_LE(last.getBottom(), area.getBottom() + 0.5F);
+}
+
 TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {
     // clang-format off
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {

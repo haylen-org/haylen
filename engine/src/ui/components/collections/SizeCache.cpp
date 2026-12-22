@@ -257,6 +257,14 @@ void SizeCache::arrangeFrom(const CollectionLayout& value, float gapLength, std:
     arranged = true;
 }
 
+void SizeCache::markArranged() noexcept {
+    layout = nullptr;
+    lines.clear();
+    tree.clear();
+    arranged = true;
+    estimatesMoved = false;
+}
+
 // The tree holds at every position the sum of the lines its lowest set bit covers, built in one pass that adds each node to its parent.
 void SizeCache::build() {
     tree.assign(lines.size() + 1, 0.0);

@@ -147,6 +147,19 @@ TEST_F(CollectionTest, EstimatesTheTypesThatJoinADrawnCollection) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A staggered grid ends where its longest lane ends, shorter than a grid of the same items whose lines take their tallest cells.
+TEST_F(CollectionTest, PlacesTheCellsOfAStaggeredGridInLanes) {
+    fixture.runLua("ui = require('haylen.ui') items = {} for i, size in ipairs({150, 60, 60, 60, 60, 150}) do items[i] = {id = 'i' .. i, size = size} end");
+    fixture.runLua("gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, layout = 'staggered', lanes = 3, types = {cell = {template = ui.label{bind = {height = 'size'}}}}}}, {placement = 'screen'}) list = gui:collection('list') list:setItems(items)");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return list.contentLength"), "270.0");
+
+    fixture.runLua("gui:set('list', {layout = 'grid'})");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return list.contentLength"), "300.0");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 TEST_F(CollectionTest, ReportsTheErrorsOfItsMethods) {
     mountRows(100);
     const auto error = [this](const std::string& source) { return fixture.lua(source); };

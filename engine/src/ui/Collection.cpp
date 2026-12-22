@@ -32,9 +32,11 @@
 #include "ui/components/collections/CellTemplate.hpp"
 #include "ui/components/collections/CellTypes.hpp"
 #include "ui/components/collections/GridLayout.hpp"
+#include "ui/components/collections/LinePlacement.hpp"
 #include "ui/components/collections/LinearLayout.hpp"
 #include "ui/components/collections/ListRow.hpp"
 #include "ui/components/collections/SizeCache.hpp"
+#include "ui/components/collections/StaggeredPlacement.hpp"
 
 namespace haylen::ui {
 
@@ -56,7 +58,7 @@ class Collection::FlagScope final {
     bool& flag;
 };
 
-Collection::Collection() : layout(std::make_unique<LinearLayout>()), sizes(std::make_unique<SizeCache>()), scroller(std::make_unique<Scroller>()), scrollbar(std::make_unique<Scrollbar>()) {}
+Collection::Collection() : sizes(std::make_unique<SizeCache>()), placement(std::make_unique<LinePlacement>(std::make_unique<LinearLayout>(), *sizes)), scroller(std::make_unique<Scroller>()), scrollbar(std::make_unique<Scrollbar>()) {}
 
 Collection::~Collection() = default;
 
@@ -204,8 +206,9 @@ void Collection::rebuildTypes() {
 
     for (std::uint16_t type = 0; type < built->size(); ++type) {
         const CellTemplate& definition = built->get(type);
-        if (arrangement == Arrangement::Grid && definition.isSticky() && definition.getSpan() != 0) {
-            throw std::invalid_argument("The sticky type \"" + definition.getName() + "\" of a grid collection must span the whole line.");
+        if (arrangement != Arrangement::Linear && definition.isSticky() && definition.getSpan() != 0) {
+            const std::string layoutName = arrangement == Arrangement::Grid ? "grid" : "staggered";
+            throw std::invalid_argument("The sticky type \"" + definition.getName() + "\" of a " + layoutName + " collection must span the whole line.");
         }
     }
 
@@ -403,8 +406,7 @@ void Collection::arrangeChange(const CollectionSource::Change& change) {
         return;
     }
 
-    layout->arrange({.count = count, .crossLength = std::max(0.0F, crossLength), .gap = gapLength, .lanes = laneCount, .spans = spans}, first);
-    sizes->arrangeFrom(*layout, gapLength, layout->getLine(std::min(first, count - 1)));
+    placement->arrangeFrom({.count = count, .crossLength = std::max(0.0F, crossLength), .gap = gapLength, .lanes = laneCount, .spans = spans}, first);
     scroller->setRange(getScrollMaximum(), getMainLength());
 }
 
@@ -654,7 +656,7 @@ std::size_t Collection::getCount() const {
 }
 
 double Collection::getContentLength() const noexcept {
-    return sizes->size() == 0 ? 0.0 : getPaddingStart() + sizes->getTotal() + getPaddingEnd();
+    return sizes->size() == 0 ? 0.0 : getPaddingStart() + placement->getTotal() + getPaddingEnd();
 }
 
 float Collection::getViewportLength() const noexcept {
@@ -667,7 +669,7 @@ double Collection::getBase() const noexcept {
 }
 
 double Collection::getItemStart(std::size_t index) const {
-    return getPaddingStart() + sizes->getLineOffset(layout->getLine(index));
+    return getPaddingStart() + placement->getOffset(index);
 }
 
 double Collection::getViewStart() const noexcept {
@@ -703,23 +705,25 @@ void Collection::setEstimates(float fallback) {
     estimateFallback = fallback;
 }
 
+// The lengths that the frame measured place the items they move first, so an estimate that they moved arranges every item from those lengths.
 void Collection::ensureArranged() {
+    placement->settle();
     if (layoutDirty || sizes->needsArrange()) {
         arrangeItems();
     }
 }
 
-// Grid cells that do not span the whole line take their length from the aspect ratio when it is set, so they need no measuring.
+// Grid cells that do not span the whole line take their length from the aspect ratio when it is set, so they need no measuring, while the cells of a staggered grid keep their own lengths.
 void Collection::arrangeItems() {
     if (builtLayout != arrangement) {
-        layout = arrangement == Arrangement::Grid ? std::unique_ptr<CollectionLayout>(std::make_unique<GridLayout>()) : std::make_unique<LinearLayout>();
+        placement = makePlacement();
         builtLayout = arrangement;
     }
 
     const std::size_t count = sizes->size();
     const float cross = std::max(0.0F, crossLength);
     laneCount = 1;
-    if (arrangement == Arrangement::Grid) {
+    if (arrangement != Arrangement::Linear) {
         laneCount = minCellSize > 0.0F ? GridLayout::fitLanes(cross, minCellSize, gapLength) : static_cast<std::size_t>(lanes);
     }
 
@@ -729,7 +733,7 @@ void Collection::arrangeItems() {
     bool spanned = false;
     for (std::uint16_t type = 0; type < types->size(); ++type) {
         const std::uint16_t span = types->get(type).getSpan();
-        spanned = spanned || (arrangement == Arrangement::Grid && span != 1);
+        spanned = spanned || (arrangement != Arrangement::Linear && span != 1);
         std::optional<float> fixed;
         if (arrangement == Arrangement::Grid && cellAspect > 0.0F && span != 0) {
             const auto spanLanes = static_cast<float>(std::min<std::size_t>(span, laneCount));
@@ -761,19 +765,26 @@ void Collection::arrangeItems() {
         }
     }
 
-    layout->arrange({.count = count, .crossLength = cross, .gap = gapLength, .lanes = laneCount, .spans = spans}, 0);
-    sizes->arrange(*layout, gapLength);
+    placement->arrange({.count = count, .crossLength = cross, .gap = gapLength, .lanes = laneCount, .spans = spans});
     layoutDirty = false;
     scroller->setRange(getScrollMaximum(), getMainLength());
 }
 
-std::size_t Collection::findFirstFrom(double offset) const {
-    std::size_t line = sizes->findLine(offset);
-    if (sizes->getLineOffset(line) < offset - kSettleDistance && line + 1 < sizes->getLineCount()) {
-        ++line;
+std::unique_ptr<CollectionPlacement> Collection::makePlacement() {
+    switch (arrangement) {
+    case Arrangement::Linear:
+        return std::make_unique<LinePlacement>(std::make_unique<LinearLayout>(), *sizes);
+    case Arrangement::Grid:
+        return std::make_unique<LinePlacement>(std::make_unique<GridLayout>(), *sizes);
+    case Arrangement::Staggered:
+        break;
     }
 
-    return layout->getFirstIndex(line);
+    return std::make_unique<StaggeredPlacement>(*sizes);
+}
+
+std::size_t Collection::findFirstFrom(double offset) const {
+    return placement->findFirstFrom(offset, kSettleDistance);
 }
 
 // Vertical cells take the width of their slot, and horizontal ones lie along the axis from the start of the reading direction, with the lanes of a vertical grid filled from the start side too.
@@ -788,10 +799,9 @@ math::Vec2 Collection::getScrolledOffset() const noexcept {
 }
 
 math::Rect2D Collection::getItemRect(std::size_t index) const {
-    const std::size_t line = layout->getLine(index);
-    const auto main = static_cast<float>(getBase() + getPaddingStart() + sizes->getLineOffset(line) - ScrollStretch::getShownOffset(*scroller));
-    const float length = sizes->getLineLength(line);
-    const CollectionLayout::Slot slot = layout->getSlot(index);
+    const auto main = static_cast<float>(getBase() + getPaddingStart() + placement->getOffset(index) - ScrollStretch::getShownOffset(*scroller));
+    const float length = placement->getExtent(index);
+    const CollectionLayout::Slot slot = placement->getSlot(index);
     const math::Insets insets = padding.resolve(rightToLeft);
     if (isVertical()) {
         const float cross = rightToLeft ? viewport.getRight() - insets.right - slot.crossStart - slot.crossLength : viewport.x + insets.left + slot.crossStart;
@@ -802,10 +812,9 @@ math::Rect2D Collection::getItemRect(std::size_t index) const {
     return {std::floor(along), std::floor(viewport.y + insets.top + slot.crossStart), length, slot.crossLength};
 }
 
-// The window holds the lines in view and one more line on each side, so the next item is always a real focus target, the lines around the focused item while it lies within a view of them, as it does while a scroll follows the focus, the length ahead of the motion and the length behind it. A collection at rest counts the end of its content as ahead.
+// The window holds the items in view and the next places on each side, a line or the next item of every lane, so the next item in every direction is always a real focus target, the places around the focused item while it lies within a view of them, as it does while a scroll follows the focus, the length ahead of the motion and the length behind it. A collection at rest counts the end of its content as ahead.
 std::optional<Collection::Range> Collection::findWindow(float ahead, float behind) const {
-    const std::size_t lines = sizes->getLineCount();
-    if (lines == 0) {
+    if (getCount() == 0) {
         return std::nullopt;
     }
 
@@ -813,20 +822,18 @@ std::optional<Collection::Range> Collection::findWindow(float ahead, float behin
     const double end = start + getMainLength() - kSettleDistance;
     const double velocity = scroller->getVelocity();
     const bool backward = velocity < 0.0;
-    std::size_t first = sizes->findLine(start - (backward ? ahead : behind));
-    std::size_t last = sizes->findLine(end + (backward ? behind : ahead));
-    first = first > 0 ? first - 1 : 0;
-    last = std::min(last + 1, lines - 1);
+    const CollectionPlacement::Range shown = placement->findRange(start - (backward ? ahead : behind), end + (backward ? behind : ahead));
+    CollectionPlacement::Range window = placement->widen(shown);
     if (focusedIndex && *focusedIndex < sizes->size()) {
-        const std::size_t line = layout->getLine(*focusedIndex);
-        const double place = sizes->getLineOffset(line);
+        const double place = placement->getOffset(*focusedIndex);
         if (place >= start - getMainLength() && place <= end + getMainLength()) {
-            first = std::min(first, line > 0 ? line - 1 : 0);
-            last = std::max(last, std::min(line + 1, lines - 1));
+            const CollectionPlacement::Range around = placement->widen({.first = *focusedIndex, .last = *focusedIndex});
+            window.first = std::min(window.first, around.first);
+            window.last = std::max(window.last, around.last);
         }
     }
 
-    return Range{.first = layout->getFirstIndex(first), .last = layout->getFirstIndex(last + 1) - 1};
+    return Range{.first = window.first, .last = window.last};
 }
 
 // The current sticky item is the last one that starts before the start of the view.
@@ -836,17 +843,17 @@ std::optional<std::size_t> Collection::findSticky() const {
     }
 
     const double start = getViewStart();
-    const auto after = std::ranges::upper_bound(stickyItems, start, {}, [this](std::size_t index) { return sizes->getLineOffset(layout->getLine(index)); });
+    const auto after = std::ranges::upper_bound(stickyItems, start, {}, [this](std::size_t index) { return placement->getOffset(index); });
     if (after == stickyItems.begin()) {
         return std::nullopt;
     }
 
     const std::size_t item = *(after - 1);
-    return sizes->getLineOffset(layout->getLine(item)) < start ? std::optional<std::size_t>(item) : std::nullopt;
+    return placement->getOffset(item) < start ? std::optional<std::size_t>(item) : std::nullopt;
 }
 
 std::optional<Collection::Hold> Collection::findHold() const {
-    if (sizes->getLineCount() == 0 || renderedFrame == 0) {
+    if (getCount() == 0 || renderedFrame == 0) {
         return std::nullopt;
     }
 
@@ -855,11 +862,11 @@ std::optional<Collection::Hold> Collection::findHold() const {
     }
 
     // The hold prefers the focused item, then the first measured item in view, so an item that grows when it is measured for the first time grows away from what the player already saw.
-    const double viewEnd = getViewStart() + getMainLength();
-    std::size_t index = layout->getFirstIndex(sizes->findLine(getViewStart()));
-    for (std::size_t line = sizes->findLine(getViewStart()); line < sizes->getLineCount() && sizes->getLineOffset(line) < viewEnd; ++line) {
-        if (sizes->isMeasured(layout->getFirstIndex(line))) {
-            index = layout->getFirstIndex(line);
+    const CollectionPlacement::Range shown = placement->findRange(getViewStart(), getViewStart() + getMainLength() - kSettleDistance);
+    std::size_t index = shown.first;
+    for (std::size_t item = shown.first; item <= shown.last; ++item) {
+        if (sizes->isMeasured(item)) {
+            index = item;
             break;
         }
     }
@@ -1006,13 +1013,11 @@ bool Collection::isCovered(const CollectionCell& cell) const {
     return false;
 }
 
-// Cells a line beyond the window stay bound, so a player who turns back rebinds nothing, and so do the current sticky item and the item that waits for the focus.
+// Cells a place beyond the window stay bound, so a player who turns back rebinds nothing, and so do the current sticky item and the item that waits for the focus.
 void Collection::releaseOutside(const Range& window, std::optional<std::size_t> sticky) {
-    const std::size_t lines = sizes->getLineCount();
-    const std::size_t firstLine = layout->getLine(window.first);
-    const std::size_t lastLine = layout->getLine(window.last);
-    const std::size_t keepFirst = layout->getFirstIndex(firstLine > 0 ? firstLine - 1 : 0);
-    const std::size_t keepLast = layout->getFirstIndex(std::min(lastLine + 2, lines)) - 1;
+    const CollectionPlacement::Range kept = placement->widen({.first = window.first, .last = window.last});
+    const std::size_t keepFirst = kept.first;
+    const std::size_t keepLast = kept.last;
     // clang-format off
     std::erase_if(cells, [&](const std::shared_ptr<CollectionCell>& cell) {
         const bool kept = (cell->index >= keepFirst && cell->index <= keepLast) || cell->index == sticky || cell->index == pendingFocus || (lift && cell->index == lift->index);
@@ -1090,13 +1095,13 @@ void Collection::measureCells(LayoutContext& cellLayout) {
             continue;
         }
 
-        const float available = isVertical() ? layout->getSlot(index).crossLength : Constraints::kUnbounded;
+        const float available = isVertical() ? placement->getSlot(index).crossLength : Constraints::kUnbounded;
         const math::Vec2 size = cell->root->measure(cellLayout, Constraints::forWidth(available));
         if (!isVertical()) {
             tallest = std::max(tallest, size.y);
         }
 
-        sizes->measure(index, isVertical() ? size.y : size.x);
+        placement->measure(index, isVertical() ? size.y : size.x);
     }
 }
 
@@ -1468,25 +1473,16 @@ void Collection::finishLift(Context& context) {
     }
 }
 
-// Returns the item of the line under a point whose slot the point lies before across the axis, or the last item of the line.
+// Returns the item under a point, or the item nearest to it along its line or its lane, where the point lies across the axis from the start of the cells in the reading direction.
 std::optional<std::size_t> Collection::findItemAt(math::Vec2 point) const {
     if (getCount() == 0) {
         return std::nullopt;
     }
 
+    const math::Insets insets = padding.resolve(rightToLeft);
     const float along = isVertical() ? point.y - viewport.y : (rightToLeft ? viewport.getRight() - point.x : point.x - viewport.x);
-    const std::size_t line = sizes->findLine(getViewStart() + static_cast<double>(along));
-    const std::size_t first = layout->getFirstIndex(line);
-    const std::size_t last = layout->getFirstIndex(line + 1) - 1;
-    for (std::size_t index = first; index < last; ++index) {
-        const math::Rect2D rect = getItemRect(index);
-        const bool before = isVertical() ? (rightToLeft ? point.x > rect.x : point.x < rect.getRight()) : point.y < rect.getBottom();
-        if (before) {
-            return index;
-        }
-    }
-
-    return last;
+    const float across = isVertical() ? (rightToLeft ? viewport.getRight() - insets.right - point.x : point.x - viewport.x - insets.left) : point.y - viewport.y - insets.top;
+    return placement->findItemAt(getViewStart() + static_cast<double>(along), across);
 }
 
 // Accept picks the item pressed last up, and accept on another item drops the carried item there, or on the carried item puts it back. The carried item has no type, so it never drops outside the collection.
@@ -1533,11 +1529,11 @@ bool Collection::drawLifted(Context& context, ItemStack::Id reveal) {
     }
 
     math::Rect2D rect = getItemRect(lift->index);
-    if (arrangement == Arrangement::Grid || !isVertical()) {
+    if (arrangement != Arrangement::Linear || !isVertical()) {
         rect.x = pointer.x - lift->grab.x;
     }
 
-    if (arrangement == Arrangement::Grid || isVertical()) {
+    if (arrangement != Arrangement::Linear || isVertical()) {
         rect.y = pointer.y - lift->grab.y;
     }
 
@@ -1553,12 +1549,12 @@ bool Collection::drawLifted(Context& context, ItemStack::Id reveal) {
     return focused;
 }
 
-// The mark is a bar in the gap on the side of the target the item lands on: across the axis of a list, and along it between the lanes of a grid.
+// The mark is a bar in the gap on the side of the target the item lands on: across the axis of a list and of the lane of a staggered grid, and along it between the lanes of a grid.
 void Collection::paintDropMark(Painter& painter, Context& context, const math::Rect2D& target, bool before) const {
     const float width = context.getMetric(Theme::Metric::FocusWidth);
     const float half = gapLength * 0.5F + width * 0.5F;
     const math::Color color = context.getColor(Theme::Color::Accent);
-    const bool acrossAxis = arrangement == Arrangement::Linear;
+    const bool acrossAxis = arrangement != Arrangement::Grid;
     if (acrossAxis == isVertical()) {
         const float y = before ? target.y - half : target.getBottom() + half - width;
         Surfaces::fill(painter, {target.x, y, target.width, width}, color, width * 0.5F);
@@ -1638,7 +1634,7 @@ double Collection::findScrollTarget(const PendingScroll& pending) const {
         return start - *pending.distance;
     }
 
-    const double length = sizes->getLineLength(layout->getLine(pending.index));
+    const double length = placement->getExtent(pending.index);
     const double view = getMainLength();
     const double inset = pending.request.offset;
     const double toStart = start - getPaddingStart() - inset;
@@ -1717,18 +1713,17 @@ double Collection::findSnapPoint() const {
     }
 
     if (snap == Snap::Center) {
-        const std::size_t line = sizes->findLine(getViewStart() + view * 0.5);
-        return getPaddingStart() + sizes->getLineOffset(line) + (sizes->getLineLength(line) - view) * 0.5;
+        const CollectionPlacement::Place place = placement->findPlace(getViewStart() + view * 0.5);
+        return getPaddingStart() + place.start + (place.length - view) * 0.5;
     }
 
-    const std::size_t line = sizes->findLine(offset);
-    const double before = sizes->getLineOffset(line);
-    if (line + 1 >= sizes->getLineCount()) {
+    const double before = placement->findPlace(offset).start;
+    const std::optional<double> after = placement->findNextStart(offset);
+    if (!after) {
         return before;
     }
 
-    const double after = sizes->getLineOffset(line + 1);
-    return offset - before <= after - offset ? before : after;
+    return offset - before <= *after - offset ? before : *after;
 }
 
 // Cells draw in item order inside the clip of the view, and the current sticky item draws last at the start of the view, pushed out by the next one.
@@ -2017,11 +2012,10 @@ void Collection::drawRefresh(Context& context) {
 void Collection::report(Context& context) {
     const std::size_t count = getCount();
     std::optional<std::pair<std::size_t, std::size_t>> range;
-    if (count > 0 && sizes->getLineCount() > 0) {
+    if (count > 0) {
         const double start = getViewStart();
-        const std::size_t first = layout->getFirstIndex(sizes->findLine(start));
-        const std::size_t last = layout->getFirstIndex(sizes->findLine(start + getMainLength() - kSettleDistance) + 1) - 1;
-        range = std::pair{first, last};
+        const CollectionPlacement::Range shown = placement->findRange(start, start + getMainLength() - kSettleDistance);
+        range = std::pair{shown.first, shown.last};
     }
 
     if (range && range != visibleRange) {

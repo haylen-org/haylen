@@ -62,6 +62,9 @@ class SizeCache final {
     // Computes the lines again from a line on, after items were inserted, removed or moved there, and keeps the lines before it, so a change near the end, such as items appended, costs the lines it touches. It arranges every line when an estimate moved since the lines were arranged.
     void arrangeFrom(const CollectionLayout& layout, float gap, std::size_t firstLine);
 
+    // Records that a placement without lines, such as the lanes of a staggered grid, placed the items with the lengths they have now, so the cache keeps no lines.
+    void markArranged() noexcept;
+
     // Whether the items changed or an estimate moved since the lines were arranged.
     [[nodiscard]] bool needsArrange() const noexcept {
         return !arranged;

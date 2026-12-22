@@ -935,11 +935,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/collections/GridCollection.cpp
   src/ui/components/collections/GridColumns.cpp
   src/ui/components/collections/GridLayout.cpp
+  src/ui/components/collections/LinePlacement.cpp
   src/ui/components/collections/LinearLayout.cpp
   src/ui/components/collections/List.cpp
   src/ui/components/collections/ListRow.cpp
   src/ui/components/collections/SizeCache.cpp
   src/ui/components/collections/SlotGrid.cpp
+  src/ui/components/collections/StaggeredPlacement.cpp
   src/ui/components/collections/Table.cpp
   src/ui/components/collections/Tree.cpp
   src/ui/components/collections/TreeTable.cpp

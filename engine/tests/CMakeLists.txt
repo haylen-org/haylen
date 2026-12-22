@@ -598,6 +598,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ScrollerTests.cpp
   ui/SizeCacheTests.cpp
   ui/SmoothEdgeTests.cpp
+  ui/StaggeredPlacementTests.cpp
   ui/SurfaceTests.cpp
   ui/motion/InterpolationTests.cpp
   ui/motion/MotionTests.cpp

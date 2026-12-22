@@ -1,4 +1,4 @@
--- A list of mixed item types under sticky section headers that keeps the cells it scrolled past within a view behind it, a grid with full width headers and multiple selection, and a horizontal shelf that snaps to its tiles, all built from a few recycled cells, with buttons that insert, remove, move, shuffle and scroll to an item.
+-- A list of mixed item types under sticky section headers that keeps the cells it scrolled past within a view behind it, a grid with full width headers and multiple selection that turns into a staggered grid, and a horizontal shelf that snaps to its tiles, all built from a few recycled cells, with buttons that insert, remove, move, shuffle and scroll to an item.
 local debug = require('haylen.debug')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -20,6 +20,16 @@ RecycledLists.sections = {'Harbor', 'Forest', 'Cliffs', 'Village', 'Caves', 'Lig
 RecycledLists.rowsPerSection = 40
 RecycledLists.tiles = 600
 RecycledLists.shelf = 40
+
+-- Notes of one to four lines, so the tiles of the staggered grid take lengths of their own.
+RecycledLists.notes = {
+    'Rope and nails.',
+    'Lamp oil for the lighthouse, two barrels of it, sealed with wax against the rain.',
+    'Dried fish.',
+    'Maps of the caves, a compass and chalk.',
+    'Sailcloth, needles and thread for the nets of the harbor, which the storm tore last week, and pitch for the hulls.',
+    'Seeds.',
+}
 
 function RecycledLists:init(entry)
     RecycledLists.super.init(self, entry)
@@ -52,7 +62,8 @@ function RecycledLists:buildTiles()
         if index % 25 == 1 then
             tiles[#tiles + 1] = {id = 'group-' .. index, type = 'header', title = 'Crates ' .. index .. ' to ' .. (index + 23)}
         end
-        tiles[#tiles + 1] = {id = 'crate-' .. index, type = 'tile', title = 'Crate ' .. index, weight = (index * 13 % 40 + 5) .. ' kg'}
+        local notes = RecycledLists.notes[index * 7 % #RecycledLists.notes + 1]
+        tiles[#tiles + 1] = {id = 'crate-' .. index, type = 'tile', title = 'Crate ' .. index, weight = (index * 13 % 40 + 5) .. ' kg', notes = notes}
     end
     return tiles
 end
@@ -117,11 +128,16 @@ function RecycledLists:columns()
             },
         }),
         ui.column{grow = 2, gap = 24, align = 'stretch',
-            layout.section('Grid with full width headers', {grow = 1,
-                ui.collection{id = 'tiles', grow = 1, layout = 'grid', minCellSize = 190, cellAspect = 0.5, gap = 10, selection = 'multiple', types = {
+            layout.section('Grid and staggered grid with full width headers', {grow = 1,
+                ui.segmentedControl{id = 'tileLayout', items = {{id = 'staggered', text = 'Staggered'}, {id = 'grid', text = 'Grid'}}, selected = 'staggered', onChange = function(event)
+                    self.gui:set('tiles', {layout = event.value})
+                    self.last = event.value == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
+                end},
+                ui.collection{id = 'tiles', grow = 1, layout = 'staggered', minCellSize = 190, gap = 10, selection = 'multiple', types = {
                     header = {template = ui.label{part = 'title', bind = {text = 'title'}, font = 'heading'}, span = 'full', sticky = true, interactive = false},
                     tile = {template = ui.card{gap = 4, padding = {12, 16},
                         ui.label{part = 'title', bind = {text = 'title'}},
+                        ui.label{part = 'notes', bind = {text = 'notes'}, font = 'caption'},
                         ui.row{gap = 8, ui.label{part = 'weight', bind = {text = 'weight'}, font = 'caption', color = 'textMuted', grow = 1}, ui.badge{part = 'chosen', text = 'Chosen', tone = 'accent', bind = {visible = '$selected'}}},
                     }},
                 }, onSelect = function(event)
