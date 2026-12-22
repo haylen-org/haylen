@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bdbbdb24a05101231200d4505a7259afc11dd2a3346d44c4faff2885b0d1202b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2da6192fa71abd411f0bb03e2f075c5ea5fd408fd626e8118fa5346746189bb4`.
 #pragma once
 
 #include <cstddef>
@@ -116,21 +116,6 @@ class ScriptedDesktop final : public haylen::platform::DesktopProvider, public h
         }
     }
 
-    [[nodiscard]] haylen::platform::DesktopClient::NativeWindow getNativeWindow() noexcept override {
-        haylen::platform::DesktopClient::NativeWindow result{};
-        try {
-            // clang-format off
-            runMethod("getNativeWindow", [&](lua_State* L) {
-                callMethod(L, 0, 1);
-                result = readPlatformDesktopNativeWindow(L, -1);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
-        }
-        return result;
-    }
-
   private:
     static void pushPlatformDesktopRegion(lua_State* L, const haylen::platform::DesktopClient::Region& value) {
         lua_createtable(L, 0, 1);
@@ -185,23 +170,6 @@ class ScriptedDesktop final : public haylen::platform::DesktopProvider, public h
         lua_getfield(L, table, "listsEveryWindow");
         if (!lua_isnil(L, -1)) {
             result.listsEveryWindow = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        return result;
-    }
-
-    [[nodiscard]] static haylen::platform::DesktopClient::NativeWindow readPlatformDesktopNativeWindow(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
-        const int table = lua_absindex(L, index);
-        haylen::platform::DesktopClient::NativeWindow result;
-        lua_getfield(L, table, "handle");
-        if (!lua_isnil(L, -1)) {
-            result.handle = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "display");
-        if (!lua_isnil(L, -1)) {
-            result.display = haylen::lua::Stack::read<std::uint64_t>(L, -1);
         }
         lua_pop(L, 1);
         return result;

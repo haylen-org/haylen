@@ -25,7 +25,7 @@ const HaylenPlatformScreenOpenerTable NativeTestPlugin::kOpenerTable{.open = &Na
 
 HaylenResult NativeTestPlugin::define(const HaylenKernel*, HaylenPluginDefinition* definition) {
     NativeTestPlugin& plugin = get();
-    const std::array<std::pair<const char*, HaylenObject*>, 10> services{{
+    const std::array<std::pair<const char*, HaylenObject*>, 9> services{{
         {HAYLEN_CORE_LIFETIMES_SERVICE, &plugin.lifetimes},
         {HAYLEN_CORE_LOG_SERVICE, &plugin.logService},
         {HAYLEN_CORE_TYPES_SERVICE, &plugin.types},
@@ -35,14 +35,10 @@ HaylenResult NativeTestPlugin::define(const HaylenKernel*, HaylenPluginDefinitio
         {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &plugin.replies},
         {HAYLEN_PLATFORM_STREAMS_SERVICE, &plugin.streams},
         {HAYLEN_PLATFORM_COVERS_SERVICE, &plugin.covers},
-        {HAYLEN_PLATFORM_DESKTOP_SERVICE, &plugin.desktop},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
         plugin.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-
-    // A platform without a desktop has no window to hand out.
-    plugin.requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -99,16 +95,6 @@ bool NativeTestPlugin::isReopenRefused() const {
 void NativeTestPlugin::closeScreenLater() const {
     std::thread worker(&NativeTestPlugin::finishScreen, this, screen, true, Json{{"closed", true}, {"thread", true}});
     worker.detach();
-}
-
-std::uint64_t NativeTestPlugin::getWindow() const {
-    if (desktop.table == nullptr) {
-        return 0;
-    }
-
-    HaylenPlatformDesktopNativeWindow window{};
-    static_cast<const HaylenPlatformDesktopTable*>(desktop.table)->getNativeWindow(desktop.self, &window);
-    return window.handle;
 }
 
 void NativeTestPlugin::setCovered(bool covered) {

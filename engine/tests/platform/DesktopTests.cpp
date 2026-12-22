@@ -34,7 +34,6 @@ class DesktopTest : public ::testing::Test {
         int drags = 0;
         DesktopClient::Limits limits{.placesWindows = true, .listsEveryWindow = true};
         int updates = 0;
-        int handle = 0;
 
         [[nodiscard]] DesktopService::Functions describe() {
             // clang-format off
@@ -46,8 +45,7 @@ class DesktopTest : public ::testing::Test {
                 .drag = [this] { ++drags; },
                 .limits = [this] { return limits; },
                 .watch = [] {},
-                .update = [this] { ++updates; },
-                .nativeWindow = [this] { return DesktopClient::NativeWindow{.handle = reinterpret_cast<std::uintptr_t>(&handle), .display = 0}; }};
+                .update = [this] { ++updates; }};
             // clang-format on
         }
     };
@@ -76,7 +74,6 @@ TEST_F(DesktopTest, HandsWhatTheAppAsksOfItsWindowThroughTheContract) {
     EXPECT_FALSE(client.getWindowLimits().choosesLevels);
     EXPECT_TRUE(client.getWindowLimits().listsEveryWindow);
     EXPECT_EQ(desktop.updates, 1);
-    EXPECT_EQ(client.getNativeWindow().handle, reinterpret_cast<std::uintptr_t>(&desktop.handle));
 }
 
 // The regions of a passthrough keep every outline with its own points, and a later passthrough replaces them.
@@ -96,7 +93,7 @@ TEST_F(DesktopTest, HandsTheRegionsOfAPassthroughThroughTheContract) {
     EXPECT_TRUE(desktop.regions.empty());
 }
 
-// A platform without a desktop takes no style of its own and gives native libraries no window.
+// A platform without a desktop takes no style of its own.
 TEST_F(DesktopTest, AnswersForADesktopThatThePlatformLacks) {
     const DesktopClient client;
 
@@ -108,8 +105,6 @@ TEST_F(DesktopTest, AnswersForADesktopThatThePlatformLacks) {
     EXPECT_THROW(client.setMousePassthrough(ContractDesktop::write(Window::Passthrough::Whole), {}), core::ContractError);
     EXPECT_THROW(client.startWindowDrag(), core::ContractError);
     EXPECT_FALSE(client.getWindowLimits().placesWindows);
-    EXPECT_EQ(client.getNativeWindow().handle, 0U);
-    EXPECT_EQ(client.getNativeWindow().display, 0U);
 }
 
 // A window system that keeps a part of the window to itself, such as a Wayland compositor with the place of the window, refuses it with the reason, which reaches the app.

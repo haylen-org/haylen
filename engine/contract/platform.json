@@ -849,6 +849,35 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "WindowsMessageHook",
+      "documentation": "A hook that a plugin adds to `haylen.platform.WindowsMessages`, which sees each message of the queue of the window of the app on Windows.",
+      "lua": {"reason": "A hook answers each message as it arrives on the frame thread, and scripts hear the window through `haylen.window` and the events of the engine."},
+      "structs": [
+        {
+          "name": "Message",
+          "documentation": "A message of the queue, as the `MSG` of Windows holds it.",
+          "fields": [
+            {"name": "window", "type": "u64", "documentation": "The `HWND` that the message is for."},
+            {"name": "message", "type": "u32", "documentation": "The number of the message, such as `WM_HOTKEY`."},
+            {"name": "wParam", "type": "u64", "documentation": "The `WPARAM` of the message."},
+            {"name": "lParam", "type": "i64", "documentation": "The `LPARAM` of the message."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "message",
+          "documentation": "Sees a message, and answers whether it keeps the message from the window and from the hooks after it.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "message", "type": "struct<Message>", "documentation": "The message."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the hook keeps the message."}
+        }
+      ]
     }
   ],
   "services": [
@@ -3197,14 +3226,6 @@
             {"name": "choosesLevels", "type": "bool", "documentation": "Whether the window system keeps every window at the level it chooses, so no window stays above the others."},
             {"name": "listsEveryWindow", "type": "bool", "documentation": "Whether the taskbar of the window system lists every window."}
           ]
-        },
-        {
-          "name": "NativeWindow",
-          "documentation": "The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.",
-          "fields": [
-            {"name": "handle", "type": "u64", "documentation": "The address or the id of the window of the system, or 0 before the window opens."},
-            {"name": "display", "type": "u64", "documentation": "The address of the connection to the window system that the window belongs to, or 0 where the platform has none."}
-          ]
         }
       ],
       "functions": [
@@ -3273,14 +3294,121 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
-        },
+        }
+      ]
+    },
+    {
+      "name": "NativeHandles",
+      "kind": "singleton",
+      "documentation": "The window and the views of the app as the system of each platform knows them, with the thread that each one belongs to, so the engine part of a plugin reaches the native window, such as to open a child dialog, a tray icon or a menu of the Dock. A handle belongs to the main thread of the system unless its field says otherwise, and a part that runs on another thread reaches it through `haylen.platform.MainThread`.",
+      "lua": {"reason": "The handles are addresses of objects of the system, which only native code reads, and scripts reach the window through `haylen.window`."},
+      "absent": "This platform shows no window of the system.",
+      "enums": [
         {
-          "name": "getNativeWindow",
-          "documentation": "Returns the window of the app for the engine parts of plugins.",
+          "name": "System",
+          "documentation": "The window system that the handles belong to.",
+          "values": [
+            {"name": "none", "documentation": "No window is open, such as while an engine without a window runs a background task."},
+            {"name": "appKit", "documentation": "AppKit of macOS."},
+            {"name": "uiKit", "documentation": "UIKit of iOS, iPadOS, Mac Catalyst, tvOS and visionOS."},
+            {"name": "android", "documentation": "The activity and the native window of Android."},
+            {"name": "win32", "documentation": "The windows of Win32 on Windows."},
+            {"name": "x11", "documentation": "X11 on Linux."},
+            {"name": "wayland", "documentation": "Wayland on Linux."},
+            {"name": "web", "documentation": "The canvas of a web page."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Handles",
+          "documentation": "The handles of the window of the app. A field that the window system does not have is 0 or empty.",
+          "fields": [
+            {"name": "system", "type": "enum<System>", "documentation": "The window system of the handles."},
+            {"name": "window", "type": "u64", "documentation": "The window: the address of the `NSWindow` of AppKit or the `UIWindow` of UIKit, which Objective-C reads back with a `__bridge` cast, the `ANativeWindow` of Android, which any thread may use while the window lasts, the `HWND` of Windows, the id of the X11 `Window` or the address of the `wl_surface` of Wayland."},
+            {"name": "view", "type": "u64", "documentation": "The address of the view that the app draws into, the content view of the `NSWindow` or the view of the root view controller of UIKit."},
+            {"name": "viewController", "type": "u64", "documentation": "The address of the root view controller of the window of UIKit, which presents the screens of plugins."},
+            {"name": "scene", "type": "u64", "documentation": "The address of the `UIWindowScene` of the window of UIKit."},
+            {"name": "activity", "type": "u64", "documentation": "The global reference of JNI to the activity of Android, `dev.haylen.HaylenActivity`, which every thread that JNI attached reaches and whose views belong to the main thread."},
+            {"name": "javaVm", "type": "u64", "documentation": "The address of the `JavaVM` of Android, which attaches the threads of a part to JNI."},
+            {"name": "display", "type": "u64", "documentation": "The connection to the window system that the window belongs to, the address of the X11 `Display` or of the `wl_display` of Wayland, which belongs to the frame thread, so a part that runs a window of its own opens its own connection."},
+            {"name": "canvas", "type": "string", "documentation": "The selector of CSS of the canvas of a web page, which the scripts of the page find it by."},
+            {"name": "frameOnMain", "type": "bool", "documentation": "Whether the frames of the engine run on the main thread of the system, as on Apple platforms, Windows, Linux and a web page, so the frame thread reaches every handle directly, while on Android and in the worker of a web page the main thread is another thread."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "get",
+          "documentation": "Returns the handles of the window that the app shows now, which change when the platform opens the window again, such as when Android gives the activity a new surface.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "struct<NativeWindow>", "documentation": "The window of the system."}
+          "returns": {"type": "struct<Handles>", "documentation": "The handles."}
+        }
+      ]
+    },
+    {
+      "name": "MainThread",
+      "kind": "singleton",
+      "documentation": "Runs work on the main thread of the system, the thread of the windows and views of the platform, where the system wants the calls to its user interface, such as to open a child dialog, a tray icon or a menu of the Dock. The works run after the call that asked for them returns, in the order that they were asked for.",
+      "lua": {"reason": "Lua runs only on the frame thread, and scripts reach the user interface of the system through the engine and the plugins."},
+      "absent": "This platform has no main thread that native code reaches, as in the worker of a web page, whose page runs the web modules of the plugins instead.",
+      "structs": [
+        {
+          "name": "Run",
+          "documentation": "What the work receives on the main thread.",
+          "fields": [
+            {"name": "frameThread", "type": "bool", "documentation": "Whether the main thread is the frame thread, so the work may also call the engine."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How the work runs.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the work before it starts, or 0. A work that started runs to its end."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "run",
+          "documentation": "Runs the work once on the main thread, later than the call and never inside it. The work is released on the frame thread once it ran or was dropped, and a failure of the work reaches the frame thread as an error of the engine.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "work", "type": "callback<Run>", "documentation": "The work."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the work runs."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WindowsMessages",
+      "kind": "registry",
+      "documentation": "The hooks that see the messages that the message queue of the window of the app receives on Windows before the window procedure does, such as the messages of a tray icon, of a hot key or of a device that a plugin registers, and that may keep a message from the window. The hooks see each message in the order that they were added, and the messages that Windows sends to the window procedure directly never reach them.",
+      "lua": {"reason": "A hook answers each message as it arrives on the frame thread, and scripts hear the window through `haylen.window` and the events of the engine."},
+      "absent": "This platform is not Windows, so it has no messages of Windows.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Shows the hook every message of the queue of the window until it is removed or its owner ends.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "hook", "type": "object<WindowsMessageHook>", "documentation": "The hook."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the hook, or 0 for a hook that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<WindowsMessageHook>", "documentation": "The handle of the hook, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a hook.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "hook", "type": "handle<WindowsMessageHook>", "documentation": "The handle of the hook."}
+          ]
         }
       ]
     },

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "content/FolderStoreFiles.hpp"
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
 #include "haylen/io/Package.hpp"
@@ -19,6 +20,8 @@
 #include "platform/ClipboardService.hpp"
 #include "platform/DesktopService.hpp"
 #include "platform/GamepadsService.hpp"
+#include "platform/MainThreadService.hpp"
+#include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
@@ -26,7 +29,6 @@
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeViewMakersService.hpp"
-#include "runtime/NativeWindow.hpp"
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/SystemFontReader.hpp"
@@ -84,8 +86,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
         .update = [desktop, glib] {
             desktop->update();
             glib->iterate();
-        },
-        .nativeWindow = &Services::getNativeWindow});
+        }});
     // clang-format on
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
@@ -98,6 +99,15 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.provide(port::Provision::of(outputs));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(desktopService));
+    runtime.provide(port::Provision::of(std::make_shared<NativeHandlesService>(&sdl::Runtime::getNativeHandles)));
+    // clang-format off
+    const auto mainThread = std::make_shared<MainThreadService>(MainThreadService::Functions{
+        .lifetimes = []() -> core::LifetimesService& { return Process::getCurrent().getKernel().getLifetimes(); },
+        .dispatch = &sdl::Runtime::postToMain,
+        .post = &sdl::Runtime::postToMain,
+        .frameOnMain = true});
+    // clang-format on
+    runtime.provide(port::Provision::of(mainThread));
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
     // clang-format off
@@ -192,10 +202,6 @@ std::filesystem::path Services::getContentStoreDirectory(std::string_view identi
     }
 
     return std::filesystem::path(home) / ".cache" / std::string(identifier) / "content";
-}
-
-DesktopClient::NativeWindow Services::getNativeWindow() {
-    return {.handle = reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()), .display = reinterpret_cast<std::uintptr_t>(NativeWindow::getDisplay())};
 }
 
 } // namespace haylen::platform::linux

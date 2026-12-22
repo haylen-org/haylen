@@ -28,7 +28,9 @@
 #include "platform/DesktopService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
+#include "platform/MainThreadService.hpp"
 #include "platform/NativeCallsService.hpp"
+#include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -176,8 +178,7 @@ void Services::provide(RuntimePlugin& runtime) {
         .passthrough = [appleDesktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { appleDesktop->setPassthrough(mode, regions); },
         .drag = [appleDesktop] { appleDesktop->startDrag(); },
         .watch = [appleDesktop] { appleDesktop->watch(); },
-        .update = [appleDesktop] { appleDesktop->update(); },
-        .nativeWindow = &Desktop::getNativeWindow});
+        .update = [appleDesktop] { appleDesktop->update(); }});
     // clang-format on
     runtime.provide(port::Provision::of(desktop));
     runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
@@ -218,6 +219,14 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format on
 #endif
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
+    runtime.provide(port::Provision::of(std::make_shared<NativeHandlesService>(&Services::getNativeHandles)));
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<MainThreadService>(MainThreadService::Functions{
+        .lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); },
+        .dispatch = &Services::postToFrameThread,
+        .post = &Services::postToFrameThread,
+        .frameOnMain = true})));
+    // clang-format on
 #if TARGET_OS_VISION
     runtime.provide(port::Provision::of(std::make_shared<WindowSize>()));
     // The runtime of XR hears the compositor layers of the immersive spaces and the spatial events of the person, so the process keeps it, and the engine finds it as the runtime of XR of the platform from visionOS 26, whose scenes host the immersive spaces of the app.
@@ -392,6 +401,26 @@ DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] Runtime
         .round = [] { return false; },
         .ambient = [] { return platform::Ambient{}; }};
     // clang-format on
+#endif
+}
+
+// The frames of every Apple platform run on the main thread, which owns the window and its views.
+NativeHandlesClient::Handles Services::getNativeHandles() {
+#if TARGET_OS_OSX
+    NSWindow* window = (__bridge NSWindow*)NativeWindow::getHandle();
+    if (window == nil) {
+        return {.system = NativeHandlesClient::System::None, .frameOnMain = true};
+    }
+
+    return {.system = NativeHandlesClient::System::AppKit, .window = reinterpret_cast<std::uint64_t>((__bridge void*)window), .view = reinterpret_cast<std::uint64_t>((__bridge void*)window.contentView), .frameOnMain = true};
+#else
+    UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
+    if (window == nil) {
+        return {.system = NativeHandlesClient::System::None, .frameOnMain = true};
+    }
+
+    UIViewController* controller = window.rootViewController;
+    return {.system = NativeHandlesClient::System::UiKit, .window = reinterpret_cast<std::uint64_t>((__bridge void*)window), .view = reinterpret_cast<std::uint64_t>((__bridge void*)controller.view), .viewController = reinterpret_cast<std::uint64_t>((__bridge void*)controller), .scene = reinterpret_cast<std::uint64_t>((__bridge void*)window.windowScene), .frameOnMain = true};
 #endif
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8d594980a362ffbeb13dae79af3bc92c75e5f587c02a904dc40b29f864f576be`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa6c55e27eee332384764c3afbc691f6e40cd115368e5f77bdd6081258757d6d`.
 #pragma once
 
 #include <array>
@@ -108,29 +108,6 @@ class DesktopClient final {
         }
     };
 
-    // The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.
-    struct NativeWindow {
-        std::uint64_t handle{};
-        std::uint64_t display{};
-        const HaylenStruct* next = nullptr;
-
-        [[nodiscard]] static HaylenPlatformDesktopNativeWindow toC(const NativeWindow& value) noexcept {
-            HaylenPlatformDesktopNativeWindow result{};
-            result.header.type = HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE;
-            result.header.next = value.next;
-            result.handle = value.handle;
-            result.display = value.display;
-            return result;
-        }
-        [[nodiscard]] static NativeWindow fromC(const HaylenPlatformDesktopNativeWindow& value) noexcept {
-            NativeWindow result;
-            result.handle = value.handle;
-            result.display = value.display;
-            result.next = value.header.next;
-            return result;
-        }
-    };
-
     static constexpr std::string_view kName = "haylen.platform.Desktop";
     static constexpr std::string_view kAbsent = "This platform has no desktop, so the window of the app fills its screen or the place that the system gives it, takes no style, background, place, passthrough or drag of its own, and gives native libraries no window.";
 
@@ -209,15 +186,6 @@ class DesktopClient final {
             return;
         }
         table->updateWindow(self);
-    }
-
-    [[nodiscard]] DesktopClient::NativeWindow getNativeWindow() const noexcept {
-        if (table == nullptr) {
-            return {};
-        }
-        HaylenPlatformDesktopNativeWindow result{};
-        table->getNativeWindow(self, &result);
-        return DesktopClient::NativeWindow::fromC(result);
     }
 
   private:

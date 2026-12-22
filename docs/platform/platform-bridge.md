@@ -486,6 +486,7 @@ The engine part of a plugin answers methods in C or C++ on every platform throug
 - Send events from any thread with `emit` of `haylen.platform.NativeReplies`, retained, batched or kept for the next app.
 - Write to the engine log through `haylen.core.Log` and hear the errors that stop the app through the event `AppErrorRaised` of `haylen.core.Events`.
 - Feed the [streams](plugins.md#streams) of a plugin through `haylen.platform.Streams`, open the [screens](plugins.md#desktop-screens) of a plugin over the window of the app through `haylen.platform.ScreenOpeners` and cover the app through `haylen.platform.Covers`.
+- Reach the window of the app as its system knows it through `haylen.platform.NativeHandles` and run work on the main thread of the system through `haylen.platform.MainThread`, as [native handles](plugins.md#native-handles-and-the-main-thread) describe.
 
 The handlers end with their owner. They answer after the engine handlers and before the platform handlers. The [desktop part of plugins](plugins.md#the-desktop-part) shows an engine part that answers a method.
 

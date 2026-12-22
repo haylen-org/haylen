@@ -62,8 +62,8 @@ class NativeDemoServices final {
     void emit(std::string_view event, std::string_view json, bool retain = false, bool batched = false) const;
     void finishScreen(std::uint64_t screen, bool ok, std::string_view json) const;
 
-    // The window of the app, whose handle is 0 before it opens.
-    [[nodiscard]] HaylenPlatformDesktopNativeWindow getWindow() const;
+    // The native handles of the window of the app, whose system is none before it opens.
+    [[nodiscard]] HaylenPlatformNativeHandlesHandles getWindow() const;
 
     [[nodiscard]] std::optional<HaylenObject> openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const;
     [[nodiscard]] std::optional<HaylenObject> openAudio(std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, std::uint32_t format, std::uint32_t capacity) const;
@@ -91,7 +91,7 @@ class NativeDemoServices final {
     HaylenObject replies{};
     HaylenObject streams{};
     HaylenObject views{};
-    HaylenObject desktop{};
+    HaylenObject handles{};
     HaylenObject calls{};
     HaylenObject viewMakers{};
     HaylenOwner owner = 0;

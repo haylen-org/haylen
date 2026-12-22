@@ -33,7 +33,6 @@ class Desktop final {
     void startDrag();
     void watch();
     void update();
-    [[nodiscard]] static DesktopClient::NativeWindow getNativeWindow();
 
   private:
     [[nodiscard]] static NSWindow* getWindow();

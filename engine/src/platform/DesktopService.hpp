@@ -24,7 +24,6 @@ class DesktopService final : public DesktopProvider {
         std::function<DesktopClient::Limits()> limits;
         std::function<void()> watch;
         std::function<void()> update;
-        std::function<DesktopClient::NativeWindow()> nativeWindow;
     };
 
     explicit DesktopService(Functions value);
@@ -37,7 +36,6 @@ class DesktopService final : public DesktopProvider {
     [[nodiscard]] DesktopClient::Limits getWindowLimits() noexcept override;
     void watchWindow() noexcept override;
     void updateWindow() noexcept override;
-    [[nodiscard]] DesktopClient::NativeWindow getNativeWindow() noexcept override;
 
   private:
     Functions functions;

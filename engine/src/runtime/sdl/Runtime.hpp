@@ -20,6 +20,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/NativeHandlesClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "runtime/FrameRateGate.hpp"
 #include "runtime/FrameTimer.hpp"
@@ -126,6 +127,12 @@ class Runtime final {
     [[nodiscard]] Gamepads& getGamepads() noexcept {
         return gamepads;
     }
+
+    // Runs the task on the main thread in the next iteration of the main callbacks, for `haylen.platform.MainThread`, from the main thread that plays the frames. Throws `std::runtime_error` while no window plays.
+    static void postToMain(std::function<void()> task);
+
+    // The handles of the window that plays, for `haylen.platform.NativeHandles`, with no window while none plays.
+    [[nodiscard]] static NativeHandlesClient::Handles getNativeHandles();
 
     // Read, rumble and run the motion of the controllers of the runtime that plays, for `haylen.platform.Gamepads`. A process reads controllers only while its runtime plays, which runs every frame of the engine.
     static void pollGamepads(std::span<input::GamepadState> states);
@@ -267,6 +274,10 @@ class Runtime final {
     std::unique_ptr<FramePacer> pacer;
 
     PostedEvents posted;
+
+    // The works for the main thread that the next iteration runs, and the ones that the iteration runs, whose storage the next one reuses.
+    std::vector<std::function<void()>> mainTasks;
+    std::vector<std::function<void()>> runningMainTasks;
 };
 
 } // namespace haylen::platform::sdl

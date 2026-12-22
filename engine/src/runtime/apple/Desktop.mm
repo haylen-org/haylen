@@ -196,10 +196,6 @@ void Desktop::watch() {
     // clang-format on
 }
 
-DesktopClient::NativeWindow Desktop::getNativeWindow() {
-    return {.handle = reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()), .display = 0};
-}
-
 void Desktop::update() {
     NSWindow* window = getWindow();
     const NSRect content = [window contentRectForFrameRect:window.frame];

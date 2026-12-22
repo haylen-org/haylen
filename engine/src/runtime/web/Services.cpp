@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
 #include "haylen/core/Json.hpp"
@@ -23,7 +24,9 @@
 #include "platform/ClipboardService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
+#include "platform/MainThreadService.hpp"
 #include "platform/NativeCallsService.hpp"
+#include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -32,6 +35,7 @@
 #include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/Process.hpp"
 #include "runtime/UserDataService.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
@@ -149,12 +153,31 @@ void Services::provideOnPage(RuntimePlugin& runtime) {
     runtime.addCapability(window);
     provide(runtime, page, port::Provision::of(window));
     provideXr(runtime, std::make_shared<xr::Runtime>(true));
+    // The page runs the frames, so its main thread is the frame thread, and the works of plugins run in the next iteration of SDL.
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<NativeHandlesService>([selector = Page::getCanvasSelector()] {
+        NativeHandlesClient::Handles handles = sdl::Runtime::getNativeHandles();
+        handles.canvas = selector;
+        return handles;
+    })));
+    runtime.provide(port::Provision::of(std::make_shared<MainThreadService>(MainThreadService::Functions{
+        .lifetimes = []() -> core::LifetimesService& { return Process::getCurrent().getKernel().getLifetimes(); },
+        .dispatch = &sdl::Runtime::postToMain,
+        .post = &sdl::Runtime::postToMain,
+        .frameOnMain = true})));
+    // clang-format on
 }
 
 void Services::provideInWorker(RuntimePlugin& runtime) {
     const auto page = std::make_shared<Page>(&Services::followRawMouseInWorker);
     provide(runtime, page, port::Provision::of(std::make_shared<worker::WindowService>(page)));
     provideXr(runtime, std::make_shared<xr::Runtime>(false));
+    // The worker draws into the canvas that the page hands it, and the page runs on another thread, which native code does not reach.
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<NativeHandlesService>([selector = Page::getCanvasSelector()] {
+        return NativeHandlesClient::Handles{.system = NativeHandlesClient::System::Web, .canvas = selector, .frameOnMain = false};
+    })));
+    // clang-format on
 }
 
 // The runtime of XR answers the page and plays its frames, so the process keeps it, and the engine finds it as the runtime of XR of the platform.

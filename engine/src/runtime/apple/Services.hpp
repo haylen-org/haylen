@@ -17,6 +17,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
+#include "haylen/platform/NativeHandlesClient.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -40,6 +41,7 @@ class Services final {
     // The screen of the device: its safe area, and on iPhones and iPads its orientation, status bar, gestures, fold and cutouts, whose instances the runtime keeps for the view controller of the window.
     [[nodiscard]] static DeviceScreenService::Functions describeScreen(RuntimePlugin& runtime);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
+    [[nodiscard]] static NativeHandlesClient::Handles getNativeHandles();
 #if TARGET_OS_OSX
     static void getCutouts(std::vector<math::Rect2D>& cutouts);
 #endif

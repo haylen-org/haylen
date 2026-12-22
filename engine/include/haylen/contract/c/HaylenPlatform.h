@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e8717e7d4e5e922f8a8a7a4dac2d250689cf7c80bb110cf2ce53fd0eda7313f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0ac4acfb1058cd425e5c20c84931ba19edc4e4229e4f996d9bf37798114ef89a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -277,6 +277,18 @@ typedef struct HaylenPlatformVideoStreamFrame {
 
 // The id of the type of `HaylenPlatformVideoStreamFrame`, the hash of `haylen.platform.VideoStream.Frame`.
 static const uint64_t HAYLEN_PLATFORM_VIDEO_STREAM_FRAME_TYPE = 0x3349AE067F80B63FULL;
+
+// A message of the queue, as the `MSG` of Windows holds it.
+typedef struct HaylenPlatformWindowsMessageHookMessage {
+    HaylenStruct header;
+    uint64_t window;
+    uint32_t message;
+    uint64_t wParam;
+    int64_t lParam;
+} HaylenPlatformWindowsMessageHookMessage;
+
+// The id of the type of `HaylenPlatformWindowsMessageHookMessage`, the hash of `haylen.platform.WindowsMessageHook.Message`.
+static const uint64_t HAYLEN_PLATFORM_WINDOWS_MESSAGE_HOOK_MESSAGE_TYPE = 0x7ECF5EBFCF86BACFULL;
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -1019,15 +1031,44 @@ typedef struct HaylenPlatformDesktopLimits {
 // The id of the type of `HaylenPlatformDesktopLimits`, the hash of `haylen.platform.Desktop.Limits`.
 static const uint64_t HAYLEN_PLATFORM_DESKTOP_LIMITS_TYPE = 0x410B279E8D23BEE3ULL;
 
-// The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.
-typedef struct HaylenPlatformDesktopNativeWindow {
-    HaylenStruct header;
-    uint64_t handle;
-    uint64_t display;
-} HaylenPlatformDesktopNativeWindow;
+// The window system that the handles belong to.
+enum HaylenPlatformNativeHandlesSystem { HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_NONE = 0, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_APP_KIT = 1, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_UI_KIT = 2, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_ANDROID = 3, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_WIN32 = 4, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_X11 = 5, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_WAYLAND = 6, HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_WEB = 7 };
 
-// The id of the type of `HaylenPlatformDesktopNativeWindow`, the hash of `haylen.platform.Desktop.NativeWindow`.
-static const uint64_t HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE = 0x10DD05BF2504FAA8ULL;
+// The handles of the window of the app. A field that the window system does not have is 0 or empty.
+typedef struct HaylenPlatformNativeHandlesHandles {
+    HaylenStruct header;
+    uint32_t system;
+    uint64_t window;
+    uint64_t view;
+    uint64_t viewController;
+    uint64_t scene;
+    uint64_t activity;
+    uint64_t javaVm;
+    uint64_t display;
+    HaylenString canvas;
+    bool frameOnMain;
+} HaylenPlatformNativeHandlesHandles;
+
+// The id of the type of `HaylenPlatformNativeHandlesHandles`, the hash of `haylen.platform.NativeHandles.Handles`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE = 0x1B59653E51CAEDA4ULL;
+
+// What the work receives on the main thread.
+typedef struct HaylenPlatformMainThreadRun {
+    HaylenStruct header;
+    bool frameThread;
+} HaylenPlatformMainThreadRun;
+
+// The id of the type of `HaylenPlatformMainThreadRun`, the hash of `haylen.platform.MainThread.Run`.
+static const uint64_t HAYLEN_PLATFORM_MAIN_THREAD_RUN_TYPE = 0x1273743526A20933ULL;
+
+// How the work runs.
+typedef struct HaylenPlatformMainThreadOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+} HaylenPlatformMainThreadOptions;
+
+// The id of the type of `HaylenPlatformMainThreadOptions`, the hash of `haylen.platform.MainThread.Options`.
+static const uint64_t HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE = 0x093850FAC7E6CB3CULL;
 
 // What a read of the clipboard found.
 typedef struct HaylenPlatformClipboardContents {
@@ -1352,6 +1393,12 @@ typedef struct HaylenPlatformCoverTable {
     // Ends the cover, which lets the app become active again once no other cover lasts, and lets the object go.
     void (*release)(void* self);
 } HaylenPlatformCoverTable;
+
+// A hook that a plugin adds to `haylen.platform.WindowsMessages`, which sees each message of the queue of the window of the app on Windows.
+typedef struct HaylenPlatformWindowsMessageHookTable {
+    // Sees a message, and answers whether it keeps the message from the window and from the hooks after it.
+    HaylenResult (*message)(void* self, const HaylenPlatformWindowsMessageHookMessage* message, bool* result, HaylenError* error);
+} HaylenPlatformWindowsMessageHookTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
 static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
@@ -1833,9 +1880,36 @@ typedef struct HaylenPlatformDesktopTable {
     void (*watchWindow)(void* self);
     // Reads what happened to the window since the last frame, before every frame of the app.
     void (*updateWindow)(void* self);
-    // Returns the window of the app for the engine parts of plugins.
-    void (*getNativeWindow)(void* self, HaylenPlatformDesktopNativeWindow* result);
 } HaylenPlatformDesktopTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeHandlesTable`.
+static const char HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE[] = "haylen.platform.NativeHandles";
+
+// The window and the views of the app as the system of each platform knows them, with the thread that each one belongs to, so the engine part of a plugin reaches the native window, such as to open a child dialog, a tray icon or a menu of the Dock. A handle belongs to the main thread of the system unless its field says otherwise, and a part that runs on another thread reaches it through `haylen.platform.MainThread`.
+typedef struct HaylenPlatformNativeHandlesTable {
+    // Returns the handles of the window that the app shows now, which change when the platform opens the window again, such as when Android gives the activity a new surface.
+    void (*get)(void* self, HaylenPlatformNativeHandlesHandles* result);
+} HaylenPlatformNativeHandlesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformMainThreadTable`.
+static const char HAYLEN_PLATFORM_MAIN_THREAD_SERVICE[] = "haylen.platform.MainThread";
+
+// Runs work on the main thread of the system, the thread of the windows and views of the platform, where the system wants the calls to its user interface, such as to open a child dialog, a tray icon or a menu of the Dock. The works run after the call that asked for them returns, in the order that they were asked for.
+typedef struct HaylenPlatformMainThreadTable {
+    // Runs the work once on the main thread, later than the call and never inside it. The work is released on the frame thread once it ran or was dropped, and a failure of the work reaches the frame thread as an error of the engine.
+    HaylenResult (*run)(void* self, HaylenCallback work, const HaylenPlatformMainThreadOptions* options, HaylenError* error);
+} HaylenPlatformMainThreadTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowsMessagesTable`.
+static const char HAYLEN_PLATFORM_WINDOWS_MESSAGES_SERVICE[] = "haylen.platform.WindowsMessages";
+
+// The hooks that see the messages that the message queue of the window of the app receives on Windows before the window procedure does, such as the messages of a tray icon, of a hot key or of a device that a plugin registers, and that may keep a message from the window. The hooks see each message in the order that they were added, and the messages that Windows sends to the window procedure directly never reach them.
+typedef struct HaylenPlatformWindowsMessagesTable {
+    // Shows the hook every message of the queue of the window until it is removed or its owner ends.
+    HaylenResult (*add)(void* self, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a hook.
+    HaylenResult (*remove)(void* self, HaylenHandle hook, HaylenError* error);
+} HaylenPlatformWindowsMessagesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformClipboardTable`.
 static const char HAYLEN_PLATFORM_CLIPBOARD_SERVICE[] = "haylen.platform.Clipboard";

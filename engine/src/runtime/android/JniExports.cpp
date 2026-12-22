@@ -22,6 +22,7 @@
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
 #include "runtime/android/Keys.hpp"
+#include "runtime/android/MainThread.hpp"
 #include "runtime/android/MouseWheel.hpp"
 #include "runtime/android/NativeViews.hpp"
 #include "runtime/android/Outputs.hpp"
@@ -97,6 +98,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenAmbient_nativeChanged(JNIEnv*, jcla
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAmbient_nativeUpdate(JNIEnv*, jclass) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Runtime>().updateAmbient(); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenMainThread_nativeRun(JNIEnv*, jclass, jlong work) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::MainThread::run(work); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeScreenRound(JNIEnv*, jclass, jboolean round) {

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "content/FolderStoreFiles.hpp"
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
 #include "haylen/io/Package.hpp"
@@ -19,6 +20,8 @@
 #include "platform/ClipboardService.hpp"
 #include "platform/DesktopService.hpp"
 #include "platform/GamepadsService.hpp"
+#include "platform/MainThreadService.hpp"
+#include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
@@ -27,7 +30,6 @@
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeViewMakersService.hpp"
-#include "runtime/NativeWindow.hpp"
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/SystemFontReader.hpp"
@@ -37,6 +39,7 @@
 #include "runtime/sdl/Clipboard.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
+#include "runtime/sdl/windows/Messages.hpp"
 #include "runtime/windows/Accessibility.hpp"
 #include "runtime/windows/AccessibilitySettings.hpp"
 #include "runtime/windows/AudioRoute.hpp"
@@ -77,8 +80,7 @@ void Services::provide(RuntimePlugin& runtime) {
         .passthrough = [windowsDesktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { windowsDesktop->setPassthrough(mode, regions); },
         .drag = &Desktop::startDrag,
         .watch = [windowsDesktop] { windowsDesktop->watch(); },
-        .update = [windowsDesktop] { windowsDesktop->update(); },
-        .nativeWindow = &Services::getNativeWindow});
+        .update = [windowsDesktop] { windowsDesktop->update(); }});
     // clang-format on
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
@@ -91,6 +93,16 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(outputs));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(desktop));
+    runtime.provide(port::Provision::of(std::make_shared<NativeHandlesService>(&sdl::Runtime::getNativeHandles)));
+    // clang-format off
+    const auto mainThread = std::make_shared<MainThreadService>(MainThreadService::Functions{
+        .lifetimes = []() -> core::LifetimesService& { return Process::getCurrent().getKernel().getLifetimes(); },
+        .dispatch = &sdl::Runtime::postToMain,
+        .post = &sdl::Runtime::postToMain,
+        .frameOnMain = true});
+    // clang-format on
+    runtime.provide(port::Provision::of(mainThread));
+    runtime.provide(port::Provision::of(std::make_shared<sdl::windows::Messages>(Process::getCurrent().getKernel().getLifetimes().getClient())));
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
@@ -197,10 +209,6 @@ void Services::setWindowBackground(const math::Color&) {}
 
 std::unique_ptr<NativeVideoDecoder> Services::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<VideoDecoder>(std::move(file), path);
-}
-
-DesktopClient::NativeWindow Services::getNativeWindow() {
-    return {.handle = reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()), .display = 0};
 }
 
 } // namespace haylen::platform::windows

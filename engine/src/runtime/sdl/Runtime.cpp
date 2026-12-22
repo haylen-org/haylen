@@ -58,6 +58,24 @@ Runtime& Runtime::getRunning() {
     return *running;
 }
 
+void Runtime::postToMain(std::function<void()> task) {
+    Runtime* running = find();
+    if (running == nullptr) {
+        throw std::runtime_error("The window of the app is closed, so no main thread runs the work. Run it while the window is open.");
+    }
+
+    running->mainTasks.push_back(std::move(task));
+}
+
+NativeHandlesClient::Handles Runtime::getNativeHandles() {
+    Runtime* running = find();
+    if (running == nullptr) {
+        return {.system = NativeHandlesClient::System::None, .frameOnMain = true};
+    }
+
+    return running->window.describeHandles();
+}
+
 Runtime* Runtime::find() noexcept {
     const Layer* layer = platform::Process::getCurrent().getCapabilities().find<Layer>();
     return layer != nullptr ? layer->running : nullptr;
@@ -351,6 +369,14 @@ SDL_AppResult Runtime::iterate() {
     if (closing) {
         return SDL_APP_SUCCESS;
     }
+
+    // The works for the main thread run in every iteration, also in one that plays no frame, and a work that asks for another runs it in the next iteration.
+    runningMainTasks.swap(mainTasks);
+    for (std::function<void()>& task : runningMainTasks) {
+        BoundaryGuard::run("a work that a plugin runs on the main thread", [&] { task(); });
+    }
+
+    runningMainTasks.clear();
 
     // The events of the window wake the main callbacks too, and only a frame of the pacer plays.
     if (pacer != nullptr && !pacer->takeFrame()) {

@@ -423,6 +423,8 @@ set(HAYLEN_TEST_SOURCES
   platform/BackgroundHoldsServiceTests.cpp
   platform/ClipboardTests.cpp
   platform/DesktopTests.cpp
+  platform/MainThreadServiceTests.cpp
+  platform/NativeHandlesTests.cpp
   platform/GamepadsServiceTests.cpp
   platform/OutputsServiceTests.cpp
   platform/TextInputServiceTests.cpp

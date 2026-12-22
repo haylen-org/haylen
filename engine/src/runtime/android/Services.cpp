@@ -18,7 +18,9 @@
 #include "platform/ClipboardService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
+#include "platform/MainThreadService.hpp"
 #include "platform/NativeCallsService.hpp"
+#include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -51,6 +53,7 @@
 #include "runtime/android/FrameTransactions.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
+#include "runtime/android/MainThread.hpp"
 #include "runtime/android/NativeViews.hpp"
 #include "runtime/android/Network.hpp"
 #include "runtime/android/OpenXr.hpp"
@@ -94,6 +97,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto network = std::make_shared<Network>(jni);
     const auto backgroundTime = std::make_shared<BackgroundTime>(jni, androidRuntime);
     const auto fonts = std::make_shared<Fonts>();
+    const auto mainThread = std::make_shared<MainThread>(jni);
     runtime.addCapability(jni);
     runtime.addCapability(frameReleases);
     runtime.addCapability(activity);
@@ -150,6 +154,21 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto textInput = std::make_shared<TextInputService>([androidTextInput]() -> platform::TextInput& { return *androidTextInput; });
     runtime.provide(port::Provision::of(std::make_shared<WindowService>(activity, androidRuntime, std::make_shared<Pointer>(jni))));
     runtime.provide(port::Provision::of(std::make_shared<DeviceScreenService>(describeScreen(activity))));
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<NativeHandlesService>([androidRuntime, &vm]() -> NativeHandlesClient::Handles {
+        const jobject javaActivity = androidRuntime->getJavaActivity();
+        if (javaActivity == nullptr) {
+            return {.system = NativeHandlesClient::System::None, .javaVm = reinterpret_cast<std::uint64_t>(&vm)};
+        }
+
+        return {.system = NativeHandlesClient::System::Android, .window = reinterpret_cast<std::uint64_t>(NativeWindow::getHandle()), .activity = reinterpret_cast<std::uint64_t>(javaActivity), .javaVm = reinterpret_cast<std::uint64_t>(&vm)};
+    })));
+    runtime.provide(port::Provision::of(std::make_shared<MainThreadService>(MainThreadService::Functions{
+        .lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); },
+        .dispatch = [mainThread](std::function<void()> task) { mainThread->dispatch(std::move(task)); },
+        .post = [androidRuntime](std::function<void()> task) { (void)androidRuntime->runOnFrameThread(std::move(task)); },
+        .frameOnMain = false})));
+    // clang-format on
     runtime.provide(port::Provision::of(clipboard));
     runtime.provide(port::Provision::of(gamepads));
     runtime.provide(port::Provision::of(textInput));

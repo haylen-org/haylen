@@ -80,8 +80,8 @@ NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
 }
 
 void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
-    const HaylenPlatformDesktopNativeWindow window = services.getWindow();
-    if (window.handle == 0) {
+    const HaylenPlatformNativeHandlesHandles window = services.getWindow();
+    if (window.system != HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_APP_KIT) {
         services.finishScreen(screen, false, R"({"message":"The app has no window yet.","code":"noWindow"})");
         return;
     }
@@ -93,7 +93,7 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
     NativeDemoSheet* sheet = [[NativeDemoSheet alloc] initWithContent:std::move(content)];
     sheet.services = &services;
     sheet.screen = screen;
-    sheet.parent = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(window.handle));
+    sheet.parent = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(window.window));
     sheet.sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 440, 200) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
 
     NSTextField* heading = [NSTextField labelWithString:title];

@@ -16,7 +16,7 @@
 
 namespace native_test {
 
-// The engine part of the plugin `native-test`, which works through the services of the contract alone: bridge handlers that answer from threads of their own, byte buffers, batched and retained events, video and audio streams, a screen, the window of the app, covers and the errors that stop apps. The engine tests add it to the engines they play, and the test project links it into its apps and loads it into the players. The part keeps one instance for the whole process, which every engine starts and stops. Its handlers, its screen and its listener run on the frame thread, and its threads only answer calls, send events, end the screen and push frames and samples.
+// The engine part of the plugin `native-test`, which works through the services of the contract alone: bridge handlers that answer from threads of their own, byte buffers, batched and retained events, video and audio streams, a screen, covers and the errors that stop apps. The engine tests add it to the engines they play, and the test project links it into its apps and loads it into the players. The part keeps one instance for the whole process, which every engine starts and stops. Its handlers, its screen and its listener run on the frame thread, and its threads only answer calls, send events, end the screen and push frames and samples.
 class NativeTestPlugin final {
   public:
     // Fills the definition of the plugin, which the entry `haylen_plugin_native_test` forwards to and the engine tests hand the plugin set.
@@ -35,9 +35,6 @@ class NativeTestPlugin final {
 
     // Ends the open panel with a result from a thread of the part, the way a native window ends when its user closes it.
     void closeScreenLater() const;
-
-    // Returns the handle of the window of the app, or 0 while the engine has none or the platform has no desktop.
-    [[nodiscard]] std::uint64_t getWindow() const;
 
     // Covers the app once more, or releases the last cover of the part.
     void setCovered(bool covered);
@@ -91,7 +88,7 @@ class NativeTestPlugin final {
     void pushFrame(std::int32_t width, std::int32_t height, std::int32_t seed) const;
     void pushTone(std::int32_t count, std::int32_t value) const;
 
-    std::array<HaylenServiceRequirement, 10> requirements{};
+    std::array<HaylenServiceRequirement, 9> requirements{};
     HaylenObject lifetimes{};
     HaylenObject logService{};
     HaylenObject types{};
@@ -101,7 +98,6 @@ class NativeTestPlugin final {
     HaylenObject replies{};
     HaylenObject streams{};
     HaylenObject covers{};
-    HaylenObject desktop{};
     HaylenOwner owner{};
     std::uint32_t messageProperty = 0;
     std::uint64_t screen = 0;

@@ -32,7 +32,6 @@ class Services final {
   private:
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
-    [[nodiscard]] static DesktopClient::NativeWindow getNativeWindow();
 };
 
 } // namespace haylen::platform::linux

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9740a08a659997ab9ce594bdd6803675910f3bc0a83d5ea03731c61967ccf200`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `08ecb39808a13284ae469dd57773ac020ca3c094d99f4c9eeea5094364ec50cb`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,6 @@ class DesktopProvider {
     [[nodiscard]] virtual DesktopClient::Limits getWindowLimits() noexcept = 0;
     virtual void watchWindow() noexcept = 0;
     virtual void updateWindow() noexcept = 0;
-    [[nodiscard]] virtual DesktopClient::NativeWindow getNativeWindow() noexcept = 0;
 
   protected:
     DesktopProvider() = default;
@@ -93,12 +92,8 @@ class DesktopProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DesktopClient::kName, "updateWindow", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->updateWindow(); });
     }
 
-    static void getNativeWindowEntry(void* self, HaylenPlatformDesktopNativeWindow* result) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DesktopClient::kName, "getNativeWindow", {}}, [&]() noexcept { *result = DesktopClient::NativeWindow::toC(static_cast<DesktopProvider*>(self)->getNativeWindow()); });
-    }
-
     [[nodiscard]] static const HaylenPlatformDesktopTable& getTable() noexcept {
-        static constexpr HaylenPlatformDesktopTable table{.setWindowStyle = &DesktopProvider::setWindowStyleEntry, .setWindowBackground = &DesktopProvider::setWindowBackgroundEntry, .setWindowFrame = &DesktopProvider::setWindowFrameEntry, .setMousePassthrough = &DesktopProvider::setMousePassthroughEntry, .startWindowDrag = &DesktopProvider::startWindowDragEntry, .getWindowLimits = &DesktopProvider::getWindowLimitsEntry, .watchWindow = &DesktopProvider::watchWindowEntry, .updateWindow = &DesktopProvider::updateWindowEntry, .getNativeWindow = &DesktopProvider::getNativeWindowEntry};
+        static constexpr HaylenPlatformDesktopTable table{.setWindowStyle = &DesktopProvider::setWindowStyleEntry, .setWindowBackground = &DesktopProvider::setWindowBackgroundEntry, .setWindowFrame = &DesktopProvider::setWindowFrameEntry, .setMousePassthrough = &DesktopProvider::setMousePassthroughEntry, .startWindowDrag = &DesktopProvider::startWindowDragEntry, .getWindowLimits = &DesktopProvider::getWindowLimitsEntry, .watchWindow = &DesktopProvider::watchWindowEntry, .updateWindow = &DesktopProvider::updateWindowEntry};
         return table;
     }
 };

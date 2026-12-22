@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 171 of the contract.
+The engine follows version 172 of the contract.
 
 ## The context ai
 
@@ -5017,6 +5017,27 @@ In Lua: Native UI of plugins covers the app, and scripts hear the cover as the a
 | --- | --- | --- | --- | --- |
 | `release()` | Nothing | `any` | None | Ends the cover, which lets the app become active again once no other cover lasts, and lets the object go. |
 
+### `haylen.platform.WindowsMessageHook`
+
+An interface. A hook that a plugin adds to `haylen.platform.WindowsMessages`, which sees each message of the queue of the window of the app on Windows. The C++ layer calls it through `platform::WindowsMessageHookClient` and implements it through `platform::WindowsMessageHookProvider`.
+
+In Lua: A hook answers each message as it arrives on the frame thread, and scripts hear the window through `haylen.window` and the events of the engine.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `message(message: struct<Message>)` | `bool` | `frame` | `failed`, `unsupported` | Sees a message, and answers whether it keeps the message from the window and from the hooks after it. |
+
+#### The struct `WindowsMessageHook.Message` of platform
+
+A message of the queue, as the `MSG` of Windows holds it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `window` | `u64` | The `HWND` that the message is for. |
+| `message` | `u32` | The number of the message, such as `WM_HOTKEY`. |
+| `wParam` | `u64` | The `WPARAM` of the message. |
+| `lParam` | `i64` | The `LPARAM` of the message. |
+
 ### `haylen.platform.Accessibility`
 
 A singleton service. The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine. The C++ layer calls it through `platform::AccessibilityClient` and implements it through `platform::AccessibilityProvider`.
@@ -6476,7 +6497,6 @@ In Lua: the module `haylen.window` reaches it.
 | `getWindowLimits()` | `struct<Limits>` | `frame` | None | Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with. |
 | `watchWindow()` | Nothing | `frame` | None | Starts following the window once it opened, so its moves and the changes of the displays reach the app. |
 | `updateWindow()` | Nothing | `frame` | None | Reads what happened to the window since the last frame, before every frame of the app. |
-| `getNativeWindow()` | `struct<NativeWindow>` | `frame` | None | Returns the window of the app for the engine parts of plugins. |
 
 #### The enum `Desktop.Passthrough` of platform
 
@@ -6518,14 +6538,90 @@ What the window system of the session keeps to itself, so the window of the app 
 | `choosesLevels` | `bool` | Whether the window system keeps every window at the level it chooses, so no window stays above the others. |
 | `listsEveryWindow` | `bool` | Whether the taskbar of the window system lists every window. |
 
-#### The struct `Desktop.NativeWindow` of platform
+### `haylen.platform.NativeHandles`
 
-The window of the app for the engine parts of plugins that open windows of their own over it. On macOS `handle` is the address of the `NSWindow` of the app, which Objective-C reads back with a `__bridge` cast, and `display` is 0. On Windows `handle` is the `HWND` of the app and `display` is 0. On Linux `handle` is the X11 `Window` of the app and `display` is the address of the `Display` of the connection of the engine, which belongs to the frame thread, so a part that runs a window of its own opens its own connection, where the id names the same window, since X11 ids belong to the server.
+A singleton service. The window and the views of the app as the system of each platform knows them, with the thread that each one belongs to, so the engine part of a plugin reaches the native window, such as to open a child dialog, a tray icon or a menu of the Dock. A handle belongs to the main thread of the system unless its field says otherwise, and a part that runs on another thread reaches it through `haylen.platform.MainThread`. The C++ layer calls it through `platform::NativeHandlesClient` and implements it through `platform::NativeHandlesProvider`.
+
+Without a provider: This platform shows no window of the system.
+
+In Lua: The handles are addresses of objects of the system, which only native code reads, and scripts reach the window through `haylen.window`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `get()` | `struct<Handles>` | `frame` | None | Returns the handles of the window that the app shows now, which change when the platform opens the window again, such as when Android gives the activity a new surface. |
+
+#### The enum `NativeHandles.System` of platform
+
+The window system that the handles belong to.
+
+| Value | Description |
+| --- | --- |
+| `none` | No window is open, such as while an engine without a window runs a background task. |
+| `appKit` | AppKit of macOS. |
+| `uiKit` | UIKit of iOS, iPadOS, Mac Catalyst, tvOS and visionOS. |
+| `android` | The activity and the native window of Android. |
+| `win32` | The windows of Win32 on Windows. |
+| `x11` | X11 on Linux. |
+| `wayland` | Wayland on Linux. |
+| `web` | The canvas of a web page. |
+
+#### The struct `NativeHandles.Handles` of platform
+
+The handles of the window of the app. A field that the window system does not have is 0 or empty.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `handle` | `u64` | The address or the id of the window of the system, or 0 before the window opens. |
-| `display` | `u64` | The address of the connection to the window system that the window belongs to, or 0 where the platform has none. |
+| `system` | `enum<System>` | The window system of the handles. |
+| `window` | `u64` | The window: the address of the `NSWindow` of AppKit or the `UIWindow` of UIKit, which Objective-C reads back with a `__bridge` cast, the `ANativeWindow` of Android, which any thread may use while the window lasts, the `HWND` of Windows, the id of the X11 `Window` or the address of the `wl_surface` of Wayland. |
+| `view` | `u64` | The address of the view that the app draws into, the content view of the `NSWindow` or the view of the root view controller of UIKit. |
+| `viewController` | `u64` | The address of the root view controller of the window of UIKit, which presents the screens of plugins. |
+| `scene` | `u64` | The address of the `UIWindowScene` of the window of UIKit. |
+| `activity` | `u64` | The global reference of JNI to the activity of Android, `dev.haylen.HaylenActivity`, which every thread that JNI attached reaches and whose views belong to the main thread. |
+| `javaVm` | `u64` | The address of the `JavaVM` of Android, which attaches the threads of a part to JNI. |
+| `display` | `u64` | The connection to the window system that the window belongs to, the address of the X11 `Display` or of the `wl_display` of Wayland, which belongs to the frame thread, so a part that runs a window of its own opens its own connection. |
+| `canvas` | `string` | The selector of CSS of the canvas of a web page, which the scripts of the page find it by. |
+| `frameOnMain` | `bool` | Whether the frames of the engine run on the main thread of the system, as on Apple platforms, Windows, Linux and a web page, so the frame thread reaches every handle directly, while on Android and in the worker of a web page the main thread is another thread. |
+
+### `haylen.platform.MainThread`
+
+A singleton service. Runs work on the main thread of the system, the thread of the windows and views of the platform, where the system wants the calls to its user interface, such as to open a child dialog, a tray icon or a menu of the Dock. The works run after the call that asked for them returns, in the order that they were asked for. The C++ layer calls it through `platform::MainThreadClient` and implements it through `platform::MainThreadProvider`.
+
+Without a provider: This platform has no main thread that native code reaches, as in the worker of a web page, whose page runs the web modules of the plugins instead.
+
+In Lua: Lua runs only on the frame thread, and scripts reach the user interface of the system through the engine and the plugins.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(work: callback<Run>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Runs the work once on the main thread, later than the call and never inside it. The work is released on the frame thread once it ran or was dropped, and a failure of the work reaches the frame thread as an error of the engine. |
+
+#### The struct `MainThread.Run` of platform
+
+What the work receives on the main thread.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `frameThread` | `bool` | Whether the main thread is the frame thread, so the work may also call the engine. |
+
+#### The struct `MainThread.Options` of platform
+
+How the work runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end drops the work before it starts, or 0. A work that started runs to its end. |
+
+### `haylen.platform.WindowsMessages`
+
+A registry service. The hooks that see the messages that the message queue of the window of the app receives on Windows before the window procedure does, such as the messages of a tray icon, of a hot key or of a device that a plugin registers, and that may keep a message from the window. The hooks see each message in the order that they were added, and the messages that Windows sends to the window procedure directly never reach them. The C++ layer calls it through `platform::WindowsMessagesClient` and implements it through `platform::WindowsMessagesProvider`.
+
+Without a provider: This platform is not Windows, so it has no messages of Windows.
+
+In Lua: A hook answers each message as it arrives on the frame thread, and scripts hear the window through `haylen.window` and the events of the engine.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(hook: object<WindowsMessageHook>, owner: owner)` | `handle<WindowsMessageHook>` | `frame` | `invalid`, `stale`, `unsupported` | Shows the hook every message of the queue of the window until it is removed or its owner ends. |
+| `remove(hook: handle<WindowsMessageHook>)` | Nothing | `frame` | `stale`, `unsupported` | Removes a hook. |
 
 ### `haylen.platform.Clipboard`
 

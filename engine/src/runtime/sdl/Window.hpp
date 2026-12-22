@@ -11,6 +11,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Display.hpp"
+#include "haylen/platform/NativeHandlesClient.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/sdl/GlContext.hpp"
 
@@ -72,6 +73,9 @@ class Window final : public platform::NativeWindow {
     [[nodiscard]] bool isVsync() const noexcept {
         return vsync;
     }
+
+    // The handles of the window that SDL opened as its window system knows them, for `haylen.platform.NativeHandles`, without the views of UIKit and AppKit, which the platform of Apple adds, and without the canvas of a page, which the page names, with no window before it opens.
+    [[nodiscard]] NativeHandlesClient::Handles describeHandles() const;
 
     // The surface of the window of the system that SDL opened, with the layer of its Metal view where it has one, for the graphics APIs that draw into the window itself.
     [[nodiscard]] static gpu::Surface describe(SDL_Window* described, SDL_MetalView view);

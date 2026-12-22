@@ -86,8 +86,8 @@ NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
 }
 
 void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
-    const HaylenPlatformDesktopNativeWindow window = services.getWindow();
-    if (window.handle == 0) {
+    const HaylenPlatformNativeHandlesHandles window = services.getWindow();
+    if (window.system != HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_WIN32) {
         services.finishScreen(screen, false, R"({"message":"The app has no window yet.","code":"noWindow"})");
         return;
     }
@@ -102,7 +102,7 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
     RegisterClassW(&type);
 
     // The window opens centered over the window of the app, which owns it, so it stays above the app and goes with it.
-    auto* owner = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window.handle));
+    auto* owner = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window.window));
     RECT ownerRect{};
     GetWindowRect(owner, &ownerRect);
     const int left = (ownerRect.left + ownerRect.right - Showing::kWidth) / 2;
@@ -246,8 +246,13 @@ NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
 }
 
 void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
-    const HaylenPlatformDesktopNativeWindow window = services.getWindow();
-    if (window.handle == 0) {
+    const HaylenPlatformNativeHandlesHandles window = services.getWindow();
+    if (window.system == HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_WAYLAND) {
+        services.finishScreen(screen, false, R"({"message":"The screens of Native Demo open as X11 windows, and the app runs on Wayland.","code":"unsupported"})");
+        return;
+    }
+
+    if (window.system != HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_X11) {
         services.finishScreen(screen, false, R"({"message":"The app has no window yet.","code":"noWindow"})");
         return;
     }
@@ -258,7 +263,7 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
         showing.screen = screen;
         showing.abandoned = false;
     }
-    const auto owner = static_cast<Window>(window.handle);
+    const auto owner = static_cast<Window>(window.window);
     // clang-format off
     std::thread([&services, &showing, screen, owner, content = std::move(content)] {
         showing.run(services, screen, owner, content);

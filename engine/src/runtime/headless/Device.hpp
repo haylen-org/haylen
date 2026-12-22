@@ -446,8 +446,7 @@ class Device : public NativeWindow {
         .drag = [this] { ++dragCount; },
         .limits = [this] { return windowLimits; },
         .watch = [] {},
-        .update = [] {},
-        .nativeWindow = [] { return platform::DesktopClient::NativeWindow{}; }}};
+        .update = [] {}}};
     // clang-format on
 };
 

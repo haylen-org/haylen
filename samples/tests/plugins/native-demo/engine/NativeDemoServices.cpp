@@ -15,7 +15,7 @@ void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequiremen
         {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &replies},
         {HAYLEN_PLATFORM_STREAMS_SERVICE, &streams},
         {HAYLEN_PLATFORM_DATA_VIEWS_SERVICE, &views},
-        {HAYLEN_PLATFORM_DESKTOP_SERVICE, &desktop},
+        {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &handles},
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &calls},
         {HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE, &viewMakers},
     }};
@@ -23,7 +23,7 @@ void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequiremen
         requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
 
-    // Only a desktop has a window, only a platform with native parts in a language of its own answers calls in them, and only Windows and Linux show the native views of engine parts.
+    // Only a platform that hands out the handles of its window has them, only a platform with native parts in a language of its own answers calls in them, and only Windows and Linux show the native views of engine parts.
     requirements[8].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     requirements[9].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     requirements[10].flags = HAYLEN_REQUIREMENT_OPTIONAL;
@@ -146,11 +146,11 @@ void NativeDemoServices::finishScreen(std::uint64_t screen, bool ok, std::string
     static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->finishScreen(replies.self, &reply, nullptr);
 }
 
-HaylenPlatformDesktopNativeWindow NativeDemoServices::getWindow() const {
-    HaylenPlatformDesktopNativeWindow window{};
-    window.header.type = HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE;
-    if (desktop.table != nullptr) {
-        static_cast<const HaylenPlatformDesktopTable*>(desktop.table)->getNativeWindow(desktop.self, &window);
+HaylenPlatformNativeHandlesHandles NativeDemoServices::getWindow() const {
+    HaylenPlatformNativeHandlesHandles window{};
+    window.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
+    if (handles.table != nullptr) {
+        static_cast<const HaylenPlatformNativeHandlesTable*>(handles.table)->get(handles.self, &window);
     }
 
     return window;

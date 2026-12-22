@@ -850,7 +850,7 @@ The rules of browsers apply to every page screen:
 
 ### Desktop screens
 
-The [desktop part](#the-desktop-part) of a plugin adds an opener for each screen to `haylen.platform.ScreenOpeners` with the plugin, the name of the screen and its owner. The engine calls `open` of the opener on the frame thread once it covered the app, with the id, the parameters, the buffers and the views of the screen. The engine part opens a window of its own over the window of the app, which `getNativeWindow` of `haylen.platform.Desktop` hands it. It ends the screen with `finishScreen` of `haylen.platform.NativeReplies`, from any thread, when the window closes. The function `cancel` of the opener asks it to close the window of a screen that the app gave up, and the engine part still ends the screen then. The service `haylen.platform.Covers` covers the app for other native UI of an engine part, such as the overlay of an SDK.
+The [desktop part](#the-desktop-part) of a plugin adds an opener for each screen to `haylen.platform.ScreenOpeners` with the plugin, the name of the screen and its owner. The engine calls `open` of the opener on the frame thread once it covered the app, with the id, the parameters, the buffers and the views of the screen. The engine part opens a window of its own over the window of the app, whose handle `haylen.platform.NativeHandles` hands it, as [native handles](#native-handles-and-the-main-thread) describe. It ends the screen with `finishScreen` of `haylen.platform.NativeReplies`, from any thread, when the window closes. The function `cancel` of the opener asks it to close the window of a screen that the app gave up, and the engine part still ends the screen then. The service `haylen.platform.Covers` covers the app for other native UI of an engine part, such as the overlay of an SDK.
 
 | Desktop | Window of the app | Window of a screen |
 | --- | --- | --- |
@@ -2168,6 +2168,48 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_my_plugin(const HaylenKernel* ke
 ```
 
 The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ namespace of the plugin, the id with underscores. It requires the services `haylen.core.Log`, `haylen.core.Lifetimes`, `haylen.platform.BridgeHandlers` and `haylen.platform.NativeReplies`, and `haylen.platform.NativeCalls` as an optional one, answers `<id>.echo` as the [desktop part](#the-desktop-part) where no native part in the language of the platform runs, and hooks the stage `haylen.stage.update`, where it writes a line to the log once the first frame of each engine updated, so a new plugin shows its engine part working from its first run.
+
+### Native handles and the main thread
+
+The engine part reaches the window of the app as its system knows it through `haylen.platform.NativeHandles`, such as to open a child dialog, a tray icon or a menu of the Dock. Its `get` answers on any thread with the system of the window and the handles that the system has, and with `none` while the app has no window:
+
+| System | Handles |
+| --- | --- |
+| `appKit` | The `NSWindow` in `window` and its content view in `view`. |
+| `uiKit` | The `UIWindow` in `window`, the view of its root view controller in `view`, that controller in `viewController` and the `UIWindowScene` in `scene`. |
+| `android` | The `ANativeWindow` in `window`, the `jobject` of the activity in `activity` and the `JavaVM` in `javaVm`. |
+| `win32` | The `HWND` in `window`. |
+| `x11` | The id of the X11 `Window` in `window` and the `Display` in `display`. |
+| `wayland` | The `wl_surface` in `window` and the `wl_display` in `display`. |
+| `web` | The CSS selector of the canvas in `canvas`. |
+
+A handle belongs to the main thread of its system, where AppKit, UIKit and the views of Android take their calls. The field `frameOnMain` tells whether the frame thread is that thread, which it is on the desktops and Apple platforms and is not on Android and in the Worker mode of the web. The engine part runs its work on the main thread with `run` of `haylen.platform.MainThread`, whose callback runs there later than the call, in the order of the calls, unless its owner ended first, and is released on the frame thread. A failure of the work reaches the frame thread as an error of the engine. The Worker mode of the web has no main thread that a plugin reaches, so it has no `haylen.platform.MainThread`.
+
+```cpp
+// plugins/my-plugin/engine/MyPluginEngine.cpp
+void MyPluginEngine::showMenu() {
+    HaylenPlatformNativeHandlesHandles handles{};
+    handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
+    static_cast<const HaylenPlatformNativeHandlesTable*>(nativeHandles.table)->get(nativeHandles.self, &handles);
+    if (handles.system != HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_ANDROID) {
+        return;
+    }
+
+    HaylenPlatformMainThreadOptions options{};
+    options.header.type = HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE;
+    options.owner = owner;
+    const HaylenCallback work{.invoke = &MyPluginEngine::openMenu, .user = this, .release = nullptr};
+    static_cast<const HaylenPlatformMainThreadTable*>(mainThread.table)->run(mainThread.self, work, &options, nullptr);
+}
+
+// Runs on the main thread of Android, where the activity takes the calls of its views.
+void MyPluginEngine::openMenu(void* user, const HaylenStruct* arguments) {
+    const auto* run = reinterpret_cast<const HaylenPlatformMainThreadRun*>(arguments);
+    static_cast<MyPluginEngine*>(user)->showPopup(run->frameThread);
+}
+```
+
+On Windows the engine part sees the messages of the window of the app through `haylen.platform.WindowsMessages`, such as the messages of a tray icon or of a device that arrives. It adds a `haylen.platform.WindowsMessageHook` with its owner, whose `message` runs on the frame thread for every message that the queue of the window delivers, with the window, the message and its parameters, and returns `true` to keep a message from the app and the hooks after it. A message that Windows sends to the window procedure directly never reaches the queue, so no hook sees it.
 
 ### Prebuilt engine parts
 

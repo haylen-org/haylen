@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6fa16fff512923e0d542151b8b985f19966b6df6450086340e2a22a17acdc6aa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `28bc7da2b256824db46724fabe979db8ee95cfb5c96e04c85f1a0ba212022e62`.
 #pragma once
 
 #include <array>
@@ -22,7 +22,7 @@ class DesktopClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 10> methods{{
+        static constexpr std::array<luaL_Reg, 9> methods{{
             {"setWindowStyle", &setWindowStyle},
             {"setWindowBackground", &setWindowBackground},
             {"setWindowFrame", &setWindowFrame},
@@ -31,7 +31,6 @@ class DesktopClientBinding final {
             {"getWindowLimits", &getWindowLimits},
             {"watchWindow", &watchWindow},
             {"updateWindow", &updateWindow},
-            {"getNativeWindow", &getNativeWindow},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -125,17 +124,6 @@ class DesktopClientBinding final {
         // clang-format on
     }
 
-    static int getNativeWindow(lua_State* L) {
-        // clang-format off
-        return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::DesktopClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.getNativeWindow();
-            pushPlatformDesktopNativeWindow(L, result);
-            return 1;
-        });
-        // clang-format on
-    }
-
     static void pushPlatformDesktopLimits(lua_State* L, const haylen::platform::DesktopClient::Limits& value) {
         lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.placesWindows);
@@ -144,14 +132,6 @@ class DesktopClientBinding final {
         lua_setfield(L, -2, "choosesLevels");
         haylen::lua::Stack::push(L, value.listsEveryWindow);
         lua_setfield(L, -2, "listsEveryWindow");
-    }
-
-    static void pushPlatformDesktopNativeWindow(lua_State* L, const haylen::platform::DesktopClient::NativeWindow& value) {
-        lua_createtable(L, 0, 2);
-        haylen::lua::Stack::push(L, value.handle);
-        lua_setfield(L, -2, "handle");
-        haylen::lua::Stack::push(L, value.display);
-        lua_setfield(L, -2, "display");
     }
 
     [[nodiscard]] static haylen::platform::DesktopClient::Region readPlatformDesktopRegion(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

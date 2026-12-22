@@ -295,6 +295,37 @@ void Window::readHandles() noexcept {
 #endif
 }
 
+// The window system of a desktop of Linux is the video driver of SDL, whose other drivers have no window of a system, and the web page names the canvas that SDL draws into.
+NativeHandlesClient::Handles Window::describeHandles() const {
+    if (window == nullptr) {
+        return {.system = NativeHandlesClient::System::None, .frameOnMain = true};
+    }
+
+    [[maybe_unused]] const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+#if defined(__APPLE__) && TARGET_OS_OSX
+    return {.system = NativeHandlesClient::System::AppKit, .window = reinterpret_cast<std::uint64_t>(handle.load()), .frameOnMain = true};
+#elif defined(__APPLE__)
+    return {.system = NativeHandlesClient::System::UiKit, .window = reinterpret_cast<std::uint64_t>(handle.load()), .frameOnMain = true};
+#elif defined(_WIN32)
+    return {.system = NativeHandlesClient::System::Win32, .window = reinterpret_cast<std::uint64_t>(handle.load()), .frameOnMain = true};
+#elif defined(__linux__)
+    const std::string_view driver = SDL_GetCurrentVideoDriver();
+    if (driver == "x11") {
+        return {.system = NativeHandlesClient::System::X11, .window = reinterpret_cast<std::uint64_t>(handle.load()), .display = reinterpret_cast<std::uint64_t>(display.load()), .frameOnMain = true};
+    }
+
+    if (driver == "wayland") {
+        const auto surface = reinterpret_cast<std::uint64_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
+        const auto connection = reinterpret_cast<std::uint64_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
+        return {.system = NativeHandlesClient::System::Wayland, .window = surface, .display = connection, .frameOnMain = true};
+    }
+
+    return {.system = NativeHandlesClient::System::None, .frameOnMain = true};
+#elif defined(__EMSCRIPTEN__)
+    return {.system = NativeHandlesClient::System::Web, .frameOnMain = true};
+#endif
+}
+
 gpu::Surface Window::getNativeSurface() const {
     if (gl != nullptr) {
         return {.kind = gpu::SurfaceKind::Gl, .gl = gl.get()};
