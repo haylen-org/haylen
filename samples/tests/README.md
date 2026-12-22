@@ -762,6 +762,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-065` | Playground | A room to try every value of a body and the world, with bodies dropped, grabbed, pushed and shot and a card that reads the chosen body. |  |
 | `PHY-066` | Two worlds | Two planets with physics worlds of their own and bubbles of pull, where shots from a slingshot move to the world of the icy moon they reach. |  |
 | `PHY-067` | Locks and air | Motion locks that hold a lift on its line, a sledge at its height and a turnstile on its pin, a thin sensor gate that counts shots too fast to stop in it in any step, and a wind field whose lift sails tilted plates. |  |
+| `PHY-068` | Contact rules | A ramp of ice and a brick wall where crates grip the ice and ghosts stop at the wall, next to the same scene whose contact rules let the ghosts through the wall and make the crates slide. |  |
 
 #### Procedural generation (GEN)
 

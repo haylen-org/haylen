@@ -15,6 +15,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/ContactListener2D.hpp"
+#include "haylen/2d/physics/ContactRules2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/QueryFilter2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
@@ -114,6 +115,12 @@ class World2D final {
     // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener2D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing. Throws `std::logic_error` once the world is destroyed.
     void addContactListener(ContactListener2D& listener);
     void removeContactListener(ContactListener2D& listener);
+
+    // Replaces the contact rules of the world, which act on every contact from the next step on, as `ContactRules2D` describes. Throws as `ContactRules2D::validate` does, and `std::logic_error` once the world is destroyed.
+    void setContactRules(ContactRules2D value);
+    [[nodiscard]] const ContactRules2D& getContactRules() const noexcept {
+        return contactRules;
+    }
 
     // Adds a helper whose own state joins the saved states, the layout and the state hash of the world, as `WorldHelper2D` describes, until it is removed. The helper must outlive its place in the world. Adding a helper twice or removing one that the world does not hold does nothing.
     void addHelper(WorldHelper2D& helper);
@@ -274,7 +281,10 @@ class World2D final {
     friend class Rope2D;
     friend class WorldQueries2D;
 
-    // Hands the contacts of the simulation to the listeners of the world with handles of its bodies.
+    // Hands the simulation the bridge while the world holds listeners or rules.
+    void updateContactHandler();
+
+    // Hands the contacts of the simulation to the rules and the listeners of the world with handles of its bodies.
     class ListenerBridge final : public Simulation2D::ContactHandler {
       public:
         explicit ListenerBridge(World2D& owner) noexcept : world(owner) {}
@@ -393,8 +403,9 @@ class World2D final {
     std::vector<Simulation2D::Move> moves;
     std::uint64_t motionStep = 0;
 
-    // The simulation calls the bridge of the listeners on the threads of its step, so the listeners only change between steps.
+    // The simulation calls the bridge of the listeners and the rules on the threads of its step, so both only change between steps.
     std::vector<ContactListener2D*> listeners;
+    ContactRules2D contactRules;
     ListenerBridge bridge{*this};
 
     // The helpers in the order they were added, which saves, restores and hashes keep.

@@ -112,6 +112,28 @@ TEST_F(PhysicsFeatures2DTest, OneWayPlatformsAndConveyors) {
     EXPECT_EQ(lua("platform.oneWay = nil belt.tangentSpeed = 0 return tostring(platform.oneWay) .. ' ' .. belt.tangentSpeed"), "nil 0.0");
 }
 
+// The contact rules of a world are data that scripts set and read back, so a ghost passes the floor by its category and a ball of another category bounces at its speed.
+TEST_F(PhysicsFeatures2DTest, ContactRulesIgnorePairsAndChangeMaterials) {
+    // clang-format off
+    fixture.runLua(R"(
+        floor = world:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({4000, 20})})
+        ghost = world:addBody({position = {0, 0}, shape = physics2d.newBox({20, 20}), category = 2})
+        ball = world:addBody({position = {300, 100}, shape = physics2d.newCircle(10), category = 4})
+        world.contactRules = {ignore = {{first = 2, second = 1}}, ignoreGroups = {{first = 3, second = 5}}, materials = {{first = 4, restitution = 1}}}
+        bounced = false
+        for step = 1, 90 do
+            world:step(1 / 60)
+            bounced = bounced or ball.linearVelocity.y < -200
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return tostring(ghost.y > 300) .. ' ' .. tostring(bounced)"), "true true");
+    EXPECT_EQ(lua("local rules = world.contactRules return #rules.ignore .. ' ' .. rules.ignore[1].first .. ' ' .. rules.ignoreGroups[1].second .. ' ' .. rules.materials[1].second .. ' ' .. rules.materials[1].restitution .. ' ' .. tostring(rules.materials[1].friction)"), "1 2 5 4294967295 1.0 nil");
+    EXPECT_EQ(lua("local ok, message = pcall(function() world.contactRules = {materials = {{first = 4}}} end) return message:match('The material.*') .. ' ' .. #world.contactRules.materials"), "The material 1 of the contact rules of a 2D physics world gives neither a friction nor a restitution. 1");
+    EXPECT_EQ(lua("local ok, message = pcall(function() world.contactRules = {ignore = {{first = 2, third = 1}}} end) return message:match('Unknown.*')"), "Unknown option \"third\".");
+    EXPECT_EQ(lua("world.contactRules = {} return #world.contactRules.ignore"), "0");
+}
+
 TEST_F(PhysicsFeatures2DTest, CarvesTerrainAndBreaksBodies) {
     // clang-format off
     fixture.runLua(R"(

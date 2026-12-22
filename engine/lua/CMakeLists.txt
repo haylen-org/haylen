@@ -51,6 +51,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/physics/BodyList2DBinding.cpp
   src/2d/physics/Character2DBinding.cpp
   src/2d/physics/CollisionShape2DBinding.cpp
+  src/2d/physics/ContactRules2DBinding.cpp
   src/2d/physics/DestructionBinding.cpp
   src/2d/physics/FluidBinding.cpp
   src/2d/physics/ForceFieldBinding.cpp
@@ -137,6 +138,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/Character3DBinding.cpp
   src/3d/physics/CharacterGround3DBinding.cpp
   src/3d/physics/CollisionShape3DBinding.cpp
+  src/3d/physics/ContactRules3DBinding.cpp
   src/3d/physics/ForceField3DBinding.cpp
   src/3d/physics/Fracture3DBinding.cpp
   src/3d/physics/GltfPhysics3DBinding.cpp

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 #include "3d/physics/JointValidator.hpp"
 #include "3d/physics/PortableState3D.hpp"
@@ -85,6 +86,7 @@ void World::destroy() noexcept {
     softAttachments.clear();
     jointBreaks.clear();
     listeners.clear();
+    contactRules = {};
     contactBegins.clear();
     contactPersists.clear();
     contactEnds.clear();
@@ -768,29 +770,53 @@ void World::collectEvents() {
     }
 }
 
-// The simulation asks the bridge only while the world holds listeners.
 void World::addContactListener(ContactListener3D& listener) {
-    Simulation& simulated = changeSimulation();
+    checkLive();
     if (std::ranges::find(listeners, &listener) == listeners.end()) {
         listeners.push_back(&listener);
     }
 
-    simulated.setContactHandler(&bridge);
+    updateContactHandler();
 }
 
 void World::removeContactListener(ContactListener3D& listener) {
-    Simulation& simulated = changeSimulation();
+    checkLive();
     std::erase(listeners, &listener);
-    simulated.setContactHandler(listeners.empty() ? nullptr : &bridge);
+    updateContactHandler();
 }
 
+void World::setContactRules(ContactRules3D value) {
+    checkLive();
+    value.validate();
+    contactRules = std::move(value);
+    updateContactHandler();
+}
+
+// The simulation asks the bridge only while the world holds listeners or rules.
+void World::updateContactHandler() {
+    const bool needed = !listeners.empty() || !contactRules.empty();
+    changeSimulation().setContactHandler(needed ? &bridge : nullptr);
+}
+
+// The rules decide before the listeners, so a listener never hears a pair that the rules keep apart.
 bool World::ListenerBridge::validate(Simulation::BodyId first, Simulation::BodyId second) {
+    const Simulation& simulated = world.getSimulation();
+    if (world.contactRules.ignores(simulated.getBodyFilter(first), simulated.getBodyFilter(second))) {
+        return false;
+    }
+
     const Body firstBody{&world, world.key, first};
     const Body secondBody{&world, world.key, second};
     return std::ranges::all_of(world.listeners, [&](ContactListener3D* listener) { return listener->validate(firstBody, secondBody); });
 }
 
 void World::ListenerBridge::adjust(const Simulation::Event& contact, ContactListener3D::Settings& material) {
+    const Simulation& simulated = world.getSimulation();
+    world.contactRules.adjust(simulated.getBodyFilter(contact.first), simulated.getBodyFilter(contact.second), material);
+    if (world.listeners.empty()) {
+        return;
+    }
+
     const ContactEvent3D event = world.makeContact(contact);
     for (ContactListener3D* listener : world.listeners) {
         listener->adjust(event, material);

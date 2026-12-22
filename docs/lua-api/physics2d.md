@@ -524,6 +524,7 @@ scene.push({
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `gravity` | Vec2 | read and write | Gravity in world units per second squared. Writing takes a `Vec2` or a table `{x, y}` and wakes every body. |
+| `contactRules` | table | read and write | The [contact rules](#contact-rules) of the world, which keep pairs of categories and groups apart and change the materials of contacts. |
 | `backend` | string | read | The name of the [backend](#backends) that simulates the world. |
 | `destroyed` | boolean | read | Whether [`world:destroy()`](#worlddestroy) ended the world. |
 | `bodyCount` | integer | read | Number of bodies in the world. |
@@ -1362,6 +1363,33 @@ end
 #### world:readSensorEnds(list)
 
 Fills `list` with the visitors that left a sensor in the last step, the `sensorEnd` events, as `world:readSensorBegins()` does, and returns their count.
+
+#### Contact rules
+
+The property `world.contactRules` holds rules that the world applies to every contact, described as data, so a script sets them as well as C++. The world reads them on the threads of its steps, where no Lua runs, so they cost no call into Lua. The table has three lists, and each one may be left out:
+
+- `ignore` holds pairs of categories whose bodies never touch, even where their filters let them collide. Each entry names its two sides in `first` and `second`, each a category name of `physics2d.categories` in `haylen.json`, a whole number of 32 bits or a list of both, as the option `category` of a body takes. A body matches a side when its category shares a bit with it.
+- `ignoreGroups` holds pairs of groups whose bodies never touch. Each entry names two groups other than `0` in `first` and `second`.
+- `materials` holds the friction and the restitution of the contacts between the categories of `first` and `second`, which replace what the bodies combine. A rule without `second` matches every body, and a later rule that matches the same contact wins for the values it gives. Each rule gives `friction`, `restitution` or both.
+
+The rules match the categories and groups of the bodies, not those of the children of a compound. Writing the property replaces every rule from the next step on, and reading it returns a new table in the same form, where a material without `second` shows every category, `4294967295`. A table with a mistake raises an error and leaves the rules the world had. The rules decide before the contact listeners of C++, which never hear a pair that the rules keep apart.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.world(nodes.newWorld())
+local kPlayer = 1
+local kGhost = 2
+local kIce = 4
+
+world.contactRules = {
+    ignore = {{first = kPlayer, second = kGhost}},
+    ignoreGroups = {{first = 1, second = 2}},
+    materials = {{first = kPlayer, second = kIce, friction = 0.02}, {first = kIce, restitution = 0}},
+}
+print(#world.contactRules.materials) -- 2
+```
 
 ### Explosions
 
@@ -4432,6 +4460,12 @@ Invalid input raises Lua errors with these messages.
 
 | Message | Cause |
 | --- | --- |
+| `The ignored pair <n> of the contact rules of a 2D physics world needs a category on each side.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
+| `The ignored groups <n> of the contact rules of a 2D physics world need a group other than 0 on each side.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
+| `The material <n> of the contact rules of a 2D physics world needs a category on each side.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
+| `The material <n> of the contact rules of a 2D physics world gives neither a friction nor a restitution.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
+| `The material <n> of the contact rules of a 2D physics world needs a finite friction and restitution of zero or more.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
+| `The option "<key>" of a contact rule of a 2D physics world takes the names of categories or whole numbers of 32 bits.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
 | `Unknown option "<key>".` | An options or filter table has a key that the call does not take. |
 | `The world already has a 2D physics world. Destroy it with "destroy" before you give the world one with other options.` | The function `physics2d.world()` got options for a world whose physics world lives. |
 | `unknown value '<name>'` | A body type, joint type, drive, force field kind or falloff is not one of the names this page lists. It comes inside a bad argument error. |

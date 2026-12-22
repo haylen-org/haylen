@@ -194,6 +194,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/CollisionCategories2D.cpp
   src/2d/physics/CollisionShape2D.cpp
   src/2d/physics/ContactListener2D.cpp
+  src/2d/physics/ContactRules2D.cpp
   src/2d/physics/ContractBackend2D.cpp
   src/2d/physics/ContractCharacterMotion2D.cpp
   src/2d/physics/ContractContactFilter2D.cpp
@@ -442,6 +443,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/CollisionShape3D.cpp
   src/3d/physics/ComponentValues3D.cpp
   src/3d/physics/ContactListener3D.cpp
+  src/3d/physics/ContactRules3D.cpp
   src/3d/physics/Explosion3D.cpp
   src/3d/physics/ForceField3D.cpp
   src/3d/physics/Fracture3D.cpp

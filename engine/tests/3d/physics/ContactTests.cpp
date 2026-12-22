@@ -5,11 +5,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
+#include "haylen/3d/physics/ContactRules3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
@@ -336,6 +338,33 @@ TEST_F(PhysicsContact3DTest, LetsAContactListenerRefusePairsAndChangeTheirMateri
     EXPECT_GT(highest, 1.5F);
     world.removeContactListener(listener);
     world.removeContactListener(listener);
+}
+
+// The rules keep a ghost out of the floor by their categories and make a ball of another category bounce, while a set of rules with a mistake leaves the rules that the world had.
+TEST_F(PhysicsContact3DTest, KeepsApartThePairsThatTheRulesIgnoreAndGivesTheMaterialsThatTheyName) {
+    constexpr std::uint32_t kGhost = 2;
+    constexpr std::uint32_t kBouncy = 4;
+    World world({}, backend);
+    addFloor(world);
+    const Body ghost = world.addBody({.shape = ball, .position = {-2.0F, 2.0F, 0.0F}, .filter = {.category = kGhost}});
+    const Body bouncer = world.addBody({.shape = ball, .position = {2.0F, 2.0F, 0.0F}, .linearDamping = 0.0F, .filter = {.category = kBouncy}});
+    world.setContactRules({.ignoredCategories = {{.first = 1, .second = kGhost}}, .materials = {{.first = kBouncy, .restitution = 1.0F}}});
+
+    EXPECT_THROW(world.setContactRules({.materials = {{.first = kBouncy, .friction = -1.0F}}}), std::invalid_argument);
+    ASSERT_EQ(world.getContactRules().ignoredCategories.size(), 1U);
+
+    float highest = 0.0F;
+    bool landed = false;
+    for (int step = 0; step < 120; ++step) {
+        world.step(kStep);
+        landed = landed || !world.getContactBegins().empty();
+        if (landed) {
+            highest = std::max(highest, bouncer.getPosition().y);
+        }
+    }
+
+    EXPECT_LT(ghost.getPosition().y, -2.0F);
+    EXPECT_GT(highest, 1.5F);
 }
 
 // Many threads record the events of a big step at once, and the world hands them out in the order of their bodies, so two runs that step alike report alike.

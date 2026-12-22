@@ -22,13 +22,25 @@ namespace haylen::physics2d {
 debug::ObjectCounter& World2D::bodyCounter = *new debug::ObjectCounter("PhysicsBody2D", debug::ObjectCounter::Kind::Native);
 debug::ObjectCounter& World2D::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
 
+// The rules decide before the listeners, so a listener never hears a pair that the rules keep apart.
 bool World2D::ListenerBridge::validate(Simulation2D::BodyId first, Simulation2D::BodyId second) {
+    const Simulation2D& simulated = world.getSimulation();
+    if (world.contactRules.ignores(simulated.getBodyShape(first).filter, simulated.getBodyShape(second).filter)) {
+        return false;
+    }
+
     const Body2D firstBody = world.toBody(first);
     const Body2D secondBody = world.toBody(second);
     return std::ranges::all_of(world.listeners, [&](ContactListener2D* listener) { return listener->validate(firstBody, secondBody); });
 }
 
 void World2D::ListenerBridge::adjust(const Simulation2D::Contact& contact, ContactListener2D::Settings& material) {
+    const Simulation2D& simulated = world.getSimulation();
+    world.contactRules.adjust(simulated.getBodyShape(contact.first).filter, simulated.getBodyShape(contact.second).filter, material);
+    if (world.listeners.empty()) {
+        return;
+    }
+
     const ContactEvent2D event = world.toContactEvent(contact);
     for (ContactListener2D* listener : world.listeners) {
         listener->adjust(event, material);
@@ -75,6 +87,7 @@ void World2D::destroy() {
     chainTies.clear();
     motions.clear();
     listeners.clear();
+    contactRules = {};
     simulation.reset();
     liveBodies.set(0);
     liveContacts.set(0);
@@ -165,15 +178,25 @@ void World2D::addContactListener(ContactListener2D& listener) {
     }
 
     listeners.push_back(&listener);
-    if (listeners.size() == 1) {
-        changeSimulation().setContactHandler(&bridge);
-    }
+    updateContactHandler();
 }
 
 void World2D::removeContactListener(ContactListener2D& listener) {
-    if (std::erase(listeners, &listener) > 0 && listeners.empty() && !isDestroyed()) {
-        changeSimulation().setContactHandler(nullptr);
+    if (std::erase(listeners, &listener) > 0 && !isDestroyed()) {
+        updateContactHandler();
     }
+}
+
+void World2D::setContactRules(ContactRules2D value) {
+    checkLive();
+    value.validate();
+    contactRules = std::move(value);
+    updateContactHandler();
+}
+
+void World2D::updateContactHandler() {
+    const bool needed = !listeners.empty() || !contactRules.empty();
+    changeSimulation().setContactHandler(needed ? &bridge : nullptr);
 }
 
 void World2D::addHelper(WorldHelper2D& helper) {

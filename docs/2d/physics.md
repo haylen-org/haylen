@@ -518,6 +518,21 @@ local shot = world:addBody({position = {30, 0}, linearVelocity = {900, 0}, bulle
 print(physics2d.category('shots')) -- 4
 ```
 
+### Rules for contacts
+
+Filters decide for each body alone. Rules decide for pairs: a ghost that passes through walls but still lands on the ground, or a player that slides on ice while crates keep their grip. The property `world.contactRules` holds such rules as data, pairs of categories or groups that never touch and the friction and the restitution of the contacts between categories, so a script sets them without a listener of C++ and the world reads them on the threads of its steps. The [reference](../lua-api/physics2d.md#contact-rules) lists every key.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.world(nodes.newWorld())
+world.contactRules = {
+    ignore = {{first = 'ghost', second = 'walls'}},
+    materials = {{first = 'player', second = 'ice', friction = 0.02}, {first = 'ice', restitution = 0}},
+}
+```
+
 ## Finding bodies
 
 Besides events, the app can ask the world what lies somewhere. These questions never change the world, and they all take the same filter.
@@ -1140,7 +1155,7 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
 ### Contact listeners
 
-A C++ plugin that must act inside a step, such as one that lets bodies pass through each other by a rule of its own or makes some surfaces slippery for some bodies, adds a `physics2d::ContactListener2D` to the world with `World2D::addContactListener` and takes it out with `removeContactListener`. Its `validate` decides whether two bodies whose filters collide may touch, and its `adjust` changes the friction and the restitution of a contact that begins or continues, which comes with its normal, its points and the speed at which the bodies close in. The world calls its listeners on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own that no step changes, and never calls the bodies or the world. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. Lua never runs on the threads of a step, so the listeners are C++ alone, and scripts use filters, one-way platforms and the events of the world.
+A C++ plugin that must act inside a step, such as one that lets bodies pass through each other by a rule of its own or makes some surfaces slippery for some bodies, adds a `physics2d::ContactListener2D` to the world with `World2D::addContactListener` and takes it out with `removeContactListener`. Its `validate` decides whether two bodies whose filters collide may touch, and its `adjust` changes the friction and the restitution of a contact that begins or continues, which comes with its normal, its points and the speed at which the bodies close in. The world calls its listeners on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own that no step changes, and never calls the bodies or the world. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. Lua never runs on the threads of a step, so the listeners are C++ alone, and scripts use filters, [rules for contacts](#rules-for-contacts), one-way platforms and the events of the world. The rules of a world decide before its listeners, which never hear a pair that the rules keep apart.
 
 ```cpp
 #include "haylen/2d/physics/ContactListener2D.hpp"

@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
@@ -8,6 +10,7 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/ContactListener2D.hpp"
+#include "haylen/2d/physics/ContactRules2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
@@ -142,6 +145,26 @@ TEST(ContactRest2DTest, ReportsTheWeightOfABodyAtRest) {
     EXPECT_LT(resting.speed, 20.0F);
     EXPECT_NEAR(resting.normal.y, 1.0F, 1e-4F);
     EXPECT_NEAR(resting.points[0].point.y, 90.0F, 1.0F);
+}
+
+// The rules keep a ghost out of the floor by their categories and make a crate of another category bounce back at its speed, while a set of rules with a mistake leaves the rules that the world had.
+TEST_F(Contact2DTest, KeepsApartThePairsThatTheRulesIgnoreAndGivesTheMaterialsThatTheyName) {
+    constexpr std::uint32_t kGhost = 2;
+    constexpr std::uint32_t kBouncy = 4;
+    crate.setFilter({.category = kBouncy});
+    const Body2D ghost = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .filter = {.category = kGhost}, .position = {100.0F, 0.0F}, .linearVelocity = {0.0F, kSpeed}});
+    world.setContactRules({.ignoredCategories = {{.first = kGhost, .second = 1}}, .materials = {{.first = kBouncy, .restitution = 1.0F}}});
+
+    EXPECT_THROW(world.setContactRules({.materials = {{.first = kBouncy}}}), std::invalid_argument);
+    EXPECT_THROW(world.setContactRules({.ignoredGroups = {{.first = 3}}}), std::invalid_argument);
+    ASSERT_EQ(world.getContactRules().materials.size(), 1U);
+
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_LT(crate.getLinearVelocity().y, -kSpeed * 0.8F);
+    EXPECT_GT(ghost.getPosition().y, 260.0F);
 }
 
 } // namespace haylen::physics2d

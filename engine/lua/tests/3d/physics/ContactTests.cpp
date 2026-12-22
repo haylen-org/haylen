@@ -83,4 +83,28 @@ TEST(PhysicsContact3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     EXPECT_EQ(fixture.lua("for step = 1, 90 do world:step(1 / 60) end return ended .. ' ' .. kept"), "0 1");
 }
 
+// The contact rules of a world are data that scripts set and read back, so a ghost passes the floor by its category and a ball of another category bounces.
+TEST(PhysicsContact3DTest, ContactRulesIgnorePairsAndChangeMaterials) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.world(require('haylen.nodes').newWorld())
+        floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
+        ghost = world:addBody({shape = physics3d.newSphere(0.5), position = {-2, 2, 0}, category = 2})
+        ball = world:addBody({shape = physics3d.newSphere(0.5), position = {2, 2, 0}, linearDamping = 0, category = 4})
+        world.contactRules = {ignore = {{first = 1, second = 2}}, ignoreGroups = {{first = 3, second = 5}}, materials = {{first = 4, second = 1, restitution = 1, friction = 0.2}}}
+        bounced = false
+        for step = 1, 120 do
+            world:step(1 / 60)
+            bounced = bounced or ball.linearVelocity.y > 3
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(ghost.position.y < -2) .. ' ' .. tostring(bounced)"), "true true");
+    EXPECT_EQ(fixture.lua("local rules = world.contactRules return #rules.materials .. ' ' .. rules.materials[1].second .. string.format(' %.1f %.1f', rules.materials[1].friction, rules.materials[1].restitution) .. ' ' .. rules.ignoreGroups[1].first"), "1 1 0.2 1.0 3");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world.contactRules = {ignoreGroups = {{first = 3}}} end) return message:match('The ignored.*') .. ' ' .. #world.contactRules.ignoreGroups"), "The ignored groups 1 of the contact rules of a 3D physics world need a group other than 0 on each side. 1");
+}
+
 } // namespace haylen::lua::physics3d

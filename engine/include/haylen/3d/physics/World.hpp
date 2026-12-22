@@ -16,6 +16,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/ContactEvent3D.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
+#include "haylen/3d/physics/ContactRules3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
@@ -133,6 +134,12 @@ class World final {
     // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener3D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing.
     void addContactListener(ContactListener3D& listener);
     void removeContactListener(ContactListener3D& listener);
+
+    // Replaces the contact rules of the world, which act on every contact from the next step on, as `ContactRules3D` describes. Throws as `ContactRules3D::validate` does, and `std::logic_error` once the world is destroyed.
+    void setContactRules(ContactRules3D value);
+    [[nodiscard]] const ContactRules3D& getContactRules() const noexcept {
+        return contactRules;
+    }
 
     // Throws `std::invalid_argument` for a time of a step that is negative or not a number.
     static void checkStepTime(float deltaSeconds);
@@ -364,6 +371,9 @@ class World final {
     [[nodiscard]] Simulation& changeSimulation();
     void finishReads();
 
+    // Hands the simulation the bridge while the world holds listeners or rules.
+    void updateContactHandler();
+
     // The filter of the simulation, with the ids of the bodies to ignore in `ignoredIds`, which the call reuses.
     [[nodiscard]] Simulation::QueryFilter resolveFilter(const PhysicsQueryFilter3D& filter);
 
@@ -485,6 +495,7 @@ class World final {
     std::vector<Body> wokenBodies;
     std::vector<Body> sleepingBodies;
     std::vector<ContactListener3D*> listeners;
+    ContactRules3D contactRules;
     ListenerBridge bridge{*this};
 };
 

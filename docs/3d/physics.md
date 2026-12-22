@@ -520,6 +520,17 @@ The group decides before the category and the mask. Bodies that share a negative
 
 The world keeps bodies that never move, bodies that move and sensors apart, so bodies that never move never test each other, and a sensor never tests another sensor. A [query](#finding-bodies) of the world, such as a ray, finds only the bodies whose category shares a bit with the mask of the query.
 
+### Rules for contacts
+
+Filters decide for each body alone. Rules decide for pairs: a ghost that passes through walls but still stands on the ground, or a player that slides on ice while crates keep their grip. A script describes them as data in the property `world.contactRules`: the pairs of categories or groups whose bodies never touch, and the friction and restitution that contacts between two categories take. The world reads them on the threads of its steps, so they need no listener of C++. A material rule replaces what the two bodies combine, and a rule without `second` matches every body. The [reference](../lua-api/physics3d.md#contact-rules) lists every key.
+
+```lua
+world.contactRules = {
+    ignore = {{first = 'ghost', second = 'walls'}},
+    materials = {{first = 'player', second = 'ice', friction = 0.02}, {first = 'ice', restitution = 0}},
+}
+```
+
 ## Characters
 
 A character that a player controls moves differently from a crate. It should stand still on a slope, step onto a stair, stick to the floor running down a hill, ride a lift and stop at a wall without bouncing. A `Character3D` does all of that. Its world moves it before every step by its velocity, in C++, through the collision of its shape, and it pushes the bodies it walks into with its strength. It has a body of the world that moves with it, a kinematic body of its shape, so a crate lands on its head, a ray finds it and a body runs into it. A character made with `innerShape = false` has no body, so bodies meet it only as it pushes them and queries never find it. Two such characters block each other as characters, never through their bodies.
@@ -796,7 +807,7 @@ A contact tells where the bodies touch, up to four points, the normal from the f
 
 The threads of a step find the contacts at once, so the world records them under a lock into lists that it reuses, and hands them to Lua on the thread of the frames once the step ends, sorted by their bodies. No listener of Lua ever runs on another thread, and two runs that step alike report the same events in the same order. Once the lists grew to the most events of a step, the steps that report events allocate nothing.
 
-A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world with `World::addContactListener`. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and the restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world.
+A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world with `World::addContactListener`. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and the restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world. The [rules for contacts](#rules-for-contacts) of a world decide before its listeners, which never hear a pair that the rules keep apart.
 
 ```cpp
 class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
