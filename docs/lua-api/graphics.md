@@ -140,6 +140,34 @@ local projection = m.perspective({nearPlane = 0.1, depthRange = graphics.depthRa
 print(projection:apply({0, 0, -0.1}).z)
 ```
 
+#### graphics.renderGraph()
+
+Returns the description of the [render graph](../graphics/rendering.md#the-render-graph) that compiled last, the passes of the frame that drew last with the images they draw. The drawing of the next frame builds the graph again, so an update reads it whole. Passes and images of the device count from 1.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `passes` | table | Each pass in the order the renderers added it, with its `name` and the `devicePass` it runs in, which a pass whose images nothing reads lacks, since the graph dropped it. |
+| `images` | table | Each image, with its `name`, `width`, `height`, `format`, whether it is `imported` from outside the frame, whether it is `memoryless`, which keeps nothing past its pass, and the `deviceImage` it takes, which images whose lives do not overlap share. |
+| `devicePasses` | integer | The passes of the device that the passes of the graph run in. |
+| `deviceImages` | integer | The images of the device that the images of the graph take. |
+| `imageBytes` | integer | The bytes of the images that the graph makes, as one image each would take. |
+| `deviceImageBytes` | integer | The bytes of the images of the device that they take. |
+
+```lua
+local graphics = require('haylen.graphics')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        local graph = graphics.renderGraph()
+        for _, pass in ipairs(graph.passes) do
+            print(pass.name, pass.devicePass or 'dropped')
+        end
+        print(graph.deviceImageBytes .. ' of ' .. graph.imageBytes .. ' bytes')
+    end,
+})
+```
+
 ### Captures
 
 A capture sends the entries of every renderer into a render target instead of the screen, such as the canvases of [`haylen.graphics2d`](graphics2d.md) with their lights and post-processing, ready to draw as a texture, blend or keep. Scene transitions use captures to render the scenes before and after a change into images of their own, as the [scene reference](scene.md#effects-that-show-both-scenes) explains. The [rendering guide](../graphics/rendering.md#frame-composition) explains when a capture renders.

@@ -12,6 +12,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -79,6 +80,10 @@ class FrameComposer final : public debug::StatsSource {
 
     // Drops the reads of the screen that have not answered, such as when the app stops.
     void cancelScreenReads() noexcept;
+
+    // The render graph of the frame, which the sources build while the app draws and up to their `upload`, and whose passes run before the passes of the entries, so an entry reads the images that they drew. The graph of the frame that drew last stays until the next frame begins drawing.
+    [[nodiscard]] RenderGraph& getRenderGraph() noexcept;
+    [[nodiscard]] const RenderGraph& getRenderGraph() const noexcept;
 
     // The pixels of a texture that the frame writes along with the dynamic textures, such as a shadow atlas, which stay valid until the frame ends.
     void addImageWrite(const gpu::Device::ImageWrite& write);

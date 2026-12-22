@@ -508,6 +508,59 @@ int GraphicsBinding::depthRange(lua_State* L) {
     return 1;
 }
 
+// The graph of the frame that drew last, which the drawing of the next frame builds again, so an update reads it whole. Passes and images of the device count from 1, and a pass that the graph dropped has no pass of the device.
+int GraphicsBinding::renderGraph(lua_State* L) {
+    const haylen::graphics::RenderGraph::Description description = lua::Runtime::getEngine(L).getFrameComposer().getRenderGraph().getDescription();
+    lua_createtable(L, 0, 6);
+    lua_createtable(L, static_cast<int>(description.passes.size()), 0);
+    for (std::size_t index = 0; index < description.passes.size(); ++index) {
+        const haylen::graphics::RenderGraph::Description::PassInfo& pass = description.passes[index];
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, std::string_view(pass.name));
+        lua_setfield(L, -2, "name");
+        if (pass.devicePass) {
+            lua::Stack::push(L, static_cast<lua_Integer>(*pass.devicePass + 1));
+            lua_setfield(L, -2, "devicePass");
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "passes");
+    lua_createtable(L, static_cast<int>(description.images.size()), 0);
+    for (std::size_t index = 0; index < description.images.size(); ++index) {
+        pushGraphImage(L, description.images[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "images");
+    lua::Stack::push(L, static_cast<lua_Integer>(description.devicePasses));
+    lua_setfield(L, -2, "devicePasses");
+    lua::Stack::push(L, static_cast<lua_Integer>(description.deviceImages));
+    lua_setfield(L, -2, "deviceImages");
+    lua::Stack::push(L, static_cast<lua_Integer>(description.imageBytes));
+    lua_setfield(L, -2, "imageBytes");
+    lua::Stack::push(L, static_cast<lua_Integer>(description.deviceImageBytes));
+    lua_setfield(L, -2, "deviceImageBytes");
+    return 1;
+}
+
+void GraphicsBinding::pushGraphImage(lua_State* L, const haylen::graphics::RenderGraph::Description::ImageInfo& image) {
+    lua_createtable(L, 0, 7);
+    lua::Stack::push(L, std::string_view(image.name));
+    lua_setfield(L, -2, "name");
+    setField(L, "width", image.desc.width);
+    setField(L, "height", image.desc.height);
+    lua::Stack::push(L, image.desc.format);
+    lua_setfield(L, -2, "format");
+    setField(L, "imported", image.imported);
+    setField(L, "memoryless", image.memoryless);
+    if (image.deviceImage) {
+        lua::Stack::push(L, static_cast<lua_Integer>(*image.deviceImage + 1));
+        lua_setfield(L, -2, "deviceImage");
+    }
+}
+
 int GraphicsBinding::whiteTexture(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().getWhiteTexture());
     return 1;
@@ -903,6 +956,7 @@ int GraphicsBinding::open(lua_State* L) {
         {"capabilities", &capabilities},
         {"formatSupport", &lua::Binding::native<&formatSupport>},
         {"depthRange", &depthRange},
+        {"renderGraph", &lua::Binding::native<&renderGraph>},
         {"newFontFamily", &lua::Binding::native<&lua::text::FontBinding::newFontFamily>},
         {"systemFonts", &lua::text::FontBinding::systemFonts},
         {"addFontFamily", &lua::Binding::native<&lua::text::FontBinding::addFontFamily>},

@@ -54,7 +54,7 @@ A frame goes through these steps:
 1. `FrameComposer::beginFrame` takes the viewport and the clear color of the frame and begins the frame of every source.
 2. The scenes and the plugins draw. Each entry that begins reaches the screen, or the capture that is open, with the order it gives, and an entry without an order, such as a canvas of a render target, reaches only its own target.
 3. `FrameComposer::endFrame` asks every source to prepare: it makes the render targets of its passes and hands the composer the pixels of the textures that the frame writes. The composer uploads the textures of the frame once, and the sources write their buffers.
-4. Every entry renders the passes of its own in the order the entries began, and each capture renders as soon as the entries before its end did.
+4. The [render graph](#the-render-graph) of the frame compiles and runs its passes. Then every entry renders the passes of its own in the order the entries began, and each capture renders as soon as the entries before its end did.
 5. The composer opens the pass of the screen, and each entry of the screen draws into it by its order and then in the order it began. When an entry reads what lies under it, such as glass, the screen draws into an image of its own first, which the pass of the window then copies.
 6. The composer draws the outputs on other displays, commits the frame and reads the screen back for the reads that the app asked for.
 
@@ -167,6 +167,47 @@ class Overlay final : public haylen::graphics::FrameSourceProvider {
     std::uint64_t drawCalls = 0;
 };
 ```
+
+## The render graph
+
+The render graph, `graphics::RenderGraph`, describes passes by what they read and draw, which 2D, 3D and XR share. The composer holds the graph of each frame, `FrameComposer::getRenderGraph()`, which the renderers build while the app draws and up to their `upload`, and whose passes run before the passes of the entries, so an entry reads the images that the graph drew.
+
+- An image of the graph is either made for the frame with `createImage`, which holds nothing until a pass draws into it, or imported with `importImage`, an image of the device that outlives the frame, such as a render target of the app.
+- A pass that `addPass` adds samples images with `read` and draws into up to four colors with `writeColor` and a depth with `writeDepth`. Each write returns a new version of its image, which a later pass names to read what that write drew, so passes may be added in any order.
+- Compiling orders the passes by what they read, keeping the order they were added in wherever it can, and drops every pass whose images reach no imported image. It refuses a cycle with the passes on its path, a pass that reads an image before any pass draws it and a pass that samples an image it draws into, each with a sentence that names them.
+- Images whose lives do not overlap share one image of the device, so a frame takes less memory. An image that lives inside one pass of the device and that nothing samples takes an image that keeps nothing past its pass, which a tile GPU holds in its tiles alone.
+- Each pass begins with the load it asks for and ends by storing only a version that a later pass reads or the last version of an imported image, so a tile GPU writes nothing else back to memory.
+- Passes that draw into the same images without clearing them and sample none of them run one after another in one pass of the device, each in a debug group of its name.
+- A graph that repeats the one before it builds, compiles and runs without allocating.
+
+```cpp
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
+
+// Draws a scene into an image of the frame and blurs it into an image of the app.
+class Blur final {
+  public:
+    static void addPasses(haylen::graphics::FrameComposer& composer, haylen::gpu::Device::Image output) {
+        using RenderGraph = haylen::graphics::RenderGraph;
+        RenderGraph& graph = composer.getRenderGraph();
+        const RenderGraph::Resource target = graph.importImage("output", output, {.width = 512, .height = 512});
+        const RenderGraph::Resource scene = graph.createImage("scene", {.width = 512, .height = 512});
+
+        const RenderGraph::Pass draw = graph.addPass("scene", [](const RenderGraph& compiled) {
+            // Draw the scene into the attachments of the pass.
+        });
+        const RenderGraph::Resource drawn = graph.writeColor(draw, scene);
+
+        const RenderGraph::Pass blur = graph.addPass("blur", [drawn](const RenderGraph& compiled) {
+            // Bind the image that compiled.getImage(drawn) returns and draw the blur.
+        });
+        graph.read(blur, drawn);
+        static_cast<void>(graph.writeColor(blur, target));
+    }
+};
+```
+
+The function [`graphics.renderGraph()`](../lua-api/graphics.md#graphicsrendergraph) returns the description of the graph that compiled last, its passes with the passes of the device they run in and its images with the images of the device they take, which `RenderGraph::getDescription` gives in C++.
 
 ## Pixel density
 

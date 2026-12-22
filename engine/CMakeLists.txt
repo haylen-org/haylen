@@ -482,6 +482,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/KtxTexture.cpp
   src/graphics/PixelMemory.cpp
   src/graphics/Readbacks.cpp
+  src/graphics/RenderGraph.cpp
   src/graphics/RenderTarget.cpp
   src/graphics/RenderTargetResource.cpp
   src/graphics/ResourceGraveyard.cpp

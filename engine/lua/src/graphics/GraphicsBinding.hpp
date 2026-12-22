@@ -9,6 +9,7 @@
 
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/math/Color.hpp"
 
 struct lua_State;
@@ -70,6 +71,8 @@ class GraphicsBinding final {
     static int capabilities(lua_State* L);
     static int formatSupport(lua_State* L);
     static int depthRange(lua_State* L);
+    static int renderGraph(lua_State* L);
+    static void pushGraphImage(lua_State* L, const haylen::graphics::RenderGraph::Description::ImageInfo& image);
     static int whiteTexture(lua_State* L);
     static int apiName(lua_State* L);
 

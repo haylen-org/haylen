@@ -8,6 +8,11 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
@@ -51,6 +56,30 @@ TEST(GraphicsTest, ReportsTheCapabilitiesOfTheDeviceAndOfEachFormat) {
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('astc6x6Srgb') return tostring(s.sample) .. ' ' .. tostring(s.render) .. ' ' .. #s.sampleCounts"), "true false 0");
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('depth32Float') return tostring(s.render) .. ' ' .. tostring(s.filter) .. ' ' .. tostring(s.compareFilter) .. ' ' .. tostring(graphics.formatSupport('rgba8').compareFilter)"), "true false true false");
     EXPECT_NE(fixture.lua("return graphics.formatSupport('rgba7')").find("unknown value 'rgba7'"), std::string::npos);
+}
+
+// The render graph that compiled last reaches Lua as tables, with its passes and the images of the device counted from 1, and a pass that the graph dropped has no pass of the device.
+TEST(GraphicsTest, DescribesTheRenderGraphThatCompiledLast) {
+    using RenderGraph = haylen::graphics::RenderGraph;
+    test::LuaFixture fixture;
+    RenderGraph& graph = fixture.engine().getFrameComposer().getRenderGraph();
+    const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
+    graph.clear();
+    const RenderGraph::Resource output = graph.importImage("target", target.getColorAttachment(0), {.width = 16, .height = 16, .format = target.getTexture().getFormat()});
+    const RenderGraph::Resource scene = graph.createImage("scene", {.width = 16, .height = 16});
+    const RenderGraph::Pass draw = graph.addPass("draw", [](const RenderGraph&) {});
+    const RenderGraph::Pass present = graph.addPass("present", [](const RenderGraph&) {});
+    const RenderGraph::Pass idle = graph.addPass("idle", [](const RenderGraph&) {});
+    graph.read(present, graph.writeColor(draw, scene));
+    static_cast<void>(graph.writeColor(present, output));
+    static_cast<void>(graph.writeColor(idle, graph.createImage("unused", {.width = 16, .height = 16})));
+    graph.compile();
+    fixture.runLua("graph = require('haylen.graphics').renderGraph()");
+
+    EXPECT_EQ(fixture.lua("return #graph.passes .. ' ' .. graph.passes[1].name .. ' ' .. graph.passes[1].devicePass .. ' ' .. graph.passes[2].devicePass .. ' ' .. tostring(graph.passes[3].devicePass)"), "3 draw 1 2 nil");
+    EXPECT_EQ(fixture.lua("local scene = graph.images[2] return scene.name .. ' ' .. scene.width .. 'x' .. scene.height .. ' ' .. scene.format .. ' ' .. tostring(scene.imported) .. ' ' .. tostring(scene.memoryless) .. ' ' .. scene.deviceImage"), "scene 16x16 rgba8 false false 1");
+    EXPECT_EQ(fixture.lua("return tostring(graph.images[1].imported) .. ' ' .. tostring(graph.images[3].deviceImage)"), "true nil");
+    EXPECT_EQ(fixture.lua("return graph.devicePasses .. ' ' .. graph.deviceImages .. ' ' .. graph.imageBytes .. ' ' .. graph.deviceImageBytes"), "2 1 1024 1024");
 }
 
 // A render target takes its colors, its depth, its samples, a kept depth with its resolve and whether it is memoryless from its options, shows them as properties, and refuses what the device cannot draw with a sentence, while the capabilities name the depth resolves and the memoryless attachments of the device.

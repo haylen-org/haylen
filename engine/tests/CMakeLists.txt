@@ -286,6 +286,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/FrameComposerTests.cpp
   graphics/FrameSourcesTests.cpp
   graphics/GradientTests.cpp
+  graphics/RenderGraphTests.cpp
   graphics/GizmoInputTests.cpp
   graphics/GizmoTests.cpp
   graphics/ColorLutTests.cpp

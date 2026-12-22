@@ -71,10 +71,11 @@ struct FrameComposer::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange) {}
+    State(Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange) {}
 
     Device& device;
     core::JobSystem& jobs;
+    RenderGraph graph;
     // The range and the colors of the swapchains, which the device settles when it is made. The screen of a swapchain of Display P3 draws in the colors of sRGB into an image of half floats, which keeps the colors beyond sRGB below 0 and above 1, and a swapchain of standard range takes them as encoded colors of Display P3 as the image reaches it.
     bool extendedRange = false;
     bool displayP3 = false;
@@ -151,6 +152,7 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     state->viewport = viewport;
     state->clearColor = clearColor;
     state->stats = {};
+    state->graph.clear();
     std::erase(state->sources, nullptr);
     visitSources([this](FrameSource& source) { source.beginFrame(*this); });
 
@@ -249,6 +251,14 @@ bool FrameComposer::isReadingScreen() const noexcept {
 void FrameComposer::cancelScreenReads() noexcept {
     state->waitingReads.clear();
     state->frameReads.clear();
+}
+
+RenderGraph& FrameComposer::getRenderGraph() noexcept {
+    return state->graph;
+}
+
+const RenderGraph& FrameComposer::getRenderGraph() const noexcept {
+    return state->graph;
 }
 
 void FrameComposer::addImageWrite(const gpu::Device::ImageWrite& write) {
@@ -402,9 +412,12 @@ void FrameComposer::reportStats(debug::Counters& counters) const {
     }
 }
 
-// Every entry renders its own passes in the order the entries began, and a capture renders as soon as the entries before its end did.
+// The passes of the render graph run first. Every entry then renders its own passes in the order the entries began, and a capture renders as soon as the entries before its end did.
 void FrameComposer::renderOffscreen() {
     State& current = *state;
+    current.graph.compile();
+    current.graph.execute(*this);
+
     std::size_t nextCapture = 0;
     for (std::size_t index = 0; index < current.entries.size(); ++index) {
         while (nextCapture < current.closedCaptures.size() && current.captures[current.closedCaptures[nextCapture]].entryEnd <= index) {
