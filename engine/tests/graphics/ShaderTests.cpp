@@ -214,6 +214,10 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
 
     EXPECT_TRUE(shader.hasProgram("tint_batch_lit"));
     EXPECT_EQ(shader.getProgramFeatures("tint_batch_lit"), (std::vector<std::string_view>{"batch", "lit"}));
+    constexpr std::array<std::string_view, 2> kSwapped{"lit", "batch"};
+    EXPECT_EQ(shader.findVariant("tint", kSwapped), "tint_batch_lit");
+    constexpr std::array<std::string_view, 1> kLit{"lit"};
+    EXPECT_NE(shader.findVariant("tint", kLit), "tint_batch_lit");
 
     EXPECT_FALSE(shader.hasProgram("light"));
 

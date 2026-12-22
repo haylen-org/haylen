@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "graphics/DeviceState.hpp"
 #include "graphics/ShaderResource.hpp"
@@ -147,7 +148,13 @@ std::vector<std::string> Shader::getSourcePrograms() const {
 std::optional<std::string> Shader::findVariant(std::string_view program, std::span<const std::string_view> features) const {
     const ShaderResource& shader = getChecked();
     for (const auto& [name, info] : shader.programs) {
-        if (info.program == program && std::ranges::equal(shader.package->getFeatureNames(info.key), features)) {
+        if (info.program != program) {
+            continue;
+        }
+
+        const std::vector<std::string_view> names = shader.package->getFeatureNames(info.key);
+        const bool same = names.size() == features.size() && std::ranges::all_of(features, [&names](std::string_view feature) { return std::ranges::find(names, feature) != names.end(); });
+        if (same) {
             return std::string(name);
         }
     }

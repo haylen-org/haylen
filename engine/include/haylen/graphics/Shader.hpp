@@ -128,7 +128,7 @@ class Shader final {
     // The programs of the source that the variants of the package compile, such as `ripple` for a material whose package holds `ripple` and `ripple_lit`, in the order of their names.
     [[nodiscard]] std::vector<std::string> getSourcePrograms() const;
 
-    // The name of the variant of a program of the source that takes exactly the features, such as `ripple_batch_lit` for `ripple` with `batch` and `lit`, or nothing when the package holds no such variant.
+    // The name of the variant of a program of the source that takes exactly the features in any order, such as `ripple_batch_lit` for `ripple` with `batch` and `lit` or with `lit` and `batch`, or nothing when the package holds no such variant.
     [[nodiscard]] std::optional<std::string> findVariant(std::string_view program, std::span<const std::string_view> features) const;
 
     // The features that the variants of the package take, in the order the source declares them, as views that live as long as the contents of the shader, which `replace` changes.
