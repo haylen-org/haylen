@@ -144,7 +144,7 @@ class TestDevice final : public platform::headless::Device {
     }
     void answerHeldMouseMode(platform::SystemAnswer value);
 
-    // The screen around the app: its cutouts in framebuffer pixels, its fold, its safe area and the height of its status bar, which covers the top of the screen while it shows, like the status bar of a phone.
+    // The screen around the app: its cutouts in framebuffer pixels, its fold, its safe area, the height of its status bar, which covers the top of the screen while it shows, like the status bar of a phone, and whether it is round, like the screen of a watch.
     void setCutouts(std::vector<math::Rect2D> value) {
         screenCutouts = std::move(value);
     }
@@ -156,6 +156,9 @@ class TestDevice final : public platform::headless::Device {
     }
     void setStatusBarHeight(float value) noexcept {
         statusBarHeight = value;
+    }
+    void setRound(bool value) noexcept {
+        screenRound = value;
     }
 
     // The turn screen of the device, which the engine covers a window of the other shape with.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cf56520bd38a3d51cf419696b5478980a2f713a445165a13ffab6ee00ba47ea5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a15f8a15bd368f598ae6aafe9de8327ce227f63650a84df82259b69645359bb8`.
 #pragma once
 
 #include <array>
@@ -18,14 +18,14 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.DeviceScreen` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.
+// The client of the service `haylen.platform.DeviceScreen` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
 class DeviceScreenClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.DeviceScreen";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 9> methods{{
+        static constexpr std::array<luaL_Reg, 10> methods{{
             {"getSafeAreaInsets", &getSafeAreaInsets},
             {"getOrientation", &getOrientation},
             {"lockOrientation", &lockOrientation},
@@ -34,6 +34,7 @@ class DeviceScreenClientBinding final {
             {"setSystemGestures", &setSystemGestures},
             {"getFold", &getFold},
             {"getCutouts", &getCutouts},
+            {"isRound", &isRound},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -124,6 +125,17 @@ class DeviceScreenClientBinding final {
             const haylen::platform::DeviceScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getCutouts();
             pushPlatformDeviceScreenCutouts(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isRound(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::DeviceScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isRound();
+            haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on

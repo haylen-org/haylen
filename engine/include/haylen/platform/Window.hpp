@@ -179,6 +179,9 @@ class Window {
     // The insets of the framebuffer that the system keeps for its bars, its rounded corners and its cutouts, in pixels.
     [[nodiscard]] virtual math::Insets getSafeAreaInsets() const noexcept = 0;
 
+    // Whether the screen of the window is round, as the screen of many watches is, which Android reports, while the screens of the other platforms are rectangles.
+    [[nodiscard]] virtual bool isRound() const noexcept = 0;
+
     // The height in pixels of the status bar of a phone or tablet that shows over the top of the window, or 0.
     [[nodiscard]] virtual float getStatusBarHeight() const noexcept = 0;
 

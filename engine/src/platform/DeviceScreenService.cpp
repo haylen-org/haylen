@@ -53,4 +53,8 @@ DeviceScreenClient::Cutouts DeviceScreenService::getCutouts() noexcept {
     return {.areas = areas};
 }
 
+bool DeviceScreenService::isRound() noexcept {
+    return functions.round();
+}
+
 } // namespace haylen::platform

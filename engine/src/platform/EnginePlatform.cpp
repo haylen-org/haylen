@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <numbers>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -703,15 +704,36 @@ void EnginePlatform::refreshReservedInsets() {
     reservedInsets = state.nativeOverlays.getReservedInsets();
 }
 
-// The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge. An app without a window lays out at the size of its design, which nothing of the screen covers.
+// The square inside a round screen and the screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge. An app without a window lays out at the size of its design, which nothing of the screen covers.
 math::Insets EnginePlatform::getSafeAreaInsets() const {
     if (!windowAttached) {
         return {};
     }
 
     const Window& window = state.window;
-    const math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(window.getFramebufferSize(), window.getDpiScale()) : state.window.getSafeAreaInsets();
-    return {.left = std::max(device.left, reservedInsets.left), .top = std::max(device.top, reservedInsets.top), .right = std::max(device.right, reservedInsets.right), .bottom = std::max(device.bottom, reservedInsets.bottom)};
+    const math::Vec2 framebuffer = window.getFramebufferSize();
+    math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(framebuffer, window.getDpiScale()) : window.getSafeAreaInsets();
+    if (isRound()) {
+        device = widen(device, getRoundInsets(framebuffer));
+    }
+
+    return widen(device, reservedInsets);
+}
+
+bool EnginePlatform::isRound() const noexcept {
+    return safeAreaSimulation ? safeAreaSimulation->isRound() : state.window.isRound();
+}
+
+// A round screen fills the circle that touches the shorter sides of the framebuffer, and the largest square inside that circle is the part that its curve leaves whole.
+math::Insets EnginePlatform::getRoundInsets(math::Vec2 framebuffer) noexcept {
+    const float side = std::min(framebuffer.x, framebuffer.y) / std::numbers::sqrt2_v<float>;
+    const float horizontal = (framebuffer.x - side) * 0.5F;
+    const float vertical = (framebuffer.y - side) * 0.5F;
+    return {.left = horizontal, .top = vertical, .right = horizontal, .bottom = vertical};
+}
+
+math::Insets EnginePlatform::widen(const math::Insets& insets, const math::Insets& other) noexcept {
+    return {.left = std::max(insets.left, other.left), .top = std::max(insets.top, other.top), .right = std::max(insets.right, other.right), .bottom = std::max(insets.bottom, other.bottom)};
 }
 
 SafeAreaService& EnginePlatform::getSafeArea() noexcept {

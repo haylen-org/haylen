@@ -2908,9 +2908,9 @@
     {
       "name": "DeviceScreen",
       "kind": "singleton",
-      "documentation": "What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.",
+      "documentation": "What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.",
       "lua": {"module": "haylen.window"},
-      "absent": "The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.",
+      "absent": "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.",
       "enums": [
         {
           "name": "Orientation",
@@ -3046,6 +3046,14 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "struct<Cutouts>", "documentation": "The cutouts."}
+        },
+        {
+          "name": "isRound",
+          "documentation": "Returns whether the screen is round, such as the screen of a watch, whose corners show nothing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the screen is round."}
         }
       ]
     },

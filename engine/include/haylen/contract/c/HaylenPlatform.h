@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7b9e6f37b93f62f354e3f9a4cc87cc8077e58fe549d61cd0b1cdfefe2b2b789d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `40a0e2c588b784b866b69f4327ff6896b9e9b0832d9a82294badf3dab963a63b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1730,7 +1730,7 @@ typedef struct HaylenPlatformSystemDisplaysTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDeviceScreenTable`.
 static const char HAYLEN_PLATFORM_DEVICE_SCREEN_SERVICE[] = "haylen.platform.DeviceScreen";
 
-// What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.
+// What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
 typedef struct HaylenPlatformDeviceScreenTable {
     // Returns the insets of the screen area that the interface of the app must avoid.
     void (*getSafeAreaInsets)(void* self, HaylenPlatformEdgeInsets* result);
@@ -1748,6 +1748,8 @@ typedef struct HaylenPlatformDeviceScreenTable {
     void (*getFold)(void* self, HaylenPlatformDeviceScreenFold* result);
     // Returns the cutouts of the screen over the window, which stay valid until the next call.
     void (*getCutouts)(void* self, HaylenPlatformDeviceScreenCutouts* result);
+    // Returns whether the screen is round, such as the screen of a watch, whose corners show nothing.
+    bool (*isRound)(void* self);
 } HaylenPlatformDeviceScreenTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDesktopTable`.

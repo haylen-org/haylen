@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8c6636c4ab320c05693f229f0b235d4099bbfa09d59f3d4c92926d8ae2c60328`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6f444afb3031e3412207a32f52a54a9b49abef6dedb1fc79e2899b60bdd4006`.
 #pragma once
 
 #include <array>
@@ -18,7 +18,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.DeviceScreen`, which calls the table of its provider. What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.
+// The client of the service `haylen.platform.DeviceScreen`, which calls the table of its provider. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
 class DeviceScreenClient final {
   public:
     // The shape of the screen as the person holds the device.
@@ -112,7 +112,7 @@ class DeviceScreenClient final {
     };
 
     static constexpr std::string_view kName = "haylen.platform.DeviceScreen";
-    static constexpr std::string_view kAbsent = "The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.";
+    static constexpr std::string_view kAbsent = "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.";
 
     DeviceScreenClient() = default;
     explicit DeviceScreenClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformDeviceScreenTable*>(object.table)), self(object.self) {}
@@ -186,6 +186,13 @@ class DeviceScreenClient final {
         HaylenPlatformDeviceScreenCutouts result{};
         table->getCutouts(self, &result);
         return DeviceScreenClient::Cutouts::fromC(result);
+    }
+
+    [[nodiscard]] bool isRound() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->isRound(self);
     }
 
   private:

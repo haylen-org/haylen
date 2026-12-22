@@ -112,6 +112,14 @@ bool Activity::isTelevision() const noexcept {
     return television.load(std::memory_order_acquire);
 }
 
+void Activity::setScreenRound(bool value) noexcept {
+    screenRound.store(value, std::memory_order_release);
+}
+
+bool Activity::isScreenRound() const noexcept {
+    return screenRound.load(std::memory_order_acquire);
+}
+
 void Activity::endSplashScreen(float fadeOutSeconds) noexcept {
     splashFadeOut.store(fadeOutSeconds, std::memory_order_relaxed);
     framePresented.store(true, std::memory_order_release);

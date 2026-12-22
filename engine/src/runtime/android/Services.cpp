@@ -215,7 +215,8 @@ DeviceScreenService::Functions Services::describeScreen(const std::shared_ptr<Ac
         .statusBarHeight = [activity] { return activity->getStatusBarHeight() * NativeWindow::getScale(); },
         .systemGestures = [activity](platform::Window::SystemGestures value) { activity->setSystemGestures(static_cast<int>(value)); },
         .fold = [activity] { return getFold(*activity); },
-        .cutouts = [activity](std::vector<math::Rect2D>& cutouts) { getCutouts(*activity, cutouts); }};
+        .cutouts = [activity](std::vector<math::Rect2D>& cutouts) { getCutouts(*activity, cutouts); },
+        .round = [activity] { return activity->isScreenRound(); }};
 }
 // clang-format on
 

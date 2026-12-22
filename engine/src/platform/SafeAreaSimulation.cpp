@@ -76,6 +76,10 @@ void SafeAreaSimulation::getCutouts(math::Vec2 framebuffer, std::vector<math::Re
     cutouts.push_back({turned.x * scale.x, turned.y * scale.y, turned.width * scale.x, turned.height * scale.y});
 }
 
+bool SafeAreaSimulation::isRound() const noexcept {
+    return device && kDevices[*device].round;
+}
+
 core::Json SafeAreaSimulation::toJson() const {
     if (device) {
         return std::string(kDevices[*device].name);

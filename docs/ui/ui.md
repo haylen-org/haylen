@@ -387,6 +387,8 @@ Sizes and positions are design units of the `design` resolution in `haylen.json`
 
 The app draws over the whole screen on every platform, under notches, dynamic islands, rounded corners and gesture bars. The safe area is the part of the screen that they leave free. By default, `ui.mount` lays out the root of a GUI inside the safe area, so its controls are never hidden. Every Haylen Island screen, the HUD included, keeps that default.
 
+A round screen, such as the screen of a watch, shows nothing in its corners. Its safe area is the largest square inside its circle, so the GUIs of a phone keep clear of the curve, and [`window.round`](../lua-api/window.md#windowround) tells an app that lays its content out along the circle itself.
+
 A GUI that paints a background to the edges of the screen mounts with `placement = 'screen'`. It then keeps its controls inside the safe area with a `safeArea` node or with anchors. Toasts, snackbars and banners always appear at the top or the bottom edge of the safe area, stacked so they never cover each other.
 
 ```lua
@@ -494,7 +496,7 @@ print(placed.side, placed.frame.y)
 
 ### Testing the safe area on a desktop
 
-A desktop window has no notch, so Haylen can simulate one. Set `debug.safeArea` in `haylen.json`, or call [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) while the app runs. It takes a device, such as `'iphoneNotch'`, `'iphoneDynamicIsland'`, `'ipad'`, `'androidGestureBar'` or `'television'`, whose insets follow the window as it turns between landscape and portrait. It also takes insets in window points. The option `debug.showSafeArea`, or [`ui.setSafeAreaVisible`](../lua-api/ui.md#uisetsafeareavisiblevisible), shades what lies outside the safe area and prints its insets where they cover no interface.
+A desktop window has no notch, so Haylen can simulate one. Set `debug.safeArea` in `haylen.json`, or call [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) while the app runs. It takes a device, such as `'iphoneNotch'`, `'iphoneDynamicIsland'`, `'ipad'`, `'androidGestureBar'`, `'television'` or `'watchRound'`, whose insets follow the window as it turns between landscape and portrait. It also takes insets in window points. The option `debug.showSafeArea`, or [`ui.setSafeAreaVisible`](../lua-api/ui.md#uisetsafeareavisiblevisible), shades what lies outside the safe area and prints its insets where they cover no interface.
 
 ```json
 {

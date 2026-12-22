@@ -90,6 +90,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeTelevision(JNIEnv*, 
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Activity>().setTelevision(television == JNI_TRUE); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeScreenRound(JNIEnv*, jclass, jboolean round) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Activity>().setScreenRound(round == JNI_TRUE); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeLink(JNIEnv* env, jclass, jbyteArray url) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(haylen::platform::android::Jni::toString(*env, url)); });
 }

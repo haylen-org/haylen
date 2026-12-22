@@ -560,6 +560,10 @@ std::span<const math::Rect2D> Engine::getCutouts() const noexcept {
     return state->platform->getCutouts();
 }
 
+bool Engine::isScreenRound() const noexcept {
+    return state->platform->isRound();
+}
+
 void Engine::setFoldSimulation(std::optional<platform::FoldSimulation> value) {
     state->platform->setFoldSimulation(std::move(value));
 }

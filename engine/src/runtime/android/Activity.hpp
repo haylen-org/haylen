@@ -70,6 +70,10 @@ class Activity final {
     void setTelevision(bool value) noexcept;
     [[nodiscard]] bool isTelevision() const noexcept;
 
+    // Whether the screen is round, as the screen of many watches is, which the configuration of the activity tells.
+    void setScreenRound(bool value) noexcept;
+    [[nodiscard]] bool isScreenRound() const noexcept;
+
     // Lets the splash screen of the activity fade out over the seconds once the app has drawn a frame, so nothing black shows between the two.
     void endSplashScreen(float fadeOutSeconds) noexcept;
     [[nodiscard]] float getSplashFadeOut() const noexcept;
@@ -120,6 +124,7 @@ class Activity final {
     std::atomic<bool> framePresented = false;
     std::atomic<float> splashFadeOut = 0.0F;
     std::atomic<bool> television = false;
+    std::atomic<bool> screenRound = false;
     std::atomic<bool> windowShapeFree = false;
     std::atomic<bool> windowFillingScreen = true;
     std::atomic<float> density = 1.0F;

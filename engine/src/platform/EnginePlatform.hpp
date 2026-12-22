@@ -128,8 +128,11 @@ class EnginePlatform final {
     // Takes the screen edges that native views reserve, which the viewport reads before it maps the screen again.
     void refreshReservedInsets();
 
-    // The safe area of the device, or the simulated one, widened edge by edge by the screen edges that native views reserve.
+    // The safe area of the device, or the simulated one, widened edge by edge by the square inside a round screen and by the screen edges that native views reserve.
     [[nodiscard]] math::Insets getSafeAreaInsets() const;
+
+    // Whether the screen is round, or the screen of the simulated device while a safe area simulation names one.
+    [[nodiscard]] bool isRound() const noexcept;
 
     // The service `haylen.platform.SafeArea` of the engine, which publishes every change of the safe area that a frame finds.
     [[nodiscard]] SafeAreaService& getSafeArea() noexcept;
@@ -149,6 +152,8 @@ class EnginePlatform final {
   private:
     static void reportWindowLimits(const core::AppConfig::Window& window, const DesktopClient::Limits& limits);
     [[nodiscard]] static std::string joinWords(std::span<const std::string> words);
+    [[nodiscard]] static math::Insets getRoundInsets(math::Vec2 framebuffer) noexcept;
+    [[nodiscard]] static math::Insets widen(const math::Insets& insets, const math::Insets& other) noexcept;
     void applyCover();
     void publishKeyboard(const math::Rect2D& value);
     void publishLinks();

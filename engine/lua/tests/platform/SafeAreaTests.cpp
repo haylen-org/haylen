@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <numbers>
 #include <string>
 #include <string_view>
 
@@ -74,6 +75,19 @@ TEST_F(SafeAreaTest, ReportsTheCutoutsOfTheScreenInDesignUnits) {
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getCutouts().size(), 1U);
     expectSameRect(fixture.engine().getCutouts()[0], {1920.0F * 11.0F / 852.0F, 1080.0F * 133.5F / 393.0F, 1920.0F * 37.0F / 852.0F, 1080.0F * 126.0F / 393.0F});
+}
+
+TEST_F(SafeAreaTest, KeepsTheSafeRectOfARoundScreenInsideItsCircle) {
+    // A round watch of 400 pixels shows a design of 400 units, whose safe rectangle is the square inside the circle of the screen.
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 400, "height": 400, "scaling": "fit"}})"}});
+    fixture.device().resize({400.0F, 400.0F});
+    fixture.device().setRound(true);
+    fixture.frames(1);
+
+    const float side = 400.0F / std::numbers::sqrt2_v<float>;
+    const float corner = (400.0F - side) * 0.5F;
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.window').round())"), "true");
+    expectSameRect(fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect(), {corner, corner, side, side});
 }
 
 } // namespace haylen::lua::platform

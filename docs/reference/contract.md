@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 162 of the contract.
+The engine follows version 163 of the contract.
 
 ## The context ai
 
@@ -6134,9 +6134,9 @@ The displays of the device.
 
 ### `haylen.platform.DeviceScreen`
 
-A singleton service. What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
+A singleton service. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
 
-Without a provider: The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.
+Without a provider: The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.
 
 In Lua: the module `haylen.window` reaches it.
 
@@ -6150,6 +6150,7 @@ In Lua: the module `haylen.window` reaches it.
 | `setSystemGestures(value: enum<SystemGestures>)` | Nothing | `frame` | None | Applies how the gestures of the system at the edges of the screen answer a swipe. |
 | `getFold()` | `struct<Fold>` | `frame` | None | Returns the fold across the window, or a fold that is not present. |
 | `getCutouts()` | `struct<Cutouts>` | `frame` | None | Returns the cutouts of the screen over the window, which stay valid until the next call. |
+| `isRound()` | `bool` | `frame` | None | Returns whether the screen is round, such as the screen of a watch, whose corners show nothing. |
 
 #### The enum `DeviceScreen.Orientation` of platform
 

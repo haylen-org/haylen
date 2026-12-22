@@ -326,6 +326,7 @@ class Device : public NativeWindow {
     math::Insets safeAreaInsets{};
     std::optional<Fold> fold;
     std::vector<math::Rect2D> screenCutouts;
+    bool screenRound = false;
     WindowStyle style;
     math::Rect2D frame;
     Window::Passthrough passthrough = Window::Passthrough::Off;
@@ -430,7 +431,8 @@ class Device : public NativeWindow {
         .statusBarHeight = [this] { return statusBar == Window::StatusBar::Hidden ? 0.0F : statusBarHeight; },
         .systemGestures = [this](Window::SystemGestures value) { systemGestures = value; },
         .fold = [this] { return fold; },
-        .cutouts = [this](std::vector<math::Rect2D>& cutouts) { cutouts.assign(screenCutouts.begin(), screenCutouts.end()); }}};
+        .cutouts = [this](std::vector<math::Rect2D>& cutouts) { cutouts.assign(screenCutouts.begin(), screenCutouts.end()); },
+        .round = [this] { return screenRound; }}};
     DesktopService desktop{{
         .style = [this](const WindowStyle& value) { applyStyle(value); },
         .background = [](const math::Color&) {},

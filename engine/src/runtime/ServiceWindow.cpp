@@ -118,6 +118,10 @@ math::Insets ServiceWindow::getSafeAreaInsets() const noexcept {
     return ContractScreen::read(deviceScreen.getSafeAreaInsets());
 }
 
+bool ServiceWindow::isRound() const noexcept {
+    return deviceScreen.isRound();
+}
+
 float ServiceWindow::getStatusBarHeight() const noexcept {
     return deviceScreen.getStatusBarHeight();
 }

@@ -697,6 +697,9 @@ class Engine final {
     // The cutouts of the screen over the window in framebuffer pixels, those of the simulated device while a safe area simulation names one, which the windowCutoutsChanged event announces as they change.
     [[nodiscard]] std::span<const math::Rect2D> getCutouts() const noexcept;
 
+    // Whether the screen is round, as the screen of many watches is, or the screen of the simulated device while a safe area simulation names one. The safe area of a round screen keeps to the largest square inside its circle.
+    [[nodiscard]] bool isScreenRound() const noexcept;
+
     // The screen edges that native views of plugins reserve, such as a banner ad, as the largest reservation on each edge in framebuffer pixels. The safe area of the viewport grows on each edge to cover them, so UI anchored to the safe area moves out of their way. The engine takes them at the start of every frame.
     [[nodiscard]] const math::Insets& getReservedInsets() const noexcept;
 

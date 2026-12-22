@@ -858,6 +858,33 @@ window.setFoldSimulation(nil)
 
 C++ code reads the fold in framebuffer pixels with `core::Engine::getFold()`. It returns a `platform::Fold` of `haylen/platform/Fold.hpp`, whose `getPosture()` and `getSegments(size)` give the posture and the segments. The function `Engine::setFoldSimulation` takes a `platform::FoldSimulation`. The platform reports its own fold through `platform::Window::getFold()`.
 
+### Round screens
+
+Many watches have a round screen, whose corners show nothing. The window tells whether its screen is round, and the [safe area](viewport.md#viewportsaferect) of a round screen keeps to the largest square inside its circle, so UI anchored to the safe area never falls into the corners. An app that draws a dial or a ring of buttons around the whole screen reads `window.round()` and lays out along the circle itself.
+
+| Platform | Where the shape comes from |
+| --- | --- |
+| Android | `Configuration.isScreenRound()`, which Wear OS reports for a round watch. |
+| Every other platform | None. Their screens are rectangles, unless the safe area simulation `'watchRound'` of [`viewport.setSafeAreaSimulation`](viewport.md#viewportsetsafeareasimulationvalue) imitates a round watch. |
+
+#### window.round()
+
+Returns `true` when the screen is round, or when the simulated device of the safe area is the round watch.
+
+```lua
+local window = require('haylen.window')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        -- A round watch shows the hours around its edge, and a square one in a grid.
+        self.layout = window.round() and 'ring' or 'grid'
+    end,
+})
+```
+
+C++ code reads it with `core::Engine::isScreenRound()`, and the platform reports its own shape through `platform::Window::isRound()`.
+
 ### Desktop windows
 
 On Windows, macOS and Linux a window can drop its title bar, float above other windows, stay out of the taskbar, refuse the focus, let clicks pass through and move with the mouse. The [desktop guide](../platform/desktop.md) shows how these fit together and what each system allows.

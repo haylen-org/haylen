@@ -36,7 +36,8 @@ class DeviceScreenTest : public ::testing::Test {
                 .statusBarHeight = [] { return 72.0F; },
                 .systemGestures = [this](Window::SystemGestures value) { gestures = value; },
                 .fold = [] { return std::optional<Fold>(Fold{.bounds = {1080.0F, 0.0F, 0.0F, 2400.0F}, .axis = Fold::Axis::Vertical, .state = Fold::State::HalfOpened, .separating = true}); },
-                .cutouts = [](std::vector<math::Rect2D>& cutouts) { cutouts.assign({{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}); }};
+                .cutouts = [](std::vector<math::Rect2D>& cutouts) { cutouts.assign({{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}); },
+                .round = [] { return false; }};
             // clang-format on
         }
     };
@@ -74,7 +75,7 @@ TEST_F(DeviceScreenTest, HandsWhatTheAppAsksOfTheScreenThroughTheContract) {
     EXPECT_EQ(answer->state, SystemAnswer::State::Granted);
 }
 
-// A platform without the service has a landscape screen that is safe everywhere, without a status bar, a fold or cutouts.
+// A platform without the service has a rectangular landscape screen that is safe everywhere, without a status bar, a fold or cutouts.
 TEST_F(DeviceScreenTest, AnswersForAScreenThatThePlatformLacks) {
     const DeviceScreenClient client;
     std::vector<math::Rect2D> cutouts{{1.0F, 1.0F, 1.0F, 1.0F}};
@@ -87,6 +88,7 @@ TEST_F(DeviceScreenTest, AnswersForAScreenThatThePlatformLacks) {
     EXPECT_EQ(client.getStatusBarHeight(), 0.0F);
     EXPECT_FALSE(ContractScreen::read(client.getFold()));
     EXPECT_TRUE(cutouts.empty());
+    EXPECT_FALSE(client.isRound());
 }
 
 } // namespace haylen::platform

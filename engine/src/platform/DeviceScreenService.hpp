@@ -27,6 +27,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
         std::function<void(Window::SystemGestures value)> systemGestures;
         std::function<std::optional<Fold>()> fold;
         std::function<void(std::vector<math::Rect2D>& cutouts)> cutouts;
+        std::function<bool()> round;
     };
 
     explicit DeviceScreenService(Functions value);
@@ -39,6 +40,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
     void setSystemGestures(DeviceScreenClient::SystemGestures value) noexcept override;
     [[nodiscard]] DeviceScreenClient::Fold getFold() noexcept override;
     [[nodiscard]] DeviceScreenClient::Cutouts getCutouts() noexcept override;
+    [[nodiscard]] bool isRound() noexcept override;
 
   private:
     Functions functions;

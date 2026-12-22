@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `252b6c2db9a0b525e3472d0cf2aea6209acbafb6207319e881795d6e4a463fbf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4152a781dd555558c8d649a184485daef128209ccb7ddd5eba80558f7eb3ee81`.
 #pragma once
 
 #include <cstddef>
@@ -21,7 +21,7 @@
 
 namespace haylen::lua::platform {
 
-// The provider of the service `haylen.platform.DeviceScreen` that a Lua table gives, calling the method of the table with the name of each function. What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.
+// The provider of the service `haylen.platform.DeviceScreen` that a Lua table gives, calling the method of the table with the name of each function. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
 class ScriptedDeviceScreen final : public haylen::platform::DeviceScreenProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedDeviceScreen() noexcept : ScriptedProvider(kName) {}
@@ -136,6 +136,21 @@ class ScriptedDeviceScreen final : public haylen::platform::DeviceScreenProvider
             runMethod("getCutouts", [&](lua_State* L) {
                 callMethod(L, 0, 1);
                 result = readPlatformDeviceScreenCutouts(L, -1, results);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] bool isRound() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isRound", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
             });
             // clang-format on
         } catch (const std::exception& failure) {

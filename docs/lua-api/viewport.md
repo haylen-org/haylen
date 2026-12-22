@@ -267,6 +267,7 @@ The option `debug.safeArea` of `haylen.json` sets it at start, and [`ui.setSafeA
 | `'ipad'` | Status bar at the top, home indicator at the bottom | The same | None |
 | `'androidGestureBar'` | Camera cutout at the top, gesture bar at the bottom | Camera cutout on the left, gesture bar at the bottom | The hole of the camera at the top center in portrait, along the left edge in landscape |
 | `'television'` | The title safe margins of a TV | The same | None |
+| `'watchRound'` | A round watch, whose safe area is the largest square inside its circle | The same | None |
 
 An unknown device raises `There is no simulated device named "<name>".`, and a negative inset raises `A simulated safe area needs non-negative insets.`. Anything else that is not insets raises `A simulated safe area is a device name or one, two or four insets.`.
 

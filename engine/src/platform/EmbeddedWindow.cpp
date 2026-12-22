@@ -61,6 +61,11 @@ math::Insets EmbeddedWindow::getSafeAreaInsets() const noexcept {
     return safeArea;
 }
 
+// The view of a host app is a rectangle, whatever the screen around it.
+bool EmbeddedWindow::isRound() const noexcept {
+    return false;
+}
+
 float EmbeddedWindow::getStatusBarHeight() const noexcept {
     return 0.0F;
 }
