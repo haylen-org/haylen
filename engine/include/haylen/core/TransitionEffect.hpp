@@ -14,12 +14,9 @@ class Engine;
 // The look of a scene transition. The scene manager eases the progress, renders the scenes before and after the change into the outgoing and incoming images and asks the effect to draw them over the frame. An effect that covers the screen at its switch progress holds there while the next scene loads, and an effect with a switch progress of 0 shows both scenes throughout and starts once the next scene loaded.
 class TransitionEffect {
   public:
-    // Where the motion of an effect goes on the screen, such as the slide of a scene, the edge of a wipe or a page that turns.
-    using Direction = scenes::Direction;
-
     // What an effect that a renderer offers by name takes from a change: where it moves and the color it passes through, which also shows behind the effects that uncover the screen.
     struct Options {
-        Direction direction = Direction::Left;
+        scenes::Direction direction = scenes::Direction::Left;
         math::Color color = math::Color::black();
     };
 

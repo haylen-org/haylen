@@ -1179,7 +1179,7 @@ class BandTransition final : public haylen::core::TransitionEffect {
 
 void openLevel(haylen::core::Engine& engine, std::shared_ptr<haylen::core::Scene> level, std::shared_ptr<haylen::core::Scene> map) {
     using haylen::graphics2d::SceneTransition;
-    engine.getService<haylen::core::SceneManager>().replace(std::move(level), {.transition = {.duration = 0.6F, .effect = std::make_shared<SceneTransition>(SceneTransition::Kind::PageTurn, SceneTransition::Options{.direction = SceneTransition::Direction::Left})}});
+    engine.getService<haylen::core::SceneManager>().replace(std::move(level), {.transition = {.duration = 0.6F, .effect = std::make_shared<SceneTransition>(SceneTransition::Kind::PageTurn, SceneTransition::Options{.direction = haylen::scenes::Direction::Left})}});
     engine.getService<haylen::core::SceneManager>().push(std::move(map), {.transition = {.duration = 0.4F, .effect = std::make_shared<BandTransition>()}});
 }
 ```

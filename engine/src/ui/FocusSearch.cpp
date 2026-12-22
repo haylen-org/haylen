@@ -5,7 +5,7 @@
 
 namespace haylen::ui {
 
-std::optional<std::size_t> FocusSearch::find(const math::Rect2D& source, std::span<const math::Rect2D> candidates, Direction direction) {
+std::optional<std::size_t> FocusSearch::find(const math::Rect2D& source, std::span<const math::Rect2D> candidates, FocusDirection direction) {
     std::optional<std::size_t> best;
     for (std::size_t index = 0; index < candidates.size(); ++index) {
         if (!isCandidate(source, candidates[index], direction)) {
@@ -20,39 +20,39 @@ std::optional<std::size_t> FocusSearch::find(const math::Rect2D& source, std::sp
     return best;
 }
 
-math::Rect2D FocusSearch::wrap(const math::Rect2D& source, const math::Rect2D& bounds, Direction direction) {
+math::Rect2D FocusSearch::wrap(const math::Rect2D& source, const math::Rect2D& bounds, FocusDirection direction) {
     switch (direction) {
-    case Direction::Left:
+    case FocusDirection::Left:
         return {bounds.getRight() + 1.0F, source.y, source.width, source.height};
-    case Direction::Right:
+    case FocusDirection::Right:
         return {bounds.x - source.width - 1.0F, source.y, source.width, source.height};
-    case Direction::Up:
+    case FocusDirection::Up:
         return {source.x, bounds.getBottom() + 1.0F, source.width, source.height};
-    case Direction::Down:
+    case FocusDirection::Down:
         break;
     }
 
     return {source.x, bounds.y - source.height - 1.0F, source.width, source.height};
 }
 
-bool FocusSearch::isHorizontal(Direction direction) noexcept {
-    return direction == Direction::Left || direction == Direction::Right;
+bool FocusSearch::isHorizontal(FocusDirection direction) noexcept {
+    return direction == FocusDirection::Left || direction == FocusDirection::Right;
 }
 
 // A target outside the beam of the source also has to lie wholly past the source, so moving right at the end of a row never drops to a longer row below.
-bool FocusSearch::isCandidate(const math::Rect2D& source, const math::Rect2D& target, Direction direction) noexcept {
+bool FocusSearch::isCandidate(const math::Rect2D& source, const math::Rect2D& target, FocusDirection direction) noexcept {
     bool ahead = false;
     switch (direction) {
-    case Direction::Left:
+    case FocusDirection::Left:
         ahead = (source.getRight() > target.getRight() || source.x >= target.getRight()) && source.x > target.x;
         break;
-    case Direction::Right:
+    case FocusDirection::Right:
         ahead = (source.x < target.x || source.getRight() <= target.x) && source.getRight() < target.getRight();
         break;
-    case Direction::Up:
+    case FocusDirection::Up:
         ahead = (source.getBottom() > target.getBottom() || source.y >= target.getBottom()) && source.y > target.y;
         break;
-    case Direction::Down:
+    case FocusDirection::Down:
         ahead = (source.y < target.y || source.getBottom() <= target.y) && source.getBottom() < target.getBottom();
         break;
     }
@@ -60,7 +60,7 @@ bool FocusSearch::isCandidate(const math::Rect2D& source, const math::Rect2D& ta
     return ahead && (beamsOverlap(source, target, direction) || isToDirectionOf(source, target, direction));
 }
 
-bool FocusSearch::beamsOverlap(const math::Rect2D& source, const math::Rect2D& target, Direction direction) noexcept {
+bool FocusSearch::beamsOverlap(const math::Rect2D& source, const math::Rect2D& target, FocusDirection direction) noexcept {
     if (isHorizontal(direction)) {
         return target.getBottom() > source.y && target.y < source.getBottom();
     }
@@ -68,52 +68,52 @@ bool FocusSearch::beamsOverlap(const math::Rect2D& source, const math::Rect2D& t
     return target.getRight() > source.x && target.x < source.getRight();
 }
 
-bool FocusSearch::isToDirectionOf(const math::Rect2D& source, const math::Rect2D& target, Direction direction) noexcept {
+bool FocusSearch::isToDirectionOf(const math::Rect2D& source, const math::Rect2D& target, FocusDirection direction) noexcept {
     switch (direction) {
-    case Direction::Left:
+    case FocusDirection::Left:
         return source.x >= target.getRight();
-    case Direction::Right:
+    case FocusDirection::Right:
         return source.getRight() <= target.x;
-    case Direction::Up:
+    case FocusDirection::Up:
         return source.y >= target.getBottom();
-    case Direction::Down:
+    case FocusDirection::Down:
         break;
     }
 
     return source.getBottom() <= target.y;
 }
 
-float FocusSearch::getMajorAxisDistance(const math::Rect2D& source, const math::Rect2D& target, Direction direction) noexcept {
+float FocusSearch::getMajorAxisDistance(const math::Rect2D& source, const math::Rect2D& target, FocusDirection direction) noexcept {
     switch (direction) {
-    case Direction::Left:
+    case FocusDirection::Left:
         return std::max(0.0F, source.x - target.getRight());
-    case Direction::Right:
+    case FocusDirection::Right:
         return std::max(0.0F, target.x - source.getRight());
-    case Direction::Up:
+    case FocusDirection::Up:
         return std::max(0.0F, source.y - target.getBottom());
-    case Direction::Down:
+    case FocusDirection::Down:
         break;
     }
 
     return std::max(0.0F, target.y - source.getBottom());
 }
 
-float FocusSearch::getMajorAxisDistanceToFarEdge(const math::Rect2D& source, const math::Rect2D& target, Direction direction) noexcept {
+float FocusSearch::getMajorAxisDistanceToFarEdge(const math::Rect2D& source, const math::Rect2D& target, FocusDirection direction) noexcept {
     switch (direction) {
-    case Direction::Left:
+    case FocusDirection::Left:
         return std::max(1.0F, source.x - target.x);
-    case Direction::Right:
+    case FocusDirection::Right:
         return std::max(1.0F, target.getRight() - source.getRight());
-    case Direction::Up:
+    case FocusDirection::Up:
         return std::max(1.0F, source.y - target.y);
-    case Direction::Down:
+    case FocusDirection::Down:
         break;
     }
 
     return std::max(1.0F, target.getBottom() - source.getBottom());
 }
 
-float FocusSearch::getMinorAxisDistance(const math::Rect2D& source, const math::Rect2D& target, Direction direction) noexcept {
+float FocusSearch::getMinorAxisDistance(const math::Rect2D& source, const math::Rect2D& target, FocusDirection direction) noexcept {
     if (isHorizontal(direction)) {
         return std::fabs(source.getCenter().y - target.getCenter().y);
     }
@@ -122,7 +122,7 @@ float FocusSearch::getMinorAxisDistance(const math::Rect2D& source, const math::
 }
 
 // A candidate in the beam of the source beats one outside it, unless the one outside lies closer than the far edge of the one inside.
-bool FocusSearch::beamBeats(const math::Rect2D& source, const math::Rect2D& first, const math::Rect2D& second, Direction direction) noexcept {
+bool FocusSearch::beamBeats(const math::Rect2D& source, const math::Rect2D& first, const math::Rect2D& second, FocusDirection direction) noexcept {
     if (beamsOverlap(source, second, direction) || !beamsOverlap(source, first, direction)) {
         return false;
     }
@@ -134,7 +134,7 @@ bool FocusSearch::beamBeats(const math::Rect2D& source, const math::Rect2D& firs
     return getMajorAxisDistance(source, first, direction) < getMajorAxisDistanceToFarEdge(source, second, direction);
 }
 
-bool FocusSearch::isBetter(const math::Rect2D& source, const math::Rect2D& first, const math::Rect2D& second, Direction direction) noexcept {
+bool FocusSearch::isBetter(const math::Rect2D& source, const math::Rect2D& first, const math::Rect2D& second, FocusDirection direction) noexcept {
     if (!isCandidate(source, first, direction)) {
         return false;
     }

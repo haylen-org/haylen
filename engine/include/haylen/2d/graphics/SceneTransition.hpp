@@ -16,6 +16,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/scenes/Direction.hpp"
 
 namespace haylen::graphics2d {
 
@@ -97,8 +98,8 @@ class SceneTransition final : public core::TransitionEffect {
     static const DrawOrder& kCapturedOrder;
 
     // Returns the steps toward the direction on each axis, from -1 to 1.
-    [[nodiscard]] static math::Vec2 getSteps(Direction direction) noexcept;
-    [[nodiscard]] static bool isVertical(Direction direction) noexcept;
+    [[nodiscard]] static math::Vec2 getSteps(scenes::Direction direction) noexcept;
+    [[nodiscard]] static bool isVertical(scenes::Direction direction) noexcept;
 
     // Returns the part of the area that a rectangle of the unit square covers.
     [[nodiscard]] static math::Rect2D getPlace(const math::Rect2D& area, const math::Rect2D& part) noexcept;

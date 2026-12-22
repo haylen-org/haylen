@@ -17,31 +17,31 @@ namespace haylen::graphics2d {
 
 const DrawOrder& SceneTransition::kCapturedOrder = *new const DrawOrder{.blend = graphics::BlendMode::Type::Premultiplied};
 
-math::Vec2 SceneTransition::getSteps(Direction direction) noexcept {
+math::Vec2 SceneTransition::getSteps(scenes::Direction direction) noexcept {
     switch (direction) {
-    case Direction::Left:
+    case scenes::Direction::Left:
         return {-1.0F, 0.0F};
-    case Direction::Right:
+    case scenes::Direction::Right:
         return {1.0F, 0.0F};
-    case Direction::Up:
+    case scenes::Direction::Up:
         return {0.0F, -1.0F};
-    case Direction::Down:
+    case scenes::Direction::Down:
         return {0.0F, 1.0F};
-    case Direction::UpLeft:
+    case scenes::Direction::UpLeft:
         return {-1.0F, -1.0F};
-    case Direction::UpRight:
+    case scenes::Direction::UpRight:
         return {1.0F, -1.0F};
-    case Direction::DownLeft:
+    case scenes::Direction::DownLeft:
         return {-1.0F, 1.0F};
-    case Direction::DownRight:
+    case scenes::Direction::DownRight:
         return {1.0F, 1.0F};
     }
 
     return {};
 }
 
-bool SceneTransition::isVertical(Direction direction) noexcept {
-    return direction == Direction::Up || direction == Direction::Down;
+bool SceneTransition::isVertical(scenes::Direction direction) noexcept {
+    return direction == scenes::Direction::Up || direction == scenes::Direction::Down;
 }
 
 math::Rect2D SceneTransition::getPlace(const math::Rect2D& area, const math::Rect2D& part) noexcept {

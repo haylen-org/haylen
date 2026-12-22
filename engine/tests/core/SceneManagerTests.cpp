@@ -33,6 +33,7 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/scenes/Direction.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
@@ -1583,7 +1584,7 @@ TEST_F(SceneManagerTest, EndsTheConnectionsInTheScopeOfASceneWhenItUnloads) {
 TEST_F(SceneManagerTest, MakesTheEffectsThatRenderersNameUntilTheirConnectionOrOwnerEnds) {
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
-    std::vector<TransitionEffect::Direction> directions;
+    std::vector<scenes::Direction> directions;
     // clang-format off
     const SceneManager::EffectFactory factory = [&directions](const TransitionEffect::Options& options) {
         directions.push_back(options.direction);
@@ -1592,8 +1593,8 @@ TEST_F(SceneManagerTest, MakesTheEffectsThatRenderersNameUntilTheirConnectionOrO
     // clang-format on
     LifetimeSource owner;
     Connection band = scenes.addEffect("band", factory, owner.getLifetime());
-    EXPECT_NE(scenes.makeEffect("band", {.direction = TransitionEffect::Direction::UpRight}), nullptr);
-    EXPECT_EQ(directions, std::vector{TransitionEffect::Direction::UpRight});
+    EXPECT_NE(scenes.makeEffect("band", {.direction = scenes::Direction::UpRight}), nullptr);
+    EXPECT_EQ(directions, std::vector{scenes::Direction::UpRight});
     EXPECT_THROW(static_cast<void>(scenes.addEffect("band", factory)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(scenes.addEffect("", factory)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(scenes.addEffect("empty", {})), std::invalid_argument);

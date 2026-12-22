@@ -10,6 +10,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/scenes/Direction.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 
@@ -44,7 +45,7 @@ TEST_F(SceneTransition2DTest, OffersEveryKindToTheSceneManagerByItsName) {
     std::set<SceneTransition::Kind> kinds;
     for (const auto& [name, kind] : core::EnumNames<SceneTransition::Kind>::kNames) {
         kinds.insert(kind);
-        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getService<core::SceneManager>().makeEffect(name, {.direction = SceneTransition::Direction::Up});
+        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getService<core::SceneManager>().makeEffect(name, {.direction = scenes::Direction::Up});
         ASSERT_NE(effect, nullptr) << name;
         EXPECT_NE(dynamic_cast<SceneTransition*>(effect.get()), nullptr) << name;
     }
