@@ -28,7 +28,9 @@
                 android:value="{{STATUS_BAR}}" />
 {{XR_ACTIVITY}}
 {{LAUNCHER}}
+{{ACTIVITY_CHILDREN}}
         </activity>
+{{APPLICATION_CHILDREN}}
 {{PLUGINS}}
 {{LINKS}}
     </application>

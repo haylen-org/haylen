@@ -26,6 +26,7 @@ class AndroidContributions:
     MANIFEST_PLACEHOLDER = "android.manifestPlaceholder"
     PROJECT_FILE = "android.projectFile"
     ASSET_PACKS = "android.assetPacks"
+    MANIFEST = "android.manifest"
     SECTION = "android"
     # The API level that the engine and the template compile against, with its minor level, which the `haylen` library needs at least, and the one that an app targets by default.
     COMPILE_SDK = 37
@@ -52,6 +53,25 @@ class AndroidContributions:
         text = {"type": "string", "minLength": 1}
         relative = {"type": "string", "minLength": 1, "not": {"pattern": "^/|(^|/)\\.\\.(/|$)"}}
         names = {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True}
+        element = {
+            "type": "object",
+            "additionalProperties": False,
+            "minProperties": 1,
+            "properties": {
+                "attributes": {
+                    "type": "object",
+                    "propertyNames": {"pattern": "^[a-z][A-Za-z]*$", "not": {"const": "name"}},
+                    "additionalProperties": {"type": "string"},
+                    "description": 'Attributes of the element in the namespace of Android, without the prefix "android:", such as "supportsPictureInPicture".',
+                },
+                "children": {
+                    "type": "array",
+                    "items": {"type": "string", "pattern": "^\\s*<"},
+                    "uniqueItems": True,
+                    "description": 'Elements that the element holds, each one element of XML whose attributes take the prefix "android:", such as a "meta-data" or an "intent-filter".',
+                },
+            },
+        }
         entries = (
             (
                 AndroidContributions.MAVEN_REPOSITORY,
@@ -92,6 +112,14 @@ class AndroidContributions:
                 (),
                 MergeMode.EXCLUSIVE,
                 "Delivers the named packs of the content from Google Play, those of fastFollow right after the install and the others when the app asks for them.",
+            ),
+            (
+                AndroidContributions.MANIFEST,
+                {"application": element, "activity": element},
+                (),
+                (),
+                MergeMode.DICTIONARY,
+                "Attributes and children of the application element and of the activity of the engine in the manifest of the app, such as picture in picture, the category of a game for cars or the categories of the launchers of glasses.",
             ),
         )
         types = {

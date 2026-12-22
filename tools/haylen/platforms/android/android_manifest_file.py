@@ -9,12 +9,13 @@ from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
+from haylen.platforms.android.android_manifest_additions import AndroidManifestAdditions
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the attributes and children that the `android.manifest` contributions of the plugins give the application and the activity, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -92,6 +93,12 @@ class AndroidManifestFile:
         owned["screenOrientation"] = AndroidManifestFile.ORIENTATIONS[orientation]
         owners["screenOrientation"] = f'"orientation" of `{app.origin}`, which is "{orientation}",'
 
+        additions = AndroidManifestAdditions.of(product, AndroidManifestAdditions.ACTIVITY)
+        contributed = additions.joined({name: (value, owners[name]) for name, value in owned.items()})
+        for name, value in additions.attributes.items():
+            owned.setdefault(name, value)
+            owners.setdefault(name, additions.described_owners)
+
         given = dict(manifest.get("activityAttributes", {}))
         problems = [
             f'The key "platforms.android.manifest.activityAttributes.{name}" is "{value}", while {owners[name]} gives "{owned[name]}".'
@@ -101,7 +108,8 @@ class AndroidManifestFile:
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
             raise InvalidManifestError(f"The activity attributes of `{app.origin}` contradict the values of other owners. Remove the keys, or make them agree:\n{lines}", origin=app.origin)
-        return {**owned, **{name: AndroidTemplate.xml(str(value)) for name, value in given.items()}}
+        fixed = {name: value for name, value in owned.items() if name not in contributed}
+        return {**fixed, **contributed, **{name: AndroidTemplate.xml(str(value)) for name, value in given.items()}}
 
     @staticmethod
     def uses_open_xr(product: ResolvedProduct) -> bool:
@@ -285,7 +293,18 @@ class AndroidManifestFile:
         # A game takes the game mode and the game dashboard of Android.
         if app.category is AppCategory.GAME:
             attributes["isGame"] = "true"
-        for name, value in manifest.get("applicationAttributes", {}).items():
+        additions = AndroidManifestAdditions.of(product, AndroidManifestAdditions.APPLICATION)
+        attributes |= additions.joined({})
+        given = dict(manifest.get("applicationAttributes", {}))
+        contradicting = [
+            f'The key "platforms.android.manifest.applicationAttributes.{name}" is "{value}", while {additions.described_owners} gives "{additions.attributes[name]}".'
+            for name, value in given.items()
+            if name in additions.attributes and str(value) != additions.attributes[name]
+        ]
+        if contradicting:
+            lines = "\n".join(f"  {problem}" for problem in contradicting)
+            raise InvalidManifestError(f"The application attributes of `{app.origin}` contradict the values of other owners. Remove the keys, or make them agree:\n{lines}", origin=app.origin)
+        for name, value in given.items():
             attributes[name] = AndroidTemplate.xml(str(value))
 
         features = AndroidManifestFile.features(product, manifest, form_factor, open_xr)
@@ -297,6 +316,8 @@ class AndroidManifestFile:
             "QUERIES": AndroidManifestFile.open_xr_queries() if open_xr else "",
             "XR_APPLICATION": AndroidManifestFile.xr_application(start) if open_xr else "",
             "XR_ACTIVITY": AndroidManifestFile.xr_activity(start) if open_xr else "",
+            "APPLICATION_CHILDREN": additions.lines("        "),
+            "ACTIVITY_CHILDREN": AndroidManifestAdditions.of(product, AndroidManifestAdditions.ACTIVITY).lines("            "),
             "FORM_FACTOR": AndroidManifestFile.form_factor(form_factor),
             "LAUNCHER": AndroidManifestFile.launcher(product, form_factor, open_xr and start == "immersive"),
             "LIBRARY": library,

@@ -27,6 +27,7 @@ class AndroidBackendTest:
         assert sorted(registry.contribution_types("android")) == [
             "android.assetPacks",
             "android.gradlePlugin",
+            "android.manifest",
             "android.manifestPlaceholder",
             "android.mavenRepository",
             "android.projectFile",
