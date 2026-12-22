@@ -91,6 +91,10 @@ void InlineSession::removeLayer(std::uint64_t) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no layers.");
 }
 
+math::Vec2 InlineSession::getBoundsPoint(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no bounds.");
+}
+
 SessionClient::InputSource InlineSession::getInputSource(std::uint32_t) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no sources of input.");
 }

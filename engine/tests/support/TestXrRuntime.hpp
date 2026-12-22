@@ -15,6 +15,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
@@ -22,7 +23,7 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
@@ -90,6 +91,19 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
         void endFrame() override {
             ++runtime.ends;
+        }
+
+        [[nodiscard]] std::uint32_t getBoundsCount() noexcept override {
+            readBounds = runtime.bounds;
+            return static_cast<std::uint32_t>(readBounds.size());
+        }
+
+        [[nodiscard]] math::Vec2 getBoundsPoint(std::uint32_t index) override {
+            if (index >= readBounds.size()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The bounds of the test runtime have no such point.");
+            }
+
+            return readBounds[index];
         }
 
         [[nodiscard]] std::uint32_t getFrameRateCount() noexcept override {
@@ -206,6 +220,12 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             events.invoke(xr::SessionClient::Event::toC(event).header);
         }
 
+        // Reports that the bounds of the runtime changed, which keeps the state.
+        void reportBounds() {
+            const xr::SessionClient::Event event{.kind = xr::SessionClient::EventKind::BoundsChanged, .state = state};
+            events.invoke(xr::SessionClient::Event::toC(event).header);
+        }
+
       private:
         [[nodiscard]] const Input& findInput(std::uint32_t index) const {
             if (index >= runtime.inputs.size()) {
@@ -227,6 +247,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         TestXrRuntime& runtime;
         core::ContractCallback events;
         std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>> layers;
+        std::vector<math::Vec2> readBounds;
         xr::SessionClient::State state = xr::SessionClient::State::Idle;
         float rate = 72.0F;
         float scale = 1.0F;
@@ -297,6 +318,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     // The sources of input of the sessions in every frame, and the pulses of their motors.
     std::vector<Input> inputs;
     std::vector<Pulse> pulses;
+
+    // The bounds of the area that the person walks in, on the floor of the space `stage`, which a session reads once it reports them.
+    std::vector<math::Vec2> bounds;
 
     // Whether the sessions compose their layers, and otherwise they answer `unsupported` and the 3D renderer draws the layers.
     bool composesLayers = false;

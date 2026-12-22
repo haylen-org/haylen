@@ -9,11 +9,14 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/xr/Layer.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimeImages.hpp"
@@ -118,6 +121,17 @@ class Session final {
     // The layout of the input devices of the sources of a hand, `xrLeftHand` or `xrRightHand`, or `xrPointer` for a source without a hand, such as the gaze or a finger on a screen.
     [[nodiscard]] static std::string_view getInputLayout(Handedness handedness) noexcept;
 
+    // Where the head of the person is in the space of the session in the frame that the app updates: the middle of the views, turned as the first view, empty before the first frame.
+    [[nodiscard]] std::optional<Pose> getViewerPose() const noexcept;
+
+    // The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters, empty where the runtime knows none or the session did not ask for `stage`. The session reads them when the runtime reports them, such as once it runs and after the person set the area up again.
+    [[nodiscard]] std::span<const math::Vec2> getBounds() const noexcept {
+        return bounds;
+    }
+
+    // How far a point of the space of the session lies inside the bounds, along the floor to their nearest edge, and how far outside them as a negative distance. Throws `std::logic_error` for a session without bounds, and what `locate` throws where the space of the session is not `stage`.
+    [[nodiscard]] float getBoundsDistance(math::Vec3 point) const;
+
     // Tells where a space is in the space of the session at the moment that the frame shows. Throws `core::ContractError` with `unsupported` for a space that the session did not ask for, and `std::logic_error` for a session that does not run.
     [[nodiscard]] Location locate(Space target) const;
 
@@ -182,6 +196,14 @@ class Session final {
     void countFrame(double shownAt) noexcept;
     void readLayers();
     void readInputs();
+    void readBounds();
+    void followBounds();
+
+    // Whether the head of the person left or entered the bounds in the frame that began last, which the XR plugin publishes, and takes it.
+    [[nodiscard]] std::optional<bool> takeBoundsCrossing() noexcept {
+        return std::exchange(crossing, std::nullopt);
+    }
+
     void addInputDevice(InputSource& source);
     void writeInputDevice(const InputSource& source);
     void removeInputDevice(HaylenHandle device) noexcept;
@@ -221,6 +243,9 @@ class Session final {
     std::vector<std::shared_ptr<Layer>> layers;
     std::vector<InputSource> inputs;
     std::vector<InputSource> arriving;
+    std::vector<math::Vec2> bounds;
+    std::optional<bool> insideBounds;
+    std::optional<bool> crossing;
     std::map<HaylenHandle, std::unique_ptr<InputDevice>> inputDevices;
     FrameStats stats;
 };

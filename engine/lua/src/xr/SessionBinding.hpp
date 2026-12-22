@@ -20,15 +20,17 @@ template <> struct Type<haylen::xr::Session> {
 
 namespace haylen::lua::xr {
 
-// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates and the spaces it locates.
+// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates, the spaces it locates and the bounds of the area that the person walks in.
 class SessionBinding final {
   public:
     static void install(lua_State* L);
 
+    // Sets the `position` and the `orientation` of a pose on the table at the top of the stack.
+    static void pushPose(lua_State* L, const haylen::xr::Session::Pose& pose);
+
   private:
     static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
 
-    static void pushPose(lua_State* L, const haylen::xr::Session::Pose& pose);
     static void pushLocation(lua_State* L, const haylen::xr::Session::Location& location);
 
     static int mode(lua_State* L);
@@ -42,6 +44,9 @@ class SessionBinding final {
     static int frameRate(lua_State* L);
     static int frameRates(lua_State* L);
     static int locate(lua_State* L);
+    static int viewer(lua_State* L);
+    static int bounds(lua_State* L);
+    static int boundsDistance(lua_State* L);
     static int inputSources(lua_State* L);
     static int requestFrameRate(lua_State* L);
     static int requestViewScale(lua_State* L);

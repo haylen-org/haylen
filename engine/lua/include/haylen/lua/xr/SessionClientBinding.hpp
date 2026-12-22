@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5ddbbc3bd749f6de248d96af793bafbf60ccdafea06059429b40e8b7772beca9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a882c26cf6b56f25157bd5db14570c7e56f01c336f51f53b534dba6425f075de`.
 #pragma once
 
 #include <array>
@@ -19,8 +19,8 @@ class SessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 24> methods{{
-            {"getState", &getState}, {"beginFrame", &beginFrame}, {"getView", &getView}, {"getTarget", &getTarget}, {"addLayer", &addLayer}, {"updateLayer", &updateLayer}, {"getLayerTarget", &getLayerTarget}, {"removeLayer", &removeLayer}, {"locate", &locate}, {"getInputCount", &getInputCount}, {"getInputSource", &getInputSource}, {"getInputProfile", &getInputProfile}, {"pulse", &pulse}, {"endFrame", &endFrame}, {"getFrameRateCount", &getFrameRateCount}, {"getOfferedFrameRate", &getOfferedFrameRate}, {"getFrameRate", &getFrameRate}, {"requestFrameRate", &requestFrameRate}, {"requestViewScale", &requestViewScale}, {"getFoveation", &getFoveation}, {"setFoveation", &setFoveation}, {"close", &close}, {"release", &release}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 26> methods{{
+            {"getState", &getState}, {"beginFrame", &beginFrame}, {"getView", &getView}, {"getTarget", &getTarget}, {"addLayer", &addLayer}, {"updateLayer", &updateLayer}, {"getLayerTarget", &getLayerTarget}, {"removeLayer", &removeLayer}, {"locate", &locate}, {"getBoundsCount", &getBoundsCount}, {"getBoundsPoint", &getBoundsPoint}, {"getInputCount", &getInputCount}, {"getInputSource", &getInputSource}, {"getInputProfile", &getInputProfile}, {"pulse", &pulse}, {"endFrame", &endFrame}, {"getFrameRateCount", &getFrameRateCount}, {"getOfferedFrameRate", &getOfferedFrameRate}, {"getFrameRate", &getFrameRate}, {"requestFrameRate", &requestFrameRate}, {"requestViewScale", &requestViewScale}, {"getFoveation", &getFoveation}, {"setFoveation", &setFoveation}, {"close", &close}, {"release", &release}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -128,6 +128,29 @@ class SessionClientBinding final {
             const auto base = haylen::lua::Stack::read<haylen::xr::SessionClient::Space>(L, 3);
             const auto result = client.locate(space, base);
             pushXrSessionLocation(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getBoundsCount(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getBoundsCount();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getBoundsPoint(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto index = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.getBoundsPoint(index);
+            haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on

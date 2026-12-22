@@ -1,6 +1,7 @@
 #include "haylen/xr/Xr.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <format>
 #include <ranges>
@@ -14,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::xr {
 
@@ -75,6 +77,8 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
     runtimes.emplace(RuntimesClient::kName, lifetimes);
     runtimes->setLeaving([this](HaylenHandle handle) { std::erase(order, handle); });
     value.getTypes().add<SessionStateChanged>();
+    value.getTypes().add<BoundsChanged>();
+    value.getTypes().add<BoundsCrossed>();
 }
 
 // The sessions end without reporting anything more, so no listener of the app runs while the engine stops.
@@ -91,12 +95,23 @@ void Xr::stop() noexcept {
     engine = nullptr;
 }
 
-// Every running session reads the frame of its runtime before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows.
+// Every running session reads the frame of its runtime before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows, and the crossings of the bounds reach the listeners once every session began its frame, since a listener may open or close sessions.
 void Xr::beginFrames() {
+    crossings.clear();
     for (const std::shared_ptr<Session>& session : sessions) {
-        if (session->isRunning()) {
-            session->beginFrame();
+        if (!session->isRunning()) {
+            continue;
         }
+
+        session->beginFrame();
+        const std::optional<bool> crossing = session->takeBoundsCrossing();
+        if (crossing) {
+            crossings.push_back({.inside = *crossing});
+        }
+    }
+
+    for (const BoundsCrossed& crossed : crossings) {
+        engine->getEvents().emit(crossed);
     }
 }
 
@@ -196,15 +211,32 @@ void Xr::open(const Session::Options& options, Session::Space space, const Runti
     }
 }
 
-// Every state reaches the bus, and the first state that the session reports, or why it has none, answers the request that opened it.
+// Every state and every change of the bounds reaches the bus, and the first state that the session reports, or why it has none, answers the request that opened it.
 void Xr::hear(Session& session, const SessionClient::Event& event) {
-    answer(session, event);
-    if (event.kind == SessionClient::EventKind::StateChanged) {
+    switch (event.kind) {
+    case SessionClient::EventKind::StateChanged: {
+        const bool over = event.state == Session::State::Stopping || event.state == Session::State::Lost || event.state == Session::State::Ended;
+        answer(session, over ? Opening{.refusal = Refusal::Failed, .message = "The runtime of XR ended the session before it began."} : Opening{});
         engine->getEvents().emit(SessionStateChanged{.state = event.state, .mode = session.getMode()});
+        return;
+    }
+    case SessionClient::EventKind::Denied:
+        answer(session, {.refusal = Refusal::Denied, .message = std::string(event.message)});
+        return;
+    case SessionClient::EventKind::Unsupported:
+        answer(session, {.refusal = Refusal::Unsupported, .message = std::string(event.message)});
+        return;
+    case SessionClient::EventKind::Failed:
+        answer(session, {.refusal = Refusal::Failed, .message = std::string(event.message)});
+        return;
+    case SessionClient::EventKind::BoundsChanged:
+        engine->getEvents().emit(BoundsChanged{.area = std::abs(math::Geometry2D::signedArea(session.getBounds()))});
+        return;
     }
 }
 
-void Xr::answer(Session& session, const SessionClient::Event& event) {
+// The first state or refusal of a session that the app asked for answers the request, with the session where nothing refused it.
+void Xr::answer(Session& session, Opening opening) {
     const auto found = std::ranges::find_if(pending, [&session](const Pending& entry) { return entry.session.get() == &session; });
     if (found == pending.end()) {
         return;
@@ -216,25 +248,11 @@ void Xr::answer(Session& session, const SessionClient::Event& event) {
         return;
     }
 
-    switch (event.kind) {
-    case SessionClient::EventKind::StateChanged:
-        if (event.state == Session::State::Stopping || event.state == Session::State::Lost || event.state == Session::State::Ended) {
-            entry.done({.session = nullptr, .refusal = Refusal::Failed, .message = "The runtime of XR ended the session before it began."});
-            return;
-        }
-
-        entry.done({.session = entry.session, .refusal = std::nullopt, .message = {}});
-        return;
-    case SessionClient::EventKind::Denied:
-        entry.done({.session = nullptr, .refusal = Refusal::Denied, .message = std::string(event.message)});
-        return;
-    case SessionClient::EventKind::Unsupported:
-        entry.done({.session = nullptr, .refusal = Refusal::Unsupported, .message = std::string(event.message)});
-        return;
-    case SessionClient::EventKind::Failed:
-        entry.done({.session = nullptr, .refusal = Refusal::Failed, .message = std::string(event.message)});
-        return;
+    if (!opening.refusal) {
+        opening.session = entry.session;
     }
+
+    entry.done(std::move(opening));
 }
 
 // The runtime added last comes first, so a plugin serves its modes before the runtimes of the engine.

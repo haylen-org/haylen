@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 134 of the contract.
+The engine follows version 135 of the contract.
 
 ## The context ai
 
@@ -5764,6 +5764,8 @@ In Lua: the module `haylen.xr` reaches it.
 | `getLayerTarget(layer: u64, face: u32)` | `struct<Target>` | `frame` | `invalid`, `failed` | Returns the image that the app draws a layer into for the frame that `beginFrame` read, while the person sees that frame. A layer keeps showing the image that it showed last in a frame whose image nobody asked for. |
 | `removeLayer(layer: u64)` | Nothing | `frame` | `invalid` | Removes a layer, which the runtime draws no more from the next frame on. |
 | `locate(space: enum<Space>, base: enum<Space>)` | `struct<Location>` | `frame` | `unsupported` | Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room. |
+| `getBoundsCount()` | `u32` | `frame` | None | Reads the bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage`, and returns its points, which `getBoundsPoint` then returns, 0 where the runtime knows no bounds or the session did not ask for `stage`. |
+| `getBoundsPoint(index: u32)` | `vec2` | `frame` | `invalid` | Returns a point of the bounds that `getBoundsCount` read last, in meters on the floor of the space `stage`, as its `x` and its `z`. |
 | `getInputCount()` | `u32` | `frame` | None | Returns the sources of input of the frame that `beginFrame` read, which a person adds by taking a controller, raising a hand or touching the screen and removes by putting it away. |
 | `getInputSource(index: u32)` | `struct<InputSource>` | `frame` | `invalid` | Returns the state of a source of input of the frame that `beginFrame` read. |
 | `getInputProfile(index: u32)` | `string` | `frame` | `invalid` | Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it. |
@@ -5816,6 +5818,7 @@ What happened to the session.
 | `denied` | The person or the system refused the session, for the reason that the event carries, and the session reports nothing more. |
 | `unsupported` | The runtime lacks a feature that the session needs, which the event names, and the session reports nothing more. |
 | `failed` | The runtime could not open the session, for the reason that the event carries, and the session reports nothing more. |
+| `boundsChanged` | The runtime has other bounds of the area that the person walks in, such as once the session runs or after the person set the area up again, which `getBoundsCount` reads, while the state of the session stays. |
 
 #### The enum `Session.TargetKind` of xr
 

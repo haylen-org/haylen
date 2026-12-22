@@ -549,6 +549,7 @@ set(HAYLEN_TEST_SOURCES
   ui/UiServicesTests.cpp
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp
+  xr/RigTests.cpp
   xr/XrTests.cpp
 )
 

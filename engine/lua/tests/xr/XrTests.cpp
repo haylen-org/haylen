@@ -10,7 +10,7 @@
 
 namespace haylen::lua::xr {
 
-// The Lua face of XR: the support of a mode, the session that `requestSessionAsync` answers with its state, views, layers and sources of input, the events of its states and the refusals of the runtimes.
+// The Lua face of XR: the support of a mode, the session that `requestSessionAsync` answers with its state, views, layers, sources of input and bounds, the rig that carries it through the world, the events of its states and the refusals of the runtimes.
 class XrTest : public ::testing::Test {};
 
 TEST_F(XrTest, OpensAnInlineSessionAndReadsItsViewInTheFrame) {
@@ -168,6 +168,54 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     fixture.runLua("controllers.models = false controllers.rayLength = 2 controllers:update(session, camera)");
     EXPECT_EQ(fixture.lua("return tostring(controllers.models) .. ' ' .. controllers.rays[1].ray.length"), "false 2.0");
     EXPECT_NE(fixture.lua("local ok, message = pcall(function() controllers.rayLength = 0 end) return message"), "");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A rig carries the session through the world around the head that the session reads, and the bounds of the area arrive with their event and measure a point of the session.
+TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async, events, m = require('haylen.xr'), require('async'), require('haylen.events'), require('haylen.math')
+        areas = {}
+        events.on('xrBoundsChanged', function(changed) areas[#areas + 1] = changed.area end)
+        rig = xr.newRig({eyeHeight = 1.2, turning = 'smooth', reducedMotion = false})
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveVr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and session.viewer ~= nil") == "true"; }));
+    // clang-format off
+    fixture.runLua(R"(
+        function describe(head)
+            return string.format('%.2f %.2f %.2f', head.position.x, head.position.y, head.position.z)
+        end
+        rig:teleport(session, m.vec3(5, 2, 5), 0)
+        teleported = describe(rig:viewer(session))
+        rig:calibrateHeight(session)
+        calibrated = describe(rig:viewer(session))
+        rig:updateTurn(session, 1, 1)
+        rig:update(0.1)
+        turned = describe(rig:viewer(session)) .. string.format(' %.2f %.2f', rig.yaw, rig.vignette)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return teleported"), "5.00 3.60 5.00");
+    EXPECT_EQ(fixture.lua("return calibrated"), "5.00 3.20 5.00");
+    EXPECT_EQ(fixture.lua("return turned"), "5.00 3.20 5.00 -1.57 0.40");
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %s %s', rig.heightOffset, rig.turning, tostring(rig.reducedMotion))"), "-0.40 smooth false");
+    EXPECT_NE(fixture.lua("local ok, message = pcall(function() rig.vignetteStrength = 2 end) return message"), "");
+
+    runtime.bounds = {{-1.0F, -1.0F}, {1.0F, -1.0F}, {1.0F, 1.0F}, {-1.0F, 1.0F}};
+    provided->reportBounds();
+    EXPECT_EQ(fixture.lua("return #session.bounds .. ' ' .. areas[1] .. ' ' .. session:boundsDistance(m.vec3(0, 1.6, 0.5))"), "4 4.0 0.5");
     fixture.runLua("session:close()");
     provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
@@ -18,6 +19,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "runtime/web/xr/Runtime.hpp"
 
@@ -94,6 +96,14 @@ EM_JS(double, haylen_js_xr_time, (double id), {
 // The page answers 1 for a tracked pose, 0 for a pose that the browser emulates or lacks, -1 outside a frame and -2 for a space that the session did not grant.
 EM_JS(int, haylen_js_xr_locate, (double id, const char* target, const char* base, float* values), {
     return Module.haylenRuntime.page.xr.locate(id, UTF8ToString(target), UTF8ToString(base), HEAPF32.subarray(values >> 2, (values >> 2) + 7));
+});
+
+EM_JS(int, haylen_js_xr_bounds_count, (double id), {
+    return Module.haylenRuntime.page.xr.boundsCount(id);
+});
+
+EM_JS(int, haylen_js_xr_bounds, (double id, float* values, int capacity), {
+    return Module.haylenRuntime.page.xr.bounds(id, HEAPF32.subarray(values >> 2, (values >> 2) + capacity));
 });
 
 EM_JS(int, haylen_js_xr_frame_rates, (double id, float* values, int capacity), {
@@ -220,6 +230,23 @@ haylen::xr::SessionClient::Location Session::locate(haylen::xr::SessionClient::S
 
     const haylen::xr::SessionClient::Pose located{.position = {pose[0], pose[1], pose[2]}, .orientation = {pose[3], pose[4], pose[5], pose[6]}};
     return {.tracked = found == 1, .pose = located};
+}
+
+// The bounds take the storage of the bounds before them, so reading them again allocates only when they grew.
+std::uint32_t Session::getBoundsCount() noexcept {
+    const int count = haylen_js_xr_bounds_count(static_cast<double>(id));
+    bounds.resize(static_cast<std::size_t>(count) * 2);
+    const int written = haylen_js_xr_bounds(static_cast<double>(id), bounds.data(), static_cast<int>(bounds.size()));
+    return static_cast<std::uint32_t>(written / 2);
+}
+
+haylen::math::Vec2 Session::getBoundsPoint(std::uint32_t index) {
+    const std::size_t first = static_cast<std::size_t>(index) * 2;
+    if (first + 1 >= bounds.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The bounds of the session of WebXR have " + std::to_string(bounds.size() / 2) + " points, so they have no point " + std::to_string(index) + ".");
+    }
+
+    return {bounds[first], bounds[first + 1]};
 }
 
 std::uint32_t Session::getFrameRateCount() noexcept {
@@ -404,7 +431,12 @@ void Session::report(const haylen::xr::SessionClient::Event& event) {
         return;
     }
 
-    state = event.kind == haylen::xr::SessionClient::EventKind::StateChanged ? event.state : haylen::xr::SessionClient::State::Ended;
+    if (event.kind == haylen::xr::SessionClient::EventKind::StateChanged) {
+        state = event.state;
+    } else if (event.kind != haylen::xr::SessionClient::EventKind::BoundsChanged) {
+        state = haylen::xr::SessionClient::State::Ended;
+    }
+
     events.invoke(haylen::xr::SessionClient::Event::toC(event).header);
 }
 

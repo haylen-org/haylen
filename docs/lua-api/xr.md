@@ -13,6 +13,7 @@ local xr = require('haylen.xr')
 | `xr.sessionSupportAsync(mode, options)` | promise of `{state, message}` | [Support](#xrsessionsupportasyncmode-options) |
 | `xr.requestSessionAsync(options)` | promise of `XrSession` | [Sessions](#xrrequestsessionasyncoptions) |
 | `xr.sessions()` | list of `XrSession` | [Sessions](#xrsessions) |
+| `xr.newRig(options)` | `XrRig` | [XrRig](#xrnewrigoptions) |
 
 ### xr.sessionSupportAsync(mode, options)
 
@@ -84,6 +85,8 @@ A session of XR. Its properties are read-only, besides `foveation`.
 | `foveation` | number | How much the edges of the views lose of their resolution, from `0` for none to `1` for the most that the runtime offers. Setting it raises the sentence of a runtime without foveation, such as `inline`. |
 | `inputSources` | list of tables | The sources of input of the frame, such as the controllers, the hands, the gaze or a finger on the screen, each a table with `id`, the number of the source, `device`, the id of its input device that `input.rumbleDevice` takes, absent where the app removed the input plugin, `handedness`, `'none'`, `'left'` or `'right'`, `targetRayMode`, `'gaze'`, `'trackedPointer'`, `'screen'` or `'transientPointer'`, `hand`, whether the source is a tracked hand with no controller in it, `profile`, the kind of its controller or `''`, `aim`, the location of its ray, and `grip`, the location of the hand that holds it, absent for a source that nobody holds. Each location is `{tracked, position, orientation}` in the space of the session, as the [XR guide](../xr/xr.md#sources-of-input) explains with the controls that the action map reads. |
 | `layers` | list of `XrLayer` | The composition layers of the session that were not removed, in the order they were added, the lowest first. |
+| `viewer` | table or nil | Where the head of the person is in the space of the session in the frame that the app updates, `{position, orientation}`: the middle of the views, turned as the first view. It is nil before the first frame. |
+| `bounds` | list of `Vec2` | The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters. The list is empty where the runtime knows no bounds or the session did not ask for `stage`, as the [XR guide](../xr/xr.md#comfort-and-the-play-area) explains. |
 
 The function [`graphics3d.renderSession`](graphics3d.md#graphics3drendersessionworld-session-camera-options) draws a world through the views of the session into the images that its runtime shows.
 
@@ -95,6 +98,17 @@ Returns `{tracked, position, orientation}`, where the space is in the space of t
 local floor = session:locate('localFloor')
 if floor.tracked then
     print('The floor is ' .. -floor.position.y .. ' meters below.')
+end
+```
+
+### session:boundsDistance(point)
+
+Returns how far a point of the space of the session, a `Vec3`, lies inside the bounds, along the floor to their nearest edge, and how far outside them as a negative number. A session without bounds raises its sentence.
+
+```lua
+local head = session.viewer
+if head and session:boundsDistance(head.position) < 0.3 then
+    showBoundsWarning()
 end
 ```
 
@@ -175,13 +189,95 @@ end
 
 Removes the layer, which shows no more from the next frame on. Removing it again changes nothing.
 
+## XrRig
+
+A rig that carries the space of a session through the world, so the person moves through a world larger than the room, as the [XR guide](../xr/xr.md#comfort-and-the-play-area) explains. A camera that takes `origin` and `rotation` as its `position` and `rotation` draws the session from where the rig stands. The methods that take a session raise a sentence before the session drew its first frame, since the rig does not know where the head is yet.
+
+### xr.newRig(options)
+
+Returns a new `XrRig` with the floor of the session at the origin of the world. Every option is optional and is also a settable property of the rig.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `turning` | `'snap'` | `'snap'`, which turns in steps and spares the person the sight of the world turning, or `'smooth'`. |
+| `snapAngle` | `math.pi / 6` | The angle of a step in radians. |
+| `turnSpeed` | `math.pi / 2` | The speed of a smooth turn in radians per second. |
+| `moveSpeed` | `2` | The speed of a smooth move in meters per second. |
+| `eyeHeight` | `1.6` | The height of the eyes in meters above the floor of the rig, which a calibration and a seated posture give the head. |
+| `vignetteStrength` | `0.6` | How dark the edges of the views get while the person moves smoothly at full speed, from `0` for none to `1` for black. |
+| `reducedMotion` | the setting of the system | Whether the rig turns only in steps and darkens the edges at once, as the person asked the system for less motion. |
+
+```lua
+local rig = xr.newRig({turning = 'smooth', eyeHeight = 1.7})
+```
+
+### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `turning`, `snapAngle`, `turnSpeed`, `moveSpeed`, `eyeHeight`, `vignetteStrength`, `reducedMotion` | as the options | The options of the rig, which take effect at once. |
+| `position` | `Vec3` | The place in the world of the floor of the space of the session. |
+| `yaw` | number | The turn of the space of the session about the vertical axis in radians. |
+| `heightOffset` | number | The lift of the space of the session above the floor of the rig in meters, which a calibration and a seated posture set. |
+| `origin` | `Vec3` | Where the origin of the space of the session lies in the world, the `position` lifted by the `heightOffset`, which is read-only. |
+| `rotation` | `Quat` | The turn of the space of the session in the world, which is read-only. |
+| `vignette` | number | How strongly the views darken toward their edges now, from `0` to `1`, which is read-only. |
+
+### rig:viewer(session)
+
+Returns `{position, orientation}` of the head of the person in the world, or nil before the session drew its first frame.
+
+### rig:toWorld(pose)
+
+Returns `{position, orientation}` of a pose of the space of the session in the world, such as a view, a location or the `aim` of a source of input.
+
+### rig:turn(session, angle)
+
+Turns the rig about the vertical axis through the head by the angle in radians, positive to the left, so the head stays where it is.
+
+### rig:updateTurn(session, axis, seconds)
+
+Turns the rig as the person steers it with a stick, from `-1` to the left to `1` to the right, over the seconds of the frame: one step each time the stick goes past `0.7` after it came back within `0.3`, or smoothly in proportion to the stick.
+
+### rig:move(session, axis, seconds)
+
+Moves the rig along the floor as the person steers it with a stick over the seconds of the frame, a `Vec2` whose `y` goes toward where the head looks and whose `x` goes to its right, at `moveSpeed` for a stick pushed all the way. The `y` of an action of the action map grows downward, so a forward push takes its sign turned.
+
+```lua
+function scene:update(dt)
+    local dx, dy = input.vector('move')
+    rig:updateTurn(session, input.value('turn'), dt)
+    rig:move(session, m.vec2(dx, -dy), dt)
+    rig:update(dt)
+    camera.position, camera.rotation = rig.origin, rig.rotation
+end
+```
+
+### rig:teleport(session, point, facing)
+
+Moves the rig so the feet of the person stand on the point, a `Vec3`, and turns it about the head first so the head looks along the yaw `facing` in radians, when it is given.
+
+### rig:recenter(session, point, facing, posture)
+
+Puts the feet of the person on the point and the head looking along the yaw `facing`. The posture `'standing'` keeps the eyes where the floor of a session in `localFloor` or `stage` puts them, and `'seated'`, like a session without a floor, lifts the head to `eyeHeight`.
+
+### rig:calibrateHeight(session)
+
+Lifts the space of the session so the head is at `eyeHeight` above the floor of the rig, such as when a seated person plays a standing game.
+
+### rig:update(seconds)
+
+Eases `vignette` toward the motion that the turns and moves of the frame made, once in every frame after the app steered the rig.
+
 ## Events
 
-The sessions publish this event on [`haylen.events`](events.md#engine-events).
+The sessions publish these events on [`haylen.events`](events.md#engine-events).
 
 | Event | When | Data |
 | --- | --- | --- |
 | `xrSessionStateChanged` | A session took another state. | `{state, mode}` |
+| `xrBoundsChanged` | The runtime of a session has other bounds of the area, such as once the session runs or after the person set the area up again. | `{area}`, the area inside the bounds in square meters, `0` once the runtime knows none |
+| `xrBoundsCrossed` | The head of the person stands on the other side of the bounds than before, which the session tells first once it knows on which side the head is. | `{inside}` |
 
 ## Errors
 
@@ -206,3 +302,11 @@ The sessions publish this event on [`haylen.events`](events.md#engine-events).
 | `The XR layer was removed, so it takes no shape.` | A property of a removed layer was set. |
 | `A cube layer has an image for each of its six faces. Draw them through "faceTarget".` | The property `target` was read on a cube layer. |
 | `Only a cube layer has faces. Draw the other layers through "target".` | The method `layer:faceTarget` ran on a layer that is no cube. |
+| `The session of XR has no bounds. Ask for the space "stage" when the session opens, on a runtime that knows the area that the person walks in.` | The method `session:boundsDistance` ran on a session without bounds. |
+| `The XR session drew no frame yet, so the rig does not know where the head of the person is. Steer the rig once the session runs.` | A method of `XrRig` that takes a session ran before its first frame. |
+| `The "snapAngle" of a rig of XR is an angle in radians above 0.` | The option or property `snapAngle` took 0 or less. |
+| `The "turnSpeed" of a rig of XR is a speed in radians per second above 0.` | The option or property `turnSpeed` took 0 or less. |
+| `The "moveSpeed" of a rig of XR is a speed in meters per second above 0.` | The option or property `moveSpeed` took 0 or less. |
+| `The "eyeHeight" of a rig of XR is a height in meters of 0 or more.` | The option or property `eyeHeight` took a negative height. |
+| `The "vignetteStrength" of a rig of XR is a strength from 0 to 1.` | The option or property `vignetteStrength` took a strength outside `0` to `1`. |
+| `The seconds of a frame that steers a rig of XR are 0 or more.` | A method of `XrRig` took negative seconds. |

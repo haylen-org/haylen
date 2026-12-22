@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `379503f06f026c2f86b7fd6c8e4957d1b9015cc674c1795467427d093935fbf7`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `0b3b21e4265eb8ce754fc67ab1ab36f4d37c73c7c466be871f22f8ec74fc5762`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/xr/SessionClient.hpp"
 
 namespace haylen::xr {
@@ -50,6 +51,8 @@ class SessionProvider {
     [[nodiscard]] virtual SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) = 0;
     virtual void removeLayer(std::uint64_t layer) = 0;
     [[nodiscard]] virtual SessionClient::Location locate(SessionClient::Space space, SessionClient::Space base) = 0;
+    [[nodiscard]] virtual std::uint32_t getBoundsCount() noexcept = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 getBoundsPoint(std::uint32_t index) = 0;
     [[nodiscard]] virtual std::uint32_t getInputCount() noexcept = 0;
     [[nodiscard]] virtual SessionClient::InputSource getInputSource(std::uint32_t index) = 0;
     [[nodiscard]] virtual std::string_view getInputProfile(std::uint32_t index) = 0;
@@ -115,6 +118,14 @@ class SessionProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "locate", {}}, [&] { *result = SessionClient::Location::toC(static_cast<SessionProvider*>(self)->locate(static_cast<SessionClient::Space>(space), static_cast<SessionClient::Space>(base))); });
     }
 
+    static uint32_t getBoundsCountEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getBoundsCount", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getBoundsCount(); });
+    }
+
+    static HaylenResult getBoundsPointEntry(void* self, uint32_t index, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getBoundsPoint", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SessionProvider*>(self)->getBoundsPoint(index)); });
+    }
+
     static uint32_t getInputCountEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getInputCount", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getInputCount(); });
     }
@@ -172,7 +183,7 @@ class SessionProvider {
     }
 
     [[nodiscard]] static const HaylenXrSessionTable& getTable() noexcept {
-        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .getInputCount = &SessionProvider::getInputCountEntry, .getInputSource = &SessionProvider::getInputSourceEntry, .getInputProfile = &SessionProvider::getInputProfileEntry, .pulse = &SessionProvider::pulseEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
+        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .getBoundsCount = &SessionProvider::getBoundsCountEntry, .getBoundsPoint = &SessionProvider::getBoundsPointEntry, .getInputCount = &SessionProvider::getInputCountEntry, .getInputSource = &SessionProvider::getInputSourceEntry, .getInputProfile = &SessionProvider::getInputProfileEntry, .pulse = &SessionProvider::pulseEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
         return table;
     }
 };

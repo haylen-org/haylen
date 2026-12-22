@@ -254,6 +254,57 @@ TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
     EXPECT_TRUE(input.getDevices().empty());
 }
 
+// The bounds of the area arrive when the runtime reports them, measure how far a point lies inside them through the space `stage`, and tell the bus when the head of the person, which moves one meter along x in each frame of the test runtime, first stands inside them and when it leaves them.
+TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    std::vector<float> areas;
+    std::vector<bool> crossings;
+    // clang-format off
+    const core::ScopedConnection changed(engine.getEvents().on<Xr::BoundsChanged>([&areas](const Xr::BoundsChanged& event, core::EventBus::Event&) {
+        areas.push_back(event.area);
+    }));
+    const core::ScopedConnection crossed(engine.getEvents().on<Xr::BoundsCrossed>([&crossings](const Xr::BoundsCrossed& event, core::EventBus::Event&) {
+        crossings.push_back(event.inside);
+    }));
+    // clang-format on
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    const std::shared_ptr<Session> session = opening->session;
+    ASSERT_NE(session, nullptr);
+    EXPECT_TRUE(session->getBounds().empty());
+    EXPECT_FALSE(session->getViewerPose().has_value());
+
+    runtime.bounds = {{-0.5F, -1.0F}, {2.5F, -1.0F}, {2.5F, 1.0F}, {-0.5F, 1.0F}};
+    provided->reportBounds();
+    EXPECT_EQ(session->getState(), Session::State::Focused);
+    ASSERT_EQ(session->getBounds().size(), 4U);
+    EXPECT_EQ(areas, std::vector<float>{6.0F});
+
+    fixture.frames(1);
+    const std::optional<Session::Pose> viewer = session->getViewerPose();
+    ASSERT_TRUE(viewer.has_value());
+    EXPECT_FLOAT_EQ(viewer->position.x, 1.0F);
+    EXPECT_FLOAT_EQ(viewer->position.y, 1.6F);
+    EXPECT_FLOAT_EQ(session->getBoundsDistance(viewer->position), 1.0F);
+    EXPECT_FLOAT_EQ(session->getBoundsDistance({4.0F, 1.6F, 0.0F}), -1.5F);
+    EXPECT_EQ(crossings, std::vector<bool>{true});
+
+    fixture.frames(2);
+    EXPECT_EQ(crossings, (std::vector<bool>{true, false}));
+
+    runtime.bounds.clear();
+    provided->reportBounds();
+    EXPECT_EQ(areas, (std::vector<float>{6.0F, 0.0F}));
+    EXPECT_THROW((void)session->getBoundsDistance({}), std::logic_error);
+}
+
 // A session whose owner ended lets its runtime go in the next frame, and nothing of it stays with the engine.
 TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
     test::EngineFixture fixture;

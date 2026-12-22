@@ -1348,6 +1348,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/xr/InlineSession.cpp
   src/xr/InputDevice.cpp
   src/xr/Layer.cpp
+  src/xr/Rig.cpp
   src/xr/RuntimeImages.cpp
   src/xr/Session.cpp
   src/xr/Xr.cpp

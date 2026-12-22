@@ -117,7 +117,8 @@
             {"name": "stateChanged", "documentation": "The session took the state that the event carries."},
             {"name": "denied", "documentation": "The person or the system refused the session, for the reason that the event carries, and the session reports nothing more."},
             {"name": "unsupported", "documentation": "The runtime lacks a feature that the session needs, which the event names, and the session reports nothing more."},
-            {"name": "failed", "documentation": "The runtime could not open the session, for the reason that the event carries, and the session reports nothing more."}
+            {"name": "failed", "documentation": "The runtime could not open the session, for the reason that the event carries, and the session reports nothing more."},
+            {"name": "boundsChanged", "documentation": "The runtime has other bounds of the area that the person walks in, such as once the session runs or after the person set the area up again, which `getBoundsCount` reads, while the state of the session stays."}
           ]
         },
         {
@@ -371,6 +372,22 @@
             {"name": "base", "type": "enum<Space>", "documentation": "The space that the answer is in."}
           ],
           "returns": {"type": "struct<Location>", "documentation": "Where the space is."}
+        },
+        {
+          "name": "getBoundsCount",
+          "documentation": "Reads the bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage`, and returns its points, which `getBoundsPoint` then returns, 0 where the runtime knows no bounds or the session did not ask for `stage`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The points of the bounds."}
+        },
+        {
+          "name": "getBoundsPoint",
+          "documentation": "Returns a point of the bounds that `getBoundsCount` read last, in meters on the floor of the space `stage`, as its `x` and its `z`.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The point, from 0 to the points that `getBoundsCount` returned."}],
+          "returns": {"type": "vec2", "documentation": "The point, its `x` and its `z` in the space `stage`."}
         },
         {
           "name": "getInputCount",

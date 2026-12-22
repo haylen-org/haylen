@@ -18,6 +18,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
 #include "xr/LayerBinding.hpp"
+#include "xr/RigBinding.hpp"
 #include "xr/SessionBinding.hpp"
 
 namespace haylen::lua::xr {
@@ -106,10 +107,7 @@ int XrBinding::sessions(lua_State* L) {
 
 int XrBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"sessionSupportAsync", &lua::Binding::native<&sessionSupport>},
-        {"requestSessionAsync", &lua::Binding::native<&requestSession>},
-        {"sessions", &lua::Binding::native<&sessions>},
-        {nullptr, nullptr},
+        {"sessionSupportAsync", &lua::Binding::native<&sessionSupport>}, {"requestSessionAsync", &lua::Binding::native<&requestSession>}, {"sessions", &lua::Binding::native<&sessions>}, {"newRig", &lua::Binding::native<&RigBinding::create>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -118,6 +116,7 @@ int XrBinding::open(lua_State* L) {
 void XrBinding::install(lua_State* L) {
     SessionBinding::install(L);
     LayerBinding::install(L);
+    RigBinding::install(L);
     lua::Binding::preload(L, "haylen.xr", &open);
 }
 

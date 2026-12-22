@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `a8f9389dfc3023b6dd9b172f300ee571ead06efc69ce1c18baf36f6c583fafc1`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e91661109b15c6f5f0945ca1bb6930301386197501133884b57fd2fdad5c85fb`.
 #pragma once
 
 #include <array>
@@ -49,6 +49,7 @@ class SessionClient final {
         Denied,
         Unsupported,
         Failed,
+        BoundsChanged,
     };
 
     // What the image of a view is.
@@ -478,6 +479,18 @@ class SessionClient final {
         return SessionClient::Location::fromC(result);
     }
 
+    [[nodiscard]] std::uint32_t getBoundsCount() const noexcept {
+        return table->getBoundsCount(self);
+    }
+
+    [[nodiscard]] haylen::math::Vec2 getBoundsPoint(std::uint32_t index) const {
+        HaylenVec2 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBoundsPoint(self, index, &result, failure.getError());
+        failure.check(code, kName, "getBoundsPoint");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
     [[nodiscard]] std::uint32_t getInputCount() const noexcept {
         return table->getInputCount(self);
     }
@@ -574,7 +587,7 @@ template <> struct EnumNames<haylen::xr::SessionClient::Space> : EnumTable<hayle
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::EventKind> : EnumTable<haylen::xr::SessionClient::EventKind> {
-    static constexpr std::array<Entry, 4> kNames{{{"stateChanged", Value::StateChanged}, {"denied", Value::Denied}, {"unsupported", Value::Unsupported}, {"failed", Value::Failed}}};
+    static constexpr std::array<Entry, 5> kNames{{{"stateChanged", Value::StateChanged}, {"denied", Value::Denied}, {"unsupported", Value::Unsupported}, {"failed", Value::Failed}, {"boundsChanged", Value::BoundsChanged}}};
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::TargetKind> : EnumTable<haylen::xr::SessionClient::TargetKind> {

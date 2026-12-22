@@ -1,6 +1,6 @@
 # 🥽 XR
 
-This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, how the 3D renderer draws the views of a session into the images of its runtime, the runtime `inline` that every window has, the runtime `webXr` of the web and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
+This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, how the 3D renderer draws the views of a session into the images of its runtime, how a rig moves the person through the world in comfort and where the play area ends, the runtime `inline` that every window has, the runtime `webXr` of the web and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
 
 ## Runtimes
 
@@ -218,6 +218,49 @@ function Scene:update(dt)
 end
 ```
 
+## Comfort and the play area
+
+A rig carries the space of a session through the world of the app, so the person moves through a world larger than the room without walking: `xr.newRig(options)` in Lua and `xr::Rig` in C++. It holds the place of the floor of the space of the session in the world, its turn about the vertical axis and a lift of the height of the eyes. A camera that takes `rig.origin` and `rig.rotation` as its position and rotation draws the session from where the rig stands, and the views, the controllers and the layers follow it, since they all hang from that camera. Every motion of the rig happens around the head of the person, which `session.viewer` reads from the views of the frame, so a turn keeps the head where it is and a teleport puts the feet on the point.
+
+The rig offers the motions that keep a person comfortable, since a world that moves while the body stays still makes many people sick:
+
+- Turning in steps, the default `'snap'`, turns by `snapAngle` each time the stick goes past its threshold, so the person never sees the world turn. A smooth turn, `'smooth'`, turns at `turnSpeed` in proportion to the stick.
+- A smooth move goes along the floor where the head looks, at `moveSpeed` for a stick pushed all the way.
+- A teleport puts the feet of the person on a point that the app chose and checked, such as a point of a navigation mesh or the top of a body of physics that the ray of a controller met, and turns the head to a yaw when the app names one.
+- The vignette darkens the edges of the views while the person turns or moves smoothly, which narrows what the eyes see of the motion. The rig tells its strength in `rig.vignette`, which a camera shows through the vignette of the post effect `lens`, round and over a wide band.
+- Recentering puts the person at a point looking along a yaw. A standing person keeps the height that the floor of a session in `localFloor` or `stage` gives, and a seated person, like a session in `local`, which knows no floor, rises to `eyeHeight` through `calibrateHeight`, so a seated person plays a standing game.
+- Reduced motion, which the person asks the system for and the rig takes when the app creates it, turns only in steps and darkens the edges at once.
+
+```lua
+local m = require('haylen.math')
+local input = require('haylen.input')
+local xr = require('haylen.xr')
+
+function Scene:enter()
+    self.rig = xr.newRig({turning = 'snap', eyeHeight = 1.7})
+    self.rig:recenter(self.session, m.vec3(0, 0, 0), 0, 'standing')
+end
+
+function Scene:update(dt)
+    local dx, dy = input.vector('move')
+    self.rig:updateTurn(self.session, input.value('turn'), dt)
+    self.rig:move(self.session, m.vec2(dx, -dy), dt)
+    self.rig:update(dt)
+    self.camera.position, self.camera.rotation = self.rig.origin, self.rig.rotation
+    self.camera.post = {effects = {'lens'}, lens = {vignette = self.rig.vignette, vignetteRoundness = 1, vignetteSmoothness = 0.8}}
+end
+```
+
+A session that asks for the space `stage` knows the bounds of the area that the person set up to walk in, where the runtime has them: `session.bounds` lists the points of their polygon on the floor of that space, and `session:boundsDistance(point)` tells how far a point of the space of the session lies inside them, negative outside, so the app shows the walls of the room before the person reaches them. The bus tells `xrBoundsChanged` with the area in square meters when the runtime reports other bounds, such as once the session runs and after the person set the area up again, and `xrBoundsCrossed` once the session knows on which side of the bounds the head stands and whenever the head crosses them.
+
+```lua
+local events = require('haylen.events')
+
+events.on('xrBoundsCrossed', function(crossed)
+    self.warning.visible = not crossed.inside
+end, {owner = self})
+```
+
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
@@ -248,7 +291,7 @@ end
 
 The session draws through the graphics API of the app, and asks the browser for the optional feature `layers`, which composition layers need. With WebGL2, a session whose browser granted the feature takes a projection layer of `XRWebGLBinding` with a texture for the eyes, and a session without it takes an `XRWebGLLayer` of the WebGL2 context of the window, whose framebuffer holds the eyes side by side, both without antialiasing and without the depth of the eyes, since the 3D renderer resolves its own images into them. With WebGPU, the session asks the browser for the feature `webgpu` and takes a projection layer of `XRGPUBinding` from the WebGPU device of the canvas, with a color texture of the format that the binding prefers and a depth texture of `depth32float` for each eye, which the browser reads to reproject the frame. The page asks the adapter of WebGPU for one that WebXR can draw with, `xrCompatible`, only where the browser has `XRGPUBinding`, and an app that removes the plugin `haylen.xr` in the `engine` section of its `haylen.json` gets a plain adapter. The composition layers are the quad, cylinder, equirect and cube layers of the binding, which the session lists after its projection layer in the order the app added them and whose images the binding hands out in every frame, a texture of WebGL2 or of WebGPU, or a cube texture for a cube. The scale of the views reaches the browser through `requestViewportScale` of each view, and the foveation through `fixedFoveation` of the layer, where the browser and the device have them. The poses of a frame are those of the animation frame that the browser gives, since WebXR offers no later pose before the frame is sent.
 
-While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The sources of input are the `inputSources` of the session, each with its target ray space and its grip space located in the space of the session in every animation frame, and the buttons and axes of its gamepad where the gamepad has the mapping `xr-standard`. The select and the squeeze of a source without a gamepad, such as the gaze or a tap on the screen, come from the events `selectstart`, `selectend`, `squeezestart` and `squeezeend`. A source is a hand where the browser gives it an `XRHand`. The motor of a controller runs through `pulse` of its haptic actuator, or `playEffect` of its vibration actuator where the browser offers that one. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
+While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The sources of input are the `inputSources` of the session, each with its target ray space and its grip space located in the space of the session in every animation frame, and the buttons and axes of its gamepad where the gamepad has the mapping `xr-standard`. The select and the squeeze of a source without a gamepad, such as the gaze or a tap on the screen, come from the events `selectstart`, `selectend`, `squeezestart` and `squeezeend`. A source is a hand where the browser gives it an `XRHand`. The motor of a controller runs through `pulse` of its haptic actuator, or `playEffect` of its vibration actuator where the browser offers that one. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously. The bounds are the `boundsGeometry` of the space `bounded-floor`, which the session reports once it runs and again after each `reset` of that space.
 
 ## Runtimes of plugins
 
@@ -295,5 +338,18 @@ The renderer draws a session with `Renderer3D::renderSession`, from the render h
 void render(haylen::core::Engine& engine) {
     haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
     renderer.renderSession(world, *session, camera, {.mirror = true});
+}
+```
+
+A rig of C++ is an `xr::Rig` that the app keeps, whose reduced motion the app hands it from `Engine::getAccessibility`, and the events of the bounds are `xr::Xr::BoundsChanged` and `xr::Xr::BoundsCrossed`.
+
+```cpp
+void update(haylen::core::Engine& engine, float seconds) {
+    rig.setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
+    rig.updateTurn(*session, turnAxis, seconds);
+    rig.move(*session, moveAxis, seconds);
+    rig.update(seconds);
+    camera.position = rig.getOrigin();
+    camera.rotation = rig.getRotation();
 }
 ```

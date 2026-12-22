@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionProvider.hpp"
 
@@ -14,7 +16,7 @@ namespace haylen::platform::web::xr {
 
 class Runtime;
 
-// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the layer of the session. With WebGPU every view draws into its layer of the texture of the projection layer of the binding of WebXR and WebGPU, with the depth that the browser reprojects with. With WebGL2 every view draws into its texture of the projection layer of the binding of WebXR and WebGL where the browser granted the feature `layers`, and into its viewport of the framebuffer of the WebGL layer elsewhere. The composition layers are those of the binding, which a browser without the feature `layers` lacks.
+// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the layer of the session. With WebGPU every view draws into its layer of the texture of the projection layer of the binding of WebXR and WebGPU, with the depth that the browser reprojects with. With WebGL2 every view draws into its texture of the projection layer of the binding of WebXR and WebGL where the browser granted the feature `layers`, and into its viewport of the framebuffer of the WebGL layer elsewhere. The composition layers are those of the binding, which a browser without the feature `layers` lacks. The bounds are the geometry of the bounded floor space, which the browser grants as `stage`.
 class Session final : public haylen::xr::SessionProvider {
   public:
     // The floats of a view as the page writes them: the position, the orientation, the field of view as left, right, top and bottom angles, the width, the height and the scale of the viewport.
@@ -46,6 +48,8 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] haylen::xr::SessionClient::Target getTarget(std::uint32_t index) override;
     [[nodiscard]] haylen::xr::SessionClient::Location locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) override;
     void endFrame() override;
+    [[nodiscard]] std::uint32_t getBoundsCount() noexcept override;
+    [[nodiscard]] haylen::math::Vec2 getBoundsPoint(std::uint32_t index) override;
     [[nodiscard]] std::uint32_t getFrameRateCount() noexcept override;
     [[nodiscard]] float getOfferedFrameRate(std::uint32_t index) override;
     [[nodiscard]] float getFrameRate() noexcept override;
@@ -85,6 +89,7 @@ class Session final : public haylen::xr::SessionProvider {
     std::array<double, kInputNumbers * kMaxInputs> inputValues{};
     std::uint32_t inputCount = 0;
     std::string profile;
+    std::vector<float> bounds;
     std::uint64_t frames = 0;
 };
 

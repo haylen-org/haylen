@@ -44,6 +44,24 @@ class Xr final : public RuntimesProvider {
         }
     };
 
+    // The event of a session whose runtime has other bounds of the area that the person walks in, with the area inside them in square meters, 0 for a runtime that no longer knows any, which scripts hear as `xrBoundsChanged`.
+    struct BoundsChanged {
+        float area = 0.0F;
+
+        static void describe(core::TypeBuilder<BoundsChanged>& type) {
+            type.name("XrBoundsChanged").category(core::TypeDescriptor::Category::Event).field<&BoundsChanged::area>("area");
+        }
+    };
+
+    // The event of a session whose bounds hold the head of the person on the other side than before, once the session first knows on which side the head is and whenever the head goes to the other side, which scripts hear as `xrBoundsCrossed`.
+    struct BoundsCrossed {
+        bool inside = false;
+
+        static void describe(core::TypeBuilder<BoundsCrossed>& type) {
+            type.name("XrBoundsCrossed").category(core::TypeDescriptor::Category::Event).field<&BoundsCrossed::inside>("inside");
+        }
+    };
+
     // Why the app has no session: the person or the system refused it, the runtime lacks the mode or a feature that the session needs, or the runtime failed to open it.
     enum class Refusal : std::uint8_t {
         Denied,
@@ -109,7 +127,7 @@ class Xr final : public RuntimesProvider {
     void inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done);
     void open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done);
     void hear(Session& session, const SessionClient::Event& event);
-    void answer(Session& session, const SessionClient::Event& event);
+    void answer(Session& session, Opening opening);
     [[nodiscard]] std::vector<RuntimeClient> getOrder() const;
 
     core::Engine* engine = nullptr;
@@ -118,6 +136,7 @@ class Xr final : public RuntimesProvider {
     std::vector<HaylenHandle> order;
     std::vector<std::shared_ptr<Session>> sessions;
     std::vector<Pending> pending;
+    std::vector<BoundsCrossed> crossings;
     std::unique_ptr<core::LifetimeSource> alive;
 };
 

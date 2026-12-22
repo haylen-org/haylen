@@ -6,6 +6,7 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionProvider.hpp"
 
@@ -52,6 +53,13 @@ class InlineSession final : public SessionProvider {
     void updateLayer(std::uint64_t layer, const SessionClient::LayerShape& shape) override;
     [[nodiscard]] SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;
     void removeLayer(std::uint64_t layer) override;
+
+    // An inline session shows in the window and has no space `stage`, so it has no bounds.
+    [[nodiscard]] std::uint32_t getBoundsCount() noexcept override {
+        return 0;
+    }
+
+    [[nodiscard]] math::Vec2 getBoundsPoint(std::uint32_t index) override;
 
     // An inline session shows in the window, whose own input reaches the app, so it has no sources of input.
     [[nodiscard]] std::uint32_t getInputCount() noexcept override {

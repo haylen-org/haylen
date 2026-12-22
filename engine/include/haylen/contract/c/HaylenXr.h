@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `21553b3ee73c984921b45d7a882fe735605a82420ca26a0e8cc5f0e23641b707`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `a067f0300b0f84e6fec528ef1770e11064b833563f1077998a84860ccacaf5eb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -48,7 +48,7 @@ enum HaylenXrSessionState { HAYLEN_XR_SESSION_STATE_IDLE = 0, HAYLEN_XR_SESSION_
 enum HaylenXrSessionSpace { HAYLEN_XR_SESSION_SPACE_LOCAL = 0, HAYLEN_XR_SESSION_SPACE_LOCAL_FLOOR = 1, HAYLEN_XR_SESSION_SPACE_STAGE = 2, HAYLEN_XR_SESSION_SPACE_UNBOUNDED = 3, HAYLEN_XR_SESSION_SPACE_VIEWER = 4 };
 
 // What happened to the session.
-enum HaylenXrSessionEventKind { HAYLEN_XR_SESSION_EVENT_KIND_STATE_CHANGED = 0, HAYLEN_XR_SESSION_EVENT_KIND_DENIED = 1, HAYLEN_XR_SESSION_EVENT_KIND_UNSUPPORTED = 2, HAYLEN_XR_SESSION_EVENT_KIND_FAILED = 3 };
+enum HaylenXrSessionEventKind { HAYLEN_XR_SESSION_EVENT_KIND_STATE_CHANGED = 0, HAYLEN_XR_SESSION_EVENT_KIND_DENIED = 1, HAYLEN_XR_SESSION_EVENT_KIND_UNSUPPORTED = 2, HAYLEN_XR_SESSION_EVENT_KIND_FAILED = 3, HAYLEN_XR_SESSION_EVENT_KIND_BOUNDS_CHANGED = 4 };
 
 // What the image of a view is.
 enum HaylenXrSessionTargetKind { HAYLEN_XR_SESSION_TARGET_KIND_WINDOW = 0, HAYLEN_XR_SESSION_TARGET_KIND_TEXTURE = 1, HAYLEN_XR_SESSION_TARGET_KIND_FRAMEBUFFER = 2, HAYLEN_XR_SESSION_TARGET_KIND_CUBE = 3 };
@@ -218,6 +218,10 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*removeLayer)(void* self, uint64_t layer, HaylenError* error);
     // Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room.
     HaylenResult (*locate)(void* self, uint32_t space, uint32_t base, HaylenXrSessionLocation* result, HaylenError* error);
+    // Reads the bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage`, and returns its points, which `getBoundsPoint` then returns, 0 where the runtime knows no bounds or the session did not ask for `stage`.
+    uint32_t (*getBoundsCount)(void* self);
+    // Returns a point of the bounds that `getBoundsCount` read last, in meters on the floor of the space `stage`, as its `x` and its `z`.
+    HaylenResult (*getBoundsPoint)(void* self, uint32_t index, HaylenVec2* result, HaylenError* error);
     // Returns the sources of input of the frame that `beginFrame` read, which a person adds by taking a controller, raising a hand or touching the screen and removes by putting it away.
     uint32_t (*getInputCount)(void* self);
     // Returns the state of a source of input of the frame that `beginFrame` read.

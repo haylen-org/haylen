@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c33f9e093b1e8d05fad7d72225777c1e91d207fcdec9a0ab67109cba744b3e0a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c1b09506876e8a47f328a3d354261e18c779459adac5f46828cca576d4b5cc84`.
 #pragma once
 
 #include <exception>
@@ -128,6 +128,33 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
             haylen::lua::Stack::push(L, base);
             callMethod(L, 2, 1);
             result = readXrSessionLocation(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::uint32_t getBoundsCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getBoundsCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] haylen::math::Vec2 getBoundsPoint(std::uint32_t index) override {
+        haylen::math::Vec2 result{};
+        // clang-format off
+        runMethod("getBoundsPoint", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
         });
         // clang-format on
         return result;

@@ -4690,6 +4690,7 @@ class HaylenPageXr {
         HaylenPageXr.followInputs(entry, session);
         this.report(id, "stateChanged", "ready", "");
         this.followVisibility(id, entry);
+        this.followBounds(id, entry);
         session.requestAnimationFrame((time, frame) => this.play(entry, time, frame));
     }
 
@@ -5177,6 +5178,39 @@ class HaylenPageXr {
 
         HaylenPageXr.writePose(values, 0, pose.transform);
         return pose.emulatedPosition ? 0 : 1;
+    }
+
+    // The bounded floor space tells its bounds once the session runs and again after each reset, such as when the person set the area up again.
+    followBounds(id, entry) {
+        const stage = entry.spaces.get("stage");
+        if (!stage) {
+            return;
+        }
+
+        stage.addEventListener("reset", () => this.report(id, "boundsChanged", HaylenPageXr.kStates[entry.session.visibilityState], ""));
+        if (HaylenPageXr.boundsOf(entry).length > 0) {
+            this.report(id, "boundsChanged", HaylenPageXr.kStates[entry.session.visibilityState], "");
+        }
+    }
+
+    static boundsOf(entry) {
+        return entry?.spaces.get("stage")?.boundsGeometry ?? [];
+    }
+
+    boundsCount(id) {
+        return HaylenPageXr.boundsOf(this.sessions.get(id)).length;
+    }
+
+    // Each point of the bounds lies on the floor, so the page writes its x and its z.
+    bounds(id, values) {
+        const points = HaylenPageXr.boundsOf(this.sessions.get(id));
+        const count = Math.min(points.length, Math.floor(values.length / 2));
+        for (let index = 0; index < count; ++index) {
+            values[index * 2] = points[index].x;
+            values[index * 2 + 1] = points[index].z;
+        }
+
+        return count * 2;
     }
 
     frameRates(id, values) {

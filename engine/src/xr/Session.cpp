@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -11,6 +14,8 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/ControlKind.hpp"
+#include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Segment2D.hpp"
 #include "xr/InputDevice.hpp"
 
 namespace haylen::xr {
@@ -44,6 +49,41 @@ Session::Location Session::locate(Space target) const {
     }
 
     return client.locate(target, space);
+}
+
+std::optional<Session::Pose> Session::getViewerPose() const noexcept {
+    if (views.empty()) {
+        return std::nullopt;
+    }
+
+    math::Vec3 middle;
+    for (const View& view : views) {
+        middle = middle + view.pose.position;
+    }
+
+    return Pose{.position = middle / static_cast<float>(views.size()), .orientation = views.front().pose.orientation};
+}
+
+// The point lies on the floor of the space `stage`, where the bounds are, and a point inside them takes the distance to their nearest edge as it is.
+float Session::getBoundsDistance(math::Vec3 point) const {
+    if (bounds.empty()) {
+        throw std::logic_error("The session of XR has no bounds. Ask for the space \"stage\" when the session opens, on a runtime that knows the area that the person walks in.");
+    }
+
+    math::Vec3 local = point;
+    if (space != Space::Stage) {
+        const Location stage = locate(Space::Stage);
+        local = stage.pose.orientation.getInverse().rotate(point - stage.pose.position);
+    }
+
+    const math::Vec2 floor{local.x, local.z};
+    float nearest = std::numeric_limits<float>::infinity();
+    for (std::size_t index = 0; index < bounds.size(); ++index) {
+        const math::Segment2D edge{.start = bounds[index], .end = bounds[(index + 1) % bounds.size()]};
+        nearest = std::min(nearest, math::Geometry2D::distanceToSegment(edge, floor));
+    }
+
+    return math::Geometry2D::contains(bounds, floor) ? nearest : -nearest;
 }
 
 std::vector<float> Session::getFrameRates() const {
@@ -184,7 +224,9 @@ void Session::apply(const SessionClient::Event& event) {
         return;
     }
 
-    if (event.kind == SessionClient::EventKind::StateChanged) {
+    if (event.kind == SessionClient::EventKind::BoundsChanged) {
+        readBounds();
+    } else if (event.kind == SessionClient::EventKind::StateChanged) {
         state = event.state;
     } else {
         state = State::Ended;
@@ -194,6 +236,7 @@ void Session::apply(const SessionClient::Event& event) {
         views.clear();
         targets.clear();
         shown = false;
+        insideBounds.reset();
         readLayers();
         dropInputs();
     }
@@ -222,7 +265,35 @@ void Session::beginFrame() {
 
     readLayers();
     readInputs();
+    followBounds();
     begun = true;
+}
+
+// The bounds take the storage of the bounds before them, and a head inside the old bounds tells again where it is in the new ones.
+void Session::readBounds() {
+    const std::uint32_t count = client.getBoundsCount();
+    bounds.resize(count);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        bounds[index] = client.getBoundsPoint(index);
+    }
+
+    insideBounds.reset();
+}
+
+// The head crosses the bounds once the session first knows on which side it is, and whenever it goes to the other side.
+void Session::followBounds() {
+    const std::optional<Pose> viewer = getViewerPose();
+    if (bounds.empty() || !viewer) {
+        insideBounds.reset();
+        return;
+    }
+
+    const bool inside = getBoundsDistance(viewer->position) >= 0.0F;
+    if (insideBounds != inside) {
+        crossing = inside;
+    }
+
+    insideBounds = inside;
 }
 
 // Each source keeps its profile and its input device while the runtime lists it, so a frame reads the profile and adds a device only for a source that arrived, and reuses the storage of the frame before.
@@ -351,6 +422,9 @@ void Session::release() noexcept {
     std::exchange(client, {}).release();
     listener = {};
     state = State::Ended;
+    bounds.clear();
+    insideBounds.reset();
+    crossing.reset();
     views.clear();
     targets.clear();
     shown = false;

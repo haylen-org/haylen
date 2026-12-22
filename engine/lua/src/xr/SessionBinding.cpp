@@ -14,6 +14,8 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "runtime/Owners.hpp"
 #include "xr/LayerBinding.hpp"
 
@@ -117,6 +119,37 @@ int SessionBinding::locate(lua_State* L) {
     return 1;
 }
 
+// Answers `{position, orientation}` of the head in the space of the session, or nil before the first frame.
+int SessionBinding::viewer(lua_State* L) {
+    const std::optional<haylen::xr::Session::Pose> pose = lua::Userdata::check<haylen::xr::Session>(L, 1).getViewerPose();
+    if (!pose) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 2);
+    pushPose(L, *pose);
+    return 1;
+}
+
+// The bounds are a list of points on the floor of the space `stage`, each its `x` and its `z`.
+int SessionBinding::bounds(lua_State* L) {
+    const std::span<const haylen::math::Vec2> points = lua::Userdata::check<haylen::xr::Session>(L, 1).getBounds();
+    lua_createtable(L, static_cast<int>(points.size()), 0);
+    for (std::size_t index = 0; index < points.size(); ++index) {
+        lua::Stack::push(L, points[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int SessionBinding::boundsDistance(lua_State* L) {
+    const haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 1);
+    lua::Stack::push(L, session.getBoundsDistance(lua::Stack::read<haylen::math::Vec3>(L, 2)));
+    return 1;
+}
+
 // Each source is `{id, device, handedness, targetRayMode, hand, profile, aim, grip}`, where `aim` and `grip` are `{tracked, position, orientation}` and a source that nobody holds has no `grip`, while its buttons, triggers, sticks and touches reach the action map through its input device.
 int SessionBinding::inputSources(lua_State* L) {
     const std::span<const haylen::xr::Session::InputSource> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getInputSources();
@@ -217,7 +250,7 @@ int SessionBinding::close(lua_State* L) {
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr
