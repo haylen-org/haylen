@@ -1562,18 +1562,42 @@ Animation DocumentParser::readAnimation(const core::Json& object, const std::str
         channel.extras = readExtras(entry);
         channel.extensions = readExtensions(entry, channelOwner);
 
-        // A path that glTF 2.0 does not define belongs to an extension, whose channel stays out of the channels of the core.
+        // A path that neither glTF 2.0 nor `KHR_animation_pointer` defines belongs to another extension, whose channel stays out of the channels of the file.
         if (!found) {
             continue;
         }
 
         channel.path = *found;
+        if (channel.path == Animation::Path::Pointer) {
+            channel.pointer = readPointer(channel, targetOwner);
+        }
+
         animation.channels.push_back(std::move(channel));
     }
 
     animation.extras = readExtras(object);
     animation.extensions = readExtensions(object, owner);
     return animation;
+}
+
+// A channel of `KHR_animation_pointer` names its property by the JSON pointer in the extension of its target, and no node.
+std::string DocumentParser::readPointer(const Animation::Channel& channel, const std::string& owner) {
+    if (channel.node) {
+        diagnostics.invalid(Problem::InvalidValue, owner + " names a node and the path \"pointer\", whose property its pointer names alone");
+    }
+
+    const std::string extensionOwner = Diagnostics::key(kAnimationPointer, owner);
+    const core::Json* extension = findExtension(channel.targetExtensions, kAnimationPointer, owner);
+    if (extension == nullptr) {
+        diagnostics.invalid(Problem::MissingProperty, owner + " has the path \"pointer\" and lacks the extension \"KHR_animation_pointer\" that holds the pointer");
+    }
+
+    std::string pointer = readString(*extension, "pointer", extensionOwner);
+    if (!pointer.starts_with('/')) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("pointer", extensionOwner) + " holds \"" + pointer + "\", which is no JSON pointer that starts with a slash");
+    }
+
+    return pointer;
 }
 
 void DocumentParser::readAnimations() {

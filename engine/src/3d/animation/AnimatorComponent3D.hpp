@@ -79,6 +79,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::size_t slot = 0;
     };
 
+    // A boolean track of the playing clip whose property is `visible`, which shows and hides a node of the subtree of the animator by steps, so a crossfade never mixes it.
+    struct VisibilityTrack {
+        std::size_t offset = 0;
+        nodes3d::Node3D node{};
+    };
+
     // The weights of the morph targets of one node as of the last update, mixed from the playing clip and the clip that fades out.
     struct MorphWeights {
         nodes3d::Node3D node{};
@@ -171,6 +177,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<PluginTrack> pluginTracks{};
         std::vector<WeightsTrack> weightsTracks{};
         std::vector<PropertyTrack> propertyTracks{};
+        std::vector<VisibilityTrack> visibilityTracks{};
         std::vector<MorphWeights> morphWeights{};
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
@@ -245,8 +252,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets to the nodes of the subtree of the animator by their names, those whose property names a track of a plugin to that track, and those whose property names a property of a component of a node of the subtree to that property. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers, and as `bindProperty` does.
+        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets, and those of the playing clip that show or hide a node, to the nodes of the subtree of the animator by their names, those whose property names a track of a plugin to that track, and those whose property names a property of a component of a node of the subtree to that property. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers, and as `bindProperty` does.
         void bind();
+        void bindVisibility(const Clip3D& played);
         void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
 
         // The property of a component that a track names as `<component>.<property>`, or nothing for a track whose target names no node of the subtree or whose node holds no component of that name, which keeps a value that the app reads. Throws `std::invalid_argument` for a property that the component lacks, or that keys of the type of the track cannot write.

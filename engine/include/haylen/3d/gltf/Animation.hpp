@@ -13,14 +13,15 @@
 
 namespace haylen::gltf {
 
-// Keyframes that move the translation, rotation, scale or morph weights of nodes over time in seconds. Each channel connects one property of one node to a sampler, whose input accessor holds the times and whose output accessor holds the values.
+// Keyframes that move properties of the file over time in seconds: the translation, rotation, scale or morph weights of nodes, or any property that a pointer of `KHR_animation_pointer` names. Each channel connects one property to a sampler, whose input accessor holds the times and whose output accessor holds the values.
 struct Animation {
-    // The property of a node that a channel animates.
+    // The property of a node that a channel animates, or the pointer of `KHR_animation_pointer`, whose channel names its property in `pointer`.
     enum class Path : std::uint8_t {
         Translation,
         Rotation,
         Scale,
         Weights,
+        Pointer,
     };
 
     struct Sampler {
@@ -32,11 +33,12 @@ struct Animation {
         core::Json extensions;
     };
 
-    // A channel without a node targets what an extension names, and the reader keeps it for that extension.
+    // A channel of a core path names its node, and a channel of the path `Pointer` names no node and holds the JSON pointer of the property it animates, such as `/materials/0/pbrMetallicRoughness/baseColorFactor`.
     struct Channel {
         std::size_t sampler = 0;
         std::optional<std::size_t> node;
         Path path = Path::Translation;
+        std::string pointer;
         core::Json extras;
         core::Json extensions;
         core::Json targetExtras;
@@ -55,7 +57,7 @@ struct Animation {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::gltf::Animation::Path> : EnumTable<haylen::gltf::Animation::Path> {
-    static constexpr std::array<Entry, 4> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}}};
+    static constexpr std::array<Entry, 5> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}, {"pointer", Value::Pointer}}};
 };
 
 } // namespace haylen::core

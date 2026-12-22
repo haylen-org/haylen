@@ -2,21 +2,52 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 
 namespace haylen::animation3d {
 
-// Makes the clip of an animation of a glTF document: a track for each channel that targets a node, with the times and values of its sampler as the accessor reader gives them. It checks what it reads again, since a document can come from code as well as from the reader, and refuses what does not make a clip with the `gltf::ReadError` of the file, which names the file and the animation.
+// Makes the clip of an animation of a glTF document: a track for each channel that targets a node, and for each pointer of `KHR_animation_pointer` the tracks of what it animates, with the times and values of its sampler as the accessor reader gives them. It checks what it reads again, since a document can come from code as well as from the reader, and refuses what does not make a clip with the `gltf::ReadError` of the file, which names the file and the animation.
 class GltfClip3DReader final {
   public:
-    [[nodiscard]] static Clip3D read(const gltf::Document& document, std::size_t animation);
+    [[nodiscard]] static Clip3D read(const gltf::Document& file, std::size_t index);
+
+    // Whether the clip keys what a channel animates, as `Clip3D::keysGltfChannel` tells.
+    [[nodiscard]] static bool keys(const gltf::Animation::Channel& channel);
 
   private:
-    [[nodiscard]] static Track3D readChannel(const gltf::Document& document, std::size_t animation, std::size_t channel, const std::string& target);
-    [[noreturn]] static void fail(const gltf::Document& document, std::size_t animation, gltf::ReadError::Problem problem, const std::string& reason);
+    // What one track of a channel keys: its target and property, the type of its keys and of the values of the file, how many morph targets each key weighs, and how the values of the file become those of the track.
+    struct Binding {
+        std::string target;
+        std::string property;
+        Track3D::Type type = Track3D::Type::Number;
+        gltf::Accessor::Type expected = gltf::Accessor::Type::Scalar;
+        std::size_t morphTargets = 0;
+        float scale = 1.0F;
+    };
+
+    GltfClip3DReader(const gltf::Document& file, std::size_t index);
+
+    [[nodiscard]] Clip3D read();
+    void addChannel(std::size_t channel);
+    void addPointer(std::size_t channel, const gltf::AnimationPointer& pointer);
+    void addMeshWeights(std::size_t channel, std::size_t mesh);
+    void addParts(std::size_t channel, const gltf::AnimationPointer& pointer, const std::string& property, Track3D::Type type, float scale);
+    [[nodiscard]] Track3D readChannel(std::size_t channel, const Binding& binding) const;
+    [[nodiscard]] std::size_t getMorphTargets(std::size_t channel, std::size_t node) const;
+    [[nodiscard]] static std::vector<float> addAlpha(const std::vector<float>& values, bool cubicSpline);
+    [[noreturn]] void fail(gltf::ReadError::Problem problem, const std::string& reason) const;
+
+    const gltf::Document& document;
+    std::size_t animation = 0;
+    const gltf::Animation& source;
+    std::vector<std::string> names;
+    std::vector<bool> keyedWeights;
+    std::vector<Track3D> tracks;
 };
 
 } // namespace haylen::animation3d

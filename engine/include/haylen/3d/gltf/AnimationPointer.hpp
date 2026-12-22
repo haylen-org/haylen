@@ -1,0 +1,147 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "haylen/3d/gltf/Accessor.hpp"
+#include "haylen/core/EnumTable.hpp"
+
+namespace haylen::gltf {
+
+// A property of a glTF file that the pointer of a channel of `KHR_animation_pointer` names, as the reader knows it: a property of a node, of a mesh, of a camera, of a light of `KHR_lights_punctual` or of a material with its layers and its texture transforms, such as `/materials/2/pbrMetallicRoughness/baseColorFactor`.
+struct AnimationPointer {
+    // The kind of object whose property the pointer names.
+    enum class Object : std::uint8_t {
+        Node,
+        Mesh,
+        Camera,
+        Light,
+        Material,
+    };
+
+    // The property, named after its key in the file, with its layer before it where two layers share a key.
+    enum class Property : std::uint8_t {
+        Translation,
+        Rotation,
+        Scale,
+        Weights,
+        Visible,
+        Selectable,
+        Hoverable,
+        OrthographicXmag,
+        OrthographicYmag,
+        OrthographicZnear,
+        OrthographicZfar,
+        PerspectiveAspectRatio,
+        PerspectiveYfov,
+        PerspectiveZnear,
+        PerspectiveZfar,
+        Color,
+        Intensity,
+        Range,
+        SpotInnerConeAngle,
+        SpotOuterConeAngle,
+        BaseColorFactor,
+        MetallicFactor,
+        RoughnessFactor,
+        AlphaCutoff,
+        EmissiveFactor,
+        NormalScale,
+        OcclusionStrength,
+        EmissiveStrength,
+        Ior,
+        Dispersion,
+        TransmissionFactor,
+        ThicknessFactor,
+        AttenuationDistance,
+        AttenuationColor,
+        ClearcoatFactor,
+        ClearcoatRoughnessFactor,
+        ClearcoatNormalScale,
+        SpecularFactor,
+        SpecularColorFactor,
+        SheenColorFactor,
+        SheenRoughnessFactor,
+        IridescenceFactor,
+        IridescenceIor,
+        IridescenceThicknessMinimum,
+        IridescenceThicknessMaximum,
+        AnisotropyStrength,
+        AnisotropyRotation,
+        DiffuseTransmissionFactor,
+        DiffuseTransmissionColorFactor,
+        RetroreflectionFactor,
+        TextureOffset,
+        TextureRotation,
+        TextureScale,
+    };
+
+    // The texture of a material whose `KHR_texture_transform` a pointer names, or none.
+    enum class Texture : std::uint8_t {
+        None,
+        BaseColor,
+        MetallicRoughness,
+        Normal,
+        Occlusion,
+        Emissive,
+        Clearcoat,
+        ClearcoatRoughness,
+        ClearcoatNormal,
+        Specular,
+        SpecularColor,
+        SheenColor,
+        SheenRoughness,
+        Iridescence,
+        IridescenceThickness,
+        Anisotropy,
+        DiffuseTransmission,
+        DiffuseTransmissionColor,
+        Transmission,
+        Thickness,
+        Retroreflection,
+    };
+
+    Object object = Object::Node;
+    std::size_t index = 0;
+    Property property = Property::Translation;
+    Texture texture = Texture::None;
+
+    // The property that a pointer names, or none for a pointer that names a property the reader does not know, such as one of an extension of another vendor.
+    [[nodiscard]] static std::optional<AnimationPointer> parse(std::string_view pointer);
+
+    // The type of the elements of the values that a channel gives the property: `Scalar` for a number, a boolean or the morph weights, whose channel gives one number for each morph target.
+    [[nodiscard]] Accessor::Type getType() const noexcept;
+
+    // Whether the property holds a boolean, which the values give as unsigned bytes that are true unless they are 0.
+    [[nodiscard]] bool isBoolean() const noexcept;
+
+  private:
+    // The index of an object at the start of `rest`, written without leading zeros and followed by a slash, which leaves `rest` after the slash.
+    [[nodiscard]] static std::optional<std::size_t> readIndex(std::string_view& rest) noexcept;
+    [[nodiscard]] static std::optional<AnimationPointer> parseMaterial(std::size_t index, std::string_view path) noexcept;
+};
+
+} // namespace haylen::gltf
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::gltf::AnimationPointer::Object> : EnumTable<haylen::gltf::AnimationPointer::Object> {
+    static constexpr std::array<Entry, 5> kNames{{{"node", Value::Node}, {"mesh", Value::Mesh}, {"camera", Value::Camera}, {"light", Value::Light}, {"material", Value::Material}}};
+};
+
+template <> struct EnumNames<haylen::gltf::AnimationPointer::Property> : EnumTable<haylen::gltf::AnimationPointer::Property> {
+    static constexpr std::array<Entry, 53> kNames{{
+        {"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}, {"visible", Value::Visible}, {"selectable", Value::Selectable}, {"hoverable", Value::Hoverable}, {"orthographicXmag", Value::OrthographicXmag}, {"orthographicYmag", Value::OrthographicYmag}, {"orthographicZnear", Value::OrthographicZnear}, {"orthographicZfar", Value::OrthographicZfar}, {"perspectiveAspectRatio", Value::PerspectiveAspectRatio}, {"perspectiveYfov", Value::PerspectiveYfov}, {"perspectiveZnear", Value::PerspectiveZnear}, {"perspectiveZfar", Value::PerspectiveZfar}, {"color", Value::Color}, {"intensity", Value::Intensity}, {"range", Value::Range}, {"spotInnerConeAngle", Value::SpotInnerConeAngle}, {"spotOuterConeAngle", Value::SpotOuterConeAngle}, {"baseColorFactor", Value::BaseColorFactor}, {"metallicFactor", Value::MetallicFactor}, {"roughnessFactor", Value::RoughnessFactor}, {"alphaCutoff", Value::AlphaCutoff}, {"emissiveFactor", Value::EmissiveFactor}, {"normalScale", Value::NormalScale}, {"occlusionStrength", Value::OcclusionStrength}, {"emissiveStrength", Value::EmissiveStrength}, {"ior", Value::Ior}, {"dispersion", Value::Dispersion}, {"transmissionFactor", Value::TransmissionFactor}, {"thicknessFactor", Value::ThicknessFactor}, {"attenuationDistance", Value::AttenuationDistance}, {"attenuationColor", Value::AttenuationColor}, {"clearcoatFactor", Value::ClearcoatFactor}, {"clearcoatRoughnessFactor", Value::ClearcoatRoughnessFactor}, {"clearcoatNormalScale", Value::ClearcoatNormalScale}, {"specularFactor", Value::SpecularFactor}, {"specularColorFactor", Value::SpecularColorFactor}, {"sheenColorFactor", Value::SheenColorFactor}, {"sheenRoughnessFactor", Value::SheenRoughnessFactor}, {"iridescenceFactor", Value::IridescenceFactor}, {"iridescenceIor", Value::IridescenceIor}, {"iridescenceThicknessMinimum", Value::IridescenceThicknessMinimum}, {"iridescenceThicknessMaximum", Value::IridescenceThicknessMaximum}, {"anisotropyStrength", Value::AnisotropyStrength}, {"anisotropyRotation", Value::AnisotropyRotation}, {"diffuseTransmissionFactor", Value::DiffuseTransmissionFactor}, {"diffuseTransmissionColorFactor", Value::DiffuseTransmissionColorFactor}, {"retroreflectionFactor", Value::RetroreflectionFactor}, {"textureOffset", Value::TextureOffset}, {"textureRotation", Value::TextureRotation}, {"textureScale", Value::TextureScale},
+    }};
+};
+
+template <> struct EnumNames<haylen::gltf::AnimationPointer::Texture> : EnumTable<haylen::gltf::AnimationPointer::Texture> {
+    static constexpr std::array<Entry, 21> kNames{{
+        {"none", Value::None}, {"baseColor", Value::BaseColor}, {"metallicRoughness", Value::MetallicRoughness}, {"normal", Value::Normal}, {"occlusion", Value::Occlusion}, {"emissive", Value::Emissive}, {"clearcoat", Value::Clearcoat}, {"clearcoatRoughness", Value::ClearcoatRoughness}, {"clearcoatNormal", Value::ClearcoatNormal}, {"specular", Value::Specular}, {"specularColor", Value::SpecularColor}, {"sheenColor", Value::SheenColor}, {"sheenRoughness", Value::SheenRoughness}, {"iridescence", Value::Iridescence}, {"iridescenceThickness", Value::IridescenceThickness}, {"anisotropy", Value::Anisotropy}, {"diffuseTransmission", Value::DiffuseTransmission}, {"diffuseTransmissionColor", Value::DiffuseTransmissionColor}, {"transmission", Value::Transmission}, {"thickness", Value::Thickness}, {"retroreflection", Value::Retroreflection},
+    }};
+};
+
+} // namespace haylen::core

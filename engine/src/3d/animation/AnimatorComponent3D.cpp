@@ -374,6 +374,7 @@ void AnimatorComponent3D::Animator::start() {
     pluginTracks.clear();
     weightsTracks.clear();
     propertyTracks.clear();
+    visibilityTracks.clear();
     morphWeights.clear();
     fading.reset();
     fadingBoneTracks.clear();
@@ -925,12 +926,28 @@ void AnimatorComponent3D::Animator::restoreTree(const Animator3D::State& state) 
 
 void AnimatorComponent3D::Animator::bind() {
     bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks, weightsTracks, propertyTracks);
+    bindVisibility(player->getClip());
     if (fading) {
         bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
     }
     matchFading();
     bindRoot();
     gatherWeights();
+}
+
+void AnimatorComponent3D::Animator::bindVisibility(const Clip3D& played) {
+    visibilityTracks.clear();
+    const std::span<const Track3D> tracks = played.getTracks();
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        if (tracks[index].getType() != Track3D::Type::Boolean || tracks[index].getProperty() != "visible") {
+            continue;
+        }
+
+        nodes3d::Node3D target = findNode(node, tracks[index].getTarget());
+        if (target.isValid()) {
+            visibilityTracks.push_back({.offset = played.getValueOffset(index), .node = std::move(target)});
+        }
+    }
 }
 
 // A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
@@ -1364,6 +1381,14 @@ void AnimatorComponent3D::Animator::writeNodes() const {
         case Part::Scale:
             moved.setScale({value[0], value[1], value[2]});
             break;
+        }
+    }
+
+    for (const VisibilityTrack& track : visibilityTracks) {
+        const bool visible = values[track.offset] >= 0.5F;
+        if (track.node.isValid() && track.node.isVisible() != visible) {
+            nodes3d::Node3D shown = track.node;
+            shown.setVisible(visible);
         }
     }
 

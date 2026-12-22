@@ -123,6 +123,18 @@ local placed = boxes:instantiate(tree)
 placed:find('Hidden').visible = true
 ```
 
+## Animated materials of glTF
+
+A channel of `KHR_animation_pointer` that animates a property of a material, such as the base color of a lamp that glows or the offset of the texture of a conveyor belt, plays on the copies of the model that the app places. The first update of a clip that animates a material gives each copy a material of its own in the place of the material of the file, in every slot of the copy that shows it, so two copies that play at different times keep their own colors. The base color, the emissive color and the other colors come from the linear colors of the file, and the offset, rotation and scale of a texture transform reach the texture or the map of a layer that reads that texture. A material keeps the last values that its clip gave it, and a copy shows the materials of the file again once it shows another variant of its materials or hot reload reads the file again.
+
+```lua
+local sign = assets.load('models/neon-sign.glb'):instantiate(tree)
+local animator = animation3d.animator(sign:component('animator3d'))
+animator.clip = 'flicker'
+```
+
+A crossfade into a clip that does not animate a property of a material moves it toward zero by the share of the fade that is left, as every [track of a plugin](animation.md#tracks-and-blend-nodes-of-plugins) does, so a clip that hands a material to another clip keys its properties too.
+
 ## Levels of detail of glTF
 
 A node of a file that uses `MSFT_lod` names the nodes of its lower levels of detail, each simpler than the one before it, and the `MSFT_screencoverage` of its `extras` gives the share of the screen below which each level gives way to the next. Such a node draws a mesh of its own: its mesh is the first level and the mesh of each lower node a [level of detail](meshes.md) of it, with the materials of that node. A level takes the square root of its share of the screen as its `screenSize`, the share of the narrower side of the view, since the file measures the area of the screen and the renderer one side of the view. A share past the lower levels, such as the last of `[0.25, 0.04, 0.0025]` for two lower levels, makes a last level that draws nothing, so a far rock disappears instead of drawing a few pixels. The mesh of a lower level takes the place of the mesh of the node, so the transform of a lower node counts for nothing, and a lower node with children, copies, a camera, a light or another skin than the node fails to load with a sentence that names it. A material with lower levels of `MSFT_lod` follows the levels of the node: each level of detail draws its primitives with the level of the same place of their material, or its lowest level past its levels, so a far rock draws with a lighter material too, while the model loads every material before it draws. A node without `MSFT_screencoverage` draws its first level with the full materials, since the file gives no share to switch at. The levels stay in the `lods` and `lodCoverages` of the node and the `lods` of the material in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes).
@@ -170,7 +182,7 @@ graphics3d.render(world, graphics3d.camera(tour, camera))
 
 ## What a model draws
 
-A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
+A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes and everything that the [pointers of its animations](animation.md#clips-of-gltf-files) name, and the property `skippedChannels` counts the channels that its clips do not play, which the log also reports, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
 
 ## From C++
 

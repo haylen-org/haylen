@@ -12,6 +12,7 @@
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/MaterialTrack3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
@@ -22,11 +23,13 @@
 #include "3d/graphics/RenderWorldPart3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/animation/TracksClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -73,6 +76,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.require(animation3d::Animation3DPlugin::kService, animationObject, core::PluginDefinition::Need::Optional);
+    definition.require(animation::TracksClient::kName, tracksObject, core::PluginDefinition::Need::Optional);
     definition.require(ui::Ui::kService, uiObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
@@ -138,6 +142,12 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     copies = std::make_unique<ModelCopies3D>(ModelInstancer3D::Types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light});
+    const animation::TracksClient tracks(tracksObject);
+    if (tracks.isPresent()) {
+        materialTrack = std::make_unique<MaterialTrack3D>(*copies);
+        materialTrackHandle = tracks.add(animation3d::Clip3D::kMaterialTrack, materialTrack->getClient(), 0);
+    }
+
     addModelType(engine);
     addModelViews(engine);
 }
@@ -170,7 +180,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
         .finalize = [](ModelLoad load, const assets::Manager::Request&) {
-            warnOfSkippedPrimitives(*load.data);
+            warnOfSkippedParts(*load.data);
             return std::make_shared<Model3D>(load.upload.finish());
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
@@ -185,13 +195,17 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
 }
 
 Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) {
-    warnOfSkippedPrimitives(data);
+    warnOfSkippedParts(data);
     return Model3D::create(device, data);
 }
 
-void Graphics3DPlugin::warnOfSkippedPrimitives(const ModelData3D& data) {
+void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
     if (data.skippedPrimitives > 0) {
         core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model does not draw. Make them triangles in the tool that made the file to draw them.", data.file, data.skippedPrimitives);
+    }
+
+    if (data.skippedChannels > 0) {
+        core::Log::warning("The animations of the model \"{}\" hold {} channels that its clips do not play, which animate what Haylen does not read, such as the selectability of a node or a property of an extension of another vendor.", data.file, data.skippedChannels);
     }
 }
 
@@ -213,6 +227,11 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     transitions.clear();
+    if (materialTrackHandle != 0) {
+        animation::TracksClient(tracksObject).remove(std::exchange(materialTrackHandle, 0));
+    }
+
+    materialTrack.reset();
     copies.reset();
     meshPicks.disconnect();
     passesService->stop();

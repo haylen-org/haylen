@@ -617,6 +617,19 @@ TEST_F(ReaderTest, ReadsTheImageLightOfAScene) {
     EXPECT_FALSE(read("cube.glb").scenes.at(0).imageLight);
 }
 
+// A channel of `KHR_animation_pointer` names no node and keeps its pointer, whatever property it names.
+TEST_F(ReaderTest, ReadsTheChannelsOfAnimationPointers) {
+    const Document document = read("animation-pointer.glb");
+    const std::vector<Animation::Channel>& channels = document.animations.at(0).channels;
+    ASSERT_EQ(channels.size(), 8U);
+    EXPECT_EQ(channels[0].path, Animation::Path::Pointer);
+    EXPECT_FALSE(channels[0].node.has_value());
+    EXPECT_EQ(channels[0].pointer, "/nodes/0/translation");
+    EXPECT_EQ(channels[4].pointer, "/materials/0/pbrMetallicRoughness/baseColorFactor");
+    EXPECT_EQ(channels[7].pointer, "/materials/0/extensions/VENDOR_materials_glow/glowFactor");
+    EXPECT_EQ(document.animations[0].samplers[1].interpolation, animation::Interpolation::Step);
+}
+
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");

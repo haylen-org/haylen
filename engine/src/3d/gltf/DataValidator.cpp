@@ -4,11 +4,13 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <set>
 
 #include "3d/gltf/AccessorView.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/AnimationPointer.hpp"
 
 namespace haylen::gltf {
 
@@ -97,7 +99,9 @@ void DataValidator::collect() {
         }
 
         for (const Animation::Channel& channel : animation.channels) {
-            if (channel.node && channel.path == Animation::Path::Rotation) {
+            const std::optional<AnimationPointer> pointer = channel.path == Animation::Path::Pointer ? AnimationPointer::parse(channel.pointer) : std::nullopt;
+            const bool pointedRotation = pointer && pointer->object == AnimationPointer::Object::Node && pointer->property == AnimationPointer::Property::Rotation;
+            if ((channel.node && channel.path == Animation::Path::Rotation) || pointedRotation) {
                 const Animation::Sampler& sampler = animation.samplers[channel.sampler];
                 Checks& rotations = checks[sampler.output];
                 rotations.rotations = "the rotations of " + Diagnostics::item("sampler", channel.sampler, owner);

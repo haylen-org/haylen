@@ -48,6 +48,10 @@ Clip3D Clip3D::fromGltf(const gltf::Document& document, std::size_t animation) {
     return GltfClip3DReader::read(document, animation);
 }
 
+bool Clip3D::keysGltfChannel(const gltf::Document& document, std::size_t animation, std::size_t channel) {
+    return GltfClip3DReader::keys(document.animations.at(animation).channels.at(channel));
+}
+
 Clip3D Clip3D::fromMorphSequence(const MorphSequence& sequence) {
     if (sequence.targetCount == 0) {
         throw std::invalid_argument(std::format("The morph sequence \"{}\" has no targets, while it plays at least one.", sequence.name));

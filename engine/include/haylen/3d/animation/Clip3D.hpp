@@ -53,8 +53,14 @@ class Clip3D final {
     // Throws `std::invalid_argument` for two tracks of the same property of one target, an event at a time that is not finite or below zero or without a name, and a duration shorter than a track or an event.
     explicit Clip3D(Description description);
 
-    // Makes the clip of an animation of a glTF document. Its tracks name each node by its name when no other node of the file takes it, or by the glTF pointer of the node, such as `/nodes/3`, otherwise, so a clip of another file whose nodes carry the same names moves the same nodes, and the bones of `Skeleton3D::fromGltf` take the same names. Throws `std::out_of_range` for an animation the document lacks and `gltf::ReadError` with a sentence that names the file and the animation for data that does not make a clip.
+    // The track of the graphics of 3D that a clip of a glTF file keys for each property of a material that a pointer of `KHR_animation_pointer` names, whose target is the pointer, such as `/materials/0/pbrMetallicRoughness/baseColorFactor`, and whose numbers are those of the file.
+    static constexpr std::string_view kMaterialTrack = "haylen.graphics3d.material";
+
+    // Makes the clip of an animation of a glTF document. Its tracks name each node by its name when no other node of the file takes it, or by the glTF pointer of the node, such as `/nodes/3`, otherwise, so a clip of another file whose nodes carry the same names moves the same nodes, and the bones of `Skeleton3D::fromGltf` take the same names. A channel of `KHR_animation_pointer` keys the transform, the morph weights or the visibility of a node, the morph weights of the nodes of a mesh that do not key their own, the field of view, the orthographic size and the planes of the `camera3d` components of the nodes of a camera, the color, intensity, range and cone of the `light3d` components of the nodes of a light, and the properties of a material through the track `kMaterialTrack`. Throws `std::out_of_range` for an animation the document lacks and `gltf::ReadError` with a sentence that names the file and the animation for data that does not make a clip.
     [[nodiscard]] static Clip3D fromGltf(const gltf::Document& document, std::size_t animation);
+
+    // Whether `fromGltf` keys what a channel of an animation of a glTF document animates, which it does for every channel of a node and every pointer of `KHR_animation_pointer` but those that name the selectability or the hoverability of a node, the width of an orthographic camera or the aspect ratio of a perspective one, which follow the view that draws the camera, and those that name a property the reader does not know.
+    [[nodiscard]] static bool keysGltfChannel(const gltf::Document& document, std::size_t animation, std::size_t channel);
 
     // Throws `std::invalid_argument` for no targets, a rate that is not positive or more keys than `Track3D::kMaxKeys`.
     [[nodiscard]] static Clip3D fromMorphSequence(const MorphSequence& sequence);

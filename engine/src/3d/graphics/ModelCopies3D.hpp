@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -37,6 +38,9 @@ class ModelCopies3D final {
     // The variant of the materials that a copy shows, empty for the materials of the file. Throws as `setVariant` does.
     [[nodiscard]] const std::string& getVariant(const nodes3d::Node3D& root) const;
 
+    // The material of the copy whose root has the key `root` that takes the place of a material of its file, which a clip of the file animates in that copy alone: the first call makes it from the material of the file and puts it in every slot of the meshes of the copy that shows that material, and it keeps the last values the clip gave it until the copy shows another variant or hot reload reads the file again. Throws `std::invalid_argument` for a key that is no root of a copy of a model that lives and for a material that the file lacks.
+    [[nodiscard]] Material3D getAnimatedMaterial(std::uint64_t root, std::size_t material);
+
   private:
     struct Copy {
         const void* state = nullptr;
@@ -44,6 +48,9 @@ class ModelCopies3D final {
         nodes3d::Node3D root;
         std::vector<nodes3d::Node3D> nodes;
         std::string variant;
+
+        // The materials of the file that clips animate in this copy, by their place in the file, with the material of the copy that takes the place of each.
+        std::vector<std::pair<std::size_t, Material3D>> animated;
     };
 
     // One reload: the content that the model had, the content it takes and the component types of the copies.
@@ -84,11 +91,19 @@ class ModelCopies3D final {
     [[nodiscard]] std::size_t findCopy(const nodes3d::Node3D& root) const;
     void showVariant(const Copy& copy, const Model3D& model, std::optional<std::size_t> variant) const;
 
+    // Puts back the materials of the file in the place of the materials that clips animate in a copy.
+    void restoreMaterials(Copy& copy) const;
+    void replaceMaterial(const Copy& copy, const Material3D& from, const Material3D& to) const;
+
     // The materials of a model are those of its file and the default material of glTF that its slots without a material share.
     [[nodiscard]] static bool ownsMaterial(const Model3D& model, const Material3D& material);
 
     ModelInstancer3D::Types types;
     std::vector<Copy> copies;
+
+    // The place of each copy by the key of its root, which every change of the list of copies makes again.
+    std::unordered_map<std::uint64_t, std::size_t> roots;
+    bool rootsCurrent = false;
 };
 
 } // namespace haylen::graphics3d

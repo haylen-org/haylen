@@ -590,6 +590,42 @@ TEST_F(Model3DTest, AnimatesAPropertyOfTheComponentOfANode) {
     EXPECT_THROW(animator.setClip("Glow"), std::invalid_argument);
 }
 
+// The pointers of a glTF animation move the nodes, the cameras and the lights of the copy that plays it and a material that this copy takes for itself, so another copy of the model keeps the material of the file, while the model counts the pointers that no clip keys.
+TEST_F(Model3DTest, AnimatesThePointersOfItsFile) {
+    const Model3D model = load("animation-pointer.glb");
+    EXPECT_EQ(model.getSkippedChannels(), 2U);
+    const nodes3d::Node3D played = graphics().instantiate(model, *tree, {}, {});
+    const nodes3d::Node3D still = graphics().instantiate(model, *tree, {}, {});
+    const animation3d::Animation3DPlugin& animation = app.engine().getService<animation3d::Animation3DPlugin>();
+    animation3d::Animator3D animator(played.findComponent(animation.getAnimatorType()));
+    animator.setClip("Glow");
+    animator.setPaused(true);
+    animator.setTime(0.5F);
+    app.frames(1);
+
+    EXPECT_FLOAT_EQ(played.find("Sign").getPosition().y, 1.0F);
+    EXPECT_TRUE(played.find("Sign").isVisible());
+    EXPECT_FLOAT_EQ(graphics().getLight(played.find("Lamp").findComponent(graphics().getLightType())).intensity, 20.0F);
+    EXPECT_FLOAT_EQ(graphics().getLight(still.find("Lamp").findComponent(graphics().getLightType())).intensity, 10.0F);
+    EXPECT_FLOAT_EQ(graphics().getCamera(played.find("Lens").findComponent(graphics().getCameraType())).fieldOfView, 1.0F);
+
+    // The copy that plays shows a material of its own between red and blue with its texture slid a quarter, and the other copy shows the material of the file.
+    ASSERT_EQ(renderWorld->size(), 2U);
+    const std::span<const std::vector<Material3D>> materials = renderWorld->getInstances().materials;
+    const auto animated = std::ranges::find_if(materials, [&model](const std::vector<Material3D>& slots) { return !(slots.at(0) == model.getMaterials()[0]); });
+    ASSERT_NE(animated, materials.end());
+    EXPECT_EQ(std::ranges::count_if(materials, [&model](const std::vector<Material3D>& slots) { return slots.at(0) == model.getMaterials()[0]; }), 1);
+    const Material3D::Options& options = animated->at(0).getOptions();
+    EXPECT_NEAR(options.baseColor.getLinear().r, 0.5F, 1e-3F);
+    EXPECT_NEAR(options.baseColor.getLinear().b, 0.5F, 1e-3F);
+    EXPECT_FLOAT_EQ(options.baseColorTransform.offset.x, 0.25F);
+
+    animator.setTime(1.0F);
+    app.frames(1);
+    EXPECT_FALSE(played.find("Sign").isVisible());
+    EXPECT_TRUE(still.find("Sign").isVisible());
+}
+
 // The nodes of the scene keep their hierarchy and transforms under the root, which takes the name that the app gives it.
 TEST_F(Model3DTest, PlacesTheHierarchyOfTheScene) {
     const Model3D model = load("hierarchy.glb");

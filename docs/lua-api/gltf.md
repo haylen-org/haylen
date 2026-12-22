@@ -98,6 +98,17 @@ async.spawn(function()
 end)
 ```
 
+### gltf.parsePointer(pointer)
+
+Tells which property a JSON pointer of `KHR_animation_pointer` names, such as the `pointer` of a [channel](#animations), and returns `{object, index, property, texture}`, or nil for a pointer that names no property that the reader knows, such as one of an extension of another vendor. The `object` is the kind of the object, `index` its place in its list counted from zero, `property` the property, and `texture` the texture of a property of a texture transform, which is nil for every other property. The [enum names](#enum-names) list the names of the three.
+
+```lua
+local gltf = require('haylen.gltf')
+
+local target = gltf.parsePointer('/materials/2/pbrMetallicRoughness/baseColorTexture/extensions/KHR_texture_transform/offset')
+print(target.object, target.index, target.property, target.texture)
+```
+
 ### Limits
 
 Every read takes the most that one file may ask the reader to hold, so a hostile file never runs out the memory or the time of the app. A file past a limit fails with a sentence that names the limit it passed.
@@ -123,8 +134,11 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `alphaMode` | `'opaque'`, `'mask'`, `'blend'` |
 | `type` of a camera | `'perspective'`, `'orthographic'` |
 | `type` of a light | `'directional'`, `'point'`, `'spot'` |
-| `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'` |
+| `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'pointer'` |
 | `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
+| `object` of a pointer | `'node'`, `'mesh'`, `'camera'`, `'light'`, `'material'` |
+| `property` of a pointer | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'visible'`, `'selectable'`, `'hoverable'`, `'orthographicXmag'`, `'orthographicYmag'`, `'orthographicZnear'`, `'orthographicZfar'`, `'perspectiveAspectRatio'`, `'perspectiveYfov'`, `'perspectiveZnear'`, `'perspectiveZfar'`, `'color'`, `'intensity'`, `'range'`, `'spotInnerConeAngle'`, `'spotOuterConeAngle'`, `'baseColorFactor'`, `'metallicFactor'`, `'roughnessFactor'`, `'alphaCutoff'`, `'emissiveFactor'`, `'normalScale'`, `'occlusionStrength'`, `'emissiveStrength'`, `'ior'`, `'dispersion'`, `'transmissionFactor'`, `'thicknessFactor'`, `'attenuationDistance'`, `'attenuationColor'`, `'clearcoatFactor'`, `'clearcoatRoughnessFactor'`, `'clearcoatNormalScale'`, `'specularFactor'`, `'specularColorFactor'`, `'sheenColorFactor'`, `'sheenRoughnessFactor'`, `'iridescenceFactor'`, `'iridescenceIor'`, `'iridescenceThicknessMinimum'`, `'iridescenceThicknessMaximum'`, `'anisotropyStrength'`, `'anisotropyRotation'`, `'diffuseTransmissionFactor'`, `'diffuseTransmissionColorFactor'`, `'retroreflectionFactor'`, `'textureOffset'`, `'textureRotation'`, `'textureScale'` |
+| `texture` of a pointer | `'baseColor'`, `'metallicRoughness'`, `'normal'`, `'occlusion'`, `'emissive'`, `'clearcoat'`, `'clearcoatRoughness'`, `'clearcoatNormal'`, `'specular'`, `'specularColor'`, `'sheenColor'`, `'sheenRoughness'`, `'iridescence'`, `'iridescenceThickness'`, `'anisotropy'`, `'diffuseTransmission'`, `'diffuseTransmissionColor'`, `'transmission'`, `'thickness'`, `'retroreflection'` |
 | `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
 | `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'`, `'decoded'` |
 | `mode` of the `compression` of a buffer view | `'attributes'`, `'triangles'`, `'indices'` |
@@ -191,7 +205,7 @@ An image light is `{index, name, rotation, intensity, irradianceCoefficients, sp
 
 ### Animations
 
-An animation is `{index, name, duration, samplers, channels}`. Its `duration` is the latest time of its samplers in seconds. Each sampler is `{index, input, output, interpolation}`, with the accessors of the times and of the values. Each channel is `{sampler, node, path, extras, extensions, targetExtras, targetExtensions}`, where `sampler` is a sampler table of the same animation and `node` nil when an extension names the target.
+An animation is `{index, name, duration, samplers, channels}`. Its `duration` is the latest time of its samplers in seconds. Each sampler is `{index, input, output, interpolation}`, with the accessors of the times and of the values. Each channel is `{sampler, node, path, pointer, extras, extensions, targetExtras, targetExtensions}`, where `sampler` is a sampler table of the same animation and `node` nil when an extension names the target. A channel of `KHR_animation_pointer` has the path `'pointer'` and holds in `pointer` the JSON pointer of the property it animates, such as `'/materials/0/pbrMetallicRoughness/baseColorFactor'`, which is nil for the other channels.
 
 ### Accessors
 

@@ -31,14 +31,22 @@ nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTr
     }
 
     copies.push_back({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed)});
+    rootsCurrent = false;
     return root;
 }
 
-// The content that the model had stays only in `previous` while its copies and the trees move to the new one.
+// The content that the model had stays only in `previous` while its copies and the trees move to the new one, and the copies show the materials of the file again before they do.
 void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes) {
+    for (Copy& copy : copies) {
+        if (copy.state == model.state.get()) {
+            restoreMaterials(copy);
+        }
+    }
+
     const Model3D previous = model.take(std::move(fresh));
     const Change change(previous, model, types);
     std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
+    rootsCurrent = false;
     for (Copy& copy : copies) {
         if (copy.state != model.state.get()) {
             continue;
@@ -74,6 +82,7 @@ void ModelCopies3D::setVariant(const nodes3d::Node3D& root, std::string_view var
         }
     }
 
+    restoreMaterials(copy);
     showVariant(copy, model, found);
     copy.variant = variant;
 }
@@ -116,6 +125,80 @@ void ModelCopies3D::showVariant(const Copy& copy, const Model3D& model, std::opt
             }
         }
 
+        MeshComponent3D::setMesh(component, entry.mesh, std::move(materials));
+    }
+}
+
+Material3D ModelCopies3D::getAnimatedMaterial(std::uint64_t root, std::size_t material) {
+    if (!rootsCurrent) {
+        roots.clear();
+        for (std::size_t index = 0; index < copies.size(); ++index) {
+            roots.insert_or_assign(copies[index].root.getKey(), index);
+        }
+
+        rootsCurrent = true;
+    }
+
+    const auto found = roots.find(root);
+    if (found == roots.end() || !copies[found->second].root.isValid() || copies[found->second].alive.expired()) {
+        throw std::invalid_argument("A clip animates a material of a model on a node that is no root of a copy of a model that lives. Play the clips of a model on the animator of the copy that \"instantiate\" places.");
+    }
+
+    Copy& copy = copies[found->second];
+    if (const auto animated = std::ranges::find(copy.animated, material, &std::pair<std::size_t, Material3D>::first); animated != copy.animated.end()) {
+        return animated->second;
+    }
+
+    const Model3D model(copy.alive.lock());
+    if (material >= model.getMaterials().size()) {
+        throw std::invalid_argument(std::format("A clip animates material {} of the model \"{}\", which has {} materials. Export the model again from the tool that made it, so its animations name its own materials.", material, model.getFile(), model.getMaterials().size()));
+    }
+
+    const Material3D& original = model.getMaterials()[material];
+    Material3D own = Material3D::create(original.getOptions());
+    replaceMaterial(copy, original, own);
+    copy.animated.emplace_back(material, own);
+    return own;
+}
+
+void ModelCopies3D::restoreMaterials(Copy& copy) const {
+    if (copy.animated.empty()) {
+        return;
+    }
+
+    const std::shared_ptr<Model3D::State> state = copy.alive.lock();
+    if (state) {
+        const Model3D model(state);
+        for (const auto& [material, own] : copy.animated) {
+            if (material < model.getMaterials().size()) {
+                replaceMaterial(copy, own, model.getMaterials()[material]);
+            }
+        }
+    }
+
+    copy.animated.clear();
+}
+
+// Each slot of each mesh of the copy that holds `from` takes `to`.
+void ModelCopies3D::replaceMaterial(const Copy& copy, const Material3D& from, const Material3D& to) const {
+    for (const nodes3d::Node3D& placed : copy.nodes) {
+        if (!placed.isValid()) {
+            continue;
+        }
+
+        const nodes::Component component = placed.findComponent(types.mesh);
+        if (!component.isValid()) {
+            continue;
+        }
+
+        const nodes::ComponentStore::Place place = placed.getTree().getComponents().locate(placed, *types.mesh);
+        const MeshComponent3D::Entry& entry = static_cast<const MeshComponent3D::Pool&>(place.pool).at(place.index);
+        if (std::ranges::find(entry.materials, from) == entry.materials.end()) {
+            continue;
+        }
+
+        std::vector<Material3D> materials = entry.materials;
+        std::ranges::replace(materials, from, to);
         MeshComponent3D::setMesh(component, entry.mesh, std::move(materials));
     }
 }

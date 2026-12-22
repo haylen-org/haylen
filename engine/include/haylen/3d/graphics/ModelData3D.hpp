@@ -121,6 +121,9 @@ class ModelData3D final {
     // The primitives of points and lines of the file, which a model does not draw.
     std::size_t skippedPrimitives = 0;
 
+    // The channels of the animations of the file that the clips do not key, as `Clip3D::keysGltfChannel` tells.
+    std::size_t skippedChannels = 0;
+
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};
 

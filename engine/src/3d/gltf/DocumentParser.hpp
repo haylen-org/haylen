@@ -38,6 +38,7 @@ class DocumentParser final {
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";
     static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
+    static constexpr std::string_view kAnimationPointer = "KHR_animation_pointer";
 
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     struct Counts {
@@ -119,6 +120,7 @@ class DocumentParser final {
     // Reads the unit quaternion of the key `rotation` of an object, or no rotation without it.
     [[nodiscard]] math::Quat readRotation(const core::Json& object, const std::string& owner);
     [[nodiscard]] Animation readAnimation(const core::Json& object, const std::string& owner);
+    [[nodiscard]] std::string readPointer(const Animation::Channel& channel, const std::string& owner);
 
     // Returns the objects of a list of an object, which must be a non-empty array of objects when the object has it or the list is required, and counts them against the limit of objects.
     [[nodiscard]] std::vector<const core::Json*> readList(const core::Json& owner, std::string_view key, std::string_view itemKind, const std::string& ownerName, bool required);

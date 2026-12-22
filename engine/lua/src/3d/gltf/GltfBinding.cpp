@@ -14,6 +14,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Extensions.hpp"
 #include "haylen/3d/gltf/GltfPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -42,7 +43,7 @@ using haylen::gltf::Document;
 
 int GltfBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addExtension", &lua::Binding::native<&addExtension>}, {"read", &lua::Binding::native<&read>}, {"readAsync", &lua::Binding::native<&readAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {nullptr, nullptr},
+        {"addExtension", &lua::Binding::native<&addExtension>}, {"read", &lua::Binding::native<&read>}, {"readAsync", &lua::Binding::native<&readAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {"parsePointer", &lua::Binding::native<&parsePointer>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -104,6 +105,24 @@ int GltfBinding::decode(lua_State* L) {
     const std::span<const std::uint8_t> data(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
     push(L, std::make_shared<Document>(haylen::gltf::Reader::read(data, name, limits, *extensions)));
     applyReaders(L, -1, *extensions);
+    return 1;
+}
+
+int GltfBinding::parsePointer(lua_State* L) {
+    const std::optional<haylen::gltf::AnimationPointer> pointer = haylen::gltf::AnimationPointer::parse(lua::Stack::read<std::string_view>(L, 1));
+    if (!pointer) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 4);
+    set(L, "object", pointer->object);
+    set(L, "index", pointer->index);
+    set(L, "property", pointer->property);
+    if (pointer->texture != haylen::gltf::AnimationPointer::Texture::None) {
+        set(L, "texture", pointer->texture);
+    }
+
     return 1;
 }
 
@@ -622,11 +641,15 @@ void GltfBinding::fillAnimation(lua_State* L, int graph, const Document& documen
     lua_createtable(L, static_cast<int>(animation.channels.size()), 0);
     for (std::size_t channel = 0; channel < animation.channels.size(); ++channel) {
         const haylen::gltf::Animation::Channel& entry = animation.channels[channel];
-        lua_createtable(L, 0, 7);
+        lua_createtable(L, 0, 8);
         lua_rawgeti(L, samplers, static_cast<lua_Integer>(entry.sampler + 1));
         lua_setfield(L, -2, "sampler");
         setReference(L, graph, "node", "nodes", entry.node);
         set(L, "path", entry.path);
+        if (entry.path == haylen::gltf::Animation::Path::Pointer) {
+            set(L, "pointer", entry.pointer);
+        }
+
         setJson(L, "extras", entry.extras);
         setJson(L, "extensions", entry.extensions);
         setJson(L, "targetExtras", entry.targetExtras);

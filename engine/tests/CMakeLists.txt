@@ -94,6 +94,7 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/Skeleton3DTests.cpp
   3d/animation/Track3DTests.cpp
   3d/gltf/AccessorReaderTests.cpp
+  3d/gltf/AnimationPointerTests.cpp
   3d/gltf/ExtensionsTests.cpp
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp

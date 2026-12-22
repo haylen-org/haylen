@@ -10,6 +10,7 @@
 
 #include "haylen/3d/gltf/Accessor.hpp"
 #include "haylen/3d/gltf/Animation.hpp"
+#include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/BufferView.hpp"
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Light.hpp"
@@ -69,10 +70,52 @@ class FormatNames final {
         static constexpr std::array<Entry, 3> kNames{{{"STEP", Value::Step}, {"LINEAR", Value::Linear}, {"CUBICSPLINE", Value::CubicSpline}}};
     };
 
-    // The properties of nodes that the channels of animations move.
+    // The properties of nodes that the channels of animations move, and the path `pointer` of `KHR_animation_pointer`.
     class Paths final : public core::EnumTable<Animation::Path, Paths> {
       public:
-        static constexpr std::array<Entry, 4> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}}};
+        static constexpr std::array<Entry, 5> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}, {"pointer", Value::Pointer}}};
+    };
+
+    // The properties of nodes that the pointers of `KHR_animation_pointer` name after `/nodes/<index>/`.
+    class PointerNodePaths final : public core::EnumTable<AnimationPointer::Property, PointerNodePaths> {
+      public:
+        static constexpr std::array<Entry, 7> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}, {"extensions/KHR_node_visibility/visible", Value::Visible}, {"extensions/KHR_node_selectability/selectable", Value::Selectable}, {"extensions/KHR_node_hoverability/hoverable", Value::Hoverable}}};
+    };
+
+    // The properties of meshes that the pointers name after `/meshes/<index>/`.
+    class PointerMeshPaths final : public core::EnumTable<AnimationPointer::Property, PointerMeshPaths> {
+      public:
+        static constexpr std::array<Entry, 1> kNames{{{"weights", Value::Weights}}};
+    };
+
+    // The properties of cameras that the pointers name after `/cameras/<index>/`.
+    class PointerCameraPaths final : public core::EnumTable<AnimationPointer::Property, PointerCameraPaths> {
+      public:
+        static constexpr std::array<Entry, 8> kNames{{{"orthographic/xmag", Value::OrthographicXmag}, {"orthographic/ymag", Value::OrthographicYmag}, {"orthographic/znear", Value::OrthographicZnear}, {"orthographic/zfar", Value::OrthographicZfar}, {"perspective/aspectRatio", Value::PerspectiveAspectRatio}, {"perspective/yfov", Value::PerspectiveYfov}, {"perspective/znear", Value::PerspectiveZnear}, {"perspective/zfar", Value::PerspectiveZfar}}};
+    };
+
+    // The properties of the lights of `KHR_lights_punctual` that the pointers name after `/extensions/KHR_lights_punctual/lights/<index>/`.
+    class PointerLightPaths final : public core::EnumTable<AnimationPointer::Property, PointerLightPaths> {
+      public:
+        static constexpr std::array<Entry, 5> kNames{{{"color", Value::Color}, {"intensity", Value::Intensity}, {"range", Value::Range}, {"spot/innerConeAngle", Value::SpotInnerConeAngle}, {"spot/outerConeAngle", Value::SpotOuterConeAngle}}};
+    };
+
+    // The properties of materials and their layers that the pointers name after `/materials/<index>/`.
+    class PointerMaterialPaths final : public core::EnumTable<AnimationPointer::Property, PointerMaterialPaths> {
+      public:
+        static constexpr std::array<Entry, 30> kNames{{{"pbrMetallicRoughness/baseColorFactor", Value::BaseColorFactor}, {"pbrMetallicRoughness/metallicFactor", Value::MetallicFactor}, {"pbrMetallicRoughness/roughnessFactor", Value::RoughnessFactor}, {"alphaCutoff", Value::AlphaCutoff}, {"emissiveFactor", Value::EmissiveFactor}, {"normalTexture/scale", Value::NormalScale}, {"occlusionTexture/strength", Value::OcclusionStrength}, {"extensions/KHR_materials_emissive_strength/emissiveStrength", Value::EmissiveStrength}, {"extensions/KHR_materials_ior/ior", Value::Ior}, {"extensions/KHR_materials_dispersion/dispersion", Value::Dispersion}, {"extensions/KHR_materials_transmission/transmissionFactor", Value::TransmissionFactor}, {"extensions/KHR_materials_volume/thicknessFactor", Value::ThicknessFactor}, {"extensions/KHR_materials_volume/attenuationDistance", Value::AttenuationDistance}, {"extensions/KHR_materials_volume/attenuationColor", Value::AttenuationColor}, {"extensions/KHR_materials_clearcoat/clearcoatFactor", Value::ClearcoatFactor}, {"extensions/KHR_materials_clearcoat/clearcoatRoughnessFactor", Value::ClearcoatRoughnessFactor}, {"extensions/KHR_materials_clearcoat/clearcoatNormalTexture/scale", Value::ClearcoatNormalScale}, {"extensions/KHR_materials_specular/specularFactor", Value::SpecularFactor}, {"extensions/KHR_materials_specular/specularColorFactor", Value::SpecularColorFactor}, {"extensions/KHR_materials_sheen/sheenColorFactor", Value::SheenColorFactor}, {"extensions/KHR_materials_sheen/sheenRoughnessFactor", Value::SheenRoughnessFactor}, {"extensions/KHR_materials_iridescence/iridescenceFactor", Value::IridescenceFactor}, {"extensions/KHR_materials_iridescence/iridescenceIor", Value::IridescenceIor}, {"extensions/KHR_materials_iridescence/iridescenceThicknessMinimum", Value::IridescenceThicknessMinimum}, {"extensions/KHR_materials_iridescence/iridescenceThicknessMaximum", Value::IridescenceThicknessMaximum}, {"extensions/KHR_materials_anisotropy/anisotropyStrength", Value::AnisotropyStrength}, {"extensions/KHR_materials_anisotropy/anisotropyRotation", Value::AnisotropyRotation}, {"extensions/KHR_materials_diffuse_transmission/diffuseTransmissionFactor", Value::DiffuseTransmissionFactor}, {"extensions/KHR_materials_diffuse_transmission/diffuseTransmissionColorFactor", Value::DiffuseTransmissionColorFactor}, {"extensions/KHR_materials_retroreflection/retroreflectionFactor", Value::RetroreflectionFactor}}};
+    };
+
+    // The textures of materials whose `KHR_texture_transform` the pointers name after `/materials/<index>/`.
+    class PointerTexturePaths final : public core::EnumTable<AnimationPointer::Texture, PointerTexturePaths> {
+      public:
+        static constexpr std::array<Entry, 20> kNames{{{"pbrMetallicRoughness/baseColorTexture", Value::BaseColor}, {"pbrMetallicRoughness/metallicRoughnessTexture", Value::MetallicRoughness}, {"normalTexture", Value::Normal}, {"occlusionTexture", Value::Occlusion}, {"emissiveTexture", Value::Emissive}, {"extensions/KHR_materials_clearcoat/clearcoatTexture", Value::Clearcoat}, {"extensions/KHR_materials_clearcoat/clearcoatRoughnessTexture", Value::ClearcoatRoughness}, {"extensions/KHR_materials_clearcoat/clearcoatNormalTexture", Value::ClearcoatNormal}, {"extensions/KHR_materials_specular/specularTexture", Value::Specular}, {"extensions/KHR_materials_specular/specularColorTexture", Value::SpecularColor}, {"extensions/KHR_materials_sheen/sheenColorTexture", Value::SheenColor}, {"extensions/KHR_materials_sheen/sheenRoughnessTexture", Value::SheenRoughness}, {"extensions/KHR_materials_iridescence/iridescenceTexture", Value::Iridescence}, {"extensions/KHR_materials_iridescence/iridescenceThicknessTexture", Value::IridescenceThickness}, {"extensions/KHR_materials_anisotropy/anisotropyTexture", Value::Anisotropy}, {"extensions/KHR_materials_diffuse_transmission/diffuseTransmissionTexture", Value::DiffuseTransmission}, {"extensions/KHR_materials_diffuse_transmission/diffuseTransmissionColorTexture", Value::DiffuseTransmissionColor}, {"extensions/KHR_materials_transmission/transmissionTexture", Value::Transmission}, {"extensions/KHR_materials_volume/thicknessTexture", Value::Thickness}, {"extensions/KHR_materials_retroreflection/retroreflectionTexture", Value::Retroreflection}}};
+    };
+
+    // The properties of `KHR_texture_transform` that the pointers name after the path of a texture.
+    class PointerTransformPaths final : public core::EnumTable<AnimationPointer::Property, PointerTransformPaths> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"extensions/KHR_texture_transform/offset", Value::TextureOffset}, {"extensions/KHR_texture_transform/rotation", Value::TextureRotation}, {"extensions/KHR_texture_transform/scale", Value::TextureScale}}};
     };
 
     [[nodiscard]] static std::optional<Accessor::ComponentType> findComponentType(std::uint64_t value) noexcept;

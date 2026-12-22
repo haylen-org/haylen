@@ -8,6 +8,7 @@ A track holds the keys of one property of one target. A key is a time in seconds
 
 - `position`, `rotation` and `scale` move the transform of a node or a bone.
 - `weights` moves the morph weights of a mesh.
+- `visible`, with boolean keys, shows and hides a node with its descendants.
 - A path `<component>.<property>` names a property of a component of the target node, such as `mesh3d.tint`, `light3d.intensity` or `camera3d.fieldOfView`, which an [animator](#animators-on-nodes) writes.
 - Any other path names a value that no component holds, such as `mood`, which the app reads, or a track that a plugin adds by name.
 
@@ -71,6 +72,16 @@ print(values[open:offset('Door', 'angle')])
 ## Clips of glTF files
 
 The animations of a [glTF file](gltf.md) become clips with `animation3d.clipFromGltf` and `animation3d.clipsFromGltf`. Each channel of an animation becomes a track, with the times, values and interpolation of its sampler: translation becomes `position`, rotation `rotation`, scale `scale` and the morph weights `weights`.
+
+The extension `KHR_animation_pointer` lets a channel animate any property of a file by its JSON pointer, such as `/materials/0/pbrMetallicRoughness/baseColorFactor` or `/extensions/KHR_lights_punctual/lights/1/intensity`, and the clip keys what each pointer names:
+
+- The translation, rotation, scale and morph weights of a node become the tracks of its core paths, and its `KHR_node_visibility` the `visible` track of the node.
+- The morph weights of a mesh become the `weights` track of every node of the mesh that the animation does not give weights of its own.
+- The field of view, the height of an orthographic view and the near and far planes of a camera become the tracks `camera3d.fieldOfView`, `camera3d.orthographicSize`, `camera3d.nearPlane` and `camera3d.farPlane` of every node of the camera, with the orthographic size twice the `ymag` of the file.
+- The color, intensity, range and cone of a light of `KHR_lights_punctual` become the tracks `light3d.color`, `light3d.intensity`, `light3d.range`, `light3d.innerConeAngle` and `light3d.outerConeAngle` of every node of the light.
+- A property of a material, of a layer of a material or of a texture transform becomes a track of the graphics of 3D, `haylen.graphics3d.material`, whose target is the pointer. The animator of a copy of a [model](models.md#animated-materials-of-gltf) hands it the values, and it writes them into a material of that copy alone.
+
+The selectability and hoverability of a node, the width of an orthographic camera, the aspect ratio of a perspective one, which follow the view that draws the camera, and the pointers to properties that Haylen does not read, such as those of an extension of another vendor, make no track, and the property `skippedChannels` of a model counts them.
 
 A track names its node by the name of the node in the file, so a clip of one file moves the nodes of the same names in another file, such as a walk exported alone that plays on every character of the same rig. A node without a name, or whose name another node of the file shares, takes its glTF pointer instead, such as `/nodes/3`, which names it by its place in the file. The reader checks the data of every animation, and the clip checks again what it reads, so a document made in code cannot make a clip of hostile data either.
 
@@ -287,6 +298,7 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 - `animator:fadeSpeed(speed, seconds)` moves the speed evenly over the seconds, so a walk slows to a stop or turns to play backward without a jump, and the clips that start while it changes take it on.
 - The [layers](#layers-of-an-animator) of the animator go over its clip with their weights and masks.
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
+- The `visible` tracks of the playing clip show and hide the nodes of the subtree that they name, by steps, so a crossfade follows the playing clip.
 - The `weights` tracks of the playing clip set the morph weights of the nodes of the subtree that they name, which the `mesh3d` component of each node takes before the frame draws, so the expressions of a face and the shapes of a model of a glTF file play with its other tracks. A crossfade mixes the weights of both clips, and a node that no clip keys keeps the weights of its mesh. The method `animator:morphWeights(node)` reads the weights of a node as of the last update.
 - An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins and [bone attachments](#nodes-that-follow-a-bone) read. Many animators share one skeleton.
 - A track whose property is `<component>.<property>`, such as `mesh3d.tint` or `glow.level`, writes that property of the component of the node of the subtree that its target names, found once when the clip starts through the [type registry](../core/types.md), so an update looks up no name and allocates nothing. The component writes the value as `component:set` does, so a mesh takes its new tint before the frame draws. A number, a vector, a rotation, a color or a text writes a property that tweens animate, of its kind or a number into an integer, a color of light becomes the color that a property holds, and a boolean writes any property of a boolean that the app can set. A text writes when its key changes. A crossfade moves each property from its value toward the value of the clip before by the share of the fade that is left, while booleans and texts follow the playing clip. A target whose node holds no component of the name keeps a value that `animator:value` reads, and a component that lacks the property, or a property that the keys cannot write, raises an error that names the clip, the component and the property when the clip starts.

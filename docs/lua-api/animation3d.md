@@ -93,7 +93,7 @@ Returns a [`Track3D`](#track3d) of the keys of the table `description`, whose un
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `target` | `''` | The node or the bone that the track moves, by its name. |
-| `property` | required | What moves: `'position'`, `'rotation'`, `'scale'` and `'weights'` for the transform and the morph weights, a property of a component of the target as `'<component>.<property>'`, such as `'light3d.intensity'`, which an [animator](#animator3d) writes, or the path of any other value, such as `'mood'`. |
+| `property` | required | What moves: `'position'`, `'rotation'`, `'scale'` and `'weights'` for the transform and the morph weights, `'visible'` with boolean keys for whether the node shows, a property of a component of the target as `'<component>.<property>'`, such as `'light3d.intensity'`, which an [animator](#animator3d) writes, or the path of any other value, such as `'mood'`. |
 | `type` | `'number'` | The type of the values, one of the [enum names](#enum-names). |
 | `interpolation` | `'linear'` | How values run between keys, one of the [enum names](#enum-names). Booleans and strings take `'step'`. |
 | `times` | required | The time of each key, a list of numbers or a `FloatBuffer` of [`haylen.collections`](collections.md), each of zero seconds or more and none before the one before it. |
@@ -187,7 +187,7 @@ print(open.duration, open.valueCount) -- 1.0 1
 
 ### animation3d.clipFromGltf(document, animation)
 
-Returns the [`Clip3D`](#clip3d) of an animation table of a `Document` of [`haylen.gltf`](gltf.md). Each channel that targets a node becomes a track, with `position`, `rotation`, `scale` or `weights` and the interpolation of its sampler. A track names its node by its name when no other node of the file takes it, and otherwise by the glTF pointer of the node, such as `/nodes/3`. A table that is not an animation of the document raises `The argument 2 is not a table of the list "animations" of this document.`.
+Returns the [`Clip3D`](#clip3d) of an animation table of a `Document` of [`haylen.gltf`](gltf.md). Each channel that targets a node becomes a track, with `position`, `rotation`, `scale` or `weights` and the interpolation of its sampler, and each channel of `KHR_animation_pointer` becomes the tracks of what its pointer names, as the [clips of glTF files](../3d/animation.md#clips-of-gltf-files) list. A track names its node by its name when no other node of the file takes it, and otherwise by the glTF pointer of the node, such as `/nodes/3`. A table that is not an animation of the document raises `The argument 2 is not a table of the list "animations" of this document.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')

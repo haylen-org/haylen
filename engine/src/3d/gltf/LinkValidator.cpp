@@ -2,8 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <functional>
 #include <map>
+#include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "3d/gltf/FormatNames.hpp"
@@ -459,44 +464,27 @@ void LinkValidator::validateAnimations() {
             }
         }
 
-        std::set<std::pair<std::size_t, Animation::Path>> targets;
+        // Two channels of one animation never animate one property, nor a property and a part of it, which the pointers of the properties tell apart.
+        std::set<std::string, std::less<>> targets;
         for (std::size_t channelIndex = 0; channelIndex < animation.channels.size(); ++channelIndex) {
             const Animation::Channel& channel = animation.channels[channelIndex];
             const std::string channelOwner = Diagnostics::item("channel", channelIndex, owner);
-            if (!channel.node) {
+            const bool pointed = channel.path == Animation::Path::Pointer;
+            if (!pointed && !channel.node) {
                 continue;
             }
 
-            const Node& node = document.nodes[*channel.node];
-            if (!targets.insert({*channel.node, channel.path}).second) {
-                diagnostics.invalid(Problem::AnimationTarget, owner + " animates the same property of node " + std::to_string(*channel.node) + " in two channels");
+            const std::string target = pointed ? channel.pointer : "/nodes/" + std::to_string(*channel.node) + "/" + std::string(FormatNames::Paths::name(channel.path));
+            requireOneTarget(targets, target, owner);
+            const std::optional<AnimationPointer> pointer = pointed ? AnimationPointer::parse(channel.pointer) : AnimationPointer{.index = *channel.node, .property = getNodeProperty(channel.path)};
+            if (!pointer) {
+                continue;
             }
 
-            if (node.matrix) {
-                diagnostics.invalid(Problem::AnimationTarget, channelOwner + " animates node " + std::to_string(*channel.node) + ", which gives its transform as a matrix");
-            }
-
-            std::uint64_t values = 1;
+            const std::uint64_t values = validateTarget(*pointer, target, channelOwner);
             const Animation::Sampler& sampler = animation.samplers[channel.sampler];
             const std::string outputOwner = "the values of " + Diagnostics::item("sampler", channel.sampler, owner);
-            switch (channel.path) {
-            case Animation::Path::Translation:
-            case Animation::Path::Scale:
-                requireFormat(sampler.output, {{Type::Vec3, Component::Float, false}}, outputOwner);
-                break;
-            case Animation::Path::Rotation:
-                requireFormat(sampler.output, {{Type::Vec4, Component::Float, false}, {Type::Vec4, Component::Byte, true}, {Type::Vec4, Component::UnsignedByte, true}, {Type::Vec4, Component::Short, true}, {Type::Vec4, Component::UnsignedShort, true}}, outputOwner);
-                break;
-            case Animation::Path::Weights:
-                if (!node.mesh || document.meshes[*node.mesh].getTargetCount() == 0) {
-                    diagnostics.invalid(Problem::AnimationTarget, channelOwner + " animates the morph weights of node " + std::to_string(*channel.node) + ", whose mesh has no morph targets");
-                }
-
-                requireFormat(sampler.output, {{Type::Scalar, Component::Float, false}, {Type::Scalar, Component::Byte, true}, {Type::Scalar, Component::UnsignedByte, true}, {Type::Scalar, Component::Short, true}, {Type::Scalar, Component::UnsignedShort, true}}, outputOwner);
-                values = document.meshes[*node.mesh].getTargetCount();
-                break;
-            }
-
+            requireValues(*pointer, sampler, outputOwner);
             const std::uint64_t keyframes = document.accessors[sampler.input].count;
             const std::uint64_t perKeyframe = sampler.interpolation == animation::Interpolation::CubicSpline ? 3 * values : values;
             if (document.accessors[sampler.output].count != keyframes * perKeyframe) {
@@ -504,6 +492,261 @@ void LinkValidator::validateAnimations() {
             }
         }
     }
+}
+
+void LinkValidator::requireOneTarget(std::set<std::string, std::less<>>& targets, const std::string& target, const std::string& owner) const {
+    if (!targets.insert(target).second) {
+        diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target + "\" in two channels");
+    }
+
+    for (std::size_t slash = target.find('/', 1); slash != std::string::npos; slash = target.find('/', slash + 1)) {
+        if (targets.contains(std::string_view(target).substr(0, slash))) {
+            diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target.substr(0, slash) + "\" and a part of it in two channels");
+        }
+    }
+
+    const auto inside = targets.lower_bound(target + "/");
+    if (inside != targets.end() && inside->starts_with(target + "/")) {
+        diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target + "\" and a part of it in two channels");
+    }
+}
+
+AnimationPointer::Property LinkValidator::getNodeProperty(Animation::Path path) noexcept {
+    switch (path) {
+    case Animation::Path::Rotation:
+        return AnimationPointer::Property::Rotation;
+    case Animation::Path::Scale:
+        return AnimationPointer::Property::Scale;
+    case Animation::Path::Weights:
+        return AnimationPointer::Property::Weights;
+    case Animation::Path::Translation:
+    case Animation::Path::Pointer:
+        break;
+    }
+
+    return AnimationPointer::Property::Translation;
+}
+
+// A property that a channel animates exists in the file: its object is there, and so are the camera, the light, the layer of a material, the texture and the texture transform that hold it, while a property without a default, such as the range of a light, is written out. It returns how many values each keyframe gives the property.
+std::uint64_t LinkValidator::validateTarget(const AnimationPointer& pointer, const std::string& target, const std::string& owner) const {
+    const auto missing = [&owner](std::string_view what) { return owner + " animates " + std::string(what) + ", which the file lacks"; };
+    using Property = AnimationPointer::Property;
+    switch (pointer.object) {
+    case AnimationPointer::Object::Node: {
+        requireIndex(pointer.index, document.nodes.size(), "node", owner);
+        const Node& node = document.nodes[pointer.index];
+        const std::string name = "node " + std::to_string(pointer.index);
+        const bool transform = pointer.property == Property::Translation || pointer.property == Property::Rotation || pointer.property == Property::Scale;
+        if (transform && node.matrix) {
+            diagnostics.invalid(Problem::AnimationTarget, owner + " animates " + name + ", which gives its transform as a matrix");
+        }
+
+        if (pointer.property == Property::Weights) {
+            if (!node.mesh || document.meshes[*node.mesh].getTargetCount() == 0) {
+                diagnostics.invalid(Problem::AnimationTarget, owner + " animates the morph weights of " + name + ", whose mesh has no morph targets");
+            }
+
+            return document.meshes[*node.mesh].getTargetCount();
+        }
+
+        for (const auto& [property, extension] : {std::pair{Property::Visible, "KHR_node_visibility"}, std::pair{Property::Selectable, "KHR_node_selectability"}, std::pair{Property::Hoverable, "KHR_node_hoverability"}}) {
+            if (pointer.property == property && !(node.extensions.is_object() && node.extensions.contains(extension))) {
+                diagnostics.invalid(Problem::AnimationTarget, missing("a property of the extension \"" + std::string(extension) + "\" of " + name));
+            }
+        }
+
+        return 1;
+    }
+    case AnimationPointer::Object::Mesh: {
+        requireIndex(pointer.index, document.meshes.size(), "mesh", owner);
+        const std::size_t targets = document.meshes[pointer.index].getTargetCount();
+        if (targets == 0) {
+            diagnostics.invalid(Problem::AnimationTarget, owner + " animates the morph weights of mesh " + std::to_string(pointer.index) + ", which has no morph targets");
+        }
+
+        return targets;
+    }
+    case AnimationPointer::Object::Camera: {
+        requireIndex(pointer.index, document.cameras.size(), "camera", owner);
+        const Camera& camera = document.cameras[pointer.index];
+        const std::string name = "camera " + std::to_string(pointer.index);
+        const bool orthographic = pointer.property == Property::OrthographicXmag || pointer.property == Property::OrthographicYmag || pointer.property == Property::OrthographicZnear || pointer.property == Property::OrthographicZfar;
+        if (orthographic != (camera.type == Camera::Type::Orthographic)) {
+            diagnostics.invalid(Problem::AnimationTarget, owner + " animates a projection that " + name + " does not have");
+        }
+
+        if ((pointer.property == Property::PerspectiveAspectRatio && !camera.perspective.aspectRatio) || (pointer.property == Property::PerspectiveZfar && !camera.perspective.zfar)) {
+            diagnostics.invalid(Problem::AnimationTarget, missing("the aspect ratio or the far plane of " + name));
+        }
+
+        return 1;
+    }
+    case AnimationPointer::Object::Light: {
+        requireIndex(pointer.index, document.lights.size(), "light", owner);
+        const Light& light = document.lights[pointer.index];
+        const std::string name = "light " + std::to_string(pointer.index);
+        const bool cone = pointer.property == Property::SpotInnerConeAngle || pointer.property == Property::SpotOuterConeAngle;
+        if (cone && light.type != Light::Type::Spot) {
+            diagnostics.invalid(Problem::AnimationTarget, owner + " animates the cone of " + name + ", which is no spot light");
+        }
+
+        if (pointer.property == Property::Range && !light.range) {
+            diagnostics.invalid(Problem::AnimationTarget, missing("the range of " + name));
+        }
+
+        return 1;
+    }
+    case AnimationPointer::Object::Material:
+        requireIndex(pointer.index, document.materials.size(), "material", owner);
+        if (!hasMaterialProperty(document.materials[pointer.index], pointer)) {
+            diagnostics.invalid(Problem::AnimationTarget, missing("the property \"" + target + "\""));
+        }
+
+        return 1;
+    }
+
+    return 1;
+}
+
+void LinkValidator::requireIndex(std::size_t index, std::size_t count, std::string_view kind, const std::string& owner) const {
+    if (index >= count) {
+        diagnostics.invalid(Problem::InvalidIndex, owner + " animates " + std::string(kind) + " " + std::to_string(index) + ", which the file lacks");
+    }
+}
+
+// A property of a layer of a material exists once the material has the extension of the layer, and a texture transform once the texture has one.
+bool LinkValidator::hasMaterialProperty(const Material& material, const AnimationPointer& pointer) {
+    using Property = AnimationPointer::Property;
+    if (pointer.texture != AnimationPointer::Texture::None) {
+        const std::optional<Material::TextureInfo>* texture = findTexture(material, pointer.texture);
+        return texture != nullptr && texture->has_value() && (*texture)->transform.has_value();
+    }
+
+    switch (pointer.property) {
+    case Property::NormalScale:
+        return material.normalTexture.has_value();
+    case Property::OcclusionStrength:
+        return material.occlusionTexture.has_value();
+    case Property::EmissiveStrength:
+        return material.emissiveStrength.has_value();
+    case Property::Ior:
+        return material.ior.has_value();
+    case Property::Dispersion:
+        return material.dispersion.has_value();
+    case Property::TransmissionFactor:
+        return material.transmission.has_value();
+    case Property::ThicknessFactor:
+    case Property::AttenuationDistance:
+    case Property::AttenuationColor:
+        return material.volume.has_value();
+    case Property::ClearcoatFactor:
+    case Property::ClearcoatRoughnessFactor:
+        return material.clearcoat.has_value();
+    case Property::ClearcoatNormalScale:
+        return material.clearcoat.has_value() && material.clearcoat->normalTexture.has_value();
+    case Property::SpecularFactor:
+    case Property::SpecularColorFactor:
+        return material.specular.has_value();
+    case Property::SheenColorFactor:
+    case Property::SheenRoughnessFactor:
+        return material.sheen.has_value();
+    case Property::IridescenceFactor:
+    case Property::IridescenceIor:
+    case Property::IridescenceThicknessMinimum:
+    case Property::IridescenceThicknessMaximum:
+        return material.iridescence.has_value();
+    case Property::AnisotropyStrength:
+    case Property::AnisotropyRotation:
+        return material.anisotropy.has_value();
+    case Property::DiffuseTransmissionFactor:
+    case Property::DiffuseTransmissionColorFactor:
+        return material.diffuseTransmission.has_value();
+    case Property::RetroreflectionFactor:
+        return material.retroreflection.has_value();
+    default:
+        return true;
+    }
+}
+
+const std::optional<Material::TextureInfo>* LinkValidator::findTexture(const Material& material, AnimationPointer::Texture texture) noexcept {
+    using Texture = AnimationPointer::Texture;
+    switch (texture) {
+    case Texture::BaseColor:
+        return &material.baseColorTexture;
+    case Texture::MetallicRoughness:
+        return &material.metallicRoughnessTexture;
+    case Texture::Normal:
+        return &material.normalTexture;
+    case Texture::Occlusion:
+        return &material.occlusionTexture;
+    case Texture::Emissive:
+        return &material.emissiveTexture;
+    case Texture::Clearcoat:
+        return material.clearcoat ? &material.clearcoat->texture : nullptr;
+    case Texture::ClearcoatRoughness:
+        return material.clearcoat ? &material.clearcoat->roughnessTexture : nullptr;
+    case Texture::ClearcoatNormal:
+        return material.clearcoat ? &material.clearcoat->normalTexture : nullptr;
+    case Texture::Specular:
+        return material.specular ? &material.specular->texture : nullptr;
+    case Texture::SpecularColor:
+        return material.specular ? &material.specular->colorTexture : nullptr;
+    case Texture::SheenColor:
+        return material.sheen ? &material.sheen->colorTexture : nullptr;
+    case Texture::SheenRoughness:
+        return material.sheen ? &material.sheen->roughnessTexture : nullptr;
+    case Texture::Iridescence:
+        return material.iridescence ? &material.iridescence->texture : nullptr;
+    case Texture::IridescenceThickness:
+        return material.iridescence ? &material.iridescence->thicknessTexture : nullptr;
+    case Texture::Anisotropy:
+        return material.anisotropy ? &material.anisotropy->texture : nullptr;
+    case Texture::DiffuseTransmission:
+        return material.diffuseTransmission ? &material.diffuseTransmission->texture : nullptr;
+    case Texture::DiffuseTransmissionColor:
+        return material.diffuseTransmission ? &material.diffuseTransmission->colorTexture : nullptr;
+    case Texture::Transmission:
+        return material.transmission ? &material.transmission->texture : nullptr;
+    case Texture::Thickness:
+        return material.volume ? &material.volume->thicknessTexture : nullptr;
+    case Texture::Retroreflection:
+        return material.retroreflection ? &material.retroreflection->texture : nullptr;
+    case Texture::None:
+        break;
+    }
+
+    return nullptr;
+}
+
+// The properties of the transform of a node and its morph weights take the formats of the paths of the core, a boolean takes unsigned bytes that change by steps, and every other number takes floats or integers, which normalized integers scale into the range from 0 or -1 to 1.
+void LinkValidator::requireValues(const AnimationPointer& pointer, const Animation::Sampler& sampler, const std::string& owner) const {
+    const bool node = pointer.object == AnimationPointer::Object::Node;
+    if (node && (pointer.property == AnimationPointer::Property::Translation || pointer.property == AnimationPointer::Property::Scale)) {
+        requireFormat(sampler.output, {{Type::Vec3, Component::Float, false}}, owner);
+        return;
+    }
+
+    if (node && pointer.property == AnimationPointer::Property::Rotation) {
+        requireFormat(sampler.output, {{Type::Vec4, Component::Float, false}, {Type::Vec4, Component::Byte, true}, {Type::Vec4, Component::UnsignedByte, true}, {Type::Vec4, Component::Short, true}, {Type::Vec4, Component::UnsignedShort, true}}, owner);
+        return;
+    }
+
+    if (pointer.property == AnimationPointer::Property::Weights) {
+        requireFormat(sampler.output, {{Type::Scalar, Component::Float, false}, {Type::Scalar, Component::Byte, true}, {Type::Scalar, Component::UnsignedByte, true}, {Type::Scalar, Component::Short, true}, {Type::Scalar, Component::UnsignedShort, true}}, owner);
+        return;
+    }
+
+    if (pointer.isBoolean()) {
+        requireFormat(sampler.output, {{Type::Scalar, Component::UnsignedByte, false}}, owner);
+        if (sampler.interpolation != animation::Interpolation::Step) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " animate a boolean, whose interpolation is \"STEP\"");
+        }
+
+        return;
+    }
+
+    const Type type = pointer.getType();
+    requireFormat(sampler.output, {{type, Component::Float, false}, {type, Component::Byte, false}, {type, Component::Byte, true}, {type, Component::UnsignedByte, false}, {type, Component::UnsignedByte, true}, {type, Component::Short, false}, {type, Component::Short, true}, {type, Component::UnsignedShort, false}, {type, Component::UnsignedShort, true}, {type, Component::UnsignedInt, false}}, owner);
 }
 
 void LinkValidator::validateImageLights() {

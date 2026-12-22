@@ -52,6 +52,12 @@ void ModelData3D::readClips(const gltf::Document& document) {
         }
 
         clips.push_back(std::make_shared<const animation3d::Clip3D>(std::move(clip)));
+        const std::vector<gltf::Animation::Channel>& channels = document.animations[animation].channels;
+        for (std::size_t channel = 0; channel < channels.size(); ++channel) {
+            if (!animation3d::Clip3D::keysGltfChannel(document, animation, channel)) {
+                ++skippedChannels;
+            }
+        }
     }
 }
 

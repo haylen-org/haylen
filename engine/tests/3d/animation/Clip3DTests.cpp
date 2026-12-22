@@ -132,6 +132,38 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
     EXPECT_THROW((void)Clip3D::fromGltf(document, 1), std::out_of_range);
 }
 
+// The pointers of `KHR_animation_pointer` key the property of the node, the camera, the light or the material that they name, a camera and a light on every node that holds them and a material as one track named after its pointer, while a pointer that no clip keys stays out of the clip.
+TEST_F(Clip3DTest, ReadsThePointersOfAGltfAnimation) {
+    const gltf::Document document = read("animation-pointer.glb");
+    const Clip3D clip = Clip3D::fromGltf(document, 0);
+    ASSERT_EQ(clip.getTracks().size(), 6U);
+    EXPECT_EQ(clip.getTracks()[0].getTarget(), "Sign");
+    EXPECT_EQ(clip.getTracks()[0].getProperty(), "position");
+    EXPECT_EQ(clip.getTracks()[1].getProperty(), "visible");
+    EXPECT_EQ(clip.getTracks()[1].getType(), Track3D::Type::Boolean);
+    EXPECT_EQ(clip.getTracks()[2].getTarget(), "Lamp");
+    EXPECT_EQ(clip.getTracks()[2].getProperty(), "light3d.intensity");
+    EXPECT_EQ(clip.getTracks()[3].getTarget(), "Lens");
+    EXPECT_EQ(clip.getTracks()[3].getProperty(), "camera3d.fieldOfView");
+    EXPECT_EQ(clip.getTracks()[4].getTarget(), "/materials/0/pbrMetallicRoughness/baseColorFactor");
+    EXPECT_EQ(clip.getTracks()[4].getProperty(), Clip3D::kMaterialTrack);
+    EXPECT_EQ(clip.getTracks()[4].getType(), Track3D::Type::Vec4);
+    EXPECT_EQ(clip.getTracks()[5].getType(), Track3D::Type::Vec2);
+
+    const std::vector<float> values = sample(clip, 0.5F);
+    EXPECT_FLOAT_EQ(values[1], 1.0F);
+    EXPECT_EQ(values[3], 1.0F);
+    EXPECT_EQ(sample(clip, 1.0F)[3], 0.0F);
+    EXPECT_FLOAT_EQ(values[4], 20.0F);
+    EXPECT_FLOAT_EQ(values[5], 1.0F);
+    EXPECT_FLOAT_EQ(values[6], 0.5F);
+    EXPECT_FLOAT_EQ(values[8], 0.5F);
+    EXPECT_FLOAT_EQ(values[10], 0.25F);
+    EXPECT_TRUE(Clip3D::keysGltfChannel(document, 0, 5));
+    EXPECT_FALSE(Clip3D::keysGltfChannel(document, 0, 6));
+    EXPECT_FALSE(Clip3D::keysGltfChannel(document, 0, 7));
+}
+
 // A document made in code is checked again, so a hostile channel is refused as a read error of the file, with a sentence that names the file and the animation.
 TEST_F(Clip3DTest, RefusesHostileGltfAnimations) {
     gltf::Document document = read("character.glb");

@@ -43,7 +43,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -160,6 +160,11 @@ int Model3DBinding::getSkeleton(lua_State* L) {
 
     requireAnimation(L, model);
     lua::Userdata::emplace<haylen::animation3d::Skeleton3D>(L, std::const_pointer_cast<haylen::animation3d::Skeleton3D>(model.getSkeleton()));
+    return 1;
+}
+
+int Model3DBinding::getSkippedChannels(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Model3D>(L, 1).getSkippedChannels());
     return 1;
 }
 

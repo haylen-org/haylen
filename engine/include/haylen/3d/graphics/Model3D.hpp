@@ -99,6 +99,9 @@ class Model3D final {
     // The primitives of points and lines of the file, which the model does not draw.
     [[nodiscard]] std::size_t getSkippedPrimitives() const;
 
+    // The channels of the animations of the file that the clips of the model do not key, such as a pointer of `KHR_animation_pointer` to the selectability of a node or to a property of an extension that Haylen does not read.
+    [[nodiscard]] std::size_t getSkippedChannels() const;
+
     // The environment of the image-based light of `EXT_lights_image_based` that the scene of the file shows, with a sky of the faces of its reflection and ambient harmonics, which a world or a camera takes to light the model as its file intends, or none for a file without one.
     [[nodiscard]] const std::optional<lighting3d::Environment3D>& getEnvironment() const;
 

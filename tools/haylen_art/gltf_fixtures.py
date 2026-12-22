@@ -832,6 +832,38 @@ class GltfFixtures:
         files["image-light.glb"] = builder.glb()
 
     @staticmethod
+    def animation_pointer_file(files: dict) -> None:
+        """Adds a sign, a camera, a lamp and a badge with an animation of `KHR_animation_pointer` over one second that raises the sign, hides it by a step, brightens the lamp from 10 to 30 candela, widens the camera from 0.8 to 1.2 radians, turns the red base color of the material blue, slides its texture half a repeat and animates two properties that no clip keys: the selectability of the badge and a factor of an extension of another vendor."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_animation_pointer", "KHR_lights_punctual", "KHR_node_selectability", "KHR_node_visibility", "KHR_texture_transform"]
+        builder.document["extensions"] = {"KHR_lights_punctual": {"lights": [{"name": "Bulb", "type": "point", "intensity": 10, "range": 8}]}}
+        texture = builder.add("textures", {"source": builder.image(GltfFixtures.checker(8, (255, 255, 255, 255), (200, 200, 200, 255)), "image/png")})
+        transform = {"KHR_texture_transform": {"offset": [0.0, 0.0]}}
+        material = builder.add("materials", {"name": "Neon", "pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.0, 0.0, 1.0], "baseColorTexture": {"index": texture, "extensions": transform}}})
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), material, "unsignedShort")
+        builder.add("cameras", {"name": "Lens", "type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.1}})
+        builder.add("nodes", {"name": "Sign", "mesh": mesh, "extensions": {"KHR_node_visibility": {"visible": True}}})
+        builder.add("nodes", {"name": "Lens", "camera": 0, "translation": [0, 0, 5]})
+        builder.add("nodes", {"name": "Lamp", "translation": [0, 3, 0], "extensions": {"KHR_lights_punctual": {"light": 0}}})
+        builder.add("nodes", {"name": "Badge", "extensions": {"KHR_node_selectability": {"selectable": True}}})
+        builder.add("scenes", {"nodes": [0, 1, 2, 3]})
+        times = builder.accessor([0.0, 1.0], "float", "SCALAR")
+        keys = [
+            ("/nodes/0/translation", builder.accessor([(0.0, 0.0, 0.0), (0.0, 2.0, 0.0)], "float", "VEC3", bounds=False), "LINEAR"),
+            ("/nodes/0/extensions/KHR_node_visibility/visible", builder.accessor([1, 0], "unsignedByte", "SCALAR", bounds=False), "STEP"),
+            ("/extensions/KHR_lights_punctual/lights/0/intensity", builder.accessor([10.0, 30.0], "float", "SCALAR", bounds=False), "LINEAR"),
+            ("/cameras/0/perspective/yfov", builder.accessor([0.8, 1.2], "float", "SCALAR", bounds=False), "LINEAR"),
+            ("/materials/0/pbrMetallicRoughness/baseColorFactor", builder.accessor([(1.0, 0.0, 0.0, 1.0), (0.0, 0.0, 1.0, 1.0)], "float", "VEC4", bounds=False), "LINEAR"),
+            ("/materials/0/pbrMetallicRoughness/baseColorTexture/extensions/KHR_texture_transform/offset", builder.accessor([(0.0, 0.0), (0.5, 0.0)], "float", "VEC2", bounds=False), "LINEAR"),
+            ("/nodes/3/extensions/KHR_node_selectability/selectable", builder.accessor([1, 0], "unsignedByte", "SCALAR", bounds=False), "STEP"),
+            ("/materials/0/extensions/VENDOR_materials_glow/glowFactor", builder.accessor([0.0, 1.0], "float", "SCALAR", bounds=False), "LINEAR"),
+        ]
+        samplers = [{"input": times, "output": output, "interpolation": interpolation} for _, output, interpolation in keys]
+        channels = [{"sampler": index, "target": {"path": "pointer", "extensions": {"KHR_animation_pointer": {"pointer": pointer}}}} for index, (pointer, _, _) in enumerate(keys)]
+        builder.add("animations", {"name": "Glow", "samplers": samplers, "channels": channels})
+        files["animation-pointer.glb"] = builder.glb()
+
+    @staticmethod
     def manifold_file(files: dict) -> None:
         """Adds the cube as a solid of `EXT_mesh_manifold` in two primitives over one set of attributes and one buffer view of indices, its top face of a second material, whose merges join the corners that its faces share into the eight corners of a closed solid."""
         builder = GltfBuilder()
@@ -1052,6 +1084,7 @@ class GltfFixtures:
         GltfFixtures.instancing_file(files)
         GltfFixtures.lod_file(files)
         GltfFixtures.image_light_file(files)
+        GltfFixtures.animation_pointer_file(files)
         GltfFixtures.manifold_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)

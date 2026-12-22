@@ -47,6 +47,7 @@ namespace haylen::graphics3d {
 
 class Antialiasings3DService;
 class Materials3DService;
+class MaterialTrack3D;
 class ModelCopies3D;
 class Passes3DService;
 class PostEffects3DService;
@@ -148,7 +149,7 @@ class Graphics3DPlugin final : public core::Plugin {
     // The node of 3D whose `mesh3d` component shows as the instance of the world, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
 
-    // Makes the model of the data that a worker read, on the frame thread, as `Model3D::create` does, and warns once of the primitives of points and lines that the model leaves out.
+    // Makes the model of the data that a worker read, on the frame thread, as `Model3D::create` does, and warns once of the primitives of points and lines and of the channels of animations that the model leaves out.
     [[nodiscard]] static Model3D createModel(graphics::Device& device, const ModelData3D& data);
 
   private:
@@ -158,7 +159,7 @@ class Graphics3DPlugin final : public core::Plugin {
         Model3D::Upload upload;
     };
 
-    static void warnOfSkippedPrimitives(const ModelData3D& data);
+    static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
@@ -174,6 +175,7 @@ class Graphics3DPlugin final : public core::Plugin {
     Renderer3D renderer;
     std::unique_ptr<Materials3DService> materialsService;
     std::unique_ptr<ModelCopies3D> copies;
+    std::unique_ptr<MaterialTrack3D> materialTrack;
     std::unique_ptr<Passes3DService> passesService;
     std::unique_ptr<PostEffects3DService> postEffectsService;
     std::unique_ptr<ToneMappings3DService> toneMappingsService;
@@ -191,7 +193,9 @@ class Graphics3DPlugin final : public core::Plugin {
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     HaylenObject animationObject{};
+    HaylenObject tracksObject{};
     HaylenObject uiObject{};
+    HaylenHandle materialTrackHandle = 0;
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;
 };

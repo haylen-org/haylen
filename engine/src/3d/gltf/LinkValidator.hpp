@@ -3,14 +3,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <initializer_list>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "3d/gltf/Diagnostics.hpp"
+#include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 
 namespace haylen::gltf {
@@ -63,6 +66,13 @@ class LinkValidator final {
     void validateInstances(const Node& node, std::size_t index);
     void validateSkins();
     void validateAnimations();
+    void requireOneTarget(std::set<std::string, std::less<>>& targets, const std::string& target, const std::string& owner) const;
+    [[nodiscard]] std::uint64_t validateTarget(const AnimationPointer& pointer, const std::string& target, const std::string& owner) const;
+    void requireIndex(std::size_t index, std::size_t count, std::string_view kind, const std::string& owner) const;
+    void requireValues(const AnimationPointer& pointer, const Animation::Sampler& sampler, const std::string& owner) const;
+    [[nodiscard]] static AnimationPointer::Property getNodeProperty(Animation::Path path) noexcept;
+    [[nodiscard]] static bool hasMaterialProperty(const Material& material, const AnimationPointer& pointer);
+    [[nodiscard]] static const std::optional<Material::TextureInfo>* findTexture(const Material& material, AnimationPointer::Texture texture) noexcept;
     void validateTextures();
     void validateImageLights();
 

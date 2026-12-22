@@ -541,7 +541,7 @@ TEST_F(ReaderRulesTest, RefusesSkinsThatBreakTheirRules) {
     EXPECT_EQ(problemOf(skinned({{"joints", {1}}}, {{{"children", {1}}}, {{"mesh", 0}, {"skin", 0}}})), Problem::SkinMesh);
 }
 
-// Channels animate a property of a node once in each animation, never a node with a matrix, with times of floats that have bounds, values of the format of their path and one value for each keyframe.
+// Channels animate a property once in each animation, never the transform of a node with a matrix, with times of floats that have bounds, values of the format of their property and one value for each keyframe.
 TEST_F(ReaderRulesTest, RefusesAnimationsThatBreakTheirRules) {
     // clang-format off
     const auto animated = [](core::Json sampler, core::Json channels, core::Json node) {
@@ -570,9 +570,28 @@ TEST_F(ReaderRulesTest, RefusesAnimationsThatBreakTheirRules) {
     EXPECT_EQ(problemOf(animated({{"input", 4}, {"output", 4}}, translation, core::Json::object())), Problem::AccessorFormat);
     EXPECT_EQ(problemOf(animated(sampler, {{{"sampler", 1}, {"target", {{"node", 1}, {"path", "translation"}}}}}, core::Json::object())), Problem::InvalidIndex);
 
-    // A path that glTF 2.0 does not define belongs to an extension, whose channel stays out of the channels of the core.
+    // A channel of `KHR_animation_pointer` names its property by its pointer alone, which exists in the file, takes values of its type and joins no other channel of the same property or a part of it.
+    // clang-format off
+    const auto pointed = [](const char* pointer) {
+        return core::Json{{"sampler", 0}, {"target", {{"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", pointer}}}}}}}};
+    };
+    // clang-format on
+    const core::Json visible = {{"extensions", {{"KHR_node_visibility", {{"visible", true}}}}}};
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/translation")}, core::Json::object())), std::nullopt);
+    EXPECT_EQ(problemOf(animated(sampler, {translation[0], pointed("/nodes/1/translation")}, core::Json::object())), Problem::AnimationTarget);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/scale/0"), pointed("/nodes/1/scale")}, core::Json::object())), Problem::AnimationTarget);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/9/translation")}, core::Json::object())), Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/rotation")}, core::Json::object())), Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/extensions/KHR_node_visibility/visible")}, core::Json::object())), Problem::AnimationTarget);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/extensions/KHR_node_visibility/visible")}, visible)), Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/materials/0/emissiveFactor")}, core::Json::object())), Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(animated(sampler, {pointed("/materials/0/extensions/VENDOR_materials_glow/glowColor")}, core::Json::object())), std::nullopt);
+    EXPECT_EQ(problemOf(animated(sampler, {{{"sampler", 0}, {"target", {{"node", 1}, {"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", "/nodes/1/scale"}}}}}}}}}, core::Json::object())), Problem::InvalidValue);
+    EXPECT_EQ(problemOf(animated(sampler, {{{"sampler", 0}, {"target", {{"path", "pointer"}}}}}, core::Json::object())), Problem::MissingProperty);
+
+    // A path that neither glTF 2.0 nor `KHR_animation_pointer` defines belongs to another extension, whose channel stays out of the channels of the file.
     test::GltfFiles::File file = test::GltfFiles::triangle();
-    animated(sampler, {{{"sampler", 0}, {"target", {{"path", "pointer"}}}}}, core::Json::object())(file);
+    animated(sampler, {{{"sampler", 0}, {"target", {{"path", "VENDOR_path"}}}}}, core::Json::object())(file);
     EXPECT_TRUE(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb").animations.at(0).channels.empty());
 }
 

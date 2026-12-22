@@ -91,6 +91,9 @@ class GltfBinding final {
     static int decode(lua_State* L);
     static int decodeAsync(lua_State* L);
 
+    // Tells the property that a JSON pointer of `KHR_animation_pointer` names with `gltf.parsePointer(pointer)`, as a table of its object, the index of the object, the property and the texture of a property of a texture, or nil for a pointer that names no property the reader knows.
+    static int parsePointer(lua_State* L);
+
     // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
     [[nodiscard]] static haylen::gltf::Limits readLimits(lua_State* L, int index, Table::FieldNames extra);
 

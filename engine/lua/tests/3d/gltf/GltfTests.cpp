@@ -123,7 +123,7 @@ TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     EXPECT_NE(fixture.lua("document:decodeImage(document.images[1], {maxSize = 8})").find("image 0 of cube.glb"), std::string::npos);
 }
 
-// Skins, animations, morph targets, cameras and lights cross with their references, their enums as names and their optional values as nil.
+// Skins, animations with the pointers of their channels, morph targets, cameras and lights cross with their references, their enums as names and their optional values as nil.
 TEST_F(GltfTest, ReadsSkinsAnimationsMorphsCamerasAndLights) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') character = gltf.read('character.glb') morph = gltf.read('morph.glb') cameras = gltf.read('camera-light.gltf')");
@@ -131,6 +131,8 @@ TEST_F(GltfTest, ReadsSkinsAnimationsMorphsCamerasAndLights) {
     EXPECT_EQ(fixture.lua("local animation = character.animations[1] local channel = animation.channels[3] return animation.name .. ' ' .. animation.duration .. ' ' .. channel.path .. ' ' .. channel.node.name .. ' ' .. channel.sampler.interpolation .. ' ' .. tostring(channel.sampler == animation.samplers[3])"), "Wave 1.0 scale Head cubicSpline true");
     EXPECT_EQ(fixture.lua("local mesh = morph.meshes[1] return #mesh.primitives[1].targets .. ' ' .. mesh.weights[2] .. ' ' .. morph.nodes[1].weights[2] .. ' ' .. tostring(mesh.primitives[1].targets[1].POSITION.sparse.count)"), "2 0.5 0.75 1");
     EXPECT_EQ(fixture.lua("return cameras.cameras[1].type .. ' ' .. cameras.cameras[1].perspective.zfar .. ' ' .. tostring(cameras.cameras[2].perspective.zfar) .. ' ' .. cameras.cameras[3].orthographic.xmag .. ' ' .. cameras.extensionsUsed[1] .. ' ' .. #cameras.lights"), "perspective 100.0 nil 4.0 KHR_lights_punctual 3");
+    EXPECT_EQ(fixture.lua("local channel = gltf.read('animation-pointer.glb').animations[1].channels[3] return channel.path .. ' ' .. channel.pointer .. ' ' .. tostring(channel.node)"), "pointer /extensions/KHR_lights_punctual/lights/0/intensity nil");
+    EXPECT_EQ(fixture.lua("local target = gltf.parsePointer('/materials/2/pbrMetallicRoughness/baseColorTexture/extensions/KHR_texture_transform/offset') local light = gltf.parsePointer('/extensions/KHR_lights_punctual/lights/1/spot/outerConeAngle') return target.object .. ' ' .. target.index .. ' ' .. target.property .. ' ' .. target.texture .. ' ' .. light.property .. ' ' .. tostring(light.texture) .. ' ' .. tostring(gltf.parsePointer('/materials/0/extensions/VENDOR_glow/factor'))"), "material 2 textureOffset baseColor spotOuterConeAngle nil nil");
     EXPECT_EQ(fixture.lua("local spot = cameras.nodes[5].light return string.format('%s %s %.1f %.1f %s %.1f %s', spot.name, spot.type, spot.intensity, spot.spot.outerConeAngle, tostring(spot.range), cameras.nodes[4].light.range, tostring(cameras.nodes[1].light))"), "Beam spot 40.0 0.6 nil 12.0 nil");
 }
 

@@ -1421,6 +1421,7 @@ haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delau
 haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp LIBRARIES haylen-meshoptimizer haylen-draco-decoder SOURCES
     src/3d/gltf/AccessorReader.cpp
     src/3d/gltf/AccessorView.cpp
+    src/3d/gltf/AnimationPointer.cpp
     src/3d/gltf/DataValidator.cpp
     src/3d/gltf/Diagnostics.cpp
     src/3d/gltf/Document.cpp
@@ -1504,6 +1505,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp
+    src/3d/graphics/MaterialTrack3D.cpp
     src/3d/graphics/Materials3DService.cpp
     src/3d/graphics/Mesh3D.cpp
     src/3d/graphics/MeshComponent3D.cpp

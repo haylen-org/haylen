@@ -32,6 +32,7 @@ struct Model3D::State {
     std::vector<std::shared_ptr<const animation3d::Skin3D>> skins;
     std::vector<std::shared_ptr<const animation3d::Clip3D>> clips;
     std::size_t skippedPrimitives = 0;
+    std::size_t skippedChannels = 0;
     std::optional<lighting3d::Environment3D> environment;
 };
 
@@ -127,6 +128,7 @@ Model3D Model3D::Upload::finish() {
     made->skins = data->skins;
     made->clips = data->clips;
     made->skippedPrimitives = data->skippedPrimitives;
+    made->skippedChannels = data->skippedChannels;
     if (data->environment) {
         made->environment = makeEnvironment(*data->environment);
     }
@@ -223,6 +225,10 @@ std::span<const std::shared_ptr<const animation3d::Clip3D>> Model3D::getClips() 
 
 std::size_t Model3D::getSkippedPrimitives() const {
     return getState().skippedPrimitives;
+}
+
+std::size_t Model3D::getSkippedChannels() const {
+    return getState().skippedChannels;
 }
 
 const std::optional<lighting3d::Environment3D>& Model3D::getEnvironment() const {

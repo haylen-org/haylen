@@ -19,8 +19,8 @@ void CameraComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::camera, &Camera3D::fieldOfView>("fieldOfView", {.flags = animated, .unit = "radians"});
     type.nested<&Settings::camera, &Camera3D::fovAxis>("fovAxis", {.flags = saved});
     type.nested<&Settings::camera, &Camera3D::orthographicSize>("orthographicSize", {.flags = animated, .unit = "meters"});
-    type.nested<&Settings::camera, &Camera3D::nearPlane>("nearPlane", {.flags = saved, .unit = "meters"});
-    type.nested<&Settings::camera, &Camera3D::farPlane>("farPlane", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::camera, &Camera3D::nearPlane>("nearPlane", {.flags = animated, .unit = "meters"});
+    type.nested<&Settings::camera, &Camera3D::farPlane>("farPlane", {.flags = animated, .unit = "meters"});
 }
 
 CameraComponent3D::Entry& CameraComponent3D::locate(const nodes::Component& component) {
