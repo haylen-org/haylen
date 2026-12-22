@@ -2,8 +2,12 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
+#include <utility>
 
 #include <haylen/contract/c/HaylenNet.h>
+#include <haylen/contract/c/HaylenXr.h>
+#include <nlohmann/json.hpp>
 
 #include "Contract.hpp"
 
@@ -25,7 +29,18 @@ HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
     instance.requirements[0].resolved = &instance.transports;
     instance.requirements[1].service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE);
     instance.requirements[1].resolved = &instance.matchmakers;
-    instance.services.require(std::span(instance.requirements).subspan<2>());
+    instance.requirements[2].service = Contract::text(HAYLEN_PLATFORM_WINDOW_SERVICE);
+    instance.requirements[2].resolved = &instance.window;
+    instance.requirements[3].service = Contract::text(HAYLEN_XR_RUNTIMES_SERVICE);
+    instance.requirements[3].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    instance.requirements[3].resolved = &instance.xrRuntimes;
+    instance.services.require(std::span(instance.requirements).subspan<4>());
+
+    // The runtime of augmented reality moves its sessions before the XR plugin reads them in the same frame.
+    instance.arHook = {};
+    instance.arHook.stage = Contract::text("haylen.stage.platform");
+    instance.arHook.before = {.items = kBeforeXr.data(), .count = kBeforeXr.size()};
+    instance.arHook.run = &NativeDemoEngine::followRuntime;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -35,6 +50,8 @@ HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
     definition->version = Contract::text("1.0.0");
     definition->requirements = instance.requirements.data();
     definition->requirementCount = instance.requirements.size();
+    definition->stages = &instance.arHook;
+    definition->stageCount = 1;
     definition->self = &instance;
     definition->start = &NativeDemoEngine::start;
     definition->stop = &NativeDemoEngine::stop;
@@ -72,14 +89,23 @@ HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel* kernel, Hay
     return plugin->desktop.start(error);
 }
 
+// The end of the owner of the part removes the runtime of augmented reality with everything else the part added.
 void NativeDemoEngine::stop(void* self) {
-    static_cast<NativeDemoEngine*>(self)->services.stop();
+    auto* plugin = static_cast<NativeDemoEngine*>(self);
+    plugin->arHandle = 0;
+    plugin->services.stop();
 }
 
 bool NativeDemoEngine::isValid(void* self, HaylenInstance target) {
     static_cast<void>(self);
     static_cast<void>(target);
     return true;
+}
+
+HaylenResult NativeDemoEngine::followRuntime(void* self, const HaylenStageContext* context, HaylenError* error) {
+    static_cast<void>(error);
+    static_cast<NativeDemoEngine*>(self)->ar.update(context->delta);
+    return HAYLEN_RESULT_OK;
 }
 
 HaylenResult NativeDemoEngine::addType(HaylenError* error) const {
@@ -115,7 +141,16 @@ HaylenResult NativeDemoEngine::addHandler(HaylenError* error) {
 
 HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) {
     static_cast<void>(error);
-    static_cast<NativeDemoEngine*>(self)->services.resolve(call->id, true, R"({"part": "engine", "language": "C++"})");
+    auto* plugin = static_cast<NativeDemoEngine*>(self);
+    const std::string_view method = Contract::view(call->method);
+    if (method == "native-demo.addArRuntime") {
+        plugin->addArRuntime(call->id);
+    } else if (method == "native-demo.removeArRuntime") {
+        plugin->removeArRuntime(call->id);
+    } else {
+        plugin->services.resolve(call->id, true, R"({"part": "engine", "language": "C++"})");
+    }
+
     return HAYLEN_RESULT_OK;
 }
 
@@ -123,6 +158,40 @@ HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNative
 void NativeDemoEngine::cancelCall(void* self, std::uint64_t id) {
     static_cast<void>(self);
     static_cast<void>(id);
+}
+
+// The runtime comes first while the app holds it, so the sessions of augmented reality that the app opens meanwhile run in the room of the demo, and an app that removes the XR plugin hears that the runtime is not available.
+void NativeDemoEngine::addArRuntime(std::uint64_t call) {
+    if (xrRuntimes.table == nullptr) {
+        services.resolve(call, false, R"({"message": "The app removed the XR plugin of the engine, so the Native Demo plugin adds no runtime of XR.", "code": "unsupported", "data": {"language": "C++"}})");
+        return;
+    }
+
+    if (arHandle == 0) {
+        std::string message;
+        HaylenError error{.user = &message, .write = &NativeDemoEngine::keepMessage};
+        const auto* table = static_cast<const HaylenXrRuntimesTable*>(xrRuntimes.table);
+        if (table->add(xrRuntimes.self, ar.getObject(), services.getOwner(), &arHandle, &error) != HAYLEN_RESULT_OK) {
+            const nlohmann::json failure{{"message", message}, {"code", "failed"}, {"data", {{"language", "C++"}}}};
+            services.resolve(call, false, failure.dump());
+            return;
+        }
+    }
+
+    services.resolve(call, true, R"({"runtime": "nativeDemo", "language": "C++"})");
+}
+
+void NativeDemoEngine::keepMessage(void* user, HaylenString message, HaylenString code) {
+    static_cast<void>(code);
+    static_cast<std::string*>(user)->assign(Contract::view(message));
+}
+
+void NativeDemoEngine::removeArRuntime(std::uint64_t call) {
+    if (arHandle != 0) {
+        static_cast<const HaylenXrRuntimesTable*>(xrRuntimes.table)->remove(xrRuntimes.self, std::exchange(arHandle, 0), nullptr);
+    }
+
+    services.resolve(call, true, "null");
 }
 
 } // namespace native_demo

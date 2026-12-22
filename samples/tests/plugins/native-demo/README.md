@@ -116,6 +116,34 @@ async.spawn(function()
 end)
 ```
 
+### demo.addArRuntimeAsync(), demo.removeArRuntimeAsync()
+
+Asks the engine part to add its runtime of XR `nativeDemo`, and to remove it again. The runtime runs sessions of augmented reality on every platform without a camera, so the test project shows how a plugin brings the augmented reality of a phone to the engine. It is a runtime of the plugin contract in C++ over the tables of `haylen/contract/c/HaylenXr.h`, which comes before every other runtime while the app holds it and answers `unsupported` for every mode but `immersiveAr`, so the runtimes of the engine and of the platform keep the other modes. The first call answers `{runtime, language}` with `'nativeDemo'` and `'C++'`, and the runtime stays until the second call or until the app stops.
+
+A session of the runtime shows a room that the runtime makes up: a floor of oak planks, a sage wall with a framed picture, warm white walls and a low sideboard of walnut, seen through the camera of a phone held at 1.35 meters that sways slowly in the hands of the person. In every frame it publishes through the tracking of the session:
+
+- The image of its camera, 180 rows in the shape of the window, through `setCameraPixels`, which the view shows behind the world.
+- The depth of the room in meters, 45 rows of the distance along the axis of the view, through `setDepth`, which hides what stands behind the sideboard.
+- The light of the room, whose brightness and window light drift slowly, with the nine harmonics of a brighter ceiling over a warmer floor, through `setLight`. The camera shows a surface white under 516 lux, so a camera of the app with the exposure `math.pi / 516` shows the surfaces of the app in the light of the room.
+- The planes of the floor, the back wall, the two side walls and the top of the sideboard with their labels, once, through `setPlane`.
+- The nearest hit of each hit test of the app on those planes, or on the depth of the other surfaces, through `setHits`.
+
+The session enables the features `hitTest`, `planeDetection`, `lightEstimation`, `depthSensing` and `cameraAccess` that the app asks for, takes the spaces `local`, `localFloor` and `unbounded`, and leaves the anchors of the app to the engine, since its room never moves.
+
+```lua
+local async = require('async')
+local demo = require('native-demo')
+local xr = require('haylen.xr')
+
+function Scene:startAr()
+    async.spawn(function()
+        demo.addArRuntimeAsync():await()
+        self.session = xr.requestSessionAsync({mode = 'immersiveAr', space = 'localFloor', optional = {'hitTest', 'lightEstimation', 'depthSensing'}, owner = self}):await()
+        print(self.session.runtime)
+    end)
+end
+```
+
 ### demo.echoAsync(value)
 
 Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`, where `thread` is `'main'`, or `'frame'` for the desktop half of the engine part, whose handlers run on the frame thread.
@@ -678,6 +706,7 @@ end)
 | --- | --- | --- |
 | `native-demo.start` | `{}`, sent by the Lua API when it loads | `null`. Stops the ticks, the streams and the bursts and removes the banner that an earlier app of the process left, and sends `lastError`. |
 | `native-demo.echoAsync` | `{value}` | `{echo, thread, language}` |
+| `native-demo.addArRuntime`, `native-demo.removeArRuntime` | `{}` | `{runtime, language}`, and `null`. The engine part answers them on every platform. |
 | `native-demo.echoBytesAsync` | `{data}` with the bytes of `data` | `{data, size, thread, language}` with the same bytes |
 | `native-demo.generatedImageAsync` | `{width, height}` | `{png, width, height, drawnWith, language}` with the bytes of `png` |
 | `native-demo.captureFrameAsync` | `{width, height}` | `{frame, width, height, index, language}` with the data view `frame` |

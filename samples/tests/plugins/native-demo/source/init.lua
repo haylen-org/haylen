@@ -44,6 +44,16 @@ function demo.engineInfoAsync()
     return handle:callAsync('engineInfo')
 end
 
+-- Asks the engine part to add its runtime of XR "nativeDemo", which runs sessions of augmented reality in a room that it makes up, before every other runtime, and answers `{runtime, language}`. The runtime stays until `removeArRuntimeAsync` or until the app stops.
+function demo.addArRuntimeAsync()
+    return handle:callAsync('addArRuntime')
+end
+
+-- Asks the engine part to remove its runtime of XR, which ends the sessions it runs, and answers `nil`.
+function demo.removeArRuntimeAsync()
+    return handle:callAsync('removeArRuntime')
+end
+
 -- Sends the bytes of a string to the native part as a byte buffer, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes.
 function demo.echoBytesAsync(data)
     return handle:callAsync('echoBytes', {data = bridge.bytes(data)})

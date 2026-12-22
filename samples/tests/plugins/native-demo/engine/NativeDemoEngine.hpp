@@ -8,6 +8,7 @@
 #include <haylen/contract/c/HaylenCore.h>
 #include <haylen/contract/c/HaylenPlatform.h>
 
+#include "ArRuntime.hpp"
 #include "LoopbackTransport.hpp"
 #include "MemoryMatchmaker.hpp"
 #include "NativeDemoDesktop.hpp"
@@ -15,7 +16,7 @@
 
 namespace native_demo {
 
-// The engine part of Native Demo. As it starts, it registers the object type "native-demo.Engine", so the test project sees through "haylen.types" that the app linked it in or the player loaded it and that the engine started it, adds the transport "native-demo.Loopback" and the matchmaker "native-demo.Lobbies" to the network, as a plugin of a store or of a cloud service adds its own, answers the method "native-demo.engineInfo" itself on every platform, so the app reaches the part through the bridge whichever native parts the platform runs, and starts its desktop half, which answers the methods and screens of the plugin where no native part in the language of the platform does. The part lives as long as the process, since its threads may still answer after an engine stopped.
+// The engine part of Native Demo. As it starts, it registers the object type "native-demo.Engine", so the test project sees through "haylen.types" that the app linked it in or the player loaded it and that the engine started it, adds the transport "native-demo.Loopback" and the matchmaker "native-demo.Lobbies" to the network, as a plugin of a store or of a cloud service adds its own, answers the methods "native-demo.engineInfo", "native-demo.addArRuntime" and "native-demo.removeArRuntime" itself on every platform, so the app reaches the part through the bridge whichever native parts the platform runs, adds the runtime of XR "nativeDemo" of `ArRuntime` while the app asks for it, and starts its desktop half, which answers the methods and screens of the plugin where no native part in the language of the platform does. The part lives as long as the process, since its threads may still answer after an engine stopped.
 class NativeDemoEngine final {
   public:
     static HaylenResult define(HaylenPluginDefinition* definition);
@@ -25,6 +26,7 @@ class NativeDemoEngine final {
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
     static bool isValid(void* self, HaylenInstance target);
+    static HaylenResult followRuntime(void* self, const HaylenStageContext* context, HaylenError* error);
 
     HaylenResult addType(HaylenError* error) const;
     HaylenResult addNetwork(HaylenError* error);
@@ -33,13 +35,23 @@ class NativeDemoEngine final {
     static HaylenResult handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
     static void cancelCall(void* self, std::uint64_t id);
 
-    static constexpr std::array<std::string_view, 1> kMethods{"native-demo.engineInfo"};
+    void addArRuntime(std::uint64_t call);
+    void removeArRuntime(std::uint64_t call);
+    static void keepMessage(void* user, HaylenString message, HaylenString code);
+
+    static constexpr std::array<std::string_view, 3> kMethods{"native-demo.engineInfo", "native-demo.addArRuntime", "native-demo.removeArRuntime"};
+    static constexpr std::array<HaylenString, 1> kBeforeXr{{{"haylen.xr", 9}}};
     static const HaylenCoreTypeAccessorsTable kAccessors;
     static const HaylenPlatformBridgeHandlerTable kHandlerTable;
 
     HaylenObject transports{};
     HaylenObject matchmakers{};
-    std::array<HaylenServiceRequirement, NativeDemoServices::kRequirementCount + 2> requirements{};
+    HaylenObject window{};
+    HaylenObject xrRuntimes{};
+    std::array<HaylenServiceRequirement, NativeDemoServices::kRequirementCount + 4> requirements{};
+    HaylenStageHook arHook{};
+    ArRuntime ar{window};
+    HaylenHandle arHandle = 0;
     LoopbackTransport loopback;
     MemoryMatchmaker lobbies;
     NativeDemoServices services;

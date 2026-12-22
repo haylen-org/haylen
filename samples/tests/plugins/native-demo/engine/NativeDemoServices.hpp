@@ -43,6 +43,11 @@ class NativeDemoServices final {
     // Tells whether a native part of the plugin in the language of the platform answers its calls, such as its Swift part in the macOS app.
     [[nodiscard]] bool hasPlatformPart() const;
 
+    // The owner of what the part adds, which ends when the engine stops the part.
+    [[nodiscard]] HaylenOwner getOwner() const noexcept {
+        return owner;
+    }
+
     // Makes the owner of what the part adds, which ends when the engine stops the part.
     HaylenResult start(HaylenError* error);
     void stop();
