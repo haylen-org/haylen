@@ -61,7 +61,7 @@ void NavigationSplit::showDetail(std::shared_ptr<Screen> screen, const std::opti
     }
 
     placeholderScreen.reset();
-    detail->replaceAll({std::move(screen)}, transition.value_or(NavigationTransition{.effect = NavigationTransition::Effect::None}));
+    detail->replaceAll({std::move(screen)}, transition.value_or(NavigationTransition::instant()));
 }
 
 void NavigationSplit::clearDetail(const std::optional<NavigationTransition>& transition) {
@@ -80,7 +80,7 @@ void NavigationSplit::clearDetail(const std::optional<NavigationTransition>& tra
         return;
     }
 
-    detail->replaceAll({}, transition.value_or(NavigationTransition{.effect = NavigationTransition::Effect::None}));
+    detail->replaceAll({}, transition.value_or(NavigationTransition::instant()));
     showPlaceholder();
 }
 
@@ -134,7 +134,7 @@ void NavigationSplit::showPlaceholder() {
     }
 
     placeholderScreen = screen;
-    detail->push(std::move(screen), {.effect = NavigationTransition::Effect::None});
+    detail->push(std::move(screen), NavigationTransition::instant());
 }
 
 void NavigationSplit::dropPlaceholder() {
@@ -144,7 +144,7 @@ void NavigationSplit::dropPlaceholder() {
     }
 
     placeholderScreen.reset();
-    detail->replaceAll({}, {.effect = NavigationTransition::Effect::None});
+    detail->replaceAll({}, NavigationTransition::instant());
 }
 
 void NavigationSplit::close() {

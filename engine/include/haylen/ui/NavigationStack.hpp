@@ -8,6 +8,7 @@
 
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/NavigationEffects.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/Region.hpp"
@@ -98,6 +99,7 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
         std::shared_ptr<Screen> incoming;
         std::vector<std::shared_ptr<Screen>> removed;
         NavigationTransition transition;
+        NavigationEffects::Played effect;
         bool backward = false;
         float elapsed = 0.0F;
 

@@ -26,6 +26,7 @@
 #include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Placement.hpp"
+#include "haylen/ui/Transform.hpp"
 #include "haylen/ui/accessibility/DrawnElements.hpp"
 
 namespace haylen::ui {
@@ -112,8 +113,8 @@ class Gui final {
     // Throws while the GUI prepares or its composite nodes make their children, when it can neither replace nodes nor unmount.
     void checkNotPreparing() const;
 
-    // Draws the GUI laid out in the area, faded to the opacity, as a screen that fades in or out.
-    void draw(Context& context, const math::Rect2D& area, float opacity = 1.0F);
+    // Draws the GUI laid out in the area moved by the offset of the pose, scaled around its center, faded and tinted by the rest of it, as a screen that its transition moves.
+    void draw(Context& context, const math::Rect2D& area, const Transform& pose = {});
 
     // Returns the size the root measures at a width, such as the height that a presented screen needs.
     [[nodiscard]] math::Vec2 measure(Context& context, float width);

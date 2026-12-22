@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -29,6 +30,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/NavigationEffects.hpp"
 #include "haylen/ui/NavigationLink.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
 #include "haylen/ui/NavigationStack.hpp"
@@ -37,6 +39,7 @@
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "runtime/Owners.hpp"
+#include "ui/ScriptedNavigationEffect.hpp"
 #include "ui/ScriptedScreen.hpp"
 #include "ui/UiBinding.hpp"
 
@@ -236,7 +239,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
     // A root that fails leaves no open stack behind, which would keep its handler and take part in the system back.
     if (root) {
         try {
-            stack->push(std::move(root), {.effect = haylen::ui::NavigationTransition::Effect::None});
+            stack->push(std::move(root), haylen::ui::NavigationTransition::instant());
         } catch (...) {
             stack->close();
             throw;
@@ -658,6 +661,16 @@ void NavigationBinding::connectMessage(lua_State* L, haylen::core::Signal<haylen
     if (owner != 0) {
         lua::Owners::add(L, owner, connection);
     }
+}
+
+// Adds an effect of the transitions of the navigation with `ui.addNavigationEffect(name, function(frame) return {offset = offset} end, {owner})`, which transitions then name in their `effect`, and returns the connection that removes it.
+int NavigationBinding::addEffect(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
+    auto effect = std::make_shared<ScriptedNavigationEffect>(L, listener.function);
+    haylen::core::Connection connection = getNavigation(L).getEffects().add(std::move(name), std::move(effect), listener.lifetime);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
 }
 
 // Shows a message with `ui.showMessage{style = 'snackbar', text = 'Photo deleted.', action = 'Undo', priority = 'high', owner = scene, onAction = function(event) end, onDismiss = function(event) end}`.
@@ -1212,6 +1225,7 @@ void NavigationBinding::addTo(lua_State* L, int module) {
         {"present", &lua::Binding::native<&present>},
         {"presentAlert", &lua::Binding::native<&presentAlert>},
         {"showMessage", &lua::Binding::native<&showMessage>},
+        {"addNavigationEffect", &lua::Binding::native<&addEffect>},
         {"setMessageArea", &lua::Binding::native<&setMessageArea>},
         {"newRouter", &lua::Binding::native<&router>},
         {"goBack", &lua::Binding::native<&goBack>},

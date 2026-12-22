@@ -662,7 +662,7 @@ void Gui::describeElements(std::string_view id, std::vector<DrawnElements::Eleme
 }
 
 // The root places itself in the direction it sets for the GUI.
-void Gui::draw(Context& context, const math::Rect2D& area, float opacity) {
+void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose) {
     if (!visible) {
         skip(context);
         return;
@@ -676,26 +676,27 @@ void Gui::draw(Context& context, const math::Rect2D& area, float opacity) {
     const EventScope scope(context, events);
     const RecordingScope recording(context, displayList, nodes);
     context.getFocus().beginGui(*this);
+    const math::Rect2D placed = area.translated(pose.offset);
     motions->advance(context);
-    motions->setDrawnArea(area);
+    motions->setDrawnArea(placed);
 
     // The width class and the orientation of the area in points of the screen hold for every node of the GUI, and the area of the GUI around it holds again afterwards.
     const StyleKey outerArea = context.getAreaConditions();
     const float points = context.getBackend().getPointsPerUnit();
-    context.setAreaConditions(StyleKey::forArea(area.width * points, area.height * points));
-    layout(context, area);
+    context.setAreaConditions(StyleKey::forArea(placed.width * points, placed.height * points));
+    layout(context, placed);
 
-    const bool faded = opacity < 1.0F;
-    if (faded) {
-        const Transform fading{.opacity = opacity};
-        context.pushReshape(fading, root->getArrangedRect().getCenter());
+    const bool reshaped = pose.isReshaping();
+    if (reshaped) {
+        const Transform shape{.scale = pose.scale, .opacity = pose.opacity, .tint = pose.tint};
+        context.pushReshape(shape, root->getArrangedRect().getCenter());
     }
 
     GuiInspector& inspector = context.getInspector();
     const std::size_t firstRecorded = inspector.getRecordedCount();
     root->draw(context);
 
-    if (faded) {
+    if (reshaped) {
         context.popReshape();
     }
 

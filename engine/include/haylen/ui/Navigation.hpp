@@ -15,12 +15,14 @@
 #include "haylen/core/ScopedConnection.hpp"
 
 #include "haylen/ui/Message.hpp"
+#include "haylen/ui/NavigationEffects.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Router.hpp"
+#include "haylen/ui/Transform.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -120,6 +122,11 @@ class Navigation final {
     // Takes the system back and returns whether it went back somewhere. The screen that a pop or a dismissal would take away hears it first and may keep its place.
     bool goBack();
 
+    // The effects that the transitions of the navigation name, the built-in ones and those that the app and its plugins add.
+    [[nodiscard]] NavigationEffects& getEffects() noexcept {
+        return effects;
+    }
+
     // The longest that a change waits for the GUI of the screen it shows to lay out with every picture, in seconds, after which it plays and a late picture shows when it arrives.
     static constexpr float kReadyWait = 0.5F;
 
@@ -136,15 +143,20 @@ class Navigation final {
     friend class PresentationView;
     friend class Router;
 
-    // How a screen draws in a frame. A screen that is shown lays out in its area moved by the effect of its transition: a slide by the distance times the width of its area toward its side, which a right to left interface mirrors, a rise by the distance times the room from the top of its area to the bottom of the screen, and a fade to an opacity of one minus the distance. An inert screen takes no input and no focus.
+    // How a screen draws in a frame. A screen that moves lays out in its area as the effect of its transition poses it at its distance from its place, and an inert screen takes no input and no focus. The effect lives as long as the change or the presentation that holds it, which outlives the frame.
     struct Look {
         bool shown = false;
         bool inert = false;
-        NavigationTransition::Effect effect = NavigationTransition::Effect::None;
+        const NavigationEffect* effect = nullptr;
         float distance = 0.0F;
 
-        // The side a slide moves toward, 1 for the end of the reading direction and -1 for its start.
+        // The side the screen moves toward, 1 for the end of the reading direction and -1 for its start, and whether it is the screen above the other.
         float side = 1.0F;
+        bool above = true;
+        bool reducedMotion = false;
+
+        // The transform of the screen, whose offset across the reading direction spans the width given, mirrored in a right to left interface, and whose offset down spans the room below.
+        [[nodiscard]] Transform pose(float width, float below, bool rightToLeft) const;
     };
 
     [[nodiscard]] Look getLook(const Screen& screen) const;
@@ -234,6 +246,7 @@ class Navigation final {
 
     core::Engine& engine;
     Ui& ui;
+    NavigationEffects effects;
     std::vector<std::shared_ptr<NavigationStack>> stacks;
     std::vector<std::shared_ptr<NavigationTabs>> tabs;
     std::vector<std::shared_ptr<NavigationSplit>> splits;

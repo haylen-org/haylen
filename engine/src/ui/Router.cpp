@@ -449,7 +449,7 @@ void Router::showWaitingDetails(const NavigationSplit& split) {
     // clang-format on
 
     for (const std::string& location : ready) {
-        push(location, NavigationTransition{.effect = NavigationTransition::Effect::None});
+        push(location, NavigationTransition::instant());
     }
 }
 
@@ -460,7 +460,7 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
     const std::vector<std::shared_ptr<Presentation>> presented = navigation.getPresentations();
     for (const std::shared_ptr<Presentation>& presentation : presented) {
         if (presentation->isModal()) {
-            presentation->leave(Presentation::Reason::Replaced, nullptr, NavigationTransition{.effect = NavigationTransition::Effect::None});
+            presentation->leave(Presentation::Reason::Replaced, nullptr, NavigationTransition::instant());
         }
     }
 
@@ -614,7 +614,7 @@ void Router::restore(const core::Json& state) {
         return found;
     };
     // clang-format on
-    const NavigationTransition instant{.effect = NavigationTransition::Effect::None};
+    const NavigationTransition instant = NavigationTransition::instant();
     const auto stacks = state.find("stacks");
     if (stacks != state.end() && stacks->is_object()) {
         for (const auto& [key, list] : stacks->items()) {

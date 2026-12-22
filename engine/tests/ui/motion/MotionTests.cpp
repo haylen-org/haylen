@@ -260,7 +260,7 @@ TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
     const float opaque = findDrawnText(getUi(), "Thumb").style.color.a;
 
-    stack->push(detail, {.effect = NavigationTransition::Effect::Fade, .duration = 1.0F});
+    stack->push(detail, {.effect = std::string(NavigationTransition::kFade), .duration = 1.0F});
     bool flying = false;
     for (int step = 0; step < 10 && !flying; ++step) {
         frames(1);
@@ -289,7 +289,7 @@ TEST_F(MotionTest, FliesASharedElementInAnOverlayAboveBothScreens) {
     frames(3);
     const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
 
-    stack->push(detail, {.effect = NavigationTransition::Effect::Slide, .duration = 0.5F, .ease = math::EasingCurve(math::Easing::Type::Linear)});
+    stack->push(detail, {.effect = std::string(NavigationTransition::kSlide), .duration = 0.5F, .ease = math::EasingCurve(math::Easing::Type::Linear)});
     std::vector<math::Vec2> path;
     for (int step = 0; step < kSettleFrames && stack->isTransitioning(); ++step) {
         frames(1);

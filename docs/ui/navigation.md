@@ -53,9 +53,32 @@ A change moves the screens only once the GUI of the screen that comes laid out a
 
 A change goes forward when the new top screen is new, and back when it was already in the stack. A forward slide comes in from the end of the reading direction, and a back slide comes in from its start. A right to left interface mirrors both. The screens of a change take no input until it ends. A change that starts while another one plays finishes the other one at once, so a fast series of taps never leaves screens halfway.
 
-Each operation takes a transition table as its last argument, such as `{effect = 'fade', duration = 0.2}`. The effects are `slide`, `fade`, `rise` and `none`. A `rise` brings the screen up from the bottom of the screen, which suits a player that opens over a list. While the system asks for reduced motion, a slide and a rise cross fade instead.
+Each operation takes a transition table as its last argument, such as `{effect = 'fade', duration = 0.2}`. The built-in effects are `slide`, `fade`, `rise` and `none`. A `rise` brings the screen up from the bottom of the screen, which suits a player that opens over a list. While the system asks for reduced motion, a slide and a rise cross fade instead. The app and its plugins add effects of their own, as [effects of transitions](#effects-of-transitions) explains.
 
 A popped screen leaves for good. Its GUI unmounts, and everything it owns ends, such as its timers, its listeners and its tasks. A screen that stays under another one keeps its GUI, with its scroll and its fields, and shows it again when the screens above it leave.
+
+## Effects of transitions
+
+An effect says how a screen looks at each point of its transition. The navigation keeps its effects by name, and the `effect` of a transition names one. In every frame of a transition, the navigation asks the effect how each screen that comes or goes draws. It hands the effect the distance of the screen from its place, from 0 where it rests to 1 out of sight, the offset that takes it out of its area across the reading direction, the distance that takes it below the screen, whether it is the screen above the other and whether the system asks for reduced motion. The effect answers with a pose: an offset, a scale around the center of the screen, an opacity and a tint. The surface of a presented screen takes the same pose, so a sheet, a dialog or a drawer can arrive in any way too.
+
+[`ui.addNavigationEffect`](../lua-api/ui.md#uiaddnavigationeffectname-pose-options) adds an effect from Lua, `Navigation::getEffects().add` adds a `ui::NavigationEffect` from C++, and a plugin of any language adds one through the service `haylen.ui.NavigationEffects` of the contract. The effect added last for a name answers, so an effect named `slide` covers the built-in slide for the whole app, and the built-in slide answers again once that effect leaves. A transition that started keeps its effect and ends at once if that effect leaves before it ends, and a change that names an effect that no one added fails before anything moves.
+
+```lua
+local ui = require('haylen.ui')
+local m = require('haylen.math')
+
+-- The screen above drops in from a little higher while it fades in, and the screen under it dims.
+ui.addNavigationEffect('drop', function(frame)
+    if frame.above then
+        return {offset = m.vec2(0, -40 * frame.distance), opacity = 1 - frame.distance}
+    end
+
+    local light = 1 - 0.4 * frame.distance
+    return {tint = m.color(light, light, light, 1)}
+end, {owner = scene})
+
+stack:push(Detail(), {effect = 'drop', duration = 0.35})
+```
 
 ## The life of a screen
 
@@ -339,6 +362,7 @@ The classes of `haylen::ui` are the same model. `ui::Screen` builds its GUI in `
 
 ```cpp
 #include <memory>
+#include <string>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -362,14 +386,14 @@ class Frame final {
     static void openHome(haylen::core::Engine& engine, const std::shared_ptr<haylen::ui::Gui>& frame) {
         haylen::ui::Navigation& navigation = engine.getService<haylen::ui::Ui>().getNavigation();
         const std::shared_ptr<haylen::ui::NavigationStack> stack = navigation.createStack({.gui = frame, .node = "middle"}, std::make_shared<Home>());
-        stack->push(std::make_shared<Home>(), {.effect = haylen::ui::NavigationTransition::Effect::Slide});
+        stack->push(std::make_shared<Home>(), {.effect = std::string(haylen::ui::NavigationTransition::kSlide)});
     }
 };
 ```
 
 ## From plugins
 
-A plugin of any language drives the same navigation through the service `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ client is `haylen::ui::NavigationClient`. Its screens are objects of the interface `haylen.ui.Screen`: `build` returns the tree of nodes of the GUI of the screen, as `haylen.ui.Guis` mounts a tree, and the other functions hear the same steps of its life as a `ui::Screen`, until `remove` ends it. A stack, tabs and a split show their screens in the area of a node of a GUI that the plugin mounted through `haylen.ui.Guis`, and each returns a handle that goes stale once it closed, whoever closed it, while the end of the owner it was created with closes it. `createStack` makes a stack that `push`, `pop`, `popToRoot` and `replace` change, `createTabs` makes tabs whose stacks `getTabStack` returns and `selectTab` shows, `createSplit` makes a split whose detail `showDetail` and `clearDetail` change and `setSplitLayout` expands or collapses, and `present` shows a screen as a sheet, a full screen cover, a dialog, a drawer or a popover until `dismiss`. A transition names its effect, `slide`, `fade`, `rise` or `none`, or leaves it empty for the effect of the change, and a duration of 0 takes the duration of the engine. The [reference of the contract](../reference/contract.md) lists every function and option.
+A plugin of any language drives the same navigation through the service `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ client is `haylen::ui::NavigationClient`. Its screens are objects of the interface `haylen.ui.Screen`: `build` returns the tree of nodes of the GUI of the screen, as `haylen.ui.Guis` mounts a tree, and the other functions hear the same steps of its life as a `ui::Screen`, until `remove` ends it. A stack, tabs and a split show their screens in the area of a node of a GUI that the plugin mounted through `haylen.ui.Guis`, and each returns a handle that goes stale once it closed, whoever closed it, while the end of the owner it was created with closes it. `createStack` makes a stack that `push`, `pop`, `popToRoot` and `replace` change, `createTabs` makes tabs whose stacks `getTabStack` returns and `selectTab` shows, `createSplit` makes a split whose detail `showDetail` and `clearDetail` change and `setSplitLayout` expands or collapses, and `present` shows a screen as a sheet, a full screen cover, a dialog, a drawer or a popover until `dismiss`. A transition names its effect, a built-in one or one that the service `haylen.ui.NavigationEffects` added, or leaves it empty for the effect of the change, and a duration of 0 takes the duration of the engine. An effect of the interface `haylen.ui.NavigationEffect` answers `pose` with every field of the pose, so a screen at rest has no offset, a scale of 1, an opacity of 1 and a white tint. The [reference of the contract](../reference/contract.md) lists every function and option.
 
 ```cpp
 #include "haylen/ui/NavigationClient.hpp"

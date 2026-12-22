@@ -14,6 +14,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/NavigationEffects.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
@@ -267,6 +268,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     std::shared_ptr<Screen> screen;
     Options options;
     NavigationTransition transition;
+    NavigationEffects::Played effect;
     Phase phase = Phase::Arriving;
     float elapsed = 0.0F;
     core::Json result;

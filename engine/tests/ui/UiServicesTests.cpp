@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <format>
@@ -46,6 +47,9 @@
 #include "haylen/ui/LayerProvider.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
+#include "haylen/ui/NavigationEffectClient.hpp"
+#include "haylen/ui/NavigationEffectProvider.hpp"
+#include "haylen/ui/NavigationEffectsClient.hpp"
 #include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/PainterClient.hpp"
 #include "haylen/ui/ScreenProvider.hpp"
@@ -222,6 +226,17 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         std::string name;
         std::vector<std::string>& log;
         core::Variant tree;
+    };
+
+    // An effect of a plugin that brings the screen up from 200 units under its place and keeps the distances it posed.
+    class Lift final : public NavigationEffectProvider {
+      public:
+        [[nodiscard]] NavigationEffectClient::Pose pose(const NavigationEffectClient::Frame& frame) override {
+            distances.push_back(frame.distance);
+            return {.offset = {0.0F, 200.0F * frame.distance}, .scale = {1.0F, 1.0F}, .opacity = 1.0F, .tint = math::Color::white()};
+        }
+
+        std::vector<float> distances;
     };
 
     // A layer of a plugin over an area, which takes the pointer there, keeps the phases it heard and paints its area.
@@ -435,6 +450,39 @@ TEST_F(UiServicesTest, ShowsTheScreensOfAPluginInAStack) {
     EXPECT_TRUE(logged(log, "Home remove"));
     EXPECT_EQ(resultOf([&] { navigation.pop(stack, {}); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.createStack({.gui = frame, .node = "", .root = home.getClient(), .owner = 0})); }), HAYLEN_RESULT_INVALID);
+}
+
+// An effect that a plugin adds poses the screens of the transitions that name it, a transition whose effect leaves ends at once, and a change that names it once it left fails before anything moves.
+TEST_F(UiServicesTest, PosesTheScreensOfATransitionWithTheEffectOfAPlugin) {
+    const HaylenHandle frame = guis.mount(toVariant(R"({"kind": "column", "id": "area", "width": 800, "height": 600, "align": "stretch"})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
+    std::vector<std::string> log;
+    Page home("Home", log);
+    Page detail("Detail", log);
+    Page settings("Settings", log);
+    const HaylenHandle stack = navigation.createStack({.gui = frame, .node = "area", .root = home.getClient(), .owner = 0});
+    frames(kSettleFrames);
+    const float top = findDrawnText(getUi(), "Home").origin.y;
+
+    Lift lift;
+    const auto effects = getEngine().getClient<NavigationEffectsClient>();
+    const HaylenHandle added = effects.add("test.lift", lift.getClient(), 0);
+    navigation.push(stack, detail.getClient(), {.effect = "test.lift", .duration = 1.0F});
+    frames(10);
+    ASSERT_TRUE(hasText("Detail"));
+    EXPECT_GT(findDrawnText(getUi(), "Detail").origin.y, top + 10.0F);
+    ASSERT_FALSE(lift.distances.empty());
+    EXPECT_GT(lift.distances.front(), lift.distances.back());
+
+    // An effect that leaves while its transition plays ends the transition at once.
+    effects.remove(added);
+    const std::size_t asked = lift.distances.size();
+    frames(2);
+    EXPECT_FLOAT_EQ(findDrawnText(getUi(), "Detail").origin.y, top);
+    EXPECT_FALSE(hasText("Home"));
+    EXPECT_EQ(lift.distances.size(), asked);
+    EXPECT_EQ(resultOf([&] { navigation.push(stack, settings.getClient(), {.effect = "test.lift"}); }), HAYLEN_RESULT_INVALID);
+    frames(kSettleFrames);
+    EXPECT_FALSE(hasText("Settings"));
 }
 
 // Tabs of a plugin keep a stack for each tab, a split shows a list and its detail in two areas, and a presentation shows a screen over every GUI until the plugin dismisses it.

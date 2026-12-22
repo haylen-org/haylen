@@ -10,6 +10,7 @@
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/NavigationEffect.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -37,7 +38,7 @@ std::shared_ptr<NavigationStack> Navigation::createStack(Region region, std::sha
     }
 
     try {
-        stack->push(std::move(root), {.effect = NavigationTransition::Effect::None});
+        stack->push(std::move(root), NavigationTransition::instant());
     } catch (...) {
         stack->close();
         throw;
@@ -530,10 +531,11 @@ Navigation::Look Navigation::getLook(const Screen& screen) const {
     }
 
     // A presentation that slides comes in from the start of the reading direction, the way a drawer opens.
+    look.reducedMotion = isMotionReduced();
     if (const std::shared_ptr<Presentation> presentation = screen.presentation.lock()) {
         look.shown = true;
         look.inert = presentation->phase != Presentation::Phase::Shown;
-        look.effect = presentation->transition.effect;
+        look.effect = presentation->effect.get();
         look.distance = presentation->getDistance();
         look.side = -1.0F;
         return look;
@@ -556,18 +558,20 @@ Navigation::Look Navigation::getLook(const Screen& screen) const {
     look.shown = true;
     look.inert = true;
     look.distance = incoming ? 1.0F - progress : progress;
-    look.effect = change.transition.effect;
-    if (look.effect == NavigationTransition::Effect::Slide) {
-        look.side = incoming == change.backward ? -1.0F : 1.0F;
-    }
-
-    // A rise moves only the screen above, the one that comes or the one that goes back down, while the screen under it fades.
-    const bool above = incoming != change.backward;
-    if (look.effect == NavigationTransition::Effect::Rise && !above) {
-        look.effect = NavigationTransition::Effect::Fade;
-    }
-
+    look.effect = change.effect.get();
+    look.side = incoming == change.backward ? -1.0F : 1.0F;
+    look.above = incoming != change.backward;
     return look;
+}
+
+Transform Navigation::Look::pose(float width, float below, bool rightToLeft) const {
+    if (effect == nullptr) {
+        return {};
+    }
+
+    const float mirror = rightToLeft ? -1.0F : 1.0F;
+    const NavigationEffect::Frame frame{.distance = distance, .across = {side * mirror * width, 0.0F}, .below = below, .above = above, .reducedMotion = reducedMotion};
+    return effect->pose(frame);
 }
 
 void Navigation::update(float deltaSeconds) {

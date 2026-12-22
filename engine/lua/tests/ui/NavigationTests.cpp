@@ -135,6 +135,40 @@ TEST_F(NavigationTest, SlidesOnlyTheScreensOfTheStackWhileTheFrameStays) {
     EXPECT_TRUE(hasEntry("profile:appeared"));
 }
 
+// An effect that a script adds poses the screens of the transitions that name it, and an effect named after a built-in one covers it until its connection ends.
+TEST_F(NavigationTest, PosesTheScreensWithAnEffectThatAScriptAdds) {
+    const auto home = make("home");
+    const auto profile = make("profile");
+    const auto settings = make("settings");
+    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    frames(2);
+    const haylen::math::Rect2D list = getBounds(*frame, "list");
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        m = require('haylen.math')
+        drop = ui.addNavigationEffect('slide', function(frame)
+            return {offset = m.vec2(0, 100 * frame.distance)}
+        end)
+    )");
+    // clang-format on
+
+    stack->push(profile);
+    frames(8);
+    ASSERT_TRUE(stack->isTransitioning());
+    EXPECT_FLOAT_EQ(getBounds(*profile->getGui(), "open").x, list.x);
+    EXPECT_GT(getBounds(*profile->getGui(), "open").y, list.y);
+    settle();
+    EXPECT_FLOAT_EQ(getBounds(*profile->getGui(), "open").y, list.y);
+
+    getFixture().runLua("drop:disconnect()");
+    stack->push(settings);
+    frames(8);
+    ASSERT_TRUE(stack->isTransitioning());
+    EXPECT_GT(getBounds(*settings->getGui(), "open").x, list.x);
+    EXPECT_FLOAT_EQ(getBounds(*settings->getGui(), "open").y, list.y);
+}
+
 // The screens of a change take no input until it ends, while the frame keeps its input.
 TEST_F(NavigationTest, TakesNoInputInTheScreensOfAChangeThatPlays) {
     const auto home = make("home");
@@ -177,7 +211,7 @@ TEST_F(NavigationTest, BuildsOnlyTheTopScreenOfADeepLink) {
     const auto artist = make("artist");
     const auto album = make("album");
     const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"));
-    stack->replaceAll({home, artist, album}, {.effect = haylen::ui::NavigationTransition::Effect::None});
+    stack->replaceAll({home, artist, album}, haylen::ui::NavigationTransition::instant());
     frames(2);
 
     EXPECT_EQ(album->getState(), haylen::ui::Screen::State::Shown);
@@ -1077,6 +1111,7 @@ TEST_F(NavigationTest, ReportsMistakesFromLua) {
     EXPECT_NE(getFixture().lua("ui.newNavigationStack{gui = frame, id = 'middle', speed = 2}").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(getFixture().lua("stack:push(5)").find("A screen is a table with a \"build\" method, not number."), std::string::npos);
     EXPECT_NE(getFixture().lua("stack:push({build = function() end}, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
+    EXPECT_NE(getFixture().lua("stack:push({build = function() end}, {effect = 'spin'})").find("No navigation effect is named \"spin\"."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {}}").find("at least one tab"), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {style = 'popup'})").find("error: "), std::string::npos);
 

@@ -67,7 +67,7 @@ const std::shared_ptr<NavigationStack>& NavigationTabs::open(Entry& entry) {
     std::shared_ptr<NavigationStack> stack = navigation.createStack(region);
     stack->setShown(entry.tab.id == selected);
     try {
-        stack->push(std::move(root), {.effect = NavigationTransition::Effect::None});
+        stack->push(std::move(root), NavigationTransition::instant());
     } catch (...) {
         stack->close();
         throw;

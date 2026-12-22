@@ -228,9 +228,11 @@ void GuiHost::drawGui(const Mounted& entry, bool inert) {
         return;
     }
 
+    // A screen moves across the width of its area and down by the room under the top of its area, and it draws cut to its area while it moves or scales.
     const math::Rect2D display = backend.getDisplayRect();
-    const math::Vec2 offset = getLookOffset(look, *area, display.getBottom() - area->y);
-    drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, backend.getKeyboardOffset(), inert, getLookOpacity(look));
+    const Transform pose = look.pose(area->width, display.getBottom() - area->y, context.isRightToLeft());
+    const bool moved = pose.offset != math::Vec2{} || pose.scale != math::Vec2{1.0F, 1.0F};
+    drawScreenGui(entry, look, *area, pose, moved ? std::optional(*area) : std::nullopt, backend.getKeyboardOffset(), inert);
 }
 
 // An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing while its anchor hides it.
@@ -259,7 +261,7 @@ void GuiHost::drawAnchored(const Mounted& entry, bool inert) {
         context.pushReshape(scaled, placed.pivot);
     }
 
-    drawScreenGui(entry, Navigation::Look{.shown = true}, area, {}, clip, 0.0F, inert, spot.opacity);
+    drawScreenGui(entry, Navigation::Look{.shown = true}, area, Transform{.opacity = spot.opacity}, clip, 0.0F, inert);
     if (reshaping) {
         context.popReshape();
     }
@@ -302,31 +304,27 @@ void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, cons
     context.play(list);
 }
 
-// A screen that fades in or out draws at the share of the way it came.
-float GuiHost::getLookOpacity(const Navigation::Look& look) noexcept {
-    return look.effect == NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
-}
-
 void GuiHost::drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert) {
     const Presentation::Frame frame = presentationView.prepare(presentation, *entry.gui);
     const Presentation::Layout layout = presentation.getLayout(frame);
-    const math::Vec2 offset = presentationView.getOffset(layout, look);
+    const Transform pose = presentationView.getPose(layout, look);
     const float lift = backend.getKeyboardOffset();
-    const math::Vec2 lifted = offset - math::Vec2{0.0F, lift};
+    Transform lifted = pose;
+    lifted.offset -= math::Vec2{0.0F, lift};
     const bool detached = !presentation.isModal() && !inert;
     if (detached) {
-        context.beginPane({.id = Panes::makeId("sheet", context.getId(&presentation)), .area = layout.surface.translated(lifted)});
+        context.beginPane({.id = Panes::makeId("sheet", context.getId(&presentation)), .area = layout.surface.translated(lifted.offset)});
     }
 
     presentationView.drawChrome(presentation, layout, look, lifted, !inert);
-    drawScreenGui(entry, look, layout.area, offset, frame.display, lift, inert, getLookOpacity(look));
+    drawScreenGui(entry, look, layout.area, pose, frame.display, lift, inert);
     if (detached) {
         context.endPane();
     }
 }
 
-// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation, and the keyboard lift moves what it draws and its clip up by `lift`, while its layout stays where its area places it. A GUI appears in the frame it first draws in, and a hidden GUI draws nothing, so it appears only once it shows.
-void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, math::Vec2 offset, const std::optional<math::Rect2D>& clip, float lift, bool inert, float opacity) {
+// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation, posed by the effect of its transition, and the keyboard lift moves what it draws and its clip up by `lift`, while its layout stays where its area places it. A GUI appears in the frame it first draws in, and a hidden GUI draws nothing, so it appears only once it shows.
+void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, const Transform& pose, const std::optional<math::Rect2D>& clip, float lift, bool inert) {
     if (entry.gui->isVisible() && entry.gui->getRoot().getDrawnFrame() == 0) {
         appeared = true;
     }
@@ -345,7 +343,7 @@ void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, 
     const std::uint64_t waitsBefore = images.getWaits();
     context.pushId(entry.gui.get());
     context.setKeyboardLift(lift);
-    entry.gui->draw(context, area.translated(offset), opacity);
+    entry.gui->draw(context, area, pose);
     context.setKeyboardLift(0.0F);
     context.popId();
     if (images.getWaits() != waitsBefore) {
@@ -366,23 +364,6 @@ void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, 
 
 bool GuiHost::isComplete(const Gui& gui) const {
     return gui.getRoot().getDrawnFrame() != 0 && std::ranges::find(waitingGuis, &gui) == waitingGuis.end();
-}
-
-// A slide moves the screen across the width of its area, mirrored in a right to left interface, and a rise moves it down by the room under the top of what rises.
-math::Vec2 GuiHost::getLookOffset(const Navigation::Look& look, const math::Rect2D& area, float riseRoom) const {
-    switch (look.effect) {
-    case NavigationTransition::Effect::Slide: {
-        const float mirror = context.isRightToLeft() ? -1.0F : 1.0F;
-        return {look.distance * look.side * mirror * area.width, 0.0F};
-    }
-    case NavigationTransition::Effect::Rise:
-        return {0.0F, look.distance * riseRoom};
-    case NavigationTransition::Effect::None:
-    case NavigationTransition::Effect::Fade:
-        break;
-    }
-
-    return {};
 }
 
 // The GUIs of a leaving view take no input and no focus, and they draw into the image of their view right away.

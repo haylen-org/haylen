@@ -17,6 +17,7 @@
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Region.hpp"
+#include "haylen/ui/Transform.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::core {
@@ -154,15 +155,13 @@ class GuiHost final {
     void drawAbove(core::Engine& engine, const core::SceneView& view);
     void drawGui(const Mounted& entry, bool inert);
     void drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert);
-    void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, math::Vec2 offset, const std::optional<math::Rect2D>& clip, float lift, bool inert, float opacity);
+    void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, const Transform& pose, const std::optional<math::Rect2D>& clip, float lift, bool inert);
     void drawAnchored(const Mounted& entry, bool inert);
     void drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect2D>& clip, float opacity);
     void drawDebugWindows();
     void drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect2D& safe);
     void drawSafeArea();
     void drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, const math::Rect2D& safe, math::Color color);
-    [[nodiscard]] static float getLookOpacity(const Navigation::Look& look) noexcept;
-    [[nodiscard]] math::Vec2 getLookOffset(const Navigation::Look& look, const math::Rect2D& area, float riseRoom) const;
     [[nodiscard]] std::optional<math::Rect2D> findArea(const Mounted& entry) const;
     [[nodiscard]] math::Rect2D getMessageArea() const;
 

@@ -46,39 +46,41 @@ Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& g
     return frame;
 }
 
-math::Vec2 PresentationView::getOffset(const Presentation::Layout& layout, const Navigation::Look& look) const {
+// A presentation moves across the width of its surface and down by the room under the top of what rises.
+Transform PresentationView::getPose(const Presentation::Layout& layout, const Navigation::Look& look) const {
     const math::Rect2D display = backend.getDisplayRect();
-    switch (look.effect) {
-    case NavigationTransition::Effect::Slide: {
-        const float width = layout.surface.isEmpty() ? layout.area.width : layout.surface.width;
-        const float toward = context.isRightToLeft() ? 1.0F : -1.0F;
-        return {look.distance * toward * width, 0.0F};
-    }
-    case NavigationTransition::Effect::Rise: {
-        const float top = layout.surface.isEmpty() ? layout.area.y : std::min(layout.area.y, layout.surface.y);
-        return {0.0F, look.distance * (display.getBottom() - top)};
-    }
-    case NavigationTransition::Effect::None:
-    case NavigationTransition::Effect::Fade:
-        break;
-    }
-
-    return {};
+    const float width = layout.surface.isEmpty() ? layout.area.width : layout.surface.width;
+    const float top = layout.surface.isEmpty() ? layout.area.y : std::min(layout.area.y, layout.surface.y);
+    return look.pose(width, display.getBottom() - top, context.isRightToLeft());
 }
 
-void PresentationView::drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, bool interactive) {
+void PresentationView::drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, const Transform& pose, bool interactive) {
     const float shown = 1.0F - look.distance;
     const Presentation::Style style = presentation.getStyle();
     const bool floating = style == Presentation::Style::Popover && !layout.compact;
-    // The chrome moves and fades with the screen every frame, so it records into a list of the frame that plays under the screen.
-    DrawList& chrome = context.getFrameDrawList();
-    Painter painter(chrome);
+    const math::Vec2 offset = pose.offset;
+    // The chrome moves and fades with the screen every frame, so it records into lists of the frame that play under the screen, the surface posed around its center as the screen is.
     if (presentation.isModal() && style != Presentation::Style::FullScreen && !floating) {
+        DrawList& backdrop = context.getFrameDrawList();
+        Painter painter(backdrop);
         paintBackdrop(painter, shown);
+        context.play(backdrop);
     }
 
-    paintSurface(painter, presentation, layout, look, offset);
+    DrawList& chrome = context.getFrameDrawList();
+    Painter painter(chrome);
+    paintSurface(painter, presentation, layout, offset);
+    const Transform shape{.scale = pose.scale, .opacity = pose.opacity, .tint = pose.tint};
+    const bool reshaped = shape.isReshaping();
+    if (reshaped) {
+        context.pushReshape(shape, layout.surface.translated(offset).getCenter());
+    }
+
     context.play(chrome);
+    if (reshaped) {
+        context.popReshape();
+    }
+
     if (!interactive) {
         return;
     }
@@ -139,8 +141,8 @@ void PresentationView::paintBackdrop(Painter& painter, float shown) {
     painter.drawShape({.bounds = display, .color = dim.withAlpha(dim.a * shown)});
 }
 
-// The surface moves and fades with its screen, a floating card or popover casts the shadow of the theme, and a sheet shows its grabber in the band along its top.
-void PresentationView::paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset) {
+// The surface moves with its screen, a floating card or popover casts the shadow of the theme, and a sheet shows its grabber in the band along its top.
+void PresentationView::paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, math::Vec2 offset) {
     if (layout.surface.isEmpty()) {
         return;
     }
@@ -148,10 +150,8 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
     const Presentation::Style style = presentation.getStyle();
     const Theme::Color role = style == Presentation::Style::FullScreen ? Theme::Color::Background : Theme::Color::Panel;
     const math::Color color = presentation.getOptions().color.value_or(context.getColor(role));
-    const float alpha = look.effect == NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
     const math::Rect2D surface = layout.surface.translated(offset);
     const bool card = presentation.isCard(*presentation.lastFrame);
-    painter.pushOpacity(alpha);
     if (card || (style == Presentation::Style::Popover && !layout.compact)) {
         Surfaces::drawShadow(painter, context, surface, layout.radii[0]);
     }
@@ -168,8 +168,6 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
         const math::Rect2D grabber = layout.grabber.translated(offset);
         Surfaces::fill(painter, grabber, ink.withAlpha(ink.a * 0.5F), grabber.height * 0.5F);
     }
-
-    painter.popOpacity();
 }
 
 // The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them. Its sides meet at a right angle at the tip, so it is the half of a square turned by 45 degrees that the clip keeps between the tip and the base.

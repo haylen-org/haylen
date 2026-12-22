@@ -306,21 +306,17 @@ std::shared_ptr<Screen> NavigationService::toOptionalScreen(ScreenClient screen)
     return screen.isPresent() ? toScreen(screen) : nullptr;
 }
 
-// An empty effect leaves the transition to the change, and a duration of 0 takes the duration of the engine.
+// An empty effect leaves the transition to the change, a duration of 0 takes the duration of the engine, and the change refuses an effect that no one added.
 std::optional<NavigationTransition> NavigationService::toTransition(const NavigationClient::Transition& value) {
     if (value.effect.empty()) {
         return std::nullopt;
     }
 
-    const std::optional<NavigationTransition::Effect> effect = core::EnumNames<NavigationTransition::Effect>::fromName(value.effect);
-    if (!effect) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The navigation has no transition \"{}\". Use \"slide\", \"fade\", \"rise\" or \"none\".", value.effect));
-    }
     if (value.duration < 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A transition takes {} seconds, which is less than none.", value.duration));
     }
 
-    return NavigationTransition{.effect = *effect, .duration = value.duration > 0.0F ? value.duration : NavigationTransition::kDuration};
+    return NavigationTransition{.effect = std::string(value.effect), .duration = value.duration > 0.0F ? value.duration : NavigationTransition::kDuration};
 }
 
 } // namespace haylen::ui

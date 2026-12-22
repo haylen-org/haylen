@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/ui/Navigation.hpp"
@@ -45,14 +46,15 @@ Presentation::Presentation(Navigation& owner, std::shared_ptr<Screen> presented,
 
     detent = options.detent;
     restedDetent = detent;
-    NavigationTransition fallback{.effect = NavigationTransition::Effect::Rise};
+    NavigationTransition fallback{.effect = std::string(NavigationTransition::kRise)};
     if (options.style == Style::Dialog || options.style == Style::Popover) {
-        fallback = {.effect = NavigationTransition::Effect::Fade, .duration = kDialogDuration};
+        fallback = {.effect = std::string(NavigationTransition::kFade), .duration = kDialogDuration};
     } else if (options.style == Style::Drawer) {
-        fallback = {.effect = NavigationTransition::Effect::Slide};
+        fallback = {.effect = std::string(NavigationTransition::kSlide)};
     }
 
-    transition = options.transition.value_or(fallback).reduced(navigation.isMotionReduced());
+    transition = options.transition.value_or(fallback);
+    effect = navigation.getEffects().get(transition.effect);
 }
 
 Presentation::~Presentation() = default;
@@ -79,6 +81,8 @@ void Presentation::leave(Reason why, core::Json value, const std::optional<Navig
         return;
     }
 
+    // A dismissal names its effect before anything changes, so an effect that no one added leaves the presentation as it was.
+    NavigationEffects::Played leavingEffect = leaving ? navigation.getEffects().get(leaving->effect) : NavigationEffects::Played{};
     const std::shared_ptr<Presentation> self = shared_from_this();
     if (phase == Phase::Arriving) {
         finishArriving();
@@ -94,7 +98,8 @@ void Presentation::leave(Reason why, core::Json value, const std::optional<Navig
     reason = why;
     result = std::move(value);
     if (leaving) {
-        transition = leaving->reduced(navigation.isMotionReduced());
+        transition = *leaving;
+        effect = std::move(leavingEffect);
     }
 
     navigation.beginDisappear(*screen);
@@ -146,8 +151,9 @@ void Presentation::advance(float deltaSeconds) {
         }
     }
 
+    // A presentation whose effect left ends its move at once, since nothing poses it any longer.
     elapsed += deltaSeconds;
-    if (elapsed < transition.duration) {
+    if (elapsed < transition.duration && effect.get() != nullptr) {
         return;
     }
 

@@ -7,6 +7,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Presentation.hpp"
+#include "haylen/ui/Transform.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::ui {
@@ -32,11 +33,11 @@ class PresentationView final {
     // Measures the screen of a presentation at the width of its area, finds where the anchor of a popover drew and keeps the frame for the gestures of the presentation.
     [[nodiscard]] Presentation::Frame prepare(Presentation& presentation, Gui& gui);
 
-    // Returns how far the look of the presentation moves its screen and surface: a rise by the room under the top of its surface, a slide by the width of its surface toward the start edge.
-    [[nodiscard]] math::Vec2 getOffset(const Presentation::Layout& layout, const Navigation::Look& look) const;
+    // Returns how the effect of the transition of the presentation poses its screen and surface, whose offset across spans the width of its surface toward the start edge and whose offset down spans the room under the top of its surface.
+    [[nodiscard]] Transform getPose(const Presentation::Layout& layout, const Navigation::Look& look) const;
 
     // Draws the backdrop, the surface, the arrow and the grabber before the screen draws over them, and follows the drags and taps of the topmost presentation, or of a presentation that is not modal.
-    void drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, bool interactive);
+    void drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, const Transform& pose, bool interactive);
     void followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect2D& surface, std::optional<Panes::Id> pane);
 
     // Returns how much the GUIs behind the presentation shrink, from the layout it last drew with and how far it arrived.
@@ -54,7 +55,7 @@ class PresentationView final {
     static constexpr float kSpeedWindow = 0.08F;
 
     void paintBackdrop(Painter& painter, float shown);
-    void paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset);
+    void paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, math::Vec2 offset);
     static void paintArrow(Painter& painter, const Presentation::Layout& layout, math::Color color);
     void followDrag(Presentation& presentation);
     void followBackdrop(Presentation& presentation, const math::Rect2D& surface, const Navigation::Look& look);

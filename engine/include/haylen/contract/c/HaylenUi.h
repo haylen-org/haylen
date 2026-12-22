@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `cf07b557850d2b1b9c39c0e5aebc59ed3cd42425f74773c9bbef3750232680a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `71b7f27f892f0241944344b8f683f3c21d5e7f5a170a45a01bb842f9e0d29825`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -25,6 +25,31 @@ typedef struct HaylenUiComponentKindNode {
 
 // The id of the type of `HaylenUiComponentKindNode`, the hash of `haylen.ui.ComponentKind.Node`.
 static const uint64_t HAYLEN_UI_COMPONENT_KIND_NODE_TYPE = 0x6FD20FC3CEE9A74FULL;
+
+// Where a screen stands in its transition.
+typedef struct HaylenUiNavigationEffectFrame {
+    HaylenStruct header;
+    float distance;
+    HaylenVec2 across;
+    float below;
+    bool above;
+    bool reducedMotion;
+} HaylenUiNavigationEffectFrame;
+
+// The id of the type of `HaylenUiNavigationEffectFrame`, the hash of `haylen.ui.NavigationEffect.Frame`.
+static const uint64_t HAYLEN_UI_NAVIGATION_EFFECT_FRAME_TYPE = 0x3F436218A8A6E13AULL;
+
+// How the screen draws. Every field counts, so the pose of a screen where it rests has no offset, a scale of 1 on both axes, an opacity of 1 and a white tint.
+typedef struct HaylenUiNavigationEffectPose {
+    HaylenStruct header;
+    HaylenVec2 offset;
+    HaylenVec2 scale;
+    float opacity;
+    HaylenColor tint;
+} HaylenUiNavigationEffectPose;
+
+// The id of the type of `HaylenUiNavigationEffectPose`, the hash of `haylen.ui.NavigationEffect.Pose`.
+static const uint64_t HAYLEN_UI_NAVIGATION_EFFECT_POSE_TYPE = 0x53CDCE5EBD5002E8ULL;
 
 // What a pointer did.
 enum HaylenUiLayerPointerPhase { HAYLEN_UI_LAYER_POINTER_PHASE_DOWN = 0, HAYLEN_UI_LAYER_POINTER_PHASE_MOVE = 1, HAYLEN_UI_LAYER_POINTER_PHASE_UP = 2, HAYLEN_UI_LAYER_POINTER_PHASE_CANCEL = 3, HAYLEN_UI_LAYER_POINTER_PHASE_WHEEL = 4, HAYLEN_UI_LAYER_POINTER_PHASE_ENTER = 5, HAYLEN_UI_LAYER_POINTER_PHASE_LEAVE = 6 };
@@ -463,6 +488,12 @@ typedef struct HaylenUiScreenTable {
     void (*remove)(void* self);
 } HaylenUiScreenTable;
 
+// How a screen of the navigation looks at a point of its transition, which `haylen.ui.NavigationEffects` keeps by name, such as an effect that flips the screens like cards. The navigation asks it in every frame of a transition for each screen that comes or goes, and draws the screen, with the surface of its presentation, moved by the offset of the pose and scaled around its center, faded and tinted by the rest of it.
+typedef struct HaylenUiNavigationEffectTable {
+    // Returns how the screen draws at a point of its transition.
+    HaylenResult (*pose)(void* self, const HaylenUiNavigationEffectFrame* frame, HaylenUiNavigationEffectPose* result, HaylenError* error);
+} HaylenUiNavigationEffectTable;
+
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
     // Returns whether what the layer drew in the last frame covers a point, which is what the person saw.
@@ -599,6 +630,17 @@ typedef struct HaylenUiNavigationTable {
     // Dismisses a presentation with its transition, whose handle goes stale once it left.
     HaylenResult (*dismiss)(void* self, HaylenHandle presentation, HaylenError* error);
 } HaylenUiNavigationTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiNavigationEffectsTable`.
+static const char HAYLEN_UI_NAVIGATION_EFFECTS_SERVICE[] = "haylen.ui.NavigationEffects";
+
+// The effects that the transitions of the navigation name, the built-in `slide`, `fade`, `rise` and `none` and those that the app and its plugins add. The effect added last for a name answers, so a plugin covers a built-in effect, and the one before it answers again once it leaves. A transition that started keeps its effect and ends at once if that effect leaves before it ends.
+typedef struct HaylenUiNavigationEffectsTable {
+    // Adds an effect under a name and an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject effect, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an effect, so its name answers with the effect added before it.
+    HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
+} HaylenUiNavigationEffectsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.
 static const char HAYLEN_UI_COMPONENT_KINDS_SERVICE[] = "haylen.ui.ComponentKinds";

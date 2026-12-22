@@ -5192,11 +5192,11 @@ Every function that changes a stack or a presentation takes a transition table a
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `effect` | string | `'slide'` | `'slide'` moves the screens along the reading direction, `'fade'` cross fades them, `'rise'` brings the screen up from the bottom of the screen and takes it back down, and `'none'` changes at once. |
+| `effect` | string | `'slide'` | `'slide'` moves the screens along the reading direction, `'fade'` cross fades them, `'rise'` brings the screen up from the bottom of the screen and takes it back down, `'none'` changes at once, and the name of an effect that [`ui.addNavigationEffect`](#uiaddnavigationeffectname-pose-options) added moves them its own way. |
 | `duration` | number | `0.3` | Seconds. Zero changes at once. |
 | `ease` | easing | `'cubicOut'` | The [easing](tween.md#easing) of the motion. |
 
-While the system asks for reduced motion, a slide and a rise cross fade instead. The screen that comes moves only once its GUI laid out with every picture it shows, waiting at most half a second, as the [navigation guide](../ui/navigation.md#what-a-stack-does) explains. A transition with another key raises `Unknown option "<key>".`, and a duration that is negative or not finite raises `The "duration" of a navigation transition is a finite number of seconds, 0 or more.`.
+While the system asks for reduced motion, a slide and a rise cross fade instead. A change with an effect that no one added raises `No navigation effect is named "<name>". Use "slide", "fade", "rise", "none" or an effect that the app or a plugin added.` and changes nothing. The screen that comes moves only once its GUI laid out with every picture it shows, waiting at most half a second, as the [navigation guide](../ui/navigation.md#what-a-stack-does) explains. A transition with another key raises `Unknown option "<key>".`, and a duration that is negative or not finite raises `The "duration" of a navigation transition is a finite number of seconds, 0 or more.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5205,6 +5205,40 @@ local frame = ui.mount(ui.column{id = 'middle', grow = 1})
 local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home()}
 stack:push(Detail(), {effect = 'fade', duration = 0.2})
 stack:pop({effect = 'slide', duration = 0.4, ease = 'quadOut'})
+```
+
+#### ui.addNavigationEffect(name, pose, options)
+
+Adds an effect of the transitions of the navigation under `name`, which the `effect` of a [transition](#transitions) then names, and returns the `Connection` that removes it. The effect added last for a name answers, so an effect named `'slide'` covers the built-in slide, and the one before it answers again once it leaves. A transition that started keeps its effect and ends at once if that effect leaves before it ends. The function `pose(frame)` runs in every frame of a transition for each screen that comes or goes and returns how the screen draws.
+
+| Field of `frame` | Type | Meaning |
+| --- | --- | --- |
+| `distance` | number | How far the screen is from its place, 0 where it rests and 1 out of sight. |
+| `across` | vector | The offset that takes the screen out of its area across the reading direction, toward the side it comes from or goes to, mirrored in a right to left interface. |
+| `below` | number | The distance down that takes the screen below the screen of the device. |
+| `above` | boolean | Whether the screen is the one above the other, the one that comes or the one that goes back, which a presentation always is. |
+| `reducedMotion` | boolean | Whether the system asks for reduced motion. |
+
+| Field of the result | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `offset` | vector | `vec2(0, 0)` | How far the screen moves from its place. |
+| `scale` | vector | `vec2(1, 1)` | The scale of the screen around its center. |
+| `opacity` | number | `1` | The opacity of the screen. |
+| `tint` | color | white | The color that multiplies the colors of the screen. |
+
+The surface of a presented screen moves, scales and fades with it. The option `owner` ends the effect with its owner. A result that is not a table raises `The function of a navigation effect returns a table of "offset", "scale", "opacity" and "tint".`, and a result with another key raises `Unknown option "<key>".`.
+
+```lua
+local ui = require('haylen.ui')
+local m = require('haylen.math')
+
+-- The screen that comes grows from a smaller size as it fades in, and the screen that goes shrinks as it fades out.
+ui.addNavigationEffect('zoom', function(frame)
+    local size = 1 - 0.1 * frame.distance
+    return {scale = m.vec2(size, size), opacity = 1 - frame.distance}
+end, {owner = scene})
+
+stack:push(Detail(), {effect = 'zoom'})
 ```
 
 #### ui.newNavigationStack(options)

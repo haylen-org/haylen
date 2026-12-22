@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 212 of the contract.
+The engine follows version 213 of the contract.
 
 ## The context ai
 
@@ -10932,6 +10932,39 @@ In Lua: the module `haylen.plugins` reaches it.
 | `back()` | `bool` | `frame` | None | Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft. |
 | `remove()` | Nothing | `frame` | None | The screen left its stack or its presentation for good, and its GUI unmounts right after. |
 
+### `haylen.ui.NavigationEffect`
+
+An interface. How a screen of the navigation looks at a point of its transition, which `haylen.ui.NavigationEffects` keeps by name, such as an effect that flips the screens like cards. The navigation asks it in every frame of a transition for each screen that comes or goes, and draws the screen, with the surface of its presentation, moved by the offset of the pose and scaled around its center, faded and tinted by the rest of it. The C++ layer calls it through `ui::NavigationEffectClient` and implements it through `ui::NavigationEffectProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `pose(frame: struct<Frame>)` | `struct<Pose>` | `frame` | `failed`, `unsupported` | Returns how the screen draws at a point of its transition. |
+
+#### The struct `NavigationEffect.Frame` of ui
+
+Where a screen stands in its transition.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `distance` | `f32` | The distance of the screen from its place, 0 where it rests and 1 out of sight. |
+| `across` | `vec2` | The offset that takes the screen out of its area across the reading direction toward the side it comes from or goes to, mirrored in a right to left interface, in units of the UI. |
+| `below` | `f32` | The distance down that takes the screen below the screen of the device, in units of the UI. |
+| `above` | `bool` | Whether the screen is the one above the other, the one that comes or the one that goes back, which a presentation always is. |
+| `reducedMotion` | `bool` | Whether the system asks for reduced motion, which an effect that moves the screen answers with a cross fade. |
+
+#### The struct `NavigationEffect.Pose` of ui
+
+How the screen draws. Every field counts, so the pose of a screen where it rests has no offset, a scale of 1 on both axes, an opacity of 1 and a white tint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `offset` | `vec2` | How far the screen moves from its place, in units of the UI. |
+| `scale` | `vec2` | The scale of the screen around its center. |
+| `opacity` | `f32` | The opacity of the screen, from 0 to 1. |
+| `tint` | `color` | The color that multiplies the colors of the screen. |
+
 ### `haylen.ui.Layer`
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
@@ -11389,7 +11422,7 @@ How the screens of a change move.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `effect` | `string` | The name of the effect, `slide`, `fade`, `rise` or `none`, or empty for the effect of the change, such as a slide for a stack and a rise for a sheet. |
+| `effect` | `string` | The name of an effect of `haylen.ui.NavigationEffects`, such as `slide`, `fade`, `rise` or `none`, or empty for the effect of the change, such as a slide for a stack and a rise for a sheet. |
 | `duration` | `f32` | The seconds the change takes, or 0 for the duration of the engine. |
 
 #### The struct `Navigation.Stack` of ui
@@ -11470,6 +11503,17 @@ How a screen shows over every GUI.
 | `anchorGui` | `handle<Gui>` | The handle of the mounted GUI of the node that a popover points at, or 0 for no anchor. |
 | `anchorNode` | `string` | The id of the node that a popover points at. |
 | `owner` | `owner` | The owner whose end dismisses the presentation at once, or 0 for a presentation that stays until it is dismissed. |
+
+### `haylen.ui.NavigationEffects`
+
+A registry service. The effects that the transitions of the navigation name, the built-in `slide`, `fade`, `rise` and `none` and those that the app and its plugins add. The effect added last for a name answers, so a plugin covers a built-in effect, and the one before it answers again once it leaves. A transition that started keeps its effect and ends at once if that effect leaves before it ends. The C++ layer calls it through `ui::NavigationEffectsClient` and implements it through `ui::NavigationEffectsProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, effect: object<NavigationEffect>, owner: owner)` | `handle<NavigationEffect>` | `frame` | `invalid`, `unsupported`, `stale` | Adds an effect under a name and an owner whose end removes it. |
+| `remove(effect: handle<NavigationEffect>)` | Nothing | `frame` | `stale` | Removes an effect, so its name answers with the effect added before it. |
 
 ### `haylen.ui.ComponentKinds`
 

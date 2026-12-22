@@ -135,6 +135,7 @@ void NavigationStack::setShown(bool value) {
 // The screens that join take their place first, and the hooks and then the handlers of the change run once the list is whole, so one that changes the stack finds it in order and finishes this change before its own.
 void NavigationStack::apply(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition) {
     checkJoining(next);
+    NavigationEffects::Played effect = navigation.getEffects().get(transition.effect);
     finish();
 
     const std::shared_ptr<Screen> outgoing = getTop();
@@ -163,7 +164,7 @@ void NavigationStack::apply(std::vector<std::shared_ptr<Screen>> next, const Nav
     }
 
     const bool moves = outgoing != incoming;
-    change = Change{.outgoing = moves ? outgoing : nullptr, .incoming = moves ? incoming : nullptr, .removed = std::move(removed), .transition = transition.reduced(navigation.isMotionReduced()), .backward = backward};
+    change = Change{.outgoing = moves ? outgoing : nullptr, .incoming = moves ? incoming : nullptr, .removed = std::move(removed), .transition = transition, .effect = std::move(effect), .backward = backward};
     if (isActive() && change->outgoing) {
         navigation.beginDisappear(*change->outgoing);
     }
@@ -232,8 +233,9 @@ void NavigationStack::advance(float deltaSeconds) {
         pairShared();
     }
 
+    // A change whose effect left ends at once, since nothing poses its screens any longer.
     change->elapsed += deltaSeconds;
-    if (change->elapsed >= change->transition.duration) {
+    if (change->elapsed >= change->transition.duration || change->effect.get() == nullptr) {
         finish();
         return;
     }
