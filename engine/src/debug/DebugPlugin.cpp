@@ -14,6 +14,7 @@
 #include "debug/ConsoleService.hpp"
 #include "debug/DrawingsService.hpp"
 #include "debug/GuiCommands.hpp"
+#include "debug/InspectorRootsService.hpp"
 #include "debug/InspectorService.hpp"
 #include "debug/InspectorWindow.hpp"
 #include "debug/MonitorsService.hpp"
@@ -61,6 +62,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ConsoleCommandsClient::kName, consoleCommandsService->getObject());
     definition.provide(ConsoleClient::kName, consoleService->getObject());
     definition.provide(InspectorClient::kName, inspectorService->getObject());
+    definition.provide(InspectorRootsClient::kName, inspectorRootsService->getObject());
     definition.provide(WindowsClient::kName, windowsService->getObject());
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
@@ -70,7 +72,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorRootsService(std::make_unique<InspectorRootsService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -82,6 +84,7 @@ void DebugPlugin::start(core::Engine& engine) {
     owner = &engine;
     drawingsService->start(engine);
     monitorsService->start(engine);
+    inspectorRootsService->start(engine);
     windowsService->start(engine);
     consoleCommandsService->start(engine);
     consoleEnabled = development || engine.getConfig().debug.console;
@@ -126,16 +129,7 @@ void DebugPlugin::stop(core::Engine& engine) {
         command.disconnect();
     }
 
-    std::vector<std::string> names;
-    for (const debug::Console::Command* command : console.getCommands()) {
-        names.push_back(command->name);
-    }
-
-    for (const std::string& name : names) {
-        if (name != "help") {
-            console.removeCommand(name);
-        }
-    }
+    console.removeCommands();
 
     for (core::Connection& window : std::exchange(builtInWindows, {})) {
         window.disconnect();

@@ -50,7 +50,7 @@ The statistics show how the app runs. They come in two sizes. The compact mode d
 
 Two numbers tell different things. The frames per second come from when the display showed the frames, so they include the wait for the display and the frames it missed. The time of a frame is the work of the engine and the app inside one frame. An app that shows 60 frames per second with a frame time of 4 milliseconds has room to spare, while one that shows 60 with 15 milliseconds is close to its limit. Where the GPU device measures it, the GPU time of a frame tells whether the GPU or the CPU sets the pace.
 
-A monitor adds a number of the app to the window, with a graph of its recent values, such as the enemies alive or the length of a queue. Give it the scene as its `owner`, so it leaves with the scene.
+A monitor adds a number of the app to the window, with a graph of its recent values, such as the enemies alive or the length of a queue. Give it the scene as its `owner`, so it leaves with the scene. The compact mode shows a monitor too once its name is among its items, with `debug.setStatsItem('Enemies', true)` or the list `debug.statsItems` of `haylen.json`, so a plugin brings a line of its own to the corner.
 
 ```lua
 local debug = require('haylen.debug')
@@ -245,6 +245,34 @@ const core::Json entries = core::Json::parse(inspector.list("watched.player"));
 inspector.set("watched.player.speed", "300");
 ```
 
+A plugin adds roots of its own through the registry `haylen.debug.InspectorRoots`, such as the runtime of another language that lists the values of its scripts. A root is a `haylen.debug.InspectorRoot` with a name: `summarize` gives the short text next to its name, `list` answers the entries under a path inside it as the same JSON array, and `set` changes a value from text, failing with `invalid` for a path that leads nowhere. The roots of plugins list after the roots of the scripts and before `objects`, a root takes the place of the root of the scripts with its name while it lasts, and it leaves with the owner that it names. In C++ a plugin implements `debug::InspectorRootProvider`, or adds a `debug::Inspector::Root` with `TypeInspector::addRoot`.
+
+```cpp
+class TinyValues final : public debug::InspectorRootProvider {
+  public:
+    std::string_view summarize() override {
+        return "1 value";
+    }
+
+    std::string_view list(std::string_view path) override {
+        listed = R"([{"key": "speed", "type": "number", "value": ")" + std::to_string(speed) + R"(", "editable": true, "expandable": false}])";
+        return listed;
+    }
+
+    void set(std::string_view path, std::string_view value) override {
+        speed = std::stod(std::string(value));
+    }
+
+  private:
+    double speed = 2.0;
+    std::string listed;
+};
+
+TinyValues values;
+const auto roots = engine.getClient<debug::InspectorRootsClient>();
+const HaylenHandle root = roots.add("tiny", values.getClient(), owner);
+```
+
 ### Picking on the screen
 
 The inspector also picks what the app draws. With its switch `Pick on the screen` on, a tap or a click selects the sprite or the node on top under it instead of reaching the app, and the inspector shows its properties under the root `selected`. The transform gizmo of the engine appears on the selection, with arrows that move it, a ring that turns it and handles that scale it, and a bar at the top of the screen or the keys W, E and R switch between them, while its last button or the key T switches between the axes of the selection and those of its parent. Each drag sets the property through its setter, like any edit of the inspector, so a level is laid out by hand while it runs. The pick works only in development, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes with the draws it reaches.
@@ -394,7 +422,7 @@ end
 scene.push(Shop)
 ```
 
-A plugin of any language adds its commands through the service `haylen.debug.ConsoleCommands` of the plugin contract and runs lines through `haylen.debug.Console`, which the [contract reference](../reference/contract.md#haylendebugconsolecommands) lists. Each kind of argument is a name, `integer`, `number`, `string`, `boolean` or `text`, with a question mark after it for an argument that the line may leave out, and the command receives its arguments as the text of a JSON array. In C++ a plugin implements `debug::ConsoleCommandProvider`.
+A command takes the place of the command with its name while it lasts, so a plugin that brings its own `restart` or a scene that brings its own `coins` replaces the one before it, which answers again once the new one leaves with its owner. A plugin of any language adds its commands through the service `haylen.debug.ConsoleCommands` of the plugin contract and runs lines through `haylen.debug.Console`, which the [contract reference](../reference/contract.md#haylendebugconsolecommands) lists. Each kind of argument is a name, `integer`, `number`, `string`, `boolean` or `text`, with a question mark after it for an argument that the line may leave out, and the command receives its arguments as the text of a JSON array. In C++ a plugin implements `debug::ConsoleCommandProvider`.
 
 ```cpp
 class WavesPlugin final : public core::Plugin, public debug::ConsoleCommandProvider {

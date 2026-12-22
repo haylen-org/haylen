@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6b33e4d3fb3fe45525d64494dbac9836fc521177e660744147d1818d3ee335ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2d84f5a96c3adcb448c0a615c15ff5aa0fb06d4ca1db09cdf809e59b88145633`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -219,6 +219,19 @@ typedef struct HaylenPlatformVideoDecoderAudio {
 
 // The id of the type of `HaylenPlatformVideoDecoderAudio`, the hash of `haylen.platform.VideoDecoder.Audio`.
 static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263EBB0ULL;
+
+// What the reload of a file did.
+enum HaylenPlatformReloadHandlerChange { HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_IN_PLACE = 0, HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_NEXT_LOAD = 1, HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_RESTART = 2 };
+
+// What the reload of a file did and why.
+typedef struct HaylenPlatformReloadHandlerResult {
+    HaylenStruct header;
+    uint32_t change;
+    HaylenString reason;
+} HaylenPlatformReloadHandlerResult;
+
+// The id of the type of `HaylenPlatformReloadHandlerResult`, the hash of `haylen.platform.ReloadHandler.Result`.
+static const uint64_t HAYLEN_PLATFORM_RELOAD_HANDLER_RESULT_TYPE = 0xE76DA5A23E3184C3ULL;
 
 // The buffers of the platforms that hold frames on the GPU.
 enum HaylenPlatformVideoStreamBufferKind { HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_PIXEL_BUFFER = 0, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_HARDWARE_BUFFER = 1, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_VIDEO_FRAME = 2, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_SHARED_HANDLE = 3, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_DMA_BUF = 4 };
@@ -1366,6 +1379,12 @@ typedef struct HaylenPlatformBridgeHandlerTable {
     void (*cancel)(void* self, uint64_t id);
 } HaylenPlatformBridgeHandlerTable;
 
+// Decides how a changed file of a folder or an extension reloads in development, such as the sources of the runtime of another language, in the place of the rules of hot reload for those files.
+typedef struct HaylenPlatformReloadHandlerTable {
+    // Reloads a file that changed or went away. A failure rejects the file with its sentence until the next save.
+    HaylenResult (*reload)(void* self, HaylenString path, HaylenPlatformReloadHandlerResult* result, HaylenError* error);
+} HaylenPlatformReloadHandlerTable;
+
 // The opener of one screen of a plugin, such as a paywall or a sign-in flow, which a plugin adds to `haylen.platform.ScreenOpeners` and which ends each screen exactly once through `finishScreen` of `haylen.platform.NativeReplies`, at once or later from any thread.
 typedef struct HaylenPlatformScreenOpenerTable {
     // Opens the screen over the app, which the engine covered already, whose buffers and views stay valid until the function returns. The screen ends with its result or with a failure, such as `cancelled` when the person closed it.
@@ -1766,6 +1785,17 @@ typedef struct HaylenPlatformBridgeHandlersTable {
     // Removes a handler.
     HaylenResult (*remove)(void* self, HaylenHandle handler, HaylenError* error);
 } HaylenPlatformBridgeHandlersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformReloadHandlersTable`.
+static const char HAYLEN_PLATFORM_RELOAD_HANDLERS_SERVICE[] = "haylen.platform.ReloadHandlers";
+
+// The handlers that decide how the changed files of a folder or an extension reload in development, before the rules of hot reload and the handlers added before them. Hot reload watches the files of their folders and extensions, and the development server pushes them by the same rules.
+typedef struct HaylenPlatformReloadHandlersTable {
+    // Hands the changed files of the folder, of the extension or of both to the handler until it is removed or its owner ends. Fails with `invalid` for neither a folder nor an extension, a folder outside the source and the content of the app and its plugins and an extension without its dot.
+    HaylenResult (*add)(void* self, HaylenString folder, HaylenString extension, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a handler.
+    HaylenResult (*remove)(void* self, HaylenHandle handler, HaylenError* error);
+} HaylenPlatformReloadHandlersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformScreenOpenersTable`.
 static const char HAYLEN_PLATFORM_SCREEN_OPENERS_SERVICE[] = "haylen.platform.ScreenOpeners";

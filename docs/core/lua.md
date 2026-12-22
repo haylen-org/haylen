@@ -604,7 +604,7 @@ The player checks `haylen.json`, `source/`, `content/` and the `plugin.json` and
   - A module that called `hotReload.restartOnChange()`.
   - A save that touches more than 32 loaded modules.
   - Every changed module while `lua.reload` of `haylen.json` is `"restart"`.
-- **Other files** never count: hidden files, backup files and files under `source/` that are not Lua. So the swap and backup files that editors write change nothing. A file that is still being written waits for the next check, and a change saved while the app restarts reaches the app that starts.
+- **Other files** never count: hidden files, backup files and files under `source/` that are not Lua, unless a [reload handler](#reload-handlers) takes them. So the swap and backup files that editors write change nothing. A file that is still being written waits for the next check, and a change saved while the app restarts reaches the app that starts.
 
 ### Resume or restart
 
@@ -625,6 +625,35 @@ A reload keeps state, but it cannot rewrite code that already runs or that the a
 - Every reload walks the whole Lua heap once to put the new functions in place, so a large app pauses for one longer frame at each save.
 
 State that must survive a restart belongs in [`haylen.storage`](../lua-api/storage.md) or [`haylen.preferences`](../lua-api/preferences.md).
+
+### Reload handlers
+
+A plugin or a script decides how the saved files of a folder or an extension reload, such as the sources of the runtime of another language or the shaders of an effects library, with a handler of hot reload. A handler takes the files of its folder, `source` or `content` of the app or of a plugin or a folder inside one of them, of its extension in all of them, or of its extension in its folder, before the rules above and before the handlers added before it. Hot reload then watches those files, the development server pushes them by the same rules, and the handler answers for each file whether it applied in place, waits for the next load or restarts the app, with the sentence that the report of the save shows. A handler that fails rejects the file with its message until the next save, as a module that does not compile does. The handler leaves when its connection disconnects or its owner ends, and its files go back to the rules above. A plugin of C++ adds one through `HotReloadPlugin::addHandler`, a script through [`hotReload.addHandler`](../lua-api/hot-reload.md#hotreloadaddhandlerrule-fn-options), and a plugin of any language through the registry `haylen.platform.ReloadHandlers` of the [plugin contract](../tools/contract.md).
+
+```cpp
+// Compiles a saved script into the runtime of the plugin, whose failure rejects the file until the next save.
+class ScriptHandler final : public haylen::platform::HotReloadPlugin::Handler {
+  public:
+    explicit ScriptHandler(ScriptRuntime& target) : runtime(target) {}
+
+    Result reload(haylen::core::Engine& engine, const std::string& path) override {
+        const std::string source = engine.getPackage().readText(path);
+        if (runtime.changesTypes(path, source)) {
+            return {.change = haylen::platform::HotReloadPlugin::Change::Restart, .reason = "The script changed a type, so the app restarts."};
+        }
+
+        runtime.compile(path, source);
+        return {.change = haylen::platform::HotReloadPlugin::Change::InPlace, .reason = "The script compiled in place."};
+    }
+
+  private:
+    ScriptRuntime& runtime;
+};
+
+// The plugin adds the handler as it starts, for the lifetime of the plugin.
+auto& hotReload = engine.getService<haylen::platform::HotReloadPlugin>();
+connection = hotReload.addHandler({.folder = "source/scripts", .extension = ".cs"}, std::make_shared<ScriptHandler>(runtime), getLifetime());
+```
 
 ### Devices, browsers and editors
 

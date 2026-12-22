@@ -51,12 +51,17 @@ class Console final {
 
     Console();
 
-    // Adds a command, replacing the one with the same name. Disconnecting the connection removes it, and a command whose owner ended reads as absent and leaves the next time a command runs or is added.
+    // Adds a command, which takes the place of the command with the same name until it leaves, so the command that it replaced answers again once the connection disconnects or its owner ends. A command whose owner ended reads as absent and leaves the next time a command runs or is added.
     core::Connection addCommand(Command command, core::Lifetime owner = {});
+
+    // Removes the command that answers to the name, so the command that it replaced answers again, and returns whether there was one.
     bool removeCommand(std::string_view name);
+
+    // Removes every command but `help`, also those that others replaced.
+    void removeCommands();
     [[nodiscard]] bool hasCommand(std::string_view name) const;
 
-    // The registered commands in order of name.
+    // The commands that answer to their names, in order of name.
     [[nodiscard]] std::vector<const Command*> getCommands() const;
 
     // Runs one line and returns whether it worked and what it printed.
@@ -74,7 +79,7 @@ class Console final {
         std::size_t start = 0;
     };
 
-    // A registered command and the link of its connection, which ends once the command is removed or replaced.
+    // A registered command and the link of its connection, which ends once the command is removed.
     struct Entry final : core::Connection::Link {
         Console* console = nullptr;
         Command command;
@@ -99,7 +104,7 @@ class Console final {
     [[nodiscard]] static std::string_view describeKind(Kind kind) noexcept;
     [[nodiscard]] static std::string_view describePosition(std::size_t index) noexcept;
 
-    // Finds the command of the name whose owner did not end.
+    // Finds the command that answers to the name: the one added last whose owner did not end.
     [[nodiscard]] std::shared_ptr<Entry> find(std::string_view name) const;
 
     // Drops the commands whose owner ended.

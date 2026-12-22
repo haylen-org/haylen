@@ -687,6 +687,44 @@
       ]
     },
     {
+      "name": "ReloadHandler",
+      "documentation": "Decides how a changed file of a folder or an extension reloads in development, such as the sources of the runtime of another language, in the place of the rules of hot reload for those files.",
+      "lua": {"reason": "Scripts add their handlers with `hotReload.addHandler`, which reaches hot reload through its C++ API."},
+      "enums": [
+        {
+          "name": "Change",
+          "documentation": "What the reload of a file did.",
+          "values": [
+            {"name": "inPlace", "documentation": "The file applied in place."},
+            {"name": "nextLoad", "documentation": "The next load of the file reads it."},
+            {"name": "restart", "documentation": "The file restarts the app."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Result",
+          "documentation": "What the reload of a file did and why.",
+          "fields": [
+            {"name": "change", "type": "enum<Change>", "documentation": "What the reload did."},
+            {"name": "reason", "type": "string", "documentation": "The sentence that tells why, which the report of the batch shows."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "reload",
+          "documentation": "Reloads a file that changed or went away. A failure rejects the file with its sentence until the next save.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file in the package, such as `source/scripts/player.cs`."}
+          ],
+          "returns": {"type": "struct<Result>", "documentation": "What the reload did, whose reason stays valid until the next call."}
+        }
+      ]
+    },
+    {
       "name": "ScreenOpener",
       "documentation": "The opener of one screen of a plugin, such as a paywall or a sign-in flow, which a plugin adds to `haylen.platform.ScreenOpeners` and which ends each screen exactly once through `finishScreen` of `haylen.platform.NativeReplies`, at once or later from any thread.",
       "lua": {"module": "haylen.bridge"},
@@ -2753,6 +2791,36 @@
           "errors": ["stale"],
           "parameters": [
             {"name": "handler", "type": "handle<BridgeHandler>", "documentation": "The handle of the handler."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ReloadHandlers",
+      "kind": "registry",
+      "documentation": "The handlers that decide how the changed files of a folder or an extension reload in development, before the rules of hot reload and the handlers added before them. Hot reload watches the files of their folders and extensions, and the development server pushes them by the same rules.",
+      "lua": {"reason": "Scripts add their handlers with `hotReload.addHandler`, which reaches hot reload through its C++ API."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Hands the changed files of the folder, of the extension or of both to the handler until it is removed or its owner ends. Fails with `invalid` for neither a folder nor an extension, a folder outside the source and the content of the app and its plugins and an extension without its dot.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "folder", "type": "string", "documentation": "The folder of the package whose files the handler takes, `source` or `content` of the app or of a plugin or a folder inside one of them, such as `source/scripts`, or an empty text for the files of all of them."},
+            {"name": "extension", "type": "string", "documentation": "The extension of the files that the handler takes with its dot, such as `.cs`, or an empty text for every file of the folder."},
+            {"name": "handler", "type": "object<ReloadHandler>", "documentation": "The handler."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the handler, or 0 for a handler that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<ReloadHandler>", "documentation": "The handle of the handler, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a handler.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "handler", "type": "handle<ReloadHandler>", "documentation": "The handle of the handler."}
           ]
         }
       ]

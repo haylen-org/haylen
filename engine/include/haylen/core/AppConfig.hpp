@@ -136,7 +136,7 @@ struct AppConfig {
     // The debug statistics and the debug drawings the app starts with, whether counted objects publish `objectCreated` and `objectDestroyed`, whether the developer console works outside development, the safe area to simulate instead of the one of the device and whether the safe area shows over the app.
     struct Debug {
         debug::StatsDisplay::Mode stats = debug::StatsDisplay::Mode::Off;
-        std::vector<debug::StatsDisplay::Item> statsItems = debug::StatsDisplay::getDefaultItems();
+        std::vector<std::string> statsItems = debug::StatsDisplay::getDefaultItems();
         std::vector<std::string> drawings;
         bool objectEvents = false;
         bool console = false;

@@ -48,6 +48,16 @@ void DevelopmentSession::sendDebug(const core::Json& message) const {
     }
 }
 
+void DevelopmentSession::setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules) {
+    if (watcher) {
+        watcher->setRules(rules);
+    }
+
+    if (connection) {
+        connection->setReloadRules(rules);
+    }
+}
+
 bool DevelopmentSession::pumpHaltedEvents() {
     return window.pumpHaltedEvents();
 }

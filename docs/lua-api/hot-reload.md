@@ -1,6 +1,6 @@
 # 📖 `haylen.hotReload`
 
-The module `haylen.hotReload` tells whether the app runs in development, where a saved file reaches the running app. It also lets a module shape how it reloads: a module can keep a value across its reloads, or restart the app instead of reloading. Every app has the module, so code that uses it runs unchanged in apps that ship, where nothing reloads. The [Lua guide](../core/lua.md#hot-reload) explains hot reload: what a save reloads, what restarts the app, and what a reload cannot change.
+The module `haylen.hotReload` tells whether the app runs in development, where a saved file reaches the running app. It also lets a module shape how it reloads: a module can keep a value across its reloads, or restart the app instead of reloading, and a handler decides how the files of a folder or an extension reload. Every app has the module, so code that uses it runs unchanged in apps that ship, where nothing reloads. The [Lua guide](../core/lua.md#hot-reload) explains hot reload: what a save reloads, what restarts the app, and what a reload cannot change.
 
 ```lua
 local hotReload = require('haylen.hotReload')
@@ -79,6 +79,26 @@ local hotReload = require('haylen.hotReload')
 hotReload.restartOnChange()
 
 return {seed = 42}
+```
+
+### hotReload.addHandler(rule, fn, options)
+
+Hands the saved files that `rule` names to `fn` before the rules of hot reload, such as the data files of a level editor or the sources of a language that a script runs, and returns the [`Connection`](signal.md#connection) of the handler. The table `rule` holds `folder`, the folder of the files, `source` or `content` of the app or of a plugin or a folder inside one of them, and `extension`, their extension with its dot, such as `'.csv'`, and needs at least one of them: a folder alone takes every file in it, and an extension alone takes the files of that extension in all of those folders. A handler takes the files before the handlers added before it, hot reload watches them, and the development server pushes them by the same rule.
+
+For each saved or removed file, `fn(path)` receives its path in the package and returns its change, `'inPlace'`, `'nextLoad'` or `'restart'`, and the sentence that tells why, which the report of the save shows. The change `'restart'` restarts the app for the whole save. An error that `fn` raises, or a change that is none of these names, rejects the file with its message until the next save, and the app goes on. The method `connection:disconnect()` removes the handler, and while `connection.blocked` is `true` its files go to the handlers before it and to the rules of hot reload. The argument `options` is an optional table whose `owner` removes the handler when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the handler takes the default owner. In an app that ships no file is ever saved, so `fn` never runs.
+
+```lua
+local hotReload = require('haylen.hotReload')
+
+-- The levels come from files that a level editor saves, and a level builds again from its saved file when the player enters it.
+local Levels = {changed = {}}
+
+hotReload.addHandler({folder = 'content/levels', extension = '.level'}, function(path)
+    Levels.changed[path] = true
+    return 'nextLoad', 'The level builds again from the saved file when the player enters it.'
+end)
+
+return Levels
 ```
 
 ### How a module reloads
@@ -162,3 +182,8 @@ end)
 | `bad argument #2 to 'keep' (function expected, got <type>)` | Raised by `hotReload.keep`, as its section explains. |
 | `The function "keep" works only while a module loads.` | Raised by `hotReload.keep`, as its section explains. |
 | `The function "restartOnChange" works only while a module loads.` | Raised by `hotReload.restartOnChange`, as its section explains. |
+| `A handler of hot reload needs a folder, an extension or both, such as "source/scripts" and ".cs".` | Raised by `hotReload.addHandler` for a `rule` without `folder` and `extension`. |
+| `The folder "<folder>" of a handler of hot reload is not part of the package. Name "source" or "content" of the app or of a plugin, or a folder inside one of them, such as "source/scripts".` | Raised by `hotReload.addHandler` for a folder outside the source and the content. |
+| `The extension "<extension>" of a handler of hot reload needs its dot, such as ".cs".` | Raised by `hotReload.addHandler` for an extension without its dot. |
+| `The handler of hot reload answered no change for "<path>". Return "inPlace", "nextLoad" or "restart" and the sentence that tells why.` | The report of a save rejects the file whose handler returned no change. |
+| `The handler of hot reload answered a reason for "<path>" that is no text. Return the sentence that tells why as a string.` | The report of a save rejects the file whose handler returned a reason that is no string. |

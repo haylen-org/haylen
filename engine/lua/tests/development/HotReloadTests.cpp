@@ -127,6 +127,56 @@ TEST_F(HotReloadPluginTest, ReadsTheIdsOfTheAssetsAgain) {
     EXPECT_EQ(fixture.lua("return require('haylen.assets').text('id:car')"), "Jeep");
 }
 
+// A handler of a script answers the change of the files of its rule with its reason, an error or an answer that names no change rejects the file, and the files go back to the rules of hot reload once the handler leaves.
+TEST_F(HotReloadPluginTest, AHandlerOfAScriptDecidesHowTheFilesOfItsRuleReload) {
+    test::LuaFixture fixture({{"source/main.lua", ""}, {"content/levels/one.level", "1"}}, nullptr, {.development = true});
+    fixture.frames(1);
+    haylen::core::Engine& engine = fixture.engine();
+    haylen::core::Json report;
+    const haylen::core::Connection connection = engine.getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); });
+    // clang-format off
+    fixture.runLua(R"(
+        answer = 'nextLoad'
+        seen = {}
+        connection = require('haylen.hotReload').addHandler({folder = 'content/levels', extension = '.level'}, function(path)
+            seen[#seen + 1] = path
+            if answer == 'fail' then
+                error('The level does not parse.')
+            end
+            return answer, 'The level builds again.'
+        end)
+    )");
+    // clang-format on
+    const std::vector<std::string> changed{"content/levels/one.level"};
+
+    fixture.developmentSession().addChanges(changed, 1);
+    fixture.frames(2);
+    ASSERT_TRUE(report.contains("files"));
+    EXPECT_EQ(report.at("files").at(0).at("change"), "nextLoad");
+    EXPECT_EQ(report.at("files").at(0).at("reason"), "The level builds again.");
+    EXPECT_EQ(fixture.lua("return seen[1]"), "content/levels/one.level");
+
+    fixture.runLua("answer = 'fail'");
+    fixture.developmentSession().addChanges(changed, 2);
+    fixture.frames(2);
+    EXPECT_EQ(report.at("files").at(0).at("change"), "rejected");
+    EXPECT_NE(report.at("files").at(0).at("reason").get<std::string>().find("The level does not parse."), std::string::npos);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    fixture.runLua("answer = 'ignored'");
+    fixture.developmentSession().addChanges(changed, 3);
+    fixture.frames(2);
+    EXPECT_EQ(report.at("files").at(0).at("change"), "rejected");
+
+    fixture.runLua("connection:disconnect()");
+    fixture.developmentSession().addChanges(changed, 4);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return #seen"), "3");
+    EXPECT_NE(report.at("files").at(0).at("reason"), "The level builds again.");
+
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(require('haylen.hotReload').addHandler, {folder = 'native/web'}, function() end) return not ok and message:find('is not part of the package', 1, true) ~= nil"), "true");
+}
+
 TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     const test::TemporaryDirectory directory;
     directory.write("hot/haylen.json", R"({"name": "Hot"})");

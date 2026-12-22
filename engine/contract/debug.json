@@ -179,6 +179,41 @@
       ]
     },
     {
+      "name": "InspectorRoot",
+      "documentation": "A root of the inspector that a plugin adds, such as the values of the runtime of a language, which lists and edits the values under it by the keys of a path after the name of the root.",
+      "lua": {"reason": "Scripts show their values through `debug.watch` under the root `watched`, and a root of a plugin serves the runtimes and plugins of other languages."},
+      "functions": [
+        {
+          "name": "summarize",
+          "documentation": "Returns the short text that the list of the roots shows next to the name of the root, such as `3 objects`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The text, which stays valid until the next call."}
+        },
+        {
+          "name": "list",
+          "documentation": "Lists the values under a path inside the root. A path that leads nowhere fails with `invalid` and the sentence that says so.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The keys after the name of the root joined by dots, such as `player.speed`, or an empty path for the values of the root itself."}
+          ],
+          "returns": {"type": "string", "documentation": "The JSON text of the array of the entries, each with its `key`, `type`, `value`, whether it is `editable` and `expandable`, and the `group`, `hint`, `min`, `max`, `step`, `unit` and `options` of a value that has them, at most 200, which stays valid until the next call."}
+        },
+        {
+          "name": "set",
+          "documentation": "Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The keys after the name of the root joined by dots."},
+            {"name": "value", "type": "string", "documentation": "The text of the value, a number, `true` or `false`, or a string."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "Window",
       "documentation": "A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.",
       "lua": {"module": "haylen.debug"},
@@ -322,6 +357,35 @@
       ]
     },
     {
+      "name": "InspectorRoots",
+      "kind": "registry",
+      "documentation": "The roots that plugins add to the inspector, which list after the roots of the scripts and before `objects`, and each of which takes the place of a root of the scripts with the same name while it lasts.",
+      "lua": {"reason": "Scripts show their values through `debug.watch` under the root `watched`, and a root of a plugin serves the runtimes and plugins of other languages."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a root under a name and an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the root, a key such as `csharp`, which neither `objects` nor another root of a plugin holds."},
+            {"name": "root", "type": "object<InspectorRoot>", "documentation": "The root."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the root, or 0 for a root that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<InspectorRoot>", "documentation": "The handle of the root, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a root.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "root", "type": "handle<InspectorRoot>", "documentation": "The handle of the root."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "Monitors",
       "kind": "registry",
       "documentation": "The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history.",
@@ -358,7 +422,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds a command, replacing the command of the same name, under an owner whose end removes it.",
+          "documentation": "Adds a command under an owner whose end removes it, which takes the place of the command of the same name until it leaves, so the command that it replaced answers again.",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [

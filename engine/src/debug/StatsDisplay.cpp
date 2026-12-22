@@ -5,12 +5,14 @@
 #include <format>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <utility>
 
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/debug/Monitor.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/debug/Stats.hpp"
@@ -22,30 +24,31 @@
 
 namespace haylen::debug {
 
-std::vector<StatsDisplay::Item> StatsDisplay::getDefaultItems() {
-    return {Item::FrameRate, Item::DrawCalls, Item::Geometry};
+std::vector<std::string> StatsDisplay::getDefaultItems() {
+    return {"frameRate", "drawCalls", "geometry"};
 }
 
-void StatsDisplay::setShowing(Item item, bool value) noexcept {
-    itemsChanged = itemsChanged || showing[static_cast<std::size_t>(item)] != value;
-    showing[static_cast<std::size_t>(item)] = value;
+bool StatsDisplay::isShowing(std::string_view item) const noexcept {
+    return std::ranges::find(items, item) != items.end();
 }
 
-void StatsDisplay::setItems(const std::vector<Item>& items) noexcept {
-    for (const auto& [name, item] : core::EnumNames<Item>::kNames) {
-        setShowing(item, std::ranges::find(items, item) != items.end());
-    }
-}
-
-std::vector<StatsDisplay::Item> StatsDisplay::getItems() const {
-    std::vector<Item> items;
-    for (const auto& [name, item] : core::EnumNames<Item>::kNames) {
-        if (isShowing(item)) {
-            items.push_back(item);
-        }
+void StatsDisplay::setShowing(std::string_view item, bool value) {
+    if (isShowing(item) == value) {
+        return;
     }
 
-    return items;
+    if (value) {
+        items.emplace_back(item);
+    } else {
+        std::erase(items, item);
+    }
+
+    itemsChanged = true;
+}
+
+void StatsDisplay::setItems(std::vector<std::string> value) {
+    itemsChanged = itemsChanged || value != items;
+    items = std::move(value);
 }
 
 std::uint64_t StatsDisplay::countAlive(std::string_view counter) {
@@ -53,50 +56,70 @@ std::uint64_t StatsDisplay::countAlive(std::string_view counter) {
     return found ? found->alive : 0;
 }
 
-// The strings keep their capacity, so the numbers format in place.
+// The strings keep their capacity, so the numbers format in place, and the monitors are read into storage that the display keeps.
 void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
-    lineCount = 0;
-    for (const auto& [name, item] : core::EnumNames<Item>::kNames) {
-        if (!isShowing(item)) {
-            continue;
-        }
+    engine.getService<DebugPlugin>().readMonitors(monitors);
+    if (lines.size() < items.size()) {
+        lines.resize(items.size());
+    }
 
-        std::string& line = lines[lineCount++];
+    lineCount = items.size();
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        std::string& line = lines[index];
         line.clear();
-        const auto out = std::back_inserter(line);
-        switch (item) {
-        case Item::FrameRate:
-            std::format_to(out, "FPS {:.1f}, frame {:.2f} ms", engine.getProfiler().getFramesPerSecond(), engine.getProfiler().getLastFrameMilliseconds());
-            break;
-        case Item::DrawCalls:
-            std::format_to(out, "Draw calls {}, passes {}", rendering.get("drawCalls"), rendering.get("passes"));
-            break;
-        case Item::Geometry:
-            std::format_to(out, "Vertices {}, instances {}", rendering.get("vertices"), rendering.get("instances"));
-            break;
-        case Item::Memory: {
-            const std::optional<ObjectCounter::Snapshot> textures = ObjectCounter::find("Texture");
-            const double lua = static_cast<double>(engine.getService<DebugPlugin>().getScriptMemory()) / (1024.0 * 1024.0);
-            std::format_to(out, "Lua {:.1f} MB, textures {:.1f} MB", lua, textures ? static_cast<double>(textures->bytes) / (1024.0 * 1024.0) : 0.0);
-            break;
-        }
-        case Item::Counters:
-            std::format_to(out, "Scenes {}, tweens {}, timers {}", Stats::countScenes(engine), Stats::countTweens(engine), Stats::countTimers(engine));
-            break;
-        case Item::Physics2D:
-            std::format_to(out, "Bodies 2D {}, contacts 2D {}", countAlive("PhysicsBody2D"), countAlive("PhysicsContact2D"));
-            break;
-        case Item::Physics3D:
-            std::format_to(out, "Bodies 3D {}", countAlive("PhysicsBody3D"));
-            break;
-        case Item::Particles2D:
-            std::format_to(out, "Particles 2D {}", countAlive("Particle"));
-            break;
-        case Item::Audio:
-            std::format_to(out, "Voices {}", engine.getClient<audio::MixerClient>().getVoiceCount());
-            break;
+        if (const std::optional<Item> item = core::EnumNames<Item>::fromName(items[index])) {
+            formatItem(engine, rendering, *item, line);
+        } else {
+            formatMonitor(items[index], line);
         }
     }
+}
+
+void StatsDisplay::formatItem(core::Engine& engine, const Counters& rendering, Item item, std::string& line) {
+    const auto out = std::back_inserter(line);
+    switch (item) {
+    case Item::FrameRate:
+        std::format_to(out, "FPS {:.1f}, frame {:.2f} ms", engine.getProfiler().getFramesPerSecond(), engine.getProfiler().getLastFrameMilliseconds());
+        break;
+    case Item::DrawCalls:
+        std::format_to(out, "Draw calls {}, passes {}", rendering.get("drawCalls"), rendering.get("passes"));
+        break;
+    case Item::Geometry:
+        std::format_to(out, "Vertices {}, instances {}", rendering.get("vertices"), rendering.get("instances"));
+        break;
+    case Item::Memory: {
+        const std::optional<ObjectCounter::Snapshot> textures = ObjectCounter::find("Texture");
+        const double lua = static_cast<double>(engine.getService<DebugPlugin>().getScriptMemory()) / (1024.0 * 1024.0);
+        std::format_to(out, "Lua {:.1f} MB, textures {:.1f} MB", lua, textures ? static_cast<double>(textures->bytes) / (1024.0 * 1024.0) : 0.0);
+        break;
+    }
+    case Item::Counters:
+        std::format_to(out, "Scenes {}, tweens {}, timers {}", Stats::countScenes(engine), Stats::countTweens(engine), Stats::countTimers(engine));
+        break;
+    case Item::Physics2D:
+        std::format_to(out, "Bodies 2D {}, contacts 2D {}", countAlive("PhysicsBody2D"), countAlive("PhysicsContact2D"));
+        break;
+    case Item::Physics3D:
+        std::format_to(out, "Bodies 3D {}", countAlive("PhysicsBody3D"));
+        break;
+    case Item::Particles2D:
+        std::format_to(out, "Particles 2D {}", countAlive("Particle"));
+        break;
+    case Item::Audio:
+        std::format_to(out, "Voices {}", engine.getClient<audio::MixerClient>().getVoiceCount());
+        break;
+    }
+}
+
+// A monitor shows its name and its last value as the statistics window does.
+void StatsDisplay::formatMonitor(std::string_view name, std::string& line) const {
+    const auto found = std::ranges::find_if(monitors, [name](const std::shared_ptr<Monitor>& monitor) { return monitor->getName() == name; });
+    if (found == monitors.end()) {
+        std::format_to(std::back_inserter(line), "No monitor \"{}\"", name);
+        return;
+    }
+
+    std::format_to(std::back_inserter(line), "{} {:.3g}", name, (*found)->getValue());
 }
 
 void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) {

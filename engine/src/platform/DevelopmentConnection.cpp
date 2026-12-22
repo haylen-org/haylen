@@ -68,6 +68,22 @@ void DevelopmentConnection::sendHello() {
     contents.clear();
     core::Log::info("Connected to the development server at \"{}\".", socket->getUrl());
     socket->send(core::Json{{"type", "hello"}, {"session", serverSession}, {"revision", revision}, {"engine", core::Version::kString}}.dump());
+    sendReloadRules();
+}
+
+void DevelopmentConnection::setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules) {
+    reloadRules = core::Json::array();
+    for (const io::PackageWatcher::Rule& rule : rules) {
+        reloadRules.push_back({{"folder", rule.folder}, {"extension", rule.extension}});
+    }
+
+    if (socket && socket->getState() == net::WebSocket::State::Open) {
+        sendReloadRules();
+    }
+}
+
+void DevelopmentConnection::sendReloadRules() {
+    socket->send(core::Json{{"type", "reloadRules"}, {"rules", reloadRules}}.dump());
 }
 
 void DevelopmentConnection::report(const core::Json& value) {

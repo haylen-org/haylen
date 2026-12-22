@@ -1,6 +1,7 @@
 #include "haylen/io/PackageWatcher.hpp"
 
 #include <algorithm>
+#include <mutex>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -9,28 +10,82 @@
 
 namespace haylen::io {
 
-PackageWatcher::PackageWatcher(std::filesystem::path folder, Wait wait) : root(std::move(folder)), waitToSettle(std::move(wait)), files(snapshot()) {}
+PackageWatcher::PackageWatcher(std::filesystem::path folder, Wait wait) : root(std::move(folder)), waitToSettle(std::move(wait)), files(snapshot({})) {}
 
 void PackageWatcher::waitSettleTime() {
     std::this_thread::sleep_for(kSettleTime);
 }
 
-bool PackageWatcher::isWatched(std::string_view path) {
+void PackageWatcher::setRules(std::vector<Rule> value) {
+    const std::scoped_lock lock(pendingMutex);
+    pendingRules = std::move(value);
+    rulesChanged = true;
+}
+
+bool PackageWatcher::takeRules() {
+    const std::scoped_lock lock(pendingMutex);
+    if (!rulesChanged) {
+        return false;
+    }
+
+    rules = std::move(pendingRules);
+    pendingRules.clear();
+    rulesChanged = false;
+    return true;
+}
+
+bool PackageWatcher::isIgnored(std::string_view path) {
     std::size_t start = 0;
     while (start < path.size()) {
         const std::size_t end = std::min(path.find('/', start), path.size());
         const std::string_view segment = path.substr(start, end - start);
         if (segment.starts_with('.') || segment.starts_with('#') || segment.ends_with('~')) {
-            return false;
+            return true;
         }
 
         start = end + 1;
     }
 
-    const std::string_view extension = Path::extension(path);
-    if (std::ranges::find(kBackupExtensions, extension) != kBackupExtensions.end()) {
+    return std::ranges::find(kBackupExtensions, Path::extension(path)) != kBackupExtensions.end();
+}
+
+bool PackageWatcher::isPackageFolder(std::string_view folder) {
+    std::string_view relative = folder;
+    if (Path::isInside(folder, Path::kPluginsDirectory)) {
+        const std::string_view inPlugin = folder.substr(Path::kPluginsDirectory.size() + 1);
+        const std::size_t slash = inPlugin.find('/');
+        if (slash == std::string_view::npos) {
+            return false;
+        }
+
+        relative = inPlugin.substr(slash + 1);
+    }
+
+    for (const std::string_view entry : {Path::kSourceDirectory, Path::kContentDirectory}) {
+        if (relative == entry || Path::isInside(relative, entry)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool PackageWatcher::matches(const Rule& rule, std::string_view path) {
+    const bool inFolder = rule.folder.empty() || Path::isInside(path, rule.folder);
+    const bool ofExtension = rule.extension.empty() || Path::extension(path) == rule.extension;
+    return inFolder && ofExtension && !isIgnored(path);
+}
+
+bool PackageWatcher::watches(std::span<const Rule> watchRules, std::string_view path) {
+    return isWatched(path) || std::ranges::any_of(watchRules, [path](const Rule& rule) { return matches(rule, path); });
+}
+
+bool PackageWatcher::isWatched(std::string_view path) {
+    if (isIgnored(path)) {
         return false;
     }
+
+    const std::string_view extension = Path::extension(path);
 
     if (path == Path::kAppConfigFile || path == Path::kAssetIdsFile || Path::isInside(path, Path::kContentDirectory)) {
         return true;
@@ -66,7 +121,7 @@ PackageWatcher::Stamp PackageWatcher::stamp(const std::string& path) const {
     return error ? Stamp{} : result;
 }
 
-std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot() const {
+std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot(std::span<const Rule> watchRules) const {
     std::map<std::string, Stamp> found;
     std::error_code error;
     // The stamps come from the files themselves, as the scan reads them after it waits, never from the listing of their folder, whose sizes and times Windows updates only some time after a write.
@@ -77,7 +132,7 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot() const {
         }
 
         std::string path = entry.path().lexically_relative(root).generic_string();
-        if (!isWatched(path)) {
+        if (!watches(watchRules, path)) {
             return;
         }
 
@@ -120,8 +175,21 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot() const {
 }
 
 // A file whose size or time moved while the scan waited is still being written, so it keeps its previous stamp and the next scan reports it once it settled.
+// The files that new rules add or drop join or leave what the scan compares with, so they count only once they change.
 std::vector<std::string> PackageWatcher::scan() {
-    std::map<std::string, Stamp> current = snapshot();
+    const std::vector<Rule> earlierRules = rules;
+    const bool newRules = takeRules();
+    std::map<std::string, Stamp> current = snapshot(rules);
+    if (newRules) {
+        for (const auto& [path, found] : current) {
+            if (!files.contains(path) && !watches(earlierRules, path)) {
+                files.emplace(path, found);
+            }
+        }
+
+        std::erase_if(files, [this, &current](const auto& entry) { return !current.contains(entry.first) && !watches(rules, entry.first); });
+    }
+
     std::vector<std::string> changed;
     for (const auto& [path, found] : current) {
         const auto previous = files.find(path);

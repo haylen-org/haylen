@@ -4,6 +4,7 @@ import hashlib
 import http.server
 import json
 import os
+import posixpath
 import threading
 import urllib.parse
 import zipfile
@@ -79,6 +80,8 @@ class DevelopmentServer:
         self.lock = threading.Lock()
         # The watcher and a reload that the developer asks for scan the package in turn, since a scan replaces the snapshot it compares with.
         self.scanning = threading.Lock()
+        # The folders and extensions of the files that the handlers of hot reload of the app take besides those that hot reload reads, which the app sends after its hello.
+        self.rules: list[tuple[str, str]] = []
         self.files = self.snapshot()
         self.lines = 0
         # The commands of the developer console of the apps, which the console of the terminal completes from and lists.
@@ -113,7 +116,7 @@ class DevelopmentServer:
     def watched(path: str) -> bool:
         """Tells whether a package path is one that hot reload applies, by the same rule as the engine: `haylen.json`, the index of the ids of the assets, a file under `content`, a Lua module under `source`, and the manifest, the content and the Lua modules of a plugin, none of them hidden or a backup."""
         parts = path.split("/")
-        if any(part.startswith((".", "#")) or part.endswith("~") for part in parts) or path.endswith(DevelopmentServer.BACKUP_SUFFIXES):
+        if DevelopmentServer.ignored(path):
             return False
         if path in (PackageLayout.MANIFEST, PackageLayout.ASSET_IDS) or (parts[0] == "content" and len(parts) > 1):
             return True
@@ -124,6 +127,44 @@ class DevelopmentServer:
         if parts[2:] == [PackageLayout.PLUGIN_MANIFEST]:
             return True
         return (parts[2] == PackageLayout.CONTENT and len(parts) > 3) or (parts[2] == PackageLayout.SOURCE and path.endswith(".lua"))
+
+    @staticmethod
+    def ignored(path: str) -> bool:
+        """Tells whether a package path is hidden or a backup, such as the swap file of an editor, which never counts."""
+        parts = path.split("/")
+        return any(part.startswith((".", "#")) or part.endswith("~") for part in parts) or path.endswith(DevelopmentServer.BACKUP_SUFFIXES)
+
+    @staticmethod
+    def matches(rule: tuple[str, str], path: str) -> bool:
+        """Tells whether the folder and the extension of a rule of the app name a package path that is not hidden or a backup, by the same rule as the engine."""
+        folder, extension = rule
+        inside = not folder or path.startswith(f"{folder}/")
+        return inside and (not extension or posixpath.splitext(path)[1] == extension) and not DevelopmentServer.ignored(path)
+
+    @staticmethod
+    def watches(rules: Iterable[tuple[str, str]], path: str) -> bool:
+        """Tells whether a package path is one that hot reload applies or that a rule of the app names."""
+        return DevelopmentServer.watched(path) or any(DevelopmentServer.matches(rule, path) for rule in rules)
+
+    @staticmethod
+    def read_rules(message: Mapping[str, object]) -> list[tuple[str, str]]:
+        """Reads the folders and extensions of the rules that an app sent, leaving out what is not a rule."""
+        rules = message.get("rules")
+        if not isinstance(rules, list):
+            return []
+        found = [(rule.get("folder"), rule.get("extension")) for rule in rules if isinstance(rule, dict)]
+        return [(folder, extension) for folder, extension in found if isinstance(folder, str) and isinstance(extension, str) and (folder or extension)]
+
+    def take_rules(self, message: Mapping[str, object]) -> None:
+        """Watches the files that the rules of the app name from now on. The files that the new rules add or drop join or leave what the next scan compares with, so they count only once they change."""
+        with self.scanning:
+            earlier = self.rules
+            self.rules = DevelopmentServer.read_rules(message)
+            current = self.snapshot()
+            for path, stamp in current.items():
+                if path not in self.files and not DevelopmentServer.watches(earlier, path):
+                    self.files[path] = stamp
+            self.files = {path: stamp for path, stamp in self.files.items() if path in current or DevelopmentServer.watches(self.rules, path)}
 
     @staticmethod
     def quoted(names: Iterable[str]) -> str:
@@ -171,7 +212,7 @@ class DevelopmentServer:
         """Records the time and size of every watched file of the package. A file that goes away while the package is listed, such as the scratch file of an editor, is no file of the snapshot."""
         found: dict[str, tuple[int, int]] = {}
         for relative, path in self.layout.files().items():
-            if not DevelopmentServer.watched(relative):
+            if not DevelopmentServer.watches(self.rules, relative):
                 continue
             with contextlib.suppress(FileNotFoundError):
                 status = path.stat()
@@ -226,7 +267,7 @@ class DevelopmentServer:
             return self.batch(sorted(current), [])
 
         changed = sorted(path for path, digest in current.items() if self.manifest.get(path) != digest)
-        removed = sorted(path for path in self.manifest if path not in current and DevelopmentServer.watched(path))
+        removed = sorted(path for path in self.manifest if path not in current and DevelopmentServer.watches(self.rules, path))
         return self.batch(changed, removed)
 
     def broadcast(self, changed: list[str], removed: list[str]) -> None:
@@ -536,6 +577,9 @@ class DevelopmentServer:
             commands = message.get("commands")
             if isinstance(commands, list):
                 self.commands = [command for command in commands if DevelopmentServer.is_command(command)]
+            return
+        if kind == "reloadRules":
+            self.take_rules(message)
             return
         if kind == "hello":
             self.welcome(client, message)

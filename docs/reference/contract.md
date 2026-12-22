@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 188 of the contract.
+The engine follows version 189 of the contract.
 
 ## The context ai
 
@@ -2011,6 +2011,18 @@ In Lua: the module `haylen.debug` reaches it.
 | --- | --- | --- | --- | --- |
 | `run(arguments: string)` | `string` | `frame` | `invalid`, `failed` | Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message. |
 
+### `haylen.debug.InspectorRoot`
+
+An interface. A root of the inspector that a plugin adds, such as the values of the runtime of a language, which lists and edits the values under it by the keys of a path after the name of the root. The C++ layer calls it through `debug::InspectorRootClient` and implements it through `debug::InspectorRootProvider`.
+
+In Lua: Scripts show their values through `debug.watch` under the root `watched`, and a root of a plugin serves the runtimes and plugins of other languages.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `summarize()` | `string` | `frame` | `failed` | Returns the short text that the list of the roots shows next to the name of the root, such as `3 objects`. |
+| `list(path: string)` | `string` | `frame` | `invalid`, `failed` | Lists the values under a path inside the root. A path that leads nowhere fails with `invalid` and the sentence that says so. |
+| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `failed` | Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so. |
+
 ### `haylen.debug.Window`
 
 An interface. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report. The C++ layer calls it through `debug::WindowClient` and implements it through `debug::WindowProvider`.
@@ -2043,6 +2055,17 @@ In Lua: the module `haylen.debug` reaches it.
 | `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too. |
 | `drawLabel(position: vec2, text: string, size: f32, color: color)` | Nothing | `frame` | None | Draws a label of text over the screen in the frame, which a renderer posts for each label of the debug drawing of a view that it projected onto the screen, so the debug plugin draws the labels over every canvas in the stage `haylen.stage.overlay` with the font of its windows. |
 
+### `haylen.debug.InspectorRoots`
+
+A registry service. The roots that plugins add to the inspector, which list after the roots of the scripts and before `objects`, and each of which takes the place of a root of the scripts with the same name while it lasts. The C++ layer calls it through `debug::InspectorRootsClient` and implements it through `debug::InspectorRootsProvider`.
+
+In Lua: Scripts show their values through `debug.watch` under the root `watched`, and a root of a plugin serves the runtimes and plugins of other languages.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, root: object<InspectorRoot>, owner: owner)` | `handle<InspectorRoot>` | `frame` | `invalid`, `stale` | Adds a root under a name and an owner whose end removes it. |
+| `remove(root: handle<InspectorRoot>)` | Nothing | `frame` | `stale` | Removes a root. |
+
 ### `haylen.debug.Monitors`
 
 A registry service. The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history. The C++ layer calls it through `debug::MonitorsClient` and implements it through `debug::MonitorsProvider`.
@@ -2062,7 +2085,7 @@ In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, help: string, parameters: list<string>, command: object<ConsoleCommand>, owner: owner)` | `handle<ConsoleCommand>` | `frame` | `invalid`, `stale` | Adds a command, replacing the command of the same name, under an owner whose end removes it. |
+| `add(name: string, help: string, parameters: list<string>, command: object<ConsoleCommand>, owner: owner)` | `handle<ConsoleCommand>` | `frame` | `invalid`, `stale` | Adds a command under an owner whose end removes it, which takes the place of the command of the same name until it leaves, so the command that it replaced answers again. |
 | `remove(command: handle<ConsoleCommand>)` | Nothing | `frame` | `stale` | Removes a command. |
 
 ### `haylen.debug.Console`
@@ -5155,6 +5178,35 @@ In Lua: the module `haylen.bridge` reaches it.
 | `call(call: struct<NativeCalls.Call>)` | Nothing | `frame` | `failed`, `unsupported` | Starts a call of the app, whose buffers and views stay valid until the function returns, so a handler that keeps a view takes its own reference through `haylen.platform.DataViews`. |
 | `cancel(id: u64)` | Nothing | `frame` | None | Hears that the app gave a call up or that its timeout passed, so an answer that still comes is dropped. |
 
+### `haylen.platform.ReloadHandler`
+
+An interface. Decides how a changed file of a folder or an extension reloads in development, such as the sources of the runtime of another language, in the place of the rules of hot reload for those files. The C++ layer calls it through `platform::ReloadHandlerClient` and implements it through `platform::ReloadHandlerProvider`.
+
+In Lua: Scripts add their handlers with `hotReload.addHandler`, which reaches hot reload through its C++ API.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `reload(path: string)` | `struct<Result>` | `frame` | `invalid`, `failed` | Reloads a file that changed or went away. A failure rejects the file with its sentence until the next save. |
+
+#### The enum `ReloadHandler.Change` of platform
+
+What the reload of a file did.
+
+| Value | Description |
+| --- | --- |
+| `inPlace` | The file applied in place. |
+| `nextLoad` | The next load of the file reads it. |
+| `restart` | The file restarts the app. |
+
+#### The struct `ReloadHandler.Result` of platform
+
+What the reload of a file did and why.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `change` | `enum<Change>` | What the reload did. |
+| `reason` | `string` | The sentence that tells why, which the report of the batch shows. |
+
 ### `haylen.platform.ScreenOpener`
 
 An interface. The opener of one screen of a plugin, such as a paywall or a sign-in flow, which a plugin adds to `haylen.platform.ScreenOpeners` and which ends each screen exactly once through `finishScreen` of `haylen.platform.NativeReplies`, at once or later from any thread. The C++ layer calls it through `platform::ScreenOpenerClient` and implements it through `platform::ScreenOpenerProvider`.
@@ -6504,6 +6556,17 @@ In Lua: the module `haylen.bridge` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(method: string, handler: object<BridgeHandler>, owner: owner)` | `handle<BridgeHandler>` | `frame` | `invalid`, `stale` | Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers. |
 | `remove(handler: handle<BridgeHandler>)` | Nothing | `frame` | `stale` | Removes a handler. |
+
+### `haylen.platform.ReloadHandlers`
+
+A registry service. The handlers that decide how the changed files of a folder or an extension reload in development, before the rules of hot reload and the handlers added before them. Hot reload watches the files of their folders and extensions, and the development server pushes them by the same rules. The C++ layer calls it through `platform::ReloadHandlersClient` and implements it through `platform::ReloadHandlersProvider`.
+
+In Lua: Scripts add their handlers with `hotReload.addHandler`, which reaches hot reload through its C++ API.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(folder: string, extension: string, handler: object<ReloadHandler>, owner: owner)` | `handle<ReloadHandler>` | `frame` | `invalid`, `stale` | Hands the changed files of the folder, of the extension or of both to the handler until it is removed or its owner ends. Fails with `invalid` for neither a folder nor an extension, a folder outside the source and the content of the app and its plugins and an extension without its dot. |
+| `remove(handler: handle<ReloadHandler>)` | Nothing | `frame` | `stale` | Removes a handler. |
 
 ### `haylen.platform.ScreenOpeners`
 

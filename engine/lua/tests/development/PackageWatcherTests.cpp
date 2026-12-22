@@ -102,4 +102,30 @@ TEST_F(PackageWatcherTest, WaitsForFilesToSettle) {
     EXPECT_EQ(waits, 2);
 }
 
+// The files that new rules name count from their next change, and the files of rules that went away stop counting at once.
+TEST_F(PackageWatcherTest, WatchesTheFilesOfItsRulesFromTheirNextChange) {
+    const test::TemporaryDirectory directory;
+    directory.write("haylen.json", "{}");
+    directory.write("source/scripts/player.cs", "class Player {}");
+    directory.write("plugins/maps/source/route.cs", "class Route {}");
+    haylen::io::PackageWatcher watcher(directory.getPath());
+    watcher.setRules({{.folder = "", .extension = ".cs"}});
+    EXPECT_TRUE(watcher.scan().empty());
+
+    append(directory.getPath() / "source/scripts/player.cs");
+    append(directory.getPath() / "plugins/maps/source/route.cs");
+    directory.write("source/scripts/.player.cs.swp", "swap");
+    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"plugins/maps/source/route.cs", "source/scripts/player.cs"}));
+
+    watcher.setRules({{.folder = "source/scripts", .extension = ""}});
+    EXPECT_TRUE(watcher.scan().empty());
+    append(directory.getPath() / "source/scripts/player.cs");
+    append(directory.getPath() / "plugins/maps/source/route.cs");
+    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"source/scripts/player.cs"}));
+
+    EXPECT_TRUE(haylen::io::PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scripts/enemies/bat.cs"));
+    EXPECT_FALSE(haylen::io::PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scripts/player.cs~"));
+    EXPECT_FALSE(haylen::io::PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scriptsextra/player.cs"));
+}
+
 } // namespace haylen::lua::development

@@ -64,6 +64,21 @@ class Inspector final {
         virtual void clearSelection() = 0;
     };
 
+    // A root that a plugin adds next to the roots of the scripts, such as the values of the runtime of a language, which lists and edits the values under it by the keys of a path after its name.
+    class Root {
+      public:
+        virtual ~Root() = default;
+
+        // Writes the short text that the list of the roots shows next to the name, such as `3 objects`, into the storage of `value`.
+        virtual void summarize(std::string& value) = 0;
+
+        // Lists into `listing` the values under the path inside the root, which is empty for the values of the root itself, at most `kMaxEntries`. Throws `std::invalid_argument` for a path that leads nowhere.
+        virtual void list(std::span<const std::string> path, Listing& listing) = 0;
+
+        // Sets the value at the path inside the root from text. Throws `std::invalid_argument` for a path that leads nowhere or a text that the value cannot take.
+        virtual void set(std::span<const std::string> path, std::string_view text) = 0;
+    };
+
     Inspector() = delete;
 
     // Splits a path such as `watched.player.speed` into its keys.

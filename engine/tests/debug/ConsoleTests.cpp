@@ -103,4 +103,30 @@ TEST_F(ConsoleTest, ACommandWhoseOwnerEndedIsGoneForTheNextLine) {
     EXPECT_TRUE(console.run("gold 5").ok);
 }
 
+TEST_F(ConsoleTest, ACommandThatReplacesAnotherLeavesItAnsweringAgain) {
+    haylen::core::LifetimeSource plugin;
+    // clang-format off
+    haylen::core::Connection replacement = console.addCommand({.name = "gold", .help = "Adds gold twice.", .parameters = {{.kind = Console::Kind::Integer}}, .handler = [](const haylen::core::Json& arguments) {
+        return std::format("Double gold {}", arguments[0].get<std::int64_t>() * 2);
+    }}, plugin.getLifetime());
+    // clang-format on
+    EXPECT_EQ(console.run("gold 5").output, "Double gold 10");
+    EXPECT_EQ(console.run("help").output, "gold <integer>  Adds gold twice.\nhelp [word]     Lists the commands, or shows how to type the one it names.");
+
+    plugin.end();
+    EXPECT_EQ(console.run("gold 5").output, "Gold 5");
+    EXPECT_FALSE(replacement.isConnected());
+
+    replacement = console.addCommand({.name = "gold", .help = "Adds no gold.", .parameters = {}, .handler = [](const haylen::core::Json&) { return std::string("None"); }});
+    EXPECT_TRUE(console.removeCommand("gold"));
+    EXPECT_FALSE(replacement.isConnected());
+    EXPECT_EQ(console.run("gold 5").output, "Gold 5");
+
+    replacement = console.addCommand({.name = "help", .help = "Helps less.", .parameters = {}, .handler = [](const haylen::core::Json&) { return std::string("No help"); }});
+    console.removeCommands();
+    EXPECT_FALSE(console.hasCommand("gold"));
+    EXPECT_FALSE(replacement.isConnected());
+    EXPECT_EQ(console.run("help").output, "help [word]  Lists the commands, or shows how to type the one it names.");
+}
+
 } // namespace haylen::debug

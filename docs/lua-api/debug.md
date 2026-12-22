@@ -51,7 +51,7 @@ The key F3 cycles through `off`, `compact` and `full`, and so does the key `s` i
 
 #### Compact items
 
-The compact mode shows one line for each item that is on, in this order:
+The compact mode shows one line for each item that is on, in the order the items were turned on. An item is a line of the engine or the name of a [monitor](#debugaddmonitorname-fn-options), which shows its name and its last value, so the app and its plugins add lines of their own. An item that names no monitor shows the line `No monitor "<name>"` until a monitor of that name exists. The lines of the engine are these:
 
 | Item | Line |
 | --- | --- |
@@ -64,7 +64,7 @@ The compact mode shows one line for each item that is on, in this order:
 | `'particles2d'` | The live 2D particles. |
 | `'audio'` | The voices that play. |
 
-The first three are on, unless the list `"debug": {"statsItems": ["frameRate", "physics2d"]}` of `haylen.json` picks others. The functions below change them while the app runs.
+The first three are on, unless the list `"debug": {"statsItems": ["frameRate", "physics2d", "Enemies"]}` of `haylen.json` picks others. The functions below change them while the app runs.
 
 #### debug.setStatsMode(mode)
 
@@ -96,7 +96,7 @@ scene.push({
 
 #### debug.setStatsItem(item, enabled)
 
-Shows or hides a [compact item](#compact-items). The argument `enabled` is a boolean. An unknown name raises an error that ends with `(unknown value '<name>')`.
+Shows or hides a [compact item](#compact-items), a line of the engine or the name of a monitor. The argument `enabled` is a boolean. An item that starts to show draws after the others.
 
 ```lua
 local debug = require('haylen.debug')
@@ -104,11 +104,13 @@ local debug = require('haylen.debug')
 debug.setStatsMode('compact')
 debug.setStatsItem('physics2d', true)
 debug.setStatsItem('geometry', false)
+debug.addMonitor('Enemies', function() return 12 end)
+debug.setStatsItem('Enemies', true)
 ```
 
 #### debug.statsItem(item)
 
-Returns whether a [compact item](#compact-items) shows. An unknown name raises an error that ends with `(unknown value '<name>')`.
+Returns whether a [compact item](#compact-items) shows.
 
 ```lua
 local debug = require('haylen.debug')
@@ -809,7 +811,7 @@ The engine registers these commands:
 
 #### debug.addCommand(name, fn, options)
 
-Adds a command to the console and returns its [`Connection`](signal.md#connection). It replaces a command with the same name. The argument `name` is one word without spaces or quotes. When the command runs, `fn` receives its arguments converted to their kinds. It returns the text to print as a string or a number, or nothing.
+Adds a command to the console and returns its [`Connection`](signal.md#connection). It takes the place of a command with the same name until it leaves, so the command it replaced, such as one of the engine or of a plugin, answers again once its connection disconnects or its owner ends. The argument `name` is one word without spaces or quotes. When the command runs, `fn` receives its arguments converted to their kinds. It returns the text to print as a string or a number, or nothing.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -849,7 +851,7 @@ scene.push({
 
 #### debug.removeCommand(name)
 
-Removes a command and returns whether it existed.
+Removes the command that answers to the name and returns whether it existed. The command that it replaced, if any, answers again.
 
 ```lua
 local debug = require('haylen.debug')
@@ -1114,7 +1116,7 @@ end)
 
 | Message | Raised by |
 | --- | --- |
-| An error that ends with `(unknown value '<name>')` | `debug.setStatsMode`, `debug.setStatsItem` and `debug.statsItem` with an unknown name, and `debug.setToggleKey`, `debug.setDrawKey` and `debug.setInspectorKey` with an unknown key. |
+| An error that ends with `(unknown value '<name>')` | `debug.setStatsMode` with an unknown name, and `debug.setToggleKey`, `debug.setDrawKey` and `debug.setInspectorKey` with an unknown key. |
 | `a drawing needs a name` | `debug.addDrawer` with an empty name, inside a bad argument error. |
 | `A monitor needs a name and a function that samples its value.` | `debug.addMonitor` with an empty name. |
 | `An owner must be a table or a userdata, not <type>.` | `debug.addDrawer`, `debug.addMonitor` and `debug.addCommand` with an owner of another type. |

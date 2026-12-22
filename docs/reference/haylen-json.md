@@ -108,7 +108,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `debug.stats` | string | `"off"` | The debug statistics that the app starts with: `"off"`, `"compact"` for a line of each compact item in a corner, or `"full"` for the debug overlay, as [`haylen.debug`](../lua-api/debug.md) describes. |
-| `debug.statsItems` | list of strings | `["frameRate", "drawCalls", "geometry"]` | The [items](../lua-api/debug.md#compact-items) that the compact statistics show: `"frameRate"`, `"drawCalls"`, `"geometry"`, `"memory"`, `"counters"`, `"physics2d"`, `"physics3d"`, `"particles2d"` and `"audio"`. |
+| `debug.statsItems` | list of strings | `["frameRate", "drawCalls", "geometry"]` | The [items](../lua-api/debug.md#compact-items) that the compact statistics show in order: the lines of the engine, `"frameRate"`, `"drawCalls"`, `"geometry"`, `"memory"`, `"counters"`, `"physics2d"`, `"physics3d"`, `"particles2d"` and `"audio"`, and the names of the monitors of the app and its plugins, such as `"Enemies"`. |
 | `debug.drawings` | list of strings | `[]` | The [debug drawings](../lua-api/debug.md#drawings) that the app starts with, such as `["physics2d", "bounds2d"]`. |
 | `debug.objectEvents` | boolean | `false` | Publishes `objectCreated` and `objectDestroyed` for every counted object, as [`haylen.debug`](../lua-api/debug.md#object-counts-and-events) describes. |
 | `debug.console` | boolean | `false` | Turns the [developer console](../lua-api/debug.md#console) on outside development runs, so it runs the lines of the web page and the [inspector](../lua-api/debug.md#inspector) opens. Development runs always have it. |

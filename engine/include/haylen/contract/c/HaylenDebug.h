@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `6cac76ad1573197bd6e3ac4ed0ef15c42b9bc37b3d7813f391d7a7f261736bb8`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `731a29759468db356733926270a189e073511dad49fce058c61a4abe61130d5d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -65,6 +65,16 @@ typedef struct HaylenDebugConsoleCommandTable {
     HaylenResult (*run)(void* self, HaylenString arguments, HaylenString* result, HaylenError* error);
 } HaylenDebugConsoleCommandTable;
 
+// A root of the inspector that a plugin adds, such as the values of the runtime of a language, which lists and edits the values under it by the keys of a path after the name of the root.
+typedef struct HaylenDebugInspectorRootTable {
+    // Returns the short text that the list of the roots shows next to the name of the root, such as `3 objects`.
+    HaylenResult (*summarize)(void* self, HaylenString* result, HaylenError* error);
+    // Lists the values under a path inside the root. A path that leads nowhere fails with `invalid` and the sentence that says so.
+    HaylenResult (*list)(void* self, HaylenString path, HaylenString* result, HaylenError* error);
+    // Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so.
+    HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
+} HaylenDebugInspectorRootTable;
+
 // A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.
 typedef struct HaylenDebugWindowTable {
     // Returns the title of the window.
@@ -104,6 +114,17 @@ typedef struct HaylenDebugDrawingsTable {
     void (*drawLabel)(void* self, HaylenVec2 position, HaylenString text, float size, HaylenColor color);
 } HaylenDebugDrawingsTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugInspectorRootsTable`.
+static const char HAYLEN_DEBUG_INSPECTOR_ROOTS_SERVICE[] = "haylen.debug.InspectorRoots";
+
+// The roots that plugins add to the inspector, which list after the roots of the scripts and before `objects`, and each of which takes the place of a root of the scripts with the same name while it lasts.
+typedef struct HaylenDebugInspectorRootsTable {
+    // Adds a root under a name and an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject root, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a root.
+    HaylenResult (*remove)(void* self, HaylenHandle root, HaylenError* error);
+} HaylenDebugInspectorRootsTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugMonitorsTable`.
 static const char HAYLEN_DEBUG_MONITORS_SERVICE[] = "haylen.debug.Monitors";
 
@@ -120,7 +141,7 @@ static const char HAYLEN_DEBUG_CONSOLE_COMMANDS_SERVICE[] = "haylen.debug.Consol
 
 // The commands of the developer console, which the console checks and converts the arguments of before their handlers run.
 typedef struct HaylenDebugConsoleCommandsTable {
-    // Adds a command, replacing the command of the same name, under an owner whose end removes it.
+    // Adds a command under an owner whose end removes it, which takes the place of the command of the same name until it leaves, so the command that it replaced answers again.
     HaylenResult (*add)(void* self, HaylenString name, HaylenString help, const HaylenString* parameters, size_t parametersCount, HaylenObject command, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a command.
     HaylenResult (*remove)(void* self, HaylenHandle command, HaylenError* error);

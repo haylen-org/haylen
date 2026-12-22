@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <memory>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "debug/ScriptInspector.hpp"
@@ -12,6 +15,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
+#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
@@ -20,6 +24,24 @@ namespace haylen::lua::debug {
 
 class ScriptInspectorTest : public ::testing::Test {
   protected:
+    // A root of a plugin with one value, which takes the place of the root of the scripts with its name.
+    class Tanks final : public haylen::debug::Inspector::Root {
+      public:
+        void summarize(std::string& value) override {
+            value = "1 tank";
+        }
+        void list(std::span<const std::string> path, haylen::debug::Inspector::Listing& listing) override {
+            listing.entries.assign(1, {.key = "level", .type = "number", .value = std::to_string(level), .editable = true, .expandable = false});
+            EXPECT_TRUE(path.empty());
+        }
+        void set(std::span<const std::string> path, std::string_view text) override {
+            EXPECT_EQ(path.size(), 1U);
+            level = std::stoi(std::string(text));
+        }
+
+        int level = 3;
+    };
+
     struct Gauge {
         static void describe(haylen::core::TypeBuilder<Gauge>& type) {
             type.name("TestGauge").field<&Gauge::level>("level", {.flags = {.inspect = true}, .unit = "liters", .group = "Tank", .hint = "How full the tank is."});
@@ -109,6 +131,25 @@ TEST_F(ScriptInspectorTest, ListsTheNativeObjectsThatCppWatches) {
     EXPECT_EQ(fixture.lua("local level = debugging.inspect('objects.gauge')[1] return level.group .. ' ' .. level.hint .. ' ' .. level.unit .. ' ' .. tostring(level.options)"), "Tank How full the tank is. liters nil");
     EXPECT_EQ(fixture.lua("return run('set objects.gauge.level 0.75')"), "true Set \"objects.gauge.level\".");
     EXPECT_DOUBLE_EQ(gauge.level, 0.75);
+}
+
+// A root that a plugin adds lists after the roots of the scripts and takes the place of the root of the scripts with its name until its owner ends.
+TEST_F(ScriptInspectorTest, ListsTheRootsOfPluginsInThePlaceOfTheRootsOfTheScripts) {
+    auto tanks = std::make_shared<Tanks>();
+    haylen::core::LifetimeSource owner;
+    haylen::debug::TypeInspector& inspector = fixture.engine().getService<haylen::debug::DebugPlugin>().getInspector();
+    const haylen::core::Connection root = inspector.addRoot("globals", tanks, owner.getLifetime());
+    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" selected:nil:nil globals:globals:1 tank:open objects:objects:Empty:open")) << fixture.lua("return describe()");
+    EXPECT_EQ(fixture.lua("return describe()").find("globals:table"), std::string::npos);
+    EXPECT_EQ(fixture.lua("return describe('globals')"), "level:number:3:edit");
+    EXPECT_EQ(fixture.lua("return run('set globals.level 7')"), "true Set \"globals.level\".");
+    EXPECT_EQ(tanks->level, 7);
+    EXPECT_THROW((void)inspector.addRoot("globals", tanks), std::invalid_argument);
+    EXPECT_THROW((void)inspector.addRoot("objects", tanks), std::invalid_argument);
+
+    owner.end();
+    EXPECT_NE(fixture.lua("return describe()").find("globals:table:"), std::string::npos);
+    EXPECT_FALSE(root.isConnected());
 }
 
 TEST_F(ScriptInspectorTest, HoldsWatchedValuesWeaklyAndStaysOffOutsideDevelopment) {

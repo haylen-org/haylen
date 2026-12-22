@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,10 +27,14 @@
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
+#include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/InspectorClient.hpp"
+#include "haylen/debug/InspectorRootProvider.hpp"
+#include "haylen/debug/InspectorRootsClient.hpp"
 #include "haylen/debug/Monitor.hpp"
 #include "haylen/debug/MonitorProvider.hpp"
 #include "haylen/debug/MonitorsClient.hpp"
+#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/debug/WindowProvider.hpp"
 #include "haylen/debug/WindowsClient.hpp"
 #include "haylen/math/Color.hpp"
@@ -74,6 +79,32 @@ class DebugServicesTest : public ::testing::Test {
 
         std::string received;
         std::string output;
+    };
+
+    // The root of the inspector of a plugin, with one value that it lists and edits.
+    class Values final : public InspectorRootProvider {
+      public:
+        [[nodiscard]] std::string_view summarize() override {
+            return "1 value";
+        }
+        [[nodiscard]] std::string_view list(std::string_view path) override {
+            if (!path.empty()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The root \"tiny\" holds nothing at \"" + std::string(path) + "\".");
+            }
+
+            listed = R"([{"key": "speed", "type": "number", "value": ")" + speed + R"(", "editable": true, "expandable": false, "min": 0, "max": 10, "step": 0.5, "unit": "m/s"}])";
+            return listed;
+        }
+        void set(std::string_view path, std::string_view value) override {
+            if (path != "speed") {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The root \"tiny\" edits only \"speed\".");
+            }
+
+            speed = value;
+        }
+
+        std::string speed = "2";
+        std::string listed;
     };
 
     // The window of a plugin, whose body shows a count that grows with its revision, and which keeps the events of its nodes.
@@ -245,6 +276,46 @@ TEST_F(DebugServicesTest, RefusesTheInspectorWhileItIsOff) {
 
     EXPECT_THROW(inspector.setVisible(true), core::ContractError);
     EXPECT_FALSE(inspector.isVisible());
+}
+
+// A root of a plugin lists and edits its values in the inspector until its owner ends, and the refusals of the plugin reach the inspector as paths that lead nowhere.
+TEST_F(DebugServicesTest, ListsAndEditsTheRootOfAPluginInTheInspectorUntilItsOwnerEnds) {
+    fixture.frames(1);
+    const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const auto roots = fixture.engine().getClient<InspectorRootsClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    Values values;
+    const HaylenHandle root = roots.add("tiny", values.getClient(), owner);
+    TypeInspector& inspector = fixture.engine().getService<DebugPlugin>().getInspector();
+    Inspector::Listing listing;
+
+    inspector.list({}, listing);
+    ASSERT_EQ(listing.entries.size(), 2U);
+    EXPECT_EQ(listing.entries[0].key, "tiny");
+    EXPECT_EQ(listing.entries[0].value, "1 value");
+    EXPECT_TRUE(listing.entries[0].expandable);
+    EXPECT_EQ(listing.entries[1].key, TypeInspector::kRoot);
+
+    inspector.list(Inspector::splitPath("tiny"), listing);
+    ASSERT_EQ(listing.entries.size(), 1U);
+    EXPECT_EQ(listing.entries[0].key, "speed");
+    EXPECT_EQ(listing.entries[0].value, "2");
+    EXPECT_TRUE(listing.entries[0].editable);
+    ASSERT_TRUE(listing.entries[0].metadata.range.has_value());
+    EXPECT_EQ(listing.entries[0].metadata.range->max, 10.0);
+    EXPECT_EQ(listing.entries[0].metadata.unit, "m/s");
+
+    inspector.set(Inspector::splitPath("tiny.speed"), "4");
+    EXPECT_EQ(values.speed, "4");
+    EXPECT_THROW(inspector.list(Inspector::splitPath("tiny.nowhere"), listing), std::invalid_argument);
+    EXPECT_THROW((void)roots.add("tiny", values.getClient(), 0), core::ContractError);
+    EXPECT_THROW((void)roots.add("objects", values.getClient(), 0), core::ContractError);
+
+    lifetimes.end(owner);
+    inspector.list({}, listing);
+    ASSERT_EQ(listing.entries.size(), 1U);
+    EXPECT_EQ(listing.entries[0].key, TypeInspector::kRoot);
+    EXPECT_THROW(roots.remove(root), core::ContractError);
 }
 
 // A plugin shows a window of the debug tools through the registry, whose body the window builds again when its revision grows, until the owner of the window ends.

@@ -55,12 +55,12 @@ int DebugBinding::statsMode(lua_State* L) {
 
 // Shows or hides an item of the compact statistics with `setStatsItem(name, enabled)`.
 int DebugBinding::setStatsItem(lua_State* L) {
-    getPlugin(L).getStatsDisplay().setShowing(lua::Stack::read<haylen::debug::StatsDisplay::Item>(L, 1), lua::Stack::read<bool>(L, 2));
+    getPlugin(L).getStatsDisplay().setShowing(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<bool>(L, 2));
     return 0;
 }
 
 int DebugBinding::statsItem(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).getStatsDisplay().isShowing(lua::Stack::read<haylen::debug::StatsDisplay::Item>(L, 1)));
+    lua::Stack::push(L, getPlugin(L).getStatsDisplay().isShowing(lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 

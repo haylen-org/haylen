@@ -1,14 +1,23 @@
 #include "development/HotReloadBinding.hpp"
 
+#include <memory>
+#include <optional>
+#include <utility>
+
 #include "development/ModuleGraph.hpp"
+#include "development/ScriptedReloadHandler.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/io/PackageWatcher.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "modules/HotReloadModule.hpp"
 #include "runtime/Config.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::development {
 
@@ -57,9 +66,26 @@ int HotReloadBinding::restartOnChange(lua_State* L) {
     return 0;
 }
 
+// Adds a handler with `addHandler({folder, extension}, fn, {owner})`, where `fn(path)` answers the change of each file it takes and the sentence that tells why, and returns its connection.
+int HotReloadBinding::addHandler(lua_State* L) {
+    const std::optional<Options> fields = Options::find(L, 1, {kRuleFields});
+    luaL_argexpected(L, fields.has_value(), 1, "table");
+    haylen::io::PackageWatcher::Rule rule;
+    fields->read("folder", rule.folder);
+    fields->read("extension", rule.extension);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+
+    const Owners::Listener listener = Owners::readListener(L, 2, 3);
+    auto handler = std::make_shared<ScriptedReloadHandler>(Runtime::getMainThread(L), listener.function);
+    haylen::platform::HotReloadPlugin& plugin = Runtime::getEngine(L).getService<haylen::platform::HotReloadPlugin>();
+    haylen::core::Connection connection = plugin.addHandler(std::move(rule), std::move(handler), listener.lifetime);
+    Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
 int HotReloadBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"active", &Binding::native<&active>}, {"mode", &Binding::native<&mode>}, {"keep", &Binding::native<&keep>}, {"restartOnChange", &Binding::native<&restartOnChange>}, {nullptr, nullptr},
+        {"active", &Binding::native<&active>}, {"mode", &Binding::native<&mode>}, {"keep", &Binding::native<&keep>}, {"restartOnChange", &Binding::native<&restartOnChange>}, {"addHandler", &Binding::native<&addHandler>}, {nullptr, nullptr},
     };
     Binding::newModule(L, functions);
     return 1;

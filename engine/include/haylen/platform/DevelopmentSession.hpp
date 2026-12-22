@@ -125,6 +125,9 @@ class DevelopmentSession final {
     // Hands a message of the debugger to its client through the development server, while one is connected.
     void sendDebug(const core::Json& message) const;
 
+    // Watches the files that the rules name besides those of the package, in the scans of the package folder and on the development server, such as the folders and extensions of the reload handlers of plugins.
+    void setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules);
+
     // Whether the frames of the app may halt, which a page, whose one thread delivers every message, never does.
     [[nodiscard]] bool canHaltFrames() const noexcept {
         return haltable;

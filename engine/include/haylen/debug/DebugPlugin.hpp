@@ -63,6 +63,7 @@ class ConsoleService;
 class WindowFrame;
 class WindowsService;
 class DrawingsService;
+class InspectorRootsService;
 class InspectorService;
 class InspectorWindow;
 class MonitorsService;
@@ -423,6 +424,7 @@ class DebugPlugin final : public core::Plugin {
     std::unique_ptr<ConsoleCommandsService> consoleCommandsService;
     std::unique_ptr<ConsoleService> consoleService;
     std::unique_ptr<InspectorService> inspectorService;
+    std::unique_ptr<InspectorRootsService> inspectorRootsService;
     std::unique_ptr<WindowsService> windowsService;
     std::shared_ptr<debug::InspectorWindow> inspectorWindow;
     std::shared_ptr<debug::StatsWindow> statsWindow;

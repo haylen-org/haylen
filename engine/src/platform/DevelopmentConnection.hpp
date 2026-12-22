@@ -11,6 +11,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/io/PackageWatcher.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 
@@ -35,6 +36,9 @@ class DevelopmentConnection final {
     // Sends a message of the debugger to its client.
     void sendDebug(const core::Json& value);
 
+    // Tells the server the rules of the files it pushes besides those of the package, now and after every connection.
+    void setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules);
+
   private:
     static constexpr float kMaxReconnectDelay = 5.0F;
 
@@ -48,6 +52,7 @@ class DevelopmentConnection final {
     [[nodiscard]] static bool isBatch(const core::Json& message);
 
     void sendHello();
+    void sendReloadRules();
     void receive(std::string_view data, bool binary);
     void submitLine(const core::JsonReader& message);
     void listCommands();
@@ -68,6 +73,7 @@ class DevelopmentConnection final {
     std::vector<std::vector<std::uint8_t>> contents;
     std::string serverSession;
     std::int64_t revision = 0;
+    core::Json reloadRules = core::Json::array();
 };
 
 } // namespace haylen::platform

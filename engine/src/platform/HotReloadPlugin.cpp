@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/assets/Manager.hpp"
@@ -16,14 +18,39 @@
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/ReloadHandlersClient.hpp"
+#include "platform/ReloadHandlersService.hpp"
 
 namespace haylen::platform {
+
+HotReloadPlugin::HotReloadPlugin(DevelopmentSession* developmentSession) : session(developmentSession), handlersService(std::make_unique<ReloadHandlersService>(*this)) {}
+
+HotReloadPlugin::~HotReloadPlugin() = default;
 
 void HotReloadPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.development");
     definition.setName("Hot reload");
     definition.provide(*this);
+    definition.provide(ReloadHandlersClient::kName, handlersService->getObject());
     definition.hook<&HotReloadPlugin::beginFrame>(core::Stages::kPreUpdate);
+}
+
+void HotReloadPlugin::start(core::Engine& engine) {
+    handlersService->start(engine);
+}
+
+// The session outlives the app, so the files that the handlers of this app took stop counting with it.
+void HotReloadPlugin::stop(core::Engine&) {
+    if (session != nullptr && !handlers.empty()) {
+        session->setReloadRules({});
+    }
+
+    for (const std::shared_ptr<HandlerEntry>& entry : handlers) {
+        entry->plugin = nullptr;
+    }
+
+    handlers.clear();
+    rulesChanged = false;
 }
 
 core::Json HotReloadPlugin::Report::toJson() const {
@@ -50,12 +77,93 @@ void HotReloadPlugin::setScripts(Scripts* value) noexcept {
     scripts = value;
 }
 
+core::Connection HotReloadPlugin::addHandler(io::PackageWatcher::Rule rule, std::shared_ptr<Handler> handler, core::Lifetime owner) {
+    if (rule.folder.empty() && rule.extension.empty()) {
+        throw std::invalid_argument("A handler of hot reload needs a folder, an extension or both, such as \"source/scripts\" and \".cs\".");
+    }
+
+    if (!rule.folder.empty() && !io::PackageWatcher::isPackageFolder(rule.folder)) {
+        throw std::invalid_argument(std::format("The folder \"{}\" of a handler of hot reload is not part of the package. Name \"source\" or \"content\" of the app or of a plugin, or a folder inside one of them, such as \"source/scripts\".", rule.folder));
+    }
+
+    if (!rule.extension.empty() && (!rule.extension.starts_with('.') || rule.extension.size() == 1)) {
+        throw std::invalid_argument(std::format("The extension \"{}\" of a handler of hot reload needs its dot, such as \".cs\".", rule.extension));
+    }
+
+    if (owner.isEnded()) {
+        throw std::invalid_argument("The owner of a handler of hot reload already ended, so hot reload cannot add it.");
+    }
+
+    auto entry = std::make_shared<HandlerEntry>();
+    entry->plugin = this;
+    entry->rule = std::move(rule);
+    entry->handler = std::move(handler);
+    entry->owner = std::move(owner);
+    handlers.push_back(entry);
+    rulesChanged = true;
+    updateRules();
+    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
+}
+
+void HotReloadPlugin::HandlerEntry::disconnect() {
+    if (plugin == nullptr) {
+        return;
+    }
+
+    HotReloadPlugin* owningPlugin = plugin;
+    std::erase_if(owningPlugin->handlers, [this](const std::shared_ptr<HandlerEntry>& entry) { return entry.get() == this; });
+    plugin = nullptr;
+    owningPlugin->rulesChanged = true;
+    owningPlugin->updateRules();
+}
+
+void HotReloadPlugin::updateRules() {
+    // clang-format off
+    const std::size_t ended = std::erase_if(handlers, [](const std::shared_ptr<HandlerEntry>& entry) {
+        if (!entry->owner.isEnded()) {
+            return false;
+        }
+
+        entry->plugin = nullptr;
+        return true;
+    });
+    // clang-format on
+    if (ended == 0 && !rulesChanged) {
+        return;
+    }
+
+    rulesChanged = false;
+    if (session == nullptr) {
+        return;
+    }
+
+    std::vector<io::PackageWatcher::Rule> rules;
+    rules.reserve(handlers.size());
+    for (const std::shared_ptr<HandlerEntry>& entry : handlers) {
+        rules.push_back(entry->rule);
+    }
+
+    session->setReloadRules(rules);
+}
+
+// A blocked handler passes the files on to the handlers added before it and to the rules of hot reload.
+std::shared_ptr<HotReloadPlugin::Handler> HotReloadPlugin::findHandler(std::string_view path) const {
+    for (auto entry = handlers.rbegin(); entry != handlers.rend(); ++entry) {
+        if (!(*entry)->blocked && !(*entry)->owner.isEnded() && io::PackageWatcher::matches((*entry)->rule, path)) {
+            return (*entry)->handler;
+        }
+    }
+
+    return nullptr;
+}
+
 // Frames never wait for a scan, and the next scan starts once the interval passed and the last one finished. The interval counts real time, because no time passes for a halted app, such as one that pauses while the editor has the focus.
 void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (session == nullptr) {
         return;
     }
 
+    updateRules();
     session->pump();
 
     if (session->takeRestartRequest()) {
@@ -86,6 +194,11 @@ void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stage
 HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std::vector<std::string>& changed, Report& report) const {
     Batch batch;
     for (const std::string& path : changed) {
+        if (std::shared_ptr<Handler> handler = findHandler(path)) {
+            batch.handled.push_back({.path = path, .handler = std::move(handler)});
+            continue;
+        }
+
         if (!io::PackageWatcher::isWatched(path)) {
             report.files.push_back({.path = path, .change = Change::Ignored, .reason = "Hot reload never reads hidden files, backup files and files under \"source/\" that are not Lua."});
             continue;
@@ -132,7 +245,7 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
         return batch;
     }
 
-    const bool relevant = batch.ids || !batch.assets.empty() || !batch.modules.empty() || !batch.removed.empty() || batch.retry;
+    const bool relevant = batch.ids || !batch.assets.empty() || !batch.modules.empty() || !batch.removed.empty() || !batch.handled.empty() || batch.retry;
     if (relevant && engine.getError() != nullptr && !engine.isErrorResumable()) {
         batch.restart = "The app stopped in a step of its lifecycle, so the change restarts it.";
     } else if (batch.modules.size() > kRestartModules) {
@@ -159,6 +272,13 @@ std::string HotReloadPlugin::findRestartReason(core::Engine& engine, const std::
     return scripts != nullptr ? scripts->findRestartReason(engine, path) : std::string();
 }
 
+void HotReloadPlugin::listRestart(Report& report, const std::string& path, const std::string& reason) {
+    const bool listed = std::ranges::any_of(report.files, [&path](const File& entry) { return entry.path == path; });
+    if (!listed) {
+        report.files.push_back({.path = path, .change = Change::Restart, .reason = reason});
+    }
+}
+
 void HotReloadPlugin::restart(core::Engine& engine, const Batch& batch, Report& report, const std::string& reason, const std::string& file) {
     const std::string applied = file.empty() ? reason : "The app restarts for \"" + file + "\", which applies this file too.";
     for (File& entry : report.files) {
@@ -170,11 +290,12 @@ void HotReloadPlugin::restart(core::Engine& engine, const Batch& batch, Report& 
 
     for (const std::vector<std::string>* paths : {&batch.files, &batch.modules, &batch.removed}) {
         for (const std::string& path : *paths) {
-            const bool listed = std::ranges::any_of(report.files, [&path](const File& entry) { return entry.path == path; });
-            if (!listed) {
-                report.files.push_back({.path = path, .change = Change::Restart, .reason = applied});
-            }
+            listRestart(report, path, applied);
         }
+    }
+
+    for (const Handled& handled : batch.handled) {
+        listRestart(report, handled.path, applied);
     }
 
     core::Log::info("{}", reason);
@@ -199,6 +320,14 @@ void HotReloadPlugin::apply(core::Engine& engine, const DevelopmentSession::Chan
     }
 
     reloadAssets(engine, batch, report);
+
+    std::string handledRestart;
+    const bool handledInPlace = reloadHandled(engine, batch, report, handledRestart);
+    if (!handledRestart.empty()) {
+        const std::string reason = std::ranges::find(report.files, handledRestart, &File::path)->reason;
+        restart(engine, batch, report, reason, handledRestart);
+        return;
+    }
 
     engine.getEvents().emit(core::Engine::PackageChanged{.paths = batch.files});
 
@@ -226,7 +355,7 @@ void HotReloadPlugin::apply(core::Engine& engine, const DevelopmentSession::Chan
         core::Log::info("The file \"{}\" holds the code that runs again.", path);
     }
 
-    const bool changedCode = !report.modules.empty() || !report.restored.empty() || !report.assets.empty() || !batch.removed.empty() || batch.retry;
+    const bool changedCode = !report.modules.empty() || !report.restored.empty() || !report.assets.empty() || !batch.removed.empty() || handledInPlace || batch.retry;
     if (applied && changedCode && engine.clearError()) {
         report.resumed = true;
         core::Log::info("The app resumed after the reload.");
@@ -273,6 +402,34 @@ void HotReloadPlugin::readIds(core::Engine& engine, Report& report) {
         report.files.push_back({.path = path, .change = Change::Rejected, .reason = rejection.getMessage()});
         report.rejected.push_back({.path = path, .error = std::move(rejection)});
     }
+}
+
+// A handler that fails rejects its file until the next save, as an asset that fails to reload does, and the first file whose handler restarts the app restarts it for the whole batch.
+bool HotReloadPlugin::reloadHandled(core::Engine& engine, const Batch& batch, Report& report, std::string& restartFile) {
+    bool inPlace = false;
+    for (const Handled& handled : batch.handled) {
+        try {
+            Handler::Result result = handled.handler->reload(engine, handled.path);
+            if (result.change == Change::Rejected) {
+                report.rejected.push_back({.path = handled.path, .error = core::AppError(result.reason)});
+            }
+
+            report.files.push_back({.path = handled.path, .change = result.change, .reason = std::move(result.reason)});
+            if (result.change == Change::Restart) {
+                restartFile = handled.path;
+                return inPlace;
+            }
+
+            inPlace = inPlace || result.change == Change::InPlace;
+        } catch (const std::exception& error) {
+            core::Log::warning("The file \"{}\" could not be reloaded yet: {}", handled.path, error.what());
+            core::AppError rejection(std::string("The file \"") + handled.path + "\" could not be reloaded: " + error.what());
+            report.files.push_back({.path = handled.path, .change = Change::Rejected, .reason = rejection.getMessage()});
+            report.rejected.push_back({.path = handled.path, .error = std::move(rejection)});
+        }
+    }
+
+    return inPlace;
 }
 
 // A removed module that no code of the app requires leaves the app, so the next load of it fails as for a module that never existed.

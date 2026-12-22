@@ -127,6 +127,7 @@ set(HAYLEN_LUA_SOURCES
   src/development/ExecutionBudgetPlugin.cpp
   src/development/HaltedStack.cpp
   src/development/HotReloadBinding.cpp
+  src/development/ScriptedReloadHandler.cpp
   src/development/ModuleClosures.cpp
   src/development/ModuleGraph.cpp
   src/development/ModuleHotReload.cpp

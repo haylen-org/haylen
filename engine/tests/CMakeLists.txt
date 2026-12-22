@@ -441,6 +441,7 @@ set(HAYLEN_TEST_SOURCES
   platform/NativeLibrariesTests.cpp
   platform/NativeSignatureTests.cpp
   platform/PlatformTests.cpp
+  platform/ReloadHandlersTests.cpp
   platform/PluginManifestTests.cpp
   platform/PluginScenesTests.cpp
   runtime/PlayerTests.cpp

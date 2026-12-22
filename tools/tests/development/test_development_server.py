@@ -166,6 +166,25 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         assert (message["files"], contents) == ([], [])
         assert server.scan() == ([], ["content/sprite.png"])
 
+    def test_the_rules_of_the_app_watch_the_files_of_its_reload_handlers_from_their_next_change(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        server = fixture.server()
+        fixture.write("source/scripts/player.cs", "class Player {}")
+        fixture.write("source/scripts/.player.cs.swp", "swap")
+        assert server.scan() == ([], [])
+
+        server.receive(mock.Mock(), {"type": "reloadRules", "rules": [{"folder": "source/scripts", "extension": ".cs"}, {"folder": "", "extension": ""}, "item"]})
+        assert server.rules == [("source/scripts", ".cs")]
+        assert server.scan() == ([], [])
+
+        fixture.write("source/scripts/player.cs", "class Player { int lives; }")
+        fixture.write("source/scripts/.player.cs.swp", "edited swap")
+        assert server.scan() == (["source/scripts/player.cs"], [])
+
+        server.receive(mock.Mock(), {"type": "reloadRules", "rules": []})
+        fixture.write("source/scripts/player.cs", "class Player {}")
+        assert server.scan() == ([], [])
+
     def test_late_apps_catch_up(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         server = fixture.server()

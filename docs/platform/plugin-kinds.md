@@ -129,7 +129,7 @@ The engine part of a plugin reaches every subsystem through the services and reg
 | Asset types and files | Types of assets with their decoders, mounts over the package, such as a mod, and file systems by scheme. | `haylen.assets.Types`, `haylen.io.Mounts`, `haylen.io.FileSystems` |
 | Input | Devices, filters, gesture recognizers, glyph sets and virtual gamepads. | `haylen.input.Devices`, `Filters`, `Recognizers`, `GlyphSets`, `VirtualGamepads` |
 | Network | Transports, matchmakers and authenticators of the multiplayer layer. | `haylen.net.Transports`, `Matchmakers`, `Authenticators` |
-| Tools of development | Windows of the debug overlay, console commands, monitors and debug drawings. | `haylen.debug.Windows`, `ConsoleCommands`, `Monitors`, `Drawings` |
+| Tools of development | Windows of the debug overlay, console commands, monitors, roots of the inspector, debug drawings and handlers of hot reload. | `haylen.debug.Windows`, `ConsoleCommands`, `Monitors`, `InspectorRoots`, `Drawings`, `haylen.platform.ReloadHandlers` |
 | Lua | Modules of the plugin, replacements of modules of the engine, searchers of modules and autoloads. | `haylen.lua.Modules`, `Searchers`, `Autoloads` |
 | Content keys | The keys that open a protected release, such as the keys that an online service gives once the player signed in. | `haylen.content.KeyProviders` |
 
@@ -139,7 +139,7 @@ A plugin of the process scope starts once in the process before the first app an
 
 ### Language runtimes
 
-A language runtime runs the apps whose `kind` names its language, through the registry `haylen.core.Applications` and a `languageRuntime` contribution that names the folder, the extensions and the entry of the sources, as [Language runtimes](../core/languages.md) explains. iOS, iPadOS, tvOS and visionOS let no app write executable memory, so a runtime that compiles while it runs declares only the mode `justInTime` and the tooling refuses it for those targets, while a runtime that compiles ahead of time or interprets runs everywhere. The App Store and Google Play let an app download code that changes what it does only within the limits of their rules, so a runtime runs the code that ships with the app.
+A language runtime runs the apps whose `kind` names its language, through the registry `haylen.core.Applications` and a `languageRuntime` contribution that names the folder, the extensions and the entry of the sources, as [Language runtimes](../core/languages.md) explains. iOS, iPadOS, tvOS and visionOS let no app write executable memory, so a runtime that compiles while it runs declares only the mode `justInTime` and the tooling refuses it for those targets, while a runtime that compiles ahead of time or interprets runs everywhere. The App Store and Google Play let an app download code that changes what it does only within the limits of their rules, so a runtime runs the code that ships with the app. In development, the runtime adds a handler of hot reload for the folder and the extensions of its sources, which decides how a saved source reloads, as [reload handlers](../core/lua.md#reload-handlers) describes.
 
 ### Tool extensions
 

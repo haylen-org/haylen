@@ -511,11 +511,11 @@ TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
 
 // The items of the compact display come from the list of the app, which also writes back.
 TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
-    test::LuaFixture picked({{"haylen.json", R"({"name": "Stats", "debug": {"statsItems": ["physics3d", "frameRate"]}})"}});
+    test::LuaFixture picked({{"haylen.json", R"({"name": "Stats", "debug": {"statsItems": ["physics3d", "frameRate", "Enemies"]}})"}});
     haylen::debug::StatsDisplay& display = picked.engine().getService<haylen::debug::DebugPlugin>().getStatsDisplay();
-    EXPECT_EQ(display.getItems(), (std::vector{haylen::debug::StatsDisplay::Item::FrameRate, haylen::debug::StatsDisplay::Item::Physics3D}));
-    EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate"])"));
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": ["fps"]}})")), std::invalid_argument);
+    EXPECT_EQ(display.getItems(), (std::vector<std::string>{"physics3d", "frameRate", "Enemies"}));
+    EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate", "Enemies"])"));
+    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": [""]}})")), std::invalid_argument);
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::fromName("particles2d"), haylen::debug::StatsDisplay::Item::Particles2D);
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::name(haylen::debug::StatsDisplay::Item::DrawCalls), "drawCalls");
 }
@@ -532,11 +532,17 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
     const std::size_t standard = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
 
     for (const auto& [name, item] : haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::kNames) {
-        display.setShowing(item, true);
+        display.setShowing(name, true);
     }
 
     fixture.frames(2);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, standard);
+    const std::size_t every = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
+    EXPECT_GT(every, standard);
+
+    const haylen::core::Connection enemies = plugin.addMonitor("Enemies", [] { return std::optional(12.0); });
+    display.setShowing("Enemies", true);
+    fixture.frames(2);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, every);
 
     display.setItems({});
     fixture.frames(2);
@@ -544,8 +550,7 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     fixture.runLua("debugging = require('haylen.debug')");
-    EXPECT_EQ(fixture.lua("debugging.setStatsItem('physics2d', true) debugging.setStatsItem('audio', true) return table.concat(debugging.statsItems(), ' ') .. ' ' .. tostring(debugging.statsItem('memory'))"), "physics2d audio false");
-    EXPECT_NE(fixture.lua("debugging.setStatsItem('fps', true)").find("unknown value 'fps'"), std::string::npos);
+    EXPECT_EQ(fixture.lua("debugging.setStatsItem('physics2d', true) debugging.setStatsItem('audio', true) debugging.setStatsItem('Enemies', true) return table.concat(debugging.statsItems(), ' ') .. ' ' .. tostring(debugging.statsItem('memory'))"), "physics2d audio Enemies false");
 }
 
 // The compact display draws with the renderer on top of everything, and the full overlay draws the window with every section open.
@@ -604,8 +609,10 @@ TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
     plugin.setDrawing("marks", true);
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
     for (const auto& [name, item] : haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::kNames) {
-        plugin.getStatsDisplay().setShowing(item, true);
+        plugin.getStatsDisplay().setShowing(name, true);
     }
+
+    plugin.getStatsDisplay().setShowing("frames", true);
 
     EXPECT_EQ(measure(), quiet);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

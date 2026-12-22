@@ -711,11 +711,7 @@ void AppConfig::readDebug(const JsonReader& section, AppConfig& config) {
     section.readInto("xrSimulator", config.debug.xrSimulator);
 
     if (const std::optional<JsonReader> items = section.find("statsItems")) {
-        items->requireList();
-        config.debug.statsItems.clear();
-        for (std::size_t index = 0; index < items->size(); ++index) {
-            config.debug.statsItems.push_back(items->item(index).readName<debug::StatsDisplay::Item>());
-        }
+        config.debug.statsItems = readNames(*items, "the name of a line of the statistics, such as \"frameRate\", or of a monitor");
     }
 
     if (const std::optional<JsonReader> drawings = section.find("drawings")) {
@@ -836,12 +832,7 @@ AppConfig AppConfig::read(const Json& document, std::span<const std::string_view
 }
 
 Json AppConfig::toJson() const {
-    Json statsItems = Json::array();
-    for (const debug::StatsDisplay::Item item : debug.statsItems) {
-        statsItems.push_back(core::EnumNames<debug::StatsDisplay::Item>::name(item));
-    }
-
-    Json debugJson = {{"stats", core::EnumNames<debug::StatsDisplay::Mode>::name(debug.stats)}, {"statsItems", statsItems}, {"drawings", debug.drawings}, {"objectEvents", debug.objectEvents}, {"console", debug.console}, {"showSafeArea", debug.showSafeArea}, {"xrSimulator", debug.xrSimulator}};
+    Json debugJson = {{"stats", core::EnumNames<debug::StatsDisplay::Mode>::name(debug.stats)}, {"statsItems", debug.statsItems}, {"drawings", debug.drawings}, {"objectEvents", debug.objectEvents}, {"console", debug.console}, {"showSafeArea", debug.showSafeArea}, {"xrSimulator", debug.xrSimulator}};
     if (debug.safeArea) {
         debugJson["safeArea"] = debug.safeArea->toJson();
     }

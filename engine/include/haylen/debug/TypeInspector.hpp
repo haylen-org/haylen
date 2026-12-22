@@ -1,11 +1,13 @@
 #pragma once
 
 #include <initializer_list>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/Variant.hpp"
@@ -13,7 +15,7 @@
 
 namespace haylen::debug {
 
-// Lists and edits, under the root `objects` of the inspector, the objects of registered types that native code watches by name, through the properties that their types mark with `inspect`. Every other root belongs to the provider of the scripts of the app, which this hands the paths of those roots to.
+// Lists and edits, under the root `objects` of the inspector, the objects of registered types that native code watches by name, through the properties that their types mark with `inspect`. The roots that plugins add list their own values, and every other root belongs to the provider of the scripts of the app, which this hands the paths of those roots to.
 class TypeInspector final : public Inspector::Provider {
   public:
     static constexpr std::string_view kRoot = "objects";
@@ -26,6 +28,9 @@ class TypeInspector final : public Inspector::Provider {
     // Lists the object under the name until its owner ends or `unwatch` takes it away, so the inspector never reads an object that is gone. Throws `std::invalid_argument` for an empty name, a name that another object holds or an owner that already ended.
     void watch(std::string name, const core::TypeDescriptor& type, void* object, core::Lifetime owner);
     void unwatch(std::string_view name) noexcept;
+
+    // Adds a root under the name, which lists after the roots of the scripts and before `objects` and takes the place of a root of the scripts with the same name, until the connection disconnects or the owner ends, while blocking the connection hides it. Throws `std::invalid_argument` for an empty name, `objects`, a name that another added root holds or an owner that already ended.
+    core::Connection addRoot(std::string name, std::shared_ptr<Inspector::Root> root, core::Lifetime owner = {});
 
     void list(std::span<const std::string> path, Inspector::Listing& listing) override;
     void set(std::span<const std::string> path, std::string_view text) override;
@@ -40,7 +45,29 @@ class TypeInspector final : public Inspector::Provider {
         core::Lifetime owner;
     };
 
+    // An added root and the link of its connection, which ends once the root is removed.
+    struct RootEntry final : core::Connection::Link {
+        TypeInspector* inspector = nullptr;
+        std::string name;
+        std::shared_ptr<Inspector::Root> root;
+        core::Lifetime owner;
+        bool blocked = false;
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return inspector != nullptr && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
+
     void dropEnded() noexcept;
+    [[nodiscard]] Inspector::Root* findRoot(std::string_view name) const;
+    void listAddedRoots(Inspector::Listing& listing) const;
     [[nodiscard]] Watched& at(std::string_view name);
     [[nodiscard]] Inspector::Provider& requireScripts(std::span<const std::string> path) const;
     void listRoots(std::span<const std::string> path, Inspector::Listing& listing);
@@ -56,6 +83,7 @@ class TypeInspector final : public Inspector::Provider {
     [[nodiscard]] static bool isEditable(const core::TypeDescriptor::Property& property) noexcept;
 
     std::vector<Watched> objects;
+    std::vector<std::shared_ptr<RootEntry>> roots;
     Inspector::Provider* scripts = nullptr;
 };
 

@@ -450,6 +450,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
   src/debug/ConsoleService.cpp
+  src/debug/ContractInspectorRoot.cpp
   src/debug/ContractWindow.cpp
   src/debug/Counters.cpp
   src/debug/DebugPlugin.cpp
@@ -458,6 +459,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/DrawingsService.cpp
   src/debug/GuiCommands.cpp
   src/debug/Inspector.cpp
+  src/debug/InspectorRootsService.cpp
   src/debug/InspectorService.cpp
   src/debug/InspectorWindow.cpp
   src/debug/Monitor.cpp
@@ -787,6 +789,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Touches.cpp
   src/platform/EnginePlatform.cpp
   src/platform/HotReloadPlugin.cpp
+  src/platform/ReloadHandlersService.cpp
   src/platform/Outputs.cpp
   src/platform/Window.cpp
   src/platform/WindowRequestsService.cpp

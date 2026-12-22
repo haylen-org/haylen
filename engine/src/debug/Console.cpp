@@ -41,7 +41,6 @@ core::Connection Console::addCommand(Command command, core::Lifetime owner) {
     }
 
     removeEnded();
-    removeCommand(command.name);
     auto entry = std::make_shared<Entry>();
     entry->console = this;
     entry->command = std::move(command);
@@ -65,9 +64,26 @@ bool Console::hasCommand(std::string_view name) const {
     return find(name) != nullptr;
 }
 
+// The console adds its own `help` before any other command of that name, so it is the first entry of the name.
+void Console::removeCommands() {
+    const auto ownHelp = std::ranges::find(entries, std::string_view("help"), [](const std::shared_ptr<Entry>& entry) -> std::string_view { return entry->command.name; });
+    const Entry* kept = ownHelp == entries.end() ? nullptr : ownHelp->get();
+    // clang-format off
+    std::erase_if(entries, [kept](const std::shared_ptr<Entry>& entry) {
+        if (entry.get() == kept) {
+            return false;
+        }
+
+        entry->console = nullptr;
+        return true;
+    });
+    // clang-format on
+}
+
+// The entries of one name lie in the order they were added, so the last connected one answers.
 std::shared_ptr<Console::Entry> Console::find(std::string_view name) const {
-    const auto found = std::ranges::find_if(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->isConnected() && entry->command.name == name; });
-    return found == entries.end() ? nullptr : *found;
+    const auto found = std::ranges::find_if(entries.rbegin(), entries.rend(), [name](const std::shared_ptr<Entry>& entry) { return entry->isConnected() && entry->command.name == name; });
+    return found == entries.rend() ? nullptr : *found;
 }
 
 void Console::removeEnded() {
@@ -87,7 +103,7 @@ std::vector<const Console::Command*> Console::getCommands() const {
     std::vector<const Command*> commands;
     commands.reserve(entries.size());
     for (const std::shared_ptr<Entry>& entry : entries) {
-        if (entry->isConnected()) {
+        if (entry->isConnected() && find(entry->command.name) == entry) {
             commands.push_back(&entry->command);
         }
     }
@@ -259,14 +275,15 @@ std::string Console::help(const core::Json& arguments) const {
     }
 
     // The usages line up in a column, so the help of every command starts at the same place.
+    const std::vector<const Command*> commands = getCommands();
     std::size_t width = 0;
-    for (const std::shared_ptr<Entry>& entry : entries) {
-        width = std::max(width, describeUsage(entry->command).size());
+    for (const Command* command : commands) {
+        width = std::max(width, describeUsage(*command).size());
     }
 
     std::string text;
-    for (const std::shared_ptr<Entry>& entry : entries) {
-        text += std::format("{}{:<{}}  {}", text.empty() ? "" : "\n", describeUsage(entry->command), width, entry->command.help);
+    for (const Command* command : commands) {
+        text += std::format("{}{:<{}}  {}", text.empty() ? "" : "\n", describeUsage(*command), width, command->help);
     }
 
     return text;
