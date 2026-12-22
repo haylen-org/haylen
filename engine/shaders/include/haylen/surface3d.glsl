@@ -293,7 +293,7 @@ const int kHaylenShadingHair = 2;
 @include_block haylen_view3d
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
-@include_block haylen_srgb3d
+@include_block haylen_srgb
 @include_block haylen_alpha3d
 @include_block haylen_expand3d
 @include_block haylen_sampling3d

@@ -27,7 +27,7 @@ layout(binding=0) uniform sampler background_sampler;
 out vec4 frag_color;
 
 @include_block haylen_gamut3d
-@include_block haylen_srgb3d
+@include_block haylen_srgb
 
 void main() {
     vec2 point = gl_FragCoord.xy / pixels.xy;

@@ -103,8 +103,8 @@ flat in vec2 debug3d_shape;
 out vec4 frag_color;
 
 @include_block haylen_view3d
-@include_block haylen_srgb3d
-@include_block haylen_encode3d
+@include_block haylen_srgb
+@include_block haylen_encode
 @include_block haylen_lines3d
 
 void main() {

@@ -57,9 +57,9 @@ out vec4 frag_color;
 
 @include_block haylen_tone3d
 
-@include_block haylen_encode3d
+@include_block haylen_encode
 @include_block haylen_wide3d
-@include_block haylen_srgb3d
+@include_block haylen_srgb
 @include_block haylen_lines3d
 
 // Moves light from the primaries of sRGB to those of the output, and back, which a curve that works in other primaries, such as AgX, takes its light and its colors through.

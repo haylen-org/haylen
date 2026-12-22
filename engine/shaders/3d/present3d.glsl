@@ -22,7 +22,7 @@ layout(binding=1) uniform sampler additive_sampler;
 in vec2 uv;
 out vec4 frag_color;
 
-@include_block haylen_encode3d
+@include_block haylen_encode
 @include_block haylen_wide3d
 @include_block haylen_lines3d
 
