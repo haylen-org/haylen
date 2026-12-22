@@ -25,10 +25,13 @@ void GamepadStates::releaseAxes() {
     }
 }
 
-void GamepadStates::add(std::int32_t device, std::string name, input::GamepadLabels labels) {
+void GamepadStates::add(std::int32_t device, Controller controller) {
     if (const std::optional<std::size_t> slot = claim(device)) {
-        gamepads[*slot].name = std::move(name);
-        gamepads[*slot].labels = labels;
+        input::GamepadState& state = gamepads[*slot];
+        state.name = std::move(controller.name);
+        state.labels = controller.labels;
+        state.vendor = controller.vendor;
+        state.product = controller.product;
     }
 }
 

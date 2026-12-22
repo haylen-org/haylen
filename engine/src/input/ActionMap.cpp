@@ -17,6 +17,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Playback.hpp"
 #include "haylen/input/Recording.hpp"
+#include "haylen/input/Triggers.hpp"
 #include "haylen/input/VirtualInput.hpp"
 
 namespace haylen::input {
@@ -225,9 +226,13 @@ math::Vec2 ActionMap::Binding::modify(math::Vec2 value) const noexcept {
 ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
     core::JsonValidator::requireKnownKeys(json, {"type", "seconds", "actions", "priority"}, "the trigger of an action");
     const auto typeField = json.find("type");
+    if (typeField != json.end() && typeField->is_string() && Triggers::isAddedName(typeField->get<std::string>())) {
+        return fromAddedJson(json, typeField->get<std::string>());
+    }
+
     const std::optional<Type> type = typeField != json.end() && typeField->is_string() ? core::EnumNames<Type>::fromName(typeField->get<std::string>()) : std::nullopt;
     if (!type) {
-        throw std::invalid_argument("The type of a trigger must be \"press\", \"release\", \"hold\", \"tap\", \"doubleTap\", \"chord\" or \"sequence\".");
+        throw std::invalid_argument("The type of a trigger must be \"press\", \"release\", \"hold\", \"tap\", \"doubleTap\", \"chord\", \"sequence\" or the name of a trigger that a plugin adds, such as \"fighting.charge\".");
     }
 
     Trigger result{.type = *type};
@@ -280,8 +285,28 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
     return result;
 }
 
+// A trigger of a plugin takes its seconds from 0, which it reads as it likes, and nothing that only the triggers of the engine take.
+ActionMap::Trigger ActionMap::Trigger::fromAddedJson(const core::Json& json, std::string name) {
+    if (json.contains("actions") || json.contains("priority")) {
+        throw std::invalid_argument("The trigger \"" + name + "\" of a plugin takes no \"actions\" and no \"priority\".");
+    }
+
+    Trigger result{.name = std::move(name)};
+    const auto secondsField = json.find("seconds");
+    if (secondsField == json.end()) {
+        return result;
+    }
+
+    if (!secondsField->is_number() || !std::isfinite(secondsField->get<double>()) || secondsField->get<double>() < 0.0) {
+        throw std::invalid_argument("The \"seconds\" of the trigger \"" + result.name + "\" must be a number from 0.");
+    }
+
+    result.seconds = core::JsonNumber::toFloat(*secondsField);
+    return result;
+}
+
 core::Json ActionMap::Trigger::toJson() const {
-    core::Json json = {{"type", core::EnumNames<Type>::name(type)}};
+    core::Json json = {{"type", name.empty() ? std::string(core::EnumNames<Type>::name(type)) : name}};
     if (seconds > 0.0F || type == Type::Sequence) {
         json["seconds"] = core::JsonNumber::fromFloat(seconds);
     }
@@ -481,7 +506,7 @@ void ActionMap::validate(const Action& action) {
         }
     }
 
-    if (action.type != Action::Type::Button && action.trigger.type != Trigger::Type::Press) {
+    if (action.type != Action::Type::Button && (action.trigger.type != Trigger::Type::Press || !action.trigger.name.empty())) {
         throw std::invalid_argument("Only a button action takes a trigger, so the " + std::string(core::EnumNames<Action::Type>::name(action.type)) + " action \"" + action.name + "\" takes none.");
     }
 
@@ -1143,12 +1168,13 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     }
 
     const bool bound = active && !state.held;
-    state.down = applyTrigger(state, bound, input.getFrameSeconds());
-    // A trigger other than a press reads 0 until it presses the action, and a press that fires as the bindings let go reads 1.
+    state.down = applyTrigger(state, bound, input);
+    // A trigger other than a press reads 0 until it presses the action, and a press that fires as the bindings let go, or by a trigger of a plugin, reads 1.
     const Trigger::Type rule = action.trigger.type;
-    if (rule != Trigger::Type::Press && !state.down) {
+    const bool added = !action.trigger.name.empty();
+    if ((rule != Trigger::Type::Press || added) && !state.down) {
         state.value = 0.0F;
-    } else if (rule == Trigger::Type::Release || rule == Trigger::Type::Tap) {
+    } else if (rule == Trigger::Type::Release || rule == Trigger::Type::Tap || added) {
         state.value = 1.0F;
     }
 
@@ -1157,14 +1183,26 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     trackStepEdges(state, blocked);
 }
 
-// Turns whether the bindings are down into whether the action is down. The bindings count the seconds they stay down, and a double tap counts the seconds since the first tap.
-bool ActionMap::applyTrigger(State& state, bool bound, float seconds) const noexcept {
+// Turns whether the bindings are down into whether the action is down. The bindings count the seconds they stay down, a double tap counts the seconds since the first tap, and a trigger of a plugin decides with the number it keeps for the action.
+bool ActionMap::applyTrigger(State& state, bool bound, const Input& input) const {
     const Trigger& rule = state.action.trigger;
+    const float seconds = input.getFrameSeconds();
     const bool wasBound = std::exchange(state.bound, bound);
     const bool began = bound && !wasBound;
     const bool ended = !bound && wasBound;
     if (bound) {
         state.boundSeconds = began ? 0.0F : state.boundSeconds + seconds;
+    }
+
+    if (!rule.name.empty()) {
+        const Triggers::Trigger* added = input.getTriggers().find(rule.name);
+        if (added == nullptr) {
+            throw std::runtime_error("The action \"" + state.action.name + "\" takes the trigger \"" + rule.name + "\", which no plugin adds now. Keep the plugin that adds it, or give the action another trigger.");
+        }
+
+        const Triggers::Press press = (*added)({.action = state.action.name, .bound = bound, .boundSeconds = state.boundSeconds, .frameSeconds = seconds, .seconds = rule.seconds, .memory = state.triggerMemory});
+        state.triggerMemory = press.memory;
+        return press.down;
     }
 
     switch (rule.type) {

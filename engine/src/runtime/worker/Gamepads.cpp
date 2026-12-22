@@ -50,6 +50,8 @@ void Gamepads::read(const Record& record, input::GamepadState& state) {
     state.connected = true;
     state.name.assign(record.id);
     state.labels = vendor ? GamepadVendors::getLabels(*vendor) : input::GamepadLabels::Unknown;
+    state.vendor = vendor.value_or(0);
+    state.product = GamepadVendors::findProductInBrowserId(record.id).value_or(0);
 
     for (const auto& [place, button] : kButtons) {
         state.buttons[static_cast<std::size_t>(button)] = record.buttons[place] >= 0.5F;

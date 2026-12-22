@@ -18,8 +18,9 @@
 struct lua_State;
 
 namespace haylen::input {
+class GestureRecognizer;
 class Input;
-}
+} // namespace haylen::input
 
 namespace haylen::lua {
 class WeakReference;
@@ -39,6 +40,7 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
     static constexpr float kRumbleSeconds = 0.2F;
     static constexpr std::array<std::string_view, 1> kGlyphOptions{"gamepad"};
+    static constexpr std::array<std::string_view, 4> kGamepadMappingOptions{"vendor", "product", "labels", "owner"};
     static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
     static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "dx", "dy", "scale", "rotation"};
     static constexpr std::array<std::string_view, 8> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
@@ -93,6 +95,7 @@ class InputBinding final {
     static int gestures(lua_State* L);
     static int setGestureSettings(lua_State* L);
     static int gestureSettings(lua_State* L);
+    static haylen::input::GestureRecognizer& getGestures(lua_State* L);
     static int gamepadConnected(lua_State* L);
     static int gamepadName(lua_State* L);
     static int gamepadLabels(lua_State* L);
@@ -130,6 +133,7 @@ class InputBinding final {
     static int addRecognizer(lua_State* L);
     static int emitGesture(lua_State* L);
     static int addGlyphSet(lua_State* L);
+    static int addGamepadMapping(lua_State* L);
     static int glyph(lua_State* L);
     static int open(lua_State* L);
 };

@@ -231,6 +231,13 @@ TEST(GamepadVendorsTest, FindsTheVendorWhereTheBrowserWritesIt) {
     EXPECT_FALSE(GamepadVendors::findInBrowserId("zzzz-0000-Broken"));
 }
 
+TEST(GamepadVendorsTest, FindsTheProductWhereTheBrowserWritesIt) {
+    EXPECT_EQ(GamepadVendors::findProductInBrowserId("Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"), std::optional<std::uint16_t>(0x2009));
+    EXPECT_EQ(GamepadVendors::findProductInBrowserId("054c-0ce6-DualSense Wireless Controller"), std::optional<std::uint16_t>(0x0CE6));
+    EXPECT_FALSE(GamepadVendors::findProductInBrowserId("Xbox 360 Controller (XInput STANDARD GAMEPAD)"));
+    EXPECT_FALSE(GamepadVendors::findProductInBrowserId("zzzz-0000-Broken"));
+}
+
 TEST(BridgeTest, KeepsTheMessageCodeAndDataOfEveryFailure) {
     BridgeRelay relay;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});

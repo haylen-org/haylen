@@ -1,0 +1,36 @@
+#include "input/GesturesPlugin.hpp"
+
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/input/Gesture.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/Recognizers.hpp"
+
+namespace haylen::input {
+
+void GesturesPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.input.gestures");
+    definition.setName("Gestures");
+    definition.provide(gestures);
+    definition.require(Input::kService, inputObject);
+}
+
+// The gestures join the recognizers of plugins through the same list, with the lifetime of the plugin.
+void GesturesPlugin::start(core::Engine& engine) {
+    Recognizers& list = engine.getService<Input>().getRecognizers();
+    // clang-format off
+    Recognizers::Recognizer recognizer{
+        .update = [this, &list](const Input& state) {
+            gestures.update(state, state.getFrameSeconds());
+            for (const Gesture& gesture : gestures.getGestures()) {
+                list.emit(gesture);
+            }
+        },
+        .cancel = [this] { gestures.cancel(); },
+    };
+    // clang-format on
+    (void)list.add(std::move(recognizer), Gesture::kBuiltInTypes, getLifetime());
+}
+
+} // namespace haylen::input

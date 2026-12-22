@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2db6a7893b36fc1e42dcc40328748acd26412abd13a678079669c112e48b3b0b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9faa7460e58b04162831648e50423adc991c8befc60ab8c03d7e4a020e12a0fc`.
 #pragma once
 
 #include <array>
@@ -105,13 +105,17 @@ class GamepadsClientBinding final {
     }
 
     static void pushPlatformGamepadsPad(lua_State* L, const haylen::platform::GamepadsClient::Pad& value) {
-        lua_createtable(L, 0, 11);
+        lua_createtable(L, 0, 13);
         haylen::lua::Stack::push(L, value.connected);
         lua_setfield(L, -2, "connected");
         haylen::lua::Stack::push(L, value.name);
         lua_setfield(L, -2, "name");
         haylen::lua::Stack::push(L, value.labels);
         lua_setfield(L, -2, "labels");
+        haylen::lua::Stack::push(L, value.vendor);
+        lua_setfield(L, -2, "vendor");
+        haylen::lua::Stack::push(L, value.product);
+        lua_setfield(L, -2, "product");
         pushBoolList(L, value.buttons);
         lua_setfield(L, -2, "buttons");
         pushF32List(L, value.axes);

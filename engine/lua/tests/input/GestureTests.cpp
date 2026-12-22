@@ -35,4 +35,20 @@ TEST(GestureTest, ListsGesturesOfTheFrame) {
     EXPECT_EQ(fixture.lua("return tostring(input.gestureSettings().tapMaxMovement == 24)"), "true");
 }
 
+// An app that removes the plugin of the gestures of the engine hears no taps, so a plugin can recognize them in its place, and has no settings of them.
+TEST(GestureTest, AnAppWithoutThePluginOfTheGesturesRecognizesNone) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.input.gestures"]}})"}});
+    fixture.runLua("input = require('haylen.input') seen = 0 require('haylen.scene').push({update = function() seen = seen + #input.gestures() end})");
+    haylen::platform::Event began{.type = haylen::platform::Event::Type::TouchBegan};
+    began.touches[began.touchCount++] = {.id = 7, .position = {400.0F, 300.0F}, .changed = true};
+    fixture.engine().handleEvent(began);
+    fixture.frames(1);
+    haylen::platform::Event ended = began;
+    ended.type = haylen::platform::Event::Type::TouchEnded;
+    fixture.engine().handleEvent(ended);
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(seen)"), "0");
+    EXPECT_NE(fixture.lua("input.gestureSettings()").find("The settings of the gestures belong to the plugin \"haylen.input.gestures\", which the app removes."), std::string::npos);
+}
+
 } // namespace haylen::lua::input

@@ -32,6 +32,7 @@
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/text/TextPlugin.hpp"
+#include "input/GesturesPlugin.hpp"
 #include "input/InputPlugin.hpp"
 #include "net/Quic.hpp"
 #include "platform/EmbeddedScope.hpp"
@@ -76,6 +77,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<viewport::ViewportPlugin>());
     set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
     set.addBuiltIn(std::make_unique<input::InputPlugin>(setup.window.getTextInput()));
+    set.addBuiltIn(std::make_unique<input::GesturesPlugin>());
     set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());

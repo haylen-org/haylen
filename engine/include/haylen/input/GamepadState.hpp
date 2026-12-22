@@ -2,6 +2,7 @@
 
 #include <array>
 #include <bitset>
+#include <cstdint>
 #include <string>
 
 #include "haylen/input/Controls.hpp"
@@ -16,6 +17,9 @@ struct GamepadState {
     bool connected = false;
     std::string name{};
     GamepadLabels labels = GamepadLabels::Unknown;
+    // The USB ids of the maker and the product, 0 where the system of the gamepad reports none.
+    std::uint16_t vendor = 0;
+    std::uint16_t product = 0;
     std::array<bool, Controls::kGamepadButtonCount> buttons{};
     std::array<float, Controls::kGamepadAxisCount> axes{};
     std::bitset<Controls::kMotionSensorCount> motionSensors{};

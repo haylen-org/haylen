@@ -538,10 +538,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/ActionMap.cpp
   src/input/ActionMaps.cpp
   src/input/ActionSources.cpp
+  src/input/ActionSourcesService.cpp
   src/input/AppTextField.cpp
   src/input/ControlPath.cpp
   src/input/Filters.cpp
   src/input/GestureRecognizer.cpp
+  src/input/GesturesPlugin.cpp
   src/input/GlyphSets.cpp
   src/input/Gamepads.cpp
   src/input/Input.cpp
@@ -550,10 +552,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/DevicesService.cpp
   src/input/VirtualGamepadsService.cpp
   src/input/FiltersService.cpp
+  src/input/GamepadMappings.cpp
+  src/input/GamepadMappingsService.cpp
   src/input/GamepadMotion.cpp
   src/input/GlyphSetsService.cpp
   src/input/InputPlugin.cpp
   src/input/RecognizersService.cpp
+  src/input/TriggersService.cpp
+  src/input/Triggers.cpp
   src/input/UsersService.cpp
   src/input/PointerEmulation.cpp
   src/input/Recognizers.cpp

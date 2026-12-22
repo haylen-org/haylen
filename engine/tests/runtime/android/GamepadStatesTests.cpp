@@ -65,11 +65,13 @@ TEST_F(AndroidGamepadStatesTest, ReleasesTheAxesOfEveryControllerWhenTheWindowLo
 
 TEST_F(AndroidGamepadStatesTest, ConnectsAControllerThatAndroidAddsBeforeItsFirstEvent) {
     GamepadStates controllers;
-    controllers.add(12, "Wireless Controller", input::GamepadLabels::Shapes);
+    controllers.add(12, {.name = "Wireless Controller", .labels = input::GamepadLabels::Shapes, .vendor = 0x054C, .product = 0x0CE6});
     States states = read(controllers);
     EXPECT_TRUE(states[0].connected);
     EXPECT_EQ(states[0].name, "Wireless Controller");
     EXPECT_EQ(states[0].labels, input::GamepadLabels::Shapes);
+    EXPECT_EQ(states[0].vendor, 0x054C);
+    EXPECT_EQ(states[0].product, 0x0CE6);
     EXPECT_EQ(controllers.getDevice(0), 12);
     EXPECT_FALSE(controllers.getDevice(1).has_value());
 

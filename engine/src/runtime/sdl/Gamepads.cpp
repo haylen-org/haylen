@@ -110,7 +110,9 @@ void Gamepads::read(SDL_Gamepad* pad, input::GamepadState& state) const {
     const char* name = SDL_GetGamepadName(pad);
     state.connected = true;
     state.name = name != nullptr ? name : "Controller";
-    state.labels = byVendor ? GamepadVendors::getLabels(SDL_GetGamepadVendor(pad)) : getLabels(SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH));
+    state.vendor = SDL_GetGamepadVendor(pad);
+    state.product = SDL_GetGamepadProduct(pad);
+    state.labels = byVendor ? GamepadVendors::getLabels(state.vendor) : getLabels(SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH));
     for (const auto& [source, button] : kButtons) {
         state.buttons[static_cast<std::size_t>(button)] = SDL_GetGamepadButton(pad, source);
     }

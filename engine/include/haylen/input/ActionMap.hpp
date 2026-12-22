@@ -108,7 +108,7 @@ class ActionMap final {
         [[nodiscard]] static std::string write(Prefix prefix, std::string_view value);
     };
 
-    // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down. A sequence has no bindings and presses its action for one fixed step, the step whose presses complete the actions it names in order, the first and the last of them within the seconds of steps and no other action that a sequence names pressed between them. Of the sequences that complete on one step, the one of the highest priority presses, the first one on a tie, and it takes the buffered presses of the actions it names.
+    // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`, or a trigger that a plugin added, such as `{"type": "fighting.charge", "seconds": 0.8}`, whose seconds from 0 it reads as it likes. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down. A sequence has no bindings and presses its action for one fixed step, the step whose presses complete the actions it names in order, the first and the last of them within the seconds of steps and no other action that a sequence names pressed between them. Of the sequences that complete on one step, the one of the highest priority presses, the first one on a tie, and it takes the buffered presses of the actions it names.
     struct Trigger {
         enum class Type : std::uint8_t {
             Press,
@@ -127,10 +127,16 @@ class ActionMap final {
         std::vector<std::string> actions{};
         int priority = 0;
 
+        // The name of a trigger that a plugin added to `Triggers`, such as `fighting.charge`, which decides the presses in place of the type, and an empty text for the triggers of the engine.
+        std::string name{};
+
         [[nodiscard]] static Trigger fromJson(const core::Json& json);
         [[nodiscard]] core::Json toJson() const;
 
         [[nodiscard]] bool operator==(const Trigger&) const = default;
+
+      private:
+        [[nodiscard]] static Trigger fromAddedJson(const core::Json& json, std::string name);
     };
 
     // One action of an action map document, such as `{"name": "jump", "type": "button", "bindings": ["key:space"], "buffer": 0.12}`. The buffer keeps a press available to `consumePress` for that many seconds of fixed steps after the step that first saw it. An action of a context reads its bindings only while its context is enabled and no enabled context of a higher priority binds the same control.
@@ -329,6 +335,8 @@ class ActionMap final {
         bool tapped = false;
         float sinceTap = 0.0F;
         bool doubled = false;
+        // The number that a trigger of a plugin keeps for the action between the updates.
+        double triggerMemory = 0.0;
         bool enabled = true;
         bool settling = false;
         // Whether a sequence names the action, and whether a recording plays it.
@@ -341,7 +349,7 @@ class ActionMap final {
     };
 
     void updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked);
-    [[nodiscard]] bool applyTrigger(State& state, bool bound, float seconds) const noexcept;
+    [[nodiscard]] bool applyTrigger(State& state, bool bound, const Input& input) const;
     void trackStepEdges(State& state, bool blocked) noexcept;
     void playStep() noexcept;
     void typeSequences() noexcept;

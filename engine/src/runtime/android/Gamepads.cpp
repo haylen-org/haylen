@@ -42,9 +42,9 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
     controllers.copyTo(states);
 }
 
-void Gamepads::add(std::int32_t device, std::string name, std::uint16_t vendor) {
+void Gamepads::add(std::int32_t device, std::string name, std::uint16_t vendor, std::uint16_t product) {
     const std::scoped_lock lock(mutex);
-    controllers.add(device, std::move(name), GamepadVendors::getLabels(vendor));
+    controllers.add(device, {.name = std::move(name), .labels = GamepadVendors::getLabels(vendor), .vendor = vendor, .product = product});
 }
 
 void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {

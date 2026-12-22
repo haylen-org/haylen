@@ -25,6 +25,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/input/GamepadMappings.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/GamepadStick.hpp"
 #include "haylen/input/Gamepads.hpp"
@@ -292,7 +293,7 @@ int InputBinding::gestures(lua_State* L) {
 int InputBinding::setGestureSettings(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kGestureFields});
-    haylen::input::GestureRecognizer& recognizer = lua::Runtime::getEngine(L).getService<haylen::input::GestureRecognizer>();
+    haylen::input::GestureRecognizer& recognizer = getGestures(L);
     haylen::input::GestureRecognizer::Settings settings = recognizer.getSettings();
     fields.read("tapMaxDuration", settings.tapMaxDuration);
     fields.read("tapMaxMovement", settings.tapMaxMovement);
@@ -308,7 +309,7 @@ int InputBinding::setGestureSettings(lua_State* L) {
 
 // Returns the thresholds of gesture recognition in the table format `setGestureSettings` accepts.
 int InputBinding::gestureSettings(lua_State* L) {
-    const haylen::input::GestureRecognizer::Settings& settings = lua::Runtime::getEngine(L).getService<haylen::input::GestureRecognizer>().getSettings();
+    const haylen::input::GestureRecognizer::Settings& settings = getGestures(L).getSettings();
     lua_createtable(L, 0, static_cast<int>(kGestureFields.size()));
     lua::Stack::push(L, settings.tapMaxDuration);
     lua_setfield(L, -2, "tapMaxDuration");
@@ -327,6 +328,16 @@ int InputBinding::gestureSettings(lua_State* L) {
     lua::Stack::push(L, settings.mouse);
     lua_setfield(L, -2, "mouse");
     return 1;
+}
+
+// The recognizer of the gestures of the engine belongs to the plugin `haylen.input.gestures`, which an app may leave out.
+haylen::input::GestureRecognizer& InputBinding::getGestures(lua_State* L) {
+    haylen::input::GestureRecognizer* recognizer = lua::Runtime::getEngine(L).findService<haylen::input::GestureRecognizer>();
+    if (recognizer == nullptr) {
+        throw std::logic_error("The settings of the gestures belong to the plugin \"haylen.input.gestures\", which the app removes. Keep that plugin in the \"engine\" section of \"haylen.json\".");
+    }
+
+    return *recognizer;
 }
 
 int InputBinding::gamepadConnected(lua_State* L) {
@@ -742,6 +753,21 @@ int InputBinding::addGlyphSet(lua_State* L) {
     return 1;
 }
 
+// Tells how gamepads label their face buttons with `input.addGamepadMapping({vendor, product, labels, owner})`, where `product` 0 or none names every gamepad of the maker, and returns the connection that removes the mapping.
+int InputBinding::addGamepadMapping(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kGamepadMappingOptions});
+    haylen::input::GamepadMappings::Mapping mapping;
+    fields->read("vendor", mapping.vendor);
+    fields->read("product", mapping.product);
+    fields->read("labels", mapping.labels);
+
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, fields);
+    haylen::core::Connection connection = getInput(L).getGamepadMappings().add(mapping, listener.lifetime);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
 // Returns the path of the image of a control with `input.glyph(binding, {gamepad})`, from the set of glyphs added last that has one, or nil when no set has one.
 int InputBinding::glyph(lua_State* L) {
     const std::string_view binding = lua::Stack::read<std::string_view>(L, 1);
@@ -836,7 +862,7 @@ void InputBinding::recognize(const lua::Owners::Function& function, const lua::W
 
 int InputBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"keyDown", &keyDown}, {"keyPressed", &keyPressed}, {"keyReleased", &keyReleased}, {"anyKeyPressed", &anyKeyPressed}, {"modifiers", &modifiers}, {"text", &text}, {"mouseDown", &mouseDown}, {"mousePressed", &mousePressed}, {"mouseReleased", &mouseReleased}, {"mousePosition", &mousePosition}, {"mouseFramebufferPosition", &mouseFramebufferPosition}, {"mouseDelta", &lua::Binding::native<&mouseDelta>}, {"mouseScroll", &mouseScroll}, {"rotary", &rotary}, {"mouseInside", &mouseInside}, {"pointerCaptured", &pointerCaptured}, {"keyCaptured", &keyCaptured}, {"gamepadButtonCaptured", &gamepadButtonCaptured}, {"gamepadAxisCaptured", &gamepadAxisCaptured}, {"touches", &touches}, {"controlTouches", &controlTouches}, {"findTouch", &findTouch}, {"gestures", &lua::Binding::native<&gestures>}, {"setGestureSettings", &lua::Binding::native<&setGestureSettings>}, {"gestureSettings", &gestureSettings}, {"gamepadConnected", &gamepadConnected}, {"gamepadName", &gamepadName}, {"gamepadLabels", &gamepadLabels}, {"rumble", &lua::Binding::native<&rumble>}, {"devices", &devices}, {"control", &lua::Binding::native<&control>}, {"controlDown", &lua::Binding::native<&controlDown>}, {"controlPressed", &lua::Binding::native<&controlPressed>}, {"controlReleased", &lua::Binding::native<&controlReleased>}, {"rumbleDevice", &lua::Binding::native<&rumbleDevice>}, {"addActionSource", &lua::Binding::native<&ActionSourceBinding::add>}, {"gamepadDown", &gamepadDown}, {"gamepadPressed", &gamepadPressed}, {"gamepadReleased", &gamepadReleased}, {"gamepadAxis", &gamepadAxis}, {"gamepadStick", &gamepadStick}, {"setGamepadDeadzone", &lua::Binding::native<&setGamepadDeadzone>}, {"gamepadDeadzone", &gamepadDeadzone}, {"setScrollSpeed", &lua::Binding::native<&setScrollSpeed>}, {"scrollSpeed", &scrollSpeed}, {"lastDevice", &lastDevice}, {"editText", &lua::Binding::native<&editText>}, {"finishText", &finishText}, {"editingText", &editingText}, {"setMouseAsTouch", &setMouseAsTouch}, {"mouseAsTouch", &mouseAsTouch}, {"setTouchAsMouse", &setTouchAsMouse}, {"touchAsMouse", &touchAsMouse}, {"findGamepadPress", &findGamepadPress}, {"setVirtualButton", &setVirtualButton}, {"setVirtualStick", &setVirtualStick}, {"clearVirtual", &clearVirtual}, {"on", &lua::Binding::native<&on>}, {"addFilter", &lua::Binding::native<&addFilter>}, {"addRecognizer", &lua::Binding::native<&addRecognizer>}, {"emitGesture", &lua::Binding::native<&emitGesture>}, {"addGlyphSet", &lua::Binding::native<&addGlyphSet>}, {"glyph", &lua::Binding::native<&glyph>}, {nullptr, nullptr},
+        {"keyDown", &keyDown}, {"keyPressed", &keyPressed}, {"keyReleased", &keyReleased}, {"anyKeyPressed", &anyKeyPressed}, {"modifiers", &modifiers}, {"text", &text}, {"mouseDown", &mouseDown}, {"mousePressed", &mousePressed}, {"mouseReleased", &mouseReleased}, {"mousePosition", &mousePosition}, {"mouseFramebufferPosition", &mouseFramebufferPosition}, {"mouseDelta", &lua::Binding::native<&mouseDelta>}, {"mouseScroll", &mouseScroll}, {"rotary", &rotary}, {"mouseInside", &mouseInside}, {"pointerCaptured", &pointerCaptured}, {"keyCaptured", &keyCaptured}, {"gamepadButtonCaptured", &gamepadButtonCaptured}, {"gamepadAxisCaptured", &gamepadAxisCaptured}, {"touches", &touches}, {"controlTouches", &controlTouches}, {"findTouch", &findTouch}, {"gestures", &lua::Binding::native<&gestures>}, {"setGestureSettings", &lua::Binding::native<&setGestureSettings>}, {"gestureSettings", &gestureSettings}, {"gamepadConnected", &gamepadConnected}, {"gamepadName", &gamepadName}, {"gamepadLabels", &gamepadLabels}, {"rumble", &lua::Binding::native<&rumble>}, {"devices", &devices}, {"control", &lua::Binding::native<&control>}, {"controlDown", &lua::Binding::native<&controlDown>}, {"controlPressed", &lua::Binding::native<&controlPressed>}, {"controlReleased", &lua::Binding::native<&controlReleased>}, {"rumbleDevice", &lua::Binding::native<&rumbleDevice>}, {"addActionSource", &lua::Binding::native<&ActionSourceBinding::add>}, {"gamepadDown", &gamepadDown}, {"gamepadPressed", &gamepadPressed}, {"gamepadReleased", &gamepadReleased}, {"gamepadAxis", &gamepadAxis}, {"gamepadStick", &gamepadStick}, {"setGamepadDeadzone", &lua::Binding::native<&setGamepadDeadzone>}, {"gamepadDeadzone", &gamepadDeadzone}, {"setScrollSpeed", &lua::Binding::native<&setScrollSpeed>}, {"scrollSpeed", &scrollSpeed}, {"lastDevice", &lastDevice}, {"editText", &lua::Binding::native<&editText>}, {"finishText", &finishText}, {"editingText", &editingText}, {"setMouseAsTouch", &setMouseAsTouch}, {"mouseAsTouch", &mouseAsTouch}, {"setTouchAsMouse", &setTouchAsMouse}, {"touchAsMouse", &touchAsMouse}, {"findGamepadPress", &findGamepadPress}, {"setVirtualButton", &setVirtualButton}, {"setVirtualStick", &setVirtualStick}, {"clearVirtual", &clearVirtual}, {"on", &lua::Binding::native<&on>}, {"addFilter", &lua::Binding::native<&addFilter>}, {"addRecognizer", &lua::Binding::native<&addRecognizer>}, {"emitGesture", &lua::Binding::native<&emitGesture>}, {"addGlyphSet", &lua::Binding::native<&addGlyphSet>}, {"addGamepadMapping", &lua::Binding::native<&addGamepadMapping>}, {"glyph", &lua::Binding::native<&glyph>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     ActionMapBinding::addFunctions(L);

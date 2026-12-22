@@ -41,6 +41,8 @@ void Input::dispatch(const platform::Event& event) {
 void Input::removeAll() noexcept {
     listeners.clear();
     actionSources.clear();
+    triggers.clear();
+    gamepadMappings.clear();
     filters.clear();
     recognizers.clear();
     glyphSets.clear();

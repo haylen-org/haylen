@@ -20,6 +20,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/Filters.hpp"
+#include "haylen/input/GamepadMappings.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/GamepadStick.hpp"
 #include "haylen/input/GlyphSets.hpp"
@@ -27,6 +28,7 @@
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/Recognizers.hpp"
 #include "haylen/input/Touch.hpp"
+#include "haylen/input/Triggers.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -205,6 +207,22 @@ class Input final {
         return actionSources;
     }
 
+    // The triggers that plugins add, which the action maps ask for the presses of the actions that name them.
+    [[nodiscard]] Triggers& getTriggers() noexcept {
+        return triggers;
+    }
+    [[nodiscard]] const Triggers& getTriggers() const noexcept {
+        return triggers;
+    }
+
+    // The mappings that plugins and the app add, which tell how gamepads label their face buttons from their USB ids.
+    [[nodiscard]] GamepadMappings& getGamepadMappings() noexcept {
+        return gamepadMappings;
+    }
+    [[nodiscard]] const GamepadMappings& getGamepadMappings() const noexcept {
+        return gamepadMappings;
+    }
+
     // The filters that take input as it arrives, before this state, the UI and the app read it.
     [[nodiscard]] Filters& getFilters() noexcept {
         return filters;
@@ -279,6 +297,8 @@ class Input final {
     std::vector<DisplayScroll> displayScrolls;
     std::vector<DeviceState> devices;
     ActionSources actionSources;
+    Triggers triggers;
+    GamepadMappings gamepadMappings;
     Filters filters;
     Recognizers recognizers;
     GlyphSets glyphSets;

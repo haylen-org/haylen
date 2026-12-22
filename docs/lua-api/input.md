@@ -594,7 +594,7 @@ end)
 
 #### input.setGestureSettings(settings)
 
-Changes the limits of gesture recognition. Only the keys that `settings` holds change. Distances are in design units and times in seconds. An unknown key raises `Unknown option "<key>".`, and a distance or a time that is negative or not finite raises `The gesture setting "<key>" must be a finite number from 0.`.
+Changes the limits of the gesture recognition of the plugin `haylen.input.gestures`. Only the keys that `settings` holds change. Distances are in design units and times in seconds. An unknown key raises `Unknown option "<key>".`, and a distance or a time that is negative or not finite raises `The gesture setting "<key>" must be a finite number from 0.`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -606,6 +606,8 @@ Changes the limits of gesture recognition. Only the keys that `settings` holds c
 | `swipeMinDistance` | number | `90` | The shortest movement that counts as a swipe. |
 | `swipeMaxDuration` | number | `0.5` | The longest time a swipe can take. |
 | `mouse` | boolean | `true` | Lets the left mouse button act as a finger while no finger is down. |
+
+An app that removes the plugin `haylen.input.gestures` in the `engine` section of `haylen.json`, such as one whose plugin recognizes taps and swipes in its place, has no such settings, so this function and `input.gestureSettings` raise `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".`.
 
 ```lua
 local input = require('haylen.input')
@@ -663,7 +665,18 @@ Returns how the gamepad labels its face buttons, so prompts show what the player
 | `'shapes'` | Shapes instead of letters. |
 | `'unknown'` | The labels are not known, or no gamepad is connected. |
 
-Bindings keep naming the buttons by their place, so `button:south` is the bottom button whatever its label says. Apple platforms read the symbol of the bottom button. Windows reads only gamepads with letters. Android, Linux and browsers tell the labels from the maker of the gamepad, which leaves gamepads of other makers `'unknown'`.
+Bindings keep naming the buttons by their place, so `button:south` is the bottom button whatever its label says. Apple platforms read the symbol of the bottom button. Windows reads only gamepads with letters. Android, Linux and browsers tell the labels from the maker of the gamepad, which leaves gamepads of other makers `'unknown'`. A mapping of [`input.addGamepadMapping`](#inputaddgamepadmappingmapping) tells the labels of the gamepads that these rules miss or get wrong.
+
+#### input.addGamepadMapping(mapping)
+
+Tells how the gamepads of a maker, or of one product of it, label their face buttons, and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes the mapping. The key `vendor` is the USB vendor id of the maker, from `1` to `0xFFFF`, the key `product` is the USB product id of the gamepad, up to `0xFFFF`, or `0` and missing for every gamepad of the maker, and the key `labels` is one of the values of `input.gamepadLabels`. The key `owner` ends the mapping with its owner. A gamepad that a mapping names takes its labels from the mapping added last that names it, before the labels that its system reports, from its next frame on. Gamepads whose system reports no USB ids, such as those that Apple platforms read through the GameController framework, keep their own labels. An unknown key raises `Unknown option "<key>".`, and an id outside its range raises `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` or `A gamepad mapping needs a USB product id of at most 0xFFFF, or 0 for every gamepad of the maker, not <product>.`. Plugins add their mappings through `haylen.input.GamepadMappings` of the contract.
+
+```lua
+local input = require('haylen.input')
+
+input.addGamepadMapping({vendor = 0x2DC8, labels = 'swappedLetters'})
+input.addGamepadMapping({vendor = 0x2DC8, product = 0x3106, labels = 'letters'})
+```
 
 ```lua
 local input = require('haylen.input')
@@ -1407,6 +1420,8 @@ A button action is down while its bindings are down, unless its `trigger` change
 | `'sequence'` | `actions`, `seconds` and `priority` | For one fixed step, when the actions of the list were pressed in that order within `seconds`, as the [sequences](#sequences) explain. |
 
 The `seconds` are a number above `0`, or from `0` for a sequence. The `actions` of a chord name other actions of the map, and the map updates every chord after the actions without one, so a chord reads the actions of the same frame.
+
+A plugin adds triggers of its own through `haylen.input.Triggers` of the contract, each named after the id of the plugin and a word, such as `'fighting.charge'`. An action takes one by its name as its `type`, with optional `seconds` from `0` that the trigger reads, and reads `1` while the trigger says it is down. Scripts add no triggers, since a trigger runs for every action that names it in every update. An action whose trigger no plugin adds anymore fails at its next update with `The action "<action>" takes the trigger "<trigger>", which no plugin adds now. Keep the plugin that adds it, or give the action another trigger.`.
 
 ```lua
 local input = require('haylen.input')
@@ -2696,9 +2711,11 @@ scene.push({
 | --- | --- |
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis, stick or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.addGamepadMapping`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
+| `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".` | The function `input.setGestureSettings` or `input.gestureSettings` ran in an app without the plugin `haylen.input.gestures`. |
+| `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` | The `vendor` of `input.addGamepadMapping` is missing or out of range. The `product` raises the same kind of sentence. |
 | `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` got `0` or less. |
 | `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` or `input.rumbleDevice` is out of range. |
 | `The gamepad <n> is paired with user <id> already.` | The function `input.addUser` or the property `user.devices` named a gamepad that another user holds. The keyboard and the mouse raise the same sentence with their names. |
@@ -2751,7 +2768,9 @@ scene.push({
 | `The buffer of an action must be a number of seconds from 0.` | The `buffer` of an action is not a number, or is negative. |
 | `The trigger of an action must be an object, such as {"type": "hold", "seconds": 0.5}.` | The `trigger` of an action is not a table with string keys. |
 | `Unknown key "<key>" in the trigger of an action.` | A trigger has a key other than `type`, `seconds`, `actions` and `priority`. |
-| `The type of a trigger must be "press", "release", "hold", "tap", "doubleTap", "chord" or "sequence".` | A trigger has no type or another type. |
+| `The type of a trigger must be "press", "release", "hold", "tap", "doubleTap", "chord", "sequence" or the name of a trigger that a plugin adds, such as "fighting.charge".` | A trigger has no type or another type. |
+| `The trigger "<trigger>" of a plugin takes no "actions" and no "priority".` | A trigger of a plugin has `actions` or a `priority`. |
+| `The "seconds" of the trigger "<trigger>" must be a number from 0.` | The `seconds` of a trigger of a plugin are negative or not a number. |
 | `A "<type>" trigger needs "seconds", a number above 0.` | A `'hold'`, `'tap'` or `'doubleTap'` trigger lacks its seconds, or they are not above `0`. |
 | `A "<type>" trigger takes no "seconds".` | A trigger of another type has `seconds`. |
 | `A "sequence" trigger needs "seconds", a number from 0 that its presses fit in.` | A sequence lacks its seconds, or they are negative. |

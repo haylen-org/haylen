@@ -412,7 +412,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         int sources = device.getSources();
         if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
-            nativeControllerAdded(deviceId, device.getName().getBytes(StandardCharsets.UTF_8), device.getVendorId());
+            nativeControllerAdded(deviceId, device.getName().getBytes(StandardCharsets.UTF_8), device.getVendorId(), device.getProductId());
         }
     }
 
@@ -702,7 +702,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     private static native void nativeSafeArea(int left, int top, int right, int bottom, int statusBar);
 
-    private static native void nativeControllerAdded(int deviceId, byte[] name, int vendorId);
+    private static native void nativeControllerAdded(int deviceId, byte[] name, int vendorId, int productId);
 
     private static native void nativeControllerRemoved(int deviceId);
 

@@ -18,6 +18,9 @@ class GamepadVendors final {
     // Returns the USB vendor id that a browser writes into the `id` of a controller, as `Vendor: 054c` in Chromium and as the hexadecimal number before the first dash in Firefox and Safari, such as `54c-0ce6-`, and the vendor of the controllers of XInput, which browsers name by that API alone.
     [[nodiscard]] static std::optional<std::uint16_t> findInBrowserId(std::string_view id) noexcept;
 
+    // Returns the USB product id that a browser writes into the `id` of a controller, as `Product: 0ce6` in Chromium and as the hexadecimal number between the first two dashes in Firefox and Safari, such as `54c-0ce6-`.
+    [[nodiscard]] static std::optional<std::uint16_t> findProductInBrowserId(std::string_view id) noexcept;
+
   private:
     static constexpr std::uint16_t kXInputVendor = 0x045E;
 

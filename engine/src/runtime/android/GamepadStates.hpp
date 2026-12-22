@@ -36,8 +36,16 @@ class GamepadStates final {
     // Centers the sticks, the triggers and the hat of every controller, whose next motion event brings their position back. Android sends motion events only to the window with the focus, so a stick released while another window has it would keep its last value otherwise, while the releases of buttons still arrive.
     void releaseAxes();
 
-    // Connects a controller that Android added, with its name and the labels of its face buttons, before its first event, and frees the slot of one that Android removed.
-    void add(std::int32_t device, std::string name, input::GamepadLabels labels);
+    // What Android tells of a controller that it adds.
+    struct Controller {
+        std::string name;
+        input::GamepadLabels labels = input::GamepadLabels::Unknown;
+        std::uint16_t vendor = 0;
+        std::uint16_t product = 0;
+    };
+
+    // Connects a controller that Android added, with its name, the labels of its face buttons and its USB ids, before its first event, and frees the slot of one that Android removed.
+    void add(std::int32_t device, Controller controller);
     void remove(std::int32_t device);
 
     void copyTo(std::span<input::GamepadState> states) const;

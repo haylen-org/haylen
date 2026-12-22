@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c176f836bc0443eb019a1f225665cdc831251fa0dd1bfbce707bc727d9b0ef95`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `73044ea8370f8a7db0b2e136c35115c4410e795e9b52bff26be8d1b05f2fa09c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,6 +46,40 @@ typedef struct HaylenInputFilterInput {
 
 // The id of the type of `HaylenInputFilterInput`, the hash of `haylen.input.Filter.Input`.
 static const uint64_t HAYLEN_INPUT_FILTER_INPUT_TYPE = 0x9A9966A4914ADAD0ULL;
+
+// What the bindings of an action did in one update.
+typedef struct HaylenInputTriggerFrame {
+    HaylenStruct header;
+    HaylenString action;
+    bool bound;
+    float boundSeconds;
+    float frameSeconds;
+    float seconds;
+    double memory;
+} HaylenInputTriggerFrame;
+
+// The id of the type of `HaylenInputTriggerFrame`, the hash of `haylen.input.Trigger.Frame`.
+static const uint64_t HAYLEN_INPUT_TRIGGER_FRAME_TYPE = 0xE0EBA772C16FC8CFULL;
+
+// What the trigger decided.
+typedef struct HaylenInputTriggerPress {
+    HaylenStruct header;
+    bool down;
+    double memory;
+} HaylenInputTriggerPress;
+
+// The id of the type of `HaylenInputTriggerPress`, the hash of `haylen.input.Trigger.Press`.
+static const uint64_t HAYLEN_INPUT_TRIGGER_PRESS_TYPE = 0xDC112DA75E7E11ADULL;
+
+// What a source reads in a frame.
+typedef struct HaylenInputActionSourceReading {
+    HaylenStruct header;
+    float value;
+    HaylenVec2 vector;
+} HaylenInputActionSourceReading;
+
+// The id of the type of `HaylenInputActionSourceReading`, the hash of `haylen.input.ActionSource.Reading`.
+static const uint64_t HAYLEN_INPUT_ACTION_SOURCE_READING_TYPE = 0x8D1CCEC632DAFE91ULL;
 
 // A finger on the screen.
 typedef struct HaylenInputRecognizerFinger {
@@ -155,6 +190,17 @@ static const uint64_t HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_TYPE = 0xA0553A4C1
 // The name of the type of `HaylenInputUsersUserDeviceRegained` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_NAME[] = "UserDeviceRegained";
 
+// What a source stands in for.
+typedef struct HaylenInputActionSourcesDescription {
+    HaylenStruct header;
+    HaylenString action;
+    const HaylenString* layouts;
+    size_t layoutsCount;
+} HaylenInputActionSourcesDescription;
+
+// The id of the type of `HaylenInputActionSourcesDescription`, the hash of `haylen.input.ActionSources.Description`.
+static const uint64_t HAYLEN_INPUT_ACTION_SOURCES_DESCRIPTION_TYPE = 0x30D99C5787BFD990ULL;
+
 // A recognized gesture.
 typedef struct HaylenInputRecognizersGesture {
     HaylenStruct header;
@@ -167,6 +213,17 @@ typedef struct HaylenInputRecognizersGesture {
 
 // The id of the type of `HaylenInputRecognizersGesture`, the hash of `haylen.input.Recognizers.Gesture`.
 static const uint64_t HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE = 0x94B01C1443CCAE0AULL;
+
+// How the gamepads of a maker, or of one product of it, label their face buttons.
+typedef struct HaylenInputGamepadMappingsMapping {
+    HaylenStruct header;
+    uint32_t vendor;
+    uint32_t product;
+    uint32_t labels;
+} HaylenInputGamepadMappingsMapping;
+
+// The id of the type of `HaylenInputGamepadMappingsMapping`, the hash of `haylen.input.GamepadMappings.Mapping`.
+static const uint64_t HAYLEN_INPUT_GAMEPAD_MAPPINGS_MAPPING_TYPE = 0xC4E4AE6E49732240ULL;
 
 // What a virtual gamepad is.
 typedef struct HaylenInputVirtualGamepadsDescription {
@@ -201,6 +258,18 @@ typedef struct HaylenInputFilterTable {
     // Hears one input and answers whether the filter takes it. A filter that takes a key, a mouse button or a finger as it goes down keeps it, so the moves and the release of that press reach that filter alone.
     HaylenResult (*filter)(void* self, const HaylenInputFilterInput* input, bool* result, HaylenError* error);
 } HaylenInputFilterTable;
+
+// A trigger that a plugin implements, which decides in each update whether the bindings of an action press it. The map keeps one number for each action between the updates, which the trigger reads and writes, so a trigger keeps no state of its own.
+typedef struct HaylenInputTriggerTable {
+    // Decides whether the bindings of an action press it in an update.
+    HaylenResult (*press)(void* self, const HaylenInputTriggerFrame* frame, HaylenInputTriggerPress* result, HaylenError* error);
+} HaylenInputTriggerTable;
+
+// A source of an action that a plugin implements, which the input reads once in each frame before the action maps update.
+typedef struct HaylenInputActionSourceTable {
+    // Reads the action for the frame.
+    HaylenResult (*read)(void* self, HaylenInputActionSourceReading* result, HaylenError* error);
+} HaylenInputActionSourceTable;
 
 // A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`.
 typedef struct HaylenInputRecognizerTable {
@@ -265,6 +334,28 @@ typedef struct HaylenInputUsersTable {
     HaylenResult (*isLost)(void* self, uint32_t user, bool* result, HaylenError* error);
 } HaylenInputUsersTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputTriggersTable`.
+static const char HAYLEN_INPUT_TRIGGERS_SERVICE[] = "haylen.input.Triggers";
+
+// The triggers that plugins add, which turn the bindings of a button action into its presses next to the triggers of the engine, such as a charge that presses once the bindings stayed down and then let go. An action of an action map names an added trigger by its name in the `type` of its `trigger`, such as `{"type": "fighting.charge", "seconds": 0.8}`, and the map asks the trigger in each update while the action reads.
+typedef struct HaylenInputTriggersTable {
+    // Adds a trigger under a name of the id of its plugin and a word, such as `fighting.charge`, under an owner whose end removes it. Fails with `invalid` for a name without the id of a plugin in front and for a name that another trigger takes.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject trigger, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a trigger. An action that names it fails at its next update with a sentence that names the trigger.
+    HaylenResult (*remove)(void* self, HaylenHandle trigger, HaylenError* error);
+} HaylenInputTriggersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputActionSourcesTable`.
+static const char HAYLEN_INPUT_ACTION_SOURCES_SERVICE[] = "haylen.input.ActionSources";
+
+// The sources of actions that plugins add, which stand in for the bindings of an action to the controls of some layouts of devices, such as the action set of an XR runtime, whose screens let a person move an action to another button. While a source is there, every action map reads the action from it in place of those bindings, and its other bindings, such as keys, still read. The first source of an action answers while several are there.
+typedef struct HaylenInputActionSourcesTable {
+    // Adds a source of an action under an owner, whose end removes it. Fails with `invalid` for an empty name of an action or a source without layouts.
+    HaylenResult (*add)(void* self, const HaylenInputActionSourcesDescription* description, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a source, whose action reads its bindings again from the next update on.
+    HaylenResult (*remove)(void* self, HaylenHandle source, HaylenError* error);
+} HaylenInputActionSourcesTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputRecognizersTable`.
 static const char HAYLEN_INPUT_RECOGNIZERS_SERVICE[] = "haylen.input.Recognizers";
 
@@ -277,6 +368,17 @@ typedef struct HaylenInputRecognizersTable {
     // Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized.
     HaylenResult (*emit)(void* self, HaylenHandle recognizer, const HaylenInputRecognizersGesture* gesture, HaylenError* error);
 } HaylenInputRecognizersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputGamepadMappingsTable`.
+static const char HAYLEN_INPUT_GAMEPAD_MAPPINGS_SERVICE[] = "haylen.input.GamepadMappings";
+
+// The mappings that tell how gamepads label their face buttons from the USB ids of their maker and product, which plugins and the app add for gamepads whose system reports no layout of their buttons or reports a wrong one, such as a controller of a small maker. A gamepad that a mapping names takes its labels from the mapping added last that names it, before the labels that its system reports. A system that reports no USB ids of its gamepads, such as the GameController framework of Apple platforms, keeps its own labels.
+typedef struct HaylenInputGamepadMappingsTable {
+    // Adds a mapping under an owner, whose end removes it, before the mappings that are already there. Fails with `invalid` for a vendor or a product outside its range.
+    HaylenResult (*add)(void* self, const HaylenInputGamepadMappingsMapping* mapping, HaylenOwner owner, uint32_t* result, HaylenError* error);
+    // Removes a mapping. A mapping that is gone already changes nothing.
+    void (*remove)(void* self, uint32_t mapping);
+} HaylenInputGamepadMappingsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputGlyphSetsTable`.
 static const char HAYLEN_INPUT_GLYPH_SETS_SERVICE[] = "haylen.input.GlyphSets";

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3de848def8e8f0b89451cfae780178ed39bfd509908bf4444d55c27ea8aae5ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0db784fd25003909b36fc550aa0d425cac557255bb4cc49e49b917dd4a34a30e`.
 #pragma once
 
 #include <array>
@@ -64,6 +64,8 @@ class GamepadsClient final {
         bool connected{};
         std::string_view name{};
         GamepadsClient::Labels labels{};
+        std::uint32_t vendor{};
+        std::uint32_t product{};
         std::span<const bool> buttons{};
         std::span<const float> axes{};
         std::span<const bool> sensors{};
@@ -81,6 +83,8 @@ class GamepadsClient final {
             result.connected = value.connected;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.labels = static_cast<std::uint32_t>(value.labels);
+            result.vendor = value.vendor;
+            result.product = value.product;
             result.buttons = value.buttons.data();
             result.buttonsCount = value.buttons.size();
             result.axes = value.axes.data();
@@ -101,6 +105,8 @@ class GamepadsClient final {
             result.connected = value.connected;
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.labels = static_cast<GamepadsClient::Labels>(value.labels);
+            result.vendor = value.vendor;
+            result.product = value.product;
             result.buttons = value.buttonsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.buttons, value.buttonsCount);
             result.axes = value.axesCount == 0 ? std::span<const float>() : std::span<const float>(value.axes, value.axesCount);
             result.sensors = value.sensorsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.sensors, value.sensorsCount);

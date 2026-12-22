@@ -31,6 +31,25 @@ std::optional<std::uint16_t> GamepadVendors::findInBrowserId(std::string_view id
     return std::nullopt;
 }
 
+std::optional<std::uint16_t> GamepadVendors::findProductInBrowserId(std::string_view id) noexcept {
+    constexpr std::string_view kProduct = "Product: ";
+    if (const std::size_t at = id.find(kProduct); at != std::string_view::npos) {
+        return readHex(id.substr(at + kProduct.size(), 4));
+    }
+
+    const std::size_t first = id.find('-');
+    if (first == 0 || first > 4) {
+        return std::nullopt;
+    }
+
+    const std::size_t second = id.find('-', first + 1);
+    if (second == std::string_view::npos || second - first - 1 > 4 || !readHex(id.substr(0, first))) {
+        return std::nullopt;
+    }
+
+    return readHex(id.substr(first + 1, second - first - 1));
+}
+
 std::optional<std::uint16_t> GamepadVendors::readHex(std::string_view text) noexcept {
     std::uint16_t value = 0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value, 16);

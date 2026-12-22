@@ -17,6 +17,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/Triggers.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
 #include "input/InputFixture.hpp"
@@ -543,6 +544,60 @@ TEST_F(ActionMapTest, RejectsInvalidDocuments) {
     EXPECT_EQ(message(R"({"actions": [{"name": "jump", "type": "button"}, {"name": "jump", "type": "axis"}]})"), "The action name \"jump\" is used by more than one action.");
     EXPECT_THROW(actions.define({.name = "fire", .type = ActionMap::Action::Type::Button, .up = {test::ActionBindings::parse("key:w")}}), std::invalid_argument);
     EXPECT_EQ(actions.findAction("fire"), nullptr);
+}
+
+// A trigger of a plugin decides with the number that the map keeps for the action, here a charge that fires as the key lets go after it stayed down for the seconds of the action, and an action whose trigger left fails with a sentence that names it.
+TEST_F(ActionMapTest, ATriggerOfAPluginTurnsTheBindingsIntoPresses) {
+    // clang-format off
+    const core::Json document = core::Json::parse(R"({
+        "actions": [
+            {"name": "special", "type": "button", "bindings": ["key:space"], "trigger": {"type": "fighting.charge", "seconds": 0.5}}
+        ]
+    })");
+    // clang-format on
+    ActionMap actions;
+    actions.load(document);
+    EXPECT_EQ(actions.save(), document);
+
+    Input input;
+    VirtualInput virtualInput;
+    core::LifetimeSource plugin;
+    // clang-format off
+    static_cast<void>(input.getTriggers().add("fighting.charge", [](const Triggers::Frame& frame) {
+        return Triggers::Press{.down = !frame.bound && frame.memory >= frame.seconds, .memory = frame.bound ? frame.boundSeconds : 0.0};
+    }, plugin.getLifetime()));
+    // clang-format on
+    const graphics::Viewport viewport = makeIdentityViewport();
+    // clang-format off
+    const auto frame = [&](float seconds) {
+        input.advance(seconds);
+        actions.update(input, virtualInput, false);
+        input.endFrame();
+    };
+    // clang-format on
+
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    frame(0.1F);
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyUp, Key::Space), viewport);
+    frame(0.1F);
+    EXPECT_FALSE(actions.isDown("special"));
+
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    frame(0.1F);
+    frame(0.3F);
+    frame(0.3F);
+    EXPECT_FALSE(actions.isDown("special"));
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyUp, Key::Space), viewport);
+    frame(0.1F);
+    EXPECT_TRUE(actions.isPressed("special"));
+    EXPECT_EQ(actions.getValue("special"), 1.0F);
+    frame(0.1F);
+    EXPECT_TRUE(actions.isReleased("special"));
+
+    plugin.end();
+    EXPECT_THROW(actions.update(input, virtualInput, false), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(input.getTriggers().add("charge", {}, {})), std::invalid_argument);
+    EXPECT_THROW(actions.load(core::Json::parse(R"({"actions": [{"name": "a", "type": "axis", "positive": ["key:a"], "trigger": {"type": "fighting.charge"}}]})")), std::invalid_argument);
 }
 
 // Each trigger turns the same key into presses of its own: a hold once the key stayed down long enough, a tap and a release as the key lets go, a double tap at the second press and a chord only while the action it names is down too.

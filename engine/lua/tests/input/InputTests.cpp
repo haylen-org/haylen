@@ -729,6 +729,22 @@ TEST_F(InputTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
     EXPECT_EQ(fixture.engine().getService<haylen::input::ActionMaps>().size(), before - 1);
 }
 
+// The mapping added last that names a gamepad by the USB ids of its maker and product gives it its labels, before the labels that its system reports, until the mapping is removed.
+TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
+    fixture.device().setGamepad(1, {.connected = true, .name = "Arcade Stick", .labels = haylen::input::GamepadLabels::Letters, .vendor = 0x2DC8, .product = 0x3106});
+    fixture.device().setGamepad(2, {.connected = true, .name = "Other Stick", .vendor = 0x2DC8, .product = 0x0001});
+    lua("maker = input.addGamepadMapping({vendor = 0x2DC8, labels = 'swappedLetters'}) product = input.addGamepadMapping({vendor = 0x2DC8, product = 0x3106, labels = 'shapes'})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "shapes swappedLetters");
+
+    lua("product:disconnect() maker:disconnect()");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "letters unknown");
+    EXPECT_NE(lua("input.addGamepadMapping({vendor = 0, labels = 'shapes'})").find("A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not 0."), std::string::npos);
+    EXPECT_NE(lua("input.addGamepadMapping({vendor = 1, product = 0x10000, labels = 'shapes'})").find("not 65536."), std::string::npos);
+    EXPECT_NE(lua("input.addGamepadMapping({vendor = 1, layout = 'shapes'})").find("Unknown option \"layout\"."), std::string::npos);
+}
+
 TEST_F(InputTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     haylen::input::GamepadState pad{.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes};
     fixture.device().setGamepad(1, pad);

@@ -3678,6 +3678,8 @@
             {"name": "connected", "type": "bool", "documentation": "Whether a gamepad is in the slot, which none of the other fields describe without one."},
             {"name": "name", "type": "string", "documentation": "The name of the gamepad that its system reports."},
             {"name": "labels", "type": "enum<Labels>", "documentation": "How the gamepad labels its face buttons."},
+            {"name": "vendor", "type": "u32", "documentation": "The USB vendor id of the maker of the gamepad, or 0 where its system reports none, such as the GameController framework of Apple platforms."},
+            {"name": "product", "type": "u32", "documentation": "The USB product id of the gamepad, or 0 where its system reports none."},
             {"name": "buttons", "type": "list<bool>", "documentation": "Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad."},
             {"name": "axes", "type": "list<f32>", "documentation": "Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1."},
             {"name": "sensors", "type": "list<bool>", "documentation": "Whether the gamepad has each motion sensor, in the order accelerometer, gyroscope and attitude."},

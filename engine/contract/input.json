@@ -288,6 +288,129 @@
       ]
     },
     {
+      "name": "Trigger",
+      "documentation": "A trigger that a plugin implements, which decides in each update whether the bindings of an action press it. The map keeps one number for each action between the updates, which the trigger reads and writes, so a trigger keeps no state of its own.",
+      "lua": {
+        "reason": "A trigger runs for each action that names it in every update of every action map, so scripts implement none."
+      },
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "What the bindings of an action did in one update.",
+          "fields": [
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            },
+            {
+              "name": "bound",
+              "type": "bool",
+              "documentation": "Whether a binding of the action is down."
+            },
+            {
+              "name": "boundSeconds",
+              "type": "f32",
+              "documentation": "The seconds that the bindings stayed down, or stayed down last when they are up."
+            },
+            {
+              "name": "frameSeconds",
+              "type": "f32",
+              "documentation": "The seconds of the frame."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The `seconds` of the trigger in the action map."
+            },
+            {
+              "name": "memory",
+              "type": "f64",
+              "documentation": "The number that the trigger kept for the action in the update before, 0 at first."
+            }
+          ]
+        },
+        {
+          "name": "Press",
+          "documentation": "What the trigger decided.",
+          "fields": [
+            {
+              "name": "down",
+              "type": "bool",
+              "documentation": "Whether the action is down."
+            },
+            {
+              "name": "memory",
+              "type": "f64",
+              "documentation": "The number that the map keeps for the action until the next update."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "press",
+          "documentation": "Decides whether the bindings of an action press it in an update.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "What the bindings did."
+            }
+          ],
+          "returns": {
+            "type": "struct<Press>",
+            "documentation": "Whether the action is down, with the number to keep."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ActionSource",
+      "documentation": "A source of an action that a plugin implements, which the input reads once in each frame before the action maps update.",
+      "lua": {
+        "reason": "Scripts set the values of their actions through the virtual input of `haylen.input`, so they implement no source."
+      },
+      "structs": [
+        {
+          "name": "Reading",
+          "documentation": "What a source reads in a frame.",
+          "fields": [
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The value of a button or an axis action."
+            },
+            {
+              "name": "vector",
+              "type": "vec2",
+              "documentation": "The vector of a vector action."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "read",
+          "documentation": "Reads the action for the frame.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Reading>",
+            "documentation": "What the source reads."
+          }
+        }
+      ]
+    },
+    {
       "name": "Recognizer",
       "documentation": "A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`.",
       "lua": {"module": "haylen.input"},
@@ -852,6 +975,135 @@
       ]
     },
     {
+      "name": "Triggers",
+      "kind": "registry",
+      "documentation": "The triggers that plugins add, which turn the bindings of a button action into its presses next to the triggers of the engine, such as a charge that presses once the bindings stayed down and then let go. An action of an action map names an added trigger by its name in the `type` of its `trigger`, such as `{\"type\": \"fighting.charge\", \"seconds\": 0.8}`, and the map asks the trigger in each update while the action reads.",
+      "lua": {
+        "reason": "A trigger runs for each action that names it in every update of every action map, so it stays native, and scripts read the presses of their actions."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a trigger under a name of the id of its plugin and a word, such as `fighting.charge`, under an owner whose end removes it. Fails with `invalid` for a name without the id of a plugin in front and for a name that another trigger takes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that action maps give the trigger."
+            },
+            {
+              "name": "trigger",
+              "type": "object<Trigger>",
+              "documentation": "The trigger."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the entry, or 0 for an entry that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Trigger>",
+            "documentation": "The handle of the trigger in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a trigger. An action that names it fails at its next update with a sentence that names the trigger.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "trigger",
+              "type": "handle<Trigger>",
+              "documentation": "The handle of the trigger."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ActionSources",
+      "kind": "registry",
+      "documentation": "The sources of actions that plugins add, which stand in for the bindings of an action to the controls of some layouts of devices, such as the action set of an XR runtime, whose screens let a person move an action to another button. While a source is there, every action map reads the action from it in place of those bindings, and its other bindings, such as keys, still read. The first source of an action answers while several are there.",
+      "lua": {
+        "reason": "Scripts set the values of their actions through the virtual input of `haylen.input`, and a source serves the bindings of a system before any script reads them."
+      },
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What a source stands in for.",
+          "fields": [
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            },
+            {
+              "name": "layouts",
+              "type": "list<string>",
+              "documentation": "The layouts of the devices whose bindings the source stands in for, such as `xrController`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a source of an action under an owner, whose end removes it. Fails with `invalid` for an empty name of an action or a source without layouts.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "description",
+              "type": "struct<Description>",
+              "documentation": "What the source stands in for."
+            },
+            {
+              "name": "source",
+              "type": "object<ActionSource>",
+              "documentation": "The source."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the entry, or 0 for an entry that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<ActionSource>",
+            "documentation": "The handle of the source in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a source, whose action reads its bindings again from the next update on.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "source",
+              "type": "handle<ActionSource>",
+              "documentation": "The handle of the source."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Recognizers",
       "kind": "registry",
       "documentation": "The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names.",
@@ -955,6 +1207,49 @@
               "type": "struct<Gesture>",
               "documentation": "The gesture."
             }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GamepadMappings",
+      "kind": "singleton",
+      "documentation": "The mappings that tell how gamepads label their face buttons from the USB ids of their maker and product, which plugins and the app add for gamepads whose system reports no layout of their buttons or reports a wrong one, such as a controller of a small maker. A gamepad that a mapping names takes its labels from the mapping added last that names it, before the labels that its system reports. A system that reports no USB ids of its gamepads, such as the GameController framework of Apple platforms, keeps its own labels.",
+      "lua": {"module": "haylen.input"},
+      "structs": [
+        {
+          "name": "Mapping",
+          "documentation": "How the gamepads of a maker, or of one product of it, label their face buttons.",
+          "fields": [
+            {"name": "vendor", "type": "u32", "documentation": "The USB vendor id of the maker, such as 0x054C, from 1 to 0xFFFF."},
+            {"name": "product", "type": "u32", "documentation": "The USB product id of the gamepad, at most 0xFFFF, or 0 for every gamepad of the maker."},
+            {"name": "labels", "type": "enum<platform.Gamepads.Labels>", "documentation": "How the gamepads label their face buttons."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a mapping under an owner, whose end removes it, before the mappings that are already there. Fails with `invalid` for a vendor or a product outside its range.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {"name": "mapping", "type": "struct<Mapping>", "documentation": "The mapping."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the mapping, or 0 for a mapping that stays until it is removed."}
+          ],
+          "returns": {"type": "u32", "documentation": "The number of the mapping."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a mapping. A mapping that is gone already changes nothing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "mapping", "type": "u32", "documentation": "The number of the mapping."}
           ]
         }
       ]

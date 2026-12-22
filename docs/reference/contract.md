@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 210 of the contract.
+The engine follows version 211 of the contract.
 
 ## The context ai
 
@@ -3070,6 +3070,57 @@ One input of the player, with the positions in the units of the design of the ap
 | `touch` | `u64` | The id of the finger of a touch event, which stays the same while the finger is on the screen. |
 | `display` | `string` | The display that a plugin provides and that received the input, or an empty text for the window of the app. |
 
+### `haylen.input.Trigger`
+
+An interface. A trigger that a plugin implements, which decides in each update whether the bindings of an action press it. The map keeps one number for each action between the updates, which the trigger reads and writes, so a trigger keeps no state of its own. The C++ layer calls it through `input::TriggerClient` and implements it through `input::TriggerProvider`.
+
+In Lua: A trigger runs for each action that names it in every update of every action map, so scripts implement none.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `press(frame: struct<Frame>)` | `struct<Press>` | `frame` | `failed`, `unsupported` | Decides whether the bindings of an action press it in an update. |
+
+#### The struct `Trigger.Frame` of input
+
+What the bindings of an action did in one update.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | `string` | The name of the action. |
+| `bound` | `bool` | Whether a binding of the action is down. |
+| `boundSeconds` | `f32` | The seconds that the bindings stayed down, or stayed down last when they are up. |
+| `frameSeconds` | `f32` | The seconds of the frame. |
+| `seconds` | `f32` | The `seconds` of the trigger in the action map. |
+| `memory` | `f64` | The number that the trigger kept for the action in the update before, 0 at first. |
+
+#### The struct `Trigger.Press` of input
+
+What the trigger decided.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `down` | `bool` | Whether the action is down. |
+| `memory` | `f64` | The number that the map keeps for the action until the next update. |
+
+### `haylen.input.ActionSource`
+
+An interface. A source of an action that a plugin implements, which the input reads once in each frame before the action maps update. The C++ layer calls it through `input::ActionSourceClient` and implements it through `input::ActionSourceProvider`.
+
+In Lua: Scripts set the values of their actions through the virtual input of `haylen.input`, so they implement no source.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `read()` | `struct<Reading>` | `frame` | `failed` | Reads the action for the frame. |
+
+#### The struct `ActionSource.Reading` of input
+
+What a source reads in a frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `f32` | The value of a button or an axis action. |
+| `vector` | `vec2` | The vector of a vector action. |
+
 ### `haylen.input.Recognizer`
 
 An interface. A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`. The C++ layer calls it through `input::RecognizerClient` and implements it through `input::RecognizerProvider`.
@@ -3231,6 +3282,37 @@ A gamepad connected again where the gamepad of a lost user was, in the stage `ha
 | `user` | `u32` | The user. |
 | `gamepad` | `u32` | The gamepad that came back. |
 
+### `haylen.input.Triggers`
+
+A registry service. The triggers that plugins add, which turn the bindings of a button action into its presses next to the triggers of the engine, such as a charge that presses once the bindings stayed down and then let go. An action of an action map names an added trigger by its name in the `type` of its `trigger`, such as `{"type": "fighting.charge", "seconds": 0.8}`, and the map asks the trigger in each update while the action reads. The C++ layer calls it through `input::TriggersClient` and implements it through `input::TriggersProvider`.
+
+In Lua: A trigger runs for each action that names it in every update of every action map, so it stays native, and scripts read the presses of their actions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, trigger: object<Trigger>, owner: owner)` | `handle<Trigger>` | `frame` | `invalid`, `stale` | Adds a trigger under a name of the id of its plugin and a word, such as `fighting.charge`, under an owner whose end removes it. Fails with `invalid` for a name without the id of a plugin in front and for a name that another trigger takes. |
+| `remove(trigger: handle<Trigger>)` | Nothing | `frame` | `stale` | Removes a trigger. An action that names it fails at its next update with a sentence that names the trigger. |
+
+### `haylen.input.ActionSources`
+
+A registry service. The sources of actions that plugins add, which stand in for the bindings of an action to the controls of some layouts of devices, such as the action set of an XR runtime, whose screens let a person move an action to another button. While a source is there, every action map reads the action from it in place of those bindings, and its other bindings, such as keys, still read. The first source of an action answers while several are there. The C++ layer calls it through `input::ActionSourcesClient` and implements it through `input::ActionSourcesProvider`.
+
+In Lua: Scripts set the values of their actions through the virtual input of `haylen.input`, and a source serves the bindings of a system before any script reads them.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(description: struct<Description>, source: object<ActionSource>, owner: owner)` | `handle<ActionSource>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a source of an action under an owner, whose end removes it. Fails with `invalid` for an empty name of an action or a source without layouts. |
+| `remove(source: handle<ActionSource>)` | Nothing | `frame` | `stale` | Removes a source, whose action reads its bindings again from the next update on. |
+
+#### The struct `ActionSources.Description` of input
+
+What a source stands in for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | `string` | The name of the action. |
+| `layouts` | `list<string>` | The layouts of the devices whose bindings the source stands in for, such as `xrController`. |
+
 ### `haylen.input.Recognizers`
 
 A registry service. The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names. The C++ layer calls it through `input::RecognizersClient` and implements it through `input::RecognizersProvider`.
@@ -3254,6 +3336,27 @@ A recognized gesture.
 | `delta` | `vec2` | How far the gesture moved, in the units of the design of the app, or 0. |
 | `scale` | `f32` | How much the gesture scales, or 1. |
 | `rotation` | `f32` | How much the gesture turns in radians, or 0. |
+
+### `haylen.input.GamepadMappings`
+
+A singleton service. The mappings that tell how gamepads label their face buttons from the USB ids of their maker and product, which plugins and the app add for gamepads whose system reports no layout of their buttons or reports a wrong one, such as a controller of a small maker. A gamepad that a mapping names takes its labels from the mapping added last that names it, before the labels that its system reports. A system that reports no USB ids of its gamepads, such as the GameController framework of Apple platforms, keeps its own labels. The C++ layer calls it through `input::GamepadMappingsClient` and implements it through `input::GamepadMappingsProvider`.
+
+In Lua: the module `haylen.input` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(mapping: struct<Mapping>, owner: owner)` | `u32` | `frame` | `invalid`, `stale`, `unsupported` | Adds a mapping under an owner, whose end removes it, before the mappings that are already there. Fails with `invalid` for a vendor or a product outside its range. |
+| `remove(mapping: u32)` | Nothing | `frame` | None | Removes a mapping. A mapping that is gone already changes nothing. |
+
+#### The struct `GamepadMappings.Mapping` of input
+
+How the gamepads of a maker, or of one product of it, label their face buttons.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vendor` | `u32` | The USB vendor id of the maker, such as 0x054C, from 1 to 0xFFFF. |
+| `product` | `u32` | The USB product id of the gamepad, at most 0xFFFF, or 0 for every gamepad of the maker. |
+| `labels` | `enum<platform.Gamepads.Labels>` | How the gamepads label their face buttons. |
 
 ### `haylen.input.GlyphSets`
 
@@ -9627,6 +9730,8 @@ What a slot of gamepads holds in a frame. The axes of the motion sensors follow 
 | `connected` | `bool` | Whether a gamepad is in the slot, which none of the other fields describe without one. |
 | `name` | `string` | The name of the gamepad that its system reports. |
 | `labels` | `enum<Labels>` | How the gamepad labels its face buttons. |
+| `vendor` | `u32` | The USB vendor id of the maker of the gamepad, or 0 where its system reports none, such as the GameController framework of Apple platforms. |
+| `product` | `u32` | The USB product id of the gamepad, or 0 where its system reports none. |
 | `buttons` | `list<bool>` | Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad. |
 | `axes` | `list<f32>` | Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1. |
 | `sensors` | `list<bool>` | Whether the gamepad has each motion sensor, in the order accelerometer, gyroscope and attitude. |

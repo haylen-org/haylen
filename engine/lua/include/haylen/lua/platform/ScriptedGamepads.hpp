@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a58fef38b33f60b7e3d6c010b28b777864f72201f6cb131a9195766996452c61`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f305474692ad3924cc3a6051c5862466f4897405ec864d01a2a52b0b03498a1a`.
 #pragma once
 
 #include <cstddef>
@@ -166,6 +166,16 @@ class ScriptedGamepads final : public haylen::platform::GamepadsProvider, public
         lua_getfield(L, table, "labels");
         if (!lua_isnil(L, -1)) {
             result.labels = haylen::lua::Stack::read<haylen::platform::GamepadsClient::Labels>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "vendor");
+        if (!lua_isnil(L, -1)) {
+            result.vendor = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "product");
+        if (!lua_isnil(L, -1)) {
+            result.product = haylen::lua::Stack::read<std::uint32_t>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "buttons");

@@ -47,7 +47,6 @@
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/GamepadMotion.hpp"
-#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/PlayerInput.hpp"
 #include "haylen/input/PointerEmulation.hpp"
