@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f8c0da777d47b0be00568f8fe199a11a8c8427baf0e6009f6ab499dd15967e4f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `34330eb970dda27de0c59cf8ac3f3b36d46e597710cae8867771bbe07452bfb5`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -19,12 +20,14 @@ class TimersClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 7> methods{{
+        static constexpr std::array<luaL_Reg, 9> methods{{
             {"after", &after},
             {"every", &every},
             {"cancel", &cancel},
             {"pause", &pause},
             {"resume", &resume},
+            {"isActive", &isActive},
+            {"isPaused", &isPaused},
             {"getCount", &getCount},
             {nullptr, nullptr},
         }};
@@ -93,6 +96,30 @@ class TimersClientBinding final {
         // clang-format on
     }
 
+    static int isActive(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::timers::TimersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto timer = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.isActive(timer);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isPaused(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::timers::TimersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto timer = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.isPaused(timer);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static int getCount(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -114,6 +141,15 @@ class TimersClientBinding final {
         lua_setfield(L, -2, "timer");
     }
 
+    [[nodiscard]] static haylen::core::ProcessModeSourceClient readCoreProcessModeSourceObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.core.ProcessModeSource", object)) {
+            return haylen::core::ProcessModeSourceClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.ProcessModeSource", false);
+        return haylen::core::ProcessModeSourceClient();
+    }
+
     [[nodiscard]] static haylen::timers::TimersClient::Options readTimersTimersOptions(lua_State* L, int index) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -121,6 +157,11 @@ class TimersClientBinding final {
         lua_getfield(L, table, "processMode");
         if (!lua_isnil(L, -1)) {
             result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "parent");
+        if (!lua_isnil(L, -1)) {
+            result.parent = readCoreProcessModeSourceObject(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "unscaled");

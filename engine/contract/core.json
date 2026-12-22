@@ -2410,6 +2410,28 @@
       ]
     },
     {
+      "name": "ProcessModeSource",
+      "documentation": "The process mode that a timer or a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which can change while the timer or the tween lives.",
+      "lua": {"reason": "Scripts give a timer or a tween the mode of its owner through the `owner` of its options, and the engine follows the `processMode` of that owner, so no script implements a source."},
+      "functions": [
+        {
+          "name": "getProcessMode",
+          "documentation": "Returns the mode to follow now, where `inherit` counts as `pausable`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<ProcessMode>", "documentation": "The mode."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the source, which its receiver calls once the timer or the tween ended.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Application",
       "documentation": "The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame.",
       "lua": {"reason": "A language runtime is a plugin of the process that adds its kind before any app starts, so scripts never implement one."},

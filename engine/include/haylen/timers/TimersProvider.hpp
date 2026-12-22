@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `f318eae8473ec542ff9aaac25f36b25416f7aa234d6151159297aa096dc5c02a`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `de62b91d7cb8893462827f41ce5cc690461d70df0393d639d12e7e5f839292bc`.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +44,8 @@ class TimersProvider {
     virtual void cancel(HaylenHandle timer) = 0;
     virtual void pause(HaylenHandle timer) = 0;
     virtual void resume(HaylenHandle timer) = 0;
+    [[nodiscard]] virtual bool isActive(HaylenHandle timer) noexcept = 0;
+    [[nodiscard]] virtual bool isPaused(HaylenHandle timer) noexcept = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
 
   protected:
@@ -80,12 +82,20 @@ class TimersProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "resume", {}}, [&] { static_cast<TimersProvider*>(self)->resume(timer); });
     }
 
+    static bool isActiveEntry(void* self, HaylenHandle timer) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "isActive", {}}, [&]() noexcept { return static_cast<TimersProvider*>(self)->isActive(timer); });
+    }
+
+    static bool isPausedEntry(void* self, HaylenHandle timer) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "isPaused", {}}, [&]() noexcept { return static_cast<TimersProvider*>(self)->isPaused(timer); });
+    }
+
     static uint32_t getCountEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<TimersProvider*>(self)->getCount(); });
     }
 
     [[nodiscard]] static const HaylenTimersTimersTable& getTable() noexcept {
-        static constexpr HaylenTimersTimersTable table{.after = &TimersProvider::afterEntry, .every = &TimersProvider::everyEntry, .cancel = &TimersProvider::cancelEntry, .pause = &TimersProvider::pauseEntry, .resume = &TimersProvider::resumeEntry, .getCount = &TimersProvider::getCountEntry};
+        static constexpr HaylenTimersTimersTable table{.after = &TimersProvider::afterEntry, .every = &TimersProvider::everyEntry, .cancel = &TimersProvider::cancelEntry, .pause = &TimersProvider::pauseEntry, .resume = &TimersProvider::resumeEntry, .isActive = &TimersProvider::isActiveEntry, .isPaused = &TimersProvider::isPausedEntry, .getCount = &TimersProvider::getCountEntry};
         return table;
     }
 };

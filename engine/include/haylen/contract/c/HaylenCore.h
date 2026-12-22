@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6bc1d0cfcdc658f85ff3eb91fbb37a958f87ade7ba895e30a13e06a6b8d57c2d`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `62c54969c8511446651c6f1e6ff1cb9d36464d04a9ef7d29413f8252016eec09`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -437,6 +437,14 @@ typedef struct HaylenCoreStageHookTable {
     // Runs the hook in a run of its stage.
     HaylenResult (*run)(void* self, const HaylenCoreStageHookContext* context, HaylenError* error);
 } HaylenCoreStageHookTable;
+
+// The process mode that a timer or a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which can change while the timer or the tween lives.
+typedef struct HaylenCoreProcessModeSourceTable {
+    // Returns the mode to follow now, where `inherit` counts as `pausable`.
+    uint32_t (*getProcessMode)(void* self);
+    // Lets go of the source, which its receiver calls once the timer or the tween ended.
+    void (*release)(void* self);
+} HaylenCoreProcessModeSourceTable;
 
 // The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame.
 typedef struct HaylenCoreApplicationTable {

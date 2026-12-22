@@ -13,6 +13,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ProcessModeSourceProvider.hpp"
 #include "haylen/timers/TimersClient.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -33,6 +34,21 @@ class TimersTest : public ::testing::Test {
 
       private:
         int& releases;
+    };
+
+    // The mode of a parent that a test changes, which counts its releases.
+    class ParentSource final : public core::ProcessModeSourceProvider {
+      public:
+        [[nodiscard]] core::ProcessMode getProcessMode() noexcept override {
+            return mode;
+        }
+
+        void release() noexcept override {
+            ++releases;
+        }
+
+        core::ProcessMode mode = core::ProcessMode::Always;
+        int releases = 0;
     };
 
     [[nodiscard]] static TimersClient findTimers(const core::Engine& engine) {
@@ -63,9 +79,9 @@ TEST_F(TimersTest, FiresTimersWithTheirHandlesAndReleasesTheirCallbacksOnce) {
     const TimersClient timers = findTimers(fixture.engine());
     ASSERT_TRUE(timers.isPresent());
 
-    const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
+    const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
     const HaylenHandle once = timers.after(0.25F, record(), options);
-    const HaylenHandle twice = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = 2, .owner = 0, .next = nullptr});
+    const HaylenHandle twice = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 2, .owner = 0, .next = nullptr});
     const HaylenHandle paused = timers.every(0.1F, record(), options);
     timers.pause(paused);
     EXPECT_EQ(timers.getCount(), 3U);
@@ -94,7 +110,7 @@ TEST_F(TimersTest, EndsTheTimersOfAnOwnerAndRefusesWhatItCannotRun) {
     const core::LifetimesClient lifetimes(engine.findObject(core::Names::intern(core::LifetimesClient::kName)));
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
 
-    (void)timers.every(0.1F, record(), {.processMode = core::ProcessMode::Always, .unscaled = true, .count = -1, .owner = owner, .next = nullptr});
+    (void)timers.every(0.1F, record(), {.processMode = core::ProcessMode::Always, .parent = {}, .unscaled = true, .count = -1, .owner = owner, .next = nullptr});
     fixture.frames(1, 0.1);
     EXPECT_EQ(firings.size(), 1U);
     lifetimes.end(owner);
@@ -102,27 +118,58 @@ TEST_F(TimersTest, EndsTheTimersOfAnOwnerAndRefusesWhatItCannotRun) {
 
     // A cancelled timer never runs, and the end of its owner releases its callback before any update follows.
     const HaylenOwner other = lifetimes.create({.parent = 0, .next = nullptr});
-    const HaylenHandle cancelled = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = -1, .owner = other, .next = nullptr});
+    const HaylenHandle cancelled = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = other, .next = nullptr});
     timers.cancel(cancelled);
     lifetimes.end(other);
     EXPECT_EQ(releases, 2);
     fixture.frames(2, 0.1);
     EXPECT_EQ(firings.size(), 1U);
 
-    const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
+    const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
     EXPECT_EQ(resultOf([&] { (void)timers.every(0.1F, record(), options); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { (void)timers.after(std::numeric_limits<float>::infinity(), record(), options); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { (void)timers.after(0.1F, {}, options); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)timers.after(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = 0, .owner = owner, .next = nullptr}); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { (void)timers.after(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = owner, .next = nullptr}); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(resultOf([&] { timers.pause(99); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 5);
+}
+
+// A timer of the mode `inherit` follows the mode of its parent in every update, and its handle tells whether it lives and is paused.
+TEST_F(TimersTest, FollowsTheModeOfItsParentAndTellsItsState) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const TimersClient timers = findTimers(engine);
+    ParentSource parent;
+
+    const HaylenHandle timer = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = parent.getClient(), .unscaled = false, .count = -1, .owner = 0, .next = nullptr});
+    engine.setPaused(true);
+    fixture.frames(1, 0.1);
+    EXPECT_EQ(firings.size(), 1U);
+    parent.mode = core::ProcessMode::Pausable;
+    fixture.frames(1, 0.1);
+    EXPECT_EQ(firings.size(), 1U);
+
+    EXPECT_TRUE(timers.isActive(timer));
+    EXPECT_FALSE(timers.isPaused(timer));
+    timers.pause(timer);
+    EXPECT_TRUE(timers.isPaused(timer));
+    timers.cancel(timer);
+    fixture.frames(1, 0.01);
+    EXPECT_FALSE(timers.isActive(timer));
+    EXPECT_FALSE(timers.isPaused(timer));
+    EXPECT_EQ(parent.releases, 1);
+
+    // A refused timer releases its parent too.
+    const TimersClient::Options refused{.processMode = core::ProcessMode::Inherit, .parent = parent.getClient(), .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
+    EXPECT_EQ(resultOf([&] { (void)timers.every(0.1F, record(), refused); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(parent.releases, 2);
 }
 
 // A timer counts the frames that an app that redraws on change skips, and asks for the frame that fires it.
 TEST_F(TimersTest, AsksAnAppThatRedrawsOnChangeForTheFrameThatFiresATimer) {
     test::EngineFixture fixture({{"haylen.json", R"({"name": "Timers", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}});
     const TimersClient timers = findTimers(fixture.engine());
-    (void)timers.every(0.5F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = -1, .owner = 0, .next = nullptr});
+    (void)timers.every(0.5F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr});
 
     fixture.frames(16, 0.125);
     EXPECT_EQ(firings.size(), 4U);

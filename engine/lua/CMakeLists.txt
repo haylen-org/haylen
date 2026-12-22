@@ -93,6 +93,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/PluginsBinding.cpp
   src/core/SceneBinding.cpp
   src/core/ScriptedLoadingView.cpp
+  src/core/ScriptedProcessModeSource.cpp
   src/core/ScriptedScene.cpp
   src/core/ScriptedSnapshotPart.cpp
   src/core/ScriptedStageHook.cpp

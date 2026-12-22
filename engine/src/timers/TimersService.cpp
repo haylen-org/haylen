@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "core/ParentMode.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -13,20 +14,22 @@
 
 namespace haylen::timers {
 
-// The callback is held before anything can fail, so a refused timer releases it too.
+// The callback and the parent are held before anything can fail, so a refused timer releases them too.
 HaylenHandle TimersService::after(float seconds, HaylenCallback fired, const TimersClient::Options& options) {
+    std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
-    const core::TimerScheduler::Options scheduled = toScheduled(options);
+    const core::TimerScheduler::Options scheduled = toScheduled(options, std::move(parentMode));
     return keep(timers.after(seconds, std::move(run), scheduled));
 }
 
 HaylenHandle TimersService::every(float seconds, HaylenCallback fired, const TimersClient::Options& options) {
+    std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
     if (options.count == 0) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A repeating timer needs a positive count, or -1 to repeat until it is cancelled.");
     }
 
-    const core::TimerScheduler::Options scheduled = toScheduled(options);
+    const core::TimerScheduler::Options scheduled = toScheduled(options, std::move(parentMode));
     return keep(timers.every(seconds, std::move(run), options.count, scheduled));
 }
 
@@ -41,6 +44,16 @@ void TimersService::pause(HaylenHandle timer) {
 
 void TimersService::resume(HaylenHandle timer) {
     find(timer).setBlocked(false);
+}
+
+bool TimersService::isActive(HaylenHandle timer) noexcept {
+    const auto found = started.find(timer);
+    return found != started.end() && found->second.isConnected();
+}
+
+bool TimersService::isPaused(HaylenHandle timer) noexcept {
+    const auto found = started.find(timer);
+    return found != started.end() && found->second.isConnected() && found->second.isBlocked();
 }
 
 std::uint32_t TimersService::getCount() noexcept {
@@ -72,8 +85,8 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
     // clang-format on
 }
 
-core::TimerScheduler::Options TimersService::toScheduled(const TimersClient::Options& options) const {
-    return {.processMode = options.processMode, .parentMode = {}, .unscaled = options.unscaled, .owner = lifetimes->toLifetime(options.owner)};
+core::TimerScheduler::Options TimersService::toScheduled(const TimersClient::Options& options, std::function<core::ProcessMode()> parentMode) const {
+    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .owner = lifetimes->toLifetime(options.owner)};
 }
 
 HaylenHandle TimersService::keep(core::Connection connection) {

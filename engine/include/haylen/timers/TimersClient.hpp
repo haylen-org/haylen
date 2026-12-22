@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `0c7e02b254bbab2830fb38d0852b26f4de0e984a147a608ff16322064b183efa`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `f0e43f45cdf9231b81fed385d1561641be462b7ad10261d11194b19f3538568e`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/contract/c/HaylenTimers.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ProcessModeSourceClient.hpp"
 
 namespace haylen::timers {
 
@@ -37,6 +38,7 @@ class TimersClient final {
     // How a timer runs.
     struct Options {
         haylen::core::ProcessMode processMode{};
+        haylen::core::ProcessModeSourceClient parent{};
         bool unscaled{};
         std::int32_t count{};
         HaylenOwner owner{};
@@ -47,6 +49,7 @@ class TimersClient final {
             result.header.type = HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE;
             result.header.next = value.next;
             result.processMode = static_cast<std::uint32_t>(value.processMode);
+            result.parent = value.parent.getObject();
             result.unscaled = value.unscaled;
             result.count = value.count;
             result.owner = value.owner;
@@ -55,6 +58,7 @@ class TimersClient final {
         [[nodiscard]] static Options fromC(const HaylenTimersTimersOptions& value) noexcept {
             Options result;
             result.processMode = static_cast<haylen::core::ProcessMode>(value.processMode);
+            result.parent = haylen::core::ProcessModeSourceClient(value.parent);
             result.unscaled = value.unscaled;
             result.count = value.count;
             result.owner = value.owner;
@@ -109,6 +113,14 @@ class TimersClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, timer, failure.getError());
         failure.check(code, kName, "resume");
+    }
+
+    [[nodiscard]] bool isActive(HaylenHandle timer) const noexcept {
+        return table->isActive(self, timer);
+    }
+
+    [[nodiscard]] bool isPaused(HaylenHandle timer) const noexcept {
+        return table->isPaused(self, timer);
     }
 
     [[nodiscard]] std::uint32_t getCount() const noexcept {

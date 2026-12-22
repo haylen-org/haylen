@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dc27f6187cc5c5de072f0054f3e4470eeda4496b9c5020f16e971259c7829981`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5786f8b488a0048bb405215a87f021ff1755445145e9ade061454459d1de858`.
 #pragma once
 
 #include <exception>
@@ -79,6 +79,38 @@ class ScriptedTimers final : public haylen::timers::TimersProvider, public hayle
         // clang-format on
     }
 
+    [[nodiscard]] bool isActive(HaylenHandle timer) noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isActive", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, timer);
+                callMethod(L, 1, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] bool isPaused(HaylenHandle timer) noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isPaused", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, timer);
+                callMethod(L, 1, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
     [[nodiscard]] std::uint32_t getCount() noexcept override {
         std::uint32_t result{};
         try {
@@ -102,9 +134,11 @@ class ScriptedTimers final : public haylen::timers::TimersProvider, public hayle
     }
 
     static void pushTimersTimersOptions(lua_State* L, const haylen::timers::TimersClient::Options& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.processMode);
         lua_setfield(L, -2, "processMode");
+        haylen::lua::ContractValues::pushObject(L, value.parent.getObject(), "haylen.core.ProcessModeSource");
+        lua_setfield(L, -2, "parent");
         haylen::lua::Stack::push(L, value.unscaled);
         lua_setfield(L, -2, "unscaled");
         haylen::lua::Stack::push(L, value.count);

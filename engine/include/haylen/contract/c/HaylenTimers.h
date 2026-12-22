@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `3a0df37d7bb58ef3295ac1aed12735bb344f392dbc4073a88e74e72c09a6ac20`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `42c3bea136b9b16759281bac98eb317cf7ad7383cdce58666f4aae4e99098597`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -24,6 +24,7 @@ static const uint64_t HAYLEN_TIMERS_TIMERS_FIRED_TYPE = 0xDC9561939DCCB1B6ULL;
 typedef struct HaylenTimersTimersOptions {
     HaylenStruct header;
     uint32_t processMode;
+    HaylenObject parent;
     bool unscaled;
     int32_t count;
     HaylenOwner owner;
@@ -47,6 +48,10 @@ typedef struct HaylenTimersTimersTable {
     HaylenResult (*pause)(void* self, HaylenHandle timer, HaylenError* error);
     // Lets a paused timer run again from where it stood.
     HaylenResult (*resume)(void* self, HaylenHandle timer, HaylenError* error);
+    // Tells whether a timer can still fire, which it cannot once it was cancelled, its owner ended or it fired for the last time.
+    bool (*isActive)(void* self, HaylenHandle timer);
+    // Tells whether a timer is paused by `pause`, which a timer that ended never is.
+    bool (*isPaused)(void* self, HaylenHandle timer);
     // Counts the timers that have not ended, which the statistics of the engine show.
     uint32_t (*getCount)(void* self);
 } HaylenTimersTimersTable;

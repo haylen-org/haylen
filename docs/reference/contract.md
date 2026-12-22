@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 192 of the contract.
+The engine follows version 193 of the contract.
 
 ## The context ai
 
@@ -1376,6 +1376,17 @@ What a run of a hook receives.
 | `frame` | `u64` | The number of the frame. |
 | `delta` | `f64` | The seconds since the last frame. |
 | `step` | `f64` | The seconds of the fixed step of the app, by which the stage `haylen.stage.fixedUpdate` advances. |
+
+### `haylen.core.ProcessModeSource`
+
+An interface. The process mode that a timer or a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which can change while the timer or the tween lives. The C++ layer calls it through `core::ProcessModeSourceClient` and implements it through `core::ProcessModeSourceProvider`.
+
+In Lua: Scripts give a timer or a tween the mode of its owner through the `owner` of its options, and the engine follows the `processMode` of that owner, so no script implements a source.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getProcessMode()` | `enum<ProcessMode>` | `frame` | None | Returns the mode to follow now, where `inherit` counts as `pausable`. |
+| `release()` | Nothing | `frame` | None | Lets go of the source, which its receiver calls once the timer or the tween ended. |
 
 ### `haylen.core.Application`
 
@@ -9405,6 +9416,8 @@ In Lua: the module `haylen.timer` reaches it.
 | `cancel(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Cancels a timer, which then never fires again. |
 | `pause(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Pauses a timer where it is. |
 | `resume(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Lets a paused timer run again from where it stood. |
+| `isActive(timer: handle<Timer>)` | `bool` | `frame` | None | Tells whether a timer can still fire, which it cannot once it was cancelled, its owner ended or it fired for the last time. |
+| `isPaused(timer: handle<Timer>)` | `bool` | `frame` | None | Tells whether a timer is paused by `pause`, which a timer that ended never is. |
 | `getCount()` | `u32` | `frame` | None | Counts the timers that have not ended, which the statistics of the engine show. |
 
 #### The struct `Timers.Fired` of timers
@@ -9421,7 +9434,8 @@ How a timer runs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `processMode` | `enum<core.ProcessMode>` | How the timer behaves while the game is paused, where `inherit` counts as `pausable`. |
+| `processMode` | `enum<core.ProcessMode>` | How the timer behaves while the game is paused, where `inherit` follows the `parent`, or counts as `pausable` without one. |
+| `parent` | `object<core.ProcessModeSource>` | The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the timer releases once it ended, also when the call fails, or null for none. |
 | `unscaled` | `bool` | Whether the timer counts real time, ignoring the time scale. |
 | `count` | `i32` | How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it. |
 | `owner` | `owner` | The owner whose end cancels the timer before it would fire again, or 0. |

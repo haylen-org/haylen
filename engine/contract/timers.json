@@ -26,7 +26,12 @@
             {
               "name": "processMode",
               "type": "enum<core.ProcessMode>",
-              "documentation": "How the timer behaves while the game is paused, where `inherit` counts as `pausable`."
+              "documentation": "How the timer behaves while the game is paused, where `inherit` follows the `parent`, or counts as `pausable` without one."
+            },
+            {
+              "name": "parent",
+              "type": "object<core.ProcessModeSource>",
+              "documentation": "The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the timer releases once it ended, also when the call fails, or null for none."
             },
             {
               "name": "unscaled",
@@ -153,6 +158,40 @@
               "documentation": "The timer."
             }
           ]
+        },
+        {
+          "name": "isActive",
+          "documentation": "Tells whether a timer can still fire, which it cannot once it was cancelled, its owner ended or it fired for the last time.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "timer",
+              "type": "handle<Timer>",
+              "documentation": "The timer, which may have ended."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the timer can still fire."
+          }
+        },
+        {
+          "name": "isPaused",
+          "documentation": "Tells whether a timer is paused by `pause`, which a timer that ended never is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "timer",
+              "type": "handle<Timer>",
+              "documentation": "The timer, which may have ended."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the timer is paused."
+          }
         },
         {
           "name": "getCount",

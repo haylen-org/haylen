@@ -419,6 +419,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/MessagePackReader.cpp
   src/core/MessagePackWriter.cpp
   src/core/Names.cpp
+  src/core/ParentMode.cpp
   src/core/Plugin.cpp
   src/core/PluginDefinition.cpp
   src/core/PluginSet.cpp
