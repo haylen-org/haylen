@@ -257,12 +257,12 @@ TEST_F(InputTest, GamepadEdgesAxesAndDeadzones) {
     EXPECT_TRUE(input.isGamepadReleased(0, GamepadButton::South));
     EXPECT_FALSE(input.isGamepadPressed(0, GamepadButton::South));
     EXPECT_NEAR(input.getGamepadAxis(0, GamepadAxis::LeftX), 0.5F, 1e-5F);
-    EXPECT_NEAR(input.getGamepadStick(0, false).x, 0.5F, 1e-5F);
-    EXPECT_EQ(input.getGamepadStick(0, true), haylen::math::Vec2{});
+    EXPECT_NEAR(input.getGamepadStick(0, haylen::input::GamepadStick::Left).x, 0.5F, 1e-5F);
+    EXPECT_EQ(input.getGamepadStick(0, haylen::input::GamepadStick::Right), haylen::math::Vec2{});
 
     input.setGamepadDeadzone(0.7F);
     EXPECT_EQ(input.getGamepadDeadzone(), 0.7F);
-    EXPECT_EQ(input.getGamepadStick(0, false), haylen::math::Vec2{});
+    EXPECT_EQ(input.getGamepadStick(0, haylen::input::GamepadStick::Left), haylen::math::Vec2{});
 
     // A negative dead zone would move a resting stick, and one of 1 or more would silence every axis.
     EXPECT_THROW(input.setGamepadDeadzone(-0.1F), std::invalid_argument);
@@ -275,7 +275,7 @@ TEST_F(InputTest, GamepadEdgesAxesAndDeadzones) {
     EXPECT_FALSE(input.isGamepadPressed(7, GamepadButton::South));
     EXPECT_FALSE(input.isGamepadReleased(7, GamepadButton::South));
     EXPECT_EQ(input.getGamepadAxis(7, GamepadAxis::LeftX), 0.0F);
-    EXPECT_EQ(input.getGamepadStick(7, false), haylen::math::Vec2{});
+    EXPECT_EQ(input.getGamepadStick(7, haylen::input::GamepadStick::Left), haylen::math::Vec2{});
 }
 
 // A button that the engine finds down as it starts, such as one of the hold that left an app that another app launched, reaches the app only once it is pressed again.

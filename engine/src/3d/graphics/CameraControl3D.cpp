@@ -63,8 +63,8 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
 
     // The pad of a gamepad and the arrows of a TV remote move, the left stick moves, the right stick rotates and the triggers zoom.
     const std::size_t pad = options.gamepad;
-    const math::Vec2 leftStick = devices.getGamepadStick(pad, false);
-    const math::Vec2 rightStick = devices.getGamepadStick(pad, true);
+    const math::Vec2 leftStick = devices.getGamepadStick(pad, input::GamepadStick::Left);
+    const math::Vec2 rightStick = devices.getGamepadStick(pad, input::GamepadStick::Right);
     const float padX = (devices.isGamepadDown(pad, input::GamepadButton::DpadRight) ? 1.0F : 0.0F) - (devices.isGamepadDown(pad, input::GamepadButton::DpadLeft) ? 1.0F : 0.0F);
     const float padY = (devices.isGamepadDown(pad, input::GamepadButton::DpadDown) ? 1.0F : 0.0F) - (devices.isGamepadDown(pad, input::GamepadButton::DpadUp) ? 1.0F : 0.0F);
     result.move.x = std::clamp(result.move.x + leftStick.x + padX, -1.0F, 1.0F);

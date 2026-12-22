@@ -104,7 +104,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         }
 
         binding.source = *stick == Stick::Tilt ? Source::TiltStick : Source::GamepadStick;
-        binding.rightStick = *stick == Stick::Right;
+        binding.gamepadStick = *stick == Stick::Right ? GamepadStick::Right : GamepadStick::Left;
         return binding;
     }
     case Prefix::Tilt:
@@ -150,7 +150,7 @@ std::string ActionMap::Binding::toString() const {
     case Source::GamepadAxis:
         return write(Prefix::Axis, core::EnumNames<input::GamepadAxis>::name(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
     case Source::GamepadStick:
-        return write(Prefix::Stick, core::EnumNames<Stick>::name(rightStick ? Stick::Right : Stick::Left));
+        return write(Prefix::Stick, core::EnumNames<GamepadStick>::name(gamepadStick));
     case Source::Tilt:
         return write(Prefix::Tilt, tiltY ? "y" : "x") + (direction > 0.0F ? "+" : "-");
     case Source::TiltStick:
@@ -828,13 +828,13 @@ bool ActionMap::overlaps(const Binding& first, const Binding& second) noexcept {
         return second.source == Source::GamepadButton && first.gamepadButton == second.gamepadButton;
     case Source::GamepadAxis:
         if (second.source == Source::GamepadStick) {
-            const std::optional<bool> right = getStickOfAxis(first.gamepadAxis);
-            return right && *right == second.rightStick;
+            const std::optional<GamepadStick> stick = getStickOfAxis(first.gamepadAxis);
+            return stick && *stick == second.gamepadStick;
         }
 
         return second.source == Source::GamepadAxis && first.gamepadAxis == second.gamepadAxis && directions;
     case Source::GamepadStick:
-        return second.source == Source::GamepadStick && first.rightStick == second.rightStick;
+        return second.source == Source::GamepadStick && first.gamepadStick == second.gamepadStick;
     case Source::Tilt:
         return second.source == Source::Tilt && first.tiltY == second.tiltY && directions;
     case Source::TiltStick:
@@ -850,14 +850,14 @@ bool ActionMap::overlaps(const Binding& first, const Binding& second) noexcept {
 }
 
 // Whether the axis belongs to the right stick, or nothing for a trigger.
-std::optional<bool> ActionMap::getStickOfAxis(GamepadAxis axis) noexcept {
+std::optional<GamepadStick> ActionMap::getStickOfAxis(GamepadAxis axis) noexcept {
     switch (axis) {
     case GamepadAxis::LeftX:
     case GamepadAxis::LeftY:
-        return false;
+        return GamepadStick::Left;
     case GamepadAxis::RightX:
     case GamepadAxis::RightY:
-        return true;
+        return GamepadStick::Right;
     case GamepadAxis::LeftTrigger:
     case GamepadAxis::RightTrigger:
         return std::nullopt;
@@ -998,16 +998,16 @@ math::Vec2 ActionMap::getBindingVector(const Binding& binding, const Input& inpu
     }
 
     if (devices.gamepads == Devices::Gamepads::One) {
-        return isStickCaptured(devices.gamepad, binding.rightStick) ? math::Vec2{} : input.getGamepadStick(devices.gamepad, binding.rightStick);
+        return isStickCaptured(devices.gamepad, binding.gamepadStick) ? math::Vec2{} : input.getGamepadStick(devices.gamepad, binding.gamepadStick);
     }
 
     math::Vec2 strongestStick{};
     for (std::size_t index = 0; index < Input::kMaxGamepads; ++index) {
-        if (isStickCaptured(index, binding.rightStick)) {
+        if (isStickCaptured(index, binding.gamepadStick)) {
             continue;
         }
 
-        const math::Vec2 stick = input.getGamepadStick(index, binding.rightStick);
+        const math::Vec2 stick = input.getGamepadStick(index, binding.gamepadStick);
         if (stick.getLengthSquared() > strongestStick.getLengthSquared()) {
             strongestStick = stick;
         }
@@ -1395,7 +1395,8 @@ bool ActionMap::isGamepadAxisCaptured(std::size_t index, GamepadAxis axis) const
     return index < Input::kMaxGamepads && code < Controls::kGamepadAxisCount && capturedAxes[index].test(code);
 }
 
-bool ActionMap::isStickCaptured(std::size_t index, bool right) const noexcept {
+bool ActionMap::isStickCaptured(std::size_t index, GamepadStick stick) const noexcept {
+    const bool right = stick == GamepadStick::Right;
     return isGamepadAxisCaptured(index, right ? GamepadAxis::RightX : GamepadAxis::LeftX) || isGamepadAxisCaptured(index, right ? GamepadAxis::RightY : GamepadAxis::LeftY);
 }
 

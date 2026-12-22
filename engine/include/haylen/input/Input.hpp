@@ -20,6 +20,7 @@
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/Filters.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/input/GamepadStick.hpp"
 #include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
@@ -151,7 +152,7 @@ class Input final {
     [[nodiscard]] bool isGamepadPressed(std::size_t index, GamepadButton button) const noexcept;
     [[nodiscard]] bool isGamepadReleased(std::size_t index, GamepadButton button) const noexcept;
     [[nodiscard]] float getGamepadAxis(std::size_t index, GamepadAxis axis) const noexcept;
-    [[nodiscard]] math::Vec2 getGamepadStick(std::size_t index, bool rightStick) const noexcept;
+    [[nodiscard]] math::Vec2 getGamepadStick(std::size_t index, GamepadStick stick) const noexcept;
 
     // How far a gamepad leans from lying flat, read from the gravity that its accelerometer measures, as a vector up to 1 that follows design space like a stick: x grows as its right side goes down and y as its near side goes down, so a ball that rolls with it moves by the vector times gravity. It is zero while the accelerometer of the gamepad does not run.
     [[nodiscard]] math::Vec2 getGamepadTilt(std::size_t index) const noexcept;

@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
@@ -30,9 +29,6 @@ namespace haylen::lua::input {
 // Installs `haylen.input`, which reads the keyboard, the mouse, touches, gamepads, gestures, virtual controls and the action map.
 class InputBinding final {
   public:
-    // The stick of a gamepad that `input.gamepadStick` reads.
-    enum class Stick { Left, Right };
-
     static void install(lua_State* L);
 
     // Pushes an event as a table with positions converted to design coordinates, or in the points of the display that a plugin provides for an event of that display, whose id the field `display` names.
@@ -138,11 +134,3 @@ class InputBinding final {
 };
 
 } // namespace haylen::lua::input
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::lua::input::InputBinding::Stick> : EnumTable<haylen::lua::input::InputBinding::Stick> {
-    static constexpr std::array<Entry, 2> kNames{{{"left", Value::Left}, {"right", Value::Right}}};
-};
-
-} // namespace haylen::core

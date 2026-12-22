@@ -19,6 +19,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadAxis.hpp"
 #include "haylen/input/GamepadButton.hpp"
+#include "haylen/input/GamepadStick.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
@@ -73,7 +74,7 @@ class ActionMap final {
         GamepadButton gamepadButton = GamepadButton::South;
         GamepadAxis gamepadAxis = GamepadAxis::LeftX;
         float direction = 1.0F;
-        bool rightStick = false;
+        GamepadStick gamepadStick = GamepadStick::Left;
         bool tiltY = false;
         bool directed = false;
         std::string name{};
@@ -348,7 +349,7 @@ class ActionMap final {
     [[nodiscard]] bool isEnabled(const Action& action) const noexcept;
     [[nodiscard]] bool isTaken(const Binding& binding, int priority) const noexcept;
     [[nodiscard]] static bool overlaps(const Binding& first, const Binding& second) noexcept;
-    [[nodiscard]] static std::optional<bool> getStickOfAxis(GamepadAxis axis) noexcept;
+    [[nodiscard]] static std::optional<GamepadStick> getStickOfAxis(GamepadAxis axis) noexcept;
     [[nodiscard]] static Context readContext(const core::Json& entry);
 
     // Lua hands an empty table over as an empty object, which reads as an empty list.
@@ -368,7 +369,7 @@ class ActionMap final {
     [[nodiscard]] float getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] std::string_view getVirtualName(const Binding& binding) const noexcept;
     [[nodiscard]] const State* find(std::string_view name) const noexcept;
-    [[nodiscard]] bool isStickCaptured(std::size_t index, bool right) const noexcept;
+    [[nodiscard]] bool isStickCaptured(std::size_t index, GamepadStick stick) const noexcept;
     void holdCaptured(const Input& input) noexcept;
 
     std::vector<State> actions;

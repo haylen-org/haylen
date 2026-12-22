@@ -26,6 +26,7 @@
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/input/GamepadStick.hpp"
 #include "haylen/input/Gamepads.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/GlyphSets.hpp"
@@ -461,8 +462,8 @@ int InputBinding::gamepadAxis(lua_State* L) {
 }
 
 int InputBinding::gamepadStick(lua_State* L) {
-    const Stick stick = lua::Stack::read<Stick>(L, 1);
-    return pushPair(L, getInput(L).getGamepadStick(readGamepadIndex(L, 2), stick == Stick::Right));
+    const auto stick = lua::Stack::read<haylen::input::GamepadStick>(L, 1);
+    return pushPair(L, getInput(L).getGamepadStick(readGamepadIndex(L, 2), stick));
 }
 
 // Returns the lowest index of a gamepad that pressed the button in this frame, or any button when none is named, or nil, which a screen where players join with their own gamepad reads.

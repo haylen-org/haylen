@@ -510,14 +510,14 @@ float Input::getGamepadAxis(std::size_t index, GamepadAxis axis) const noexcept 
     return applyDeadzone(gamepads[index].axes[static_cast<std::size_t>(axis)], deadzone);
 }
 
-math::Vec2 Input::getGamepadStick(std::size_t index, bool rightStick) const noexcept {
+math::Vec2 Input::getGamepadStick(std::size_t index, GamepadStick stick) const noexcept {
     if (index >= kMaxGamepads) {
         return {};
     }
 
     const auto& axes = gamepads[index].axes;
     const auto axis = [&axes](GamepadAxis which) { return axes[static_cast<std::size_t>(which)]; };
-    const math::Vec2 raw = rightStick ? math::Vec2{axis(GamepadAxis::RightX), axis(GamepadAxis::RightY)} : math::Vec2{axis(GamepadAxis::LeftX), axis(GamepadAxis::LeftY)};
+    const math::Vec2 raw = stick == GamepadStick::Right ? math::Vec2{axis(GamepadAxis::RightX), axis(GamepadAxis::RightY)} : math::Vec2{axis(GamepadAxis::LeftX), axis(GamepadAxis::LeftY)};
 
     // Radial dead zone keeps diagonal movement smooth, unlike per-axis clipping.
     const float magnitude = raw.getLength();

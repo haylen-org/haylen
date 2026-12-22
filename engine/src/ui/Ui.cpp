@@ -695,8 +695,8 @@ void Ui::addCapture(input::ActionMap::Capture& capture, const std::vector<input:
             capture.axes.set(static_cast<std::size_t>(binding.gamepadAxis));
             break;
         case input::ActionMap::Binding::Source::GamepadStick:
-            capture.axes.set(static_cast<std::size_t>(binding.rightStick ? input::GamepadAxis::RightX : input::GamepadAxis::LeftX));
-            capture.axes.set(static_cast<std::size_t>(binding.rightStick ? input::GamepadAxis::RightY : input::GamepadAxis::LeftY));
+            capture.axes.set(static_cast<std::size_t>(binding.gamepadStick == input::GamepadStick::Right ? input::GamepadAxis::RightX : input::GamepadAxis::LeftX));
+            capture.axes.set(static_cast<std::size_t>(binding.gamepadStick == input::GamepadStick::Right ? input::GamepadAxis::RightY : input::GamepadAxis::LeftY));
             break;
         default:
             break;

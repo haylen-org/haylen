@@ -75,7 +75,7 @@ Gizmo::Input Gizmo::readInput(const input::Input& devices, const ReadOptions& re
     const float keysY = (devices.isKeyDown(input::Key::Down) ? 1.0F : 0.0F) - (devices.isKeyDown(input::Key::Up) ? 1.0F : 0.0F);
     const float padX = (devices.isGamepadDown(pad, input::GamepadButton::DpadRight) ? 1.0F : 0.0F) - (devices.isGamepadDown(pad, input::GamepadButton::DpadLeft) ? 1.0F : 0.0F);
     const float padY = (devices.isGamepadDown(pad, input::GamepadButton::DpadDown) ? 1.0F : 0.0F) - (devices.isGamepadDown(pad, input::GamepadButton::DpadUp) ? 1.0F : 0.0F);
-    const math::Vec2 stick = devices.getGamepadStick(pad, false);
+    const math::Vec2 stick = devices.getGamepadStick(pad, input::GamepadStick::Left);
     result.steer = {std::clamp(keysX + padX + stick.x, -1.0F, 1.0F), std::clamp(keysY + padY + stick.y, -1.0F, 1.0F)};
     return result;
 }
