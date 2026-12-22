@@ -53,6 +53,7 @@ class ContractNavMesh3D final : public NavMeshBackend3D {
     void update(core::JobSystem* jobs) override;
     void whenUpToDate(std::function<void(std::string)> callback) override;
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept override;
+    [[nodiscard]] bool isUpToDate() const noexcept override;
 
     [[nodiscard]] NavMesh3D::Triangles getTriangles() const override;
     void debugDraw(const debug::DebugDrawClient& target) const override;

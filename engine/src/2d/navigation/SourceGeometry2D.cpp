@@ -1,5 +1,6 @@
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -104,6 +105,59 @@ void SourceGeometry2D::addLink(const NavLink2D& link) {
     requireLink(link);
     requireArea(link.area);
     links.push_back(link);
+}
+
+SourceGeometry2D SourceGeometry2D::fromLists(const Lists& lists) {
+    SourceGeometry2D geometry;
+    for (const std::string& area : lists.areas) {
+        geometry.requireArea(area);
+    }
+    if (!std::ranges::equal(geometry.areas, lists.areas)) {
+        throw std::invalid_argument("The areas of the geometry of a navigation mesh list each name once, with \"ground\" first and without \"none\".");
+    }
+
+    if (lists.points.size() % 2 != 0) {
+        throw std::invalid_argument("The points of the geometry of a navigation mesh need two numbers each.");
+    }
+    if (lists.polygonAreas.size() != lists.polygons.size()) {
+        throw std::invalid_argument("The geometry of a navigation mesh needs one area for each polygon.");
+    }
+
+    const std::size_t pointTotal = lists.points.size() / 2;
+    std::size_t first = 0;
+    for (std::size_t polygon = 0; polygon < lists.polygons.size(); ++polygon) {
+        const std::size_t count = lists.polygons[polygon];
+        if (count > pointTotal - first) {
+            throw std::invalid_argument("Polygon " + std::to_string(polygon + 1) + " of the geometry of a navigation mesh names " + std::to_string(count) + " points, but only " + std::to_string(pointTotal - first) + " points follow the polygons before it.");
+        }
+
+        const std::uint32_t area = lists.polygonAreas[polygon];
+        if (area > geometry.areas.size()) {
+            throw std::invalid_argument("Polygon " + std::to_string(polygon + 1) + " of the geometry of a navigation mesh names area " + std::to_string(area) + ", but the geometry holds " + std::to_string(geometry.areas.size()) + " areas besides \"none\".");
+        }
+
+        std::vector<math::Vec2> outline;
+        outline.reserve(count);
+        for (std::size_t point = first; point < first + count; ++point) {
+            outline.push_back({lists.points[point * 2], lists.points[point * 2 + 1]});
+        }
+
+        first += count;
+        geometry.add(std::move(outline), static_cast<std::uint8_t>(area));
+    }
+    if (first != pointTotal) {
+        throw std::invalid_argument("The polygons of the geometry of a navigation mesh use " + std::to_string(first) + " of its " + std::to_string(pointTotal) + " points.");
+    }
+
+    // A link that names an area that the lists lack would add it, so the areas must stay as they came.
+    for (const NavLink2D& link : lists.links) {
+        geometry.addLink(link);
+    }
+    if (geometry.areas.size() != lists.areas.size()) {
+        throw std::invalid_argument("A link of the geometry of a navigation mesh names an area that the areas of the geometry do not list.");
+    }
+
+    return geometry;
 }
 
 } // namespace haylen::navigation2d

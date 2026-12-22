@@ -463,7 +463,8 @@
             {"name": "polygons", "type": "u32", "documentation": "The polygons."},
             {"name": "obstacles", "type": "u32", "documentation": "The obstacles."},
             {"name": "links", "type": "u32", "documentation": "The links."},
-            {"name": "pendingTiles", "type": "u32", "documentation": "The tiles that wait to rebuild."}
+            {"name": "pendingTiles", "type": "u32", "documentation": "The tiles that wait to rebuild."},
+            {"name": "upToDate", "type": "bool", "documentation": "Whether no tile waits to rebuild and every link joined the mesh."}
           ]
         },
         {
@@ -736,7 +737,7 @@
     {
       "name": "Backend3D",
       "documentation": "A backend of 3D navigation by name, such as the built-in `recast`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend.",
-      "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.bake` and `navigation3d.bakeAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses."},
+      "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.buildNavMesh` and `navigation3d.buildNavMeshAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses."},
       "functions": [
         {"name": "getName", "documentation": "Returns the name that apps choose the backend by, such as `recast`.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "string", "documentation": "The name."}},
         {
@@ -769,7 +770,7 @@
       "name": "Backends3D",
       "kind": "registry",
       "documentation": "The backends that bake the 3D navigation meshes of an app, by name, with the built-in `recast` among them. The key `navigation3d.backend` of `haylen.json` chooses the backend of new meshes, which is the first one added without it, and a mesh that a backend made stays usable after the backend leaves.",
-      "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.bake` and `navigation3d.bakeAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses."},
+      "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.buildNavMesh` and `navigation3d.buildNavMeshAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses."},
       "functions": [
         {
           "name": "add",

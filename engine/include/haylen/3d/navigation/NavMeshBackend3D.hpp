@@ -66,6 +66,8 @@ class NavMeshBackend3D {
     virtual void update(core::JobSystem* jobs) = 0;
     virtual void whenUpToDate(std::function<void(std::string)> callback) = 0;
     [[nodiscard]] virtual std::size_t getPendingTileCount() const noexcept = 0;
+    // Tells whether no tile waits for its rebuild and every link joined the mesh.
+    [[nodiscard]] virtual bool isUpToDate() const noexcept = 0;
 
     [[nodiscard]] virtual NavMesh3D::Triangles getTriangles() const = 0;
     virtual void debugDraw(const debug::DebugDrawClient& target) const = 0;

@@ -5,19 +5,27 @@
 #include <string>
 #include <utility>
 
+#include "2d/navigation/Backends2DService.hpp"
+#include "haylen/2d/navigation/Backends2DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::navigation2d {
 
+Navigation2DPlugin::Navigation2DPlugin() : backendsService(std::make_unique<Backends2DService>(backends)) {}
+
+Navigation2DPlugin::~Navigation2DPlugin() = default;
+
 void Navigation2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.navigation2d");
     definition.setName("2D navigation");
     definition.provide(*this);
+    definition.provide(Backends2DClient::kName, backendsService->getObject());
     definition.readSection(kSection);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Navigation2DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -26,6 +34,7 @@ void Navigation2DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation2DPlugin::start(core::Engine& engine) {
     readSection(engine.getConfig());
+    backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
 
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh2D>, std::shared_ptr<NavMesh2D>, NavMesh2D>({
@@ -76,6 +85,7 @@ void Navigation2DPlugin::stop(core::Engine&) {
 
     meshes.clear();
     crowds.clear();
+    backendsService->stop();
 }
 
 void Navigation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

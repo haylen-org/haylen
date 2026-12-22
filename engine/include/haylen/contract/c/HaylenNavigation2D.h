@@ -1,0 +1,444 @@
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `743af1dfb6d3d30c47b1c66f6f1a2c8330b32bcf00786f24be3e42ea6ee784fa`.
+#pragma once
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenDebug.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.
+
+// How an agent crosses a link.
+enum HaylenNavigation2DLinkKind2D { HAYLEN_NAVIGATION2D_LINK_KIND2D_JUMP = 0, HAYLEN_NAVIGATION2D_LINK_KIND2D_LADDER = 1, HAYLEN_NAVIGATION2D_LINK_KIND2D_TELEPORT = 2 };
+
+// The cost of walking each of the 64 areas of a mesh and the areas that a search never enters.
+typedef struct HaylenNavigation2DAreaCosts2D {
+    HaylenStruct header;
+    const float* costs;
+    size_t costsCount;
+    uint64_t excludedAreas;
+} HaylenNavigation2DAreaCosts2D;
+
+// The id of the type of `HaylenNavigation2DAreaCosts2D`, the hash of `haylen.navigation2d.AreaCosts2D`.
+static const uint64_t HAYLEN_NAVIGATION2D_AREA_COSTS2D_TYPE = 0x67A858BCB979C3BBULL;
+
+// A link between two points of a mesh that an agent crosses by its kind, such as a jump over a river.
+typedef struct HaylenNavigation2DLink2D {
+    HaylenStruct header;
+    HaylenVec2 start;
+    HaylenVec2 end;
+    float radius;
+    bool bidirectional;
+    uint32_t kind;
+    HaylenString area;
+} HaylenNavigation2DLink2D;
+
+// The id of the type of `HaylenNavigation2DLink2D`, the hash of `haylen.navigation2d.Link2D`.
+static const uint64_t HAYLEN_NAVIGATION2D_LINK2D_TYPE = 0x1B5167B5A7EAE3A6ULL;
+
+// The geometry that a mesh bakes from, which the engine checked: polygons with the area that each paints, in the order they paint, and the links.
+typedef struct HaylenNavigation2DGeometry2D {
+    HaylenStruct header;
+    const HaylenString* areas;
+    size_t areasCount;
+    const float* points;
+    size_t pointsCount;
+    const uint32_t* polygons;
+    size_t polygonsCount;
+    const uint32_t* polygonAreas;
+    size_t polygonAreasCount;
+    const HaylenNavigation2DLink2D* links;
+    size_t linksCount;
+} HaylenNavigation2DGeometry2D;
+
+// The id of the type of `HaylenNavigation2DGeometry2D`, the hash of `haylen.navigation2d.Geometry2D`.
+static const uint64_t HAYLEN_NAVIGATION2D_GEOMETRY2D_TYPE = 0x8C30866914311B46ULL;
+
+// How a mesh bakes, which the engine checked, in the units of the world.
+typedef struct HaylenNavigation2DBakeSettings2D {
+    HaylenStruct header;
+    float tileSize;
+    uint32_t maxObstacles;
+    bool hasBounds;
+    HaylenRect bounds;
+} HaylenNavigation2DBakeSettings2D;
+
+// The id of the type of `HaylenNavigation2DBakeSettings2D`, the hash of `haylen.navigation2d.BakeSettings2D`.
+static const uint64_t HAYLEN_NAVIGATION2D_BAKE_SETTINGS2D_TYPE = 0x656096A9947B4056ULL;
+
+// What an agent of a crowd does.
+enum HaylenNavigation2DCrowd2DAgentState { HAYLEN_NAVIGATION2D_CROWD2D_AGENT_STATE_WALKING = 0, HAYLEN_NAVIGATION2D_CROWD2D_AGENT_STATE_ON_LINK = 1, HAYLEN_NAVIGATION2D_CROWD2D_AGENT_STATE_INVALID = 2 };
+
+// How carefully an agent picks a velocity that avoids the others.
+enum HaylenNavigation2DCrowd2DAvoidance { HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_NONE = 0, HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_LOW = 1, HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_MEDIUM = 2, HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_HIGH = 3 };
+
+// How an agent crosses a link.
+enum HaylenNavigation2DCrowd2DLinkTraversal { HAYLEN_NAVIGATION2D_CROWD2D_LINK_TRAVERSAL_AUTOMATIC = 0, HAYLEN_NAVIGATION2D_CROWD2D_LINK_TRAVERSAL_MANUAL = 1 };
+
+// The size of a crowd, which the engine checked.
+typedef struct HaylenNavigation2DCrowd2DOptions {
+    HaylenStruct header;
+    uint32_t maxAgents;
+    float maxAgentRadius;
+    uint32_t pathBudget;
+} HaylenNavigation2DCrowd2DOptions;
+
+// The id of the type of `HaylenNavigation2DCrowd2DOptions`, the hash of `haylen.navigation2d.Crowd2D.Options`.
+static const uint64_t HAYLEN_NAVIGATION2D_CROWD2D_OPTIONS_TYPE = 0xC1F9E12F3F864D97ULL;
+
+// An agent that the engine checked, in the units of the world and seconds.
+typedef struct HaylenNavigation2DCrowd2DAgent {
+    HaylenStruct header;
+    HaylenVec2 position;
+    float radius;
+    float maxSpeed;
+    float maxAcceleration;
+    float collisionRange;
+    float pathOptimizationRange;
+    float separationWeight;
+    uint32_t avoidance;
+    bool anticipateTurns;
+    bool optimizeVisibility;
+    bool optimizeTopology;
+    bool separation;
+    uint32_t filter;
+    uint32_t linkTraversal;
+    float climbSpeed;
+} HaylenNavigation2DCrowd2DAgent;
+
+// The id of the type of `HaylenNavigation2DCrowd2DAgent`, the hash of `haylen.navigation2d.Crowd2D.Agent`.
+static const uint64_t HAYLEN_NAVIGATION2D_CROWD2D_AGENT_TYPE = 0xD6A278BF95EDD550ULL;
+
+// Where an agent is and what it does.
+typedef struct HaylenNavigation2DCrowd2DAgentFacts {
+    HaylenStruct header;
+    HaylenVec2 position;
+    HaylenVec2 velocity;
+    uint32_t state;
+    bool partial;
+    bool hasTarget;
+    HaylenVec2 target;
+} HaylenNavigation2DCrowd2DAgentFacts;
+
+// The id of the type of `HaylenNavigation2DCrowd2DAgentFacts`, the hash of `haylen.navigation2d.Crowd2D.AgentFacts`.
+static const uint64_t HAYLEN_NAVIGATION2D_CROWD2D_AGENT_FACTS_TYPE = 0x5A021E21D2BC05E7ULL;
+
+// An agent with its position and velocity.
+typedef struct HaylenNavigation2DCrowd2DAgentMotion {
+    HaylenStruct header;
+    uint32_t agent;
+    HaylenVec2 position;
+    HaylenVec2 velocity;
+} HaylenNavigation2DCrowd2DAgentMotion;
+
+// The id of the type of `HaylenNavigation2DCrowd2DAgentMotion`, the hash of `haylen.navigation2d.Crowd2D.AgentMotion`.
+static const uint64_t HAYLEN_NAVIGATION2D_CROWD2D_AGENT_MOTION_TYPE = 0x812DB8CE990C5232ULL;
+
+// An agent that reached a link in the last step.
+typedef struct HaylenNavigation2DCrowd2DLinkEntry {
+    HaylenStruct header;
+    uint32_t agent;
+    uint32_t link;
+    uint32_t kind;
+    HaylenVec2 start;
+    HaylenVec2 end;
+} HaylenNavigation2DCrowd2DLinkEntry;
+
+// The id of the type of `HaylenNavigation2DCrowd2DLinkEntry`, the hash of `haylen.navigation2d.Crowd2D.LinkEntry`.
+static const uint64_t HAYLEN_NAVIGATION2D_CROWD2D_LINK_ENTRY_TYPE = 0x5B445237FEFE8301ULL;
+
+// How a path reaches its goal.
+enum HaylenNavigation2DNavMesh2DPathStatus { HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_STATUS_COMPLETE = 0, HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_STATUS_PARTIAL = 1, HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_STATUS_OUTSIDE = 2 };
+
+// The shape of an obstacle.
+enum HaylenNavigation2DNavMesh2DObstacleShape { HAYLEN_NAVIGATION2D_NAV_MESH2D_OBSTACLE_SHAPE_CIRCLE = 0, HAYLEN_NAVIGATION2D_NAV_MESH2D_OBSTACLE_SHAPE_BOX = 1, HAYLEN_NAVIGATION2D_NAV_MESH2D_OBSTACLE_SHAPE_POLYGON = 2 };
+
+// How a query searches the mesh, which the engine checked.
+typedef struct HaylenNavigation2DNavMesh2DQuery {
+    HaylenStruct header;
+    HaylenNavigation2DAreaCosts2D filter;
+    HaylenVec2 searchExtents;
+    uint32_t maxNodes;
+    uint32_t maxPolygons;
+    uint32_t maxPoints;
+    float radius;
+} HaylenNavigation2DNavMesh2DQuery;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DQuery`, the hash of `haylen.navigation2d.NavMesh2D.Query`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_QUERY_TYPE = 0x9557D58B21AAEE08ULL;
+
+// A point on the mesh, or no point.
+typedef struct HaylenNavigation2DNavMesh2DLocation {
+    HaylenStruct header;
+    bool found;
+    HaylenVec2 position;
+    uint64_t polygon;
+    uint32_t area;
+} HaylenNavigation2DNavMesh2DLocation;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DLocation`, the hash of `haylen.navigation2d.NavMesh2D.Location`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_LOCATION_TYPE = 0x386C1301B29873ABULL;
+
+// A point of a path.
+typedef struct HaylenNavigation2DNavMesh2DPathPoint {
+    HaylenStruct header;
+    HaylenVec2 position;
+    uint32_t link;
+} HaylenNavigation2DNavMesh2DPathPoint;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DPathPoint`, the hash of `haylen.navigation2d.NavMesh2D.PathPoint`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_POINT_TYPE = 0xBB34DA3524CB7313ULL;
+
+// How a path reaches its goal.
+typedef struct HaylenNavigation2DNavMesh2DPathFacts {
+    HaylenStruct header;
+    uint32_t status;
+    float length;
+} HaylenNavigation2DNavMesh2DPathFacts;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DPathFacts`, the hash of `haylen.navigation2d.NavMesh2D.PathFacts`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_FACTS_TYPE = 0x2B378E55B021D302ULL;
+
+// Where a ray along the mesh stopped, or no hit when it reached its end.
+typedef struct HaylenNavigation2DNavMesh2DHit {
+    HaylenStruct header;
+    bool hit;
+    HaylenVec2 point;
+    HaylenVec2 normal;
+    float distance;
+    float fraction;
+    uint64_t polygon;
+} HaylenNavigation2DNavMesh2DHit;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DHit`, the hash of `haylen.navigation2d.NavMesh2D.Hit`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_HIT_TYPE = 0xDF8D122251DCE171ULL;
+
+// The closest wall within a radius of a point, or no wall.
+typedef struct HaylenNavigation2DNavMesh2DWallHit {
+    HaylenStruct header;
+    bool found;
+    float distance;
+    HaylenVec2 position;
+    HaylenVec2 normal;
+} HaylenNavigation2DNavMesh2DWallHit;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DWallHit`, the hash of `haylen.navigation2d.NavMesh2D.WallHit`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_WALL_HIT_TYPE = 0x3322CC83BFFCD77DULL;
+
+// An obstacle that carves the mesh, which the engine checked, in the units of the world and radians.
+typedef struct HaylenNavigation2DNavMesh2DObstacle {
+    HaylenStruct header;
+    uint32_t shape;
+    HaylenVec2 position;
+    float radius;
+    HaylenVec2 halfExtents;
+    float rotation;
+    const float* points;
+    size_t pointsCount;
+} HaylenNavigation2DNavMesh2DObstacle;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DObstacle`, the hash of `haylen.navigation2d.NavMesh2D.Obstacle`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_OBSTACLE_TYPE = 0x70A4DB4AECE8CE8DULL;
+
+// An obstacle, or no obstacle.
+typedef struct HaylenNavigation2DNavMesh2DFoundObstacle {
+    HaylenStruct header;
+    bool found;
+    HaylenNavigation2DNavMesh2DObstacle obstacle;
+} HaylenNavigation2DNavMesh2DFoundObstacle;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DFoundObstacle`, the hash of `haylen.navigation2d.NavMesh2D.FoundObstacle`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_FOUND_OBSTACLE_TYPE = 0xF83CAF169957E8D1ULL;
+
+// A link, or no link.
+typedef struct HaylenNavigation2DNavMesh2DFoundLink {
+    HaylenStruct header;
+    bool found;
+    HaylenNavigation2DLink2D link;
+} HaylenNavigation2DNavMesh2DFoundLink;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DFoundLink`, the hash of `haylen.navigation2d.NavMesh2D.FoundLink`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_FOUND_LINK_TYPE = 0xE5E665D762AC33B0ULL;
+
+// How much the mesh holds now.
+typedef struct HaylenNavigation2DNavMesh2DCounts {
+    HaylenStruct header;
+    uint32_t polygons;
+    uint32_t obstacles;
+    uint32_t links;
+    uint32_t pendingTiles;
+    bool upToDate;
+} HaylenNavigation2DNavMesh2DCounts;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DCounts`, the hash of `haylen.navigation2d.NavMesh2D.Counts`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_COUNTS_TYPE = 0x9A6CE4C10023D000ULL;
+
+// What a mesh keeps from its bake on.
+typedef struct HaylenNavigation2DNavMesh2DFacts {
+    HaylenStruct header;
+    HaylenNavigation2DBakeSettings2D settings;
+    HaylenRect bounds;
+    uint32_t tiles;
+} HaylenNavigation2DNavMesh2DFacts;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DFacts`, the hash of `haylen.navigation2d.NavMesh2D.Facts`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_FACTS_TYPE = 0xDB9DCEFD6F6FEB4BULL;
+
+// The name of an area.
+typedef struct HaylenNavigation2DNavMesh2DArea {
+    HaylenStruct header;
+    HaylenString name;
+} HaylenNavigation2DNavMesh2DArea;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DArea`, the hash of `haylen.navigation2d.NavMesh2D.Area`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_AREA_TYPE = 0xA3E19F9976F9603DULL;
+
+// A piece of the bytes of a file.
+typedef struct HaylenNavigation2DNavMesh2DPiece {
+    HaylenStruct header;
+    HaylenBytes data;
+} HaylenNavigation2DNavMesh2DPiece;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DPiece`, the hash of `haylen.navigation2d.NavMesh2D.Piece`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_PIECE_TYPE = 0x38F03224D251820EULL;
+
+// A triangle of a mesh.
+typedef struct HaylenNavigation2DNavMesh2DTriangle {
+    HaylenStruct header;
+    HaylenVec2 a;
+    HaylenVec2 b;
+    HaylenVec2 c;
+    uint32_t area;
+} HaylenNavigation2DNavMesh2DTriangle;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DTriangle`, the hash of `haylen.navigation2d.NavMesh2D.Triangle`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_TRIANGLE_TYPE = 0x5534EFD07D2FD778ULL;
+
+// How the rebuilds of a mesh ended.
+typedef struct HaylenNavigation2DNavMesh2DSettled {
+    HaylenStruct header;
+    HaylenString failure;
+} HaylenNavigation2DNavMesh2DSettled;
+
+// The id of the type of `HaylenNavigation2DNavMesh2DSettled`, the hash of `haylen.navigation2d.NavMesh2D.Settled`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_SETTLED_TYPE = 0x8B32350650616085ULL;
+
+// The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.
+typedef struct HaylenNavigation2DCrowd2DTable {
+    // Adds a filter after the default filter 0 and returns its index.
+    HaylenResult (*addFilter)(void* self, const HaylenNavigation2DAreaCosts2D* filter, uint32_t* result, HaylenError* error);
+    // Replaces a filter.
+    HaylenResult (*setFilter)(void* self, uint32_t index, const HaylenNavigation2DAreaCosts2D* filter, HaylenError* error);
+    // Adds an agent at the point of the mesh closest to its position to a crowd that has room for it, or leaves it `invalid` when the mesh is not near.
+    HaylenResult (*addAgent)(void* self, const HaylenNavigation2DCrowd2DAgent* agent, uint32_t* result, HaylenError* error);
+    // Removes an agent and returns whether the crowd held it.
+    HaylenResult (*removeAgent)(void* self, uint32_t agent, bool* result, HaylenError* error);
+    // Returns whether the crowd holds an agent.
+    bool (*hasAgent)(void* self, uint32_t agent);
+    // Writes every agent with its position and velocity into the sink, in an order that changes only when an agent is added or removed.
+    void (*readAgents)(void* self, HaylenSink agents);
+    // Sends an agent to the point of the mesh near a target and returns whether a triangle is near it.
+    HaylenResult (*setTarget)(void* self, uint32_t agent, HaylenVec2 target, bool* result, HaylenError* error);
+    // Moves an agent at a velocity instead of toward its target.
+    HaylenResult (*setVelocity)(void* self, uint32_t agent, HaylenVec2 velocity, HaylenError* error);
+    // Stops an agent.
+    HaylenResult (*clearTarget)(void* self, uint32_t agent, HaylenError* error);
+    // Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it.
+    HaylenResult (*setPosition)(void* self, uint32_t agent, HaylenVec2 position, bool* result, HaylenError* error);
+    // Lets an agent that waits at the start of a link go on from its end and returns whether it waited there.
+    HaylenResult (*completeLink)(void* self, uint32_t agent, bool* result, HaylenError* error);
+    // Moves every agent over a step of time, through the jobs of `haylen.core.Jobs` where the crowd spreads its work.
+    HaylenResult (*step)(void* self, float deltaSeconds, HaylenError* error);
+    // Returns where an agent is and what it does.
+    HaylenResult (*getAgent)(void* self, uint32_t agent, HaylenNavigation2DCrowd2DAgentFacts* result, HaylenError* error);
+    // Writes the agents that reached a link in the last step into the sink.
+    void (*readLinkEntries)(void* self, HaylenSink entries);
+    // Draws the agents, their paths and their targets through a debug drawing.
+    void (*drawDebug)(void* self, HaylenObject target);
+    // Lets go of the crowd, which its holder calls once.
+    void (*release)(void* self);
+} HaylenNavigation2DCrowd2DTable;
+
+// The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range.
+typedef struct HaylenNavigation2DNavMesh2DTable {
+    // Writes the file of the mesh into the sink, in one piece or more, which `decode` of the backend reads.
+    HaylenResult (*encode)(void* self, HaylenSink pieces, HaylenError* error);
+    // Returns what the mesh keeps from its bake on.
+    void (*getFacts)(void* self, HaylenNavigation2DNavMesh2DFacts* result);
+    // Writes the names of the areas of the mesh into the sink from area 1 on.
+    void (*readAreas)(void* self, HaylenSink areas);
+    // Returns how much the mesh holds now.
+    void (*getCounts)(void* self, HaylenNavigation2DNavMesh2DCounts* result);
+    // Returns the point of the mesh closest to a point within the search extents.
+    HaylenResult (*findNearest)(void* self, HaylenVec2 point, const HaylenNavigation2DNavMesh2DQuery* query, HaylenNavigation2DNavMesh2DLocation* result, HaylenError* error);
+    // Writes the straight path from the start to the goal that keeps the radius of the query from every wall into the sink, turning only at corners, and returns how it reaches the goal.
+    HaylenResult (*findPath)(void* self, HaylenVec2 start, HaylenVec2 goal, const HaylenNavigation2DNavMesh2DQuery* query, HaylenSink points, HaylenNavigation2DNavMesh2DPathFacts* result, HaylenError* error);
+    // Casts a ray through the triangles from the start toward the end, which hits at the start when the start is not within the search extents.
+    HaylenResult (*raycast)(void* self, HaylenVec2 start, HaylenVec2 end, const HaylenNavigation2DNavMesh2DQuery* query, HaylenNavigation2DNavMesh2DHit* result, HaylenError* error);
+    // Moves from the start toward the end across the triangles, sliding along the walls that it meets, and returns where it stopped, or no point when the start is off the mesh.
+    HaylenResult (*moveAlongSurface)(void* self, HaylenVec2 start, HaylenVec2 end, const HaylenNavigation2DNavMesh2DQuery* query, HaylenNavigation2DNavMesh2DLocation* result, HaylenError* error);
+    // Returns the closest wall within a radius of a point.
+    HaylenResult (*findDistanceToWall)(void* self, HaylenVec2 point, float radius, const HaylenNavigation2DNavMesh2DQuery* query, HaylenNavigation2DNavMesh2DWallHit* result, HaylenError* error);
+    // Returns a point of the mesh where every part of its area is as likely as any other, or no point for a mesh without triangles that the filter passes.
+    HaylenResult (*findRandomPoint)(void* self, uint64_t seed, const HaylenNavigation2DNavMesh2DQuery* query, HaylenNavigation2DNavMesh2DLocation* result, HaylenError* error);
+    // Returns a point within a radius of a center that the center reaches, where every part of its area is as likely as any other.
+    HaylenResult (*findRandomPointAround)(void* self, HaylenVec2 center, float radius, uint64_t seed, const HaylenNavigation2DNavMesh2DQuery* query, HaylenNavigation2DNavMesh2DLocation* result, HaylenError* error);
+    // Adds an obstacle to a mesh that has room for it within the `maxObstacles` of its settings and returns its id, while its tiles rebuild in the next `update`.
+    HaylenResult (*addObstacle)(void* self, const HaylenNavigation2DNavMesh2DObstacle* obstacle, uint32_t* result, HaylenError* error);
+    // Moves or changes an obstacle that the mesh holds.
+    HaylenResult (*setObstacle)(void* self, uint32_t id, const HaylenNavigation2DNavMesh2DObstacle* obstacle, HaylenError* error);
+    // Removes an obstacle and returns whether the mesh held it.
+    HaylenResult (*removeObstacle)(void* self, uint32_t id, bool* result, HaylenError* error);
+    // Returns an obstacle.
+    HaylenResult (*getObstacle)(void* self, uint32_t id, HaylenNavigation2DNavMesh2DFoundObstacle* result, HaylenError* error);
+    // Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order.
+    HaylenResult (*addLink)(void* self, const HaylenNavigation2DLink2D* link, uint32_t* result, HaylenError* error);
+    // Removes a link and returns whether the mesh held it.
+    HaylenResult (*removeLink)(void* self, uint32_t id, bool* result, HaylenError* error);
+    // Returns a link.
+    HaylenResult (*getLink)(void* self, uint32_t id, HaylenNavigation2DNavMesh2DFoundLink* result, HaylenError* error);
+    // Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`.
+    HaylenResult (*rebuild)(void* self, const HaylenNavigation2DGeometry2D* geometry, HaylenRect area, HaylenError* error);
+    // Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.
+    HaylenResult (*update)(void* self, HaylenError* error);
+    // Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed.
+    void (*whenUpToDate)(void* self, HaylenCallback done);
+    // Writes the triangles of the mesh into the sink, such as to draw the mesh.
+    void (*readTriangles)(void* self, HaylenSink triangles);
+    // Draws the triangles, links and obstacles through a debug drawing.
+    void (*drawDebug)(void* self, HaylenObject target);
+    // Makes the part of a crowd that walks the mesh.
+    HaylenResult (*createCrowd)(void* self, const HaylenNavigation2DCrowd2DOptions* options, HaylenObject* result, HaylenError* error);
+    // Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay.
+    void (*release)(void* self);
+} HaylenNavigation2DNavMesh2DTable;
+
+// A backend of 2D navigation by name, such as the built-in `delaunay`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend.
+typedef struct HaylenNavigation2DBackend2DTable {
+    // Returns the name that apps choose the backend by, such as `delaunay`.
+    HaylenString (*getName)(void* self);
+    // Bakes a mesh from geometry that holds polygons, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake.
+    HaylenResult (*bake)(void* self, const HaylenNavigation2DGeometry2D* geometry, const HaylenNavigation2DBakeSettings2D* settings, HaylenObject* result, HaylenError* error);
+    // Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote.
+    HaylenResult (*decode)(void* self, HaylenBytes bytes, HaylenString file, HaylenObject* result, HaylenError* error);
+} HaylenNavigation2DBackend2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNavigation2DBackends2DTable`.
+static const char HAYLEN_NAVIGATION2D_BACKENDS2D_SERVICE[] = "haylen.navigation2d.Backends2D";
+
+// The backends that bake the 2D navigation meshes of an app, by name, with the built-in `delaunay` among them. The key `navigation2d.backend` of `haylen.json` chooses the backend of new meshes, which is the first one added without it, and a mesh that a backend made stays usable after the backend leaves.
+typedef struct HaylenNavigation2DBackends2DTable {
+    // Adds a backend under the owner, failing with `invalid` for a name that another backend holds.
+    HaylenResult (*add)(void* self, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a backend.
+    HaylenResult (*remove)(void* self, HaylenHandle backend, HaylenError* error);
+    // Returns the backend of a name, such as the built-in `delaunay` that a backend of a plugin wraps, which stays valid while the backend is added.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenNavigation2DBackends2DTable;
+
+#ifdef __cplusplus
+}
+#endif

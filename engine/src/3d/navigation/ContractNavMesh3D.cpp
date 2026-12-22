@@ -162,6 +162,10 @@ std::size_t ContractNavMesh3D::getPendingTileCount() const noexcept {
     return client.getCounts().pendingTiles;
 }
 
+bool ContractNavMesh3D::isUpToDate() const noexcept {
+    return client.getCounts().upToDate;
+}
+
 NavMesh3D::Triangles ContractNavMesh3D::getTriangles() const {
     NavMesh3D::Triangles triangles;
     client.readTriangles(ContractTypes3D::appendTrianglesTo(triangles));

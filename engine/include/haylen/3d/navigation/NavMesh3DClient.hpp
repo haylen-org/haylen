@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `0cdc50bdda3c666fa2b2c5a958fd9697de0ea7a532a91ab9238d3c6e05e1e948`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `d17b1a4344861cfd9ba034a217d398e0fab73edf6d69adff02d6f351fe896fc0`.
 #pragma once
 
 #include <array>
@@ -297,6 +297,7 @@ class NavMesh3DClient final {
         std::uint32_t obstacles{};
         std::uint32_t links{};
         std::uint32_t pendingTiles{};
+        bool upToDate{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DCounts toC(const Counts& value) noexcept {
@@ -307,6 +308,7 @@ class NavMesh3DClient final {
             result.obstacles = value.obstacles;
             result.links = value.links;
             result.pendingTiles = value.pendingTiles;
+            result.upToDate = value.upToDate;
             return result;
         }
         [[nodiscard]] static Counts fromC(const HaylenNavigation3DNavMesh3DCounts& value) noexcept {
@@ -315,6 +317,7 @@ class NavMesh3DClient final {
             result.obstacles = value.obstacles;
             result.links = value.links;
             result.pendingTiles = value.pendingTiles;
+            result.upToDate = value.upToDate;
             result.next = value.header.next;
             return result;
         }

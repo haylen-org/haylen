@@ -216,7 +216,7 @@ void NavMesh3D::whenUpToDate(std::function<void(std::string)> callback) {
 }
 
 bool NavMesh3D::isUpToDate() const noexcept {
-    return backend->getPendingTileCount() == 0;
+    return backend->isUpToDate();
 }
 
 std::size_t NavMesh3D::getPendingTileCount() const noexcept {

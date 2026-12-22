@@ -58,6 +58,7 @@ NavMesh3DClient::Counts LentNavMesh3D::getCounts() noexcept {
         .obstacles = static_cast<std::uint32_t>(mesh.getObstacleCount()),
         .links = static_cast<std::uint32_t>(mesh.getLinkCount()),
         .pendingTiles = static_cast<std::uint32_t>(mesh.getPendingTileCount()),
+        .upToDate = mesh.isUpToDate(),
     };
 }
 

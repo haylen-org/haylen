@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <map>
@@ -12,12 +13,24 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/navigation/Backend2D.hpp"
+#include "2d/navigation/ContractTypes2D.hpp"
+#include "haylen/2d/navigation/Backend2DClient.hpp"
+#include "haylen/2d/navigation/Backend2DProvider.hpp"
+#include "haylen/2d/navigation/Backends2DClient.hpp"
+#include "haylen/2d/navigation/BakeSettings2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
+#include "haylen/2d/navigation/Crowd2DClient.hpp"
+#include "haylen/2d/navigation/Geometry2D.hpp"
+#include "haylen/2d/navigation/NavLink2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
-#include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/2d/navigation/NavMesh2DClient.hpp"
+#include "haylen/2d/navigation/NavObstacle2D.hpp"
 #include "haylen/2d/navigation/Navigation2DPlugin.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -26,50 +39,66 @@
 
 namespace haylen::navigation2d {
 
-// A plugin adds a backend of 2D navigation of its own, which the app picks in `haylen.json`: every build, every `.navmesh2d` file and every crowd of the app goes through it, and it answers as the built-in backend does.
+// A plugin adds a backend of 2D navigation of its own through the registry of the contract, which the app picks in `haylen.json`: every build, every `.navmesh2d` file and every crowd of the app goes through it, and it answers as the built-in backend does.
 class Backends2DTest : public ::testing::Test {
   protected:
-    // A backend that hands every build and every file to the built-in backend and counts them, with the default build of the task pool.
-    class RelayBackend final : public Backend2D {
+    // A backend of a plugin that hands every build and every file to the built-in backend through the tables of the contract and counts them, so every call of a mesh and a crowd crosses the contract to the plugin and back to the engine.
+    class RelayBackend final : public Backend2DProvider {
       public:
-        explicit RelayBackend(std::shared_ptr<Backend2D> inner) noexcept : delaunay(std::move(inner)) {}
+        explicit RelayBackend(Backend2DClient inner) noexcept : delaunay(inner) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
+        [[nodiscard]] std::string_view getName() noexcept override {
             return "relay";
         }
 
-        [[nodiscard]] std::unique_ptr<NavMeshBackend2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) const override {
+        [[nodiscard]] NavMesh2DClient bake(const Geometry2D& geometry, const BakeSettings2D& settings) override {
             ++bakes;
-            return delaunay->bake(source, settings);
+            return delaunay.bake(geometry, settings);
         }
 
-        [[nodiscard]] std::unique_ptr<NavMeshBackend2D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const override {
+        [[nodiscard]] NavMesh2DClient decode(std::span<const std::byte> bytes, std::string_view file) override {
             ++decodes;
-            return delaunay->decode(bytes, file);
+            return delaunay.decode(bytes, file);
         }
 
-        mutable int bakes = 0;
-        mutable int decodes = 0;
+        int bakes = 0;
+        int decodes = 0;
 
       private:
-        std::shared_ptr<Backend2D> delaunay;
+        Backend2DClient delaunay;
     };
 
-    // The plugin of the backend, which adds it in its `start`, after the plugin of the built-in backend.
+    // The plugin of the backend, which adds it through the registry of the contract under an owner that ends when the plugin stops or when the test ends it.
     class RelayPlugin final : public core::Plugin {
       public:
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.relay");
             definition.setName("Relay");
+            definition.require(Backends2DClient::kName, backendsObject);
+            definition.require(core::LifetimesClient::kName, lifetimesObject);
         }
 
-        void start(core::Engine& engine) override {
-            BackendRegistry2D& backends = engine.getService<Navigation2DPlugin>().getBackends();
-            backend = std::make_shared<RelayBackend>(backends.get("delaunay"));
-            backends.add(backend);
+        void start(core::Engine&) override {
+            const Backends2DClient backends(backendsObject);
+            owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
+            backend = std::make_unique<RelayBackend>(backends.find("delaunay"));
+            (void)backends.add(backend->getClient(), owner);
         }
 
-        std::shared_ptr<RelayBackend> backend;
+        void stop(core::Engine&) override {
+            leave();
+        }
+
+        void leave() const noexcept {
+            core::LifetimesClient(lifetimesObject).end(owner);
+        }
+
+        std::unique_ptr<RelayBackend> backend;
+
+      private:
+        HaylenObject backendsObject{};
+        HaylenObject lifetimesObject{};
+        HaylenOwner owner = 0;
     };
 
     // A floor of 300 by 200 units split by a wall across x = 150 with a door around y = 100.
@@ -120,20 +149,37 @@ TEST_F(Backends2DTest, TheBackendOfAPluginThatTheAppPicksBuildsReadsAndWalksAsTh
     EXPECT_EQ(navigation().getBackends().getNames(), (std::vector<std::string>{"delaunay", "relay"}));
 
     const SourceGeometry2D room = splitRoom();
-    const NavMesh2D relayed = NavMesh2D::build(*navigation().getBackends().getSelected(), room, settings());
-    const NavMesh2D direct = NavMesh2D::build(*navigation().getBackends().get("delaunay"), room, settings());
+    NavMesh2D relayed = NavMesh2D::build(*navigation().getBackends().getSelected(), room, settings());
+    NavMesh2D direct = NavMesh2D::build(*navigation().getBackends().get("delaunay"), room, settings());
     EXPECT_EQ(relay->backend->bakes, 1);
     EXPECT_EQ(relayed.encode(), direct.encode());
+    EXPECT_EQ(relayed.getSettings(), direct.getSettings());
+    EXPECT_EQ(relayed.getAreas(), direct.getAreas());
+    EXPECT_EQ(relayed.getPolygonCount(), direct.getPolygonCount());
+    EXPECT_EQ(relayed.getTriangles().corners, direct.getTriangles().corners);
     EXPECT_EQ(walk(relayed), walk(direct));
     EXPECT_GT(walk(direct).size(), 2U);
 
+    const NavLink2D jump{.start = {20.0F, 180.0F}, .end = {280.0F, 180.0F}, .radius = 8.0F, .bidirectional = false, .kind = NavLink2D::Kind::Jump, .area = "ground"};
+    const std::uint32_t link = relayed.addLink(jump);
+    EXPECT_EQ(relayed.getLink(link), jump);
+    EXPECT_EQ(relayed.getLinkCount(), 1U);
+
+    const NavObstacle2D crate = NavObstacle2D::polygon({60.0F, 150.0F}, {{-10.0F, -10.0F}, {10.0F, -10.0F}, {0.0F, 10.0F}}, 0.5F);
+    const std::uint32_t obstacle = relayed.addObstacle(crate);
+    EXPECT_EQ(relayed.getObstacle(obstacle), crate);
+    EXPECT_EQ(relayed.getObstacleCount(), 1U);
+
     Crowd2D crowd(relayed, {.maxAgents = 4});
     const Crowd2D::AgentId agent = crowd.addAgent({.position = {20.0F, 20.0F}, .radius = 8.0F});
+    EXPECT_EQ(crowd.getAgents(), (std::vector<Crowd2D::AgentId>{agent}));
     EXPECT_TRUE(crowd.setTarget(agent, {280.0F, 180.0F}));
+    EXPECT_TRUE(crowd.getTarget(agent).has_value());
     for (int step = 0; step < 60; ++step) {
         crowd.step(1.0F / 30.0F);
     }
     EXPECT_GT(crowd.getPosition(agent).x, 20.0F);
+    EXPECT_EQ(crowd.getState(agent), Crowd2D::AgentState::Walking);
 }
 
 TEST_F(Backends2DTest, TheBackendOfAPluginBuildsOnTheTaskPoolAndReadsTheNavMeshFilesOfTheApp) {
@@ -156,8 +202,8 @@ TEST_F(Backends2DTest, AMeshOutlivesTheBackendThatBuiltIt) {
     start("relay");
     ASSERT_NE(relay, nullptr);
     const NavMesh2D mesh = NavMesh2D::build(*navigation().getBackends().getSelected(), splitRoom(), settings());
-    navigation().getBackends().remove("relay");
-    relay->backend.reset();
+    relay->leave();
+    EXPECT_FALSE(navigation().getBackends().contains("relay"));
 
     EXPECT_GT(walk(mesh).size(), 2U);
     try {
@@ -166,6 +212,60 @@ TEST_F(Backends2DTest, AMeshOutlivesTheBackendThatBuiltIt) {
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The 2D navigation backend \"relay\" that new navigation meshes take is not registered. The registered backends are \"delaunay\".");
     }
+}
+
+TEST_F(Backends2DTest, FindsOnlyTheBackendsThatAreRegistered) {
+    start("relay");
+    const Backends2DClient backends = fixture->engine().getClient<Backends2DClient>();
+    EXPECT_EQ(backends.find("delaunay").getName(), "delaunay");
+    EXPECT_EQ(backends.find("relay").getName(), "relay");
+    try {
+        (void)backends.find("grid");
+        FAIL() << "An unknown backend was found.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_NOT_FOUND);
+    }
+
+    RelayBackend twin(backends.find("delaunay"));
+    const core::LifetimesClient lifetimes = fixture->engine().getClient<core::LifetimesClient>();
+    try {
+        (void)backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        FAIL() << "A second backend of one name was added.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
+    }
+}
+
+// The built-in backend checks what a plugin hands it as it checks what a script hands it.
+TEST_F(Backends2DTest, TheBuiltInBackendRefusesWhatAPluginGetsWrong) {
+    start("relay");
+    const Backend2DClient delaunay = fixture->engine().getClient<Backends2DClient>().find("delaunay");
+    const std::vector<HaylenString> areas{core::ContractValues::toC(std::string_view("ground"))};
+    const std::vector<float> points{-50.0F, -50.0F, 50.0F, -50.0F, 50.0F, 50.0F, -50.0F, 50.0F};
+    const std::vector<std::uint32_t> wrongPolygons{5};
+    const std::vector<std::uint32_t> polygons{4};
+    const std::vector<std::uint32_t> polygonAreas{1};
+    const BakeSettings2D baking = ContractTypes2D::toContract(settings());
+    try {
+        (void)delaunay.bake({.areas = areas, .points = points, .polygons = wrongPolygons, .polygonAreas = polygonAreas}, baking);
+        FAIL() << "A polygon that names more points than the geometry holds was built.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(refusal.what(), "Polygon 1 of the geometry of a navigation mesh names 5 points, but only 4 points follow the polygons before it.");
+    }
+
+    const NavMesh2DClient mesh = delaunay.bake({.areas = areas, .points = points, .polygons = polygons, .polygonAreas = polygonAreas}, baking);
+    EXPECT_GT(mesh.getCounts().polygons, 0U);
+    const Crowd2DClient crowd = mesh.createCrowd({.maxAgents = 2, .maxAgentRadius = 16.0F, .pathBudget = 100});
+    try {
+        (void)crowd.getAgent(7);
+        FAIL() << "A crowd answered for an agent that it does not hold.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(refusal.what(), "The crowd has no agent 7.");
+    }
+    crowd.release();
+    mesh.release();
 }
 
 TEST_F(Backends2DTest, AnAppThatNamesABackendThatNoPluginAddsBuildsNoMesh) {

@@ -1,0 +1,770 @@
+{
+  "context": "navigation2d",
+  "documentation": "The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.",
+  "luaModules": ["haylen.navigation2d"],
+  "enums": [
+    {
+      "name": "LinkKind2D",
+      "documentation": "How an agent crosses a link.",
+      "values": [
+        {"name": "jump", "documentation": "Through the air from its start to its end."},
+        {"name": "ladder", "documentation": "Climbing from its start to its end."},
+        {"name": "teleport", "documentation": "At once from its start to its end."}
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "AreaCosts2D",
+      "documentation": "The cost of walking each of the 64 areas of a mesh and the areas that a search never enters.",
+      "fields": [
+        {"name": "costs", "type": "list<f32>", "documentation": "The 64 costs, one for each area, which multiply the length of a step through it."},
+        {"name": "excludedAreas", "type": "u64", "documentation": "The areas that a search never enters, one bit for each area."}
+      ]
+    },
+    {
+      "name": "Link2D",
+      "documentation": "A link between two points of a mesh that an agent crosses by its kind, such as a jump over a river.",
+      "fields": [
+        {"name": "start", "type": "vec2", "documentation": "Where the link starts, in the units of the world."},
+        {"name": "end", "type": "vec2", "documentation": "Where the link ends, in the units of the world."},
+        {"name": "radius", "type": "f32", "documentation": "How far from its ends the link reaches the triangles of the mesh, in the units of the world."},
+        {"name": "bidirectional", "type": "bool", "documentation": "Whether agents cross the link in both directions."},
+        {"name": "kind", "type": "enum<LinkKind2D>", "documentation": "How an agent crosses the link."},
+        {"name": "area", "type": "string", "documentation": "The name of the area of the link."}
+      ]
+    },
+    {
+      "name": "Geometry2D",
+      "documentation": "The geometry that a mesh bakes from, which the engine checked: polygons with the area that each paints, in the order they paint, and the links.",
+      "fields": [
+        {"name": "areas", "type": "list<string>", "documentation": "The names of the areas from area 1 on, `ground` first, while area 0 is `none`, which cuts holes."},
+        {"name": "points", "type": "list<f32>", "documentation": "The points of the outlines of the polygons one after the other, two numbers each, in the units of the world."},
+        {"name": "polygons", "type": "list<u32>", "documentation": "The number of points of each polygon, at least 3, in the order of the points."},
+        {"name": "polygonAreas", "type": "list<u32>", "documentation": "The area that each polygon paints."},
+        {"name": "links", "type": "list<struct<Link2D>>", "documentation": "The links."}
+      ]
+    },
+    {
+      "name": "BakeSettings2D",
+      "documentation": "How a mesh bakes, which the engine checked, in the units of the world.",
+      "fields": [
+        {"name": "tileSize", "type": "f32", "documentation": "The side of a tile."},
+        {"name": "maxObstacles", "type": "u32", "documentation": "The most obstacles at once."},
+        {"name": "hasBounds", "type": "bool", "documentation": "Whether `bounds` limits the mesh, while the bounds of the geometry do otherwise."},
+        {"name": "bounds", "type": "rect", "documentation": "The part of the world that the mesh covers."}
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "Crowd2D",
+      "documentation": "The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.",
+      "lua": {"reason": "Scripts reach the part of a crowd through the methods of the `Crowd2D` that `haylen.navigation2d` makes, which checks every value before it reaches the backend."},
+      "enums": [
+        {
+          "name": "AgentState",
+          "documentation": "What an agent of a crowd does.",
+          "values": [
+            {"name": "walking", "documentation": "It walks on the mesh."},
+            {"name": "onLink", "documentation": "It crosses a link."},
+            {"name": "invalid", "documentation": "It is not on the mesh."}
+          ]
+        },
+        {
+          "name": "Avoidance",
+          "documentation": "How carefully an agent picks a velocity that avoids the others.",
+          "values": [
+            {"name": "none", "documentation": "It walks straight at them."},
+            {"name": "low", "documentation": "It avoids a few of the closest ones."},
+            {"name": "medium", "documentation": "It avoids more of the closest ones."},
+            {"name": "high", "documentation": "It avoids the most of the closest ones."}
+          ]
+        },
+        {
+          "name": "LinkTraversal",
+          "documentation": "How an agent crosses a link.",
+          "values": [
+            {"name": "automatic", "documentation": "By the kind of the link, at once for a teleport, at the speed of the agent for a jump and at `climbSpeed` for a ladder."},
+            {"name": "manual", "documentation": "It stops at the start of the link until `completeLink`."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The size of a crowd, which the engine checked.",
+          "fields": [
+            {"name": "maxAgents", "type": "u32", "documentation": "The most agents at once."},
+            {"name": "maxAgentRadius", "type": "f32", "documentation": "The largest radius of an agent, in the units of the world."},
+            {"name": "pathBudget", "type": "u32", "documentation": "The most search steps that the path requests of all agents take in each step."}
+          ]
+        },
+        {
+          "name": "Agent",
+          "documentation": "An agent that the engine checked, in the units of the world and seconds.",
+          "fields": [
+            {"name": "position", "type": "vec2", "documentation": "Where the agent starts."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."},
+            {"name": "maxSpeed", "type": "f32", "documentation": "The top speed, in units per second."},
+            {"name": "maxAcceleration", "type": "f32", "documentation": "The acceleration, in units per second squared."},
+            {"name": "collisionRange", "type": "f32", "documentation": "How far the agent looks for walls and agents, which is 12 times the radius for zero."},
+            {"name": "pathOptimizationRange", "type": "f32", "documentation": "How far ahead the agent shortens its path, which is 30 times the radius for zero."},
+            {"name": "separationWeight", "type": "f32", "documentation": "How strongly the agent keeps apart from the others while `separation` is set."},
+            {"name": "avoidance", "type": "enum<Avoidance>", "documentation": "How carefully the agent avoids the others."},
+            {"name": "anticipateTurns", "type": "bool", "documentation": "Whether the agent slows before turns."},
+            {"name": "optimizeVisibility", "type": "bool", "documentation": "Whether the agent skips corners that it sees past."},
+            {"name": "optimizeTopology", "type": "bool", "documentation": "Whether the agent plans its path again from time to time, so it takes a shorter way that opened."},
+            {"name": "separation", "type": "bool", "documentation": "Whether the agent keeps apart from the others."},
+            {"name": "filter", "type": "u32", "documentation": "The filter that `addFilter` added, 0 for the default one."},
+            {"name": "linkTraversal", "type": "enum<LinkTraversal>", "documentation": "How the agent crosses links."},
+            {"name": "climbSpeed", "type": "f32", "documentation": "The speed on a ladder, in units per second."}
+          ]
+        },
+        {
+          "name": "AgentFacts",
+          "documentation": "Where an agent is and what it does.",
+          "fields": [
+            {"name": "position", "type": "vec2", "documentation": "The position, in the units of the world."},
+            {"name": "velocity", "type": "vec2", "documentation": "The velocity, in units per second."},
+            {"name": "state", "type": "enum<AgentState>", "documentation": "What the agent does."},
+            {"name": "partial", "type": "bool", "documentation": "Whether the path to the target ends short of it."},
+            {"name": "hasTarget", "type": "bool", "documentation": "Whether the agent has a target."},
+            {"name": "target", "type": "vec2", "documentation": "The target, in the units of the world."}
+          ]
+        },
+        {
+          "name": "AgentMotion",
+          "documentation": "An agent with its position and velocity.",
+          "fields": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."},
+            {"name": "position", "type": "vec2", "documentation": "The position, in the units of the world."},
+            {"name": "velocity", "type": "vec2", "documentation": "The velocity, in units per second."}
+          ]
+        },
+        {
+          "name": "LinkEntry",
+          "documentation": "An agent that reached a link in the last step.",
+          "fields": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."},
+            {"name": "link", "type": "u32", "documentation": "The link."},
+            {"name": "kind", "type": "enum<LinkKind2D>", "documentation": "How the agent crosses it."},
+            {"name": "start", "type": "vec2", "documentation": "Where the link starts, in the units of the world."},
+            {"name": "end", "type": "vec2", "documentation": "Where the link ends, in the units of the world."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "addFilter",
+          "documentation": "Adds a filter after the default filter 0 and returns its index.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "filter", "type": "struct<AreaCosts2D>", "documentation": "The filter."}
+          ],
+          "returns": {"type": "u32", "documentation": "The index of the filter."}
+        },
+        {
+          "name": "setFilter",
+          "documentation": "Replaces a filter.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "index", "type": "u32", "documentation": "The index of the filter."},
+            {"name": "filter", "type": "struct<AreaCosts2D>", "documentation": "The filter."}
+          ]
+        },
+        {
+          "name": "addAgent",
+          "documentation": "Adds an agent at the point of the mesh closest to its position to a crowd that has room for it, or leaves it `invalid` when the mesh is not near.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "agent", "type": "struct<Agent>", "documentation": "The agent."}
+          ],
+          "returns": {"type": "u32", "documentation": "The agent."}
+        },
+        {
+          "name": "removeAgent",
+          "documentation": "Removes an agent and returns whether the crowd held it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the crowd held the agent."}
+        },
+        {
+          "name": "hasAgent",
+          "documentation": "Returns whether the crowd holds an agent.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the crowd holds the agent."}
+        },
+        {
+          "name": "readAgents",
+          "documentation": "Writes every agent with its position and velocity into the sink, in an order that changes only when an agent is added or removed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "agents", "type": "sink<AgentMotion>", "documentation": "The sink of the agents."}
+          ]
+        },
+        {
+          "name": "setTarget",
+          "documentation": "Sends an agent to the point of the mesh near a target and returns whether a triangle is near it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."},
+            {"name": "target", "type": "vec2", "documentation": "The target, in the units of the world."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether a triangle is near the target."}
+        },
+        {
+          "name": "setVelocity",
+          "documentation": "Moves an agent at a velocity instead of toward its target.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."},
+            {"name": "velocity", "type": "vec2", "documentation": "The velocity, in units per second."}
+          ]
+        },
+        {
+          "name": "clearTarget",
+          "documentation": "Stops an agent.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."}
+          ]
+        },
+        {
+          "name": "setPosition",
+          "documentation": "Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."},
+            {"name": "position", "type": "vec2", "documentation": "The position, in the units of the world."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether a triangle is near the position."}
+        },
+        {
+          "name": "completeLink",
+          "documentation": "Lets an agent that waits at the start of a link go on from its end and returns whether it waited there.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the agent waited at a link."}
+        },
+        {
+          "name": "step",
+          "documentation": "Moves every agent over a step of time, through the jobs of `haylen.core.Jobs` where the crowd spreads its work.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The time of the step, in seconds."}
+          ]
+        },
+        {
+          "name": "getAgent",
+          "documentation": "Returns where an agent is and what it does.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."}
+          ],
+          "returns": {"type": "struct<AgentFacts>", "documentation": "The facts of the agent."}
+        },
+        {
+          "name": "readLinkEntries",
+          "documentation": "Writes the agents that reached a link in the last step into the sink.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "entries", "type": "sink<LinkEntry>", "documentation": "The sink of the entries."}
+          ]
+        },
+        {
+          "name": "drawDebug",
+          "documentation": "Draws the agents, their paths and their targets through a debug drawing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "target", "type": "object<debug.DebugDraw>", "documentation": "The drawing, which the crowd draws into during the call alone."}
+          ]
+        },
+        {"name": "release", "documentation": "Lets go of the crowd, which its holder calls once.", "thread": "frame", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "NavMesh2D",
+      "documentation": "The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range.",
+      "lua": {"reason": "Scripts reach the part of a mesh through the methods of the `NavMesh2D` that `haylen.navigation2d` makes, which checks every value before it reaches the backend."},
+      "enums": [
+        {
+          "name": "PathStatus",
+          "documentation": "How a path reaches its goal.",
+          "values": [
+            {"name": "complete", "documentation": "It ends at the goal."},
+            {"name": "partial", "documentation": "It ends at the point closest to the goal that the start reaches."},
+            {"name": "outside", "documentation": "It has no points, because the start or the goal is not within the search extents of the mesh or has no room for the radius."}
+          ]
+        },
+        {
+          "name": "ObstacleShape",
+          "documentation": "The shape of an obstacle.",
+          "values": [
+            {"name": "circle", "documentation": "A circle of `radius` around `position`."},
+            {"name": "box", "documentation": "A box of `halfExtents` around `position`, turned by `rotation`."},
+            {"name": "polygon", "documentation": "A polygon of `points` around `position`, turned by `rotation`."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Query",
+          "documentation": "How a query searches the mesh, which the engine checked.",
+          "fields": [
+            {"name": "filter", "type": "struct<AreaCosts2D>", "documentation": "The costs of the areas and the areas that the query never enters."},
+            {"name": "searchExtents", "type": "vec2", "documentation": "How far from a point the query looks for the mesh along each axis, in the units of the world."},
+            {"name": "maxNodes", "type": "u32", "documentation": "The most triangles that a search visits."},
+            {"name": "maxPolygons", "type": "u32", "documentation": "The most triangles that a path keeps."},
+            {"name": "maxPoints", "type": "u32", "documentation": "The most points of a path."},
+            {"name": "radius", "type": "f32", "documentation": "The distance that a path keeps from every wall, in the units of the world."}
+          ]
+        },
+        {
+          "name": "Location",
+          "documentation": "A point on the mesh, or no point.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the query found a point."},
+            {"name": "position", "type": "vec2", "documentation": "The point, in the units of the world."},
+            {"name": "polygon", "type": "u64", "documentation": "The triangle of the point."},
+            {"name": "area", "type": "u32", "documentation": "The area of the triangle."}
+          ]
+        },
+        {
+          "name": "PathPoint",
+          "documentation": "A point of a path.",
+          "fields": [
+            {"name": "position", "type": "vec2", "documentation": "The point, in the units of the world."},
+            {"name": "link", "type": "u32", "documentation": "The link that starts at the point, or 0."}
+          ]
+        },
+        {
+          "name": "PathFacts",
+          "documentation": "How a path reaches its goal.",
+          "fields": [
+            {"name": "status", "type": "enum<PathStatus>", "documentation": "How the path reaches its goal."},
+            {"name": "length", "type": "f32", "documentation": "The length of the path, in the units of the world."}
+          ]
+        },
+        {
+          "name": "Hit",
+          "documentation": "Where a ray along the mesh stopped, or no hit when it reached its end.",
+          "fields": [
+            {"name": "hit", "type": "bool", "documentation": "Whether the ray stopped before its end."},
+            {"name": "point", "type": "vec2", "documentation": "Where it stopped, in the units of the world."},
+            {"name": "normal", "type": "vec2", "documentation": "The normal of the wall that it hit."},
+            {"name": "distance", "type": "f32", "documentation": "The distance from the start, in the units of the world."},
+            {"name": "fraction", "type": "f32", "documentation": "The share of the way from the start to the end."},
+            {"name": "polygon", "type": "u64", "documentation": "The triangle that the ray stopped in."}
+          ]
+        },
+        {
+          "name": "WallHit",
+          "documentation": "The closest wall within a radius of a point, or no wall.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether a wall is within the radius."},
+            {"name": "distance", "type": "f32", "documentation": "The distance to the wall, in the units of the world."},
+            {"name": "position", "type": "vec2", "documentation": "The closest point of the wall, in the units of the world."},
+            {"name": "normal", "type": "vec2", "documentation": "The direction from the wall toward the point."}
+          ]
+        },
+        {
+          "name": "Obstacle",
+          "documentation": "An obstacle that carves the mesh, which the engine checked, in the units of the world and radians.",
+          "fields": [
+            {"name": "shape", "type": "enum<ObstacleShape>", "documentation": "The shape."},
+            {"name": "position", "type": "vec2", "documentation": "The center of a circle or a box, or the origin of the points of a polygon."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of a circle."},
+            {"name": "halfExtents", "type": "vec2", "documentation": "The half extents of a box."},
+            {"name": "rotation", "type": "f32", "documentation": "The turn of a box or a polygon."},
+            {"name": "points", "type": "list<f32>", "documentation": "The points of a polygon around its position, two numbers each."}
+          ]
+        },
+        {
+          "name": "FoundObstacle",
+          "documentation": "An obstacle, or no obstacle.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the mesh holds the obstacle."},
+            {"name": "obstacle", "type": "struct<Obstacle>", "documentation": "The obstacle."}
+          ]
+        },
+        {
+          "name": "FoundLink",
+          "documentation": "A link, or no link.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the mesh holds the link."},
+            {"name": "link", "type": "struct<Link2D>", "documentation": "The link."}
+          ]
+        },
+        {
+          "name": "Counts",
+          "documentation": "How much the mesh holds now.",
+          "fields": [
+            {"name": "polygons", "type": "u32", "documentation": "The triangles."},
+            {"name": "obstacles", "type": "u32", "documentation": "The obstacles."},
+            {"name": "links", "type": "u32", "documentation": "The links."},
+            {"name": "pendingTiles", "type": "u32", "documentation": "The tiles that wait to rebuild."},
+            {"name": "upToDate", "type": "bool", "documentation": "Whether no tile waits to rebuild and every link joined the mesh."}
+          ]
+        },
+        {
+          "name": "Facts",
+          "documentation": "What a mesh keeps from its bake on.",
+          "fields": [
+            {"name": "settings", "type": "struct<BakeSettings2D>", "documentation": "The settings that it baked with."},
+            {"name": "bounds", "type": "rect", "documentation": "The part of the world that it covers."},
+            {"name": "tiles", "type": "u32", "documentation": "The tiles."}
+          ]
+        },
+        {
+          "name": "Area",
+          "documentation": "The name of an area.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name."}
+          ]
+        },
+        {
+          "name": "Piece",
+          "documentation": "A piece of the bytes of a file.",
+          "fields": [
+            {"name": "data", "type": "bytes", "documentation": "The bytes."}
+          ]
+        },
+        {
+          "name": "Triangle",
+          "documentation": "A triangle of a mesh.",
+          "fields": [
+            {"name": "a", "type": "vec2", "documentation": "The first corner, in the units of the world."},
+            {"name": "b", "type": "vec2", "documentation": "The second corner, in the units of the world."},
+            {"name": "c", "type": "vec2", "documentation": "The third corner, in the units of the world."},
+            {"name": "area", "type": "u32", "documentation": "The area of the triangle."}
+          ]
+        },
+        {
+          "name": "Settled",
+          "documentation": "How the rebuilds of a mesh ended.",
+          "fields": [
+            {"name": "failure", "type": "string", "documentation": "The sentence of the rebuild that failed, or empty when every tile rebuilt."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "encode",
+          "documentation": "Writes the file of the mesh into the sink, in one piece or more, which `decode` of the backend reads.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pieces", "type": "sink<Piece>", "documentation": "The sink of the pieces."}
+          ]
+        },
+        {"name": "getFacts", "documentation": "Returns what the mesh keeps from its bake on.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Facts>", "documentation": "The facts."}},
+        {
+          "name": "readAreas",
+          "documentation": "Writes the names of the areas of the mesh into the sink from area 1 on.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "areas", "type": "sink<Area>", "documentation": "The sink of the areas."}
+          ]
+        },
+        {"name": "getCounts", "documentation": "Returns how much the mesh holds now.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Counts>", "documentation": "The counts."}},
+        {
+          "name": "findNearest",
+          "documentation": "Returns the point of the mesh closest to a point within the search extents.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "point", "type": "vec2", "documentation": "The point, in the units of the world."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."}
+          ],
+          "returns": {"type": "struct<Location>", "documentation": "The closest point."}
+        },
+        {
+          "name": "findPath",
+          "documentation": "Writes the straight path from the start to the goal that keeps the radius of the query from every wall into the sink, turning only at corners, and returns how it reaches the goal.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "start", "type": "vec2", "documentation": "The start, in the units of the world."},
+            {"name": "goal", "type": "vec2", "documentation": "The goal, in the units of the world."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."},
+            {"name": "points", "type": "sink<PathPoint>", "documentation": "The sink of the points."}
+          ],
+          "returns": {"type": "struct<PathFacts>", "documentation": "How the path reaches the goal."}
+        },
+        {
+          "name": "raycast",
+          "documentation": "Casts a ray through the triangles from the start toward the end, which hits at the start when the start is not within the search extents.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "start", "type": "vec2", "documentation": "The start, in the units of the world."},
+            {"name": "end", "type": "vec2", "documentation": "The end, in the units of the world."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."}
+          ],
+          "returns": {"type": "struct<Hit>", "documentation": "Where the ray stopped."}
+        },
+        {
+          "name": "moveAlongSurface",
+          "documentation": "Moves from the start toward the end across the triangles, sliding along the walls that it meets, and returns where it stopped, or no point when the start is off the mesh.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "start", "type": "vec2", "documentation": "The start, in the units of the world."},
+            {"name": "end", "type": "vec2", "documentation": "The end, in the units of the world."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."}
+          ],
+          "returns": {"type": "struct<Location>", "documentation": "Where it stopped."}
+        },
+        {
+          "name": "findDistanceToWall",
+          "documentation": "Returns the closest wall within a radius of a point.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "point", "type": "vec2", "documentation": "The point, in the units of the world."},
+            {"name": "radius", "type": "f32", "documentation": "The radius, in the units of the world."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."}
+          ],
+          "returns": {"type": "struct<WallHit>", "documentation": "The closest wall."}
+        },
+        {
+          "name": "findRandomPoint",
+          "documentation": "Returns a point of the mesh where every part of its area is as likely as any other, or no point for a mesh without triangles that the filter passes.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "seed", "type": "u64", "documentation": "The seed of the draw, so the same seed draws the same point."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."}
+          ],
+          "returns": {"type": "struct<Location>", "documentation": "The point."}
+        },
+        {
+          "name": "findRandomPointAround",
+          "documentation": "Returns a point within a radius of a center that the center reaches, where every part of its area is as likely as any other.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "center", "type": "vec2", "documentation": "The center, in the units of the world."},
+            {"name": "radius", "type": "f32", "documentation": "The radius, in the units of the world."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the draw, so the same seed draws the same point."},
+            {"name": "query", "type": "struct<Query>", "documentation": "How the query searches."}
+          ],
+          "returns": {"type": "struct<Location>", "documentation": "The point."}
+        },
+        {
+          "name": "addObstacle",
+          "documentation": "Adds an obstacle to a mesh that has room for it within the `maxObstacles` of its settings and returns its id, while its tiles rebuild in the next `update`.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "obstacle", "type": "struct<Obstacle>", "documentation": "The obstacle."}
+          ],
+          "returns": {"type": "u32", "documentation": "The id of the obstacle."}
+        },
+        {
+          "name": "setObstacle",
+          "documentation": "Moves or changes an obstacle that the mesh holds.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "id", "type": "u32", "documentation": "The id of the obstacle."},
+            {"name": "obstacle", "type": "struct<Obstacle>", "documentation": "The obstacle."}
+          ]
+        },
+        {
+          "name": "removeObstacle",
+          "documentation": "Removes an obstacle and returns whether the mesh held it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "id", "type": "u32", "documentation": "The id of the obstacle."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the mesh held the obstacle."}
+        },
+        {
+          "name": "getObstacle",
+          "documentation": "Returns an obstacle.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "id", "type": "u32", "documentation": "The id of the obstacle."}
+          ],
+          "returns": {"type": "struct<FoundObstacle>", "documentation": "The obstacle."}
+        },
+        {
+          "name": "addLink",
+          "documentation": "Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "link", "type": "struct<Link2D>", "documentation": "The link."}
+          ],
+          "returns": {"type": "u32", "documentation": "The id of the link."}
+        },
+        {
+          "name": "removeLink",
+          "documentation": "Removes a link and returns whether the mesh held it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "id", "type": "u32", "documentation": "The id of the link."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the mesh held the link."}
+        },
+        {
+          "name": "getLink",
+          "documentation": "Returns a link.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "id", "type": "u32", "documentation": "The id of the link."}
+          ],
+          "returns": {"type": "struct<FoundLink>", "documentation": "The link."}
+        },
+        {
+          "name": "rebuild",
+          "documentation": "Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "geometry", "type": "struct<Geometry2D>", "documentation": "The geometry, which the mesh copies."},
+            {"name": "area", "type": "rect", "documentation": "The area that changed, in the units of the world."}
+          ]
+        },
+        {"name": "update", "documentation": "Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.", "thread": "frame", "errors": ["failed"], "parameters": []},
+        {
+          "name": "whenUpToDate",
+          "documentation": "Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "done", "type": "callback<Settled>", "documentation": "The callback."}
+          ]
+        },
+        {
+          "name": "readTriangles",
+          "documentation": "Writes the triangles of the mesh into the sink, such as to draw the mesh.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "triangles", "type": "sink<Triangle>", "documentation": "The sink of the triangles."}
+          ]
+        },
+        {
+          "name": "drawDebug",
+          "documentation": "Draws the triangles, links and obstacles through a debug drawing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "target", "type": "object<debug.DebugDraw>", "documentation": "The drawing, which the mesh draws into during the call alone."}
+          ]
+        },
+        {
+          "name": "createCrowd",
+          "documentation": "Makes the part of a crowd that walks the mesh.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Crowd2D.Options>", "documentation": "The size of the crowd."}
+          ],
+          "returns": {"type": "object<Crowd2D>", "documentation": "The crowd, which its holder releases once."}
+        },
+        {"name": "release", "documentation": "Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay.", "thread": "frame", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "Backend2D",
+      "documentation": "A backend of 2D navigation by name, such as the built-in `delaunay`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend.",
+      "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation2d.buildNavMesh` and `navigation2d.buildNavMeshAsync`, which take the backend that the key `navigation2d.backend` of `haylen.json` chooses."},
+      "functions": [
+        {"name": "getName", "documentation": "Returns the name that apps choose the backend by, such as `delaunay`.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "string", "documentation": "The name."}},
+        {
+          "name": "bake",
+          "documentation": "Bakes a mesh from geometry that holds polygons, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "geometry", "type": "struct<Geometry2D>", "documentation": "The geometry, valid during the call."},
+            {"name": "settings", "type": "struct<BakeSettings2D>", "documentation": "How the mesh bakes."}
+          ],
+          "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh, which its holder releases once."}
+        },
+        {
+          "name": "decode",
+          "documentation": "Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes of the file, valid during the call."},
+            {"name": "file", "type": "string", "documentation": "The path of the file in the package, which the sentence of a failure names."}
+          ],
+          "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh, which its holder releases once."}
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Backends2D",
+      "kind": "registry",
+      "documentation": "The backends that bake the 2D navigation meshes of an app, by name, with the built-in `delaunay` among them. The key `navigation2d.backend` of `haylen.json` chooses the backend of new meshes, which is the first one added without it, and a mesh that a backend made stays usable after the backend leaves.",
+      "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation2d.buildNavMesh` and `navigation2d.buildNavMeshAsync`, which take the backend that the key `navigation2d.backend` of `haylen.json` chooses."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a backend under the owner, failing with `invalid` for a name that another backend holds.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "backend", "type": "object<Backend2D>", "documentation": "The backend."},
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the backend."}
+          ],
+          "returns": {"type": "handle<Backend>", "documentation": "The handle that removes the backend."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a backend.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "backend", "type": "handle<Backend>", "documentation": "The handle that `add` returned."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Returns the backend of a name, such as the built-in `delaunay` that a backend of a plugin wraps, which stays valid while the backend is added.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name."}
+          ],
+          "returns": {"type": "object<Backend2D>", "documentation": "The backend."}
+        }
+      ]
+    }
+  ]
+}

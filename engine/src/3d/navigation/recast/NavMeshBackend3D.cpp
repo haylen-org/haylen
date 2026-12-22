@@ -375,6 +375,10 @@ std::size_t NavMeshBackend3D::getPendingTileCount() const noexcept {
     return state->pending;
 }
 
+bool NavMeshBackend3D::isUpToDate() const noexcept {
+    return state->pending == 0;
+}
+
 NavMesh3D::Triangles NavMeshBackend3D::getTriangles() const {
     NavMesh3D::Triangles triangles;
     const dtNavMesh& detour = *state->mesh;

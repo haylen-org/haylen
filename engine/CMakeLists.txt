@@ -1321,6 +1321,11 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/Avoidance2D.cpp
     src/2d/navigation/Backend2D.cpp
     src/2d/navigation/BackendRegistry2D.cpp
+    src/2d/navigation/Backends2DService.cpp
+    src/2d/navigation/ContractBackend2D.cpp
+    src/2d/navigation/ContractCrowd2D.cpp
+    src/2d/navigation/ContractNavMesh2D.cpp
+    src/2d/navigation/ContractTypes2D.cpp
     src/2d/navigation/Crowd2D.cpp
     src/2d/navigation/DijkstraMap.cpp
     src/2d/navigation/FlowField.cpp
@@ -1329,6 +1334,9 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/Grid.cpp
     src/2d/navigation/GridSearch.cpp
     src/2d/navigation/HierarchicalPathfinder.cpp
+    src/2d/navigation/LentBackend2D.cpp
+    src/2d/navigation/LentCrowd2D.cpp
+    src/2d/navigation/LentNavMesh2D.cpp
     src/2d/navigation/NavMesh2D.cpp
     src/2d/navigation/NavMeshSettings2D.cpp
     src/2d/navigation/NavQueryFilter2D.cpp

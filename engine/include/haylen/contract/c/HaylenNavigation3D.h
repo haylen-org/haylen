@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `4718846c3f8574426ec65caaf519e39233fe1b715a6c7d832ea59a31fe335d9b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `88c06d742c7d770ce5f87b1d2b7c2a5a3ecc102d4cf551887921ba75af276a1b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -306,6 +306,7 @@ typedef struct HaylenNavigation3DNavMesh3DCounts {
     uint32_t obstacles;
     uint32_t links;
     uint32_t pendingTiles;
+    bool upToDate;
 } HaylenNavigation3DNavMesh3DCounts;
 
 // The id of the type of `HaylenNavigation3DNavMesh3DCounts`, the hash of `haylen.navigation3d.NavMesh3D.Counts`.

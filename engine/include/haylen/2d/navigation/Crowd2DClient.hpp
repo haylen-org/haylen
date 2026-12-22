@@ -1,0 +1,361 @@
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `0e473850919f05a7f769787ac43d00dadcce1c1f23857b97c03b5d94ed091d2b`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/2d/navigation/AreaCosts2D.hpp"
+#include "haylen/2d/navigation/LinkKind2D.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenNavigation2D.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::navigation2d {
+
+// The client of the interface `haylen.navigation2d.Crowd2D`, which calls the table of its provider. The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.
+class Crowd2DClient final {
+  public:
+    // What an agent of a crowd does.
+    enum class AgentState : std::uint32_t {
+        Walking,
+        OnLink,
+        Invalid,
+    };
+
+    // How carefully an agent picks a velocity that avoids the others.
+    enum class Avoidance : std::uint32_t {
+        None,
+        Low,
+        Medium,
+        High,
+    };
+
+    // How an agent crosses a link.
+    enum class LinkTraversal : std::uint32_t {
+        Automatic,
+        Manual,
+    };
+
+    // The size of a crowd, which the engine checked.
+    struct Options {
+        std::uint32_t maxAgents{};
+        float maxAgentRadius{};
+        std::uint32_t pathBudget{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNavigation2DCrowd2DOptions toC(const Options& value) noexcept {
+            HaylenNavigation2DCrowd2DOptions result{};
+            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.maxAgents = value.maxAgents;
+            result.maxAgentRadius = value.maxAgentRadius;
+            result.pathBudget = value.pathBudget;
+            return result;
+        }
+        [[nodiscard]] static Options fromC(const HaylenNavigation2DCrowd2DOptions& value) noexcept {
+            Options result;
+            result.maxAgents = value.maxAgents;
+            result.maxAgentRadius = value.maxAgentRadius;
+            result.pathBudget = value.pathBudget;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An agent that the engine checked, in the units of the world and seconds.
+    struct Agent {
+        haylen::math::Vec2 position{};
+        float radius{};
+        float maxSpeed{};
+        float maxAcceleration{};
+        float collisionRange{};
+        float pathOptimizationRange{};
+        float separationWeight{};
+        Crowd2DClient::Avoidance avoidance{};
+        bool anticipateTurns{};
+        bool optimizeVisibility{};
+        bool optimizeTopology{};
+        bool separation{};
+        std::uint32_t filter{};
+        Crowd2DClient::LinkTraversal linkTraversal{};
+        float climbSpeed{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNavigation2DCrowd2DAgent toC(const Agent& value) noexcept {
+            HaylenNavigation2DCrowd2DAgent result{};
+            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_TYPE;
+            result.header.next = value.next;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.radius = value.radius;
+            result.maxSpeed = value.maxSpeed;
+            result.maxAcceleration = value.maxAcceleration;
+            result.collisionRange = value.collisionRange;
+            result.pathOptimizationRange = value.pathOptimizationRange;
+            result.separationWeight = value.separationWeight;
+            result.avoidance = static_cast<std::uint32_t>(value.avoidance);
+            result.anticipateTurns = value.anticipateTurns;
+            result.optimizeVisibility = value.optimizeVisibility;
+            result.optimizeTopology = value.optimizeTopology;
+            result.separation = value.separation;
+            result.filter = value.filter;
+            result.linkTraversal = static_cast<std::uint32_t>(value.linkTraversal);
+            result.climbSpeed = value.climbSpeed;
+            return result;
+        }
+        [[nodiscard]] static Agent fromC(const HaylenNavigation2DCrowd2DAgent& value) noexcept {
+            Agent result;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.radius = value.radius;
+            result.maxSpeed = value.maxSpeed;
+            result.maxAcceleration = value.maxAcceleration;
+            result.collisionRange = value.collisionRange;
+            result.pathOptimizationRange = value.pathOptimizationRange;
+            result.separationWeight = value.separationWeight;
+            result.avoidance = static_cast<Crowd2DClient::Avoidance>(value.avoidance);
+            result.anticipateTurns = value.anticipateTurns;
+            result.optimizeVisibility = value.optimizeVisibility;
+            result.optimizeTopology = value.optimizeTopology;
+            result.separation = value.separation;
+            result.filter = value.filter;
+            result.linkTraversal = static_cast<Crowd2DClient::LinkTraversal>(value.linkTraversal);
+            result.climbSpeed = value.climbSpeed;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // Where an agent is and what it does.
+    struct AgentFacts {
+        haylen::math::Vec2 position{};
+        haylen::math::Vec2 velocity{};
+        Crowd2DClient::AgentState state{};
+        bool partial{};
+        bool hasTarget{};
+        haylen::math::Vec2 target{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNavigation2DCrowd2DAgentFacts toC(const AgentFacts& value) noexcept {
+            HaylenNavigation2DCrowd2DAgentFacts result{};
+            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_FACTS_TYPE;
+            result.header.next = value.next;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.velocity = haylen::core::ContractValues::toC(value.velocity);
+            result.state = static_cast<std::uint32_t>(value.state);
+            result.partial = value.partial;
+            result.hasTarget = value.hasTarget;
+            result.target = haylen::core::ContractValues::toC(value.target);
+            return result;
+        }
+        [[nodiscard]] static AgentFacts fromC(const HaylenNavigation2DCrowd2DAgentFacts& value) noexcept {
+            AgentFacts result;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.velocity = haylen::core::ContractValues::fromC(value.velocity);
+            result.state = static_cast<Crowd2DClient::AgentState>(value.state);
+            result.partial = value.partial;
+            result.hasTarget = value.hasTarget;
+            result.target = haylen::core::ContractValues::fromC(value.target);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An agent with its position and velocity.
+    struct AgentMotion {
+        std::uint32_t agent{};
+        haylen::math::Vec2 position{};
+        haylen::math::Vec2 velocity{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNavigation2DCrowd2DAgentMotion toC(const AgentMotion& value) noexcept {
+            HaylenNavigation2DCrowd2DAgentMotion result{};
+            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_MOTION_TYPE;
+            result.header.next = value.next;
+            result.agent = value.agent;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.velocity = haylen::core::ContractValues::toC(value.velocity);
+            return result;
+        }
+        [[nodiscard]] static AgentMotion fromC(const HaylenNavigation2DCrowd2DAgentMotion& value) noexcept {
+            AgentMotion result;
+            result.agent = value.agent;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.velocity = haylen::core::ContractValues::fromC(value.velocity);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An agent that reached a link in the last step.
+    struct LinkEntry {
+        std::uint32_t agent{};
+        std::uint32_t link{};
+        LinkKind2D kind{};
+        haylen::math::Vec2 start{};
+        haylen::math::Vec2 end{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNavigation2DCrowd2DLinkEntry toC(const LinkEntry& value) noexcept {
+            HaylenNavigation2DCrowd2DLinkEntry result{};
+            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_LINK_ENTRY_TYPE;
+            result.header.next = value.next;
+            result.agent = value.agent;
+            result.link = value.link;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.start = haylen::core::ContractValues::toC(value.start);
+            result.end = haylen::core::ContractValues::toC(value.end);
+            return result;
+        }
+        [[nodiscard]] static LinkEntry fromC(const HaylenNavigation2DCrowd2DLinkEntry& value) noexcept {
+            LinkEntry result;
+            result.agent = value.agent;
+            result.link = value.link;
+            result.kind = static_cast<LinkKind2D>(value.kind);
+            result.start = haylen::core::ContractValues::fromC(value.start);
+            result.end = haylen::core::ContractValues::fromC(value.end);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.navigation2d.Crowd2D";
+
+    Crowd2DClient() = default;
+    explicit Crowd2DClient(HaylenObject object) noexcept : table(static_cast<const HaylenNavigation2DCrowd2DTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] std::uint32_t addFilter(const AreaCosts2D& filter) const {
+        const HaylenNavigation2DAreaCosts2D filterValue = AreaCosts2D::toC(filter);
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addFilter(self, &filterValue, &result, failure.getError());
+        failure.check(code, kName, "addFilter");
+        return result;
+    }
+
+    void setFilter(std::uint32_t index, const AreaCosts2D& filter) const {
+        const HaylenNavigation2DAreaCosts2D filterValue = AreaCosts2D::toC(filter);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setFilter(self, index, &filterValue, failure.getError());
+        failure.check(code, kName, "setFilter");
+    }
+
+    [[nodiscard]] std::uint32_t addAgent(const Crowd2DClient::Agent& agent) const {
+        const HaylenNavigation2DCrowd2DAgent agentValue = Crowd2DClient::Agent::toC(agent);
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addAgent(self, &agentValue, &result, failure.getError());
+        failure.check(code, kName, "addAgent");
+        return result;
+    }
+
+    [[nodiscard]] bool removeAgent(std::uint32_t agent) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeAgent(self, agent, &result, failure.getError());
+        failure.check(code, kName, "removeAgent");
+        return result;
+    }
+
+    [[nodiscard]] bool hasAgent(std::uint32_t agent) const noexcept {
+        return table->hasAgent(self, agent);
+    }
+
+    void readAgents(HaylenSink agents) const noexcept {
+        table->readAgents(self, agents);
+    }
+
+    [[nodiscard]] bool setTarget(std::uint32_t agent, haylen::math::Vec2 target) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTarget(self, agent, haylen::core::ContractValues::toC(target), &result, failure.getError());
+        failure.check(code, kName, "setTarget");
+        return result;
+    }
+
+    void setVelocity(std::uint32_t agent, haylen::math::Vec2 velocity) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setVelocity(self, agent, haylen::core::ContractValues::toC(velocity), failure.getError());
+        failure.check(code, kName, "setVelocity");
+    }
+
+    void clearTarget(std::uint32_t agent) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->clearTarget(self, agent, failure.getError());
+        failure.check(code, kName, "clearTarget");
+    }
+
+    [[nodiscard]] bool setPosition(std::uint32_t agent, haylen::math::Vec2 position) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setPosition(self, agent, haylen::core::ContractValues::toC(position), &result, failure.getError());
+        failure.check(code, kName, "setPosition");
+        return result;
+    }
+
+    [[nodiscard]] bool completeLink(std::uint32_t agent) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->completeLink(self, agent, &result, failure.getError());
+        failure.check(code, kName, "completeLink");
+        return result;
+    }
+
+    void step(float deltaSeconds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->step(self, deltaSeconds, failure.getError());
+        failure.check(code, kName, "step");
+    }
+
+    [[nodiscard]] Crowd2DClient::AgentFacts getAgent(std::uint32_t agent) const {
+        HaylenNavigation2DCrowd2DAgentFacts result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getAgent(self, agent, &result, failure.getError());
+        failure.check(code, kName, "getAgent");
+        return Crowd2DClient::AgentFacts::fromC(result);
+    }
+
+    void readLinkEntries(HaylenSink entries) const noexcept {
+        table->readLinkEntries(self, entries);
+    }
+
+    void drawDebug(haylen::debug::DebugDrawClient target) const noexcept {
+        table->drawDebug(self, target.getObject());
+    }
+
+    void release() const noexcept {
+        table->release(self);
+    }
+
+  private:
+    const HaylenNavigation2DCrowd2DTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::navigation2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::navigation2d::Crowd2DClient::AgentState> : EnumTable<haylen::navigation2d::Crowd2DClient::AgentState> {
+    static constexpr std::array<Entry, 3> kNames{{{"walking", Value::Walking}, {"onLink", Value::OnLink}, {"invalid", Value::Invalid}}};
+};
+
+template <> struct EnumNames<haylen::navigation2d::Crowd2DClient::Avoidance> : EnumTable<haylen::navigation2d::Crowd2DClient::Avoidance> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"low", Value::Low}, {"medium", Value::Medium}, {"high", Value::High}}};
+};
+
+template <> struct EnumNames<haylen::navigation2d::Crowd2DClient::LinkTraversal> : EnumTable<haylen::navigation2d::Crowd2DClient::LinkTraversal> {
+    static constexpr std::array<Entry, 2> kNames{{{"automatic", Value::Automatic}, {"manual", Value::Manual}}};
+};
+
+} // namespace haylen::core

@@ -350,6 +350,42 @@ void GridNavigationPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
+Plugins written in C, or in any language that reaches C, and plugins that ship prebuilt binaries add their backends through the registry `haylen.navigation2d.Backends2D` of the [plugin contract](../tools/contract.md). Its interfaces `Backend2D`, `NavMesh2D` and `Crowd2D` hold the same three parts as tables of functions. Each backend joins under an owner and leaves when the owner ends, and `find` hands a plugin the built-in `delaunay`, so a backend can wrap it, such as to count its builds. When a plugin calls a mesh or a crowd of the engine, the engine checks each value the way it checks the values of scripts and answers `invalid` with a sentence that names the mistake. Every function is listed in [the contract reference](../reference/contract.md):
+
+```cpp
+#include "haylen/2d/navigation/Backend2DProvider.hpp"
+#include "haylen/2d/navigation/Backends2DClient.hpp"
+
+class CountingBackend final : public haylen::navigation2d::Backend2DProvider {
+  public:
+    explicit CountingBackend(haylen::navigation2d::Backend2DClient inner) noexcept : delaunay(inner) {}
+
+    std::string_view getName() noexcept override {
+        return "counting";
+    }
+
+    haylen::navigation2d::NavMesh2DClient bake(const haylen::navigation2d::Geometry2D& geometry, const haylen::navigation2d::BakeSettings2D& settings) override {
+        ++builds;
+        return delaunay.bake(geometry, settings);
+    }
+
+    haylen::navigation2d::NavMesh2DClient decode(std::span<const std::byte> bytes, std::string_view file) override {
+        return delaunay.decode(bytes, file);
+    }
+
+    int builds = 0;
+
+  private:
+    haylen::navigation2d::Backend2DClient delaunay;
+};
+
+void CountingPlugin::start(haylen::core::Engine&) {
+    const haylen::navigation2d::Backends2DClient backends(backendsObject);
+    backend = std::make_unique<CountingBackend>(backends.find("delaunay"));
+    backends.add(backend->getClient(), owner);
+}
+```
+
 ## Steering
 
 A path is a list of points. Walking it with fixed steps looks stiff: the unit turns sharply and stops at once. A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d) moves like a body with momentum. Each behavior returns the change of velocity it wants, the app adds the behaviors it uses, and `agent:apply` turns the velocity toward the sum, no faster than `maxForce` allows.

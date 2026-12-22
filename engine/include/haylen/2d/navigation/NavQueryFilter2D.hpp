@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace haylen::navigation2d {
 
@@ -12,6 +13,9 @@ class NavQueryFilter2D final {
     static constexpr std::size_t kAreaCount = 64;
 
     NavQueryFilter2D() noexcept;
+
+    // Takes the cost of each of the 64 areas and the excluded areas, one bit for each area, such as the filter that a plugin hands over. Throws `std::invalid_argument` for a count of costs other than 64, a cost that is not a finite number of at least 1 or area 0 left walkable.
+    NavQueryFilter2D(std::span<const float> areaCosts, std::uint64_t excluded);
 
     // Throws `std::invalid_argument` for area 0, which is never walked, an area past 63 or a cost that is not a finite number of at least 1. A cost below 1 would let the search guess the rest of a path too long, so its paths would no longer be the cheapest.
     void setCost(std::uint8_t area, float cost);
@@ -27,6 +31,10 @@ class NavQueryFilter2D final {
 
     [[nodiscard]] const std::array<float, kAreaCount>& getCosts() const noexcept {
         return costs;
+    }
+
+    [[nodiscard]] std::uint64_t getExcludedAreas() const noexcept {
+        return excludedAreas;
     }
 
     friend bool operator==(const NavQueryFilter2D&, const NavQueryFilter2D&) = default;

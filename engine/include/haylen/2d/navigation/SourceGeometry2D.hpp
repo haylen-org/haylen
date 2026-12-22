@@ -70,6 +70,18 @@ class SourceGeometry2D final {
         return links;
     }
 
+    // The geometry as its getters list it, with the points of the polygons one after the other, two numbers each, such as the geometry that a backend of a plugin receives.
+    struct Lists {
+        std::span<const std::string> areas;
+        std::span<const float> points;
+        std::span<const std::uint32_t> polygons;
+        std::span<const std::uint32_t> polygonAreas;
+        std::span<const NavLink2D> links;
+    };
+
+    // Throws `std::invalid_argument` for lists that do not fit together, such as a polygon that names more points or another area than the lists hold.
+    [[nodiscard]] static SourceGeometry2D fromLists(const Lists& lists);
+
   private:
     static void requirePoint(math::Vec2 point);
     void add(std::vector<math::Vec2> points, std::uint8_t area);
