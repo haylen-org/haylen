@@ -14824,7 +14824,7 @@ Roda depois do bloco 10 da GUI e do [KB-076](#kb-076). É dono das chamadas do r
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** O 2D no contrato: os tipos de componente dos nós das duas dimensões, os mapas do Tiled, os índices espaciais, os geradores de mapas, a IA, as camadas do contrato de um contexto de uma dimensão na pasta da sua dimensão (422d57228 a 88e643f7d), os registros achados por nome no núcleo, os módulos das partículas 2D como registro e as trilhas e nós de mistura da animação (5b6caaa79, 86f50fc3f, 61b1988cd). A física 2D também, com o corpo emprestado `LentBody` (72e9128ee), e a metade 2D está inteira. Falta a metade 3D. Do 3D, estão no `main` o `spatial3d` no contrato, o tipo de componente de nó 3D de um plugin e as trilhas e os nós de mistura de plugins nos animadores 3D. Falta a física 3D no contrato: o registro de backends, `Simulation3D`, `Worlds3D` com os ganchos do passo e os ajudantes, `Shapes3D`, o filtro de contatos, o movimento de personagens e o teste de um backend de plugin no lugar da Jolt.
+- **Progress:** A metade 3D da física está na `main`: `engine/contract/physics3d.json` com o registro `Backends3D`, o serviço `Worlds3D` com mundos e step hooks, as interfaces de backend, formas, simulação, filtros, personagens e veículos, a chave `physics3d.backend` do `haylen.json` e o teste de um backend de plugin que repassa ao `jolt` e chega aos mesmos bits. Falta: os registros de backends de navegação 3D (com `recast` como backend embutido) e 2D, e o registro de módulos de partículas 3D com o KB-196.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-523](#kb-523), [KB-156](#kb-156), [KB-157](#kb-157), [KB-367](#kb-367)
 
