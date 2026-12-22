@@ -23,6 +23,7 @@
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/animation/SkeletonModifiers3D.hpp"
 #include "haylen/3d/animation/SplineIk3D.hpp"
+#include "haylen/3d/animation/SpringBones3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -92,6 +93,18 @@ class SkeletonModifier3DTest : public ::testing::Test {
             {.name = "Head", .parent = 0, .rest = {.position = {0.0F, 0.2F, 0.0F}}},
             {.name = "Prop", .parent = 0, .rest = {.position = {0.0F, 0.0F, 1.0F}}},
         });
+    }
+
+    // Runs updates of a sixtieth of a second, each from the rest pose as the clips of an animator write it, with the skeleton at the place in the world, and returns where the tip of the arm lies in the world.
+    static math::Vec3 swing(Posed& posed, SkeletonModifier3D& modifier, const math::Transform3D& world, std::size_t updates) {
+        math::Vec3 tip;
+        for (std::size_t update = 0; update < updates; ++update) {
+            posed.pose.setRest();
+            ModifierPose3D moved(posed.pose, posed.room, world, 1.0F / 60.0F);
+            modifier.apply(moved);
+            tip = world.apply(moved.getModel(3).position);
+        }
+        return tip;
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected, float tolerance) {
@@ -185,6 +198,57 @@ TEST_F(SkeletonModifier3DTest, LaysAChainAlongACurveFromItsRootToTheTarget) {
     EXPECT_GT(curled.positionOf(1).y, 0.05F);
     EXPECT_NEAR(curled.positionOf(3).x, 1.5F, 0.02F);
     EXPECT_GT(curled.positionOf(3).y, 1.5F);
+}
+
+TEST_F(SkeletonModifier3DTest, SwingsSpringBonesUnderGravityAndKeepsThemOutOfTheColliders) {
+    Posed posed(arm());
+    SpringBones3D hair({.chains = {BoneChain3D("Shoulder", "Tip")}, .stiffness = 0.0F, .damping = 2.0F, .gravity = {0.0F, -9.81F, 0.0F}});
+    hair.bind(posed.pose.getSkeleton());
+    EXPECT_FALSE(hair.isMoving());
+
+    // The arm starts as the clips hold it, falls, swings and comes to hang straight down with every bone at its length.
+    EXPECT_LT(swing(posed, hair, {}, 10).y, 0.0F);
+    EXPECT_TRUE(hair.isMoving());
+    expectNear(swing(posed, hair, {}, 1200), {0.0F, -3.0F, 0.0F}, 0.01F);
+    EXPECT_FALSE(hair.isMoving());
+
+    // A sphere on the shoulder where the wrist would hang keeps every joint out of it by the radius of the joints.
+    Posed blocked(arm());
+    SpringBones3D held({.chains = {BoneChain3D("Shoulder", "Tip")}, .stiffness = 0.0F, .damping = 2.0F, .gravity = {0.0F, -9.81F, 0.0F}, .colliders = {{.bone = "Shoulder", .radius = 0.3F, .offset = {0.0F, -2.0F, 0.0F}}}});
+    held.bind(blocked.pose.getSkeleton());
+    (void)swing(blocked, held, {}, 1200);
+    for (std::size_t bone = 1; bone < 4; ++bone) {
+        EXPECT_GE((blocked.positionOf(bone) - math::Vec3{0.0F, -2.0F, 0.0F}).getLength(), 0.32F - 1e-3F);
+    }
+}
+
+TEST_F(SkeletonModifier3DTest, LetsSpringBonesLagBehindAMoveAndReturnToThePoseOfTheClips) {
+    Posed posed(arm());
+    SpringBones3D tail({.chains = {BoneChain3D("Shoulder", "Tip")}});
+    tail.bind(posed.pose.getSkeleton());
+    expectNear(swing(posed, tail, {}, 1), {3.0F, 0.0F, 0.0F}, 1e-4F);
+
+    // The character steps up a meter, so the tip trails below the arm and then sways back to where the clips hold it.
+    const math::Transform3D raised{.position = {0.0F, 1.0F, 0.0F}};
+    EXPECT_LT(swing(posed, tail, raised, 1).y, 0.99F);
+    expectNear(swing(posed, tail, raised, 600), {3.0F, 1.0F, 0.0F}, 0.01F);
+
+    // The snapshots take the swing back to a step, and a reset forgets it.
+    (void)swing(posed, tail, {}, 3);
+    std::vector<float> saved;
+    tail.save(saved);
+    const math::Vec3 next = swing(posed, tail, {}, 1);
+    tail.restore(saved);
+    expectNear(swing(posed, tail, {}, 1), next, 1e-5F);
+    EXPECT_THROW(tail.restore(std::vector<float>{1.0F}), std::invalid_argument);
+
+    (void)swing(posed, tail, raised, 1);
+    tail.reset();
+    expectNear(swing(posed, tail, {}, 1), {3.0F, 0.0F, 0.0F}, 1e-4F);
+    EXPECT_FALSE(tail.isMoving());
+
+    EXPECT_THROW(SpringBones3D(SpringBones3D::Settings{}), std::invalid_argument);
+    EXPECT_THROW(SpringBones3D({.chains = {BoneChain3D("Shoulder", "Tip")}, .damping = -1.0F}), std::invalid_argument);
 }
 
 TEST_F(SkeletonModifier3DTest, SharesTheTurnOfALookAmongItsBonesWithinItsLargestAngle) {
