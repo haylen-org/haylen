@@ -9,12 +9,9 @@
 
 #include "audio/OggPageIndex.hpp"
 #include "haylen/audio/Decoder.hpp"
+#include "haylen/io/PackageReader.hpp"
 
 struct stb_vorbis;
-
-namespace haylen::io {
-class PackageReader;
-}
 
 namespace haylen::audio {
 
