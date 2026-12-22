@@ -41,6 +41,11 @@ class ContractLayerTest : public ::testing::Test {
             return usage;
         }
 
+        void listUsages(HaylenSink usages) noexcept override {
+            const HaylenCoreMemoryCategory item = MemoryClient::Category::toC(MemoryClient::Category{.name = kKnown, .bytes = usage.bytes, .peak = usage.peak, .next = nullptr});
+            usages.write(usages.user, &item);
+        }
+
       private:
         MemoryClient::Usage usage;
     };
