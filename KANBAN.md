@@ -19885,6 +19885,7 @@ O device de Direct3D 12 desenha as passadas de duas vistas pelo instanciamento d
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-054](#kb-054)
+- **Progress:** O compilador fixado já aplica uma exigência só às variantes de uma feature (`@requires multiview feature=stereo`), e falta o lado da engine.
 
 #### Description
 
