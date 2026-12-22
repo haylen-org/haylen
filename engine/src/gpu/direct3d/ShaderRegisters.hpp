@@ -8,11 +8,12 @@
 
 namespace haylen::gpu::direct3d {
 
-// The check of the registers that the HLSL of a program binds its uniform blocks, storage buffers, textures and samplers to, which the devices of Direct3D 11 and 12 share. Beyond the slots that every device checks, no two bindings of one kind and one stage share a register, which Direct3D 11 would bind one over the other and Direct3D 12 would refuse in the root signature. Textures take the shader resource registers below `kFirstStorageRegister` and storage buffers, as raw buffers, the ones from it on.
+// The check of the registers that the HLSL of a program binds its uniform blocks, storage buffers, storage images, textures and samplers to, which the devices of Direct3D 11 and 12 share. Beyond the slots that every device checks, no two bindings of one kind and one stage share a register, which Direct3D 11 would bind one over the other and Direct3D 12 would refuse in the root signature. Textures take the shader resource registers below `kFirstStorageRegister` and the storage buffers that a stage reads, as raw buffers, the ones from it on, while the storage buffers that a compute stage writes and its storage images share the unordered access registers below `kUnorderedRegisters`, the ones that a compute stage of feature level 11_0 binds.
 class ShaderRegisters final {
   public:
     static constexpr int kFirstStorageRegister = static_cast<int>(Device::kMaxTextures);
     static constexpr std::size_t kShaderResources = Device::kMaxTextures + Device::kMaxStorageBuffers;
+    static constexpr int kUnorderedRegisters = 8;
 
     // The registers of uniform blocks and of samplers that a device of Direct3D binds, past which a program binds nothing.
     struct Limits {

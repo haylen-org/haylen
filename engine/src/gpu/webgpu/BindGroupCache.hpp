@@ -11,17 +11,19 @@
 
 namespace haylen::gpu::webgpu {
 
-// The bind groups of the storage buffers, textures and samplers of draws, kept by the layout they follow and the buffers, images and samplers they hold, so a frame that binds what an earlier frame bound creates nothing. Groups that no frame used for a while go away, and so do the groups of a buffer, an image or a sampler that is destroyed.
+// The bind groups of the storage buffers, storage images, textures and samplers of draws and dispatches, kept by the layout they follow and the buffers, images and samplers they hold, so a frame that binds what an earlier frame bound creates nothing. Groups that no frame used for a while go away, and so do the groups of a buffer, an image or a sampler that is destroyed.
 class BindGroupCache final {
   public:
     // The frames a group stays unused before it goes away.
     static constexpr std::uint64_t kIdleFrames = 240;
 
-    // A layout with the ids of the storage buffers at their slots, of the images at their texture slots and of the samplers at their sampler slots, zero where the program binds none.
+    // A layout with the ids of the storage buffers at their slots, of the images at their texture slots, of the storage images at their storage image slots with the mip level that each one writes and of the samplers at their sampler slots, zero where the program binds none.
     struct Key {
         WGPUBindGroupLayout layout = nullptr;
         std::array<std::uint64_t, Device::kMaxStorageBuffers> buffers{};
         std::array<std::uint64_t, Device::kMaxTextures> images{};
+        std::array<std::uint64_t, Device::kMaxStorageImages> storageImages{};
+        std::array<int, Device::kMaxStorageImages> storageLevels{};
         std::array<std::uint64_t, Device::kMaxSamplers> samplers{};
 
         friend bool operator==(const Key&, const Key&) = default;

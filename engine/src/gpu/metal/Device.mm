@@ -12,6 +12,7 @@
 #include <cstring>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -74,13 +75,14 @@ struct Device::Native {
         BufferRules::Description description{};
     };
 
-    // An image or a view, whose texture is a texture view of Metal. An image keeps the ids of its views, which go with it. An image of an owner outside the device draws into its slice `layer`, with the rate map of its foveation where its owner gives one.
+    // An image or a view, whose texture is a texture view of Metal. An image keeps the ids of its views, which go with it, and a storage image of several mip levels a texture view of each level, which a storage image slot writes. An image of an owner outside the device draws into its slice `layer`, with the rate map of its foveation where its owner gives one.
     struct ImageEntry {
         id<MTLTexture> texture = nil;
         ImageRules::Description description{};
         std::vector<std::uint64_t> views;
         int layer = 0;
         id<MTLRasterizationRateMap> rateMap = nil;
+        NSArray<id<MTLTexture>>* levels = nil;
     };
 
     struct BlockSlot {
@@ -103,15 +105,20 @@ struct Device::Native {
         NSUInteger binding = 0;
     };
 
+    // A render program with the functions of its vertex and fragment stages, or a compute program with the function of its compute stage and the size of its workgroups.
     struct ProgramEntry {
         id<MTLLibrary> vertexLibrary = nil;
         id<MTLLibrary> fragmentLibrary = nil;
+        id<MTLLibrary> computeLibrary = nil;
         id<MTLFunction> vertex = nil;
         id<MTLFunction> fragment = nil;
+        id<MTLFunction> compute = nil;
+        MTLSize workgroup = MTLSizeMake(1, 1, 1);
         std::array<BlockSlot, kMaxBlocks> blocks{};
         std::vector<StorageSlot> storageBuffers;
         std::vector<ResourceSlot> textures;
         std::vector<ResourceSlot> samplers;
+        std::vector<ResourceSlot> storageImages;
         ProgramSlots::Description slots{};
     };
 
@@ -122,6 +129,7 @@ struct Device::Native {
 
     struct PipelineEntry {
         id<MTLRenderPipelineState> state = nil;
+        id<MTLComputePipelineState> computeState = nil;
         id<MTLDepthStencilState> depthStencil = nil;
         Program program;
         MTLPrimitiveType primitive = MTLPrimitiveTypeTriangle;
@@ -183,7 +191,11 @@ struct Device::Native {
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
     static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
+    [[nodiscard]] static NSArray<id<MTLTexture>>* makeLevels(id<MTLTexture> texture);
+
     [[nodiscard]] BufferEntry& requireBuffer(Buffer buffer);
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] Swapchain* findSwapchain(int surface) noexcept;
     [[nodiscard]] Swapchain& requireSwapchain(int surface);
@@ -202,6 +214,8 @@ struct Device::Native {
     void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
+    void loadRenderStages(ProgramEntry& entry, const ProgramDesc& desc);
+    void loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc);
     [[nodiscard]] id<MTLRenderPipelineState> makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label);
     void compilePipeline(MTLRenderPipelineDescriptor* described, std::uint64_t pipeline, std::string_view label);
     void landPipelines();
@@ -271,6 +285,11 @@ struct Device::Native {
     Applied applied;
     Bindings bindings;
     bool bindingsApplied = false;
+
+    // The encoder of the compute pass that records, with the program and the size of the workgroups of the compute pipeline it applied last.
+    id<MTLComputeCommandEncoder> computeEncoder = nil;
+    Program computeProgram;
+    MTLSize workgroup = MTLSizeMake(1, 1, 1);
 
     id<MTLBuffer> indexBuffer = nil;
     NSUInteger indexOffset = 0;
@@ -344,6 +363,16 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     made.maxStorageBufferSize = static_cast<std::size_t>(metal.maxBufferLength);
     made.indirectBuffers = [metal supportsFamily:MTLGPUFamilyApple3] || !apple;
+
+    // Every Metal GPU runs compute kernels, reads the storage textures it writes in one 32-bit channel from the read and write textures of tier 1 on, and runs as many threadgroups as a dispatch names.
+    const MTLSize threads = metal.maxThreadsPerThreadgroup;
+    made.compute = true;
+    made.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    made.maxStorageImages = static_cast<int>(kMaxStorageImages);
+    made.readableStorageImages = metal.readWriteTextureSupport != MTLReadWriteTextureTierNone;
+    made.maxWorkgroupSize = {static_cast<int>(threads.width), static_cast<int>(threads.height), static_cast<int>(threads.depth)};
+    made.maxWorkgroupInvocations = static_cast<int>(threads.width);
+    made.maxWorkgroupCount = std::numeric_limits<int>::max();
     made.maxUniformBlockSize = static_cast<std::size_t>(metal.maxBufferLength);
 
     // The reductions and scans of SIMD groups that the subgroup functions become run on the GPUs of the families Apple 7 and Mac 2.
@@ -453,6 +482,32 @@ std::uint64_t Device::Native::getLastFrame(std::size_t slot) const noexcept {
     }
 
     return 0;
+}
+
+const BufferRules::Description* Device::Native::findBuffer(Buffer buffer) const noexcept {
+    const BufferEntry* entry = buffers.find(buffer.id);
+    return entry == nullptr ? nullptr : &entry->description;
+}
+
+const SamplerRules::Description* Device::Native::findSampler(Sampler sampler) const noexcept {
+    const SamplerEntry* entry = samplers.find(sampler.id);
+    return entry == nullptr ? nullptr : &entry->description;
+}
+
+// A texture view of each mip level of a storage image, in the format of the image, which Metal makes without the usage of format views.
+NSArray<id<MTLTexture>>* Device::Native::makeLevels(id<MTLTexture> texture) {
+    NSMutableArray<id<MTLTexture>>* made = [NSMutableArray arrayWithCapacity:texture.mipmapLevelCount];
+    const NSUInteger slices = texture.textureType == MTLTextureType2DArray ? texture.arrayLength : 1;
+    for (NSUInteger level = 0; level < texture.mipmapLevelCount; ++level) {
+        id<MTLTexture> view = [texture newTextureViewWithPixelFormat:texture.pixelFormat textureType:texture.textureType levels:NSMakeRange(level, 1) slices:NSMakeRange(0, slices)];
+        if (view == nil) {
+            throw std::runtime_error(std::format("The GPU has no memory for a view of the mip level {} of a storage image.", level));
+        }
+
+        [made addObject:view];
+    }
+
+    return made;
 }
 
 const ImageRules::Description* Device::Native::findImage(Image image) const noexcept {
@@ -627,6 +682,9 @@ MTLTextureDescriptor* Device::Native::describeImage(const ImageDesc& desc) const
     made.sampleCount = static_cast<NSUInteger>(desc.sampleCount);
     made.storageMode = MTLStorageModePrivate;
     made.usage = desc.kind == ImageKind::RenderTarget || desc.kind == ImageKind::DepthStencil ? MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget : MTLTextureUsageShaderRead;
+    if (desc.kind == ImageKind::Storage) {
+        made.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
+    }
 
     // Nothing samples a transient image, which lives in the memory of the tiles of its pass on a GPU that has it.
     if (desc.transient) {
@@ -650,6 +708,65 @@ void Device::Native::releaseLibraries(const ProgramEntry& entry) {
     if (entry.fragmentLibrary != nil) {
         libraries.release(entry.fragmentLibrary);
     }
+
+    if (entry.computeLibrary != nil) {
+        libraries.release(entry.computeLibrary);
+    }
+}
+
+// The functions of a render program come from the libraries of its vertex and fragment stages, which the cache shares between programs.
+void Device::Native::loadRenderStages(ProgramEntry& entry, const ProgramDesc& desc) {
+    std::string error;
+    entry.vertexLibrary = libraries.acquire(desc.vertex.source, desc.vertex.bytecode, error);
+    if (entry.vertexLibrary == nil) {
+        throw std::runtime_error(std::format("The vertex stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
+    }
+
+    entry.fragmentLibrary = libraries.acquire(desc.fragment.source, desc.fragment.bytecode, error);
+    if (entry.fragmentLibrary == nil) {
+        releaseLibraries(entry);
+        throw std::runtime_error(std::format("The fragment stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
+    }
+
+    @autoreleasepool {
+        entry.vertex = [entry.vertexLibrary newFunctionWithName:Native::toText(desc.vertex.entry)];
+        entry.fragment = [entry.fragmentLibrary newFunctionWithName:Native::toText(desc.fragment.entry)];
+    }
+
+    if (entry.vertex == nil || entry.fragment == nil) {
+        releaseLibraries(entry);
+        throw std::runtime_error(std::format("The program \"{}\" has no function \"{}\" for its vertex stage or \"{}\" for its fragment stage.", desc.label, desc.vertex.entry, desc.fragment.entry));
+    }
+
+    if (labels && !desc.label.empty()) {
+        entry.vertex.label = Native::toText(desc.label);
+        entry.fragment.label = entry.vertex.label;
+    }
+}
+
+// The function of a compute program comes from the library of its compute stage, and Metal dispatches its threadgroups with the size of its workgroups.
+void Device::Native::loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc) {
+    std::string error;
+    entry.computeLibrary = libraries.acquire(desc.compute.source, desc.compute.bytecode, error);
+    if (entry.computeLibrary == nil) {
+        throw std::runtime_error(std::format("The compute stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
+    }
+
+    @autoreleasepool {
+        entry.compute = [entry.computeLibrary newFunctionWithName:toText(desc.compute.entry)];
+    }
+
+    if (entry.compute == nil) {
+        releaseLibraries(entry);
+        throw std::runtime_error(std::format("The program \"{}\" has no function \"{}\" for its compute stage.", desc.label, desc.compute.entry));
+    }
+
+    if (labels && !desc.label.empty()) {
+        entry.compute.label = toText(desc.label);
+    }
+
+    const std::array<int, 3>& size = desc.workgroupSize;
+    entry.workgroup = MTLSizeMake(static_cast<NSUInteger>(size[0]), static_cast<NSUInteger>(size[1]), static_cast<NSUInteger>(size[2]));
 }
 
 // The reason of a failure leaves the pool of autoreleased objects before the throw, so no exception crosses the pool.
@@ -909,7 +1026,11 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         entry.texture.label = Native::toText(desc.label);
     }
 
-    RetireQueue<id>::Hold room = native->retired.hold();
+    if (desc.kind == ImageKind::Storage && desc.mipLevels > 1) {
+        entry.levels = Native::makeLevels(entry.texture);
+    }
+
+    RetireQueue<id>::Hold room = native->retired.hold(entry.levels == nil ? 1 : 2);
     const Image image{native->images.add(std::move(entry))};
     room.keep();
     if (desc.kind == ImageKind::Texture) {
@@ -1056,7 +1177,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, native->capabilities, getLanguage());
     const int firstVertexBuffer = static_cast<int>(Native::kFirstVertexBuffer);
-    ProgramSlots::checkRegisters(desc, {.blocks = {.end = firstVertexBuffer}, .storageBuffers = {.end = firstVertexBuffer}, .textures = {.end = static_cast<int>(EncoderState::kTextureSlots)}, .samplers = {.end = static_cast<int>(EncoderState::kSamplerSlots)}});
+    ProgramSlots::checkRegisters(desc, {.blocks = {.end = firstVertexBuffer}, .storageBuffers = {.end = firstVertexBuffer}, .storageImages = {.end = static_cast<int>(EncoderState::kTextureSlots)}, .textures = {.end = static_cast<int>(EncoderState::kTextureSlots)}, .samplers = {.end = static_cast<int>(EncoderState::kSamplerSlots)}});
 
     Native::ProgramEntry entry;
     entry.slots = slots;
@@ -1080,32 +1201,19 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         entry.samplers.push_back({.slot = static_cast<std::size_t>(sampler.slot), .stage = sampler.stage, .binding = static_cast<NSUInteger>(sampler.binding)});
     }
 
+    for (const StorageImageBinding& image : desc.storageImages) {
+        if (image.binding >= native->textureBindings) {
+            throw std::runtime_error(std::format("The program \"{}\" binds a storage image at index {}, and the GPU \"{}\" binds textures up to index {}.", desc.label, image.binding, native->device.name.UTF8String, native->textureBindings - 1));
+        }
+
+        entry.storageImages.push_back({.slot = static_cast<std::size_t>(image.slot), .stage = Stage::Compute, .binding = static_cast<NSUInteger>(image.binding)});
+    }
+
     const auto started = std::chrono::steady_clock::now();
-    std::string error;
-    entry.vertexLibrary = native->libraries.acquire(desc.vertex.source, desc.vertex.bytecode, error);
-    if (entry.vertexLibrary == nil) {
-        throw std::runtime_error(std::format("The vertex stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
-    }
-
-    entry.fragmentLibrary = native->libraries.acquire(desc.fragment.source, desc.fragment.bytecode, error);
-    if (entry.fragmentLibrary == nil) {
-        native->releaseLibraries(entry);
-        throw std::runtime_error(std::format("The fragment stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
-    }
-
-    @autoreleasepool {
-        entry.vertex = [entry.vertexLibrary newFunctionWithName:Native::toText(desc.vertex.entry)];
-        entry.fragment = [entry.fragmentLibrary newFunctionWithName:Native::toText(desc.fragment.entry)];
-    }
-
-    if (entry.vertex == nil || entry.fragment == nil) {
-        native->releaseLibraries(entry);
-        throw std::runtime_error(std::format("The program \"{}\" has no function \"{}\" for its vertex stage or \"{}\" for its fragment stage.", desc.label, desc.vertex.entry, desc.fragment.entry));
-    }
-
-    if (native->labels && !desc.label.empty()) {
-        entry.vertex.label = Native::toText(desc.label);
-        entry.fragment.label = entry.vertex.label;
+    if (desc.isCompute()) {
+        native->loadComputeStage(entry, desc);
+    } else {
+        native->loadRenderStages(entry, desc);
     }
 
     core::Log::debug("The Metal device made the program \"{}\" in {:.2f} ms.", desc.label, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
@@ -1123,6 +1231,10 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
 
     if (!desc.fragment.source.empty()) {
         native->libraries.prepare(desc.fragment.source, desc.fragment.bytecode, preparations);
+    }
+
+    if (!desc.compute.source.empty()) {
+        native->libraries.prepare(desc.compute.source, desc.compute.bytecode, preparations);
     }
 }
 
@@ -1205,6 +1317,38 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     return pipeline;
 }
 
+// A compute pipeline compiles at once, and a kernel whose registers leave fewer threads to a threadgroup than its workgroups hold cannot run on the GPU.
+gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const Native::ProgramEntry& program = native->requireProgram(desc.program);
+    Native::PipelineEntry entry{.program = desc.program, .description = PipelineRules::checkCompute(program.slots)};
+    std::string failure;
+    @autoreleasepool {
+        NSError* error = nil;
+        entry.computeState = [native->device newComputePipelineStateWithFunction:program.compute error:&error];
+        if (entry.computeState == nil) {
+            failure = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+        }
+    }
+
+    if (entry.computeState == nil) {
+        throw std::runtime_error(std::format("Metal could not make the compute pipeline \"{}\". {}", desc.label, failure));
+    }
+
+    const NSUInteger invocations = program.workgroup.width * program.workgroup.height * program.workgroup.depth;
+    if (invocations > entry.computeState.maxTotalThreadsPerThreadgroup) {
+        throw std::runtime_error(std::format("The compute pipeline \"{}\" runs {} invocations in a workgroup, and the GPU \"{}\" runs at most {} of its program. Give its compute stage smaller workgroups.", desc.label, invocations, native->device.name.UTF8String, entry.computeState.maxTotalThreadsPerThreadgroup));
+    }
+
+    RetireQueue<id>::Hold room = native->retired.hold();
+    const Pipeline pipeline{native->pipelines.add(std::move(entry))};
+    room.keep();
+    return pipeline;
+}
+
 // A lost device makes empty pipelines, which compile nothing.
 bool Device::isPipelineCompiling(Pipeline pipeline) const {
     if (isLost()) {
@@ -1228,6 +1372,10 @@ void Device::destroy(Image image) noexcept {
     }
 
     native->retired.retire(entry->texture, native->frameNumber);
+    if (entry->levels != nil) {
+        native->retired.retire(entry->levels, native->frameNumber);
+    }
+
     if (entry->description.isView()) {
         Native::ImageEntry* viewed = native->images.find(entry->description.viewed.id);
         if (viewed != nullptr) {
@@ -1260,7 +1408,8 @@ void Device::destroy(Program program) noexcept {
 void Device::destroy(Pipeline pipeline) noexcept {
     native->rules.destroy(pipeline);
     if (std::optional<Native::PipelineEntry> entry = native->pipelines.remove(pipeline.id)) {
-        native->retired.retire(entry->state, native->frameNumber);
+        const id state = entry->computeState != nil ? id(entry->computeState) : id(entry->state);
+        native->retired.retire(state, native->frameNumber);
     }
 }
 
@@ -1585,15 +1734,7 @@ void Device::applyBindings(const Bindings& bindings) {
         return;
     }
 
-    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        const Native::BufferEntry* entry = native->buffers.find(buffer.id);
-        return entry == nullptr ? nullptr : &entry->description;
-    };
-    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const Native::SamplerEntry* entry = native->samplers.find(sampler.id);
-        return entry == nullptr ? nullptr : &entry->description;
-    };
-    native->rules.applyBindings(bindings, native->capabilities, findBuffer, [this](Image image) { return native->findImage(image); }, findSampler);
+    native->rules.applyBindings(bindings, native->capabilities, [this](Buffer buffer) { return native->findBuffer(buffer); }, [this](Image image) { return native->findImage(image); }, [this](Sampler sampler) { return native->findSampler(sampler); });
 
     if (native->encoder.get() == nil || (native->bindingsApplied && bindings == native->bindings)) {
         return;
@@ -1719,6 +1860,110 @@ void Device::endPass() {
     native->encoder.end();
 }
 
+// A compute pass of its own encoder, whose dispatches run one after another, so each one sees what the ones before it wrote, and Metal orders the passes after it behind its writes, since the resources of the device track their hazards.
+void Device::beginComputePass(std::string_view label) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.beginComputePass(native->capabilities);
+    openFrame();
+    endPendingPass();
+    ++native->passSerial;
+    native->computeProgram = {};
+    @autoreleasepool {
+        native->computeEncoder = [native->commands computeCommandEncoderWithDispatchType:MTLDispatchTypeSerial];
+    }
+
+    if (native->labels && !label.empty()) {
+        native->computeEncoder.label = Native::toText(label);
+    }
+}
+
+void Device::applyComputePipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
+    const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
+    native->rules.applyComputePipeline(pipeline, entry.description);
+    native->computeProgram = entry.program;
+    native->workgroup = native->requireProgram(entry.program).workgroup;
+    [native->computeEncoder setComputePipelineState:entry.computeState];
+}
+
+void Device::applyComputeBindings(const ComputeBindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.applyComputeBindings(bindings, native->capabilities, [this](Buffer buffer) { return native->findBuffer(buffer); }, [this](Image image) { return native->findImage(image); }, [this](Sampler sampler) { return native->findSampler(sampler); });
+
+    const id<MTLComputeCommandEncoder> encoder = native->computeEncoder;
+    const Native::ProgramEntry& program = native->requireProgram(native->computeProgram);
+    for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
+        const Native::BlockSlot& block = program.blocks[slot];
+        if (block.used) {
+            const BufferRange& range = bindings.uniformBuffers[slot];
+            const Native::BufferEntry& buffer = native->requireBuffer(range.buffer);
+            [encoder setBuffer:buffer.buffer offset:native->getRegionOffset(buffer) + range.offset atIndex:block.binding];
+        }
+    }
+
+    for (const Native::StorageSlot& storage : program.storageBuffers) {
+        const Native::BufferEntry& buffer = native->requireBuffer(bindings.storageBuffers[storage.slot]);
+        [encoder setBuffer:buffer.buffer offset:native->getRegionOffset(buffer) atIndex:storage.binding];
+    }
+
+    for (const Native::ResourceSlot& texture : program.textures) {
+        [encoder setTexture:native->requireImage(bindings.textures[texture.slot]).texture atIndex:texture.binding];
+    }
+
+    for (const Native::ResourceSlot& image : program.storageImages) {
+        const StorageImage& storage = bindings.storageImages[image.slot];
+        const Native::ImageEntry& entry = native->requireImage(storage.image);
+        const id<MTLTexture> level = entry.levels == nil ? entry.texture : entry.levels[static_cast<NSUInteger>(storage.mipLevel)];
+        [encoder setTexture:level atIndex:image.binding];
+    }
+
+    for (const Native::ResourceSlot& sampler : program.samplers) {
+        [encoder setSamplerState:native->samplers.get(bindings.samplers[sampler.slot].id).state atIndex:sampler.binding];
+    }
+}
+
+void Device::dispatch(int x, int y, int z) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.dispatch(x, y, z, native->capabilities);
+    if (x == 0 || y == 0 || z == 0) {
+        return;
+    }
+
+    [native->computeEncoder dispatchThreadgroups:MTLSizeMake(static_cast<NSUInteger>(x), static_cast<NSUInteger>(y), static_cast<NSUInteger>(z)) threadsPerThreadgroup:native->workgroup];
+}
+
+void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    if (isLost()) {
+        return;
+    }
+
+    const Native::BufferEntry& entry = native->requireBuffer(buffer);
+    native->rules.dispatchIndirect(buffer, entry.description, offset);
+    [native->computeEncoder dispatchThreadgroupsWithIndirectBuffer:entry.buffer indirectBufferOffset:native->getRegionOffset(entry) + offset threadsPerThreadgroup:native->workgroup];
+}
+
+void Device::endComputePass() {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.endComputePass();
+    [native->computeEncoder endEncoding];
+    native->computeEncoder = nil;
+}
+
 void Device::pushDebugGroup(std::string_view name) {
     if (isLost()) {
         return;
@@ -1730,6 +1975,12 @@ void Device::pushDebugGroup(std::string_view name) {
     }
 
     NSString* text = Native::toText(name);
+    if (native->computeEncoder != nil) {
+        [native->computeEncoder pushDebugGroup:text];
+        native->debugGroups.push_back(native->passSerial);
+        return;
+    }
+
     if (native->rules.isPassOpen()) {
         if (native->encoder.get() == nil) {
             native->debugGroups.push_back(Native::kClosedGroup);
@@ -1767,7 +2018,13 @@ void Device::popDebugGroup() {
         return;
     }
 
-    if (owner == native->passSerial && native->encoder.get() != nil) {
+    if (owner != native->passSerial) {
+        return;
+    }
+
+    if (native->computeEncoder != nil) {
+        [native->computeEncoder popDebugGroup];
+    } else if (native->encoder.get() != nil) {
         [native->encoder.get() popDebugGroup];
     }
 }

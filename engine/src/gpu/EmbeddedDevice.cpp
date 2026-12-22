@@ -201,6 +201,34 @@ void EmbeddedDevice::endPass() {
     host.endPass();
 }
 
+Device::Pipeline EmbeddedDevice::makeComputePipeline(const ComputePipelineDesc& desc) {
+    return host.makeComputePipeline(desc);
+}
+
+void EmbeddedDevice::beginComputePass(std::string_view label) {
+    host.beginComputePass(label);
+}
+
+void EmbeddedDevice::applyComputePipeline(Pipeline pipeline) {
+    host.applyComputePipeline(pipeline);
+}
+
+void EmbeddedDevice::applyComputeBindings(const ComputeBindings& bindings) {
+    host.applyComputeBindings(bindings);
+}
+
+void EmbeddedDevice::dispatch(int x, int y, int z) {
+    host.dispatch(x, y, z);
+}
+
+void EmbeddedDevice::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    host.dispatchIndirect(buffer, offset);
+}
+
+void EmbeddedDevice::endComputePass() {
+    host.endComputePass();
+}
+
 void EmbeddedDevice::pushDebugGroup(std::string_view name) {
     host.pushDebugGroup(name);
 }

@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics`
 
-The module `haylen.graphics` makes the resources that every kind of drawing shares: buffers, textures, render targets, images on the CPU, fonts, font families and vector images. It also names the graphics API and what the device can do: its capabilities, what it does with each pixel format and the range of depth. Drawing in 2D, and the materials that draw with shaders, live in [`haylen.graphics2d`](graphics2d.md). The [rendering guide](../graphics/rendering.md) explains how the engine draws, and the [text guide](../graphics/text.md) explains fonts.
+The module `haylen.graphics` makes the resources that every kind of drawing shares: buffers, textures, render targets, images on the CPU, fonts, font families and vector images. It also runs the compute programs of shaders on the GPU, which write buffers and storage textures that draws read. It also names the graphics API and what the device can do: its capabilities, what it does with each pixel format and the range of depth. Drawing in 2D, and the materials that draw with shaders, live in [`haylen.graphics2d`](graphics2d.md). The [rendering guide](../graphics/rendering.md) explains how the engine draws, and the [text guide](../graphics/text.md) explains fonts.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -88,6 +88,13 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `maxFragmentStorageBuffers` | integer | The most storage buffers that a fragment shader reads, at most 8, with none on the same devices. |
 | `maxStorageBufferSize` | integer | The most bytes of one storage buffer, 0 on a device without storage buffers. |
 | `indirectBuffers` | boolean | Whether buffers take the usage `'indirect'`. OpenGL ES 3.0 and WebGL2 have none. |
+| `compute` | boolean | Whether the device runs [compute programs](#computeprogram). Metal, Direct3D, Vulkan, WebGPU, OpenGL 4.3 and OpenGL ES 3.1 have them, while OpenGL ES 3.0 and WebGL2 have none. |
+| `maxComputeStorageBuffers` | integer | The most storage buffers that a compute program reads and writes, 0 without compute programs. |
+| `maxStorageImages` | integer | The most storage textures that a compute program writes, 0 without compute programs. |
+| `readableStorageImages` | boolean | Whether a compute program reads the storage textures of the format `'r32Float'` that it writes, which the Apple GPUs before the A11 do not. |
+| `maxWorkgroupSize` | list of integers | The most invocations of a workgroup along each of the three axes. |
+| `maxWorkgroupInvocations` | integer | The most invocations of a workgroup in all. |
+| `maxWorkgroupCount` | integer | The most workgroups that a dispatch runs along each axis. |
 | `subgroups` | boolean | Whether shaders whose stages declare `@requires subgroups` draw, with the [subgroup functions](../graphics/shaders.md#requirements) of their fragment stages. Vulkan devices with them, Metal on Apple GPUs from the A14 and on the Macs of the family Mac 2 and WebGPU with the feature have them, while Direct3D, OpenGL, OpenGL ES and WebGL2 have none. |
 | `multiview` | boolean | Whether shaders whose vertex stages declare `@requires multiview` draw, in passes of two views at once. No device draws such passes yet, so it is `false` everywhere. |
 | `maxUniformBlockSize` | integer | The most bytes of one uniform block of a shader. |
@@ -387,6 +394,27 @@ local graphics2d = require('haylen.graphics2d')
 local pixel = graphics2d.newSprite(graphics.whiteTexture(), {width = 8, height = 8, color = '#FF40FF80'})
 ```
 
+### graphics.newStorageTexture(width, height, options)
+
+Makes a storage `Texture`, which [compute programs](#computeprogram) write one mip level at a time and draws and dispatches sample like any texture. Its pixels hold no value until a dispatch writes them. It takes the options `filter`, `wrap`, `mipmaps` and the other sampling options of `graphics.newTexture`, the `kind`, `layers` and `depth` of a flat texture, an array or a volume, and these.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `format` | string | `'rgba8'` | The pixel format, one whose `storage` and `filter` [`graphics.formatSupport(format)`](#graphicsformatsupportformat) holds, such as `'rgba8'`, `'rgba16Float'`, `'r32Float'` or `'rgba32Float'` where the device filters them. |
+| `mipmaps` | boolean | `false` | Whether the texture keeps every mip level down to one pixel, which dispatches write level by level. |
+
+A device without compute programs raises `The graphics API "<api>" of this device runs no compute programs, so it makes no storage textures. ...`, another kind raises `A storage texture is of the kind "flat", "array" or "volume", not "<kind>".`, a format that the device does not write raises `The graphics API "<api>" of this device writes no storage texture of the format "<format>". ...`, and one that it does not filter raises `The graphics API "<api>" of this device samples the format "<format>" only without filtering, and storage textures filter as every texture does. ...`, whose values a storage buffer holds instead.
+
+```lua
+local graphics = require('haylen.graphics')
+
+if graphics.capabilities().compute then
+    local heights = graphics.newStorageTexture(256, 256, {format = 'rgba16Float', filter = 'linear'})
+    local fog = graphics.newStorageTexture(32, 32, {kind = 'volume', depth = 32, format = 'rgba16Float', filter = 'linear'})
+    print(heights.storage, fog.depth)
+end
+```
+
 ### Properties
 
 | Property | Type | Access | Meaning |
@@ -405,6 +433,7 @@ local pixel = graphics2d.newSprite(graphics.whiteTexture(), {width = 8, height =
 | `layers` | integer | read | The layers of an array, the faces of a cube and of the cubes of a cube array, and 1 for the other kinds. |
 | `depth` | integer | read | The slices of a volume, and 1 for the other kinds. |
 | `mipLevels` | integer | read | The mip levels of the texture, 1 without mipmaps. |
+| `storage` | boolean | read | Whether compute programs write the texture, a storage texture or a view of one. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -548,7 +577,7 @@ Makes a `Buffer` of `size` bytes, which starts with zeros, or, when the first ar
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `usage` | table | required | A list of what the buffer serves as: `'vertex'`, `'index'`, `'uniform'`, `'storage'`, `'indirect'`, `'copySource'` and `'copyDestination'`. `'storage'` needs `maxVertexStorageBuffers` and `maxFragmentStorageBuffers` of at least 4 and `'indirect'` needs `indirectBuffers` of [`graphics.capabilities()`](#graphicscapabilities). A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is `'immutable'` or `'dynamic'`. |
+| `usage` | table | required | A list of what the buffer serves as: `'vertex'`, `'index'`, `'uniform'`, `'storage'`, `'indirect'`, `'copySource'` and `'copyDestination'`. `'storage'` needs `maxVertexStorageBuffers` and `maxFragmentStorageBuffers` of at least 4 or `compute`, and `'indirect'` needs `indirectBuffers` of [`graphics.capabilities()`](#graphicscapabilities). A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is `'immutable'` or `'dynamic'`, while only a dynamic one takes the writes of compute programs. |
 | `update` | string | `'immutable'` | How its contents change: `'immutable'` keeps the bytes it is made with, `'dynamic'` keeps what the last write or copy left, and `'stream'` holds in a frame only what that frame wrote. |
 | `label` | string | `''` | The name of the buffer in GPU debuggers and captures. |
 
@@ -1784,6 +1813,67 @@ for _, property in ipairs(shader.properties) do
 end
 ```
 
+## ComputeProgram
+
+A `ComputeProgram`, named `haylen.ComputeProgram` in messages, is a compute program of a [`Shader`](#shader), which the source declares with `@program <name> <compute stage>` as the [shader guide](../graphics/shaders.md#compute-programs) explains. A dispatch runs it on the GPU in workgroups, which write storage buffers and storage textures that later dispatches and the draws of the frame read, such as the particles of a simulation, a height map or the counts of a histogram. Two values of the same compute program are equal with `==`.
+
+### graphics.newComputeProgram(shader, program)
+
+Takes the compute program of the name in the shader. A render program raises `The shader program "<shader>/<program>" is a render program, which runs no dispatch. Name a compute program of the shader.`, and a device without compute programs raises `The shader "<shader>" holds "<program>" as a compute program, and the graphics API "<api>" of this device runs no compute programs. Check "compute" of "graphics.capabilities()" before dispatching it.`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+local blur = graphics.newComputeProgram(assets.shader('shaders/blur.shader'), 'blur')
+print(table.concat(blur.workgroupSize, ' by '))
+```
+
+### graphics.dispatch(program, options)
+
+Runs the compute program in the frame. The dispatches of a frame run in the order of the calls, after the textures and the buffers that the frame writes reached the GPU and before every pass of the frame, so each dispatch sees what the ones before it wrote, and every draw of the frame sees what they all wrote. The frame keeps the program and what its bindings name until it ends.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `bindings` | table | `{}` | What each binding of the program reads or writes, by its name: a uniform buffer for a uniform block, or `{buffer = buffer, offset = bytes}` from an offset that is a multiple of `uniformBufferAlignment`, a storage buffer of the usage `'storage'`, `'dynamic'` where the program writes it, a storage texture for a storage image, or `{texture = texture, mipLevel = level}` for another mip level, and a texture for a texture, which a draw would sample. |
+| `groups` | table | `{1, 1, 1}` | The workgroups along each axis, a list of one to three counts, each at most `maxWorkgroupCount`, where a missing axis counts 1. |
+| `indirect` | `Buffer` | `nil` | A buffer of the usage `'indirect'` that holds the three counts of workgroups as 32-bit integers, which a dispatch before this one may write, instead of `groups`. |
+| `indirectOffset` | integer | `0` | The offset of the counts in `indirect`, a multiple of 4 bytes. |
+
+Every refusal names the binding and what it takes: a binding that the program lacks raises `The compute program "<shader>/<program>" has no binding "<name>". Its "bindings" list the names it takes.`, a buffer or texture that does not suit its binding raises `The binding "<name>" of the compute program "<shader>/<program>" takes ...`, a buffer or a mip level that two bindings bind while one writes it raises `... writes what the binding "<other>" binds too. Bind what a dispatch writes once.`, a texture that samples the mip level that a storage image writes raises `... samples the mip level <level> that the binding "<other>" writes. ...`, and a buffer of indirect arguments that the dispatch writes raises `... writes the buffer that the dispatch reads its workgroups from. ...`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+local scene = require('haylen.scene')
+
+local shader = assets.shader('shaders/heights.shader')
+local erode = graphics.newComputeProgram(shader, 'erode')
+local heights = graphics.newStorageTexture(256, 256, {format = 'rgba16Float', filter = 'linear'})
+local params = graphics.newBuffer(256, {usage = {'uniform'}, update = 'dynamic'})
+local drops = graphics.newBuffer(4 * 4096, {usage = {'storage'}, update = 'dynamic'})
+
+scene.push({
+    update = function(self, dt)
+        params:write(0, string.pack('<ffff', dt, 0.2, 0, 0))
+        local size = erode.workgroupSize
+        graphics.dispatch(erode, {
+            groups = {256 // size[1], 256 // size[2]},
+            bindings = {erode_params = params, drops = drops, heights = heights},
+        })
+    end,
+})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | read | The name of the program in the shader. |
+| `shader` | `Shader` | read | The shader that holds the program. |
+| `workgroupSize` | table | read | The invocations of one workgroup along each axis, `{x, y, z}`, as the source declares them. |
+| `bindings` | table | read | The bindings of the program, each as `{name = 'heights', kind = 'storageImage', writable = true, readable = false, textureKind = 'flat', format = 'rgba16Float'}`. The `kind` is `'uniformBuffer'`, `'storageBuffer'`, `'storageImage'` or `'texture'`, a buffer has the `size` of its fixed part and the `stride` of the elements of its array in bytes, a storage image or a texture has its `textureKind`, and a storage image has its `format`. |
+
 ## VectorImage
 
 A `VectorImage` is an SVG document read into curves, or the colors of a color glyph of a font, which draws sharp at any size with [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). Load one from a `.svg` file with `assets.vectorImage(path)` or `assets.load(path)`, or make one with `graphics.newVectorImage`, and take the image of a color glyph from the `image` of [`font:glyph`](#fontglyphcharacter). The [rendering guide](../2d/graphics.md#vector-images) lists the parts of SVG that the engine reads and explains how it rasterizes them. Two images compare equal with `==` when they are the same image. A file that changes on disk loads anew the next time the app asks for it, and the images the app holds keep their document.
@@ -1930,6 +2020,13 @@ These messages come from the functions and methods of the module.
 | `An image placeholder decodes to a size from 1 to 512 pixels on each side.` | The size of `graphics.decodePlaceholder` is out of range. |
 | `A font family needs a regular face.` | The faces of `graphics.newFontFamily` lack `regular`. |
 | `A font family fallback must be a font.` | A fallback of `graphics.newFontFamily` is not a font. |
+| `A storage texture takes no pixels, since dispatches of compute programs write them.` | A storage texture was made with pixels. |
+| `A dispatch of "graphics.dispatch" takes its workgroups from "groups" or from "indirect", not from both.` | The options of `graphics.dispatch` hold both. |
+| `The "groups" of "graphics.dispatch" must be a list of 1 to 3 counts of workgroups, such as {8, 8}.` | The `groups` of `graphics.dispatch` are no such list. |
+| `A dispatch of the compute program "<shader>/<program>" runs from 0 to <most> workgroups along each axis, not <count>.` | A count of `groups` is negative or larger than `maxWorkgroupCount`. |
+| `The indirect dispatch of the compute program "<shader>/<program>" reads its three counts of workgroups from a buffer of the usage "indirect", at an offset that is a multiple of 4 bytes with 12 bytes from there.` | The `indirect` buffer of `graphics.dispatch` lacks the usage or the room. |
+| `A binding of "graphics.dispatch" takes a buffer, a texture, {buffer = buffer, offset = bytes} or {texture = texture, mipLevel = level}.` | A value of `bindings` is none of these. |
+| `The frame renders, so it takes no more dispatches. ...` | A dispatch came while the frame renders, such as from a callback of a renderer. |
 | `A bitmap font needs one texture for each of its <count> pages.` | The pages of `graphics.newBitmapFont` have another count. |
 | `A bitmap font page needs a texture.` | A page of `graphics.newBitmapFont` is not a texture. |
 | `A bitmap font needs a positive size and line height.` | The BMFont file has no positive size or line height. |

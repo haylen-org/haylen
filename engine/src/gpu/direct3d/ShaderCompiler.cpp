@@ -98,6 +98,7 @@ ShaderCompiler::Result ShaderCompiler::run(const Library& functions, UINT option
 void ShaderCompiler::prepare(const Device::ProgramDesc& desc) {
     start(desc.vertex);
     start(desc.fragment);
+    start(desc.compute);
 }
 
 // The library outlives every compiler, so a compilation that runs while its compiler goes away finishes on its thread without keeping the compiler, and the queue of the compiler drops the ones that wait.

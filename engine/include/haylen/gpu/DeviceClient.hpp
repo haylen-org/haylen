@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `be808b4c37d84bc26183ab616cab161f45ae39b75898ffb0f2a6df832b7fc7c1`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f5fec37a6b1cb061ca534485dc35bba8d0042a25fd77282caf13e95582aeb22f`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,15 @@ class DeviceClient final {
         std::int32_t maxFragmentStorageBuffers{};
         std::uint64_t maxStorageBufferSize{};
         bool indirectBuffers{};
+        bool compute{};
+        std::int32_t maxComputeStorageBuffers{};
+        std::int32_t maxStorageImages{};
+        bool readableStorageImages{};
+        std::int32_t maxWorkgroupSizeX{};
+        std::int32_t maxWorkgroupSizeY{};
+        std::int32_t maxWorkgroupSizeZ{};
+        std::int32_t maxWorkgroupInvocations{};
+        std::int32_t maxWorkgroupCount{};
         bool subgroups{};
         bool multiview{};
         bool externalImages{};
@@ -73,6 +82,15 @@ class DeviceClient final {
             result.maxFragmentStorageBuffers = value.maxFragmentStorageBuffers;
             result.maxStorageBufferSize = value.maxStorageBufferSize;
             result.indirectBuffers = value.indirectBuffers;
+            result.compute = value.compute;
+            result.maxComputeStorageBuffers = value.maxComputeStorageBuffers;
+            result.maxStorageImages = value.maxStorageImages;
+            result.readableStorageImages = value.readableStorageImages;
+            result.maxWorkgroupSizeX = value.maxWorkgroupSizeX;
+            result.maxWorkgroupSizeY = value.maxWorkgroupSizeY;
+            result.maxWorkgroupSizeZ = value.maxWorkgroupSizeZ;
+            result.maxWorkgroupInvocations = value.maxWorkgroupInvocations;
+            result.maxWorkgroupCount = value.maxWorkgroupCount;
             result.subgroups = value.subgroups;
             result.multiview = value.multiview;
             result.externalImages = value.externalImages;
@@ -102,6 +120,15 @@ class DeviceClient final {
             result.maxFragmentStorageBuffers = value.maxFragmentStorageBuffers;
             result.maxStorageBufferSize = value.maxStorageBufferSize;
             result.indirectBuffers = value.indirectBuffers;
+            result.compute = value.compute;
+            result.maxComputeStorageBuffers = value.maxComputeStorageBuffers;
+            result.maxStorageImages = value.maxStorageImages;
+            result.readableStorageImages = value.readableStorageImages;
+            result.maxWorkgroupSizeX = value.maxWorkgroupSizeX;
+            result.maxWorkgroupSizeY = value.maxWorkgroupSizeY;
+            result.maxWorkgroupSizeZ = value.maxWorkgroupSizeZ;
+            result.maxWorkgroupInvocations = value.maxWorkgroupInvocations;
+            result.maxWorkgroupCount = value.maxWorkgroupCount;
             result.subgroups = value.subgroups;
             result.multiview = value.multiview;
             result.externalImages = value.externalImages;

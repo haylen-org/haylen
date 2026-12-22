@@ -78,6 +78,9 @@ class ImageRules final {
     // Throws `ContractError` of the rule `Bindings` for an image that the texture slot does not take: a transient image or an image of an owner outside the device, which no draw samples, an image or a view of another type, a multisampled image for a slot of one sample or the reverse, a multisampled image of a format that the device does not read the samples of, a depth image for a slot that reads no depth or the reverse, and an image of a format that the device does not filter for a slot that filters.
     static void checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities);
 
+    // Throws `ContractError` of the rule `Bindings` for a storage image slot that names a view, an image that is no storage image, of another type or format than the slot, or a mip level that the image lacks.
+    static void checkStorage(const Description& image, int mipLevel, const ProgramSlots::StorageImage& slot);
+
     // Throws `ContractError` of the rule `Readback` for a read of an image that is no color render target of one sample, is a view, is transient or belongs to an owner outside the device, or of a region without a pixel or larger than the image.
     static void checkReadback(const Description& image, int width, int height);
 

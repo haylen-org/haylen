@@ -421,13 +421,23 @@ WGPUAddressMode Conversions::toAddressMode(Device::Wrap wrap) noexcept {
 }
 
 WGPUShaderStage Conversions::toStage(Device::Stage stage) noexcept {
-    return stage == Device::Stage::Vertex ? WGPUShaderStage_Vertex : WGPUShaderStage_Fragment;
+    switch (stage) {
+    case Device::Stage::Vertex:
+        return WGPUShaderStage_Vertex;
+    case Device::Stage::Fragment:
+        return WGPUShaderStage_Fragment;
+    case Device::Stage::Compute:
+        return WGPUShaderStage_Compute;
+    }
+
+    return WGPUShaderStage_None;
 }
 
 WGPUShaderStage Conversions::toStages(Device::Stages stages) noexcept {
     const WGPUShaderStage vertex = stages.vertex ? WGPUShaderStage_Vertex : WGPUShaderStage_None;
     const WGPUShaderStage fragment = stages.fragment ? WGPUShaderStage_Fragment : WGPUShaderStage_None;
-    return vertex | fragment;
+    const WGPUShaderStage compute = stages.compute ? WGPUShaderStage_Compute : WGPUShaderStage_None;
+    return vertex | fragment | compute;
 }
 
 WGPUTextureDimension Conversions::toDimension(Device::TextureType type) noexcept {

@@ -120,6 +120,9 @@ class Texture final {
     // Whether the texture is a view of a range of the mip levels and layers of another texture.
     [[nodiscard]] bool isView() const noexcept;
 
+    // Whether compute programs write the texture, a storage texture or a view of one, through the storage images of their dispatches.
+    [[nodiscard]] bool isStorage() const noexcept;
+
     // The path of a texture that the assets loaded from the package, or an empty text for a texture made at run time.
     [[nodiscard]] std::string_view getLabel() const noexcept;
     [[nodiscard]] const std::shared_ptr<TextureResource>& getResource() const noexcept {

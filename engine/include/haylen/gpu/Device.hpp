@@ -30,7 +30,7 @@ class SerialQueue;
 
 namespace haylen::gpu {
 
-// The graphics device of the RHI of Haylen: the buffers, images, samplers, programs and pipelines that the renderers of the engine create, and the passes and draws they record, with no type of the graphics API behind it. Each graphics API has its device, which draws into the surface of the window the platform opened, and the renderers of every dimension share it. Every method runs on the frame thread. Methods that create an object throw `std::runtime_error` with a clear sentence when the device has no room for it or rejects it.
+// The graphics device of the RHI of Haylen: the buffers, images, samplers, programs and pipelines that the renderers of the engine create, and the passes, draws and dispatches they record, with no type of the graphics API behind it. Each graphics API has its device, which draws into the surface of the window the platform opened, and the renderers of every dimension share it. Every method runs on the frame thread. Methods that create an object throw `std::runtime_error` with a clear sentence when the device has no room for it or rejects it.
 class Device {
   public:
     // Whether the programs of the language read storage buffers, which every language but `Glsl300es` and `None` does.
@@ -245,18 +245,30 @@ class Device {
         OpaqueWhite,
     };
 
+    // The stages of programs: the vertex and fragment stages of a render program, and the one stage of a compute program.
     enum class Stage : std::uint8_t {
         Vertex,
         Fragment,
+        Compute,
     };
 
-    // The stages of a render program that read a uniform block, one of them or both where both declare the block the same way.
+    // The stages of a program that read a uniform block: one of the stages of a render program or both where both declare the block the same way, or the stage of a compute program.
     struct Stages {
         bool vertex = false;
         bool fragment = false;
+        bool compute = false;
 
         [[nodiscard]] constexpr bool has(Stage stage) const noexcept {
-            return stage == Stage::Vertex ? vertex : fragment;
+            switch (stage) {
+            case Stage::Vertex:
+                return vertex;
+            case Stage::Fragment:
+                return fragment;
+            case Stage::Compute:
+                return compute;
+            }
+
+            return false;
         }
 
         friend constexpr bool operator==(const Stages&, const Stages&) = default;
@@ -292,7 +304,7 @@ class Device {
         Stream,
     };
 
-    // What a buffer serves as: the vertices and the indices of draws, the bytes of uniform blocks, the storage buffers that stages read, the arguments of indirect draws, and the source and the destination of copies, where reading it back is a copy too. A uniform buffer is no vertex, index, storage or indirect buffer too, since Direct3D 11 binds a constant buffer as nothing else, and an index buffer is no vertex buffer, since WebGL2 binds a buffer of indices only to copies. Storage needs a device whose stages read storage buffers, `Capabilities::hasStorageBuffers`, holds whole words of 4 bytes and is immutable or dynamic, never a stream, and indirect arguments need `Capabilities::indirectBuffers`.
+    // What a buffer serves as: the vertices and the indices of draws, the bytes of uniform blocks, the storage buffers that stages read and compute programs write, the arguments of indirect draws and dispatches, and the source and the destination of copies, where reading it back is a copy too. A uniform buffer is no vertex, index, storage or indirect buffer too, since Direct3D 11 binds a constant buffer as nothing else, and an index buffer is no vertex buffer, since WebGL2 binds a buffer of indices only to copies. Storage needs a device whose stages read storage buffers, `Capabilities::hasStorageBuffers`, or that runs compute programs, holds whole words of 4 bytes and is immutable or dynamic, never a stream, and only a dynamic one takes the writes of compute programs, while indirect arguments need `Capabilities::indirectBuffers`.
     struct BufferUsage {
         bool vertex = false;
         bool index = false;
@@ -305,12 +317,13 @@ class Device {
         friend bool operator==(const BufferUsage&, const BufferUsage&) = default;
     };
 
-    // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, and a depth stencil image is the depth and stencil attachment of offscreen passes. Dynamic images and render targets of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`.
+    // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, a depth stencil image is the depth and stencil attachment of offscreen passes, and a storage image is a flat, array or volume image of one sample that compute programs write a mip level at a time through storage image slots and that draws and compute programs sample later, of a format whose `FormatSupport::storage` holds on a device with `Capabilities::compute`. Dynamic images, render targets and storage images of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`.
     enum class ImageKind : std::uint8_t {
         Texture,
         Dynamic,
         RenderTarget,
         DepthStencil,
+        Storage,
     };
 
     enum class Load : std::uint8_t {
@@ -382,6 +395,7 @@ class Device {
     static constexpr int kMinStorageBuffers = 4;
     static constexpr std::size_t kMaxTextures = 32;
     static constexpr std::size_t kMaxSamplers = 12;
+    static constexpr std::size_t kMaxStorageImages = 4;
     static constexpr std::size_t kMaxAttributes = 16;
 
     // The offsets of the uniform buffers that blocks read are multiples of this many bytes, the strictest alignment of the graphics APIs.
@@ -455,8 +469,17 @@ class Device {
         int maxFragmentStorageBuffers = 0;
         std::size_t maxStorageBufferSize = 0;
 
-        // Whether buffers serve as the arguments of indirect draws, which OpenGL ES 3.0 and WebGL2 lack.
+        // Whether buffers serve as the arguments of indirect draws and dispatches, which OpenGL ES 3.0 and WebGL2 lack.
         bool indirectBuffers = false;
+
+        // Whether the device runs compute programs, which every device of Metal, Direct3D, Vulkan and WebGPU and of OpenGL 4.3 and OpenGL ES 3.1 or newer does and WebGL2 and OpenGL ES 3.0 do not, with the most storage buffers and storage images that a compute program reads and writes, whether it reads the storage images it writes, which the Apple GPUs before the A11 do not, the most invocations of a workgroup along each axis and in all, and the most workgroups that a dispatch runs along each axis.
+        bool compute = false;
+        int maxComputeStorageBuffers = 0;
+        int maxStorageImages = 0;
+        bool readableStorageImages = false;
+        std::array<int, 3> maxWorkgroupSize{};
+        int maxWorkgroupInvocations = 0;
+        int maxWorkgroupCount = 0;
 
         // Whether programs whose fragment stages require `subgroups` run, with the basic, vote, arithmetic, ballot and shuffle functions of subgroups: Vulkan 1.1 devices that have them in fragment stages, Metal on GPUs of the families Apple 7 and Mac 2 and WebGPU with the feature `subgroups`, while Direct3D 11, Direct3D 12 with the shaders of shader model 5.0, OpenGL, OpenGL ES and WebGL2 lack them.
         bool subgroups = false;
@@ -580,12 +603,23 @@ class Device {
         std::string_view glslName{};
     };
 
-    // A read-only storage buffer of a program at its bind slot, with the bytes of its members before the array without a size that may end it, the bytes of each element of that array, or 0 without one, and the binding number and the descriptor set or bind group that the language of the device gives it. It needs a device whose language reads storage buffers.
+    // A storage buffer of a program at its bind slot, with the bytes of its members before the array without a size that may end it, the bytes of each element of that array, or 0 without one, and the binding number and the descriptor set or bind group that the language of the device gives it. A render program reads it and needs a device whose language reads storage buffers, and a compute program reads it or, when it is writable, also writes it.
     struct StorageBinding {
         int slot = 0;
         Stage stage = Stage::Vertex;
         std::uint32_t size = 0;
         std::uint32_t stride = 0;
+        int binding = 0;
+        int set = 0;
+        bool writable = false;
+    };
+
+    // A storage image of a compute program at its bind slot, which the program writes, and reads too when it is readable, which only an image of `R32Float` is, through the format of the image and the type of the slot, flat, array or volume, with the binding number and the descriptor set or bind group that the language of the device gives it. The OpenGL languages bind it to the image unit of its binding number.
+    struct StorageImageBinding {
+        int slot = 0;
+        TextureType type = TextureType::Flat;
+        PixelFormat format = PixelFormat::Rgba8;
+        bool readable = false;
         int binding = 0;
         int set = 0;
     };
@@ -623,16 +657,24 @@ class Device {
         std::string_view name{};
     };
 
+    // A render program runs its vertex and fragment stages, and a compute program its compute stage alone, in workgroups of the size that its code declares and that the program repeats, whose bindings all lie in the compute stage. Only a compute program takes storage images and writable storage buffers.
     struct ProgramDesc {
         StageCode vertex{};
         StageCode fragment{};
+        StageCode compute{};
+        std::array<int, 3> workgroupSize{1, 1, 1};
         std::span<const Attribute> attributes{};
         std::span<const BlockBinding> blocks{};
         std::span<const StorageBinding> storageBuffers{};
+        std::span<const StorageImageBinding> storageImages{};
         std::span<const TextureBinding> textures{};
         std::span<const SamplerBinding> samplers{};
         std::span<const TexturePair> pairs{};
         std::string_view label{};
+
+        [[nodiscard]] bool isCompute() const noexcept {
+            return !compute.entry.empty();
+        }
     };
 
     struct VertexBufferLayout {
@@ -704,6 +746,12 @@ class Device {
         std::string_view label{};
     };
 
+    // A compute pipeline runs a compute program, which a device without `Capabilities::compute` never makes.
+    struct ComputePipelineDesc {
+        Program program{};
+        std::string_view label{};
+    };
+
     // A color attachment of an offscreen pass, at a mip level and a layer of its image, with the image of one sample that resolves a multisampled attachment into a mip level and a layer of its own when the pass ends. The layer of a volume is its slice at that mip level.
     struct ColorAttachment {
         Image image{};
@@ -766,6 +814,25 @@ class Device {
         std::array<Sampler, kMaxSamplers> samplers{};
 
         friend bool operator==(const Bindings&, const Bindings&) = default;
+    };
+
+    // A mip level of a storage image that a compute program writes through a storage image slot.
+    struct StorageImage {
+        Image image{};
+        int mipLevel = 0;
+
+        friend bool operator==(const StorageImage&, const StorageImage&) = default;
+    };
+
+    // The buffers, images and samplers that the dispatches after `applyComputeBindings` read and write. Each uniform block of the program reads the uniform buffer at its slot, which a compute pass always names, each storage buffer of the program reads, and writes when it is writable, the whole storage buffer at its slot, and each storage image of the program a mip level of the storage image at its slot, which no texture of the bindings samples at once.
+    struct ComputeBindings {
+        std::array<BufferRange, kMaxBlocks> uniformBuffers{};
+        std::array<Buffer, kMaxStorageBuffers> storageBuffers{};
+        std::array<StorageImage, kMaxStorageImages> storageImages{};
+        std::array<Image, kMaxTextures> textures{};
+        std::array<Sampler, kMaxSamplers> samplers{};
+
+        friend bool operator==(const ComputeBindings&, const ComputeBindings&) = default;
     };
 
     // A rectangle of the pixels of an image, from the first row and the first column of the pixels it was made with.
@@ -869,6 +936,7 @@ class Device {
     [[nodiscard]] virtual Sampler makeSampler(const SamplerDesc& desc) = 0;
     [[nodiscard]] virtual Program makeProgram(const ProgramDesc& desc) = 0;
     [[nodiscard]] virtual Pipeline makePipeline(const PipelineDesc& desc) = 0;
+    [[nodiscard]] virtual Pipeline makeComputePipeline(const ComputePipelineDesc& desc) = 0;
 
     // Makes a view of a range of the mip levels and layers of an image, which bindings take in the place of an image. Destroying the image destroys its views with it, and destroying a view leaves its image as it was.
     [[nodiscard]] virtual Image makeView(const ViewDesc& desc) = 0;
@@ -914,6 +982,14 @@ class Device {
     virtual void applyBlendColor(math::Color value) = 0;
     virtual void draw(int first, int count, int instances) = 0;
     virtual void endPass() = 0;
+
+    // A compute pass runs dispatches between the passes of a frame, each of them in workgroups of the size of the program along each axis. Each dispatch sees what the dispatches before it wrote, the passes and the compute passes after the pass see what it wrote, and the indirect dispatch reads its three counts of workgroups from a buffer of indirect arguments at an offset that is a multiple of 4, which no writable storage slot of its bindings names.
+    virtual void beginComputePass(std::string_view label) = 0;
+    virtual void applyComputePipeline(Pipeline pipeline) = 0;
+    virtual void applyComputeBindings(const ComputeBindings& bindings) = 0;
+    virtual void dispatch(int x, int y, int z) = 0;
+    virtual void dispatchIndirect(Buffer buffer, std::size_t offset) = 0;
+    virtual void endComputePass() = 0;
 
     // Names the commands until the matching pop in the captures and traces of GPU debuggers.
     virtual void pushDebugGroup(std::string_view name) = 0;

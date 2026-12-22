@@ -42,6 +42,12 @@ struct FrameComposer::State {
         bool pushed = false;
     };
 
+    // A dispatch that the frame runs before the passes of its entries.
+    struct QueuedDispatch {
+        ComputeProgram program;
+        ComputeProgram::Dispatch dispatch;
+    };
+
     struct Presentation {
         RenderTarget target;
         int surface = 0;
@@ -92,6 +98,7 @@ struct FrameComposer::State {
     std::vector<std::size_t> closedCaptures;
     std::vector<Presentation> presentations;
     std::vector<gpu::Device::ImageWrite> imageWrites;
+    std::vector<QueuedDispatch> dispatches;
     std::vector<DebugGroup> debugGroups;
 
     // The image the screen draws into while an entry reads what lies under it, and the image of the visible area that the frame reads back, with the reads it answers and the ones that wait for the next frame.
@@ -102,6 +109,7 @@ struct FrameComposer::State {
 
     std::optional<Shader> filter;
     bool passOpen = false;
+    bool computePassOpen = false;
     bool submitting = false;
     bool windowShown = true;
     bool cutsWindow = false;
@@ -280,6 +288,56 @@ bool FrameComposer::isPassOpen() const noexcept {
     return state->passOpen;
 }
 
+void FrameComposer::dispatch(const ComputeProgram& program, const ComputeProgram::Dispatch& dispatch) {
+    State& current = *state;
+    if (current.submitting) {
+        throw std::logic_error("The frame renders, so it takes no more dispatches. Dispatch the compute programs of a frame while the app draws it.");
+    }
+
+    program.check(current.device, dispatch);
+    current.dispatches.push_back({.program = program, .dispatch = dispatch});
+}
+
+void FrameComposer::beginComputePass(std::string_view label) {
+    state->device.getGpu().beginComputePass(label);
+    state->computePassOpen = true;
+}
+
+void FrameComposer::endComputePass() {
+    state->device.getGpu().endComputePass();
+    state->computePassOpen = false;
+}
+
+bool FrameComposer::isComputePassOpen() const noexcept {
+    return state->computePassOpen;
+}
+
+// The dispatches of the frame run in one compute pass, and each one is checked again, since a shader may take new contents between the call and the frame.
+void FrameComposer::runDispatches() {
+    State& current = *state;
+    if (current.dispatches.empty()) {
+        return;
+    }
+
+    Device& device = current.device;
+    gpu::Device& gpu = device.getGpu();
+    beginComputePass("haylen-compute");
+    for (const State::QueuedDispatch& queued : current.dispatches) {
+        const ComputeProgram& program = queued.program;
+        const ComputeProgram::Dispatch& dispatch = queued.dispatch;
+        program.check(device, dispatch);
+        gpu.applyComputePipeline(program.getPipeline(device));
+        gpu.applyComputeBindings(program.bind(device, dispatch));
+        if (dispatch.indirect.isValid()) {
+            gpu.dispatchIndirect(dispatch.indirect.getGpuBuffer(), dispatch.indirectOffset);
+        } else {
+            gpu.dispatch(dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);
+        }
+    }
+
+    endComputePass();
+}
+
 void FrameComposer::pushDebugGroup(std::string_view name) {
     State& current = *state;
     current.debugGroups.push_back({.name = name, .inPass = current.passOpen, .pushed = current.passOpen});
@@ -329,6 +387,7 @@ void FrameComposer::endFrame(bool transparent) {
         visitSources([this](FrameSource& source) { source.upload(*this); });
 
         current.submitting = true;
+        runDispatches();
         renderOffscreen();
         if (current.windowShown) {
             renderScreen(transparent);
@@ -360,6 +419,10 @@ void FrameComposer::closeFailedFrame() {
 
     if (current.passOpen) {
         endPass();
+    }
+
+    if (current.computePassOpen) {
+        endComputePass();
     }
 
     for (auto group = current.debugGroups.rbegin(); group != current.debugGroups.rend(); ++group) {
@@ -607,6 +670,7 @@ void FrameComposer::finishFrame() noexcept {
     current.closedCaptures.clear();
     current.presentations.clear();
     current.imageWrites.clear();
+    current.dispatches.clear();
     current.cutsWindow = false;
 }
 

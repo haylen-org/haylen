@@ -147,6 +147,9 @@ class Device final {
     // Creates a dynamic texture of any type from the pixels of its first level in an uncompressed format, whose layers change in place with `updateTexture`. With `mipmaps` set to `true` the GPU generates its smaller levels after each upload. Throws `std::invalid_argument` as `createTexture` does, and for data of more than one level.
     [[nodiscard]] Texture createDynamicTexture(const TextureData& data, Texture::Options options = {});
 
+    // Creates a storage texture of the type, the size and the format of the shape, which brings no levels, flat, an array or a volume, with every mip level down to one pixel when `mipmaps` is `true`, which dispatches of compute programs write one mip level at a time through their storage images and draws and dispatches sample like any texture. Its pixels hold no value until a dispatch writes them. Throws `std::invalid_argument` on a device without compute programs, for a type that is no flat texture, array or volume, a size that the device lacks, levels, or a format that the device does not write from compute programs, with a sentence that names what is wrong and the graphics API.
+    [[nodiscard]] Texture createStorageTexture(const TextureData& shape, Texture::Options options = {});
+
     // Creates a view of a range of the mip levels and layers of a texture, which samples as a texture of the type of the view, with the sampling of its texture, and keeps its texture alive. Throws `std::invalid_argument` on a device without views, for a type that the texture has no view of, a range that the texture does not hold, or a texture that is a view or a render target of several samples.
     [[nodiscard]] Texture createView(const Texture& texture, const TextureView& view);
 
@@ -258,6 +261,7 @@ class Device final {
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);
     void validateData(const TextureData& data, Texture::Options options) const;
     void validateShape(const TextureData& data) const;
+    void validateStorage(const TextureData& shape) const;
     [[nodiscard]] static std::vector<std::uint8_t> fillLayers(const TextureData& shape, math::Color fill);
     void validateView(const Texture& texture, const TextureView& view) const;
     void validateAttachments(const RenderTarget::Options& attachments) const;

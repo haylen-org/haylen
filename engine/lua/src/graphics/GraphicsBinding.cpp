@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "graphics/ComputeProgramBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -261,6 +262,20 @@ int GraphicsBinding::newTexture(lua_State* L) {
     return 1;
 }
 
+// Creates a storage texture that compute programs write with `newStorageTexture(width, height, {format, kind, layers, depth, mipmaps, ...})`, in the format `rgba8` by default.
+int GraphicsBinding::newStorageTexture(lua_State* L) {
+    const int width = lua::Stack::read<int>(L, 1);
+    const int height = lua::Stack::read<int>(L, 2);
+    haylen::graphics::Device::TextureData shape = readShape(L, kStorageTextureFields, width, height);
+    if (!lua_isnoneornil(L, 3)) {
+        lua::Options::unchecked(L, 3).read("format", shape.format);
+    }
+
+    const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 3, {kStorageTextureFields});
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().createStorageTexture(shape, options));
+    return 1;
+}
+
 haylen::graphics::Device::TextureData GraphicsBinding::readShape(lua_State* L, std::span<const std::string_view> accepted, int width, int height) {
     haylen::graphics::Device::TextureData shape{.width = width, .height = height};
     if (lua_isnoneornil(L, 3)) {
@@ -429,7 +444,7 @@ void GraphicsBinding::setField(lua_State* L, const char* name, bool value) {
 
 int GraphicsBinding::capabilities(lua_State* L) {
     const haylen::gpu::Device::Capabilities& device = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities();
-    lua_createtable(L, 0, 26);
+    lua_createtable(L, 0, 33);
     setField(L, "maxTextureSize", device.maxImageSize);
     setField(L, "maxArrayLayers", device.maxArrayLayers);
     setField(L, "maxVolumeSize", device.maxVolumeSize);
@@ -465,6 +480,19 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua_setfield(L, -2, "maxStorageBufferSize");
     setField(L, "indirectBuffers", device.indirectBuffers);
     setField(L, "subgroups", device.subgroups);
+    setField(L, "compute", device.compute);
+    setField(L, "maxComputeStorageBuffers", device.maxComputeStorageBuffers);
+    setField(L, "maxStorageImages", device.maxStorageImages);
+    setField(L, "readableStorageImages", device.readableStorageImages);
+    lua_createtable(L, static_cast<int>(device.maxWorkgroupSize.size()), 0);
+    for (std::size_t axis = 0; axis < device.maxWorkgroupSize.size(); ++axis) {
+        lua::Stack::push(L, device.maxWorkgroupSize[axis]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(axis + 1));
+    }
+
+    lua_setfield(L, -2, "maxWorkgroupSize");
+    setField(L, "maxWorkgroupInvocations", device.maxWorkgroupInvocations);
+    setField(L, "maxWorkgroupCount", device.maxWorkgroupCount);
     setField(L, "multiview", device.multiview);
     lua::Stack::push(L, static_cast<lua_Integer>(device.maxUniformBlockSize));
     lua_setfield(L, -2, "maxUniformBlockSize");
@@ -608,6 +636,11 @@ int GraphicsBinding::textureDepth(lua_State* L) {
 
 int GraphicsBinding::textureMipLevels(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getMipLevels());
+    return 1;
+}
+
+int GraphicsBinding::textureStorage(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).isStorage());
     return 1;
 }
 
@@ -935,6 +968,9 @@ int GraphicsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newBuffer", &lua::Binding::native<&newBuffer>},
         {"newTexture", &lua::Binding::native<&newTexture>},
+        {"newStorageTexture", &lua::Binding::native<&newStorageTexture>},
+        {"newComputeProgram", &lua::Binding::native<&ComputeProgramBinding::newComputeProgram>},
+        {"dispatch", &lua::Binding::native<&ComputeProgramBinding::dispatch>},
         {"newRenderTarget", &lua::Binding::native<&newRenderTarget>},
         {"newVectorImage", &lua::Binding::native<&newVectorImage>},
         {"newImage", &lua::Binding::native<&ImageBinding::create>},
@@ -1005,6 +1041,7 @@ void GraphicsBinding::install(lua_State* L) {
         .property("layers", &textureLayers)
         .property("depth", &textureDepth)
         .property("mipLevels", &textureMipLevels)
+        .property("storage", &textureStorage)
         .meta("__eq", &lua::Userdata::equal<haylen::graphics::Texture>)
         .install();
     // clang-format on
@@ -1024,6 +1061,7 @@ void GraphicsBinding::install(lua_State* L) {
     // clang-format on
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("readUniforms", &shaderReadUniforms).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
+    ComputeProgramBinding::install(L);
     lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);
 }

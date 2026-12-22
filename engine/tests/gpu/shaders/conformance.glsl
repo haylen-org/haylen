@@ -323,6 +323,35 @@ void main() {
 }
 @end
 
+// Writes the index of each invocation times the factor of the uniforms after the count of the storage buffer, which every invocation adds one to with an atomic.
+@cs fill_cs
+layout(local_size_x = 64) in;
+layout(binding=0) uniform fill_params {
+    ivec4 factor;
+};
+layout(binding=0) buffer filled {
+    uint count;
+    uint values[];
+};
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    values[index] = index * uint(factor.x);
+    atomicAdd(count, 1u);
+}
+@end
+
+// Writes a color into each pixel of the storage image, with the red and the green of its column and its row.
+@cs paint_cs
+layout(local_size_x = 4, local_size_y = 4) in;
+layout(binding=0, rgba8) uniform writeonly image2D painted;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    imageStore(painted, pixel, vec4(float(pixel.x) / 3.0, float(pixel.y) / 3.0, 0.0, 1.0));
+}
+@end
+
 @program color color_vs color_fs
 @program instanced instanced_vs color_fs
 @program stored stored_vs stored_fs
@@ -340,3 +369,5 @@ void main() {
 @program shadow fullscreen_vs shadow_fs
 @program shadow_layers fullscreen_vs shadow_layers_fs
 @program targets fullscreen_vs targets_fs
+@program fill fill_cs
+@program paint paint_cs

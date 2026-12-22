@@ -98,8 +98,10 @@ Context::Candidate Context::rate(VkPhysicalDevice candidate, VkSurfaceKHR surfac
     vkGetPhysicalDeviceQueueFamilyProperties(candidate, &count, nullptr);
     std::vector<VkQueueFamilyProperties> families(count);
     vkGetPhysicalDeviceQueueFamilyProperties(candidate, &count, families.data());
+    // Vulkan guarantees a queue family with graphics and compute on every GPU with graphics, so the passes and the compute passes of a frame share one queue.
+    const VkQueueFlags needed = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
     for (std::uint32_t family = 0; family < count; ++family) {
-        if ((families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0) {
+        if ((families[family].queueFlags & needed) != needed) {
             continue;
         }
 

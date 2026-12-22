@@ -52,17 +52,21 @@ struct ShaderResource {
         std::string_view vertexProfile{};
         std::string_view fragmentEntry{};
         std::string_view fragmentProfile{};
+        std::string_view computeEntry{};
+        std::string_view computeProfile{};
         std::vector<Binding> blockBindings{};
         std::vector<Binding> storageBindings{};
+        std::vector<Binding> imageBindings{};
         std::vector<Binding> textureBindings{};
         std::vector<Binding> samplerBindings{};
         std::vector<GlslBlock> glslBlocks{};
     };
 
-    // The code of a program in one shader language: the sources of its stages, its reflection in `layouts` and its interface in `interfaces`.
+    // The code of a program in one shader language: the sources of its stages, the vertex and the fragment source of a render program or the compute source of a compute program, its reflection in `layouts` and its interface in `interfaces`.
     struct Target {
         std::size_t vertex = 0;
         std::size_t fragment = 0;
+        std::size_t compute = 0;
         std::size_t layout = 0;
         std::size_t interface = 0;
     };
@@ -74,12 +78,23 @@ struct ShaderResource {
         std::uint32_t size = 0;
     };
 
+    // A storage buffer, which a compute program may write.
     struct StorageInfo {
         std::string_view name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Vertex;
         int slot = 0;
         std::uint32_t size = 0;
         std::uint32_t stride = 0;
+        bool writable = false;
+    };
+
+    // A storage image of a compute program, in a format that the GPU devices write or, for a format of integers or of signed normalized values, which no device of Haylen writes, none.
+    struct ImageInfo {
+        std::string_view name{};
+        int slot = 0;
+        gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
+        std::optional<gpu::Device::PixelFormat> format{};
+        bool readable = false;
     };
 
     struct TextureInfo {
@@ -110,15 +125,17 @@ struct ShaderResource {
         std::string_view name{};
     };
 
-    // The reflection of the programs that share it: their vertex inputs, uniform blocks, storage buffers, textures, samplers, pairs and color outputs.
+    // The reflection of the programs that share it: their vertex inputs, uniform blocks, storage buffers, storage images, textures, samplers, pairs, color outputs and the size of the workgroups of a compute program.
     struct LayoutInfo {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
         std::vector<StorageInfo> storageBuffers{};
+        std::vector<ImageInfo> images{};
         std::vector<TextureInfo> textures{};
         std::vector<SamplerInfo> samplers{};
         std::vector<Pair> pairs{};
         int outputs = 1;
+        std::array<int, 3> workgroupSize{};
 
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
@@ -148,6 +165,7 @@ struct ShaderResource {
         std::string_view program{};
         std::uint64_t key = 0;
         std::uint8_t requirements = 0;
+        bool compute = false;
         std::array<std::optional<Target>, 11> targets{};
     };
 
@@ -242,6 +260,7 @@ struct ShaderResource {
         std::vector<gpu::Device::Attribute> attributes;
         std::vector<gpu::Device::BlockBinding> blocks;
         std::vector<gpu::Device::StorageBinding> storageBuffers;
+        std::vector<gpu::Device::StorageImageBinding> storageImages;
         std::vector<gpu::Device::TextureBinding> textures;
         std::vector<gpu::Device::SamplerBinding> samplers;
         std::vector<gpu::Device::TexturePair> pairs;
@@ -254,6 +273,8 @@ struct ShaderResource {
     [[nodiscard]] static int readSlot(int value, std::size_t limit);
     [[nodiscard]] static std::uint32_t readBlockSize(std::uint32_t value);
     [[nodiscard]] static gpu::Device::TextureType readTextureType(std::uint8_t value);
+    [[nodiscard]] static gpu::Device::TextureType readImageType(std::uint8_t value);
+    [[nodiscard]] static std::optional<gpu::Device::PixelFormat> readImageFormat(std::uint8_t value) noexcept;
     [[nodiscard]] static gpu::Device::SampleType readSampleType(std::uint8_t value);
     [[nodiscard]] static gpu::Device::SamplerType readSamplerType(std::uint8_t value);
     [[nodiscard]] static Binding findBinding(const std::vector<Binding>& bindings, int slot) noexcept;
@@ -269,7 +290,7 @@ struct ShaderResource {
     [[nodiscard]] static std::vector<LibraryBinding> readLibraryBindings(const LayoutInfo& layout);
 
     // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.
-    static void decode(const ShaderPackage& package, const Target& target, gpu::Language language);
+    static void decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language);
     static void wait(const Decode& decode);
     [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Language language);
 

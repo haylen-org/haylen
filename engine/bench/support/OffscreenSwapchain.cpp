@@ -188,6 +188,34 @@ void OffscreenSwapchain::endPass() {
     device->endPass();
 }
 
+gpu::Device::Pipeline OffscreenSwapchain::makeComputePipeline(const ComputePipelineDesc& desc) {
+    return device->makeComputePipeline(desc);
+}
+
+void OffscreenSwapchain::beginComputePass(std::string_view label) {
+    device->beginComputePass(label);
+}
+
+void OffscreenSwapchain::applyComputePipeline(Pipeline pipeline) {
+    device->applyComputePipeline(pipeline);
+}
+
+void OffscreenSwapchain::applyComputeBindings(const ComputeBindings& bindings) {
+    device->applyComputeBindings(bindings);
+}
+
+void OffscreenSwapchain::dispatch(int x, int y, int z) {
+    device->dispatch(x, y, z);
+}
+
+void OffscreenSwapchain::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    device->dispatchIndirect(buffer, offset);
+}
+
+void OffscreenSwapchain::endComputePass() {
+    device->endComputePass();
+}
+
 void OffscreenSwapchain::pushDebugGroup(std::string_view name) {
     device->pushDebugGroup(name);
 }

@@ -131,6 +131,15 @@ class Gl final {
     static constexpr Enum kMaxVertexShaderStorageBlocks = 0x90D6;
     static constexpr Enum kMaxFragmentShaderStorageBlocks = 0x90DA;
     static constexpr Enum kMaxShaderStorageBlockSize = 0x90DE;
+    static constexpr Enum kMaxComputeShaderStorageBlocks = 0x90DB;
+    static constexpr Enum kMaxComputeImageUniforms = 0x91BD;
+    static constexpr Enum kMaxComputeWorkGroupCount = 0x91BE;
+    static constexpr Enum kMaxComputeWorkGroupSize = 0x91BF;
+    static constexpr Enum kMaxComputeWorkGroupInvocations = 0x90EB;
+    static constexpr Enum kDispatchIndirectBuffer = 0x90EE;
+    static constexpr Enum kWriteOnly = 0x88B9;
+    static constexpr Enum kReadWrite = 0x88BA;
+    static constexpr Bitfield kAllBarrierBits = 0xFFFFFFFF;
     static constexpr Uint kInvalidIndex = 0xFFFFFFFF;
     static constexpr Enum kStreamDraw = 0x88E0;
     static constexpr Enum kStreamRead = 0x88E1;
@@ -250,6 +259,7 @@ class Gl final {
 
     static constexpr Enum kFragmentShader = 0x8B30;
     static constexpr Enum kVertexShader = 0x8B31;
+    static constexpr Enum kComputeShader = 0x91B9;
     static constexpr Enum kCompileStatus = 0x8B81;
     static constexpr Enum kLinkStatus = 0x8B82;
     static constexpr Enum kInfoLogLength = 0x8B84;
@@ -307,6 +317,8 @@ class Gl final {
         bool cubeArrays = false;
         bool textureView = false;
         bool multisampledTextures = false;
+        // Whether programs run compute stages, write storage buffers and images through image units and dispatch workgroups, which OpenGL 4.3 and OpenGL ES 3.1 bring.
+        bool compute = false;
         // Whether renderbuffers take their storage from images of EGL, such as the buffers that the compositor of Android shows.
         bool eglImage = false;
     };
@@ -443,6 +455,12 @@ class Gl final {
     void (*vertexAttribBinding)(Uint index, Uint binding) = nullptr;
     void (*vertexBindingDivisor)(Uint binding, Uint divisor) = nullptr;
     void (*bindVertexBuffer)(Uint binding, Uint buffer, IntPtr offset, Sizei stride) = nullptr;
+
+    void (*getIntegeri)(Enum name, Uint index, Int* data) = nullptr;
+    void (*dispatchCompute)(Uint x, Uint y, Uint z) = nullptr;
+    void (*dispatchComputeIndirect)(IntPtr offset) = nullptr;
+    void (*bindImageTexture)(Uint unit, Uint texture, Int level, Boolean layered, Int layer, Enum access, Enum format) = nullptr;
+    void (*memoryBarrier)(Bitfield barriers) = nullptr;
 
     void (*drawArraysInstanced)(Enum mode, Int first, Sizei count, Sizei instances) = nullptr;
     void (*drawElementsInstanced)(Enum mode, Sizei count, Enum type, const void* offset, Sizei instances) = nullptr;

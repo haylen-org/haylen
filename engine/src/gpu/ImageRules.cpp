@@ -142,9 +142,15 @@ void ImageRules::checkDistinctWrites(std::span<const Device::ImageWrite> writes)
 }
 
 void ImageRules::checkMipmaps(const Description& image, const Device::Capabilities& capabilities) {
-    const bool generates = image.kind == Device::ImageKind::Dynamic || image.kind == Device::ImageKind::RenderTarget;
+    const bool generates = image.kind == Device::ImageKind::Dynamic || image.kind == Device::ImageKind::RenderTarget || image.kind == Device::ImageKind::Storage;
     if (image.isView() || image.external || !generates || image.mipLevels < 2 || image.sampleCount != 1 || !capabilities.getFormat(image.format).mipmaps) {
         throw ContractError(ContractError::Rule::Mipmaps);
+    }
+}
+
+void ImageRules::checkStorage(const Description& image, int mipLevel, const ProgramSlots::StorageImage& slot) {
+    if (image.isView() || image.kind != Device::ImageKind::Storage || image.type != slot.type || image.format != slot.format || mipLevel < 0 || mipLevel >= image.mipLevels) {
+        throw ContractError(ContractError::Rule::Bindings);
     }
 }
 
@@ -231,7 +237,7 @@ void ImageRules::checkShape(const Device::ImageDesc& desc, const Device::Capabil
     }
 }
 
-// Depth formats belong to depth stencil images alone, which are no volume since no graphics API has depth volumes, block compressed formats to textures that are no volume and whose sides hold whole blocks, only textures come with pixels, only attachments take samples and are transient, a transient image is flat with one mip level and one layer, as the memory of the tiles of a pass holds it, and the format is one the device makes images of that kind in.
+// Depth formats belong to depth stencil images alone, which are no volume since no graphics API has depth volumes, a storage image is flat, an array or a volume of one sample in a format that the device writes, block compressed formats to textures that are no volume and whose sides hold whole blocks, only textures come with pixels, only attachments take samples and are transient, a transient image is flat with one mip level and one layer, as the memory of the tiles of a pass holds it, and the format is one the device makes images of that kind in.
 void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabilities& capabilities) {
     if (ImageInfo::isDepth(desc.format) != (desc.kind == Device::ImageKind::DepthStencil)) {
         throw ContractError(ContractError::Rule::Image);
@@ -252,7 +258,13 @@ void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabili
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if (desc.sampleCount > 1 && (desc.kind == Device::ImageKind::Texture || desc.kind == Device::ImageKind::Dynamic)) {
+    if (desc.sampleCount > 1 && (desc.kind == Device::ImageKind::Texture || desc.kind == Device::ImageKind::Dynamic || desc.kind == Device::ImageKind::Storage)) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    // Compute programs write a storage image through a slot of a flat, array or volume type, in a format that the device writes.
+    const bool storageType = desc.type == Device::TextureType::Flat || desc.type == Device::TextureType::Array || desc.type == Device::TextureType::Volume;
+    if (desc.kind == Device::ImageKind::Storage && (!capabilities.compute || !storageType || !capabilities.getFormat(desc.format).storage)) {
         throw ContractError(ContractError::Rule::Image);
     }
 

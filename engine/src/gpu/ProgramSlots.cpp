@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <span>
+#include <utility>
 
 #include "gpu/BufferRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -11,30 +13,40 @@ namespace haylen::gpu {
 
 ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Language language) {
     checkCode(desc, language);
+    const bool compute = desc.isCompute();
+    if (compute) {
+        checkCompute(desc, capabilities);
+    } else if (!desc.storageImages.empty()) {
+        throw ContractError(ContractError::Rule::Program);
+    }
 
     for (const Device::BlockBinding& block : desc.blocks) {
-        const bool read = block.stages.vertex || block.stages.fragment;
+        const bool read = compute ? block.stages.compute && !block.stages.vertex && !block.stages.fragment : (block.stages.vertex || block.stages.fragment) && !block.stages.compute;
         if (!read || block.slot < 0 || block.slot >= static_cast<int>(Device::kMaxBlocks) || block.size == 0 || block.size > capabilities.maxUniformBlockSize || block.binding < 0) {
             throw ContractError(ContractError::Rule::Program);
         }
     }
 
-    // A stage reads at most the storage buffers that the device gives it, and a buffer with an array without a size holds whole words in each element.
-    std::array<int, 2> storageBuffers{};
+    // A stage reads at most the storage buffers that the device gives it, a buffer with an array without a size holds whole words in each element, and only a compute program writes one.
+    std::array<int, 3> storageBuffers{};
     for (const Device::StorageBinding& buffer : desc.storageBuffers) {
         if (buffer.slot < 0 || buffer.slot >= static_cast<int>(Device::kMaxStorageBuffers) || buffer.binding < 0 || buffer.stride % 4 != 0 || (buffer.size == 0 && buffer.stride == 0)) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        if ((buffer.stage == Device::Stage::Compute) != compute || (buffer.writable && !compute)) {
             throw ContractError(ContractError::Rule::Program);
         }
 
         ++storageBuffers[static_cast<std::size_t>(buffer.stage)];
     }
 
-    if (storageBuffers[0] > capabilities.maxVertexStorageBuffers || storageBuffers[1] > capabilities.maxFragmentStorageBuffers) {
+    if (storageBuffers[0] > capabilities.maxVertexStorageBuffers || storageBuffers[1] > capabilities.maxFragmentStorageBuffers || storageBuffers[2] > capabilities.maxComputeStorageBuffers) {
         throw ContractError(ContractError::Rule::Program);
     }
 
     for (const Device::TextureBinding& texture : desc.textures) {
-        if (texture.slot < 0 || texture.slot >= static_cast<int>(Device::kMaxTextures) || texture.binding < 0) {
+        if (texture.slot < 0 || texture.slot >= static_cast<int>(Device::kMaxTextures) || texture.binding < 0 || (texture.stage == Device::Stage::Compute) != compute) {
             throw ContractError(ContractError::Rule::Program);
         }
 
@@ -49,13 +61,13 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
     }
 
     for (const Device::SamplerBinding& sampler : desc.samplers) {
-        if (sampler.slot < 0 || sampler.slot >= static_cast<int>(Device::kMaxSamplers) || sampler.binding < 0) {
+        if (sampler.slot < 0 || sampler.slot >= static_cast<int>(Device::kMaxSamplers) || sampler.binding < 0 || (sampler.stage == Device::Stage::Compute) != compute) {
             throw ContractError(ContractError::Rule::Program);
         }
     }
 
     // A slot of a uniform block or a storage buffer names one of the program, which the stages of the block or the one stage of the buffer read, as the bind groups and descriptor sets hold one entry for each slot.
-    if (holdSlotTwice(desc.blocks) || holdSlotTwice(desc.storageBuffers) || shareSlots(desc.textures) || shareSlots(desc.samplers)) {
+    if (holdSlotTwice(desc.blocks) || holdSlotTwice(desc.storageBuffers) || holdSlotTwice(desc.storageImages) || shareSlots(desc.textures) || shareSlots(desc.samplers)) {
         throw ContractError(ContractError::Rule::Program);
     }
 
@@ -63,21 +75,51 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
     return describe(desc);
 }
 
-// SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names.
+// A compute program runs on a device with compute, in workgroups within the sizes of the device, and writes storage images of formats that the device writes, at slots of the contract, of types that one sample of a flat, array or volume image holds, and reads only those of one 32-bit channel, as OpenGL ES 3.1, Direct3D 11 and WebGPU allow.
+void ProgramSlots::checkCompute(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
+    if (!capabilities.compute || !desc.vertex.entry.empty() || !desc.fragment.entry.empty() || !desc.attributes.empty()) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
+    int invocations = 1;
+    for (std::size_t axis = 0; axis < desc.workgroupSize.size(); ++axis) {
+        const int size = desc.workgroupSize[axis];
+        if (size < 1 || size > capabilities.maxWorkgroupSize[axis]) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        invocations *= size;
+    }
+
+    if (invocations > capabilities.maxWorkgroupInvocations || std::cmp_greater(desc.storageImages.size(), capabilities.maxStorageImages)) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
+    for (const Device::StorageImageBinding& image : desc.storageImages) {
+        const bool type = image.type == Device::TextureType::Flat || image.type == Device::TextureType::Array || image.type == Device::TextureType::Volume;
+        const bool access = !image.readable || (image.format == Device::PixelFormat::R32Float && capabilities.readableStorageImages);
+        if (image.slot < 0 || image.slot >= static_cast<int>(Device::kMaxStorageImages) || image.binding < 0 || !type || !access || !capabilities.getFormat(image.format).storage) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+    }
+}
+
+// SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names. A render program brings the code of its vertex and fragment stages and a compute program the code of its compute stage.
 void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Language language) {
-    const Device::StageCode& vertex = desc.vertex;
-    const Device::StageCode& fragment = desc.fragment;
+    const std::array<const Device::StageCode*, 2> render{&desc.vertex, &desc.fragment};
+    const std::array<const Device::StageCode*, 1> compute{&desc.compute};
+    const std::span<const Device::StageCode* const> stages = desc.isCompute() ? std::span<const Device::StageCode* const>(compute) : std::span<const Device::StageCode* const>(render);
     switch (language) {
     case Language::None:
         return;
     case Language::Spirv:
-        if (vertex.bytecode.empty() || fragment.bytecode.empty() || vertex.bytecode.size() % 4 != 0 || fragment.bytecode.size() % 4 != 0) {
+        if (std::ranges::any_of(stages, [](const Device::StageCode* stage) { return stage->bytecode.empty() || stage->bytecode.size() % 4 != 0; })) {
             throw ContractError(ContractError::Rule::Program);
         }
 
         return;
     case Language::Port:
-        if (vertex.bytecode.empty() || fragment.bytecode.empty()) {
+        if (std::ranges::any_of(stages, [](const Device::StageCode* stage) { return stage->bytecode.empty(); })) {
             throw ContractError(ContractError::Rule::Program);
         }
 
@@ -94,7 +136,7 @@ void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Language language)
         break;
     }
 
-    if (vertex.source.empty() || fragment.source.empty()) {
+    if (std::ranges::any_of(stages, [](const Device::StageCode* stage) { return stage->source.empty(); })) {
         throw ContractError(ContractError::Rule::Program);
     }
 }
@@ -115,18 +157,44 @@ void ProgramSlots::checkPairs(const Device::ProgramDesc& desc) {
 
 void ProgramSlots::checkRegisters(const Device::ProgramDesc& desc, const Registers& registers) {
     checkRange(desc.blocks, registers.blocks);
-    checkRange(desc.storageBuffers, registers.storageBuffers);
+    checkStorageRanges(desc.storageBuffers, registers);
+    checkRange(desc.storageImages, registers.storageImages);
     checkRange(desc.textures, registers.textures);
     checkRange(desc.samplers, registers.samplers);
-    if (registers.distinct && (shareNumbers(desc.blocks) || shareNumbers(desc.storageBuffers) || shareNumbers(desc.textures) || shareNumbers(desc.samplers))) {
+    if (registers.distinct && (shareNumbers(desc.blocks) || shareNumbers(desc.storageBuffers) || shareNumbers(desc.storageImages) || shareNumbers(desc.textures) || shareNumbers(desc.samplers))) {
         throw ContractError(ContractError::Rule::Program);
     }
+
+    if (registers.sharedWrites && shareWriteNumbers(desc)) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+}
+
+void ProgramSlots::checkStorageRanges(std::span<const Device::StorageBinding> storageBuffers, const Registers& registers) {
+    for (const Device::StorageBinding& storage : storageBuffers) {
+        const Range& range = storage.writable && registers.writableStorageBuffers ? *registers.writableStorageBuffers : registers.storageBuffers;
+        if (storage.binding < range.first || storage.binding >= range.end) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+    }
+}
+
+bool ProgramSlots::shareWriteNumbers(const Device::ProgramDesc& desc) noexcept {
+    for (const Device::StorageBinding& storage : desc.storageBuffers) {
+        const bool shared = storage.writable && std::ranges::any_of(desc.storageImages, [&](const Device::StorageImageBinding& image) { return image.binding == storage.binding; });
+        if (shared) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 ProgramSlots::Sets ProgramSlots::findSets(const Device::ProgramDesc& desc) {
     Sets sets;
     findSet(desc.blocks, sets.uniforms);
     findSet(desc.storageBuffers, sets.resources);
+    findSet(desc.storageImages, sets.resources);
     findSet(desc.textures, sets.resources);
     findSet(desc.samplers, sets.resources);
     if (sets.uniforms && sets.uniforms == sets.resources) {
@@ -139,12 +207,13 @@ ProgramSlots::Sets ProgramSlots::findSets(const Device::ProgramDesc& desc) {
 void ProgramSlots::checkSets(const Device::ProgramDesc& desc, const Sets& sets) {
     checkSet(desc.blocks, sets.uniforms);
     checkSet(desc.storageBuffers, sets.resources);
+    checkSet(desc.storageImages, sets.resources);
     checkSet(desc.textures, sets.resources);
     checkSet(desc.samplers, sets.resources);
 }
 
 ProgramSlots::Description ProgramSlots::describe(const Device::ProgramDesc& desc) noexcept {
-    Description description;
+    Description description{.compute = desc.isCompute()};
     for (const Device::BlockBinding& block : desc.blocks) {
         description.blocks |= 1U << static_cast<unsigned>(block.slot);
         description.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
@@ -153,6 +222,12 @@ ProgramSlots::Description ProgramSlots::describe(const Device::ProgramDesc& desc
     for (const Device::StorageBinding& storage : desc.storageBuffers) {
         description.storageBuffers |= 1U << static_cast<unsigned>(storage.slot);
         description.storageMinimums[static_cast<std::size_t>(storage.slot)] = BufferRules::getStorageMinimum(storage);
+        description.writableStorage |= storage.writable ? 1U << static_cast<unsigned>(storage.slot) : 0U;
+    }
+
+    for (const Device::StorageImageBinding& image : desc.storageImages) {
+        description.storageImages |= 1U << static_cast<unsigned>(image.slot);
+        description.storageImageSlots[static_cast<std::size_t>(image.slot)] = {.type = image.type, .format = image.format};
     }
 
     for (const Device::TextureBinding& texture : desc.textures) {

@@ -164,6 +164,15 @@ void Device::fillCapabilities() {
     capabilities.maxStorageBufferSize = limits.maxStorageBufferRange;
     capabilities.indirectBuffers = true;
     capabilities.maxUniformBlockSize = limits.maxUniformBufferRange;
+
+    // Every Vulkan device runs compute shaders on the queue that the device draws with, and reads the storage images it writes.
+    capabilities.compute = true;
+    capabilities.maxComputeStorageBuffers = storageBuffers;
+    capabilities.maxStorageImages = static_cast<int>(std::min(limits.maxPerStageDescriptorStorageImages, static_cast<std::uint32_t>(kMaxStorageImages)));
+    capabilities.readableStorageImages = true;
+    capabilities.maxWorkgroupSize = {static_cast<int>(limits.maxComputeWorkGroupSize[0]), static_cast<int>(limits.maxComputeWorkGroupSize[1]), static_cast<int>(limits.maxComputeWorkGroupSize[2])};
+    capabilities.maxWorkgroupInvocations = static_cast<int>(limits.maxComputeWorkGroupInvocations);
+    capabilities.maxWorkgroupCount = static_cast<int>(std::min({limits.maxComputeWorkGroupCount[0], limits.maxComputeWorkGroupCount[1], limits.maxComputeWorkGroupCount[2], static_cast<std::uint32_t>(std::numeric_limits<int>::max())}));
     capabilities.subgroups = context->hasSubgroups();
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
         const auto format = static_cast<PixelFormat>(index);
@@ -1125,10 +1134,12 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         usage |= desc.transient ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     } else if (desc.kind == ImageKind::DepthStencil) {
         usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    } else if (desc.kind == ImageKind::Storage) {
+        usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     }
 
-    // The blits that generate the mip levels of a dynamic image or a render target read each level as a copy source.
-    const bool generatesMipmaps = (desc.kind == ImageKind::Dynamic || desc.kind == ImageKind::RenderTarget) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
+    // The blits that generate the mip levels of a dynamic image, a render target or a storage image read each level as a copy source.
+    const bool generatesMipmaps = (desc.kind == ImageKind::Dynamic || desc.kind == ImageKind::RenderTarget || desc.kind == ImageKind::Storage) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
     if (generatesMipmaps) {
         usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     }
@@ -1166,9 +1177,12 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
     checkImageLimits(desc, info, supported);
 
+    // A storage image rests in the general layout, where compute programs write it and every stage samples it, so no dispatch moves it between layouts.
     ImageRecord record{.format = format, .samples = samples, .aspects = Conversions::getAspects(format), .description = description};
     if (!sampled) {
         record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    } else if (desc.kind == ImageKind::Storage) {
+        record.restLayout = VK_IMAGE_LAYOUT_GENERAL;
     }
 
     const VmaMemoryUsage placement = desc.transient && capabilities.memorylessAttachments ? VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED : VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -1182,6 +1196,12 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         if (sampled) {
             Retired::Queue::Hold viewRoom = releases.hold();
             record.sampleView = makeSampleView(record, {.type = desc.type, .baseMipLevel = 0, .mipLevels = desc.mipLevels, .baseLayer = 0, .layers = desc.layers, .label = desc.label});
+            viewRoom.keep();
+        }
+
+        for (int level = 0; desc.kind == ImageKind::Storage && level < desc.mipLevels; ++level) {
+            Retired::Queue::Hold viewRoom = releases.hold();
+            record.storageViews.push_back(makeSampleView(record, {.type = desc.type, .baseMipLevel = level, .mipLevels = 1, .baseLayer = 0, .layers = desc.layers, .label = desc.label}));
             viewRoom.keep();
         }
 
@@ -1226,7 +1246,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
     ImageRecord& image = images.get(desc.image.id);
     const ImageRules::Description description = ImageRules::checkView(image.description, desc, capabilities);
-    ImageRecord record{.format = image.format, .aspects = image.aspects, .description = description};
+    ImageRecord record{.format = image.format, .restLayout = image.restLayout, .aspects = image.aspects, .description = description};
     image.views.reserve(image.views.size() + 1);
 
     Retired::Queue::Hold room = releases.hold();
@@ -1358,7 +1378,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 }
 
-// The blocks of a program take one set of dynamic uniform buffers, and its storage buffers, textures and samplers another, at the sets and bindings of the SPIR-V of its package. The layouts that a program skips are empty.
+// The blocks of a program take one set of dynamic uniform buffers, and its storage buffers, storage images, textures and samplers another, at the sets and bindings of the SPIR-V of its package. The layouts that a program skips are empty.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
         return {};
@@ -1374,6 +1394,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.label = desc.label;
     record.vertexEntry = desc.vertex.entry.empty() ? "main" : std::string(desc.vertex.entry);
     record.fragmentEntry = desc.fragment.entry.empty() ? "main" : std::string(desc.fragment.entry);
+    record.computeEntry = desc.compute.entry.empty() ? "main" : std::string(desc.compute.entry);
     record.blockIndices.fill(-1);
 
     std::vector<LayoutCache::Binding> uniformBindings;
@@ -1410,6 +1431,11 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         record.samplers.push_back({.slot = sampler.slot, .binding = static_cast<std::uint32_t>(sampler.binding)});
     }
 
+    for (const StorageImageBinding& image : desc.storageImages) {
+        addResource(image.binding, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, Stage::Compute);
+        record.storageImages.push_back({.slot = image.slot, .binding = static_cast<std::uint32_t>(image.binding)});
+    }
+
     std::ranges::sort(resourceBindings);
 
     if (record.uniformSet != kNoSet) {
@@ -1432,27 +1458,24 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     record.layout = layouts.getPipelineLayout(sets);
 
-    // The bytes of a module may lie anywhere, while Vulkan reads it as aligned words.
-    // clang-format off
-    const auto makeModule = [&](std::span<const std::byte> bytecode) {
-        std::vector<std::uint32_t> words(bytecode.size() / 4);
-        std::memcpy(words.data(), bytecode.data(), bytecode.size());
-        VkShaderModule module = prepared->take(words);
-        if (module != VK_NULL_HANDLE) {
-            return module;
+    if (desc.isCompute()) {
+        Retired::Queue::Hold room = releases.hold();
+        record.compute = makeModule(desc.compute.bytecode, desc.label);
+        try {
+            const Program made{programs.add(std::move(record))};
+            room.keep();
+            return made;
+        } catch (...) {
+            vk.vkDestroyShaderModule(context->getDevice(), record.compute, nullptr);
+            throw;
         }
+    }
 
-        const VkShaderModuleCreateInfo info{.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .pNext = nullptr, .flags = 0, .codeSize = bytecode.size(), .pCode = words.data()};
-        Context::check(vk.vkCreateShaderModule(context->getDevice(), &info, nullptr, &module), std::format("make the shader modules of the program \"{}\"", desc.label));
-        context->setName(VK_OBJECT_TYPE_SHADER_MODULE, module, desc.label);
-        return module;
-    };
-    // clang-format on
     Retired::Queue::Hold vertexRoom = releases.hold();
     Retired::Queue::Hold fragmentRoom = releases.hold();
-    record.vertex = makeModule(desc.vertex.bytecode);
+    record.vertex = makeModule(desc.vertex.bytecode, desc.label);
     try {
-        record.fragment = makeModule(desc.fragment.bytecode);
+        record.fragment = makeModule(desc.fragment.bytecode, desc.label);
         const Program made{programs.add(std::move(record))};
         vertexRoom.keep();
         fragmentRoom.keep();
@@ -1462,6 +1485,21 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         vk.vkDestroyShaderModule(context->getDevice(), record.fragment, nullptr);
         throw;
     }
+}
+
+// The bytes of a module may lie anywhere, while Vulkan reads it as aligned words, and a module that the queue of preparations made ahead is taken as it is.
+VkShaderModule Device::makeModule(std::span<const std::byte> bytecode, std::string_view label) {
+    std::vector<std::uint32_t> words(bytecode.size() / 4);
+    std::memcpy(words.data(), bytecode.data(), bytecode.size());
+    VkShaderModule module = prepared->take(words);
+    if (module != VK_NULL_HANDLE) {
+        return module;
+    }
+
+    const VkShaderModuleCreateInfo info{.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .pNext = nullptr, .flags = 0, .codeSize = bytecode.size(), .pCode = words.data()};
+    Context::check(vk.vkCreateShaderModule(context->getDevice(), &info, nullptr, &module), std::format("make the shader modules of the program \"{}\"", label));
+    context->setName(VK_OBJECT_TYPE_SHADER_MODULE, module, label);
+    return module;
 }
 
 // Vulkan compiles the stages when a pipeline is made, so the queue of preparations makes only their modules ahead.
@@ -1476,6 +1514,11 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
         std::memcpy(words.data(), bytecode.data(), words.size() * 4);
         return words;
     };
+    if (desc.isCompute()) {
+        preparations.post([modules = prepared, compute = copyWords(desc.compute.bytecode)] { modules->prepare(compute); });
+        return;
+    }
+
     preparations.post([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
         modules->prepare(vertex);
         modules->prepare(fragment);
@@ -1498,6 +1541,38 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     Retired::Queue::Hold room = releases.hold();
     record.pipeline = buildPipeline(desc, program);
+    try {
+        const std::uint64_t id = pipelines.add(std::move(record));
+        ++program.pipelines;
+        room.keep();
+        return {id};
+    } catch (...) {
+        vk.vkDestroyPipeline(context->getDevice(), record.pipeline, nullptr);
+        throw;
+    }
+}
+
+gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    ProgramRecord* found = programs.find(desc.program.id);
+    ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
+    PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::checkCompute(program.slots)};
+
+    const VkComputePipelineCreateInfo info{
+        .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = program.compute, .pName = program.computeEntry.c_str(), .pSpecializationInfo = nullptr},
+        .layout = program.layout,
+        .basePipelineHandle = VK_NULL_HANDLE,
+        .basePipelineIndex = -1,
+    };
+    Retired::Queue::Hold room = releases.hold();
+    Context::check(vk.vkCreateComputePipelines(context->getDevice(), pipelineCache, 1, &info, nullptr, &record.pipeline), std::format("make the compute pipeline \"{}\"", desc.label));
+    context->setName(VK_OBJECT_TYPE_PIPELINE, record.pipeline, desc.label);
     try {
         const std::uint64_t id = pipelines.add(std::move(record));
         ++program.pipelines;
@@ -1680,6 +1755,10 @@ void Device::releaseImage(ImageRecord& record, std::uint64_t serial) {
         releases.retire(Retired::ImageView{.view = record.sampleView}, serial);
     }
 
+    for (const VkImageView view : record.storageViews) {
+        releases.retire(Retired::ImageView{.view = view}, serial);
+    }
+
     if (!record.description.isView() && !record.description.external) {
         releases.retire(Retired::Image{.image = record.image, .allocation = record.allocation}, serial);
     }
@@ -1710,6 +1789,11 @@ void Device::destroy(Program program) noexcept {
 }
 
 void Device::releaseProgram(ProgramRecord& record, std::uint64_t serial) {
+    if (record.compute != VK_NULL_HANDLE) {
+        releases.retire(Retired::ShaderModule{.module = record.compute}, serial);
+        return;
+    }
+
     releases.retire(Retired::ShaderModule{.module = record.vertex}, serial);
     releases.retire(Retired::ShaderModule{.module = record.fragment}, serial);
 }
@@ -1739,6 +1823,11 @@ void Device::destroy(Pipeline pipeline) noexcept {
         bound.program = nullptr;
         bound.uniformSetProgram = nullptr;
         bound.uniformSet = VK_NULL_HANDLE;
+    }
+
+    if (computePipeline == found) {
+        computePipeline = nullptr;
+        computeProgram = nullptr;
     }
 
     const std::optional<PipelineRecord> record = pipelines.remove(pipeline.id);
@@ -1934,6 +2023,16 @@ void Device::beginPass(const PassDesc& desc) {
         rules.abandonPass();
         throw;
     }
+}
+
+const BufferRules::Description* Device::findBuffer(Buffer buffer) const noexcept {
+    const BufferRecord* record = buffers.find(buffer.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+const SamplerRules::Description* Device::findSampler(Sampler sampler) const noexcept {
+    const SamplerRecord* record = samplers.find(sampler.id);
+    return record == nullptr ? nullptr : &record->description;
 }
 
 const ImageRules::Description* Device::findImage(Image image) const noexcept {
@@ -2334,17 +2433,7 @@ void Device::applyBindings(const Bindings& bindings) {
         return;
     }
 
-    // clang-format off
-    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        const BufferRecord* record = buffers.find(buffer.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const SamplerRecord* record = samplers.find(sampler.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    // clang-format on
-    rules.applyBindings(bindings, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
+    rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
     if (pass.skipped) {
         return;
     }
@@ -2529,57 +2618,73 @@ void Device::bindIndexBuffer() {
     bound.indexDirty = false;
 }
 
-// A set of storage buffers, textures and samplers is written once for its choice of them, and later draws find it in the cache. A storage buffer is never a stream, so it holds one copy, which the set reads whole.
 void Device::bindResources() {
     const ProgramRecord& program = *bound.program;
     bound.resourcesDirty = false;
-
     if (program.resourceLayout == VK_NULL_HANDLE) {
         return;
     }
 
+    const VkDescriptorSet set = getResourceSet(program, bound.bindings.storageBuffers, bound.bindings.textures, bound.bindings.samplers, {});
+    vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, program.layout, program.resourceSet, 1, &set, 0, nullptr);
+}
+
+// A set of storage buffers, storage images, textures and samplers is written once for its choice of them, and later draws and dispatches find it in the cache. A storage buffer is never a stream, so it holds one copy, which the set reads whole, a storage image slot writes the view of its mip level, and a texture reads its image in the layout that the image rests in.
+VkDescriptorSet Device::getResourceSet(const ProgramRecord& program, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages) {
     DescriptorCache::ResourceKey key{.layout = program.resourceLayout};
     for (const StorageBinding& storage : program.storageBuffers) {
-        key.buffers[static_cast<std::size_t>(storage.slot)] = bound.bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id;
+        key.buffers[static_cast<std::size_t>(storage.slot)] = boundBuffers[static_cast<std::size_t>(storage.slot)].id;
     }
 
     for (const SlotBinding& texture : program.textures) {
-        key.images[static_cast<std::size_t>(texture.slot)] = bound.bindings.textures[static_cast<std::size_t>(texture.slot)].id;
+        key.images[static_cast<std::size_t>(texture.slot)] = boundTextures[static_cast<std::size_t>(texture.slot)].id;
     }
 
     for (const SlotBinding& sampler : program.samplers) {
-        key.samplers[static_cast<std::size_t>(sampler.slot)] = bound.bindings.samplers[static_cast<std::size_t>(sampler.slot)].id;
+        key.samplers[static_cast<std::size_t>(sampler.slot)] = boundSamplers[static_cast<std::size_t>(sampler.slot)].id;
     }
 
-    VkDescriptorSet set = descriptors.findResourceSet(key, nextSerial);
-    if (set == VK_NULL_HANDLE) {
-        descriptorImages.resize(program.textures.size() + program.samplers.size());
-        descriptorBuffers.resize(program.storageBuffers.size());
-        descriptorWrites.clear();
-        for (std::size_t index = 0; index < program.storageBuffers.size(); ++index) {
-            const StorageBinding& storage = program.storageBuffers[index];
-            const BufferRecord& buffer = ObjectRules::requireBound(buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]));
-            descriptorBuffers[index] = {.buffer = buffer.buffer, .offset = 0, .range = VK_WHOLE_SIZE};
-            descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = static_cast<std::uint32_t>(storage.binding), .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pImageInfo = nullptr, .pBufferInfo = &descriptorBuffers[index], .pTexelBufferView = nullptr});
-        }
-
-        std::size_t next = 0;
-        for (const SlotBinding& texture : program.textures) {
-            const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
-            descriptorImages[next] = {.sampler = VK_NULL_HANDLE, .imageView = image.sampleView, .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = texture.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
-        }
-
-        for (const SlotBinding& sampler : program.samplers) {
-            const SamplerRecord& record = ObjectRules::requireBound(samplers.find(key.samplers[static_cast<std::size_t>(sampler.slot)]));
-            descriptorImages[next] = {.sampler = record.sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
-            descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = sampler.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
-        }
-
-        set = descriptors.addResourceSet(key, descriptorWrites, nextSerial);
+    for (const SlotBinding& image : program.storageImages) {
+        const StorageImage& storage = boundImages[static_cast<std::size_t>(image.slot)];
+        key.storageImages[static_cast<std::size_t>(image.slot)] = storage.image.id;
+        key.storageLevels[static_cast<std::size_t>(image.slot)] = storage.mipLevel;
     }
 
-    vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, program.layout, program.resourceSet, 1, &set, 0, nullptr);
+    if (const VkDescriptorSet found = descriptors.findResourceSet(key, nextSerial); found != VK_NULL_HANDLE) {
+        return found;
+    }
+
+    descriptorImages.resize(program.textures.size() + program.samplers.size() + program.storageImages.size());
+    descriptorBuffers.resize(program.storageBuffers.size());
+    descriptorWrites.clear();
+    for (std::size_t index = 0; index < program.storageBuffers.size(); ++index) {
+        const StorageBinding& storage = program.storageBuffers[index];
+        const BufferRecord& buffer = ObjectRules::requireBound(buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]));
+        descriptorBuffers[index] = {.buffer = buffer.buffer, .offset = 0, .range = VK_WHOLE_SIZE};
+        descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = static_cast<std::uint32_t>(storage.binding), .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pImageInfo = nullptr, .pBufferInfo = &descriptorBuffers[index], .pTexelBufferView = nullptr});
+    }
+
+    std::size_t next = 0;
+    for (const SlotBinding& texture : program.textures) {
+        const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
+        descriptorImages[next] = {.sampler = VK_NULL_HANDLE, .imageView = image.sampleView, .imageLayout = image.restLayout};
+        descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = texture.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
+    }
+
+    for (const SlotBinding& sampler : program.samplers) {
+        const SamplerRecord& record = ObjectRules::requireBound(samplers.find(key.samplers[static_cast<std::size_t>(sampler.slot)]));
+        descriptorImages[next] = {.sampler = record.sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+        descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = sampler.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
+    }
+
+    for (const SlotBinding& storage : program.storageImages) {
+        const auto slot = static_cast<std::size_t>(storage.slot);
+        const ImageRecord& image = ObjectRules::requireBound(images.find(key.storageImages[slot]));
+        descriptorImages[next] = {.sampler = VK_NULL_HANDLE, .imageView = image.storageViews[static_cast<std::size_t>(key.storageLevels[slot])], .imageLayout = VK_IMAGE_LAYOUT_GENERAL};
+        descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = storage.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
+    }
+
+    return descriptors.addResourceSet(key, descriptorWrites, nextSerial);
 }
 
 // Blocks that no draw of the frame applied read zeros rather than another frame's data.
@@ -2605,6 +2710,126 @@ void Device::bindUniforms() {
 
     bound.uniformsDirty = false;
     vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, program.layout, program.uniformSet, 1, &bound.uniformSet, static_cast<std::uint32_t>(program.uniformBlocks.size()), bound.uniformOffsets.data());
+}
+
+// A compute pass records outside rendering, so it ends the rendering that a swapchain pass left open, and its dispatches wait for every write before it, such as the copies, the passes and the dispatches of earlier compute passes.
+void Device::beginComputePass(std::string_view label) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginComputePass(capabilities);
+    computePipeline = nullptr;
+    computeProgram = nullptr;
+    dispatched = false;
+    computeLabeled = false;
+    if (!ensureFrame()) {
+        return;
+    }
+
+    endSwapchainRendering();
+    recordMemoryBarrier(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT, kComputeStages, kComputeAccesses);
+    if (labels && !label.empty()) {
+        labelText.assign(label);
+        const VkDebugUtilsLabelEXT named{.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT, .pNext = nullptr, .pLabelName = labelText.c_str(), .color = {}};
+        vkCmdBeginDebugUtilsLabelEXT(frames[frameIndex].graphics, &named);
+        computeLabeled = true;
+    }
+}
+
+void Device::applyComputePipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyComputePipeline(pipeline, record.description);
+    computePipeline = &record;
+    computeProgram = &programs.get(record.program);
+    vk.vkCmdBindPipeline(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_COMPUTE, record.pipeline);
+}
+
+// Every uniform block of a compute program reads a uniform buffer of the bindings, from the offset within the copy of the frame of a stream buffer.
+void Device::applyComputeBindings(const ComputeBindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    const ProgramRecord& program = *computeProgram;
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    if (program.uniformLayout != VK_NULL_HANDLE) {
+        std::array<VkBuffer, kMaxBlocks> blockBuffers{};
+        std::array<std::uint32_t, kMaxBlocks> blockOffsets{};
+        for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
+            const int index = program.blockIndices[slot];
+            if (index >= 0) {
+                const BufferRange& range = bindings.uniformBuffers[slot];
+                const BufferRecord& record = buffers.get(range.buffer.id);
+                blockBuffers[static_cast<std::size_t>(index)] = record.buffer;
+                blockOffsets[static_cast<std::size_t>(index)] = static_cast<std::uint32_t>(record.stride * record.current + range.offset);
+            }
+        }
+
+        const std::size_t blocks = program.uniformBlocks.size();
+        const VkDescriptorSet set = descriptors.getUniformSet(program.uniformLayout, program.uniformBlocks, std::span(blockBuffers).first(blocks));
+        vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, program.layout, program.uniformSet, 1, &set, static_cast<std::uint32_t>(blocks), blockOffsets.data());
+    }
+
+    if (program.resourceLayout != VK_NULL_HANDLE) {
+        const VkDescriptorSet set = getResourceSet(program, bindings.storageBuffers, bindings.textures, bindings.samplers, bindings.storageImages);
+        vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, program.layout, program.resourceSet, 1, &set, 0, nullptr);
+    }
+}
+
+void Device::dispatch(int x, int y, int z) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.dispatch(x, y, z, capabilities);
+    prepareDispatch();
+    vk.vkCmdDispatch(frames[frameIndex].graphics, static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y), static_cast<std::uint32_t>(z));
+}
+
+void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& record = buffers.get(buffer.id);
+    rules.dispatchIndirect(buffer, record.description, offset);
+    prepareDispatch();
+    vk.vkCmdDispatchIndirect(frames[frameIndex].graphics, record.buffer, record.stride * record.current + offset);
+}
+
+// A dispatch after another one of the pass waits for its writes, so each dispatch sees what the ones before it wrote.
+void Device::prepareDispatch() {
+    if (std::exchange(dispatched, true)) {
+        recordMemoryBarrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, kComputeStages, kComputeAccesses);
+    }
+}
+
+// Every command after the pass waits for its writes, whatever it reads them as.
+void Device::endComputePass() {
+    if (isLost()) {
+        return;
+    }
+
+    rules.endComputePass();
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    if (std::exchange(computeLabeled, false)) {
+        vkCmdEndDebugUtilsLabelEXT(commands);
+    }
+
+    recordMemoryBarrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+    computePipeline = nullptr;
+    computeProgram = nullptr;
+}
+
+void Device::recordMemoryBarrier(VkPipelineStageFlags from, VkAccessFlags written, VkPipelineStageFlags to, VkAccessFlags read) {
+    const VkMemoryBarrier barrier{.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = written, .dstAccessMask = read};
+    vk.vkCmdPipelineBarrier(frames[frameIndex].graphics, from, to, 0, 1, &barrier, 0, nullptr, 0, nullptr);
 }
 
 void Device::pushDebugGroup(std::string_view name) {

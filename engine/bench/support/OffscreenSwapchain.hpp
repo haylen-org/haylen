@@ -40,6 +40,7 @@ class OffscreenSwapchain final : public gpu::Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -67,6 +68,13 @@ class OffscreenSwapchain final : public gpu::Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;

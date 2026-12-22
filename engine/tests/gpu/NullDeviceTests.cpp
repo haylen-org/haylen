@@ -364,6 +364,46 @@ TEST_F(NullDeviceTest, RequiresTheBindingsAndUniformsOfEveryDraw) {
     device.commit();
 }
 
+// A compute pass runs between passes, each dispatch needs a compute pipeline and the bindings of its program, a buffer that a dispatch writes is bound there once and gives no indirect dispatch of those bindings its workgroups, and a texture never samples the mip level that a storage image writes.
+TEST_F(NullDeviceTest, ChecksTheOrderAndTheHazardsOfDispatches) {
+    NullDevice device;
+    const std::array<Device::StorageBinding, 2> storage{{{.slot = 0, .stage = Device::Stage::Compute, .size = 16, .writable = true}, {.slot = 1, .stage = Device::Stage::Compute, .size = 16}}};
+    const std::array<Device::StorageImageBinding, 1> images{{{.slot = 0}}};
+    const std::array<Device::TextureBinding, 1> textures{{{.slot = 0, .stage = Device::Stage::Compute}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0, .stage = Device::Stage::Compute}}};
+    const Device::Program program = device.makeProgram({.compute = {.entry = "main"}, .workgroupSize = {8, 8, 1}, .storageBuffers = storage, .storageImages = images, .textures = textures, .samplers = samplers, .label = "compute"});
+    const Device::Pipeline pipeline = device.makeComputePipeline({.program = program, .label = "compute"});
+    const Device::Buffer written = device.makeBuffer({.size = 64, .usage = {.storage = true, .indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "written"});
+    const Device::Buffer read = device.makeBuffer({.size = 64, .usage = {.storage = true, .indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "read"});
+    const Device::Image image = device.makeImage({.width = 4, .height = 4, .mipLevels = 2, .kind = Device::ImageKind::Storage, .label = "storage"});
+    const Device::Image level = device.makeView({.image = image, .baseMipLevel = 1, .label = "level"});
+    const Device::Sampler sampler = device.makeSampler({});
+
+    EXPECT_EQ(test::ContractRule::of([&] { device.dispatch(1, 1, 1); }), ContractError::Rule::PassOrder);
+    device.beginComputePass("compute");
+    EXPECT_EQ(test::ContractRule::of([&] { device.dispatch(1, 1, 1); }), ContractError::Rule::PipelineState);
+    device.applyComputePipeline(pipeline);
+    Device::ComputeBindings bindings;
+    bindings.storageBuffers = {written, written};
+    bindings.storageImages[0] = {.image = image};
+    bindings.textures[0] = level;
+    bindings.samplers[0] = sampler;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyComputeBindings(bindings); }), ContractError::Rule::Bindings);
+    bindings.storageBuffers[1] = read;
+    bindings.storageImages[0] = {.image = image, .mipLevel = 1};
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyComputeBindings(bindings); }), ContractError::Rule::Bindings);
+    bindings.storageImages[0] = {.image = image};
+    device.applyComputeBindings(bindings);
+    EXPECT_NO_THROW(device.dispatch(1, 1, 1));
+    EXPECT_EQ(test::ContractRule::of([&] { device.dispatch(-1, 1, 1); }), ContractError::Rule::Dispatch);
+    EXPECT_EQ(test::ContractRule::of([&] { device.dispatchIndirect(written, 0); }), ContractError::Rule::Dispatch);
+    EXPECT_EQ(test::ContractRule::of([&] { device.dispatchIndirect(read, 56); }), ContractError::Rule::Dispatch);
+    EXPECT_NO_THROW(device.dispatchIndirect(read, 0));
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({}); }), ContractError::Rule::PassOrder);
+    device.endComputePass();
+    device.commit();
+}
+
 // The image that a multisampled attachment resolves into takes the pixels of the pass as it ends, so a draw of that pass never samples it.
 TEST_F(NullDeviceTest, SamplesNoImageThatThePassResolvesInto) {
     NullDevice device;

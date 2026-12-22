@@ -14,7 +14,7 @@ BufferRules::Description BufferRules::check(const Device::BufferDesc& desc, cons
         throw ContractError(ContractError::Rule::Buffer);
     }
 
-    if ((usage.storage && !capabilities.hasStorageBuffers()) || (usage.indirect && !capabilities.indirectBuffers)) {
+    if ((usage.storage && !capabilities.hasStorageBuffers() && !capabilities.compute) || (usage.indirect && !capabilities.indirectBuffers)) {
         throw ContractError(ContractError::Rule::Buffer);
     }
 
@@ -97,6 +97,19 @@ std::uint32_t BufferRules::getStorageMinimum(const Device::StorageBinding& stora
 void BufferRules::checkStorage(const Description& buffer, std::uint32_t minimum) {
     if (!buffer.usage.storage || buffer.size < minimum) {
         throw ContractError(ContractError::Rule::Bindings);
+    }
+}
+
+void BufferRules::checkWritableStorage(const Description& buffer, std::uint32_t minimum) {
+    checkStorage(buffer, minimum);
+    if (buffer.update != Device::BufferUpdate::Dynamic) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+}
+
+void BufferRules::checkIndirectDispatch(const Description& buffer, std::size_t offset) {
+    if (!buffer.usage.indirect || !isWhole(offset) || !holds(buffer, offset, kDispatchArgumentsSize)) {
+        throw ContractError(ContractError::Rule::Dispatch);
     }
 }
 

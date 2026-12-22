@@ -67,10 +67,11 @@ A source is GLSL 4.50 in the dialect that SPIR-V compilers read. It uses separat
 
 | Tag | What it does |
 | --- | --- |
-| `@vs <name>`, `@fs <name>` | Starts a vertex stage or a fragment stage. Its GLSL ends at `@end` and has a `void main()` as its entry point. |
+| `@vs <name>`, `@fs <name>`, `@cs <name>` | Starts a vertex stage, a fragment stage or a [compute stage](#compute-programs). Its GLSL ends at `@end` and has a `void main()` as its entry point. |
 | `@block <name>` | Starts a block of code, closed by `@end`, which stages and other blocks paste in with `@include_block <name>`. |
 | `@include <path>` | Reads the stages, blocks and programs of another file, once however many files include it. |
 | `@program <name> <vertex stage> <fragment stage>` | Pairs a vertex stage and a fragment stage into a program. |
+| `@program <name> <compute stage>` | Makes a compute stage a [compute program](#compute-programs). |
 | `@requires <capability>` | Marks the stage or the block it follows with a capability that only some devices have, `subgroups` or `multiview`, as [requirements](#requirements) explain. |
 | `@sample_type <texture> <type>` | Gives a texture that holds floats the sample type `unfilterable_float` or `depth`. |
 | `@sampler_type <sampler> <type>` | Gives a sampler the type `nonfiltering`. |
@@ -124,6 +125,114 @@ local graphics = require("haylen.graphics")
 
 local heat = graphics.capabilities().subgroups and "shaders/heat-subgroups.shader" or "shaders/heat.shader"
 ```
+
+## Compute programs
+
+A compute program runs one stage on the GPU, the compute stage, which draws nothing. It works on data instead: it reads and writes storage buffers and storage images, such as the particles of a simulation, a height map or the counts of a histogram, which later dispatches and the draws of the frame read. A stage starts at `@cs <name>` and ends at `@end`, and the line `@program <name> <compute stage>` makes a program of it, which names one stage instead of two. A compute stage runs in workgroups, groups of invocations that the GPU runs together, as many along each axis as its line `layout(local_size_x=X, local_size_y=Y, local_size_z=Z) in;` says, where a missing axis counts 1. A dispatch runs a number of workgroups along each axis, so a dispatch of 32 by 32 workgroups of 8 by 8 invocations runs once for each pixel of an image of 256 by 256. Each invocation finds its place in `gl_GlobalInvocationID`.
+
+```glsl
+@cs ripple_cs
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0) uniform ripple_params {
+    vec4 wave;
+};
+layout(binding=0) buffer ripple_results {
+    uint crests;
+    float heights[];
+};
+layout(binding=0, rgba16f) uniform writeonly image2D ripple_image;
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(ripple_image);
+    if (pixel.x >= size.x || pixel.y >= size.y) {
+        return;
+    }
+    float height = sin(distance(vec2(pixel), wave.xy) * wave.z - wave.w);
+    heights[pixel.y * size.x + pixel.x] = height;
+    imageStore(ripple_image, pixel, vec4(height * 0.5 + 0.5, 0.2, 0.6, 1.0));
+    if (height > 0.99) {
+        atomicAdd(crests, 1u);
+    }
+}
+@end
+
+@program ripple ripple_cs
+```
+
+A compute stage reads uniform blocks, storage buffers and textures as the other stages do. It also writes the storage buffers that it declares without `readonly`, whose binding is a slot from 0 to 7 shared with the storage buffers it reads. The atomic functions of GLSL, such as `atomicAdd`, change a `uint` or an `int` of a writable storage buffer for every invocation without losing one of their writes, as the count `crests` above does.
+
+A storage image is a mip level of an image that a compute stage writes pixel by pixel with `imageStore`. A stage declares it as `layout(binding=N, <format>) uniform writeonly image2D`, `image2DArray` or `image3D`, with a slot from 0 to 3 and one of the formats `rgba8`, `rgba16f`, `r32f` and `rgba32f`, which hold the pixel formats `Rgba8`, `Rgba16Float`, `R32Float` and `Rgba32Float` of the storage texture that the dispatch binds. A stage reads with `imageLoad` the `r32f` images that it declares without `writeonly`, on a device whose capabilities report `readableStorageImages`. The compiler also takes the formats of integers and of signed normalized values, which no texture of Haylen holds, so a compute program that writes one fails as the app takes it, with a sentence that names the formats to use. A stage that samples what another dispatch wrote binds it as a texture, through a texture and a sampler, since a storage image that a stage writes is not one that it samples.
+
+The compiler compiles a compute stage for every shader language but `glsl300es`, since OpenGL ES 3.0 and WebGL2 run no compute stage. A device runs compute programs when the field `compute` of its capabilities is true, which `graphics.capabilities()` reports in Lua, and taking a compute program on another device fails with a sentence that names the field. An app that dispatches checks it and draws another way where it is false, as it does for a [requirement](#requirements). The [render hardware interface](rhi.md#compute) lists the graphics APIs that run compute programs and the limits that each one reports.
+
+A dispatch runs in the frame. The function `graphics.dispatch` in Lua, or `graphics::FrameComposer::dispatch` in C++, queues the dispatch of a `ComputeProgram` with what its bindings name by their names in the source, and the frame runs its dispatches in the order of the calls, after the textures and buffers that the frame writes reached the GPU and before every pass of the frame, so each dispatch sees what the ones before it wrote and every draw of the frame sees what they all wrote. A storage texture, which `graphics.newStorageTexture` makes, is the texture that a storage image writes and that draws then sample. The [Lua reference](../lua-api/graphics.md#computeprogram) lists every option and every refusal.
+
+```lua
+local assets = require("haylen.assets")
+local graphics = require("haylen.graphics")
+local scene = require("haylen.scene")
+
+local Ripple = {}
+
+function Ripple.load(self)
+    self.program = graphics.newComputeProgram(assets.shader("shaders/ripple.shader"), "ripple")
+    self.image = graphics.newStorageTexture(256, 256, {format = "rgba16Float", filter = "linear"})
+    self.params = graphics.newBuffer(16, {usage = {"uniform"}, update = "dynamic"})
+    self.results = graphics.newBuffer(4 + 4 * 256 * 256, {usage = {"storage"}, update = "dynamic"})
+    self.time = 0
+end
+
+function Ripple.update(self, dt)
+    self.time = self.time + dt
+    self.params:write(0, string.pack("<ffff", 128, 128, 0.2, self.time * 4))
+    graphics.dispatch(self.program, {
+        groups = {256 // 8, 256 // 8},
+        bindings = {ripple_params = self.params, ripple_results = self.results, ripple_image = self.image},
+    })
+end
+
+if graphics.capabilities().compute then
+    scene.push(Ripple)
+end
+```
+
+C++ takes the same program through `graphics::ComputeProgram` and queues its dispatches on the frame composer, with the resource of each binding at the place that `findBinding` gives it:
+
+```cpp
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+
+// Writes the ripple of each frame into a storage texture of 256 by 256 pixels, which the draws of the frame sample.
+class Ripple final {
+  public:
+    Ripple(haylen::graphics::Device& device, const haylen::graphics::Shader& shader) : program(device, shader, "ripple") {}
+
+    void dispatch(haylen::core::Engine& engine, const haylen::graphics::Buffer& params, const haylen::graphics::Buffer& results, const haylen::graphics::Texture& image) {
+        haylen::graphics::Device& device = engine.getGraphics();
+        haylen::graphics::ComputeProgram::Dispatch frame;
+        frame.groups = {32, 32, 1};
+        getResource(device, frame, "ripple_params").buffer = params;
+        getResource(device, frame, "ripple_results").buffer = results;
+        getResource(device, frame, "ripple_image").texture = image;
+        engine.getFrameComposer().dispatch(program, frame);
+    }
+
+  private:
+    haylen::graphics::ComputeProgram::Resource& getResource(haylen::graphics::Device& device, haylen::graphics::ComputeProgram::Dispatch& frame, std::string_view binding) const {
+        const std::optional<std::size_t> place = program.findBinding(device, binding);
+        return frame.resources.at(place.value());
+    }
+
+    haylen::graphics::ComputeProgram program;
+};
+```
+
+No part of the engine runs on compute programs: every renderer of the engine draws with render programs alone, so every capability of the engine works on OpenGL ES 3.0 and WebGL2. A part of the engine that runs a compute program where a device has one names in its guide how it does the same work where a device has none.
 
 ## Compiling
 

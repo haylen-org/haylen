@@ -10,6 +10,7 @@
 
 #include "haylen/debug/StatsSource.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
@@ -93,6 +94,14 @@ class FrameComposer final : public debug::StatsSource {
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
 
+    // Runs a dispatch of a compute program in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before the passes of its entries, which see what it wrote. The composer keeps the program and the resources of the dispatch until the frame ends. Throws what `ComputeProgram::check` throws, and `std::logic_error` once the frame renders.
+    void dispatch(const ComputeProgram& program, const ComputeProgram::Dispatch& dispatch);
+
+    // Begins and ends a compute pass for a source, which ends a compute pass left open when the frame fails.
+    void beginComputePass(std::string_view label);
+    void endComputePass();
+    [[nodiscard]] bool isComputePassOpen() const noexcept;
+
     // Names the passes and draws until the matching pop in the captures and traces of GPU debuggers, such as the steps of a view of 3D, and the name stays valid until then. A group pushed inside a pass closes in it, and a group pushed between passes reaches the device with the next pass that begins, so a group around no pass never shows. A swapchain pass that keeps what the pass before it drew follows it with no group pushed or popped between them. A group left open when the frame fails closes with it. Throws `std::logic_error` for a pop without a group and for a pop of a group pushed inside a pass when no pass is open or between passes when one is.
     void pushDebugGroup(std::string_view name);
     void popDebugGroup();
@@ -118,6 +127,7 @@ class FrameComposer final : public debug::StatsSource {
     // Calls the function with every source that the frame had as the call began and that is still added, so a source that a call adds or removes never changes the sources that the call goes through.
     template <typename Visit> void visitSources(Visit visit);
 
+    void runDispatches();
     void renderOffscreen();
     void renderCapture(std::size_t index);
     void renderScreen(bool transparent);

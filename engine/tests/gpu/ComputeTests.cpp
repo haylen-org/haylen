@@ -1,0 +1,143 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+#include "gpu/support/GpuFixture.hpp"
+#include "support/ContractRule.hpp"
+
+namespace haylen::gpu {
+
+class GpuComputeTest : public test::GpuFixture {
+  protected:
+    static constexpr int kGroupSize = 64;
+    static constexpr int kSide = 4;
+
+    void TearDown() override {
+        if (!IsSkipped()) {
+            for (const Device::Buffer buffer : buffers) {
+                device().destroy(buffer);
+            }
+
+            for (const Device::Pipeline pipeline : pipelines) {
+                device().destroy(pipeline);
+            }
+
+            for (const Device::Sampler sampler : samplers) {
+                device().destroy(sampler);
+            }
+        }
+
+        GpuFixture::TearDown();
+    }
+
+    [[nodiscard]] Device::Buffer makeBuffer(const Device::BufferDesc& desc) {
+        buffers.push_back(device().makeBuffer(desc));
+        return buffers.back();
+    }
+
+    [[nodiscard]] Device::Pipeline makeComputePipeline(std::string_view name) {
+        pipelines.push_back(device().makeComputePipeline({.program = program(name), .label = "haylen-test-compute"}));
+        return pipelines.back();
+    }
+
+    [[nodiscard]] std::vector<std::uint32_t> readWords(Device::Buffer buffer, std::size_t count) {
+        const std::unique_ptr<Device::Readback> copy = device().readBuffer(buffer, 0, count * sizeof(std::uint32_t));
+        const std::vector<std::uint8_t> bytes = finishCopy(*copy);
+        std::vector<std::uint32_t> words(count);
+        std::memcpy(words.data(), bytes.data(), words.size() * sizeof(std::uint32_t));
+        return words;
+    }
+
+    std::vector<Device::Buffer> buffers;
+    std::vector<Device::Pipeline> pipelines;
+    std::vector<Device::Sampler> samplers;
+};
+
+// Each dispatch sees what the dispatches before it wrote, an indirect dispatch takes its workgroups from a buffer, and a readback reads what they wrote, while a device without compute programs refuses the compute pass.
+TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
+    if (!capabilities().compute) {
+        EXPECT_EQ(test::ContractRule::of([&] { device().beginComputePass("haylen-test-refused"); }), ContractError::Rule::Dispatch);
+        EXPECT_THROW(static_cast<void>(program("fill")), std::runtime_error);
+        return;
+    }
+
+    std::array<std::int32_t, 64> params{3};
+    const std::array<std::uint32_t, 3> groups{1, 1, 1};
+    const Device::Buffer uniforms = makeBuffer({.data = std::as_bytes(std::span(params)), .usage = {.uniform = true}, .label = "haylen-test-fill-params"});
+    const Device::Buffer indirect = makeBuffer({.data = std::as_bytes(std::span(groups)), .usage = {.indirect = true}, .label = "haylen-test-fill-groups"});
+    const std::size_t count = 1 + (2 * kGroupSize);
+    const std::vector<std::uint32_t> zeros(count);
+    const Device::Buffer filled = makeBuffer({.size = count * sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true, .copyDestination = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-filled"});
+    device().writeBuffer(filled, 0, std::as_bytes(std::span(zeros)));
+
+    Device::ComputeBindings bindings;
+    bindings.uniformBuffers[0] = {.buffer = uniforms};
+    bindings.storageBuffers[0] = filled;
+    device().beginComputePass("haylen-test-fill");
+    device().applyComputePipeline(makeComputePipeline("fill"));
+    device().applyComputeBindings(bindings);
+    device().dispatch(2, 1, 1);
+    device().dispatchIndirect(indirect, 0);
+    device().endComputePass();
+    device().commit();
+
+    const std::vector<std::uint32_t> words = readWords(filled, count);
+    EXPECT_EQ(words[0], static_cast<std::uint32_t>(3 * kGroupSize));
+    for (std::size_t index = 0; index + 1 < count; ++index) {
+        EXPECT_EQ(words[index + 1], static_cast<std::uint32_t>(index * 3)) << "Value " << index;
+    }
+}
+
+// A storage image that a dispatch writes reaches the passes after it as a texture that a draw samples.
+TEST_P(GpuComputeTest, WritesStorageImagesThatDrawsSample) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    const Device::Image painted = makeImage({.width = kSide, .height = kSide, .format = Device::PixelFormat::Rgba8, .kind = Device::ImageKind::Storage, .label = "haylen-test-painted"});
+    Device::ComputeBindings bindings;
+    bindings.storageImages[0] = {.image = painted};
+    device().beginComputePass("haylen-test-paint");
+    device().applyComputePipeline(makeComputePipeline("paint"));
+    device().applyComputeBindings(bindings);
+    device().dispatch(1, 1, 1);
+    device().endComputePass();
+
+    samplers.push_back(device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest}));
+    const Device::Image target = makeTarget(kSide, kSide);
+    const std::array<Device::ColorTarget, 1> formats{};
+    pipelines.push_back(device().makePipeline({.program = program("textured"), .colors = formats, .label = "haylen-test-painted-draw"}));
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+    const std::array<float, 4> lookup{0.0F, 0.0F, 0.0F, 1.0F};
+    device().beginPass({.colors = colors});
+    device().applyPipeline(pipelines.back());
+    Device::Bindings sampled;
+    sampled.textures[0] = painted;
+    sampled.samplers[0] = samplers.back();
+    device().applyBindings(sampled);
+    device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+    device().draw(0, 3, 1);
+    device().endPass();
+    device().commit();
+
+    const Pixels pixels = read(target, kSide, kSide);
+    for (int y = 0; y < kSide; ++y) {
+        for (int x = 0; x < kSide; ++x) {
+            const math::Color expected{static_cast<float>(x) / 3.0F, static_cast<float>(y) / 3.0F, 0.0F, 1.0F};
+            EXPECT_TRUE(isNear(pixels.at(x, y), expected)) << "Pixel " << x << ", " << y;
+        }
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(Devices, GpuComputeTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuComputeTest);
+
+} // namespace haylen::gpu

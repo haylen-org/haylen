@@ -55,8 +55,9 @@ void Device::validateBuffer(std::size_t size, bool data, const Buffer::Options& 
     }
 
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
-    if ((usage.storage && !capabilities.hasStorageBuffers()) || (usage.indirect && !capabilities.indirectBuffers)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" has no {} buffers.", getApiName(), usage.storage && !capabilities.hasStorageBuffers() ? "storage" : "indirect"));
+    const bool storage = capabilities.hasStorageBuffers() || capabilities.compute;
+    if ((usage.storage && !storage) || (usage.indirect && !capabilities.indirectBuffers)) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" has no {} buffers.", getApiName(), usage.storage && !storage ? "storage" : "indirect"));
     }
 
     if (usage.storage && (size % 4 != 0 || size > capabilities.maxStorageBufferSize)) {
@@ -332,6 +333,69 @@ Texture Device::createDynamicTexture(const TextureData& data, Texture::Options o
     return state->createStagedTexture(data, options, true);
 }
 
+// A storage texture keeps the full chain of its mip levels when it asks for mipmaps, since each dispatch writes one level, and its values are linear unless its format decodes sRGB.
+Texture Device::createStorageTexture(const TextureData& shape, Texture::Options options) {
+    validateStorage(shape);
+    const bool mipmaps = options.mipmaps.value_or(false);
+    options.mipmaps = mipmaps;
+    options = state->samplers.settle(options);
+    DeviceState::settleColorSpace(options, shape.format);
+
+    const int layers = DeviceState::getLayers(shape);
+    const gpu::Device::ImageDesc desc{.type = shape.type, .width = shape.width, .height = shape.height, .layers = layers, .format = shape.format, .kind = gpu::Device::ImageKind::Storage, .label = "haylen-storage-texture"};
+    const int mipLevels = mipmaps ? gpu::ImageInfo::getMaxMipLevels(desc) : 1;
+    gpu::Device::ImageDesc made = desc;
+    made.mipLevels = mipLevels;
+
+    std::size_t bytes = 0;
+    for (int level = 0; level < mipLevels; ++level) {
+        bytes += gpu::ImageInfo::getLevelBytes(desc, level);
+    }
+
+    auto resource = std::make_shared<TextureResource>();
+    resource->image = state->own(state->gpu->makeImage(made));
+    resource->tracked.setBytes(bytes);
+    resource->sampler = state->samplers.get(options);
+    resource->width = shape.width;
+    resource->height = shape.height;
+    resource->id = state->nextTextureId++;
+    resource->options = options;
+    resource->format = shape.format;
+    resource->type = shape.type;
+    resource->layers = layers;
+    resource->mipLevels = mipLevels;
+    resource->target = true;
+    resource->storage = true;
+    return Texture(std::move(resource));
+}
+
+void Device::validateStorage(const TextureData& shape) const {
+    const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
+    if (!capabilities.compute) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device runs no compute programs, so it makes no storage textures. Check \"compute\" of \"graphics.capabilities()\" before making one.", getApiName()));
+    }
+
+    const bool writable = shape.type == gpu::Device::TextureType::Flat || shape.type == gpu::Device::TextureType::Array || shape.type == gpu::Device::TextureType::Volume;
+    if (!writable) {
+        throw std::invalid_argument(std::format("A storage texture is of the kind \"flat\", \"array\" or \"volume\", not \"{}\".", Texture::typeName(shape.type)));
+    }
+
+    if (!shape.levels.empty()) {
+        throw std::invalid_argument("A storage texture takes no pixels, since dispatches of compute programs write them.");
+    }
+
+    validateShape(shape);
+    const std::string_view format = core::EnumNames<gpu::Device::PixelFormat>::name(shape.format);
+    const gpu::Device::FormatSupport& support = capabilities.getFormat(shape.format);
+    if (!support.storage) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device writes no storage texture of the format \"{}\". Check \"storage\" of \"graphics.formatSupport()\" before making one.", getApiName(), format));
+    }
+
+    if (!support.sample || !support.filter) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and storage textures filter as every texture does. Make the storage texture in a format that the device filters, or write the values into a storage buffer.", getApiName(), format));
+    }
+}
+
 // A view shows its range of the image of its texture with the sampler of that texture, at the size of its first mip level.
 Texture Device::createView(const Texture& texture, const TextureView& view) {
     validateView(texture, view);
@@ -349,6 +413,7 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     resource->layers = volume ? std::max(1, viewed->layers >> view.mipLevel) : view.layers;
     resource->mipLevels = view.mipLevels;
     resource->label = viewed->label;
+    resource->baseMipLevel = view.mipLevel;
     resource->viewed = viewed;
     return Texture(std::move(resource));
 }

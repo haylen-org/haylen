@@ -74,6 +74,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -108,6 +109,13 @@ class Device final : public gpu::Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
@@ -170,6 +178,7 @@ class Device final : public gpu::Device {
         ProgramSlots::Description slots{};
     };
 
+    // A compute pipeline keeps its program alone, without a vertex array.
     struct PipelineRecord {
         std::shared_ptr<ShaderProgram> shader;
         std::unique_ptr<VertexArray> vertexArray{};
@@ -218,6 +227,7 @@ class Device final : public gpu::Device {
     void readCapabilities();
     [[nodiscard]] bool hasComputeVersion() const noexcept;
     void readStorageBuffers();
+    void readCompute();
     [[nodiscard]] bool isRenderable(const Conversions::Pixel& pixel) const noexcept;
     [[nodiscard]] bool isSampled(PixelFormat format) const noexcept;
     [[nodiscard]] bool isStorage(PixelFormat format) const noexcept;
@@ -242,8 +252,12 @@ class Device final : public gpu::Device {
     void applySizes();
     void waitForFrame(std::size_t slot);
     void bindApplied();
-    void bindUniformBuffers(const Bindings& bindings);
-    void bindStorageBuffers(const Bindings& bindings);
+    void bindUniformBuffers(std::span<const BufferRange> ranges);
+    void bindStorageBuffers(std::span<const Buffer> bound);
+    void bindStorageImages(std::span<const StorageImage> bound);
+    void bindUnits(std::span<const Image> textures, std::span<const Sampler> bound);
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     [[nodiscard]] Drawable* findDrawable(int number) noexcept;
     [[nodiscard]] Drawable& requireDrawable(int number);
     void makeDrawableCurrent(int number, GlContext& drawable);
@@ -350,6 +364,7 @@ class Device final : public gpu::Device {
     // The captures of RenderDoc when RenderDoc launched the app, which names an OpenGL device by its context, so a capture covers every context of the app.
     FrameCapture capture{renderdoc::Capturer::find(nullptr), renderdoc::Capturer::kMissing};
 #endif
+    // The pipeline that the open pass or compute pass applied.
     PipelineRecord* applied = nullptr;
     int indexOffset = 0;
 

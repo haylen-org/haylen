@@ -63,6 +63,10 @@ bool Texture::isView() const noexcept {
     return resource && resource->isView();
 }
 
+bool Texture::isStorage() const noexcept {
+    return resource && resource->isStorage();
+}
+
 std::string_view Texture::getLabel() const noexcept {
     return resource ? resource->getLabel() : std::string_view();
 }

@@ -12,7 +12,7 @@
 
 namespace haylen::gpu::opengl {
 
-// A linked OpenGL program made from the GLSL of a shader package. Each uniform block of the package is a uniform block of GLSL in the layout std140, which reads the range of a buffer bound to the binding point of its slot, and each storage buffer is a read-only storage block in the layout std430 at the binding point that its code names. Each texture and sampler pair of the package is a sampler of GLSL that reads the texture unit of the index of the pair.
+// A linked OpenGL program made from the GLSL of a shader package, of a vertex and a fragment stage or of one compute stage. Each uniform block of the package is a uniform block of GLSL in the layout std140, which reads the range of a buffer bound to the binding point of its slot, and each storage buffer is a storage block in the layout std430 at the binding point that its code names, which only a compute stage writes. Each storage image of a compute stage is an image of GLSL at the image unit that its code names, and each texture and sampler pair of the package is a sampler of GLSL that reads the texture unit of the index of the pair.
 class ShaderProgram final {
   public:
     // A uniform block of the program at its slot, with its size in bytes. A block that the linker removed reads nothing, so nothing is bound for it.
@@ -46,6 +46,10 @@ class ShaderProgram final {
         return storageBuffers;
     }
 
+    [[nodiscard]] std::span<const Device::StorageImageBinding> getStorageImages() const noexcept {
+        return storageImages;
+    }
+
     [[nodiscard]] Gl::Uint getName() const noexcept {
         return name;
     }
@@ -64,8 +68,11 @@ class ShaderProgram final {
     [[nodiscard]] static std::string makeFacingFragment(std::string_view source, std::string_view label);
     [[nodiscard]] static bool readsFrontFacing(std::string_view source) noexcept;
     [[nodiscard]] static bool isIdentifierCharacter(std::string_view source, std::size_t index) noexcept;
+    [[nodiscard]] static std::string_view getStageName(Gl::Enum stage) noexcept;
     [[nodiscard]] Gl::Uint compile(Gl::Enum stage, std::string_view source, std::string_view label);
-    void link(const Device::ProgramDesc& desc, Gl::Uint vertex, Gl::Uint fragment);
+    void linkRender(const Device::ProgramDesc& desc);
+    void linkCompute(const Device::ProgramDesc& desc);
+    void link(const Device::ProgramDesc& desc, std::span<const Gl::Uint> stages);
     void readBlocks(const Device::ProgramDesc& desc);
     void readUnits(const Device::ProgramDesc& desc);
     void readFlip();
@@ -76,6 +83,7 @@ class ShaderProgram final {
     Gl::Uint name = 0;
     std::vector<Block> blocks;
     std::vector<Device::StorageBinding> storageBuffers;
+    std::vector<Device::StorageImageBinding> storageImages;
     std::vector<Unit> units;
     bool flipsRows = false;
     bool flipped = false;

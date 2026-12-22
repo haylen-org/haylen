@@ -91,6 +91,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -125,6 +126,13 @@ class Device final : public gpu::Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
@@ -176,6 +184,9 @@ class Device final : public gpu::Device {
     static constexpr VkPipelineStageFlags kBufferStages = VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
     static constexpr VkAccessFlags kBufferAccesses = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
 
+    // The stages and accesses of dispatches, which a compute pass waits for every earlier write to reach, and which each dispatch waits for the writes of the dispatch before it to reach.
+    static constexpr VkPipelineStageFlags kComputeStages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
+    static constexpr VkAccessFlags kComputeAccesses = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
     static constexpr std::uint32_t kNoSet = 0xFFFFFFFFU;
 
     // The sample counts of the contract, whose bits are the counts as the bits of Vulkan are.
@@ -223,6 +234,8 @@ class Device final : public gpu::Device {
         ImageRules::Description description{};
         std::vector<AttachmentView> attachmentViews{};
         std::vector<std::uint64_t> views{};
+        // The view of each mip level of a storage image, which a storage image slot writes in the general layout that the image rests in.
+        std::vector<VkImageView> storageViews{};
 
         // The layer of an image of another owner that the record draws into as its first layer, such as one face of a cube.
         int layer = 0;
@@ -249,8 +262,10 @@ class Device final : public gpu::Device {
     struct ProgramRecord {
         VkShaderModule vertex = VK_NULL_HANDLE;
         VkShaderModule fragment = VK_NULL_HANDLE;
+        VkShaderModule compute = VK_NULL_HANDLE;
         std::string vertexEntry;
         std::string fragmentEntry;
+        std::string computeEntry;
         std::string label;
         VkPipelineLayout layout = VK_NULL_HANDLE;
         VkDescriptorSetLayout uniformLayout = VK_NULL_HANDLE;
@@ -262,6 +277,7 @@ class Device final : public gpu::Device {
         std::vector<StorageBinding> storageBuffers;
         std::vector<SlotBinding> textures;
         std::vector<SlotBinding> samplers;
+        std::vector<SlotBinding> storageImages;
         ProgramSlots::Description slots{};
         int pipelines = 0;
         bool destroyed = false;
@@ -452,7 +468,13 @@ class Device final : public gpu::Device {
     void bindVertexBuffers();
     void bindIndexBuffer();
     void bindResources();
+    [[nodiscard]] VkDescriptorSet getResourceSet(const ProgramRecord& program, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages);
+    [[nodiscard]] VkShaderModule makeModule(std::span<const std::byte> bytecode, std::string_view label);
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     void feedUniformBlocks(const Bindings& bindings);
+    void recordMemoryBarrier(VkPipelineStageFlags from, VkAccessFlags written, VkPipelineStageFlags to, VkAccessFlags read);
+    void prepareDispatch();
     void bindUniforms();
     [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, VkDeviceSize size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
@@ -520,6 +542,12 @@ class Device final : public gpu::Device {
     FrameRules rules;
     PassState pass;
     DrawState bound;
+
+    // The compute pipeline that the compute pass applied last with its program, and whether the pass dispatched, so the next dispatch waits for its writes.
+    const PipelineRecord* computePipeline = nullptr;
+    const ProgramRecord* computeProgram = nullptr;
+    bool dispatched = false;
+    bool computeLabeled = false;
     std::string labelText;
     std::vector<VkImageMemoryBarrier> imageBarriers;
     std::vector<VkBufferImageCopy> copyRegions;

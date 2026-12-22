@@ -47,8 +47,11 @@ class PipelineRules final {
 
     PipelineRules() = delete;
 
-    // Throws `ContractError` of the rule `Pipeline` for a description that breaks the contract or reaches past the capabilities, and returns what a device keeps of it with the slots of its program.
+    // Throws `ContractError` of the rule `Pipeline` for a compute program or a description that breaks the contract or reaches past the capabilities, and returns what a device keeps of it with the slots of its program.
     [[nodiscard]] static Description check(const Device::PipelineDesc& desc, const ProgramSlots::Description& program, const Device::Capabilities& capabilities);
+
+    // Throws `ContractError` of the rule `Pipeline` for a program that is no compute program, and returns what a device keeps of a compute pipeline, the slots of its program.
+    [[nodiscard]] static Description checkCompute(const ProgramSlots::Description& program);
 
     // Throws `ContractError` of the rule `PipelineCompile` for a pipeline that the device still compiles or failed to compile, which no pass may apply.
     static void requireCompiled(Compile compile);

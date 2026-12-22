@@ -47,6 +47,11 @@ class NullDevice final : public Device {
     // The largest storage buffer, the 128 MiB that Vulkan, WebGPU and OpenGL guarantee, which the strictest of the graphics APIs gives.
     static constexpr std::size_t kMaxStorageBufferSize = std::size_t{128} << 20;
 
+    // The workgroups that OpenGL ES 3.1 guarantees, the strictest of the graphics APIs with compute: 128 invocations in a workgroup of at most 128 along x and y and 64 along z, and 65535 workgroups along each axis of a dispatch.
+    static constexpr std::array<int, 3> kMaxWorkgroupSize{128, 128, 64};
+    static constexpr int kMaxWorkgroupInvocations = 128;
+    static constexpr int kMaxWorkgroupCount = 65535;
+
     // How many objects of each kind exist at once, past which the device has no room.
     static constexpr int kImagePoolSize = 4096;
     static constexpr int kBufferPoolSize = 4096;
@@ -72,15 +77,19 @@ class NullDevice final : public Device {
     struct ProgramRecord {
         std::vector<BlockBinding> blocks;
         std::vector<StorageBinding> storageBuffers;
+        std::vector<StorageImageBinding> storageImages;
         std::vector<TextureBinding> textures;
         std::vector<SamplerBinding> samplers;
         std::size_t vertexBytes = 0;
         std::size_t fragmentBytes = 0;
+        std::size_t computeBytes = 0;
         ProgramSlots::Description slots{};
     };
 
     struct FrameRecord {
         std::vector<PassRecord> passes;
+        int computePasses = 0;
+        int dispatches = 0;
         int imageWrites = 0;
         std::size_t imageWriteBytes = 0;
         int bufferWrites = 0;
@@ -96,7 +105,7 @@ class NullDevice final : public Device {
     // A device that runs a shader language asks every program for code in it, which tests use to see what a package lacks, the capabilities say what the engine may use, and the API is the one it reports, such as the API of a port that runs the engine on it before its own device draws. A device with a capture tool records when captures begin and end, and returns the path a capture would have with the extension `.capture`, without writing it.
     explicit NullDevice(Language runs = Language::None, const Capabilities& capabilities = getDefaultCapabilities(), Api reported = Api::None, CaptureTool tool = CaptureTool::None);
 
-    // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images and has storage and indirect buffers, but blends every color of a pipeline alike, as OpenGL ES does.
+    // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images, has storage and indirect buffers and runs compute programs, but blends every color of a pipeline alike, as OpenGL ES does.
     [[nodiscard]] static Capabilities getDefaultCapabilities() noexcept;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -125,6 +134,7 @@ class NullDevice final : public Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -156,6 +166,13 @@ class NullDevice final : public Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
@@ -374,6 +391,8 @@ class NullDevice final : public Device {
     static void requireRoom(int used, int size, std::string_view message);
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);
     [[nodiscard]] const BufferState& getBuffer(Buffer buffer) const;
+    [[nodiscard]] const BufferRules::Description* bindBuffer(Buffer buffer) noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] const ImageRules::Description& getImage(Image image) const;
     void recordPass(const PassDesc& desc);

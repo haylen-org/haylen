@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -248,6 +249,7 @@ void Device::readCapabilities() {
 
     // OpenGL 4.3 and OpenGL ES 3.1 bring the storage buffers and the indirect draws that OpenGL ES 3.0 and WebGL2 lack, and the context names the largest uniform block that it reads.
     readStorageBuffers();
+    readCompute();
     capabilities.indirectBuffers = hasComputeVersion();
     gl.getIntegerv(Gl::kMaxUniformBlockSize, &value);
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(value);
@@ -279,6 +281,35 @@ void Device::readStorageBuffers() {
     capabilities.maxStorageBufferSize = static_cast<std::size_t>(size);
     language = gl.isDesktop() ? Language::Glsl430 : Language::Glsl310es;
     state.setStorageBuffers(true);
+}
+
+// Compute programs run on the contexts whose programs read storage buffers, since a compute stage of OpenGL ES is GLSL ES 3.10, which an OpenGL ES context whose vertex or fragment stages read fewer than `kMinStorageBuffers` storage buffers does not compile with. Every image unit reads the image it writes in the format `R32Float`, and the context names how many storage buffers and image units a compute stage reaches, and how large its workgroups and dispatches grow.
+void Device::readCompute() {
+    if (!gl.getFeatures().compute || language == Language::Glsl300es) {
+        return;
+    }
+
+    Gl::Int storageBuffers = 0;
+    Gl::Int storageImages = 0;
+    Gl::Int invocations = 0;
+    gl.getIntegerv(Gl::kMaxComputeShaderStorageBlocks, &storageBuffers);
+    gl.getIntegerv(Gl::kMaxComputeImageUniforms, &storageImages);
+    gl.getIntegerv(Gl::kMaxComputeWorkGroupInvocations, &invocations);
+
+    capabilities.compute = true;
+    capabilities.maxComputeStorageBuffers = std::min(storageBuffers, static_cast<Gl::Int>(kMaxStorageBuffers));
+    capabilities.maxStorageImages = std::min(storageImages, static_cast<Gl::Int>(kMaxStorageImages));
+    capabilities.readableStorageImages = true;
+    capabilities.maxWorkgroupInvocations = invocations;
+    capabilities.maxWorkgroupCount = std::numeric_limits<int>::max();
+    for (Gl::Uint axis = 0; axis < 3; ++axis) {
+        Gl::Int size = 0;
+        Gl::Int count = 0;
+        gl.getIntegeri(Gl::kMaxComputeWorkGroupSize, axis, &size);
+        gl.getIntegeri(Gl::kMaxComputeWorkGroupCount, axis, &count);
+        capabilities.maxWorkgroupSize[axis] = size;
+        capabilities.maxWorkgroupCount = std::min(capabilities.maxWorkgroupCount, count);
+    }
 }
 
 // Whether the context runs OpenGL 4.3 or OpenGL ES 3.1 or later, the versions that bring compute shaders with storage buffers, image units and indirect draws.
@@ -699,8 +730,8 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, getLanguage());
 
-    // The code of a storage buffer names the binding point of its slot, of which the context has one for each slot.
-    ProgramSlots::checkRegisters(desc, {.storageBuffers = {.end = static_cast<int>(kMaxStorageBuffers)}});
+    // The code of a storage buffer names the binding point of its slot, and the code of a storage image the image unit of its slot, of which the context has one for each slot.
+    ProgramSlots::checkRegisters(desc, {.storageBuffers = {.end = static_cast<int>(kMaxStorageBuffers)}, .storageImages = {.end = static_cast<int>(kMaxStorageImages)}});
 
     auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
@@ -755,6 +786,18 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     PipelineRecord record{.shader = program.shader, .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .description = description};
     record.vertexArray = std::make_unique<VertexArray>(*context, desc.buffers, desc.attributes);
     debug.label(Gl::kVertexArray, record.vertexArray->getName(), desc.label);
+    return {pipelines.add(std::move(record))};
+}
+
+Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ProgramRecord& program = programs.get(desc.program.id);
+    PipelineRecord record;
+    record.shader = program.shader;
+    record.description = PipelineRules::checkCompute(program.slots);
     return {pipelines.add(std::move(record))};
 }
 
@@ -1359,17 +1402,7 @@ void Device::applyBindings(const Bindings& bindings) {
         return;
     }
 
-    // clang-format off
-    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        const BufferRecord* record = buffers.find(buffer.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const SamplerRecord* record = samplers.find(sampler.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    // clang-format on
-    rules.applyBindings(bindings, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
+    rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
     if (pass.skipped) {
         return;
     }
@@ -1385,24 +1418,30 @@ void Device::applyBindings(const Bindings& bindings) {
         indexOffset = bindings.indexOffset;
     }
 
-    bindUniformBuffers(bindings);
-    bindStorageBuffers(bindings);
+    bindUniformBuffers(bindings.uniformBuffers);
+    bindStorageBuffers(bindings.storageBuffers);
     applied->vertexArray->bind(vertexBuffers, bindings.vertexOffsets, indexBuffer);
-
-    const std::span<const ShaderProgram::Unit> units = applied->shader->getUnits();
-    for (std::size_t unit = 0; unit < units.size(); ++unit) {
-        const ImageRecord& image = images.get(bindings.textures[units[unit].texture].id);
-        drawUnits[unit] = {.target = image.target, .texture = image.name, .sampler = samplers.get(bindings.samplers[units[unit].sampler].id).name};
-    }
-
-    appliedUnits = units.size();
+    bindUnits(bindings.textures, bindings.samplers);
     bindApplied();
 }
 
-// Making an object of the device binds the program, the vertex array or the texture units it sets up, so the uniforms and the draws of the pipeline that the pass applied bind its state again, which the state cache makes free when nothing else bound since.
+const BufferRules::Description* Device::findBuffer(Buffer buffer) const noexcept {
+    const BufferRecord* record = buffers.find(buffer.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+const SamplerRules::Description* Device::findSampler(Sampler sampler) const noexcept {
+    const SamplerRecord* record = samplers.find(sampler.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+// Making an object of the device binds the program, the vertex array or the texture units it sets up, so the uniforms, the draws and the dispatches of the pipeline that the pass applied bind its state again, which the state cache makes free when nothing else bound since.
 void Device::bindApplied() {
     state.useProgram(applied->shader->getName());
-    state.bindVertexArray(applied->vertexArray->getName());
+    if (applied->vertexArray) {
+        state.bindVertexArray(applied->vertexArray->getName());
+    }
+
     for (std::size_t unit = 0; unit < appliedUnits; ++unit) {
         const DrawUnit& bound = drawUnits[unit];
         state.bindTexture(unit, bound.target, bound.texture);
@@ -1410,10 +1449,21 @@ void Device::bindApplied() {
     }
 }
 
+// Each texture unit of the applied program reads the texture and the sampler of its pair.
+void Device::bindUnits(std::span<const Image> textures, std::span<const Sampler> bound) {
+    const std::span<const ShaderProgram::Unit> units = applied->shader->getUnits();
+    for (std::size_t unit = 0; unit < units.size(); ++unit) {
+        const ImageRecord& image = images.get(textures[units[unit].texture].id);
+        drawUnits[unit] = {.target = image.target, .texture = image.name, .sampler = samplers.get(bound[units[unit].sampler].id).name};
+    }
+
+    appliedUnits = units.size();
+}
+
 // A uniform block whose slot the bindings name a uniform buffer for reads the range of that buffer from the offset, and the other blocks read what `applyUniforms` gives them.
-void Device::bindUniformBuffers(const Bindings& bindings) {
+void Device::bindUniformBuffers(std::span<const BufferRange> ranges) {
     for (const ShaderProgram::Block& block : applied->shader->getBlocks()) {
-        const BufferRange& range = bindings.uniformBuffers[static_cast<std::size_t>(block.slot)];
+        const BufferRange& range = ranges[static_cast<std::size_t>(block.slot)];
         if (!range.buffer.isValid() || !block.active) {
             continue;
         }
@@ -1423,11 +1473,22 @@ void Device::bindUniformBuffers(const Bindings& bindings) {
     }
 }
 
-// Each storage buffer of the program reads the whole buffer at its slot through the binding point that its code names.
-void Device::bindStorageBuffers(const Bindings& bindings) {
+// Each storage buffer of the program reads, or writes, the whole buffer at its slot through the binding point that its code names.
+void Device::bindStorageBuffers(std::span<const Buffer> bound) {
     for (const StorageBinding& storage : applied->shader->getStorageBuffers()) {
-        const BufferRecord& record = buffers.get(bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
+        const BufferRecord& record = buffers.get(bound[static_cast<std::size_t>(storage.slot)].id);
         state.bindStorageBuffer(static_cast<std::size_t>(storage.binding), record.name);
+    }
+}
+
+// Each storage image of the program writes the mip level at its slot through the image unit that its code names, every layer of an array or a volume at once, and reads it too when the slot is readable.
+void Device::bindStorageImages(std::span<const StorageImage> bound) {
+    for (const StorageImageBinding& binding : applied->shader->getStorageImages()) {
+        const StorageImage& storage = bound[static_cast<std::size_t>(binding.slot)];
+        const ImageRecord& record = images.get(storage.image.id);
+        const bool layered = binding.type != TextureType::Flat;
+        const Gl::Enum access = binding.readable ? Gl::kReadWrite : Gl::kWriteOnly;
+        gl.bindImageTexture(static_cast<Gl::Uint>(binding.binding), record.name, storage.mipLevel, layered ? 1 : 0, 0, access, record.pixel.internalFormat);
     }
 }
 
@@ -1579,6 +1640,92 @@ void Device::endPass() {
     }
 
     debug.checkErrors("a pass");
+    applied = nullptr;
+}
+
+// A compute pass binds no framebuffer, and each dispatch ends with a barrier over every kind of access, since OpenGL orders the writes of image units and storage blocks before nothing that reads them later otherwise, whether a dispatch, a draw, a copy or an indirect argument reads them.
+void Device::beginComputePass(std::string_view label) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginComputePass(capabilities);
+    beginFrame();
+    pass = {};
+    applied = nullptr;
+    if (!label.empty()) {
+        debug.pushGroup(label);
+        pass.grouped = true;
+    }
+
+    timer.beginPass();
+}
+
+void Device::applyComputePipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
+    PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyComputePipeline(pipeline, record.description);
+    applied = &record;
+    appliedUnits = 0;
+    state.useProgram(applied->shader->getName());
+}
+
+void Device::applyComputeBindings(const ComputeBindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    bindUniformBuffers(bindings.uniformBuffers);
+    bindStorageBuffers(bindings.storageBuffers);
+    bindStorageImages(bindings.storageImages);
+    bindUnits(bindings.textures, bindings.samplers);
+    bindApplied();
+}
+
+void Device::dispatch(int x, int y, int z) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.dispatch(x, y, z, capabilities);
+    if (x == 0 || y == 0 || z == 0) {
+        return;
+    }
+
+    bindApplied();
+    gl.dispatchCompute(static_cast<Gl::Uint>(x), static_cast<Gl::Uint>(y), static_cast<Gl::Uint>(z));
+    gl.memoryBarrier(Gl::kAllBarrierBits);
+}
+
+void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& record = buffers.get(buffer.id);
+    rules.dispatchIndirect(buffer, record.description, offset);
+    bindApplied();
+    state.bindBuffer(Gl::kDispatchIndirectBuffer, record.name);
+    gl.dispatchComputeIndirect(static_cast<Gl::IntPtr>(offset));
+    gl.memoryBarrier(Gl::kAllBarrierBits);
+}
+
+void Device::endComputePass() {
+    if (isLost()) {
+        return;
+    }
+
+    rules.endComputePass();
+    timer.endPass();
+    if (pass.grouped) {
+        debug.popGroup();
+    }
+
+    debug.checkErrors("a compute pass");
     applied = nullptr;
 }
 

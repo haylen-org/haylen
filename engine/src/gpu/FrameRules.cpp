@@ -64,8 +64,118 @@ void FrameRules::requirePass() const {
 }
 
 void FrameRules::requireNoPass(ContractError::Rule broken) const {
-    if (pass) {
+    if (isInsidePass()) {
         throw ContractError(broken);
+    }
+}
+
+// A compute pass stands between the passes of a frame like an offscreen pass, so a multisampled window keeps no color across it.
+void FrameRules::beginComputePass(const Device::Capabilities& capabilities) {
+    requireNoPass();
+
+    if (!capabilities.compute) {
+        throw ContractError(ContractError::Rule::Dispatch);
+    }
+
+    computePass = OpenComputePass{.debugGroups = debugGroups.size()};
+    computePipeline.reset();
+    computeBindingsApplied = false;
+    interrupted = false;
+    ++passes;
+    lastPassSwapchain = false;
+}
+
+void FrameRules::endComputePass() {
+    if (!computePass) {
+        throw ContractError(ContractError::Rule::PassOrder);
+    }
+
+    if (debugGroups.size() != computePass->debugGroups) {
+        throw ContractError(ContractError::Rule::DebugGroup);
+    }
+
+    computePass.reset();
+    computePipeline.reset();
+}
+
+void FrameRules::applyComputePipeline(Device::Pipeline handle, const PipelineRules::Description& applied) {
+    if (!computePass) {
+        throw ContractError(ContractError::Rule::PassOrder);
+    }
+
+    computePipeline = applied;
+    appliedComputePipeline = handle;
+    computeBindingsApplied = false;
+}
+
+const PipelineRules::Description& FrameRules::requireComputePipeline() const {
+    if (!computePass) {
+        throw ContractError(ContractError::Rule::PassOrder);
+    }
+
+    if (!computePipeline) {
+        throw ContractError(ContractError::Rule::PipelineState);
+    }
+
+    return *computePipeline;
+}
+
+void FrameRules::requireDispatch() const {
+    const PipelineRules::Description& applied = requireComputePipeline();
+    const bool readsBindings = applied.program.blocks != 0 || applied.program.readsResources();
+    if (readsBindings && !computeBindingsApplied) {
+        throw ContractError(ContractError::Rule::PipelineState);
+    }
+}
+
+void FrameRules::dispatch(int x, int y, int z, const Device::Capabilities& capabilities) const {
+    requireDispatch();
+
+    for (const int count : {x, y, z}) {
+        if (count < 0 || count > capabilities.maxWorkgroupCount) {
+            throw ContractError(ContractError::Rule::Dispatch);
+        }
+    }
+}
+
+void FrameRules::dispatchIndirect(Device::Buffer handle, const BufferRules::Description& buffer, std::size_t offset) const {
+    requireDispatch();
+    BufferRules::checkIndirectDispatch(buffer, offset);
+    if (std::ranges::find(writtenBuffers, handle) != writtenBuffers.end()) {
+        throw ContractError(ContractError::Rule::Dispatch);
+    }
+}
+
+void FrameRules::checkWrittenOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t written) {
+    const Device::Buffer buffer = bindings.storageBuffers[written];
+    for (std::size_t slot = 0; slot < Device::kMaxStorageBuffers; ++slot) {
+        if (slot != written && (program.storageBuffers & (1U << slot)) != 0 && bindings.storageBuffers[slot] == buffer) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+    }
+
+    for (std::size_t slot = 0; slot < Device::kMaxBlocks; ++slot) {
+        if (readsBlock(program, slot) && bindings.uniformBuffers[slot].buffer == buffer) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+    }
+}
+
+void FrameRules::checkStorageImageOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t slot) {
+    for (std::size_t earlier = 0; earlier < slot; ++earlier) {
+        if ((program.storageImages & (1U << earlier)) != 0 && bindings.storageImages[earlier] == bindings.storageImages[slot]) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+    }
+}
+
+// A storage image slot writes every layer of its mip level, so a texture reaches it when it holds that mip level of the image at all.
+void FrameRules::checkNotStored(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, Device::Image image, const ImageRules::Description& description) {
+    for (std::size_t slot = 0; slot < Device::kMaxStorageImages; ++slot) {
+        const Device::StorageImage& storage = bindings.storageImages[slot];
+        if ((program.storageImages & (1U << slot)) != 0 && ImageRules::reaches(image, description, storage.image, storage.mipLevel, description.baseLayer)) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
     }
 }
 
@@ -94,6 +204,10 @@ void FrameRules::applyPipeline(Device::Pipeline handle, const PipelineRules::Des
 void FrameRules::destroy(Device::Pipeline handle) noexcept {
     if (pipeline && handle == appliedPipeline) {
         pipeline.reset();
+    }
+
+    if (computePipeline && handle == appliedComputePipeline) {
+        computePipeline.reset();
     }
 }
 
@@ -192,14 +306,14 @@ void FrameRules::draw(int first, int count, int instances) const {
     }
 }
 
-// A group pushed inside a pass closes in that pass, and one pushed between passes closes between passes, the way every graphics API nests them.
+// A group pushed inside a pass or a compute pass closes in that pass, and one pushed between passes closes between passes, the way every graphics API nests them.
 void FrameRules::pushDebugGroup(std::string_view name) {
     if (name.empty()) {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
 
-    debugGroups.push_back(pass.has_value());
-    interrupted = interrupted || !pass;
+    debugGroups.push_back(isInsidePass());
+    interrupted = interrupted || !isInsidePass();
 }
 
 void FrameRules::popDebugGroup() {
@@ -207,12 +321,13 @@ void FrameRules::popDebugGroup() {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
 
-    if (debugGroups.back() != pass.has_value() || (pass && debugGroups.size() <= pass->debugGroups)) {
+    const bool inside = isInsidePass();
+    if (debugGroups.back() != inside || (inside && debugGroups.size() <= getPassDebugGroups())) {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
 
     debugGroups.pop_back();
-    interrupted = interrupted || !pass;
+    interrupted = interrupted || !inside;
 }
 
 void FrameRules::writeBuffer(Device::BufferUpdate update) {
@@ -229,7 +344,7 @@ void FrameRules::copyBuffer() {
 }
 
 void FrameRules::writeImages() {
-    if (pass || passes > 0 || mipmapsGenerated || imagesWritten) {
+    if (isInsidePass() || passes > 0 || mipmapsGenerated || imagesWritten) {
         throw ContractError(ContractError::Rule::ImageWrite);
     }
 

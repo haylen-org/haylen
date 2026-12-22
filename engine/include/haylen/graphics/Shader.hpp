@@ -75,14 +75,17 @@ class Shader final {
         std::string group;
     };
 
-    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.
+    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws and dispatches fill and leave the others empty: its uniform blocks, its storage buffers, the storage images of a compute program, its textures, and every sampler it declares with the texture whose sampler it takes. A compute program runs in workgroups of the size of its code.
     struct Program {
         GpuObject<gpu::Device::Program> program;
         std::array<std::uint32_t, gpu::Device::kMaxBlocks> blockSizes{};
         std::vector<int> blocks;
         std::vector<int> storageBuffers;
+        std::vector<int> storageImages;
         std::vector<int> textures;
         std::vector<std::pair<int, int>> samplers;
+        bool compute = false;
+        std::array<int, 3> workgroupSize{};
     };
 
     Shader() = default;

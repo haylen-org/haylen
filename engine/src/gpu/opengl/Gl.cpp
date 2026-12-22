@@ -90,6 +90,7 @@ void Gl::readFeatures() {
         features.cubeArrays = true;
         features.textureView = true;
         features.multisampledTextures = true;
+        features.compute = true;
         return;
     }
 
@@ -126,6 +127,7 @@ void Gl::readFeatures() {
     // Cube arrays belong to OpenGL ES 3.2 alone, since the GLSL ES of a program that samples one is version 3.20, multisampled textures to OpenGL ES 3.1, whose GLSL ES 3.10 reads their samples, and views of textures come only with an extension of OpenGL ES 3.1.
     features.cubeArrays = version >= 32;
     features.multisampledTextures = version >= 31;
+    features.compute = version >= 31;
     features.textureView = hasExtension("GL_EXT_texture_view") || hasExtension("GL_OES_texture_view");
     suffixes.textureView = hasExtension("GL_EXT_texture_view") ? "EXT" : "OES";
 
@@ -300,6 +302,15 @@ void Gl::loadOptional(GlContext& context) {
         bindSuffixed(context, vertexBindingDivisor, "glVertexBindingDivisor", "");
         bindSuffixed(context, bindVertexBuffer, "glBindVertexBuffer", "");
         features.vertexAttribBinding = vertexAttribFormat != nullptr && vertexAttribIFormat != nullptr && vertexAttribBinding != nullptr && vertexBindingDivisor != nullptr && bindVertexBuffer != nullptr;
+    }
+
+    if (features.compute) {
+        bindSuffixed(context, getIntegeri, "glGetIntegeri_v", "");
+        bindSuffixed(context, dispatchCompute, "glDispatchCompute", "");
+        bindSuffixed(context, dispatchComputeIndirect, "glDispatchComputeIndirect", "");
+        bindSuffixed(context, bindImageTexture, "glBindImageTexture", "");
+        bindSuffixed(context, memoryBarrier, "glMemoryBarrier", "");
+        features.compute = getIntegeri != nullptr && dispatchCompute != nullptr && dispatchComputeIndirect != nullptr && bindImageTexture != nullptr && memoryBarrier != nullptr;
     }
 
     if (features.drawBuffersIndexed) {

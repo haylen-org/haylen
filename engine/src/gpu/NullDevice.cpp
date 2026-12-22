@@ -37,6 +37,13 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
     capabilities.foveatedImages = true;
+    capabilities.compute = true;
+    capabilities.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    capabilities.maxStorageImages = static_cast<int>(kMaxStorageImages);
+    capabilities.readableStorageImages = true;
+    capabilities.maxWorkgroupSize = kMaxWorkgroupSize;
+    capabilities.maxWorkgroupInvocations = kMaxWorkgroupInvocations;
+    capabilities.maxWorkgroupCount = kMaxWorkgroupCount;
     for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
         capabilities.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));
     }
@@ -172,7 +179,7 @@ Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, features, language);
-    ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size(), .slots = slots};
+    ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .storageImages = {desc.storageImages.begin(), desc.storageImages.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size(), .computeBytes = desc.compute.bytecode.size(), .slots = slots};
 
     requireRoom(programs.size(), kProgramPoolSize, "The graphics device has no room for another shader. At most {} shader programs can exist at once.");
     return {programs.add(std::move(program))};
@@ -185,6 +192,18 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
 
     const ProgramRecord& program = programs.get(desc.program.id);
     PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask, .asynchronous = desc.asynchronous};
+
+    requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
+    return {pipelines.add(std::move(state))};
+}
+
+Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ProgramRecord& program = programs.get(desc.program.id);
+    PipelineState state{.description = PipelineRules::checkCompute(program.slots), .firstMask = ColorMask::None, .asynchronous = false};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     return {pipelines.add(std::move(state))};
@@ -258,6 +277,22 @@ NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) {
 
 const NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) const {
     return buffers.get(buffer.id);
+}
+
+// A buffer that the bindings or an indirect dispatch bind counts as bound in the frame, which no write of a stream buffer may follow.
+const BufferRules::Description* NullDevice::bindBuffer(Buffer buffer) noexcept {
+    BufferState* state = buffers.find(buffer.id);
+    if (state == nullptr) {
+        return nullptr;
+    }
+
+    state->stream.bind(frame);
+    return &state->description;
+}
+
+const SamplerRules::Description* NullDevice::findSampler(Sampler sampler) const noexcept {
+    const SamplerState* state = samplers.find(sampler.id);
+    return state == nullptr ? nullptr : &state->description;
 }
 
 const ImageRules::Description* NullDevice::findImage(Image image) const noexcept {
@@ -403,26 +438,12 @@ void NullDevice::applyPipeline(Pipeline pipeline) {
     currentFrame.passes[recordedPasses - 1].masks.push_back(state.firstMask);
 }
 
-// A buffer that the bindings bind counts as bound in the frame, which no write of a stream buffer may follow.
 void NullDevice::applyBindings(const Bindings& bindings) {
     if (isLost()) {
         return;
     }
 
-    const auto bindBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        BufferState* state = buffers.find(buffer.id);
-        if (state == nullptr) {
-            return nullptr;
-        }
-
-        state->stream.bind(frame);
-        return &state->description;
-    };
-    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const SamplerState* state = samplers.find(sampler.id);
-        return state == nullptr ? nullptr : &state->description;
-    };
-    rules.applyBindings(bindings, features, bindBuffer, [this](Image image) { return findImage(image); }, findSampler);
+    rules.applyBindings(bindings, features, [this](Buffer buffer) { return bindBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
 }
 
 void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
@@ -482,6 +503,57 @@ void NullDevice::endPass() {
     rules.endPass();
 }
 
+void NullDevice::beginComputePass(std::string_view) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginComputePass(features);
+    ++currentFrame.computePasses;
+}
+
+void NullDevice::applyComputePipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.applyComputePipeline(pipeline, pipelines.get(pipeline.id).description);
+}
+
+void NullDevice::applyComputeBindings(const ComputeBindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.applyComputeBindings(bindings, features, [this](Buffer buffer) { return bindBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+}
+
+void NullDevice::dispatch(int x, int y, int z) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.dispatch(x, y, z, features);
+    ++currentFrame.dispatches;
+}
+
+void NullDevice::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.dispatchIndirect(buffer, ObjectRules::require(bindBuffer(buffer)), offset);
+    ++currentFrame.dispatches;
+}
+
+void NullDevice::endComputePass() {
+    if (isLost()) {
+        return;
+    }
+
+    rules.endComputePass();
+}
+
 void NullDevice::pushDebugGroup(std::string_view name) {
     if (isLost()) {
         return;
@@ -534,6 +606,8 @@ void NullDevice::commit() {
         kept.groups.assign(made.groups);
     }
 
+    lastFrame.computePasses = std::exchange(currentFrame.computePasses, 0);
+    lastFrame.dispatches = std::exchange(currentFrame.dispatches, 0);
     lastFrame.imageWrites = std::exchange(currentFrame.imageWrites, 0);
     lastFrame.imageWriteBytes = std::exchange(currentFrame.imageWriteBytes, 0);
     lastFrame.bufferWrites = std::exchange(currentFrame.bufferWrites, 0);

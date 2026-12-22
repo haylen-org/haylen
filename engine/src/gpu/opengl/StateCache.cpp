@@ -97,6 +97,10 @@ void StateCache::reset() {
         gl.bindBufferBase(Gl::kShaderStorageBuffer, static_cast<Gl::Uint>(point), 0);
     }
 
+    if (storage) {
+        gl.bindBuffer(Gl::kDispatchIndirectBuffer, 0);
+    }
+
     gl.bindFramebuffer(Gl::kFramebuffer, 0);
 
     units.fill({});
@@ -384,6 +388,8 @@ Gl::Uint& StateCache::getBufferBinding(Gl::Enum target) noexcept {
         return buffers.uniform;
     case Gl::kShaderStorageBuffer:
         return buffers.storage;
+    case Gl::kDispatchIndirectBuffer:
+        return buffers.dispatchIndirect;
     default:
         return buffers.array;
     }
@@ -472,7 +478,7 @@ void StateCache::bindSampler(std::size_t unit, Gl::Uint sampler) {
 
 // OpenGL unbinds a deleted buffer from every binding point of the context, the binding points of uniform and storage blocks among them.
 void StateCache::forgetBuffer(Gl::Uint buffer) noexcept {
-    for (Gl::Uint* binding : {&buffers.array, &buffers.copyRead, &buffers.copyWrite, &buffers.pixelPack, &buffers.pixelUnpack, &buffers.uniform, &buffers.storage}) {
+    for (Gl::Uint* binding : {&buffers.array, &buffers.copyRead, &buffers.copyWrite, &buffers.pixelPack, &buffers.pixelUnpack, &buffers.uniform, &buffers.storage, &buffers.dispatchIndirect}) {
         if (*binding == buffer) {
             *binding = 0;
         }

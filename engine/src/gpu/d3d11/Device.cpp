@@ -7,6 +7,7 @@
 #include <cstring>
 #include <format>
 #include <initializer_list>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -163,6 +164,15 @@ void Device::readCapabilities() {
     capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = kMaxBlockSize;
 
+    // Feature level 11_0 brings compute shaders, which write raw buffers and typed images through the unordered access views of its 8 registers and load the typed images of one 32-bit float channel, in workgroups and dispatches as large as Direct3D 11 allows.
+    capabilities.compute = true;
+    capabilities.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    capabilities.maxStorageImages = static_cast<int>(kMaxStorageImages);
+    capabilities.readableStorageImages = true;
+    capabilities.maxWorkgroupSize = {D3D11_CS_THREAD_GROUP_MAX_X, D3D11_CS_THREAD_GROUP_MAX_Y, D3D11_CS_THREAD_GROUP_MAX_Z};
+    capabilities.maxWorkgroupInvocations = D3D11_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP;
+    capabilities.maxWorkgroupCount = D3D11_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION;
+
     // Images sample through the view of their format, depth images draw through the view of their depth, the driver generates the mip levels of the color formats that it marks for it, and a format takes a sample count where the GPU draws into it with that many samples and, for a color, resolves it.
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
         const auto format = static_cast<PixelFormat>(index);
@@ -261,7 +271,7 @@ UINT Device::getByteWidth(const BufferRules::Description& description) noexcept 
     return static_cast<UINT>((description.size + kUniformBufferAlignment - 1) / kUniformBufferAlignment * kUniformBufferAlignment);
 }
 
-// The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the destinations of copies, storage and the buffers that only serve as the source of copies, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies.
+// The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the destinations of copies, storage and the buffers that only serve as the source of copies, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies. A dynamic storage buffer also binds as the unordered access view that compute shaders write.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
         return {};
@@ -270,6 +280,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const BufferUsage& usage = description.usage;
     const bool mapped = description.update == BufferUpdate::Stream && !usage.storage;
+    const bool writable = usage.storage && description.update == BufferUpdate::Dynamic;
 
     // Stages read a storage buffer through a raw view, which takes any buffer without a stride.
     D3D11_BUFFER_DESC made{};
@@ -278,6 +289,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     made.BindFlags |= usage.index ? static_cast<UINT>(D3D11_BIND_INDEX_BUFFER) : 0U;
     made.BindFlags |= usage.uniform ? static_cast<UINT>(D3D11_BIND_CONSTANT_BUFFER) : 0U;
     made.BindFlags |= usage.storage ? static_cast<UINT>(D3D11_BIND_SHADER_RESOURCE) : 0U;
+    made.BindFlags |= writable ? static_cast<UINT>(D3D11_BIND_UNORDERED_ACCESS) : 0U;
 
     const bool immutable = description.update == BufferUpdate::Immutable && !usage.copyDestination && !usage.storage && made.BindFlags != 0U;
     made.Usage = immutable ? D3D11_USAGE_IMMUTABLE : (mapped ? D3D11_USAGE_DYNAMIC : D3D11_USAGE_DEFAULT);
@@ -304,6 +316,14 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
         view.BufferEx = {.FirstElement = 0, .NumElements = static_cast<UINT>(description.size / 4), .Flags = D3D11_BUFFEREX_SRV_FLAG_RAW};
         HResult::check(device->CreateShaderResourceView(record.buffer.Get(), &view, record.storageView.GetAddressOf()), std::format("create the view of the storage buffer \"{}\"", desc.label));
+    }
+
+    if (writable) {
+        D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
+        view.Format = DXGI_FORMAT_R32_TYPELESS;
+        view.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        view.Buffer = {.FirstElement = 0, .NumElements = static_cast<UINT>(description.size / 4), .Flags = D3D11_BUFFER_UAV_FLAG_RAW};
+        HResult::check(device->CreateUnorderedAccessView(record.buffer.Get(), &view, record.writableView.GetAddressOf()), std::format("create the writable view of the storage buffer \"{}\"", desc.label));
     }
 
     return {buffers.add(std::move(record))};
@@ -378,18 +398,19 @@ UINT Device::getSubresource(const ImageRules::Description& description, int mipL
     return static_cast<UINT>(mipLevel) + (static_cast<UINT>(slice) * static_cast<UINT>(description.mipLevels));
 }
 
-// A dynamic image or a render target of more than one mip level, of a format whose mip levels the driver generates, takes the binds that `GenerateMips` draws through. Cubes and cube arrays are arrays of faces that views read as cubes, and depth images are typeless resources that depth stencil views write and shader resource views sample.
+// A dynamic image, a render target or a storage image of more than one mip level, of a format whose mip levels the driver generates, takes the binds that `GenerateMips` draws through. Cubes and cube arrays are arrays of faces that views read as cubes, depth images are typeless resources that depth stencil views write and shader resource views sample, and a storage image binds as the unordered access views that compute shaders write.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
         return {};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
-    const bool generates = (desc.kind == ImageKind::Dynamic || desc.kind == ImageKind::RenderTarget) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
+    const bool generates = (desc.kind == ImageKind::Dynamic || desc.kind == ImageKind::RenderTarget || desc.kind == ImageKind::Storage) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
     UINT bind = D3D11_BIND_SHADER_RESOURCE;
     bind |= desc.kind == ImageKind::RenderTarget || generates ? static_cast<UINT>(D3D11_BIND_RENDER_TARGET) : 0U;
     bind |= desc.kind == ImageKind::DepthStencil ? static_cast<UINT>(D3D11_BIND_DEPTH_STENCIL) : 0U;
+    bind |= desc.kind == ImageKind::Storage ? static_cast<UINT>(D3D11_BIND_UNORDERED_ACCESS) : 0U;
     UINT misc = generates ? static_cast<UINT>(D3D11_RESOURCE_MISC_GENERATE_MIPS) : 0U;
     misc |= desc.type == TextureType::Cube || desc.type == TextureType::CubeArray ? static_cast<UINT>(D3D11_RESOURCE_MISC_TEXTURECUBE) : 0U;
     const D3D11_USAGE usage = desc.kind == ImageKind::Texture ? D3D11_USAGE_IMMUTABLE : D3D11_USAGE_DEFAULT;
@@ -430,7 +451,40 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     record.resource.As(&child);
     setName(*child.Get(), desc.label);
     record.view = makeTextureView(*record.resource.Get(), description, desc.label);
+    if (desc.kind == ImageKind::Storage) {
+        record.storageViews.resize(static_cast<std::size_t>(desc.mipLevels));
+    }
+
     return {images.add(std::move(record))};
+}
+
+// The unordered access view of a mip level of a storage image covers every layer of an array and every slice of a volume at that level.
+ID3D11UnorderedAccessView* Device::getStorageView(ImageRecord& image, int mipLevel) {
+    Microsoft::WRL::ComPtr<ID3D11UnorderedAccessView>& view = image.storageViews.at(static_cast<std::size_t>(mipLevel));
+    if (view != nullptr) {
+        return view.Get();
+    }
+
+    const auto level = static_cast<UINT>(mipLevel);
+    D3D11_UNORDERED_ACCESS_VIEW_DESC made{};
+    made.Format = Formats::getViewFormat(image.description.format);
+    switch (image.description.type) {
+    case TextureType::Array:
+        made.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+        made.Texture2DArray = {.MipSlice = level, .FirstArraySlice = 0, .ArraySize = static_cast<UINT>(image.description.layers)};
+        break;
+    case TextureType::Volume:
+        made.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE3D;
+        made.Texture3D = {.MipSlice = level, .FirstWSlice = 0, .WSize = std::numeric_limits<UINT>::max()};
+        break;
+    default:
+        made.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+        made.Texture2D = {.MipSlice = level};
+        break;
+    }
+
+    HResult::check(device->CreateUnorderedAccessView(image.resource.Get(), &made, view.GetAddressOf()), "create the unordered access view of a storage image");
+    return view.Get();
 }
 
 // The image keeps a reference to the texture of the runtime, and its one attachment writes the layer or the face of the texture that the runtime names.
@@ -500,20 +554,45 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     return {samplers.add({.state = std::move(sampler), .description = description})};
 }
 
+std::size_t Device::toStageIndex(Stage stage) noexcept {
+    switch (stage) {
+    case Stage::Vertex:
+        return 0;
+    case Stage::Fragment:
+        return 1;
+    case Stage::Compute:
+        return 2;
+    }
+
+    return 0;
+}
+
 // The context keeps the views it binds by their registers, as many as the slots of the device.
 std::vector<Device::Register> Device::readRegisters(std::span<const TextureBinding> textures) {
     std::vector<Register> registers;
     for (const TextureBinding& texture : textures) {
-        registers.push_back({.slot = texture.slot, .stage = texture.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(texture.binding)});
+        registers.push_back({.slot = texture.slot, .stage = toStageIndex(texture.stage), .number = static_cast<UINT>(texture.binding)});
     }
 
     return registers;
 }
 
-std::vector<Device::Register> Device::readRegisters(std::span<const StorageBinding> storageBuffers) {
+// The storage buffers that a stage reads bind as shader resources, and the ones that a compute stage writes as unordered access views.
+std::vector<Device::Register> Device::readRegisters(std::span<const StorageBinding> storageBuffers, bool writable) {
     std::vector<Register> registers;
     for (const StorageBinding& storage : storageBuffers) {
-        registers.push_back({.slot = storage.slot, .stage = storage.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(storage.binding)});
+        if (storage.writable == writable) {
+            registers.push_back({.slot = storage.slot, .stage = toStageIndex(storage.stage), .number = static_cast<UINT>(storage.binding)});
+        }
+    }
+
+    return registers;
+}
+
+std::vector<Device::Register> Device::readRegisters(std::span<const StorageImageBinding> storageImagesOfProgram) {
+    std::vector<Register> registers;
+    for (const StorageImageBinding& image : storageImagesOfProgram) {
+        registers.push_back({.slot = image.slot, .stage = toStageIndex(Stage::Compute), .number = static_cast<UINT>(image.binding)});
     }
 
     return registers;
@@ -522,7 +601,7 @@ std::vector<Device::Register> Device::readRegisters(std::span<const StorageBindi
 std::vector<Device::Register> Device::readRegisters(std::span<const SamplerBinding> samplersOfProgram) {
     std::vector<Register> registers;
     for (const SamplerBinding& sampler : samplersOfProgram) {
-        registers.push_back({.slot = sampler.slot, .stage = sampler.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(sampler.binding)});
+        registers.push_back({.slot = sampler.slot, .stage = toStageIndex(sampler.stage), .number = static_cast<UINT>(sampler.binding)});
     }
 
     return registers;
@@ -538,9 +617,22 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         record.blocks[static_cast<std::size_t>(block.slot)] = BlockRegister{.slot = block.slot, .stages = block.stages, .number = static_cast<UINT>(block.binding), .size = block.size};
     }
 
-    record.storageBuffers = readRegisters(desc.storageBuffers);
+    record.storageBuffers = readRegisters(desc.storageBuffers, false);
+    record.writableBuffers = readRegisters(desc.storageBuffers, true);
+    record.storageImages = readRegisters(desc.storageImages);
     record.textures = readRegisters(desc.textures);
     record.samplers = readRegisters(desc.samplers);
+    makeStages(desc, record);
+    return {programs.add(std::move(record))};
+}
+
+void Device::makeStages(const ProgramDesc& desc, ProgramRecord& record) {
+    if (desc.isCompute()) {
+        const ComPtr<ID3DBlob> computeCode = compiler->compile(desc.compute, desc.label);
+        HResult::check(device->CreateComputeShader(computeCode->GetBufferPointer(), computeCode->GetBufferSize(), nullptr, record.compute.GetAddressOf()), std::format("create the compute shader of \"{}\"", desc.label));
+        setName(*record.compute.Get(), desc.label);
+        return;
+    }
 
     record.vertexCode = compiler->compile(desc.vertex, desc.label);
     const ComPtr<ID3DBlob> fragmentCode = compiler->compile(desc.fragment, desc.label);
@@ -548,7 +640,6 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     HResult::check(device->CreatePixelShader(fragmentCode->GetBufferPointer(), fragmentCode->GetBufferSize(), nullptr, record.fragment.GetAddressOf()), std::format("create the pixel shader of \"{}\"", desc.label));
     setName(*record.vertex.Get(), desc.label);
     setName(*record.fragment.Get(), desc.label);
-    return {programs.add(std::move(record))};
 }
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
@@ -588,6 +679,16 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     record.indexFormat = Formats::getIndexFormat(desc.indexType);
+    return {pipelines.add(std::move(record))};
+}
+
+gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ProgramRecord& program = programs.get(desc.program.id);
+    PipelineRecord record{.compute = program.compute, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .writableBuffers = program.writableBuffers, .storageImages = program.storageImages, .textures = program.textures, .samplers = program.samplers, .description = PipelineRules::checkCompute(program.slots)};
     return {pipelines.add(std::move(record))};
 }
 
@@ -930,7 +1031,7 @@ Device::SurfaceChain& Device::requireAddedChain(int number) const {
     return SurfaceRules::require(number == 0 ? nullptr : findChain(number));
 }
 
-// A render target sampled by one pass is drawn by a later one, and the context refuses to bind an image both ways, so a pass starts with no texture or storage buffer bound.
+// A render target sampled by one pass is drawn by a later one, and the context refuses to bind an image both ways, so a pass and a compute pass start with no texture or storage buffer bound.
 void Device::unbindTextures() {
     static constexpr std::array<ID3D11ShaderResourceView*, direct3d::ShaderRegisters::kShaderResources> kNone{};
     if (bound.textureEnds[0] > 0) {
@@ -939,6 +1040,10 @@ void Device::unbindTextures() {
 
     if (bound.textureEnds[1] > 0) {
         context->PSSetShaderResources(0, bound.textureEnds[1], kNone.data());
+    }
+
+    if (bound.textureEnds[2] > 0) {
+        context->CSSetShaderResources(0, bound.textureEnds[2], kNone.data());
     }
 
     bound.textures = {};
@@ -1210,17 +1315,7 @@ void Device::applyBindings(const Bindings& bindings) {
         return;
     }
 
-    // clang-format off
-    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        const BufferRecord* record = buffers.find(buffer.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const SamplerRecord* record = samplers.find(sampler.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    // clang-format on
-    rules.applyBindings(bindings, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
+    rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
     if (skipping) {
         return;
     }
@@ -1257,17 +1352,27 @@ void Device::applyBindings(const Bindings& bindings) {
         }
     }
 
-    bindUniformBuffers(pipeline, bindings);
-    applyStorageBuffers(pipeline, bindings);
-    applyTextures(pipeline, bindings);
-    applySamplers(pipeline, bindings);
+    bindUniformBuffers(pipeline, bindings.uniformBuffers);
+    applyStorageBuffers(pipeline, bindings.storageBuffers);
+    applyTextures(pipeline, bindings.textures);
+    applySamplers(pipeline, bindings.samplers);
+}
+
+const BufferRules::Description* Device::findBuffer(Buffer buffer) const noexcept {
+    const BufferRecord* record = buffers.find(buffer.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+const SamplerRules::Description* Device::findSampler(Sampler sampler) const noexcept {
+    const SamplerRecord* record = samplers.find(sampler.id);
+    return record == nullptr ? nullptr : &record->description;
 }
 
 // A block reads the range of the uniform buffer that the bindings name at its slot, which `applyUniforms` never fed since the pipeline, and the ring of uniforms feeds the other blocks.
-void Device::bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings) {
+void Device::bindUniformBuffers(const PipelineRecord& pipeline, std::span<const BufferRange> ranges) {
     for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
         const std::optional<BlockRegister>& block = pipeline.blocks[slot];
-        const BufferRange& range = bindings.uniformBuffers[slot];
+        const BufferRange& range = ranges[slot];
         if (!block || !range.buffer.isValid()) {
             continue;
         }
@@ -1278,16 +1383,16 @@ void Device::bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& 
 }
 
 // A storage buffer is never a stream, so its raw view reads its one buffer whole.
-void Device::applyStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings) {
+void Device::applyStorageBuffers(const PipelineRecord& pipeline, std::span<const Buffer> boundBuffers) {
     for (const Register& storage : pipeline.storageBuffers) {
-        const BufferRecord& record = buffers.get(bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
+        const BufferRecord& record = buffers.get(boundBuffers[static_cast<std::size_t>(storage.slot)].id);
         bindShaderResource(storage, record.storageView.Get());
     }
 }
 
-void Device::applyTextures(const PipelineRecord& pipeline, const Bindings& bindings) {
+void Device::applyTextures(const PipelineRecord& pipeline, std::span<const Image> boundImages) {
     for (const Register& texture : pipeline.textures) {
-        const ImageRecord& image = images.get(bindings.textures[static_cast<std::size_t>(texture.slot)].id);
+        const ImageRecord& image = images.get(boundImages[static_cast<std::size_t>(texture.slot)].id);
         bindShaderResource(texture, image.view.Get());
     }
 }
@@ -1301,16 +1406,22 @@ void Device::bindShaderResource(const Register& resource, ID3D11ShaderResourceVi
     held = view;
     bound.textureEnds[resource.stage] = std::max(bound.textureEnds[resource.stage], resource.number + 1);
 
-    if (resource.stage == 0) {
+    switch (resource.stage) {
+    case 0:
         context->VSSetShaderResources(resource.number, 1, &view);
-    } else {
+        break;
+    case 1:
         context->PSSetShaderResources(resource.number, 1, &view);
+        break;
+    default:
+        context->CSSetShaderResources(resource.number, 1, &view);
+        break;
     }
 }
 
-void Device::applySamplers(const PipelineRecord& pipeline, const Bindings& bindings) {
+void Device::applySamplers(const PipelineRecord& pipeline, std::span<const Sampler> boundSamplers) {
     for (const Register& sampler : pipeline.samplers) {
-        ID3D11SamplerState* state = samplers.get(bindings.samplers[static_cast<std::size_t>(sampler.slot)].id).state.Get();
+        ID3D11SamplerState* state = samplers.get(boundSamplers[static_cast<std::size_t>(sampler.slot)].id).state.Get();
         ID3D11SamplerState*& held = bound.samplers[sampler.stage][sampler.number];
         if (held == state) {
             continue;
@@ -1318,10 +1429,16 @@ void Device::applySamplers(const PipelineRecord& pipeline, const Bindings& bindi
 
         held = state;
 
-        if (sampler.stage == 0) {
+        switch (sampler.stage) {
+        case 0:
             context->VSSetSamplers(sampler.number, 1, &state);
-        } else {
+            break;
+        case 1:
             context->PSSetSamplers(sampler.number, 1, &state);
+            break;
+        default:
+            context->CSSetSamplers(sampler.number, 1, &state);
+            break;
         }
     }
 }
@@ -1364,6 +1481,9 @@ void Device::bindBlock(const BlockRegister& block, ID3D11Buffer* buffer, UINT of
     }
     if (block.stages.fragment) {
         context->PSSetConstantBuffers1(block.number, 1, &buffer, &first, &count);
+    }
+    if (block.stages.compute) {
+        context->CSSetConstantBuffers1(block.number, 1, &buffer, &first, &count);
     }
 }
 
@@ -1455,6 +1575,118 @@ void Device::endPass() {
     }
 
     skipping = false;
+}
+
+// A compute pass binds no render target, since the context refuses to bind an image as a render target and an unordered access view at once, and Direct3D 11 orders the writes of each dispatch before the dispatches, passes and copies after it.
+void Device::beginComputePass(std::string_view label) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginComputePass(capabilities);
+    openFrame();
+    pass = {};
+    skipping = false;
+    unbindTextures();
+    context->OMSetRenderTargets(0, nullptr, nullptr);
+    if (annotation != nullptr && !label.empty()) {
+        annotation->BeginEvent(markerText.convert(label));
+        pass.labeled = true;
+    }
+}
+
+void Device::applyComputePipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyComputePipeline(pipeline, record.description);
+    bound.pipeline = pipeline.id;
+    if (bound.compute != record.compute.Get()) {
+        bound.compute = record.compute.Get();
+        context->CSSetShader(bound.compute, nullptr, 0);
+    }
+}
+
+void Device::applyComputeBindings(const ComputeBindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
+    bindUniformBuffers(pipeline, bindings.uniformBuffers);
+    applyStorageBuffers(pipeline, bindings.storageBuffers);
+    applyTextures(pipeline, bindings.textures);
+    applySamplers(pipeline, bindings.samplers);
+    bindUnorderedViews(pipeline, bindings);
+}
+
+// The writable storage buffers and the storage images of the program bind as the unordered access views of their registers, which a register the program leaves out keeps empty.
+void Device::bindUnorderedViews(const PipelineRecord& pipeline, const ComputeBindings& bindings) {
+    std::array<ID3D11UnorderedAccessView*, direct3d::ShaderRegisters::kUnorderedRegisters> views{};
+    UINT end = 0;
+    for (const Register& storage : pipeline.writableBuffers) {
+        views[storage.number] = buffers.get(bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id).writableView.Get();
+        end = std::max(end, storage.number + 1);
+    }
+
+    for (const Register& image : pipeline.storageImages) {
+        const StorageImage& storage = bindings.storageImages[static_cast<std::size_t>(image.slot)];
+        views[image.number] = getStorageView(images.get(storage.image.id), storage.mipLevel);
+        end = std::max(end, image.number + 1);
+    }
+
+    const UINT count = std::max(end, bound.unorderedEnd);
+    context->CSSetUnorderedAccessViews(0, count, views.data(), nullptr);
+    bound.unorderedEnd = end;
+}
+
+void Device::unbindUnorderedViews() {
+    static constexpr std::array<ID3D11UnorderedAccessView*, direct3d::ShaderRegisters::kUnorderedRegisters> kNone{};
+    if (bound.unorderedEnd > 0) {
+        context->CSSetUnorderedAccessViews(0, bound.unorderedEnd, kNone.data(), nullptr);
+    }
+
+    bound.unorderedEnd = 0;
+}
+
+void Device::dispatch(int x, int y, int z) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.dispatch(x, y, z, capabilities);
+    if (x == 0 || y == 0 || z == 0) {
+        return;
+    }
+
+    context->Dispatch(static_cast<UINT>(x), static_cast<UINT>(y), static_cast<UINT>(z));
+}
+
+void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& record = buffers.get(buffer.id);
+    rules.dispatchIndirect(buffer, record.description, offset);
+    context->DispatchIndirect(record.buffer.Get(), static_cast<UINT>(offset));
+}
+
+// The pass leaves no unordered access view bound, so a later pass samples or draws into what the dispatches wrote.
+void Device::endComputePass() {
+    if (isLost()) {
+        return;
+    }
+
+    rules.endComputePass();
+    unbindUnorderedViews();
+    unbindTextures();
+    if (pass.labeled) {
+        annotation->EndEvent();
+    }
 }
 
 void Device::pushDebugGroup(std::string_view name) {

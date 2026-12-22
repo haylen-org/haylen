@@ -49,7 +49,7 @@ class ShaderCompiler;
 
 namespace haylen::gpu::d3d12 {
 
-// The device of Direct3D 12, on GPUs of feature level 11_0 and later. Each frame records a transfer list, which takes the data of new buffers and images, the writes of stream buffers and images and the copies out of render targets and buffers, and the list of its passes, which also takes the writes into dynamic buffers and the copies between buffers at their places between the passes, and the two lists run in that order. The GPU runs at most `kFramesInFlight` frames behind the CPU, and a fence tells when the memory, descriptors and objects of a frame can be used again or released. Uniforms are root constant buffer views into upload memory that stays mapped or into the uniform buffers of the bindings, textures and samplers are descriptor tables copied into rings of shader visible heaps, views of images are shader resource views of ranges of their subresources, and passes are render passes. Images rest in the state that shaders read, and passes, copies and the generation of mip levels move only the subresources they use out of it and back, so a pass samples the mip levels and layers of an image that it does not draw into. Validation turns on the debug layer and the breadcrumbs that say what the GPU ran when it was removed.
+// The device of Direct3D 12, on GPUs of feature level 11_0 and later. Each frame records a transfer list, which takes the data of new buffers and images, the writes of stream buffers and images and the copies out of render targets and buffers, and the list of its passes, which also takes the writes into dynamic buffers and the copies between buffers at their places between the passes, and the two lists run in that order. The GPU runs at most `kFramesInFlight` frames behind the CPU, and a fence tells when the memory, descriptors and objects of a frame can be used again or released. Uniforms are root constant buffer views into upload memory that stays mapped or into the uniform buffers of the bindings, textures and samplers are descriptor tables copied into rings of shader visible heaps, views of images are shader resource views of ranges of their subresources, and passes are render passes. A compute pass runs its dispatches through compute root signatures, whose arguments stand apart from those of the draws, moves the mip levels of storage images and the buffers that its dispatches write into the state of unordered access for the pass, and puts a barrier of unordered access between two dispatches. Images rest in the state that shaders read, and passes, copies and the generation of mip levels move only the subresources they use out of it and back, so a pass samples the mip levels and layers of an image that it does not draw into. Validation turns on the debug layer and the breadcrumbs that say what the GPU ran when it was removed.
 class Device final : public gpu::Device {
   public:
     static constexpr std::size_t kFramesInFlight = 2;
@@ -76,6 +76,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -110,6 +111,13 @@ class Device final : public gpu::Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
@@ -147,7 +155,9 @@ class Device final : public gpu::Device {
     static constexpr std::size_t kUploadChunkSize = std::size_t{4} << 20U;
     static constexpr UINT kUniformAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
     static constexpr D3D12_RESOURCE_STATES kShaderResource = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-    static constexpr std::size_t kTables = 4;
+    // The tables of textures and of samplers of the vertex, the fragment and the compute stage, then the table of the storage images of compute programs.
+    static constexpr std::size_t kStorageImageTable = RootSignatures::kStages * 2;
+    static constexpr std::size_t kTables = kStorageImageTable + 1;
     // A pass moves each color attachment and the image it resolves into, and both planes of a depth stencil image or the one plane of a depth image and the image it resolves into.
     static constexpr std::size_t kMaxPassBarriers = (kMaxColorTargets * 2) + 2;
 
@@ -182,6 +192,8 @@ class Device final : public gpu::Device {
         ImageRules::Description description{};
         std::vector<std::uint64_t> views{};
         std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> levelViews{};
+        // The unordered access views of each mip level of a storage image, which the first dispatch that writes a level makes and which go with the views of single mip levels.
+        std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> storageViews{};
         // The state that every subresource of the image rests in between the passes, copies and generations of mip levels that use it.
         D3D12_RESOURCE_STATES home = kShaderResource;
         // The layer of the texture of a runtime that the image draws into, and the layers of that texture.
@@ -199,6 +211,7 @@ class Device final : public gpu::Device {
         ProgramSlots::Description slots{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
+        Microsoft::WRL::ComPtr<ID3DBlob> computeCode{};
     };
 
     // A pipeline that draws into the swapchain keeps the description of its state, so it is made again when the window takes another sample count.
@@ -222,7 +235,7 @@ class Device final : public gpu::Device {
         std::uint64_t fence = 0;
     };
 
-    // An object, a descriptor of a heap with the views of single mip levels of an image in the same heap, the views of the attachments of an image or a range of the buffer arena, that the GPU may use until the fence passes the value of its frame. A destroyed object leaves exactly one entry, whose room the device holds from the moment the object was made.
+    // An object, a descriptor of a heap with the views of single mip levels and the unordered access views of the mip levels of an image in the same heap, the views of the attachments of an image or a range of the buffer arena, that the GPU may use until the fence passes the value of its frame. A destroyed object leaves exactly one entry, whose room the device holds from the moment the object was made.
     struct Garbage {
         Microsoft::WRL::ComPtr<IUnknown> object{};
         DescriptorHeap* heap = nullptr;
@@ -238,6 +251,7 @@ class Device final : public gpu::Device {
         std::uint64_t pipeline = 0;
         ID3D12PipelineState* state = nullptr;
         ID3D12RootSignature* signature = nullptr;
+        ID3D12RootSignature* computeSignature = nullptr;
         D3D12_PRIMITIVE_TOPOLOGY topology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
         bool indexed = false;
         std::array<D3D12_VERTEX_BUFFER_VIEW, kMaxVertexBuffers> vertexBuffers{};
@@ -270,6 +284,10 @@ class Device final : public gpu::Device {
         UINT endBarrierCount = 0;
         std::array<D3D12_RENDER_PASS_ENDING_ACCESS_RESOLVE_SUBRESOURCE_PARAMETERS, kMaxColorTargets> resolves{};
         bool labeled = false;
+        // The mip levels of storage images that the bindings of a compute pass moved into the state of unordered access, and whether a dispatch of the pass ran, after which the next one waits for its writes.
+        std::array<StorageImage, kMaxStorageImages> storageLevels{};
+        UINT storageLevelCount = 0;
+        bool dispatched = false;
     };
 
     static void enableDebugLayers(bool validation);
@@ -344,8 +362,18 @@ class Device final : public gpu::Device {
     void copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Resource& source, UINT64 sourceOffset, std::size_t size);
     void bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
-    [[nodiscard]] DescriptorRing* applyTables(const PipelineRecord& pipeline, const Bindings& bindings);
+    void bindComputeBuffers(const PipelineRecord& pipeline, const ComputeBindings& bindings);
+    void readInCompute(BufferRecord& record, D3D12_RESOURCE_STATES state);
+    void writeInCompute(BufferRecord& record, std::uint64_t id);
+    void moveStorageLevels(const PipelineRecord& pipeline, const ComputeBindings& bindings);
+    void returnStorageLevel(const StorageImage& level);
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getStorageView(ImageRecord& image, int mipLevel);
+    void orderDispatches();
+    [[nodiscard]] DescriptorRing* applyTables(const RootSignatures::Layout& layout, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages);
     [[nodiscard]] bool applyTable(std::size_t table, int parameter, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> handles);
+    [[nodiscard]] static bool isComputeTable(std::size_t table) noexcept;
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     void beginMarker(std::string_view name);
     void endMarker();
     void drainMessages();
@@ -390,6 +418,8 @@ class Device final : public gpu::Device {
     std::array<bool, kFramesInFlight> trims{};
     std::unique_ptr<BufferArena> bufferArena;
     std::unique_ptr<RootSignatures> rootSignatures;
+    // The command signature of the indirect dispatches, which read three counts of workgroups.
+    Microsoft::WRL::ComPtr<ID3D12CommandSignature> dispatchSignature;
     std::unique_ptr<MipmapGenerator> mipmaps;
     std::unique_ptr<ExtendedRangePass> extendedPass;
     std::unique_ptr<GpuTimer> timer;
@@ -425,6 +455,8 @@ class Device final : public gpu::Device {
     // The footprints of the pixels that a copy stages and the barriers of the layers of a mip level that a generation draws into, which keep their storage, so writing the same images and generating their mip levels every frame allocates nothing.
     std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> footprints;
     std::vector<D3D12_RESOURCE_BARRIER> levelBarriers;
+    // The buffers that the dispatches of the compute pass that is open write, which return to their read states when it ends, and which keep their storage between passes.
+    std::vector<std::uint64_t> computeWrites;
 };
 
 } // namespace haylen::gpu::d3d12

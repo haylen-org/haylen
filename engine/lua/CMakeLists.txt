@@ -137,6 +137,7 @@ set(HAYLEN_LUA_SOURCES
   src/graphics/GizmoContextBinding.cpp
   src/graphics/GizmoPointHandleBinding.cpp
   src/graphics/GraphicsBinding.cpp
+  src/graphics/ComputeProgramBinding.cpp
   src/graphics/ImageBinding.cpp
   src/graphics/ScriptedGizmoHandle.cpp
   src/graphics/ShaderValueBinding.cpp

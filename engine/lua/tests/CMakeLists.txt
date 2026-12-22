@@ -171,6 +171,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   development/PackageWatcherTests.cpp
   development/ThreadWalkTests.cpp
   graphics/GradientTests.cpp
+  graphics/ComputeProgramTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp

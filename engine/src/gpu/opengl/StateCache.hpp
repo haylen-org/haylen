@@ -108,7 +108,7 @@ class StateCache final {
     // Binds the whole buffer to the binding point of storage blocks, which binds it to the target of storage buffers too, as OpenGL does.
     void bindStorageBuffer(std::size_t point, Gl::Uint buffer);
 
-    // Makes the cache track the binding points of storage blocks, which only a context whose programs read storage buffers has, so `reset` clears them.
+    // Makes the cache track the binding points of storage blocks and the target of indirect dispatches, which only a context whose programs read storage buffers has, so `reset` clears them.
     void setStorageBuffers(bool value);
     void bindDrawFramebuffer(Gl::Uint framebuffer);
     void bindReadFramebuffer(Gl::Uint framebuffer);
@@ -142,6 +142,7 @@ class StateCache final {
         Gl::Uint pixelUnpack = 0;
         Gl::Uint uniform = 0;
         Gl::Uint storage = 0;
+        Gl::Uint dispatchIndirect = 0;
     };
 
     static void toggle(Gl& functions, Gl::Enum capability, bool value);

@@ -7,6 +7,10 @@
 namespace haylen::gpu {
 
 PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc, const ProgramSlots::Description& program, const Device::Capabilities& capabilities) {
+    if (program.compute) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
     checkColorTargets(desc, capabilities);
     checkDepthStencil(desc);
     checkVertexLayout(desc);
@@ -33,6 +37,14 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
     targets.depthStencil = desc.depthStencil.format;
     targets.sampleCount = desc.sampleCount;
     return description;
+}
+
+PipelineRules::Description PipelineRules::checkCompute(const ProgramSlots::Description& program) {
+    if (!program.compute) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
+    return {.program = program};
 }
 
 void PipelineRules::requireCompiled(Compile compile) {

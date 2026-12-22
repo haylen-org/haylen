@@ -12,7 +12,7 @@ namespace haylen::gpu::vulkan {
 class ImageLayouts final {
   public:
     // The accesses that write an image, which a barrier makes available before the image leaves the use that wrote it.
-    static constexpr VkAccessFlags kWrites = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    static constexpr VkAccessFlags kWrites = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
 
     // The stage and the accesses of multisample resolves, which Vulkan runs in the stage of color attachments with their accesses for depth attachments too.
     static constexpr VkPipelineStageFlags kResolveStages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;

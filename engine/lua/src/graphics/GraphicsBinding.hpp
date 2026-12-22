@@ -16,7 +16,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics {
 
-// Installs `haylen.graphics` with the `Buffer`, `Texture`, `RenderTarget`, `Image`, `Font`, `FontFamily`, `Shader` and `VectorImage` classes.
+// Installs `haylen.graphics` with the `Buffer`, `Texture`, `RenderTarget`, `Image`, `Font`, `FontFamily`, `Shader`, `ComputeProgram` and `VectorImage` classes.
 class GraphicsBinding final {
   public:
     static void install(lua_State* L);
@@ -31,6 +31,7 @@ class GraphicsBinding final {
     static constexpr std::array<std::string_view, 3> kCopyFields{"sourceOffset", "offset", "size"};
     static constexpr std::array<std::string_view, 6> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless"};
     static constexpr std::array<std::string_view, 1> kCaptureFields{"clear"};
+    static constexpr std::array<std::string_view, 4> kStorageTextureFields{"format", "kind", "layers", "depth"};
 
     static int newBuffer(lua_State* L);
     static int beginCapture(lua_State* L);
@@ -50,6 +51,7 @@ class GraphicsBinding final {
     // Reads the attachments that the options of a render target at the index name besides the sampling of its textures.
     [[nodiscard]] static haylen::graphics::RenderTarget::Options readTargetOptions(lua_State* L, int index);
     static int newTexture(lua_State* L);
+    static int newStorageTexture(lua_State* L);
     static void pushDataTexture(lua_State* L, int width, int height);
 
     // Reads the kind, the layers and the depth of a texture of the size from the options at index 3, with the six faces of a cube and of one cube by default.
@@ -94,6 +96,7 @@ class GraphicsBinding final {
     static int textureLayers(lua_State* L);
     static int textureDepth(lua_State* L);
     static int textureMipLevels(lua_State* L);
+    static int textureStorage(lua_State* L);
 
     static int targetTexture(lua_State* L);
     static int targetWidth(lua_State* L);

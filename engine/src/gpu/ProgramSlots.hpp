@@ -12,7 +12,7 @@
 
 namespace haylen::gpu {
 
-// The check of the code of a program and of the slots that it binds its uniform blocks, storage buffers, textures and samplers at, which every device runs the same way before it reads them. The code comes in the form of the language of the device, each binding names a slot of the contract and a binding number at zero or above, a block holds bytes and at least one stage reads it, a storage buffer holds bytes or an array of whole words and each stage reads at most the storage buffers of the device, a texture slot of cube arrays needs a device with them, a multisampled texture slot is flat and reads no filtered floats on a device with multisampled textures, a pair of a texture and a sampler names slots of the program, no two uniform blocks or storage buffers of the program share a slot, and no two textures or samplers of one stage share a slot. The binding numbers that the code of a graphics API takes and the sets that its bindings lie in are checks of their own, which the device of that API runs.
+// The check of the code of a program and of the slots that it binds its uniform blocks, storage buffers, storage images, textures and samplers at, which every device runs the same way before it reads them. The code comes in the form of the language of the device, each binding names a slot of the contract and a binding number at zero or above, a block holds bytes and at least one stage reads it, a storage buffer holds bytes or an array of whole words and each stage reads at most the storage buffers of the device, a texture slot of cube arrays needs a device with them, a multisampled texture slot is flat and reads no filtered floats on a device with multisampled textures, a pair of a texture and a sampler names slots of the program, no two uniform blocks or storage buffers of the program share a slot, and no two textures or samplers of one stage share a slot. The binding numbers that the code of a graphics API takes and the sets that its bindings lie in are checks of their own, which the device of that API runs.
 class ProgramSlots final {
   public:
     // A texture slot of a stage of a program with what it reads.
@@ -29,12 +29,22 @@ class ProgramSlots final {
         Device::SamplerType type = Device::SamplerType::Filtering;
     };
 
-    // What a device keeps of the slots of a program to check the draws that read them: the slots of its uniform blocks with the bytes of each, the slots of its storage buffers with the fewest bytes that each reads, and the texture and sampler slots of each stage.
+    // The type and the format of a storage image slot of a compute program.
+    struct StorageImage {
+        Device::TextureType type = Device::TextureType::Flat;
+        Device::PixelFormat format = Device::PixelFormat::Rgba8;
+    };
+
+    // What a device keeps of the slots of a program to check the draws and dispatches that read them: whether it is a compute program, the slots of its uniform blocks with the bytes of each, the slots of its storage buffers with the fewest bytes that each reads and those it writes, the slots of its storage images with what each takes, and the texture and sampler slots of each stage.
     struct Description {
+        bool compute = false;
         std::uint32_t blocks = 0;
         std::array<std::uint32_t, Device::kMaxBlocks> blockSizes{};
         std::uint32_t storageBuffers = 0;
         std::array<std::uint32_t, Device::kMaxStorageBuffers> storageMinimums{};
+        std::uint32_t writableStorage = 0;
+        std::uint32_t storageImages = 0;
+        std::array<StorageImage, Device::kMaxStorageImages> storageImageSlots{};
         std::array<Texture, Device::kMaxTextures * 2> textures{};
         std::uint8_t textureCount = 0;
         std::array<Sampler, Device::kMaxSamplers * 2> samplers{};
@@ -42,7 +52,7 @@ class ProgramSlots final {
 
         // Whether the draws of the program read a storage buffer, a texture or a sampler of the bindings.
         [[nodiscard]] bool readsResources() const noexcept {
-            return storageBuffers != 0 || textureCount != 0 || samplerCount != 0;
+            return storageBuffers != 0 || storageImages != 0 || textureCount != 0 || samplerCount != 0;
         }
     };
 
@@ -52,13 +62,16 @@ class ProgramSlots final {
         int end = std::numeric_limits<int>::max();
     };
 
-    // The binding numbers of each kind of binding that the code of a graphics API takes, and whether two bindings of one kind and one stage need numbers of their own.
+    // The binding numbers of each kind of binding that the code of a graphics API takes, and whether two bindings of one kind and one stage need numbers of their own. The storage buffers that a compute stage writes take the numbers of `writableStorageBuffers` where the code gives them registers of another kind than the ones it reads, as HLSL does, and of `storageBuffers` otherwise. Where they share their kind of register with the storage images, as the `u` registers of HLSL, no storage image of a program takes the number of such a buffer.
     struct Registers {
         Range blocks{};
         Range storageBuffers{};
+        std::optional<Range> writableStorageBuffers{};
+        Range storageImages{};
         Range textures{};
         Range samplers{};
         bool distinct = false;
+        bool sharedWrites = false;
     };
 
     // The descriptor set or bind group of the uniform blocks of a program and the one of its storage buffers, textures and samplers, none where it has no binding of that kind.
@@ -69,7 +82,7 @@ class ProgramSlots final {
 
     ProgramSlots() = delete;
 
-    // Throws `ContractError` of the rule `Program` for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
+    // Throws `ContractError` of the rule `Program` for a compute program that `checkCompute` refuses, storage images of a render program, a binding of a stage that the kind of the program lacks, a writable storage buffer of a render program, for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
     [[nodiscard]] static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Language language);
 
     // Throws `ContractError` of the rule `Program` for a binding number outside the range of its kind, and for two bindings of one kind and one stage at one number where the registers are distinct.
@@ -85,6 +98,9 @@ class ProgramSlots final {
     [[nodiscard]] static Description describe(const Device::ProgramDesc& desc) noexcept;
 
     static void checkCode(const Device::ProgramDesc& desc, Language language);
+
+    // Throws `ContractError` of the rule `Program` for a compute program on a device without compute, with the code of another stage or vertex inputs, a workgroup of a size that the device does not run, more storage images than the device binds, or a storage image at a slot outside the contract, at a binding number below zero, of a cube type, of a format that the device does not write or readable on a device without `Capabilities::readableStorageImages` or in another format than `R32Float`.
+    static void checkCompute(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
     static void checkPairs(const Device::ProgramDesc& desc);
 
     template <typename Binding> static void checkRange(std::span<const Binding> bindings, const Range& range) {
@@ -95,9 +111,15 @@ class ProgramSlots final {
         }
     }
 
+    static void checkStorageRanges(std::span<const Device::StorageBinding> storageBuffers, const Registers& registers);
+    [[nodiscard]] static bool shareWriteNumbers(const Device::ProgramDesc& desc) noexcept;
+
     // Whether two bindings of one kind lie in a stage that both reach, which a uniform block does in every stage of its set.
     [[nodiscard]] static bool shareStage(const Device::BlockBinding& binding, const Device::BlockBinding& other) noexcept {
-        return (binding.stages.vertex && other.stages.vertex) || (binding.stages.fragment && other.stages.fragment);
+        return (binding.stages.vertex && other.stages.vertex) || (binding.stages.fragment && other.stages.fragment) || (binding.stages.compute && other.stages.compute);
+    }
+    [[nodiscard]] static bool shareStage(const Device::StorageImageBinding&, const Device::StorageImageBinding&) noexcept {
+        return true;
     }
     template <typename Binding> [[nodiscard]] static bool shareStage(const Binding& binding, const Binding& other) noexcept {
         return binding.stage == other.stage;

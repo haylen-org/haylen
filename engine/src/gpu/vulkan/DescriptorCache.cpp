@@ -25,6 +25,11 @@ std::size_t DescriptorCache::KeyHash::operator()(const ResourceKey& key) const n
         hash.mix(image);
     }
 
+    for (std::size_t slot = 0; slot < key.storageImages.size(); ++slot) {
+        hash.mix(key.storageImages[slot]);
+        hash.mix(static_cast<std::uint64_t>(key.storageLevels[slot]));
+    }
+
     for (std::uint64_t sampler : key.samplers) {
         hash.mix(sampler);
     }
@@ -109,7 +114,7 @@ void DescriptorCache::forgetStorageBuffer(std::uint64_t id, std::uint64_t serial
 }
 
 void DescriptorCache::forgetImage(std::uint64_t id, std::uint64_t serial) {
-    forget([id](const ResourceKey& key) { return std::ranges::find(key.images, id) != key.images.end(); }, serial);
+    forget([id](const ResourceKey& key) { return std::ranges::find(key.images, id) != key.images.end() || std::ranges::find(key.storageImages, id) != key.storageImages.end(); }, serial);
 }
 
 void DescriptorCache::forgetSampler(std::uint64_t id, std::uint64_t serial) {
@@ -169,11 +174,12 @@ std::pair<VkDescriptorPool, VkDescriptorSet> DescriptorCache::allocate(VkDescrip
 }
 
 VkDescriptorPool DescriptorCache::makePool() const {
-    const std::array<VkDescriptorPoolSize, 4> sizes{{
+    const std::array<VkDescriptorPoolSize, 5> sizes{{
         {.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .descriptorCount = kSetsPerPool * 2},
         {.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = kSetsPerPool * 2},
         {.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = kSetsPerPool * 4},
         {.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = kSetsPerPool * 4},
+        {.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = kSetsPerPool},
     }};
     const VkDescriptorPoolCreateInfo info{.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .pNext = nullptr, .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, .maxSets = kSetsPerPool, .poolSizeCount = static_cast<std::uint32_t>(sizes.size()), .pPoolSizes = sizes.data()};
     VkDescriptorPool pool = VK_NULL_HANDLE;

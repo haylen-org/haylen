@@ -69,13 +69,26 @@ class TextureResource final {
     [[nodiscard]] bool isDynamic() const noexcept {
         return dynamic;
     }
+    [[nodiscard]] bool isStorage() const noexcept {
+        return viewed != nullptr ? viewed->storage : storage;
+    }
+
+    // The first mip level of the texture that a view shows, and 0 for a texture that is no view.
+    [[nodiscard]] int getBaseMipLevel() const noexcept {
+        return baseMipLevel;
+    }
+
+    // The texture whose image a view shows, or the texture itself.
+    [[nodiscard]] const TextureResource& getViewed() const noexcept {
+        return viewed != nullptr ? *viewed : *this;
+    }
 
     // Grows with every change of the pixels that reaches the texture from the CPU, an update of a dynamic texture or an image that replaces its own, so a renderer that keeps what it drew with the texture knows when it changed.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return viewed != nullptr ? viewed->revision : revision;
     }
 
-    // Whether the texture is an image of a render target, whose pixels the GPU may draw in any frame.
+    // Whether the GPU may write the pixels of the texture in any frame, as it draws an image of a render target and dispatches write a storage texture.
     [[nodiscard]] bool isTarget() const noexcept {
         return viewed != nullptr ? viewed->target : target;
     }
@@ -110,6 +123,8 @@ class TextureResource final {
     Texture::Options options{};
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
     bool target = false;
+    bool storage = false;
+    int baseMipLevel = 0;
     std::uint64_t revision = 0;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int layers = 1;

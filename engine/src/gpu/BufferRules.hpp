@@ -61,6 +61,15 @@ class BufferRules final {
     // Throws `ContractError` of the rule `Bindings` for a storage buffer without that usage or smaller than the minimum that `getStorageMinimum` gives the storage buffer of the program.
     static void checkStorage(const Description& buffer, std::uint32_t minimum);
 
+    // Throws `ContractError` of the rule `Bindings` for a storage buffer that a compute program writes and that `checkStorage` refuses or that is not dynamic, since an immutable buffer keeps the data it was made with.
+    static void checkWritableStorage(const Description& buffer, std::uint32_t minimum);
+
+    // The bytes of the arguments of an indirect dispatch, three counts of workgroups of 32 bits.
+    static constexpr std::size_t kDispatchArgumentsSize = 12;
+
+    // Throws `ContractError` of the rule `Dispatch` for a buffer of indirect arguments without that usage, at an offset that is no multiple of 4 or that leaves no room for the three counts.
+    static void checkIndirectDispatch(const Description& buffer, std::size_t offset);
+
   private:
     [[nodiscard]] static bool holds(const Description& buffer, std::size_t offset, std::size_t size) noexcept;
     [[nodiscard]] static bool isWhole(std::size_t value) noexcept;

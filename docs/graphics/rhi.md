@@ -79,10 +79,10 @@ A device makes five kinds of objects. Each `make` method returns a small handle,
 | Object | Made with | What it is |
 | --- | --- | --- |
 | `Buffer` | `makeBuffer(BufferDesc)` | Bytes with the usages they serve, such as vertices, indices or uniform blocks, and an update that says how they change, as [buffers](#buffers) explain. |
-| `Image` | `makeImage(ImageDesc)` and `makeView(ViewDesc)` | A flat image, an array, a cube, a cube array or a volume, with mip levels and a pixel format. Its kind is a texture, a dynamic image, a render target or a depth stencil image. A view of a range of its mip levels and layers is an image too, as [views](#views-and-mip-levels) explain. |
+| `Image` | `makeImage(ImageDesc)` and `makeView(ViewDesc)` | A flat image, an array, a cube, a cube array or a volume, with mip levels and a pixel format. Its kind is a texture, a dynamic image, a render target, a depth stencil image or a storage image that [compute programs](#compute) write. A view of a range of its mip levels and layers is an image too, as [views](#views-and-mip-levels) explain. |
 | `Sampler` | `makeSampler(SamplerDesc)` | Filters, a wrap for each axis with a border color, levels of detail with a bias, anisotropy and an optional compare function. |
-| `Program` | `makeProgram(ProgramDesc)` | The vertex and fragment stages in the language of the device, with the bindings that the reflection of the shader package gives. |
-| `Pipeline` | `makePipeline(PipelineDesc)` | A program with its vertex layout, primitive, index type, blend and write mask for each color target, depth and stencil tests, culling and sample count. A pipeline without color targets draws depth alone, such as into a shadow map. |
+| `Program` | `makeProgram(ProgramDesc)` | The vertex and fragment stages of a render program, or the compute stage of a compute program, in the language of the device, with the bindings that the reflection of the shader package gives. |
+| `Pipeline` | `makePipeline(PipelineDesc)` and `makeComputePipeline(ComputePipelineDesc)` | A render program with its vertex layout, primitive, index type, blend and write mask for each color target, depth and stencil tests, culling and sample count, or a compute program alone. A pipeline without color targets draws depth alone, such as into a shadow map. |
 
 A device makes the native state object of a pipeline once, in `makePipeline`, and never makes one while it draws. A pipeline that draws into the swapchain takes the formats and the sample count of the swapchain, so the renderer never needs to know them.
 
@@ -104,10 +104,10 @@ const gpu::Device::Image target = device.makeImage({.width = 256, .height = 256,
 
 ## Buffers
 
-A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. A [storage buffer](#storage-buffers), which shaders read as an array of records, needs `hasStorageBuffers()` of the capabilities, and the arguments of indirect draws need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:
+A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. A [storage buffer](#storage-buffers), which shaders read as an array of records, needs `hasStorageBuffers()` or `compute` of the capabilities, and the arguments of indirect draws and dispatches need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:
 
 - A uniform buffer is no vertex, index, storage or indirect buffer, since Direct3D 11 binds a constant buffer as nothing else.
-- A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is immutable or dynamic, never a stream buffer, since a program reads the whole buffer that each pass binds.
+- A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is immutable or dynamic, never a stream buffer, since a program reads the whole buffer that each pass binds, and only a dynamic one takes the writes of compute programs.
 - An index buffer is no vertex buffer, since WebGL2 binds a buffer of indices to no other target than the copies.
 - A stream buffer is no copy source or destination, since each frame holds its own copy of it on Metal, Vulkan and Direct3D 11, which no copy between frames could name.
 - An immutable buffer is no copy destination, since Direct3D 11 makes an immutable buffer that nothing writes after it was made.
@@ -385,7 +385,7 @@ A page gets its WebGL2 context back from the browser instead of making another o
 
 ## Storage buffers
 
-A storage buffer is a buffer that a program reads as an array of records, as large as the device allows, where a uniform block holds a few kilobytes. The renderers keep in storage buffers what grows with the scene, such as the lights of a view and the records of the instances of a draw. Programs read storage buffers and never write them, so every graphics API reads them the same way and no draw waits for another.
+A storage buffer is a buffer that a program reads as an array of records, as large as the device allows, where a uniform block holds a few kilobytes. The renderers keep in storage buffers what grows with the scene, such as the lights of a view and the records of the instances of a draw. Render programs read storage buffers and never write them, so every graphics API reads them the same way and no draw waits for another, while [compute programs](#compute) also write the storage buffers that they declare writable.
 
 A program declares a storage buffer in the shader language as a `readonly buffer` of the std430 layout, whose binding is its slot and whose last member may be an array without a size, as the [shader guide](shaders.md#storage-buffers) shows. The reflection of the program gives each storage buffer its slot, its stage, the bytes before its array and the stride of a record of the array, which the `ProgramDesc` hands the device as a `StorageBinding` with the binding of its language. The slots of the storage buffers of a program run from 0 to `kMaxStorageBuffers`, 8, and no two buffers of a program share a slot, while a slot of a storage buffer and a slot of a uniform block are separate.
 
@@ -417,6 +417,51 @@ OpenGL ES 3.0 and WebGL2 have no storage buffers. OpenGL ES 3.1 has them in the 
 
 The shader compiler compiles each stage that reads storage buffers twice: once with the macro `HAYLEN_STORAGE_BUFFERS` for the languages that read them and once without it for GLSL ES 3.00, the language of OpenGL ES 3.0 and WebGL2. A package keeps the reflection of every code, so the two codes of a program describe different storage buffers. The OpenGL ES device runs the `glsl310es` code, GLSL ES 3.10, on a context of OpenGL ES 3.1 or later whose stages both read `kMinStorageBuffers`, and the `glsl300es` code everywhere else, which `Device::getLanguage()` reports. The device of OpenGL 4.3, whose stages always read storage buffers, refuses to start on a driver that reports fewer than `kMinStorageBuffers` in a stage.
 
+## Compute
+
+A compute program runs one stage, the compute stage, in workgroups of invocations, and draws nothing. It reads uniform blocks, storage buffers and textures as a render program does, and it also writes storage buffers and storage images, which later dispatches, draws, indirect draws and readbacks read. The field `compute` of the capabilities tells whether a device runs compute programs: every device of Metal, Direct3D 12, Direct3D 11, Vulkan and WebGPU does, the device of OpenGL 4.3 does, and the OpenGL ES device does on OpenGL ES 3.1 or later where it runs the `glsl310es` code, while OpenGL ES 3.0 and WebGL2 run none. A device without compute refuses a compute program with `gpu::ContractError` of the rule `Program`, a storage image with the rule `Image` and a compute pass with the rule `Dispatch`, so a renderer that needs compute checks the field and does the same work through render programs where it is false.
+
+A `ProgramDesc` of a compute program names the code of its compute stage in `compute` instead of a vertex and a fragment stage, the invocations of one workgroup along each axis in `workgroupSize`, as the reflection of the shader package gives them, and its bindings, which all lie in the compute stage. A `StorageBinding` whose `writable` holds is a storage buffer that the program writes, and a `StorageImageBinding` is a storage image that it writes at its slot, from 0 to `kMaxStorageImages`, 4, of a type, flat, array or volume, and of a format, `Rgba8`, `Rgba16Float`, `R32Float` or `Rgba32Float`. A storage image whose `readable` holds is one that the program reads too, which only `R32Float` is, on a device with `readableStorageImages`. `ProgramSlots` checks that the workgroup fits `maxWorkgroupSize` and `maxWorkgroupInvocations`, that the storage buffers and images fit `maxComputeStorageBuffers` and `maxStorageImages`, and that a render program writes nothing. `makeComputePipeline` makes the pipeline of a compute program from a `ComputePipelineDesc`, which names the program and a label alone.
+
+A storage image is an image of the kind `ImageKind::Storage`: flat, an array or a volume of one sample, of a format whose `FormatSupport::storage` holds, which compute programs write a mip level at a time and which draws and compute programs then sample through texture slots, as they sample a render target. A buffer that a compute program writes is a storage buffer of the update `Dynamic`, which may also serve as the arguments of indirect draws and dispatches with the usage `indirect`.
+
+A compute pass runs dispatches between the passes of a frame, never inside one, in this order:
+
+1. `beginComputePass(label)`, outside every pass.
+2. `applyComputePipeline` with a compute pipeline.
+3. `applyComputeBindings` with a `ComputeBindings`: the uniform buffer of each uniform block as a `BufferRange`, since a compute pass takes no `applyUniforms`, each storage buffer at its slot, each storage image as a `StorageImage` of an image and the mip level that the program writes, and the textures and samplers.
+4. `dispatch(x, y, z)` with the workgroups along each axis, each at most `maxWorkgroupCount`, or `dispatchIndirect(buffer, offset)`, which reads the three counts as 32-bit integers from a buffer of the usage `indirect` at an offset that is a multiple of 4.
+5. `endComputePass()`.
+
+```cpp
+const gpu::Device::Pipeline fill = device.makeComputePipeline({.program = fillProgram, .label = "fill"});
+gpu::Device::ComputeBindings bindings;
+bindings.uniformBuffers[0] = {.buffer = params, .offset = 0};
+bindings.storageBuffers[0] = results;
+bindings.storageImages[0] = {.image = heights, .mipLevel = 0};
+device.beginComputePass("simulation");
+device.applyComputePipeline(fill);
+device.applyComputeBindings(bindings);
+device.dispatch(32, 32, 1);
+device.dispatchIndirect(arguments, 0);
+device.endComputePass();
+```
+
+Each dispatch sees what the dispatches before it wrote, and every pass, copy and readback after the compute pass sees what the pass wrote, so a renderer places no barrier of its own. Each device orders the work the way its API asks: Metal tracks the hazards of its resources, WebGPU and Direct3D 11 order the writes of each dispatch before the work after it, Vulkan places memory barriers before the pass, between its dispatches and after it, Direct3D 12 places barriers of unordered access between the dispatches and moves the buffers and the mip levels that they write between their states, and OpenGL and OpenGL ES call `glMemoryBarrier` after each dispatch. `FrameRules` keeps the rules of a compute pass for every device: a dispatch comes after a compute pipeline and its bindings, a draw pass never opens inside a compute pass, a storage buffer or a mip level of a storage image that the bindings write is bound once, a texture never samples the mip level that a storage image of the same bindings writes, and an indirect dispatch never reads its counts from a buffer that its bindings write. A call that breaks one of them throws `gpu::ContractError` of the rule `PassOrder`, `PipelineState`, `Bindings` or `Dispatch`.
+
+Each graphics API binds what a compute program writes in its own way:
+
+| Graphics API | Storage buffers that it writes | Storage images |
+| --- | --- | --- |
+| Metal | Buffer arguments of the compute stage. | Texture arguments of the access `write`, or `read_write` for a readable one. |
+| Direct3D 12 | Root unordered access views of raw buffers. | A descriptor table of unordered access views. |
+| Direct3D 11 | Raw unordered access views. | Unordered access views of the mip level. |
+| Vulkan | Descriptors of the type `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER`. | Descriptors of the type `VK_DESCRIPTOR_TYPE_STORAGE_IMAGE` in the layout `VK_IMAGE_LAYOUT_GENERAL`. |
+| OpenGL and OpenGL ES | The binding point `GL_SHADER_STORAGE_BUFFER` of its slot. | The image unit of its binding through `glBindImageTexture`. |
+| WebGPU | Entries of the type `storage` in the bind group of the resources. | Entries of the access `write-only`, or `read-write` for a readable one. |
+
+The graphics device of the renderers makes the textures that compute programs write with `graphics::Device::createStorageTexture`, in a format that the device writes, samples and filters, and `graphics::ComputeProgram` takes a compute program of a shader by its name and binds what each dispatch names, which `graphics::FrameComposer::dispatch` queues and runs in one compute pass of each frame, as the [shader guide](shaders.md#compute-programs) shows.
+
 ## Capabilities
 
 `getCapabilities()` returns what the device and its GPU can do, read from the API when the device starts. The renderer reads these values and never uses a capability that a device lacks. The method `hasStorageBuffers()` tells whether both stages read at least `kMinStorageBuffers` [storage buffers](#storage-buffers), and buffers take the usage `storage` only then.
@@ -444,7 +489,14 @@ The shader compiler compiles each stage that reads storage buffers twice: once w
 | `maxVertexStorageBuffers` | The most storage buffers that a vertex stage reads, at most `kMaxStorageBuffers`. |
 | `maxFragmentStorageBuffers` | The most storage buffers that a fragment stage reads, at most `kMaxStorageBuffers`. |
 | `maxStorageBufferSize` | The most bytes of one storage buffer. |
-| `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of indirect draws. |
+| `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of indirect draws and dispatches. |
+| `compute` | Whether the device runs [compute programs](#compute), makes storage images and opens compute passes. |
+| `maxComputeStorageBuffers` | The most storage buffers that a compute stage reads and writes, at most `kMaxStorageBuffers`. |
+| `maxStorageImages` | The most storage images that a compute stage writes, at most `kMaxStorageImages`. |
+| `readableStorageImages` | Whether a compute stage reads the `R32Float` storage images that it writes, which the Apple GPUs before the A11 and the browsers without the language feature `readonly_and_readwrite_storage_textures` of WGSL lack. |
+| `maxWorkgroupSize` | The most invocations of a workgroup along each axis. |
+| `maxWorkgroupInvocations` | The most invocations of a workgroup in all. |
+| `maxWorkgroupCount` | The most workgroups of a dispatch along each axis. |
 | `subgroups` | Whether fragment and compute stages call the subgroup functions of GLSL, the basic, vote, ballot, shuffle and arithmetic ones, which programs that `@requires subgroups` need. Metal has them from the Apple7 and Mac2 families, Vulkan where the GPU reports them for the fragment stage, WebGPU where the adapter has the feature `subgroups`, and Direct3D 11, Direct3D 12, OpenGL and OpenGL ES lack them. |
 | `externalImages` | Whether `importImage` takes the textures of other owners, as the section [images of other owners](#images-of-other-owners) describes. |
 | `externalFramebuffers` | Whether `importImage` takes the framebuffers of other owners, which only OpenGL, OpenGL ES and WebGL2 have. |
@@ -461,7 +513,7 @@ A `FormatSupport` holds nine values:
 | `filter` | Linear filters sample the format, through texture slots of the type `SampleType::Float`. The other formats sample only through slots of `SampleType::UnfilterableFloat` with samplers of `SamplerType::NonFiltering`. |
 | `render` | Render targets, or depth stencil images for a depth format, can be made in the format. |
 | `blend` | Pipelines blend into the color format. |
-| `storage` | Shaders write the color format as a storage image. |
+| `storage` | Compute programs write the color format as a storage image. |
 | `mipmaps` | The dynamic images and render targets of the format generate their smaller mip levels on the GPU with `generateMipmaps`. |
 | `compareFilter` | A sampler with a compare function and linear filters blends the comparisons of the four nearest texels of the depth format, as the soft edges of shadow maps need. Metal, WebGPU, OpenGL, OpenGL ES and WebGL2 blend every depth format they sample, Direct3D the formats that report the comparison of samples, and Vulkan the formats whose optimal tiling filters linearly. A depth format without it compares through nearest filters alone. |
 | `sampleCounts` | The sample counts that render targets and depth stencil images of the format take, as bits whose values are the counts, so `5` holds one sample and four. A color format that takes more samples than one also resolves into an image of one sample. |
@@ -513,7 +565,7 @@ Each device fills the table of formats from its graphics API when it starts.
 | WebGL2 | Every uncompressed format, and each compressed family with the extension of WebGL that the browser offers: `WEBGL_compressed_texture_s3tc`, `WEBGL_compressed_texture_s3tc_srgb`, `EXT_texture_compression_rgtc`, `EXT_texture_compression_bptc`, `WEBGL_compressed_texture_etc` and `WEBGL_compressed_texture_astc`. WebGL2 shows a page no HDR profile of ASTC, so those formats are missing. |
 | WebGPU | Every uncompressed format, and each compressed family with the features `texture-compression-bc`, `texture-compression-etc2` and `texture-compression-astc`. WebGPU has no HDR profile of ASTC. `Rg11B10Float` renders only with the feature `rg11b10ufloat-renderable`. |
 
-The formats that shaders write as storage images are the ones that the API lists for its storage images or image units: from the format support of the GPU on Direct3D and Vulkan, the uncompressed color formats on Metal with the sRGB one only on Apple GPUs, the formats of the image units of OpenGL 4.3 and OpenGL ES 3.1, and `Rgba8`, `Rgba16Float`, `R32Float`, `Rg32Float` and `Rgba32Float` on WebGPU. OpenGL ES 3.0 and WebGL2 have no storage images.
+The formats that compute programs write as storage images are the ones that the API lists for its storage images or image units: from the format support of the GPU on Direct3D and Vulkan, the uncompressed color formats on Metal with the sRGB one only on Apple GPUs, the formats of the image units of OpenGL 4.3 and OpenGL ES 3.1, and `Rgba8`, `Rgba16Float`, `R32Float`, `Rg32Float` and `Rgba32Float` on WebGPU. OpenGL ES 3.0 and WebGL2 have no storage images.
 
 ## Samplers
 
@@ -576,6 +628,8 @@ A frame capture records every command of the device during some frames into a fi
 - A transient image is a flat attachment of one mip level that each pass clears or leaves undefined and discards, and which nothing samples, views, resolves into or reads back.
 - Writes reach a mip level and a layer of a dynamic image once a call, and mip levels generate only for dynamic images and render targets of a format with `mipmaps`, outside a pass and after the writes of the frame.
 - Stream buffers and dynamic images take their data before the passes that read them, once a frame.
+- A compute pass opens only on a device with `compute`, outside every pass, and runs each dispatch after a compute pipeline and its bindings, with workgroups within `maxWorkgroupCount`, while no draw pass opens inside it.
+- The bindings of a compute pass bind a storage buffer of the update `Dynamic` at each writable slot and a mip level of a storage image of its type and format at each storage image slot, bind what they write once, sample no mip level that they write, and an indirect dispatch reads its counts from a buffer of the usage `indirect` that they do not write.
 - Debug groups close inside the pass that opened them, and the surface goes and comes back in turn.
 - A readback reads a region inside a color render target of one sample, or inside the first slice of a volume, and hands its pixels over once.
 - The swapchain passes of a frame into one surface follow one another.
@@ -625,7 +679,10 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | ETC2 and EAC formats | Apple GPUs | No | With `textureCompressionETC2` | Yes | Yes | With `WEBGL_compressed_texture_etc` | With the feature `texture-compression-etc2` |
 | ASTC formats | Apple GPUs | No | With `textureCompressionASTC_LDR` | With `GL_KHR_texture_compression_astc_ldr` | From OpenGL ES 3.2 or with its extension | With `WEBGL_compressed_texture_astc` | With the feature `texture-compression-astc` |
 | HDR profile of ASTC | From the A13 and M1 on | No | With the feature of Vulkan 1.3 or its extension | With `GL_KHR_texture_compression_astc_hdr` | With `GL_KHR_texture_compression_astc_hdr` | No | No |
+| Compute programs | Yes | Yes | Yes | Yes | From OpenGL ES 3.1 where the device runs the `glsl310es` code | No | Yes |
 | Storage images | The uncompressed color formats | From the GPU | From the GPU | The formats of the image units | From OpenGL ES 3.1 | No | `Rgba8`, `Rgba16Float`, `R32Float`, `Rg32Float` and `Rgba32Float` |
+| Readable storage images | From the A11 and on every Mac | Yes | Yes | Yes | Yes | No | With the language feature `readonly_and_readwrite_storage_textures` |
+| Workgroups | From the GPU, as `maxThreadsPerThreadgroup`, which allows 1024 invocations from the A11 on and on every Mac and 512 before | 1024 invocations along `x` and `y`, 64 along `z` and 1024 in all, and 65535 workgroups along each axis | From the GPU, as `maxComputeWorkGroupSize`, `maxComputeWorkGroupInvocations` and `maxComputeWorkGroupCount` | From the GPU, as `GL_MAX_COMPUTE_WORK_GROUP_SIZE`, `GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS` and `GL_MAX_COMPUTE_WORK_GROUP_COUNT` | As on OpenGL | No | From the adapter, as `maxComputeWorkgroupSizeX`, `maxComputeInvocationsPerWorkgroup` and `maxComputeWorkgroupsPerDimension` |
 | Independent blend | Yes | Yes | Where the GPU has the feature | Yes | On OpenGL ES 3.2 or with an extension | No | Yes |
 | Depth resolves | `SampleZero`, `Min` and `Max` on the family Apple3 and later and on every Mac | `Min` and `Max` on Direct3D 12 with programmable sample positions, none on Direct3D 11 | `SampleZero`, and `Min` and `Max` where the GPU reports them | No | No | No | No |
 | Memoryless attachments | Every Apple GPU outside the simulators | No | Where the GPU has lazily allocated memory | No | No | No | No |

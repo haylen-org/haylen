@@ -461,6 +461,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp
   src/graphics/CaptureRequest.cpp
+  src/graphics/ComputeProgram.cpp
   src/graphics/ColorLut.cpp
   src/graphics/ContractFrameSource.cpp
   src/graphics/Device.cpp

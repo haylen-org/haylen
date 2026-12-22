@@ -1,10 +1,12 @@
 #include "graphics/ShaderResource.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bitset>
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -29,15 +31,24 @@ bool ShaderResource::isBinary(gpu::Language language) noexcept {
 }
 
 gpu::Device::Stage ShaderResource::readStage(std::uint8_t value) {
-    if (value > 1) {
+    switch (value) {
+    case ShaderPackage::kVertexStage:
+        return gpu::Device::Stage::Vertex;
+    case ShaderPackage::kFragmentStage:
+        return gpu::Device::Stage::Fragment;
+    case ShaderPackage::kComputeStage:
+        return gpu::Device::Stage::Compute;
+    default:
         throw ShaderPackageError(ShaderPackageError::Problem::Stage);
     }
-
-    return value == 0 ? gpu::Device::Stage::Vertex : gpu::Device::Stage::Fragment;
 }
 
-// A uniform block of a render program is read by its vertex stage, its fragment stage or both.
+// A uniform block of a render program is read by its vertex stage, its fragment stage or both, and one of a compute program by its compute stage alone.
 gpu::Device::Stages ShaderResource::readStages(std::uint8_t bits) {
+    if (bits == ShaderPackage::kComputeStageBit) {
+        return {.compute = true};
+    }
+
     const std::uint8_t render = ShaderPackage::kVertexStageBit | ShaderPackage::kFragmentStageBit;
     if (bits == 0 || (bits & ~render) != 0) {
         throw ShaderPackageError(ShaderPackageError::Problem::Stage);
@@ -70,6 +81,26 @@ gpu::Device::TextureType ShaderResource::readTextureType(std::uint8_t value) {
     }
 
     return kTypes[value];
+}
+
+// A storage image is of the types `2d`, `2d_array` or `3d`, which the format numbers as it numbers the types of textures.
+gpu::Device::TextureType ShaderResource::readImageType(std::uint8_t value) {
+    static constexpr std::array<gpu::Device::TextureType, 3> kTypes{gpu::Device::TextureType::Flat, gpu::Device::TextureType::Array, gpu::Device::TextureType::Volume};
+    if (value >= kTypes.size()) {
+        throw ShaderPackageError(ShaderPackageError::Problem::TextureType);
+    }
+
+    return kTypes[value];
+}
+
+// The format numbers the formats of storage images `rgba32f`, `rgba16f`, `r32f` and `rgba8`, which every GPU device with compute writes, before the formats of signed normalized values and of integers, which no pixel format of Haylen holds.
+std::optional<gpu::Device::PixelFormat> ShaderResource::readImageFormat(std::uint8_t value) noexcept {
+    static constexpr std::array<gpu::Device::PixelFormat, 4> kFormats{gpu::Device::PixelFormat::Rgba32Float, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::R32Float, gpu::Device::PixelFormat::Rgba8};
+    if (value >= kFormats.size()) {
+        return std::nullopt;
+    }
+
+    return kFormats[value];
 }
 
 gpu::Device::SampleType ShaderResource::readSampleType(std::uint8_t value) {
@@ -124,7 +155,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
     info.storageBuffers.reserve(layout.storageBuffers.size());
     std::bitset<gpu::Device::kMaxStorageBuffers> storageSlots;
     for (const ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
-        StorageInfo read{.name = buffer.name, .stage = readStage(buffer.stage), .slot = readSlot(buffer.slot, gpu::Device::kMaxStorageBuffers), .size = buffer.size, .stride = buffer.stride};
+        StorageInfo read{.name = buffer.name, .stage = readStage(buffer.stage), .slot = readSlot(buffer.slot, gpu::Device::kMaxStorageBuffers), .size = buffer.size, .stride = buffer.stride, .writable = buffer.access != 0};
         if ((read.size == 0 && read.stride == 0) || read.size % 4 != 0 || read.stride % 4 != 0) {
             throw ShaderPackageError(ShaderPackageError::Problem::BlockSize);
         }
@@ -135,6 +166,23 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
 
         storageSlots.set(static_cast<std::size_t>(read.slot));
         info.storageBuffers.push_back(std::move(read));
+    }
+
+    // A storage image belongs to the compute stage, which writes it and reads it too when the source declares it `read_write`.
+    info.images.reserve(layout.images.size());
+    std::bitset<gpu::Device::kMaxStorageImages> imageSlots;
+    for (const ShaderPackage::Image& image : layout.images) {
+        ImageInfo read{.name = image.name, .slot = readSlot(image.slot, gpu::Device::kMaxStorageImages), .type = readImageType(image.type), .format = readImageFormat(image.format), .readable = image.access == 2};
+        if (readStage(image.stage) != gpu::Device::Stage::Compute) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Stage);
+        }
+
+        if (imageSlots.test(static_cast<std::size_t>(read.slot))) {
+            throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
+        }
+
+        imageSlots.set(static_cast<std::size_t>(read.slot));
+        info.images.push_back(read);
     }
 
     info.textures.reserve(layout.textures.size());
@@ -177,12 +225,16 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
     }
 
     info.outputs = layout.outputs;
+    for (std::size_t axis = 0; axis < info.workgroupSize.size(); ++axis) {
+        info.workgroupSize[axis] = layout.workgroupSize[axis];
+    }
+
     return info;
 }
 
 // Every slot of the reflection needs a binding in every language, and the GLSL targets name every uniform block. A language without storage buffers has a reflection without them.
 ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Language language) {
-    InterfaceInfo read{.vertexEntry = interface.vertex.entry, .vertexProfile = interface.vertex.profile, .fragmentEntry = interface.fragment.entry, .fragmentProfile = interface.fragment.profile};
+    InterfaceInfo read{.vertexEntry = interface.vertex.entry, .vertexProfile = interface.vertex.profile, .fragmentEntry = interface.fragment.entry, .fragmentProfile = interface.fragment.profile, .computeEntry = interface.compute.entry, .computeProfile = interface.compute.profile};
     if (!layout.storageBuffers.empty() && !gpu::Device::readsStorageBuffers(language)) {
         throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
     }
@@ -190,6 +242,11 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
     read.storageBindings.reserve(layout.storageBuffers.size());
     for (const StorageInfo& buffer : layout.storageBuffers) {
         read.storageBindings.push_back(readBinding(interface.storageBuffers, buffer.slot, language));
+    }
+
+    read.imageBindings.reserve(layout.images.size());
+    for (const ImageInfo& image : layout.images) {
+        read.imageBindings.push_back(readBinding(interface.images, image.slot, language));
     }
 
     const bool glsl = language == gpu::Language::Glsl430 || language == gpu::Language::Glsl300es || language == gpu::Language::Glsl310es;
@@ -229,13 +286,9 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
     return read;
 }
 
-// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share. The engine draws with render programs and makes no compute program.
+// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share. Renderers draw with its render programs and dispatches run its compute programs.
 ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places) {
-    if (program.kind != ShaderPackage::kRenderKind) {
-        throw ShaderPackageError(ShaderPackageError::Problem::Stage);
-    }
-
-    ProgramInfo info{.program = program.program, .key = program.key, .requirements = program.requirements};
+    ProgramInfo info{.program = program.program, .key = program.key, .requirements = program.requirements, .compute = program.kind == ShaderPackage::kComputeKind};
     for (const ShaderPackage::Code& code : program.codes) {
         const gpu::Language language = getLanguage(code.target);
         const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interface, code.target), interfaces.size());
@@ -243,7 +296,7 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& rea
             interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layouts[code.layout], language));
         }
 
-        info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .layout = code.layout, .interface = found->second};
+        info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .compute = code.compute, .layout = code.layout, .interface = found->second};
     }
 
     return info;
@@ -447,8 +500,11 @@ ShaderResource::Binding ShaderResource::findBinding(const std::vector<Binding>& 
 }
 
 // A SPIR-V module and the code of a port hold whole words of four bytes, which the decode checks once, off the frame thread.
-void ShaderResource::decode(const ShaderPackage& package, const Target& target, gpu::Language language) {
-    for (const std::size_t source : {target.vertex, target.fragment}) {
+void ShaderResource::decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language) {
+    const std::array<std::size_t, 2> render{target.vertex, target.fragment};
+    const std::array<std::size_t, 1> computed{target.compute};
+    const std::span<const std::size_t> sources = compute ? std::span<const std::size_t>(computed) : std::span<const std::size_t>(render);
+    for (const std::size_t source : sources) {
         const ShaderPackage::SourceBytes bytes = package.getSource(source);
         if (language == gpu::Language::Spirv && bytes.code.size() % 4 != 0) {
             throw ShaderPackageError(ShaderPackageError::Problem::Code);
@@ -492,7 +548,13 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
 
     for (const StorageInfo& buffer : layout.storageBuffers) {
         const Binding found = findBinding(interface.storageBindings, buffer.slot);
-        described.storageBuffers.push_back({.slot = buffer.slot, .stage = buffer.stage, .size = buffer.size, .stride = buffer.stride, .binding = found.binding, .set = found.set});
+        described.storageBuffers.push_back({.slot = buffer.slot, .stage = buffer.stage, .size = buffer.size, .stride = buffer.stride, .binding = found.binding, .set = found.set, .writable = buffer.writable});
+    }
+
+    // A format that no pixel format of Haylen holds never reaches a program, since making the program refuses it first.
+    for (const ImageInfo& image : layout.images) {
+        const Binding found = findBinding(interface.imageBindings, image.slot);
+        described.storageImages.push_back({.slot = image.slot, .type = image.type, .format = image.format.value_or(gpu::Device::PixelFormat::Rgba8), .readable = image.readable, .binding = found.binding, .set = found.set});
     }
 
     for (const TextureInfo& texture : layout.textures) {
@@ -512,10 +574,19 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     described.desc.attributes = described.attributes;
     described.desc.blocks = described.blocks;
     described.desc.storageBuffers = described.storageBuffers;
+    described.desc.storageImages = described.storageImages;
     described.desc.textures = described.textures;
     described.desc.samplers = described.samplers;
     described.desc.pairs = described.pairs;
     described.desc.label = label;
+
+    // The device of the headless platform runs no code, so a compute program reaches it with the entry of its stage alone.
+    if (program.compute) {
+        described.desc.workgroupSize = layout.workgroupSize;
+        described.desc.compute = language != gpu::Language::None ? describeStage(*package, target->compute, interface.computeEntry, interface.computeProfile, language) : gpu::Device::StageCode{.entry = interface.computeEntry};
+        return;
+    }
+
     if (language != gpu::Language::None) {
         described.desc.vertex = describeStage(*package, target->vertex, interface.vertexEntry, interface.vertexProfile, language);
         described.desc.fragment = describeStage(*package, target->fragment, interface.fragmentEntry, interface.fragmentProfile, language);
@@ -529,14 +600,15 @@ const ShaderResource::Decode& ShaderResource::request(gpu::Device& device, core:
     }
 
     // A program without code for the language decodes nothing, and making it reports the missing code.
-    const std::optional<Target> target = getInfo(program).targets[static_cast<std::size_t>(device.getLanguage())];
+    const ProgramInfo& info = getInfo(program);
+    const std::optional<Target> target = info.targets[static_cast<std::size_t>(device.getLanguage())];
     auto outcome = std::make_shared<Outcome>();
     // clang-format off
-    core::TaskHandle task = preparations.post([read = package, target, language = device.getLanguage(), outcome] {
+    core::TaskHandle task = preparations.post([read = package, target, compute = info.compute, language = device.getLanguage(), outcome] {
         std::exception_ptr failure;
         try {
             if (target) {
-                decode(*read, *target, language);
+                decode(*read, *target, compute, language);
             }
         } catch (...) {
             failure = std::current_exception();
@@ -568,7 +640,7 @@ void ShaderResource::wait(const Decode& decode) {
 bool ShaderResource::hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept {
     const bool subgroups = (program.requirements & ShaderPackage::kSubgroupsRequirement) == 0 || capabilities.subgroups;
     const bool multiview = (program.requirements & ShaderPackage::kMultiviewRequirement) == 0 || capabilities.multiview;
-    return subgroups && multiview;
+    return subgroups && multiview && (!program.compute || capabilities.compute);
 }
 
 void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const {
@@ -580,6 +652,10 @@ void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::De
 
     if ((program.requirements & ShaderPackage::kMultiviewRequirement) != 0 && !capabilities.multiview) {
         throw std::runtime_error(std::format("The shader \"{}\" reads the view index of a pass of two views in the program \"{}\", which the graphics API \"{}\" of this device lacks. Check \"multiview\" of \"graphics.capabilities()\" before drawing with it.", name, label, api));
+    }
+
+    if (program.compute && !capabilities.compute) {
+        throw std::runtime_error(std::format("The shader \"{}\" holds \"{}\" as a compute program, and the graphics API \"{}\" of this device runs no compute programs. Check \"compute\" of \"graphics.capabilities()\" before dispatching it.", name, label, api));
     }
 }
 
@@ -623,12 +699,20 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
         throw std::runtime_error(std::format("The shader \"{}\" reads the samples of a multisampled texture, which the graphics API \"{}\" of this device lacks. Check \"multisampledTextures\" of \"graphics.capabilities()\" before drawing with it.", name, api));
     }
 
+    // Haylen holds no pixel format of integers or of signed normalized values, so a compute program that writes a storage image in one is refused before the device sees it.
+    const bool unheldFormat = std::ranges::any_of(layout.images, [](const ImageInfo& image) { return !image.format.has_value(); });
+    if (unheldFormat) {
+        throw std::invalid_argument(std::format("The compute program \"{}\" of the shader \"{}\" writes a storage image in a format of integers or of signed normalized values, which no texture of Haylen holds. Declare its storage images as \"rgba32f\", \"rgba16f\", \"r32f\" or \"rgba8\".", program, name));
+    }
+
     const std::string label = std::format("{}/{}", name, program);
     Described described;
     describe(info, device, label, described);
 
     Shader::Program made;
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
+    made.compute = info.compute;
+    made.workgroupSize = layout.workgroupSize;
     for (const Block& block : layout.blocks) {
         made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
         made.blocks.push_back(block.slot);
@@ -636,6 +720,10 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
 
     for (const StorageInfo& buffer : layout.storageBuffers) {
         made.storageBuffers.push_back(buffer.slot);
+    }
+
+    for (const ImageInfo& image : layout.images) {
+        made.storageImages.push_back(image.slot);
     }
 
     for (const TextureInfo& texture : layout.textures) {

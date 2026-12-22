@@ -32,7 +32,7 @@ class ShaderCompiler final {
     // The bytecode of a stage, which the stage brings itself or the compiler makes from its source. Throws `std::runtime_error` with the messages of the compiler when the source does not compile.
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3DBlob> compile(const Device::StageCode& stage, std::string_view label);
 
-    // Starts compiling both stages of the program on the threads of the compiler, unless they compile already. A compilation holds only the library and the flags, never the compiler, so the compilations that did not start when the compiler goes away never run.
+    // Starts compiling every stage of the program on the threads of the compiler, unless they compile already. A compilation holds only the library and the flags, never the compiler, so the compilations that did not start when the compiler goes away never run.
     void prepare(const Device::ProgramDesc& desc);
 
   private:

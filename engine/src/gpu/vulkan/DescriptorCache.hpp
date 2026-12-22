@@ -24,12 +24,14 @@ class DescriptorCache final {
     // How many sets of textures and samplers stay once frames no longer use them.
     static constexpr std::size_t kMaxResourceSets = 4096;
 
-    // The ids of the storage buffers, images and samplers in the slots that a layout reads, with 0 in the others.
+    // The ids of the storage buffers, images, samplers and storage images in the slots that a layout reads, with 0 in the others, and the mip level of each storage image.
     struct ResourceKey {
         VkDescriptorSetLayout layout = VK_NULL_HANDLE;
         std::array<std::uint64_t, Device::kMaxStorageBuffers> buffers{};
         std::array<std::uint64_t, Device::kMaxTextures> images{};
         std::array<std::uint64_t, Device::kMaxSamplers> samplers{};
+        std::array<std::uint64_t, Device::kMaxStorageImages> storageImages{};
+        std::array<int, Device::kMaxStorageImages> storageLevels{};
 
         friend bool operator==(const ResourceKey&, const ResourceKey&) = default;
     };

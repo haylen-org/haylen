@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <stdexcept>
 
 #include "gpu/ImageInfo.hpp"
@@ -126,6 +127,15 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.indirectBuffers = true;
     result.maxUniformBlockSize = static_cast<std::size_t>(std::min<std::uint64_t>(limits.maxUniformBufferBindingSize, UploadRing::kMaxBlockSize));
     result.subgroups = connection.hasFeature(WGPUFeatureName_Subgroups);
+
+    // Every WebGPU device runs compute programs, whose storage images the WGSL of the browser reads too where it knows the language feature of read and write storage textures.
+    result.compute = true;
+    result.maxComputeStorageBuffers = result.maxVertexStorageBuffers;
+    result.maxStorageImages = static_cast<int>(std::min(limits.maxStorageTexturesPerShaderStage, static_cast<std::uint32_t>(kMaxStorageImages)));
+    result.readableStorageImages = wgpuInstanceHasWGSLLanguageFeature(connection.getInstance(), WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures) != 0U;
+    result.maxWorkgroupSize = {static_cast<int>(limits.maxComputeWorkgroupSizeX), static_cast<int>(limits.maxComputeWorkgroupSizeY), static_cast<int>(limits.maxComputeWorkgroupSizeZ)};
+    result.maxWorkgroupInvocations = static_cast<int>(limits.maxComputeInvocationsPerWorkgroup);
+    result.maxWorkgroupCount = static_cast<int>(std::min(limits.maxComputeWorkgroupsPerDimension, static_cast<std::uint32_t>(std::numeric_limits<int>::max())));
 
     const bool floatBlending = connection.hasFeature(WGPUFeatureName_Float32Blendable);
     const bool floatFiltering = connection.hasFeature(WGPUFeatureName_Float32Filterable);
@@ -293,6 +303,9 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     case ImageKind::DepthStencil:
         descriptor.usage = WGPUTextureUsage_RenderAttachment | (desc.transient ? WGPUTextureUsage_None : WGPUTextureUsage_TextureBinding);
         break;
+    case ImageKind::Storage:
+        descriptor.usage = WGPUTextureUsage_StorageBinding | WGPUTextureUsage_TextureBinding | (generatesMipmaps ? WGPUTextureUsage_RenderAttachment : WGPUTextureUsage_None);
+        break;
     }
 
     retired.hold(2).keep();
@@ -303,6 +316,9 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     view.dimension = desc.sampleCount > 1 ? WGPUTextureViewDimension_2D : Conversions::toViewDimension(desc.type);
     view.aspect = ImageInfo::isDepth(desc.format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
     ImageRecord record{.texture = texture, .sampled = wgpuTextureCreateView(texture, &view), .description = description};
+    if (desc.kind == ImageKind::Storage) {
+        record.storageViews.resize(static_cast<std::size_t>(desc.mipLevels));
+    }
 
     for (std::size_t level = 0; level < desc.levels.size() && desc.kind == ImageKind::Texture; ++level) {
         const ImageInfo::Extent extent = ImageInfo::getLevelExtent(desc, static_cast<int>(level));
@@ -423,17 +439,22 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
     return *blockLayouts.emplace(std::move(key), std::move(layout)).first->second;
 }
 
-WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> storageBuffers, std::span<const TextureBinding> textures, std::span<const SamplerBinding> textureSamplers) {
+// A storage buffer that a compute program writes binds as a storage buffer, and every other one as a read-only storage buffer. A storage image binds the one mip level that a dispatch writes, which it reads too where the slot is readable.
+WGPUBindGroupLayout Device::getImageLayout(const ProgramDesc& desc) {
     std::vector<std::uint64_t> key;
-    for (const StorageBinding& storage : storageBuffers) {
-        key.push_back((std::uint64_t{1} << 62U) | (static_cast<std::uint64_t>(storage.binding) << 40U) | (static_cast<std::uint64_t>(storage.stage) << 32U) | storage.size);
+    for (const StorageBinding& storage : desc.storageBuffers) {
+        key.push_back((std::uint64_t{1} << 62U) | (static_cast<std::uint64_t>(storage.writable ? 1U : 0U) << 61U) | (static_cast<std::uint64_t>(storage.binding) << 40U) | (static_cast<std::uint64_t>(storage.stage) << 32U) | storage.size);
     }
 
-    for (const TextureBinding& texture : textures) {
+    for (const StorageImageBinding& image : desc.storageImages) {
+        key.push_back((std::uint64_t{3} << 62U) | (static_cast<std::uint64_t>(image.binding) << 32U) | (static_cast<std::uint64_t>(image.type) << 24U) | (static_cast<std::uint64_t>(image.format) << 8U) | (image.readable ? 1U : 0U));
+    }
+
+    for (const TextureBinding& texture : desc.textures) {
         key.push_back((static_cast<std::uint64_t>(texture.binding) << 32U) | (static_cast<std::uint64_t>(texture.stage) << 24U) | (static_cast<std::uint64_t>(texture.type) << 16U) | (static_cast<std::uint64_t>(texture.sampleType) << 8U) | (texture.multisampled ? 1U : 0U));
     }
 
-    for (const SamplerBinding& sampler : textureSamplers) {
+    for (const SamplerBinding& sampler : desc.samplers) {
         key.push_back((std::uint64_t{1} << 63U) | (static_cast<std::uint64_t>(sampler.binding) << 32U) | (static_cast<std::uint64_t>(sampler.stage) << 24U) | static_cast<std::uint64_t>(sampler.type));
     }
 
@@ -443,16 +464,26 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> stora
     }
 
     std::vector<WGPUBindGroupLayoutEntry> entries;
-    for (const StorageBinding& storage : storageBuffers) {
+    for (const StorageBinding& storage : desc.storageBuffers) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(storage.binding);
         entry.visibility = Conversions::toStage(storage.stage);
-        entry.buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+        entry.buffer.type = storage.writable ? WGPUBufferBindingType_Storage : WGPUBufferBindingType_ReadOnlyStorage;
         entry.buffer.minBindingSize = BufferRules::getStorageMinimum(storage);
         entries.push_back(entry);
     }
 
-    for (const TextureBinding& texture : textures) {
+    for (const StorageImageBinding& image : desc.storageImages) {
+        WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+        entry.binding = static_cast<std::uint32_t>(image.binding);
+        entry.visibility = WGPUShaderStage_Compute;
+        entry.storageTexture.access = image.readable ? WGPUStorageTextureAccess_ReadWrite : WGPUStorageTextureAccess_WriteOnly;
+        entry.storageTexture.format = Conversions::toTextureFormat(image.format);
+        entry.storageTexture.viewDimension = Conversions::toViewDimension(image.type);
+        entries.push_back(entry);
+    }
+
+    for (const TextureBinding& texture : desc.textures) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
         entry.visibility = Conversions::toStage(texture.stage);
@@ -462,7 +493,7 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> stora
         entries.push_back(entry);
     }
 
-    for (const SamplerBinding& sampler : textureSamplers) {
+    for (const SamplerBinding& sampler : desc.samplers) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(sampler.binding);
         entry.visibility = Conversions::toStage(sampler.stage);
@@ -494,7 +525,7 @@ WGPUPipelineLayout Device::getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBin
     return layout;
 }
 
-// WebGPU programs of Haylen keep their uniform blocks in bind group 0 and their textures and samplers in bind group 1, as the shader compiler writes them.
+// WebGPU programs of Haylen keep their uniform blocks in bind group 0 and their storage buffers, storage images, textures and samplers in bind group 1, as the shader compiler writes them.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
         return {};
@@ -503,17 +534,16 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Language::Wgsl);
     ProgramSlots::checkSets(desc, {.uniforms = 0, .resources = 1});
 
-    ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .slots = slots};
-    record.vertex = acquireModule(desc.vertex.source, desc.label, record.vertexSource);
-    record.fragment = acquireModule(desc.fragment.source, desc.label, record.fragmentSource);
-    ++modules.find(*record.vertexSource)->second.programs;
-    ++modules.find(*record.fragmentSource)->second.programs;
-    retired.hold(2).keep();
-    wgpuShaderModuleAddRef(record.vertex);
-    wgpuShaderModuleAddRef(record.fragment);
+    ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .computeEntry = std::string(desc.compute.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .storageImages = {desc.storageImages.begin(), desc.storageImages.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .slots = slots};
+    if (desc.isCompute()) {
+        record.compute = takeModule(desc.compute.source, desc.label, record.computeSource);
+    } else {
+        record.vertex = takeModule(desc.vertex.source, desc.label, record.vertexSource);
+        record.fragment = takeModule(desc.fragment.source, desc.label, record.fragmentSource);
+    }
 
     record.blocks = &getBlockLayout(desc.blocks);
-    record.images = getImageLayout(desc.storageBuffers, desc.textures, desc.samplers);
+    record.images = getImageLayout(desc);
     record.layout = getPipelineLayout(record.blocks->layout, record.images);
 
     std::vector<BlockBinding> sorted(desc.blocks.begin(), desc.blocks.end());
@@ -525,6 +555,24 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     return {programs.add(std::move(record))};
 }
 
+// A program holds a reference to the module of each of its stages, which the modules of the device count, so the module stays while a program runs it.
+WGPUShaderModule Device::takeModule(std::string_view source, std::string_view label, const std::string*& key) {
+    WGPUShaderModule module = acquireModule(source, label, key);
+    ++modules.find(*key)->second.programs;
+    retired.hold(1).keep();
+    wgpuShaderModuleAddRef(module);
+    return module;
+}
+
+void Device::releaseProgramModule(WGPUShaderModule module, const std::string* key) noexcept {
+    if (module == nullptr) {
+        return;
+    }
+
+    retire(Retired::Kind::ShaderModule, module);
+    releaseModule(key);
+}
+
 // The browser compiles a module in the process of its GPU once it is made, so making the modules early lets that run while the app loads.
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     if (isLost()) {
@@ -532,6 +580,11 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     }
 
     const std::string* key = nullptr;
+    if (desc.isCompute()) {
+        static_cast<void>(acquireModule(desc.compute.source, desc.label, key));
+        return;
+    }
+
     static_cast<void>(acquireModule(desc.vertex.source, desc.label, key));
     static_cast<void>(acquireModule(desc.fragment.source, desc.label, key));
 }
@@ -704,6 +757,24 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     return {pipelines.add(std::move(record))};
 }
 
+// The browser makes a compute pipeline while the device records, so a dispatch never waits for a compilation that a later pass would land.
+gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ProgramRecord& program = programs.get(desc.program.id);
+    PipelineRecord record{.program = desc.program.id, .description = PipelineRules::checkCompute(program.slots)};
+    WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
+    descriptor.label = Conversions::toText(desc.label);
+    descriptor.layout = program.layout;
+    descriptor.compute.module = program.compute;
+    descriptor.compute.entryPoint = Conversions::toText(program.computeEntry);
+    retired.hold(1).keep();
+    record.computePipeline = wgpuDeviceCreateComputePipeline(device, &descriptor);
+    return {pipelines.add(std::move(record))};
+}
+
 void Device::rebuildSwapchainPipelines() {
     // clang-format off
     pipelines.forEach([this](PipelineRecord& record) {
@@ -745,6 +816,9 @@ void Device::destroyRetired(const Retired& object) noexcept {
     case Retired::Kind::Pipeline:
         wgpuRenderPipelineRelease(static_cast<WGPURenderPipeline>(object.handle));
         break;
+    case Retired::Kind::ComputePipeline:
+        wgpuComputePipelineRelease(static_cast<WGPUComputePipeline>(object.handle));
+        break;
     case Retired::Kind::ShaderModule:
         wgpuShaderModuleRelease(static_cast<WGPUShaderModule>(object.handle));
         break;
@@ -760,6 +834,12 @@ void Device::releaseImage(ImageRecord& image) noexcept {
     for (const MipmapGenerator::Source& source : image.mipmapSources) {
         wgpuBindGroupRelease(source.group);
         retire(Retired::Kind::TextureView, source.view);
+    }
+
+    for (WGPUTextureView view : image.storageViews) {
+        if (view != nullptr) {
+            retire(Retired::Kind::TextureView, view);
+        }
     }
 
     if (image.sampled != nullptr) {
@@ -825,10 +905,9 @@ void Device::destroy(Sampler sampler) noexcept {
 
 void Device::destroy(Program program) noexcept {
     if (std::optional<ProgramRecord> record = programs.remove(program.id)) {
-        retire(Retired::Kind::ShaderModule, record->vertex);
-        retire(Retired::Kind::ShaderModule, record->fragment);
-        releaseModule(record->vertexSource);
-        releaseModule(record->fragmentSource);
+        releaseProgramModule(record->vertex, record->vertexSource);
+        releaseProgramModule(record->fragment, record->fragmentSource);
+        releaseProgramModule(record->compute, record->computeSource);
     }
 }
 
@@ -837,6 +916,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     if (std::optional<PipelineRecord> record = pipelines.remove(pipeline.id)) {
         if (record->pipeline != nullptr) {
             retire(Retired::Kind::Pipeline, record->pipeline);
+        }
+
+        if (record->computePipeline != nullptr) {
+            retire(Retired::Kind::ComputePipeline, record->computePipeline);
         }
 
         bound = {};
@@ -1176,17 +1259,7 @@ void Device::applyBindings(const Bindings& value) {
         return;
     }
 
-    // clang-format off
-    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        const BufferRecord* record = buffers.find(buffer.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const SamplerRecord* record = samplers.find(sampler.id);
-        return record == nullptr ? nullptr : &record->description;
-    };
-    // clang-format on
-    rules.applyBindings(value, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
+    rules.applyBindings(value, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
     if (pass == nullptr) {
         return;
     }
@@ -1212,6 +1285,16 @@ void Device::applyBindings(const Bindings& value) {
     imagesDirty = imagesDirty || value.storageBuffers != bindings.storageBuffers || value.textures != bindings.textures || value.samplers != bindings.samplers;
     bufferBlocks = fed;
     bindings = value;
+}
+
+const BufferRules::Description* Device::findBuffer(Buffer buffer) const noexcept {
+    const BufferRecord* record = buffers.find(buffer.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+const SamplerRules::Description* Device::findSampler(Sampler sampler) const noexcept {
+    const SamplerRecord* record = samplers.find(sampler.id);
+    return record == nullptr ? nullptr : &record->description;
 }
 
 // A uniform block of the program reads the uniform buffer that the bindings name at its slot.
@@ -1333,6 +1416,15 @@ WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGro
         entries.push_back(entry);
     }
 
+    for (const StorageImageBinding& binding : program.storageImages) {
+        const auto slot = static_cast<std::size_t>(binding.slot);
+        ImageRecord& image = ObjectRules::requireBound(images.find(key.storageImages[slot]));
+        WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
+        entry.binding = static_cast<std::uint32_t>(binding.binding);
+        entry.textureView = getStorageView(image, key.storageLevels[slot]);
+        entries.push_back(entry);
+    }
+
     for (const TextureBinding& texture : program.textures) {
         const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
         WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
@@ -1357,6 +1449,22 @@ WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGro
     WGPUBindGroup group = wgpuDeviceCreateBindGroup(device, &descriptor);
     imageGroups.add(key, group, frame);
     return group;
+}
+
+// The view of a mip level of a storage image covers every layer of an array or a volume at that level.
+WGPUTextureView Device::getStorageView(ImageRecord& image, int mipLevel) {
+    WGPUTextureView& view = image.storageViews.at(static_cast<std::size_t>(mipLevel));
+    if (view != nullptr) {
+        return view;
+    }
+
+    WGPUTextureViewDescriptor descriptor = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
+    descriptor.dimension = Conversions::toViewDimension(image.description.type);
+    descriptor.baseMipLevel = static_cast<std::uint32_t>(mipLevel);
+    descriptor.mipLevelCount = 1;
+    retired.hold(1).keep();
+    view = wgpuTextureCreateView(image.texture, &descriptor);
+    return view;
 }
 
 // Each block reads its range of the uniform buffer of the bindings from the dynamic offset of the range, or its bytes in the uniform ring.
@@ -1474,6 +1582,111 @@ void Device::endPass() {
     }
 }
 
+// WebGPU makes the writes of each dispatch visible to the dispatches, passes and copies after it, so a compute pass records its dispatches without barriers of its own.
+void Device::beginComputePass(std::string_view label) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginComputePass(capabilities);
+    openEncoder();
+    WGPUComputePassDescriptor descriptor = WGPU_COMPUTE_PASS_DESCRIPTOR_INIT;
+    descriptor.label = Conversions::toText(label);
+    descriptor.timestampWrites = timer ? timer->nextPass() : nullptr;
+    computePass = wgpuCommandEncoderBeginComputePass(encoder, &descriptor);
+    currentPipeline = 0;
+}
+
+void Device::applyComputePipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyComputePipeline(pipeline, record.description);
+    wgpuComputePassEncoderSetPipeline(computePass, record.computePipeline);
+    currentPipeline = pipeline.id;
+}
+
+// Each uniform block reads its range of the uniform buffer at its slot from the dynamic offset of the range, and the storage buffers, storage images, textures and samplers share a bind group of the cache.
+void Device::applyComputeBindings(const ComputeBindings& value) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.applyComputeBindings(value, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    const ProgramRecord& program = programs.get(pipelines.get(currentPipeline).program);
+
+    BlockGroupKey blocks;
+    std::array<std::uint32_t, kMaxBlocks> offsets{};
+    for (std::uint32_t index = 0; index < program.blockCount; ++index) {
+        const BufferRange& range = value.uniformBuffers[static_cast<std::size_t>(program.blockSlots[index])];
+        blocks.buffers[index] = range.buffer.id;
+        offsets[index] = static_cast<std::uint32_t>(range.offset);
+    }
+
+    wgpuComputePassEncoderSetBindGroup(computePass, 0, getBlockGroup(*program.blocks, blocks), program.blockCount, offsets.data());
+
+    BindGroupCache::Key key{.layout = program.images};
+    for (const StorageBinding& storage : program.storageBuffers) {
+        const auto slot = static_cast<std::size_t>(storage.slot);
+        key.buffers[slot] = value.storageBuffers[slot].id;
+    }
+
+    for (const StorageImageBinding& image : program.storageImages) {
+        const auto slot = static_cast<std::size_t>(image.slot);
+        key.storageImages[slot] = value.storageImages[slot].image.id;
+        key.storageLevels[slot] = value.storageImages[slot].mipLevel;
+    }
+
+    for (const TextureBinding& texture : program.textures) {
+        const auto slot = static_cast<std::size_t>(texture.slot);
+        key.images[slot] = value.textures[slot].id;
+    }
+
+    for (const SamplerBinding& sampler : program.samplers) {
+        const auto slot = static_cast<std::size_t>(sampler.slot);
+        key.samplers[slot] = value.samplers[slot].id;
+    }
+
+    WGPUBindGroup group = imageGroups.find(key, frame);
+    if (group == nullptr) {
+        group = makeImageGroup(program, key);
+    }
+
+    wgpuComputePassEncoderSetBindGroup(computePass, 1, group, 0, nullptr);
+}
+
+void Device::dispatch(int x, int y, int z) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.dispatch(x, y, z, capabilities);
+    wgpuComputePassEncoderDispatchWorkgroups(computePass, static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y), static_cast<std::uint32_t>(z));
+}
+
+void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& record = buffers.get(buffer.id);
+    rules.dispatchIndirect(buffer, record.description, offset);
+    wgpuComputePassEncoderDispatchWorkgroupsIndirect(computePass, record.buffer, static_cast<std::uint64_t>(offset));
+}
+
+void Device::endComputePass() {
+    if (isLost()) {
+        return;
+    }
+
+    rules.endComputePass();
+    wgpuComputePassEncoderEnd(computePass);
+    wgpuComputePassEncoderRelease(computePass);
+    computePass = nullptr;
+}
+
 // The rules keep a group inside the pass or between the passes that it was pushed in, so a group pushed in a pass goes to the encoder of the pass and one pushed between passes, or in a pass that records nothing, to the command encoder.
 void Device::pushDebugGroup(std::string_view name) {
     if (isLost()) {
@@ -1483,6 +1696,11 @@ void Device::pushDebugGroup(std::string_view name) {
     rules.pushDebugGroup(name);
     if (pass != nullptr) {
         wgpuRenderPassEncoderPushDebugGroup(pass, Conversions::toText(name));
+        return;
+    }
+
+    if (computePass != nullptr) {
+        wgpuComputePassEncoderPushDebugGroup(computePass, Conversions::toText(name));
         return;
     }
 
@@ -1498,6 +1716,11 @@ void Device::popDebugGroup() {
     rules.popDebugGroup();
     if (pass != nullptr) {
         wgpuRenderPassEncoderPopDebugGroup(pass);
+        return;
+    }
+
+    if (computePass != nullptr) {
+        wgpuComputePassEncoderPopDebugGroup(computePass);
         return;
     }
 

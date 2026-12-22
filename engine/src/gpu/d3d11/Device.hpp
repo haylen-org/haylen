@@ -74,6 +74,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -108,6 +109,13 @@ class Device final : public gpu::Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
@@ -145,10 +153,14 @@ class Device final : public gpu::Device {
     static constexpr UINT kMaxBlockSize = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16;
     static_assert(kUniformRingSize >= kMaxBlocks * kMaxBlockSize, "The ring of uniforms holds every block of a pipeline at once.");
 
-    // A stream buffer that the CPU maps remembers the frame that wrote it last, since the first write of a frame hands the GPU a fresh copy of it.
+    // The stages that bind views and samplers: the vertex, the pixel and the compute stage.
+    static constexpr std::size_t kStages = 3;
+
+    // A stream buffer that the CPU maps remembers the frame that wrote it last, since the first write of a frame hands the GPU a fresh copy of it. A storage buffer is read through a raw view and, when it is dynamic, written by compute stages through a raw unordered access view.
     struct BufferRecord {
         Microsoft::WRL::ComPtr<ID3D11Buffer> buffer{};
         Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> storageView{};
+        Microsoft::WRL::ComPtr<ID3D11UnorderedAccessView> writableView{};
         BufferRules::Description description{};
         bool mapped = false;
         std::uint64_t writtenFrame = 0;
@@ -162,16 +174,17 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depth{};
     };
 
-    // An image or a view of one, which shares the resource of its image and samples its range through a view of its own. An image keeps the ids of its views, which go with it.
+    // An image or a view of one, which shares the resource of its image and samples its range through a view of its own. An image keeps the ids of its views, which go with it, and a storage image the unordered access view of each mip level that a dispatch wrote, made when one first binds it.
     struct ImageRecord {
         Microsoft::WRL::ComPtr<ID3D11Resource> resource{};
         Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view{};
+        std::vector<Microsoft::WRL::ComPtr<ID3D11UnorderedAccessView>> storageViews{};
         std::vector<Attachment> attachments{};
         ImageRules::Description description{};
         std::vector<std::uint64_t> views{};
     };
 
-    // Where a storage buffer, a texture or a sampler of a program binds: its stage and its register.
+    // Where a storage buffer, a storage image, a texture or a sampler of a program binds: its stage and its register.
     struct Register {
         int slot = 0;
         std::size_t stage = 0;
@@ -191,12 +204,16 @@ class Device final : public gpu::Device {
         SamplerRules::Description description{};
     };
 
+    // A render program runs a vertex and a pixel shader, and a compute program a compute shader alone, which writes its writable storage buffers and its storage images through unordered access registers.
     struct ProgramRecord {
         Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex{};
         Microsoft::WRL::ComPtr<ID3D11PixelShader> fragment{};
+        Microsoft::WRL::ComPtr<ID3D11ComputeShader> compute{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         std::array<std::optional<BlockRegister>, kMaxBlocks> blocks{};
         std::vector<Register> storageBuffers{};
+        std::vector<Register> writableBuffers{};
+        std::vector<Register> storageImages{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
         ProgramSlots::Description slots{};
@@ -206,6 +223,7 @@ class Device final : public gpu::Device {
     struct PipelineRecord {
         Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex{};
         Microsoft::WRL::ComPtr<ID3D11PixelShader> fragment{};
+        Microsoft::WRL::ComPtr<ID3D11ComputeShader> compute{};
         Microsoft::WRL::ComPtr<ID3D11InputLayout> layout{};
         Microsoft::WRL::ComPtr<ID3D11BlendState> blend{};
         Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizer{};
@@ -215,6 +233,8 @@ class Device final : public gpu::Device {
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         std::array<std::optional<BlockRegister>, kMaxBlocks> blocks{};
         std::vector<Register> storageBuffers{};
+        std::vector<Register> writableBuffers{};
+        std::vector<Register> storageImages{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
         PipelineRules::Description description{};
@@ -237,9 +257,11 @@ class Device final : public gpu::Device {
         UINT indexOffset = 0;
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         bool indexed = false;
-        std::array<std::array<ID3D11ShaderResourceView*, direct3d::ShaderRegisters::kShaderResources>, 2> textures{};
-        std::array<UINT, 2> textureEnds{};
-        std::array<std::array<ID3D11SamplerState*, kMaxSamplers>, 2> samplers{};
+        ID3D11ComputeShader* compute = nullptr;
+        std::array<std::array<ID3D11ShaderResourceView*, direct3d::ShaderRegisters::kShaderResources>, kStages> textures{};
+        std::array<UINT, kStages> textureEnds{};
+        std::array<std::array<ID3D11SamplerState*, kMaxSamplers>, kStages> samplers{};
+        UINT unorderedEnd = 0;
     };
 
     // What the open pass does when it ends: the multisampled attachments it resolves and the attachments it discards.
@@ -300,19 +322,27 @@ class Device final : public gpu::Device {
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> makeTextureView(ID3D11Resource& resource, const ImageRules::Description& description, std::string_view label);
     [[nodiscard]] static UINT getSubresource(const ImageRules::Description& description, int mipLevel, int layer) noexcept;
     [[nodiscard]] static std::vector<D3D11_SUBRESOURCE_DATA> describeLevels(const ImageDesc& desc);
+    [[nodiscard]] static std::size_t toStageIndex(Stage stage) noexcept;
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const TextureBinding> textures);
-    [[nodiscard]] static std::vector<Register> readRegisters(std::span<const StorageBinding> storageBuffers);
+    [[nodiscard]] static std::vector<Register> readRegisters(std::span<const StorageBinding> storageBuffers, bool writable);
+    [[nodiscard]] static std::vector<Register> readRegisters(std::span<const StorageImageBinding> storageImagesOfProgram);
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const SamplerBinding> samplersOfProgram);
+    void makeStages(const ProgramDesc& desc, ProgramRecord& record);
+    [[nodiscard]] ID3D11UnorderedAccessView* getStorageView(ImageRecord& image, int mipLevel);
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
+    void bindUnorderedViews(const PipelineRecord& pipeline, const ComputeBindings& bindings);
+    void unbindUnorderedViews();
     [[nodiscard]] static UINT getByteWidth(const BufferRules::Description& description) noexcept;
     void writeMapped(BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void writeCopied(const BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
-    void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
+    void bindUniformBuffers(const PipelineRecord& pipeline, std::span<const BufferRange> ranges);
     void bindBlock(const BlockRegister& block, ID3D11Buffer* buffer, UINT offset);
     void rewriteBlocks(const PipelineRecord& pipeline, std::size_t written);
-    void applyTextures(const PipelineRecord& pipeline, const Bindings& bindings);
-    void applyStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
+    void applyTextures(const PipelineRecord& pipeline, std::span<const Image> boundImages);
+    void applyStorageBuffers(const PipelineRecord& pipeline, std::span<const Buffer> boundBuffers);
     void bindShaderResource(const Register& resource, ID3D11ShaderResourceView* view);
-    void applySamplers(const PipelineRecord& pipeline, const Bindings& bindings);
+    void applySamplers(const PipelineRecord& pipeline, std::span<const Sampler> boundSamplers);
     void drainMessages();
     static void setName(ID3D11DeviceChild& object, std::string_view label) noexcept;
 

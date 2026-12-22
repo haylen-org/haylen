@@ -396,13 +396,23 @@ VkBorderColor Conversions::toBorderColor(Device::BorderColor color) noexcept {
 }
 
 VkShaderStageFlags Conversions::toStage(Device::Stage stage) noexcept {
-    return stage == Device::Stage::Vertex ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
+    switch (stage) {
+    case Device::Stage::Vertex:
+        return VK_SHADER_STAGE_VERTEX_BIT;
+    case Device::Stage::Fragment:
+        return VK_SHADER_STAGE_FRAGMENT_BIT;
+    case Device::Stage::Compute:
+        return VK_SHADER_STAGE_COMPUTE_BIT;
+    }
+
+    return VK_SHADER_STAGE_FRAGMENT_BIT;
 }
 
 VkShaderStageFlags Conversions::toStages(Device::Stages stages) noexcept {
     const VkShaderStageFlags vertex = stages.vertex ? VK_SHADER_STAGE_VERTEX_BIT : 0U;
     const VkShaderStageFlags fragment = stages.fragment ? VK_SHADER_STAGE_FRAGMENT_BIT : 0U;
-    return vertex | fragment;
+    const VkShaderStageFlags compute = stages.compute ? VK_SHADER_STAGE_COMPUTE_BIT : 0U;
+    return vertex | fragment | compute;
 }
 
 VkImageViewType Conversions::toViewType(Device::TextureType type) noexcept {

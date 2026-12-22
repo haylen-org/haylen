@@ -72,6 +72,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
+    [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
@@ -103,6 +104,13 @@ class Device final : public gpu::Device {
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
     void endPass() override;
+
+    void beginComputePass(std::string_view label) override;
+    void applyComputePipeline(Pipeline pipeline) override;
+    void applyComputeBindings(const ComputeBindings& bindings) override;
+    void dispatch(int x, int y, int z) override;
+    void dispatchIndirect(Buffer buffer, std::size_t offset) override;
+    void endComputePass() override;
 
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
@@ -150,11 +158,12 @@ class Device final : public gpu::Device {
         BufferRules::Description description{};
     };
 
-    // The texture of an image, the view that draws sample it through, the views that passes draw into it through, by mip level and layer, the views made of it, which go with it, and the sources of its smaller mip levels once it generated them. A view has no texture of its own and samples through its view alone.
+    // The texture of an image, the view that draws sample it through, the views that passes draw into it through, by mip level and layer, the views of each mip level of a storage image that dispatches write through, made when one first binds it, the views made of it, which go with it, and the sources of its smaller mip levels once it generated them. A view has no texture of its own and samples through its view alone.
     struct ImageRecord {
         WGPUTexture texture = nullptr;
         WGPUTextureView sampled = nullptr;
         std::vector<std::pair<std::uint32_t, WGPUTextureView>> attachments{};
+        std::vector<WGPUTextureView> storageViews{};
         std::vector<std::uint64_t> views{};
         std::vector<MipmapGenerator::Source> mipmapSources{};
         ImageRules::Description description{};
@@ -186,20 +195,24 @@ class Device final : public gpu::Device {
         int programs = 0;
     };
 
-    // A program keeps its uniform blocks in the order of their binding numbers, which is the order of their dynamic offsets.
+    // A program keeps its uniform blocks in the order of their binding numbers, which is the order of their dynamic offsets. A render program runs a vertex and a fragment module, and a compute program a compute module alone.
     struct ProgramRecord {
         const std::string* vertexSource = nullptr;
         const std::string* fragmentSource = nullptr;
+        const std::string* computeSource = nullptr;
         WGPUShaderModule vertex = nullptr;
         WGPUShaderModule fragment = nullptr;
+        WGPUShaderModule compute = nullptr;
         std::string vertexEntry;
         std::string fragmentEntry;
+        std::string computeEntry;
         BlockLayout* blocks = nullptr;
         WGPUBindGroupLayout images = nullptr;
         WGPUPipelineLayout layout = nullptr;
         std::array<int, kMaxBlocks> blockSlots{};
         std::uint32_t blockCount = 0;
         std::vector<StorageBinding> storageBuffers;
+        std::vector<StorageImageBinding> storageImages;
         std::vector<TextureBinding> textures;
         std::vector<SamplerBinding> samplers;
         ProgramSlots::Description slots{};
@@ -223,8 +236,10 @@ class Device final : public gpu::Device {
         [[nodiscard]] PipelineDesc describe() const noexcept;
     };
 
+    // A render pipeline, or a compute pipeline, which a compute pass alone applies.
     struct PipelineRecord {
         WGPURenderPipeline pipeline = nullptr;
+        WGPUComputePipeline computePipeline = nullptr;
         std::uint64_t program = 0;
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Undefined;
         PipelineRules::Description description{};
@@ -276,6 +291,7 @@ class Device final : public gpu::Device {
             TextureView,
             Sampler,
             Pipeline,
+            ComputePipeline,
             ShaderModule,
         };
 
@@ -305,7 +321,12 @@ class Device final : public gpu::Device {
     [[nodiscard]] WGPUShaderModule acquireModule(std::string_view source, std::string_view label, const std::string*& key);
     void releaseModule(const std::string* key) noexcept;
     [[nodiscard]] BlockLayout& getBlockLayout(std::span<const BlockBinding> blocks);
-    [[nodiscard]] WGPUBindGroupLayout getImageLayout(std::span<const StorageBinding> storageBuffers, std::span<const TextureBinding> textures, std::span<const SamplerBinding> samplers);
+    [[nodiscard]] WGPUBindGroupLayout getImageLayout(const ProgramDesc& desc);
+    [[nodiscard]] WGPUShaderModule takeModule(std::string_view source, std::string_view label, const std::string*& key);
+    void releaseProgramModule(WGPUShaderModule module, const std::string* key) noexcept;
+    [[nodiscard]] WGPUTextureView getStorageView(ImageRecord& image, int mipLevel);
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
+    [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     [[nodiscard]] WGPUPipelineLayout getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBindGroupLayout images);
     [[nodiscard]] WGPUBindGroup getBlockGroup(BlockLayout& layout, const BlockGroupKey& key);
     template <typename Matches> void releaseBlockGroups(Matches&& matches) noexcept;
@@ -383,6 +404,7 @@ class Device final : public gpu::Device {
     FrameCapture capture{nullptr, kMissingCaptureTool};
     WGPUCommandEncoder encoder = nullptr;
     WGPURenderPassEncoder pass = nullptr;
+    WGPUComputePassEncoder computePass = nullptr;
     int passWidth = 0;
     int passHeight = 0;
     std::uint64_t currentPipeline = 0;

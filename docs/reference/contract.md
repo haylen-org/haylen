@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 165 of the contract.
+The engine follows version 166 of the contract.
 
 ## The context ai
 
@@ -2039,7 +2039,16 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `maxVertexStorageBuffers` | `i32` | The most storage buffers that the vertex stage of a program reads, 0 without storage buffers. |
 | `maxFragmentStorageBuffers` | `i32` | The most storage buffers that the fragment stage of a program reads, 0 without storage buffers. |
 | `maxStorageBufferSize` | `u64` | The largest storage buffer that a stage reads, in bytes. |
-| `indirectBuffers` | `bool` | Whether buffers serve as the arguments of indirect draws. |
+| `indirectBuffers` | `bool` | Whether buffers serve as the arguments of indirect draws and dispatches. |
+| `compute` | `bool` | Whether the device runs compute programs. |
+| `maxComputeStorageBuffers` | `i32` | The most storage buffers that a compute program reads and writes, 0 without compute programs. |
+| `maxStorageImages` | `i32` | The most storage images that a compute program writes, 0 without compute programs. |
+| `readableStorageImages` | `bool` | Whether a compute program reads the storage images of the format `r32Float` that it writes. |
+| `maxWorkgroupSizeX` | `i32` | The most invocations of a workgroup along the first axis. |
+| `maxWorkgroupSizeY` | `i32` | The most invocations of a workgroup along the second axis. |
+| `maxWorkgroupSizeZ` | `i32` | The most invocations of a workgroup along the third axis. |
+| `maxWorkgroupInvocations` | `i32` | The most invocations of a workgroup in all. |
+| `maxWorkgroupCount` | `i32` | The most workgroups that a dispatch runs along each axis. |
 | `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |

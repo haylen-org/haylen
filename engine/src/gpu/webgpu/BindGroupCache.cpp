@@ -13,7 +13,7 @@ BindGroupCache::~BindGroupCache() {
     }
 }
 
-// The hash of FNV-1a over the layout and the ids.
+// The hash of FNV-1a over the layout, the ids and the mip levels of the storage images.
 std::size_t BindGroupCache::KeyHash::operator()(const Key& key) const noexcept {
     core::Fnv1a<std::uint64_t> hash;
     hash.mix(static_cast<std::uint64_t>(std::bit_cast<std::uintptr_t>(key.layout)));
@@ -23,6 +23,11 @@ std::size_t BindGroupCache::KeyHash::operator()(const Key& key) const noexcept {
 
     for (const std::uint64_t id : key.images) {
         hash.mix(id);
+    }
+
+    for (std::size_t slot = 0; slot < key.storageImages.size(); ++slot) {
+        hash.mix(key.storageImages[slot]);
+        hash.mix(static_cast<std::uint64_t>(key.storageLevels[slot]));
     }
 
     for (const std::uint64_t id : key.samplers) {
@@ -62,7 +67,7 @@ void BindGroupCache::forgetBuffer(std::uint64_t id) noexcept {
 }
 
 void BindGroupCache::forgetImage(std::uint64_t id) noexcept {
-    forgetWhere([id](const Key& key, const Entry&) { return std::ranges::find(key.images, id) != key.images.end(); });
+    forgetWhere([id](const Key& key, const Entry&) { return std::ranges::find(key.images, id) != key.images.end() || std::ranges::find(key.storageImages, id) != key.storageImages.end(); });
 }
 
 void BindGroupCache::forgetSampler(std::uint64_t id) noexcept {
