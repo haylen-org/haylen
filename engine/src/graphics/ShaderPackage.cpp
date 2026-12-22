@@ -269,6 +269,30 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
         layout.images.push_back(read);
     }
 
+    // A frame names a texture of the reflection, and on the targets that read its planes apart also the texture of its chroma and its conversion block.
+    const std::uint8_t frames = index.readByte();
+    layout.frames.reserve(frames);
+    for (std::uint8_t frame = 0; frame < frames; ++frame) {
+        Frame read{.name = index.readString(), .stage = index.readByte(), .texture = index.readByte()};
+        const std::uint8_t planes = index.readByte();
+        if (planes > 1) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+        if (planes == 1) {
+            const int chroma = index.readByte();
+            const int conversion = index.readByte();
+            read.planes = Frame::Planes{.chroma = chroma, .conversion = conversion};
+        }
+
+        const bool texture = std::ranges::find(layout.textures, read.texture, &Texture::slot) != layout.textures.end();
+        const bool chroma = !read.planes || std::ranges::find(layout.textures, read.planes->chroma, &Texture::slot) != layout.textures.end();
+        const bool conversion = !read.planes || std::ranges::find(layout.blocks, read.planes->conversion, &Block::slot) != layout.blocks.end();
+        if (!texture || !chroma || !conversion) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+        layout.frames.push_back(read);
+    }
+
     const std::uint8_t pairs = index.readByte();
     layout.pairs.reserve(pairs);
     for (std::uint8_t pair = 0; pair < pairs; ++pair) {

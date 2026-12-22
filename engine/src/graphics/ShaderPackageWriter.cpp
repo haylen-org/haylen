@@ -255,6 +255,18 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         index.writeByte(image.access);
     }
 
+    index.writeCount(layout.frames.size(), 1);
+    for (const ShaderPackage::Frame& frame : layout.frames) {
+        index.writeString(frame.name);
+        index.writeByte(frame.stage);
+        index.writeCount(static_cast<std::size_t>(frame.texture), 1);
+        index.writeByte(frame.planes ? 1 : 0);
+        if (frame.planes) {
+            index.writeCount(static_cast<std::size_t>(frame.planes->chroma), 1);
+            index.writeCount(static_cast<std::size_t>(frame.planes->conversion), 1);
+        }
+    }
+
     index.writeCount(layout.pairs.size(), 1);
     for (const ShaderPackage::Pair& pair : layout.pairs) {
         index.writeByte(pair.stage);

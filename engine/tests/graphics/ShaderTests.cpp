@@ -559,6 +559,25 @@ TEST_F(ShaderTest, ReadsThePropertiesOfAPackageAndRefusesDamagedOnes) {
 }
 
 // The uniforms that the compiler marks as read reach the shader in the order of their names, without those whose value changes no output, and a mark that is neither 0 nor 1 is refused.
+TEST_F(ShaderTest, ReadsAndKeepsTheStreamFramesOfAReflectionAndRefusesFramesOfNoTexture) {
+    Contents contents = test::ShaderPackages::small();
+    contents.layouts[0].textures.push_back({.name = "video_chroma", .stage = 1, .slot = 2});
+    contents.layouts[0].frames.push_back({.name = "mask", .stage = 1, .texture = 1, .planes = graphics::ShaderPackage::Frame::Planes{.chroma = 2, .conversion = 1}});
+    const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(test::ShaderPackages::write(contents));
+    const Contents kept = graphics::ShaderPackageWriter::keep(*package, [](const graphics::ShaderPackage::Program& program) { return program.name == "sprite"; });
+    const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(kept));
+
+    ASSERT_EQ(read->getLayouts()[0].frames.size(), 1U);
+    const graphics::ShaderPackage::Frame& frame = read->getLayouts()[0].frames[0];
+    EXPECT_EQ(frame.name, "mask");
+    EXPECT_EQ(frame.texture, 1);
+    ASSERT_TRUE(frame.planes.has_value());
+    EXPECT_EQ(frame.planes->chroma, 2);
+    EXPECT_EQ(frame.planes->conversion, 1);
+    EXPECT_EQ(changeError([](Contents& changed) { changed.layouts[0].frames.push_back({.name = "video", .stage = 1, .texture = 1, .planes = graphics::ShaderPackage::Frame::Planes{.chroma = 1, .conversion = 5}}); }), Problem::Structure);
+    EXPECT_EQ(changeError([](Contents& changed) { changed.layouts[0].frames.push_back({.name = "video", .stage = 1, .texture = 7}); }), Problem::Structure);
+}
+
 TEST_F(ShaderTest, ReadsTheUniformsThatItsProgramsRead) {
     Contents contents = test::ShaderPackages::small();
     layout(contents).blocks[0].size = 32;

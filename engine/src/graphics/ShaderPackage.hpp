@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -19,7 +20,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 13;
+    static constexpr std::uint32_t kVersion = 14;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
@@ -130,6 +131,19 @@ class ShaderPackage final {
         std::uint8_t access = 0;
     };
 
+    // A stream frame that a stage samples, by the slot of its texture, with the slots of the texture of its chroma and of its conversion block on the targets that read its planes apart, while SPIR-V reads a combined image sampler and WGSL an external texture at the slot of its texture.
+    struct Frame {
+        struct Planes {
+            int chroma = 0;
+            int conversion = 0;
+        };
+
+        std::string_view name{};
+        std::uint8_t stage = 0;
+        int texture = 0;
+        std::optional<Planes> planes{};
+    };
+
     struct Pair {
         std::uint8_t stage = 0;
         int texture = 0;
@@ -143,7 +157,7 @@ class ShaderPackage final {
         int binding = 0;
     };
 
-    // The reflection of a program for a target, which the variants of a program and the targets share: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, pairs, color outputs and the size of the workgroups of a compute program.
+    // The reflection of a program for a target, which the variants of a program and the targets share: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, stream frames, pairs, color outputs and the size of the workgroups of a compute program.
     struct Layout {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
@@ -151,6 +165,7 @@ class ShaderPackage final {
         std::vector<Texture> textures{};
         std::vector<Sampler> samplers{};
         std::vector<Image> images{};
+        std::vector<Frame> frames{};
         std::vector<Pair> pairs{};
         int outputs = 0;
         std::array<std::uint16_t, 3> workgroupSize{};
