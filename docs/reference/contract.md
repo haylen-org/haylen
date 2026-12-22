@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 199 of the contract.
+The engine follows version 200 of the contract.
 
 ## The context ai
 
@@ -9485,6 +9485,21 @@ How a change of the stack ended.
 | `dropped` | A clear of the stack, or the stop of the app, dropped the change before it happened. |
 | `failed` | The next scene could not load. |
 
+#### The enum `Direction` of scenes
+
+The direction that an effect of a transition moves in, such as the side that a slide leaves through.
+
+| Value | Description |
+| --- | --- |
+| `left` | Toward the left edge. |
+| `right` | Toward the right edge. |
+| `up` | Toward the top edge. |
+| `down` | Toward the bottom edge. |
+| `upLeft` | Toward the top left corner. |
+| `upRight` | Toward the top right corner. |
+| `downLeft` | Toward the bottom left corner. |
+| `downRight` | Toward the bottom right corner. |
+
 ### `haylen.scenes.SceneType`
 
 An interface. A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads. The C++ layer calls it through `scenes::SceneTypeClient` and implements it through `scenes::SceneTypeProvider`.
@@ -9505,6 +9520,46 @@ In Lua: the module `haylen.plugins` reaches it.
 | `render(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the world of the scene in each view of the frame that shows it. |
 | `ui(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the interface of the scene in each view of the frame that shows it, after the world. |
 
+### `haylen.scenes.Scene`
+
+An interface. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are. The C++ layer calls it through `scenes::SceneClient` and implements it through `scenes::SceneProvider`.
+
+In Lua: Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `frame` | None | Lets go of the scene, which the service calls once it took the scene or refused it. |
+
+### `haylen.scenes.Transition`
+
+An interface. A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are. The C++ layer calls it through `scenes::TransitionClient` and implements it through `scenes::TransitionProvider`.
+
+In Lua: Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `frame` | None | Lets go of the transition, which the service calls once it took the transition or refused it. |
+
+### `haylen.scenes.LoadingView`
+
+An interface. A view that its maker built whole, which shows while the next scene of a change loads, such as a view of scripts. The service of the engine takes back the views that the engine lends as they are. The C++ layer calls it through `scenes::LoadingViewClient` and implements it through `scenes::LoadingViewProvider`.
+
+In Lua: Scripts give their loading views in the options of `haylen.scene`, which lends them to the service, so no script implements one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `frame` | None | Lets go of the view, which the service calls once it took the view or refused it. |
+
+### `haylen.scenes.EffectFactory`
+
+An interface. Makes the effect of a transition that a change names, which a renderer or a plugin adds by name, such as the effects of the 2D renderer. The C++ layer calls it through `scenes::EffectFactoryClient` and implements it through `scenes::EffectFactoryProvider`.
+
+In Lua: Scripts add their effects with `scene.addEffect`, which hands the service a factory that calls the function of the script.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `make(options: struct<Scenes.EffectOptions>)` | `object<Transition>` | `frame` | `failed`, `unsupported` | Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own. |
+
 ### `haylen.scenes.Scenes`
 
 A singleton service. The stack of scenes of one engine. A change starts at the next update and plays its transition on real time, so it runs while the game is paused, and changes that the app asks for during a change wait for it in order. The C++ layer calls it through `scenes::ScenesClient` and implements it through `scenes::ScenesProvider`.
@@ -9519,6 +9574,16 @@ In Lua: the module `haylen.scene` reaches it.
 | `getOwner(scene: handle<Scene>)` | `owner` | `frame` | `stale` | Returns the owner that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers. |
 | `getDepth()` | `u32` | `frame` | None | Counts the scenes of the stack. |
 | `isTransitioning()` | `bool` | `frame` | None | Tells whether a change of the stack plays. |
+| `pushScene(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded. |
+| `replaceScene(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole in place of the scene on top of the stack, and loads it first when it is not loaded or preloaded. |
+| `popTo(level: u32, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Takes scenes off the stack from the top down until the level of scenes remains, and uncovers the scene left on top. A stack with that many scenes or fewer stays as it is. |
+| `preload(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended. |
+| `cancelPreload(scene: object<Scene>)` | Nothing | `frame` | `invalid`, `unsupported` | Unloads a preloaded scene that no change took, stopping its load when it still runs. |
+| `isPreloaded(scene: object<Scene>)` | `bool` | `frame` | `unsupported` | Tells whether a scene is preloaded and no change took it yet. |
+| `clear()` | Nothing | `frame` | `failed` | Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops the changes that wait. |
+| `getScene(index: u32)` | `object<Scene>` | `frame` | `failed` | Lends the scene at a position of the stack, counted from 0 at the bottom. |
+| `getLoadingViewOpacity()` | `f32` | `frame` | None | Tells how much of the loading view of the change still shows, which falls from 1 to 0 while it fades out. |
+| `makeEffect(name: string, options: struct<EffectOptions>)` | `object<Transition>` | `frame` | `failed`, `unsupported` | Makes the effect of a transition that a renderer or a plugin added by name, with the easing curve of a straight line. |
 
 #### The struct `Scenes.Ended` of scenes
 
@@ -9536,11 +9601,35 @@ How a change of the stack plays.
 | Field | Type | Description |
 | --- | --- | --- |
 | `parameters` | `variant` | The value that the load and enter hooks of the next scene receive. |
-| `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one. |
+| `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it. |
 | `seconds` | `f32` | How long the transition plays, on real time. |
-| `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line. |
+| `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
+| `custom` | `object<Transition>` | A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or a null object. |
+| `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it. |
+| `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |
 | `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |
 | `ended` | `callback<Ended>` | The callback that hears how the change ended, or an empty callback. |
+
+#### The struct `Scenes.Loading` of scenes
+
+How the next scene of a push or a replace loads, which a caller chains to its change. A change without it loads without a view, unloads a replaced scene before the load and fades no view.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `object<LoadingView>` | The view that shows while the next scene loads, which the service releases, or a null object for a change that shows the covered frame of the transition or the current scenes. |
+| `delay` | `f32` | The seconds the load runs before the view shows. |
+| `minimumTime` | `f32` | The seconds the view stays once it shows. |
+| `fadeOut` | `f32` | The seconds the view takes to fade out into the covered frame of an effect that covers the screen, where 0 removes it at once. |
+| `unloadBeforeLoad` | `bool` | Whether the replaced scene exits and unloads at full cover of an effect that covers the screen before the next scene loads, for a lower peak of memory, instead of staying until the next scene loaded. |
+
+#### The struct `Scenes.EffectOptions` of scenes
+
+How an effect of a transition draws.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `direction` | `enum<Direction>` | The direction that the effect moves in. |
+| `color` | `color` | The color that the effect fades through or fills with. |
 
 ### `haylen.scenes.SceneTypes`
 
@@ -9552,6 +9641,17 @@ In Lua: the module `haylen.plugins` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, type: object<SceneType>, owner: owner)` | `handle<SceneType>` | `frame` | `invalid`, `stale` | Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`. |
 | `remove(type: handle<SceneType>)` | Nothing | `frame` | `stale` | Removes a type of scene. The scenes of the type that the stack holds keep their hooks until they unload. |
+
+### `haylen.scenes.Effects`
+
+A registry service. The effects of transitions that renderers and plugins add by name, which a change names in `transition` and `makeEffect` of `haylen.scenes.Scenes` makes. The C++ layer calls it through `scenes::EffectsClient` and implements it through `scenes::EffectsProvider`.
+
+In Lua: the module `haylen.scene` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, factory: object<EffectFactory>, owner: owner)` | `handle<EffectFactory>` | `frame` | `invalid`, `stale` | Adds a factory of an effect under its name and an owner, whose end removes it. |
+| `remove(factory: handle<EffectFactory>)` | Nothing | `frame` | `stale` | Removes an effect. |
 
 ## The context spatial2d
 

@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `12ca5b864f4b632ffa824cf2d95781f227ad1b5a1fa5adca9f7ff3ba853033a2`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `29bdadd4dd034dce4b2e5ee8b00183e73d534a963ab26f88678b32076d62acf6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -12,6 +13,9 @@ extern "C" {
 
 // How a change of the stack ended.
 enum HaylenScenesOutcome { HAYLEN_SCENES_OUTCOME_COMPLETED = 0, HAYLEN_SCENES_OUTCOME_DROPPED = 1, HAYLEN_SCENES_OUTCOME_FAILED = 2 };
+
+// The direction that an effect of a transition moves in, such as the side that a slide leaves through.
+enum HaylenScenesDirection { HAYLEN_SCENES_DIRECTION_LEFT = 0, HAYLEN_SCENES_DIRECTION_RIGHT = 1, HAYLEN_SCENES_DIRECTION_UP = 2, HAYLEN_SCENES_DIRECTION_DOWN = 3, HAYLEN_SCENES_DIRECTION_UP_LEFT = 4, HAYLEN_SCENES_DIRECTION_UP_RIGHT = 5, HAYLEN_SCENES_DIRECTION_DOWN_LEFT = 6, HAYLEN_SCENES_DIRECTION_DOWN_RIGHT = 7 };
 
 // How a change of the stack ended.
 typedef struct HaylenScenesScenesEnded {
@@ -30,12 +34,38 @@ typedef struct HaylenScenesScenesChange {
     HaylenString transition;
     float seconds;
     HaylenString easing;
+    HaylenObject custom;
+    bool inputDuringChange;
+    uint32_t motionReduction;
     HaylenOwner owner;
     HaylenCallback ended;
 } HaylenScenesScenesChange;
 
 // The id of the type of `HaylenScenesScenesChange`, the hash of `haylen.scenes.Scenes.Change`.
 static const uint64_t HAYLEN_SCENES_SCENES_CHANGE_TYPE = 0x4042CE9306221844ULL;
+
+// How the next scene of a push or a replace loads, which a caller chains to its change. A change without it loads without a view, unloads a replaced scene before the load and fades no view.
+typedef struct HaylenScenesScenesLoading {
+    HaylenStruct header;
+    HaylenObject view;
+    float delay;
+    float minimumTime;
+    float fadeOut;
+    bool unloadBeforeLoad;
+} HaylenScenesScenesLoading;
+
+// The id of the type of `HaylenScenesScenesLoading`, the hash of `haylen.scenes.Scenes.Loading`.
+static const uint64_t HAYLEN_SCENES_SCENES_LOADING_TYPE = 0x94DA1CC996CBEAD0ULL;
+
+// How an effect of a transition draws.
+typedef struct HaylenScenesScenesEffectOptions {
+    HaylenStruct header;
+    uint32_t direction;
+    HaylenColor color;
+} HaylenScenesScenesEffectOptions;
+
+// The id of the type of `HaylenScenesScenesEffectOptions`, the hash of `haylen.scenes.Scenes.EffectOptions`.
+static const uint64_t HAYLEN_SCENES_SCENES_EFFECT_OPTIONS_TYPE = 0x1C91BDF98C12F9CDULL;
 
 // A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads.
 typedef struct HaylenScenesSceneTypeTable {
@@ -63,6 +93,30 @@ typedef struct HaylenScenesSceneTypeTable {
     HaylenResult (*ui)(void* self, HaylenHandle scene, HaylenError* error);
 } HaylenScenesSceneTypeTable;
 
+// A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are.
+typedef struct HaylenScenesSceneTable {
+    // Lets go of the scene, which the service calls once it took the scene or refused it.
+    void (*release)(void* self);
+} HaylenScenesSceneTable;
+
+// A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are.
+typedef struct HaylenScenesTransitionTable {
+    // Lets go of the transition, which the service calls once it took the transition or refused it.
+    void (*release)(void* self);
+} HaylenScenesTransitionTable;
+
+// A view that its maker built whole, which shows while the next scene of a change loads, such as a view of scripts. The service of the engine takes back the views that the engine lends as they are.
+typedef struct HaylenScenesLoadingViewTable {
+    // Lets go of the view, which the service calls once it took the view or refused it.
+    void (*release)(void* self);
+} HaylenScenesLoadingViewTable;
+
+// Makes the effect of a transition that a change names, which a renderer or a plugin adds by name, such as the effects of the 2D renderer.
+typedef struct HaylenScenesEffectFactoryTable {
+    // Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own.
+    HaylenResult (*make)(void* self, const HaylenScenesScenesEffectOptions* options, HaylenObject* result, HaylenError* error);
+} HaylenScenesEffectFactoryTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenScenesScenesTable`.
 static const char HAYLEN_SCENES_SCENES_SERVICE[] = "haylen.scenes.Scenes";
 
@@ -80,6 +134,26 @@ typedef struct HaylenScenesScenesTable {
     uint32_t (*getDepth)(void* self);
     // Tells whether a change of the stack plays.
     bool (*isTransitioning)(void* self);
+    // Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded.
+    HaylenResult (*pushScene)(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error);
+    // Puts a scene that its maker built whole in place of the scene on top of the stack, and loads it first when it is not loaded or preloaded.
+    HaylenResult (*replaceScene)(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error);
+    // Takes scenes off the stack from the top down until the level of scenes remains, and uncovers the scene left on top. A stack with that many scenes or fewer stays as it is.
+    HaylenResult (*popTo)(void* self, uint32_t level, const HaylenScenesScenesChange* options, HaylenError* error);
+    // Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended.
+    HaylenResult (*preload)(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error);
+    // Unloads a preloaded scene that no change took, stopping its load when it still runs.
+    HaylenResult (*cancelPreload)(void* self, HaylenObject scene, HaylenError* error);
+    // Tells whether a scene is preloaded and no change took it yet.
+    HaylenResult (*isPreloaded)(void* self, HaylenObject scene, bool* result, HaylenError* error);
+    // Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops the changes that wait.
+    HaylenResult (*clear)(void* self, HaylenError* error);
+    // Lends the scene at a position of the stack, counted from 0 at the bottom.
+    HaylenResult (*getScene)(void* self, uint32_t index, HaylenObject* result, HaylenError* error);
+    // Tells how much of the loading view of the change still shows, which falls from 1 to 0 while it fades out.
+    float (*getLoadingViewOpacity)(void* self);
+    // Makes the effect of a transition that a renderer or a plugin added by name, with the easing curve of a straight line.
+    HaylenResult (*makeEffect)(void* self, HaylenString name, const HaylenScenesScenesEffectOptions* options, HaylenObject* result, HaylenError* error);
 } HaylenScenesScenesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenScenesSceneTypesTable`.
@@ -92,6 +166,17 @@ typedef struct HaylenScenesSceneTypesTable {
     // Removes a type of scene. The scenes of the type that the stack holds keep their hooks until they unload.
     HaylenResult (*remove)(void* self, HaylenHandle type, HaylenError* error);
 } HaylenScenesSceneTypesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenScenesEffectsTable`.
+static const char HAYLEN_SCENES_EFFECTS_SERVICE[] = "haylen.scenes.Effects";
+
+// The effects of transitions that renderers and plugins add by name, which a change names in `transition` and `makeEffect` of `haylen.scenes.Scenes` makes.
+typedef struct HaylenScenesEffectsTable {
+    // Adds a factory of an effect under its name and an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject factory, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an effect.
+    HaylenResult (*remove)(void* self, HaylenHandle factory, HaylenError* error);
+} HaylenScenesEffectsTable;
 
 #ifdef __cplusplus
 }

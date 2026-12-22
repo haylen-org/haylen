@@ -19,13 +19,53 @@
           "documentation": "The next scene could not load."
         }
       ]
+    },
+    {
+      "name": "Direction",
+      "documentation": "The direction that an effect of a transition moves in, such as the side that a slide leaves through.",
+      "values": [
+        {
+          "name": "left",
+          "documentation": "Toward the left edge."
+        },
+        {
+          "name": "right",
+          "documentation": "Toward the right edge."
+        },
+        {
+          "name": "up",
+          "documentation": "Toward the top edge."
+        },
+        {
+          "name": "down",
+          "documentation": "Toward the bottom edge."
+        },
+        {
+          "name": "upLeft",
+          "documentation": "Toward the top left corner."
+        },
+        {
+          "name": "upRight",
+          "documentation": "Toward the top right corner."
+        },
+        {
+          "name": "downLeft",
+          "documentation": "Toward the bottom left corner."
+        },
+        {
+          "name": "downRight",
+          "documentation": "Toward the bottom right corner."
+        }
+      ]
     }
   ],
   "interfaces": [
     {
       "name": "SceneType",
       "documentation": "A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "load",
@@ -218,6 +258,83 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Scene",
+      "documentation": "A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are.",
+      "lua": {
+        "reason": "Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one."
+      },
+      "functions": [
+        {
+          "name": "release",
+          "documentation": "Lets go of the scene, which the service calls once it took the scene or refused it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Transition",
+      "documentation": "A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are.",
+      "lua": {
+        "reason": "Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one."
+      },
+      "functions": [
+        {
+          "name": "release",
+          "documentation": "Lets go of the transition, which the service calls once it took the transition or refused it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "LoadingView",
+      "documentation": "A view that its maker built whole, which shows while the next scene of a change loads, such as a view of scripts. The service of the engine takes back the views that the engine lends as they are.",
+      "lua": {
+        "reason": "Scripts give their loading views in the options of `haylen.scene`, which lends them to the service, so no script implements one."
+      },
+      "functions": [
+        {
+          "name": "release",
+          "documentation": "Lets go of the view, which the service calls once it took the view or refused it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "EffectFactory",
+      "documentation": "Makes the effect of a transition that a change names, which a renderer or a plugin adds by name, such as the effects of the 2D renderer.",
+      "lua": {
+        "reason": "Scripts add their effects with `scene.addEffect`, which hands the service a factory that calls the function of the script."
+      },
+      "functions": [
+        {
+          "name": "make",
+          "documentation": "Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Scenes.EffectOptions>",
+              "documentation": "The direction and the color that the change asks for."
+            }
+          ],
+          "returns": {
+            "type": "object<Transition>",
+            "documentation": "The transition of the effect, which the caller releases."
+          }
+        }
+      ]
     }
   ],
   "services": [
@@ -225,7 +342,9 @@
       "name": "Scenes",
       "kind": "singleton",
       "documentation": "The stack of scenes of one engine. A change starts at the next update and plays its transition on real time, so it runs while the game is paused, and changes that the app asks for during a change wait for it in order.",
-      "lua": {"module": "haylen.scene"},
+      "lua": {
+        "module": "haylen.scene"
+      },
       "structs": [
         {
           "name": "Ended",
@@ -255,7 +374,7 @@
             {
               "name": "transition",
               "type": "string",
-              "documentation": "The name of the effect of the transition, or an empty text for a change without one."
+              "documentation": "The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it."
             },
             {
               "name": "seconds",
@@ -265,7 +384,22 @@
             {
               "name": "easing",
               "type": "string",
-              "documentation": "The name of the easing curve of the transition, or an empty text for a straight line."
+              "documentation": "The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own."
+            },
+            {
+              "name": "custom",
+              "type": "object<Transition>",
+              "documentation": "A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or a null object."
+            },
+            {
+              "name": "inputDuringChange",
+              "type": "bool",
+              "documentation": "Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it."
+            },
+            {
+              "name": "motionReduction",
+              "type": "enum<core.MotionReduction>",
+              "documentation": "What the transition does while the system asks for reduced motion, which the change reads when it starts."
             },
             {
               "name": "owner",
@@ -276,6 +410,53 @@
               "name": "ended",
               "type": "callback<Ended>",
               "documentation": "The callback that hears how the change ended, or an empty callback."
+            }
+          ]
+        },
+        {
+          "name": "Loading",
+          "documentation": "How the next scene of a push or a replace loads, which a caller chains to its change. A change without it loads without a view, unloads a replaced scene before the load and fades no view.",
+          "fields": [
+            {
+              "name": "view",
+              "type": "object<LoadingView>",
+              "documentation": "The view that shows while the next scene loads, which the service releases, or a null object for a change that shows the covered frame of the transition or the current scenes."
+            },
+            {
+              "name": "delay",
+              "type": "f32",
+              "documentation": "The seconds the load runs before the view shows."
+            },
+            {
+              "name": "minimumTime",
+              "type": "f32",
+              "documentation": "The seconds the view stays once it shows."
+            },
+            {
+              "name": "fadeOut",
+              "type": "f32",
+              "documentation": "The seconds the view takes to fade out into the covered frame of an effect that covers the screen, where 0 removes it at once."
+            },
+            {
+              "name": "unloadBeforeLoad",
+              "type": "bool",
+              "documentation": "Whether the replaced scene exits and unloads at full cover of an effect that covers the screen before the next scene loads, for a lower peak of memory, instead of staying until the next scene loaded."
+            }
+          ]
+        },
+        {
+          "name": "EffectOptions",
+          "documentation": "How an effect of a transition draws.",
+          "fields": [
+            {
+              "name": "direction",
+              "type": "enum<Direction>",
+              "documentation": "The direction that the effect moves in."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color that the effect fades through or fills with."
             }
           ]
         }
@@ -395,6 +576,199 @@
             "type": "bool",
             "documentation": "Whether a change plays."
           }
+        },
+        {
+          "name": "pushScene",
+          "documentation": "Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "object<Scene>",
+              "documentation": "The scene, which the service releases, also when the call fails."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change plays."
+            }
+          ]
+        },
+        {
+          "name": "replaceScene",
+          "documentation": "Puts a scene that its maker built whole in place of the scene on top of the stack, and loads it first when it is not loaded or preloaded.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "object<Scene>",
+              "documentation": "The scene, which the service releases, also when the call fails."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change plays."
+            }
+          ]
+        },
+        {
+          "name": "popTo",
+          "documentation": "Takes scenes off the stack from the top down until the level of scenes remains, and uncovers the scene left on top. A stack with that many scenes or fewer stays as it is.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "level",
+              "type": "u32",
+              "documentation": "The number of scenes that remain."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change plays, whose parameters it ignores."
+            }
+          ]
+        },
+        {
+          "name": "preload",
+          "documentation": "Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "object<Scene>",
+              "documentation": "The scene, which the service releases, also when the call fails."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "The parameters of the load, its owner and its callback, whose transition it ignores."
+            }
+          ]
+        },
+        {
+          "name": "cancelPreload",
+          "documentation": "Unloads a preloaded scene that no change took, stopping its load when it still runs.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "object<Scene>",
+              "documentation": "The scene, which the service releases. A scene that is not preloaded fails with `invalid`."
+            }
+          ]
+        },
+        {
+          "name": "isPreloaded",
+          "documentation": "Tells whether a scene is preloaded and no change took it yet.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "object<Scene>",
+              "documentation": "The scene, which the service releases."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the scene waits preloaded."
+          }
+        },
+        {
+          "name": "clear",
+          "documentation": "Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops the changes that wait.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "getScene",
+          "documentation": "Lends the scene at a position of the stack, counted from 0 at the bottom.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The position of the scene."
+            }
+          ],
+          "returns": {
+            "type": "object<Scene>",
+            "documentation": "The scene, which the caller releases, or a null object past the top of the stack."
+          }
+        },
+        {
+          "name": "getLoadingViewOpacity",
+          "documentation": "Tells how much of the loading view of the change still shows, which falls from 1 to 0 while it fades out.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "f32",
+            "documentation": "The opacity of the loading view."
+          }
+        },
+        {
+          "name": "makeEffect",
+          "documentation": "Makes the effect of a transition that a renderer or a plugin added by name, with the easing curve of a straight line.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the effect, such as `fade`."
+            },
+            {
+              "name": "options",
+              "type": "struct<EffectOptions>",
+              "documentation": "How the effect draws."
+            }
+          ],
+          "returns": {
+            "type": "object<Transition>",
+            "documentation": "The transition of the effect, which the caller releases, or a null object for a name that no effect holds."
+          }
         }
       ]
     },
@@ -402,7 +776,9 @@
       "name": "SceneTypes",
       "kind": "registry",
       "documentation": "The types of scenes that plugins add by name, which `Scenes.push` and `Scenes.replace` make scenes of.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "add",
@@ -446,6 +822,61 @@
               "name": "type",
               "type": "handle<SceneType>",
               "documentation": "The handle of the type."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Effects",
+      "kind": "registry",
+      "documentation": "The effects of transitions that renderers and plugins add by name, which a change names in `transition` and `makeEffect` of `haylen.scenes.Scenes` makes.",
+      "lua": {
+        "module": "haylen.scene"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a factory of an effect under its name and an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the effect, which no other effect holds."
+            },
+            {
+              "name": "factory",
+              "type": "object<EffectFactory>",
+              "documentation": "The factory of the effect."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the effect, or 0 for an effect that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<EffectFactory>",
+            "documentation": "The handle of the effect in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an effect.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "factory",
+              "type": "handle<EffectFactory>",
+              "documentation": "The handle of the effect."
             }
           ]
         }

@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <format>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -11,28 +12,32 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/TransitionEffect.hpp"
+#include "haylen/scenes/LoadingViewClient.hpp"
+#include "haylen/scenes/LoadingViewObject.hpp"
+#include "haylen/scenes/SceneObject.hpp"
+#include "haylen/scenes/TransitionObject.hpp"
 
 namespace haylen::scenes {
 
 HaylenHandle ScenesService::push(std::string_view type, const ScenesClient::Change& options) {
-    core::SceneManager::Options change = toOptions(options);
+    core::SceneManager::Options change = toOptions(options, take(options));
     std::shared_ptr<PluginScene> scene = makeScene(type);
     stack.push(scene, std::move(change));
     return scene->getHandle();
 }
 
 HaylenHandle ScenesService::replace(std::string_view type, const ScenesClient::Change& options) {
-    core::SceneManager::Options change = toOptions(options);
+    core::SceneManager::Options change = toOptions(options, take(options));
     std::shared_ptr<PluginScene> scene = makeScene(type);
     stack.replace(scene, std::move(change));
     return scene->getHandle();
 }
 
 void ScenesService::pop(const ScenesClient::Change& options) {
-    core::SceneManager::Options change = toOptions(options);
+    core::SceneManager::Options change = toOptions(options, take(options));
     stack.pop(std::move(change.transition), std::move(change.completion), std::move(change.owner));
 }
 
@@ -54,6 +59,79 @@ bool ScenesService::isTransitioning() noexcept {
     return stack.isTransitioning();
 }
 
+void ScenesService::pushScene(SceneClient scene, const ScenesClient::Change& options) {
+    std::shared_ptr<core::Scene> taken = takeScene(scene);
+    Lent lent = take(options);
+    lent.missing = !scene.isPresent();
+    lent.foreign = lent.foreign || (!taken && !lent.missing);
+    core::SceneManager::Options change = toOptions(options, std::move(lent));
+    stack.push(std::move(taken), std::move(change));
+}
+
+void ScenesService::replaceScene(SceneClient scene, const ScenesClient::Change& options) {
+    std::shared_ptr<core::Scene> taken = takeScene(scene);
+    Lent lent = take(options);
+    lent.missing = !scene.isPresent();
+    lent.foreign = lent.foreign || (!taken && !lent.missing);
+    core::SceneManager::Options change = toOptions(options, std::move(lent));
+    stack.replace(std::move(taken), std::move(change));
+}
+
+void ScenesService::popTo(std::uint32_t level, const ScenesClient::Change& options) {
+    core::SceneManager::Options change = toOptions(options, take(options));
+    stack.popTo(level, std::move(change.transition), std::move(change.completion), std::move(change.owner));
+}
+
+// A preload takes the parameters, the owner and the callback of the change, and lets go of its transition and its loading view.
+void ScenesService::preload(SceneClient scene, const ScenesClient::Change& options) {
+    std::shared_ptr<core::Scene> taken = takeScene(scene);
+    Lent lent = take(options);
+    lent.missing = !scene.isPresent();
+    lent.foreign = lent.foreign || (!taken && !lent.missing);
+    core::SceneManager::Options change = toOptions(options, std::move(lent));
+    stack.preload(std::move(taken), std::move(change.parameters), std::move(change.completion), std::move(change.owner));
+}
+
+void ScenesService::cancelPreload(SceneClient scene) {
+    const std::shared_ptr<core::Scene> taken = requireScene(scene);
+    if (!stack.isPreloaded(*taken)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The scene is not preloaded, or a change took it already.");
+    }
+
+    stack.cancelPreload(*taken);
+}
+
+bool ScenesService::isPreloaded(SceneClient scene) {
+    const std::shared_ptr<core::Scene> taken = requireScene(scene);
+    return stack.isPreloaded(*taken);
+}
+
+void ScenesService::clear() {
+    stack.clear();
+}
+
+SceneClient ScenesService::getScene(std::uint32_t index) {
+    if (index >= stack.size()) {
+        return {};
+    }
+
+    const std::shared_ptr<core::Scene>& scene = *(stack.begin() + index);
+    return SceneObject::lend(scene);
+}
+
+float ScenesService::getLoadingViewOpacity() noexcept {
+    return stack.getLoadingViewOpacity();
+}
+
+TransitionClient ScenesService::makeEffect(std::string_view name, const ScenesClient::EffectOptions& options) {
+    std::shared_ptr<core::TransitionEffect> effect = stack.makeEffect(name, {.direction = options.direction, .color = options.color});
+    if (!effect) {
+        return {};
+    }
+
+    return TransitionObject::lend(std::move(effect), {});
+}
+
 void ScenesService::forgetEnded() {
     made.removeIf([](const std::weak_ptr<PluginScene>& scene) { return scene.expired(); });
 }
@@ -71,13 +149,77 @@ std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {
     return scene;
 }
 
-// A transition with a duration draws the effect of its name, and a change without a name switches the scenes at once.
-core::SceneManager::Transition ScenesService::toTransition(const ScenesClient::Change& options) const {
+std::shared_ptr<core::Scene> ScenesService::takeScene(SceneClient scene) noexcept {
+    if (!scene.isPresent()) {
+        return nullptr;
+    }
+
+    const SceneObject* lent = SceneObject::find(scene);
+    std::shared_ptr<core::Scene> taken = lent == nullptr ? nullptr : lent->getScene();
+    scene.release();
+    return taken;
+}
+
+ScenesService::Lent ScenesService::take(const ScenesClient::Change& options) {
+    Lent lent;
+    if (options.custom.isPresent()) {
+        const TransitionObject* transition = TransitionObject::find(options.custom);
+        lent.custom = true;
+        lent.foreign = transition == nullptr;
+        if (transition != nullptr) {
+            lent.effect = transition->getEffect();
+            lent.curve = transition->getCurve();
+        }
+
+        options.custom.release();
+    }
+
+    const auto* loading = core::ContractChain::find<HaylenScenesScenesLoading>(options.next, HAYLEN_SCENES_SCENES_LOADING_TYPE);
+    const LoadingViewClient view = loading == nullptr ? LoadingViewClient() : LoadingViewClient(loading->view);
+    if (view.isPresent()) {
+        const LoadingViewObject* lentView = LoadingViewObject::find(view);
+        lent.foreign = lent.foreign || lentView == nullptr;
+        if (lentView != nullptr) {
+            lent.view = lentView->getView();
+        }
+
+        view.release();
+    }
+
+    return lent;
+}
+
+std::shared_ptr<core::Scene> ScenesService::requireScene(SceneClient scene) {
+    if (!scene.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The call needs the scene.");
+    }
+
+    std::shared_ptr<core::Scene> taken = takeScene(scene);
+    if (!taken) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The scenes of the engine take only the scenes that the engine lends, such as the scenes of scripts.");
+    }
+
+    return taken;
+}
+
+// A transition with a duration draws its custom effect or the effect of its name, and a change without either switches the scenes at once.
+core::SceneManager::Transition ScenesService::toTransition(const ScenesClient::Change& options, Lent& lent) const {
     if (!std::isfinite(options.seconds) || options.seconds < 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The seconds of a transition must be a finite number of 0 or more.");
     }
 
-    core::SceneManager::Transition transition;
+    core::SceneManager::Transition transition{.blockInput = !options.inputDuringChange, .motionReduction = options.motionReduction};
+    if (lent.custom) {
+        if (!options.transition.empty() || !options.easing.empty()) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "A change with a custom transition names no effect and no easing curve, since the custom transition holds both.");
+        }
+
+        transition.duration = options.seconds;
+        transition.ease = std::move(lent.curve);
+        transition.effect = std::move(lent.effect);
+        return transition;
+    }
+
     if (options.transition.empty()) {
         if (options.seconds > 0.0F) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, "A transition that lasts needs the name of its effect, such as \"fade\".");
@@ -128,9 +270,33 @@ core::SceneManager::Completion ScenesService::toCompletion(const ScenesClient::C
     // clang-format on
 }
 
-core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change& options) const {
+// The callback is held first, so a change that the service refuses, for an object of another implementation or a value that does not fit, releases it too.
+core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change& options, Lent lent) const {
     core::SceneManager::Completion completion = toCompletion(options);
-    core::SceneManager::Options change{.transition = toTransition(options), .parameters = options.parameters};
+    if (lent.missing) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A change that brings a scene needs the scene.");
+    }
+
+    if (lent.foreign) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The scenes of the engine take only the scenes, transitions and loading views that the engine lends, such as those of scripts.");
+    }
+
+    core::SceneManager::Options change{.transition = toTransition(options, lent), .parameters = options.parameters};
+    const auto* loading = core::ContractChain::find<HaylenScenesScenesLoading>(options.next, HAYLEN_SCENES_SCENES_LOADING_TYPE);
+    if (loading != nullptr) {
+        for (const float seconds : {loading->delay, loading->minimumTime, loading->fadeOut}) {
+            if (!std::isfinite(seconds) || seconds < 0.0F) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The seconds of the delay, the shortest time and the fade of a loading view must be finite numbers of 0 or more.");
+            }
+        }
+
+        change.loading = std::move(lent.view);
+        change.loadingDelay = loading->delay;
+        change.minimumLoadingTime = loading->minimumTime;
+        change.loadingFadeOut = loading->fadeOut;
+        change.unloadBeforeLoad = loading->unloadBeforeLoad;
+    }
+
     change.completion = std::move(completion);
     change.owner = lifetimes->toLifetime(options.owner);
     return change;

@@ -92,6 +92,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/LogSinks.cpp
   src/core/PluginsBinding.cpp
   src/core/SceneBinding.cpp
+  src/core/ScriptedEffectFactory.cpp
   src/core/ScriptedLoadingView.cpp
   src/core/ScriptedProcessModeSource.cpp
   src/core/ScriptedScene.cpp

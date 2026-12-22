@@ -5,10 +5,14 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/LoadingView.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/lua/Options.hpp"
-#include "runtime/Owners.hpp"
+#include "haylen/math/EasingCurve.hpp"
+#include "haylen/scenes/SceneClient.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
 
 struct lua_State;
 
@@ -23,26 +27,34 @@ class SceneBinding final {
     static void pushLoad(lua_State* L, haylen::core::SceneLoad& load);
 
   private:
+    // A change that a script describes, which lends its transition and its loading view to the service only once every option was read, right before the call that releases them. The change chains its loading, so the request stays where it was made.
+    struct Request {
+        haylen::scenes::ScenesClient::Change change;
+        std::shared_ptr<haylen::core::TransitionEffect> effect;
+        haylen::math::EasingCurve ease;
+        std::shared_ptr<haylen::core::LoadingView> view;
+        haylen::scenes::ScenesClient::Loading loading;
+        HaylenScenesScenesLoading chained{};
+    };
+
     // The effect of a transition that names none.
     static constexpr std::string_view kDefaultEffect = "fade";
     static constexpr std::array<std::string_view, 7> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion"};
     static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 
-    [[nodiscard]] static haylen::core::SceneManager::Transition readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields);
-    [[nodiscard]] static haylen::core::Lifetime readOwnerLifetime(lua_State* L, int options);
-    [[nodiscard]] static haylen::core::SceneManager::Options readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields);
-    [[nodiscard]] static haylen::core::SceneManager::Options readChange(lua_State* L);
-
-    // Returns the completion of a change or a preload, which calls the `onComplete` of the options at index, when there are some, and settles the promise it pushes onto the stack.
+    [[nodiscard]] static haylen::scenes::ScenesClient getClient(lua_State* L);
+    static void readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request);
+    static void readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request);
+    // Reads the change of a push or a replace, with the scene at index 1 and its options at index 2.
+    static void readChange(lua_State* L, Request& request);
+    static void lend(Request& request);
 
     static void pushScene(lua_State* L, const haylen::core::Scene& scene);
-
-    static int addEffect(lua_State* L);
-
-    // Makes the effect of a factory of Lua for the options of a change, or nothing once the owner of the factory is gone.
-    [[nodiscard]] static std::shared_ptr<haylen::core::TransitionEffect> makeEffect(const lua::Owners::Function& factory, lua_State* L, const haylen::core::TransitionEffect::Options& options);
+    // Pushes the table of a lent scene, or `false` for a scene that scripts did not make, and releases the lent scene.
+    static void pushLent(lua_State* L, haylen::scenes::SceneClient scene);
     static void pushLoadFailure(lua_State* L, const haylen::core::SceneManager::SceneLoadFailed& failure);
 
+    static int addEffect(lua_State* L);
     static int push(lua_State* L);
     static int replace(lua_State* L);
     static int pop(lua_State* L);

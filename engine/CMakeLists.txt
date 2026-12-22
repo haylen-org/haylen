@@ -800,10 +800,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/WindowRequestsService.cpp
   src/platform/WindowPlacement.cpp
   src/plugins/BuiltInPlugins.cpp
+  src/scenes/EffectsService.cpp
+  src/scenes/LoadingViewObject.cpp
   src/scenes/PluginScene.cpp
+  src/scenes/SceneObject.cpp
   src/scenes/SceneTypesService.cpp
   src/scenes/ScenesPlugin.cpp
   src/scenes/ScenesService.cpp
+  src/scenes/TransitionObject.cpp
   src/storage/AppGroup.cpp
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp

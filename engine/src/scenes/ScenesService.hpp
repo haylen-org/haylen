@@ -1,15 +1,23 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EasingRegistry.hpp"
+#include "haylen/core/LoadingView.hpp"
+#include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SlotMap.hpp"
+#include "haylen/core/TransitionEffect.hpp"
+#include "haylen/math/EasingCurve.hpp"
+#include "haylen/scenes/SceneClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/scenes/ScenesProvider.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
 #include "scenes/PluginScene.hpp"
 #include "scenes/SceneTypesService.hpp"
 
@@ -20,7 +28,7 @@ class LifetimesService;
 
 namespace haylen::scenes {
 
-// The provider of `haylen.scenes.Scenes`, which changes the stack of the scenes plugin with scenes of the types that plugins added. A change keeps its callback until it ends or its owner ends, and the handle of a scene goes stale once the scene left the stack and unloaded.
+// The provider of `haylen.scenes.Scenes`, which changes the stack of the scenes plugin with scenes of the types that plugins added and with the scenes, transitions and loading views that the engine lends, such as those of scripts, and refuses those of other implementations with `unsupported`. A change keeps its callback until it ends or its owner ends, and the handle of a scene goes stale once the scene left the stack and unloaded.
 class ScenesService final : public ScenesProvider {
   public:
     ScenesService(core::SceneManager& manager, const SceneTypesService& sceneTypes) noexcept : stack(manager), types(sceneTypes) {}
@@ -37,15 +45,48 @@ class ScenesService final : public ScenesProvider {
     [[nodiscard]] HaylenOwner getOwner(HaylenHandle scene) override;
     [[nodiscard]] std::uint32_t getDepth() noexcept override;
     [[nodiscard]] bool isTransitioning() noexcept override;
+    void pushScene(SceneClient scene, const ScenesClient::Change& options) override;
+    void replaceScene(SceneClient scene, const ScenesClient::Change& options) override;
+    void popTo(std::uint32_t level, const ScenesClient::Change& options) override;
+    void preload(SceneClient scene, const ScenesClient::Change& options) override;
+    void cancelPreload(SceneClient scene) override;
+    [[nodiscard]] bool isPreloaded(SceneClient scene) override;
+    void clear() override;
+    [[nodiscard]] SceneClient getScene(std::uint32_t index) override;
+    [[nodiscard]] float getLoadingViewOpacity() noexcept override;
+    [[nodiscard]] TransitionClient makeEffect(std::string_view name, const ScenesClient::EffectOptions& options) override;
+
+    [[nodiscard]] std::span<const std::uint64_t> getKnownChains() const noexcept override {
+        return kChains;
+    }
 
     // Forgets the scenes that left, so their handles go stale.
     void forgetEnded();
 
   private:
+    // The objects that a call lends, which the service takes back and releases before anything of the call can fail.
+    struct Lent {
+        std::shared_ptr<core::TransitionEffect> effect;
+        math::EasingCurve curve;
+        std::shared_ptr<core::LoadingView> view;
+        bool custom = false;
+        bool missing = false;
+        bool foreign = false;
+    };
+
+    static constexpr std::array<std::uint64_t, 1> kChains{HAYLEN_SCENES_SCENES_LOADING_TYPE};
+
+    // Takes the scene back, or returns null for a missing scene or a scene of another implementation, and releases the object of a scene that is there.
+    [[nodiscard]] static std::shared_ptr<core::Scene> takeScene(SceneClient scene) noexcept;
+    [[nodiscard]] static std::shared_ptr<core::Scene> requireScene(SceneClient scene);
+
+    // Takes back the custom transition and the loading view of a change and releases their objects.
+    [[nodiscard]] static Lent take(const ScenesClient::Change& options);
+
     [[nodiscard]] std::shared_ptr<PluginScene> makeScene(std::string_view type);
-    [[nodiscard]] core::SceneManager::Transition toTransition(const ScenesClient::Change& options) const;
+    [[nodiscard]] core::SceneManager::Transition toTransition(const ScenesClient::Change& options, Lent& lent) const;
     [[nodiscard]] core::SceneManager::Completion toCompletion(const ScenesClient::Change& options) const;
-    [[nodiscard]] core::SceneManager::Options toOptions(const ScenesClient::Change& options) const;
+    [[nodiscard]] core::SceneManager::Options toOptions(const ScenesClient::Change& options, Lent lent) const;
 
     core::SceneManager& stack;
     const SceneTypesService& types;

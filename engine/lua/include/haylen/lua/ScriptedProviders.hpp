@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `650964f22b4ea7ecca65a54eefd4caabd5b58766c7476ccd0eb0c00d579ce927`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `28296acbfb4b664a0f15f011ecdb83cbcc9c1bd3016675c4f6f218c6c3f52013`.
 #pragma once
 
 #include <array>
@@ -69,6 +69,7 @@
 #include "haylen/lua/platform/ScriptedWebTransports.hpp"
 #include "haylen/lua/platform/ScriptedWindow.hpp"
 #include "haylen/lua/platform/ScriptedWindowSize.hpp"
+#include "haylen/lua/scenes/ScriptedEffects.hpp"
 #include "haylen/lua/scenes/ScriptedSceneTypes.hpp"
 #include "haylen/lua/scenes/ScriptedScenes.hpp"
 #include "haylen/lua/storage/ScriptedPreferences.hpp"
@@ -280,6 +281,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.scenes.SceneTypes") {
             return std::make_unique<haylen::lua::scenes::ScriptedSceneTypes>();
+        }
+        if (service == "haylen.scenes.Effects") {
+            return std::make_unique<haylen::lua::scenes::ScriptedEffects>();
         }
         if (service == "haylen.spatial2d.Indexes2D") {
             return std::make_unique<haylen::lua::spatial2d::ScriptedIndexes2D>();

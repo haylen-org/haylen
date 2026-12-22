@@ -1175,7 +1175,7 @@ void openOverview(haylen::core::Engine& engine, Overview& overview, HaylenOwner 
     const haylen::scenes::SceneTypesClient types(engine.findObject(haylen::core::Names::intern(haylen::scenes::SceneTypesClient::kName)));
     const haylen::scenes::ScenesClient scenes(engine.findObject(haylen::core::Names::intern(haylen::scenes::ScenesClient::kName)));
     (void)types.add("maps.Overview", overview.getClient(), owner);
-    (void)scenes.push("maps.Overview", {.parameters = {}, .transition = "fade", .seconds = 0.5F, .easing = "quadOut", .owner = owner, .ended = {}, .next = nullptr});
+    (void)scenes.push("maps.Overview", {.parameters = {}, .transition = "fade", .seconds = 0.5F, .easing = "quadOut", .custom = {}, .inputDuringChange = false, .motionReduction = haylen::core::MotionReduction::Keep, .owner = owner, .ended = {}, .next = nullptr});
 }
 ```
 

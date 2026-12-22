@@ -1,0 +1,41 @@
+#pragma once
+
+#include <memory>
+
+#include "haylen/math/EasingCurve.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
+#include "haylen/scenes/TransitionProvider.hpp"
+
+namespace haylen::core {
+class TransitionEffect;
+}
+
+namespace haylen::scenes {
+
+// The effect of a transition of the engine with the easing curve of its progress, lent as an object of the contract, which a change of `haylen.scenes.Scenes` takes as its `custom` transition and which `makeEffect` and the factories of effects return, while the service of the engine takes the effect and the curve behind it back as they are.
+class TransitionObject final : public TransitionProvider {
+  public:
+    // Lends the effect with its curve and returns the client of the lent object, which the receiver releases once.
+    [[nodiscard]] static TransitionClient lend(std::shared_ptr<core::TransitionEffect> effect, math::EasingCurve curve);
+
+    // Returns the lent transition of the engine behind an object of the contract, or null for a transition of another implementation.
+    [[nodiscard]] static TransitionObject* find(const TransitionClient& transition) noexcept;
+
+    [[nodiscard]] const std::shared_ptr<core::TransitionEffect>& getEffect() const noexcept {
+        return effect;
+    }
+
+    [[nodiscard]] const math::EasingCurve& getCurve() const noexcept {
+        return curve;
+    }
+
+    void release() noexcept override;
+
+  private:
+    TransitionObject(std::shared_ptr<core::TransitionEffect> lent, math::EasingCurve lentCurve) noexcept;
+
+    std::shared_ptr<core::TransitionEffect> effect;
+    math::EasingCurve curve;
+};
+
+} // namespace haylen::scenes

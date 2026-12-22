@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `313f39a1f34fb1092e4e6004a99b36858a01e895117ea828263c1aebea5f3f16`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `dd30feb60fd9d33da65c724b9d06e61f2dba41486ef8da72ba080a9edc047ce8`.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,9 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/scenes/SceneClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
 
 namespace haylen::scenes {
 
@@ -47,6 +49,16 @@ class ScenesProvider {
     [[nodiscard]] virtual HaylenOwner getOwner(HaylenHandle scene) = 0;
     [[nodiscard]] virtual std::uint32_t getDepth() noexcept = 0;
     [[nodiscard]] virtual bool isTransitioning() noexcept = 0;
+    virtual void pushScene(SceneClient scene, const ScenesClient::Change& options) = 0;
+    virtual void replaceScene(SceneClient scene, const ScenesClient::Change& options) = 0;
+    virtual void popTo(std::uint32_t level, const ScenesClient::Change& options) = 0;
+    virtual void preload(SceneClient scene, const ScenesClient::Change& options) = 0;
+    virtual void cancelPreload(SceneClient scene) = 0;
+    [[nodiscard]] virtual bool isPreloaded(SceneClient scene) = 0;
+    virtual void clear() = 0;
+    [[nodiscard]] virtual SceneClient getScene(std::uint32_t index) = 0;
+    [[nodiscard]] virtual float getLoadingViewOpacity() noexcept = 0;
+    [[nodiscard]] virtual TransitionClient makeEffect(std::string_view name, const ScenesClient::EffectOptions& options) = 0;
 
   protected:
     ScenesProvider() = default;
@@ -91,8 +103,73 @@ class ScenesProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "isTransitioning", {}}, [&]() noexcept { return static_cast<ScenesProvider*>(self)->isTransitioning(); });
     }
 
+    static HaylenResult pushSceneEntry(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "pushScene", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pushScene");
+            static_cast<ScenesProvider*>(self)->pushScene(SceneClient(scene), ScenesClient::Change::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult replaceSceneEntry(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "replaceScene", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replaceScene");
+            static_cast<ScenesProvider*>(self)->replaceScene(SceneClient(scene), ScenesClient::Change::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult popToEntry(void* self, uint32_t level, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "popTo", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "popTo");
+            static_cast<ScenesProvider*>(self)->popTo(level, ScenesClient::Change::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult preloadEntry(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "preload", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "preload");
+            static_cast<ScenesProvider*>(self)->preload(SceneClient(scene), ScenesClient::Change::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult cancelPreloadEntry(void* self, HaylenObject scene, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "cancelPreload", {}}, [&] { static_cast<ScenesProvider*>(self)->cancelPreload(SceneClient(scene)); });
+    }
+
+    static HaylenResult isPreloadedEntry(void* self, HaylenObject scene, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "isPreloaded", {}}, [&] { *result = static_cast<ScenesProvider*>(self)->isPreloaded(SceneClient(scene)); });
+    }
+
+    static HaylenResult clearEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "clear", {}}, [&] { static_cast<ScenesProvider*>(self)->clear(); });
+    }
+
+    static HaylenResult getSceneEntry(void* self, uint32_t index, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "getScene", {}}, [&] { *result = static_cast<ScenesProvider*>(self)->getScene(index).getObject(); });
+    }
+
+    static float getLoadingViewOpacityEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "getLoadingViewOpacity", {}}, [&]() noexcept { return static_cast<ScenesProvider*>(self)->getLoadingViewOpacity(); });
+    }
+
+    static HaylenResult makeEffectEntry(void* self, HaylenString name, const HaylenScenesScenesEffectOptions* options, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "makeEffect", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_EFFECT_OPTIONS_TYPE, "haylen.scenes.Scenes.EffectOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "makeEffect");
+            *result = static_cast<ScenesProvider*>(self)->makeEffect(haylen::core::ContractValues::fromC(name), ScenesClient::EffectOptions::fromC(*options)).getObject();
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenScenesScenesTable& getTable() noexcept {
-        static constexpr HaylenScenesScenesTable table{.push = &ScenesProvider::pushEntry, .replace = &ScenesProvider::replaceEntry, .pop = &ScenesProvider::popEntry, .getOwner = &ScenesProvider::getOwnerEntry, .getDepth = &ScenesProvider::getDepthEntry, .isTransitioning = &ScenesProvider::isTransitioningEntry};
+        static constexpr HaylenScenesScenesTable table{.push = &ScenesProvider::pushEntry, .replace = &ScenesProvider::replaceEntry, .pop = &ScenesProvider::popEntry, .getOwner = &ScenesProvider::getOwnerEntry, .getDepth = &ScenesProvider::getDepthEntry, .isTransitioning = &ScenesProvider::isTransitioningEntry, .pushScene = &ScenesProvider::pushSceneEntry, .replaceScene = &ScenesProvider::replaceSceneEntry, .popTo = &ScenesProvider::popToEntry, .preload = &ScenesProvider::preloadEntry, .cancelPreload = &ScenesProvider::cancelPreloadEntry, .isPreloaded = &ScenesProvider::isPreloadedEntry, .clear = &ScenesProvider::clearEntry, .getScene = &ScenesProvider::getSceneEntry, .getLoadingViewOpacity = &ScenesProvider::getLoadingViewOpacityEntry, .makeEffect = &ScenesProvider::makeEffectEntry};
         return table;
     }
 };

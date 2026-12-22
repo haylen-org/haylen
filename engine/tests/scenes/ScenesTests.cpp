@@ -12,13 +12,27 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/scenes/Direction.hpp"
+#include "haylen/scenes/EffectFactoryProvider.hpp"
+#include "haylen/scenes/EffectsClient.hpp"
+#include "haylen/scenes/LoadingViewProvider.hpp"
 #include "haylen/scenes/Outcome.hpp"
+#include "haylen/scenes/SceneClient.hpp"
+#include "haylen/scenes/SceneObject.hpp"
+#include "haylen/scenes/SceneProvider.hpp"
 #include "haylen/scenes/SceneTypeProvider.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
+#include "haylen/scenes/TransitionObject.hpp"
+#include "haylen/scenes/TransitionProvider.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/RecordingEffect.hpp"
+#include "support/RecordingScene.hpp"
 
 namespace haylen::scenes {
 
@@ -74,6 +88,28 @@ class ScenesTest : public ::testing::Test {
         int interfaces = 0;
     };
 
+    // A scene, a transition and a loading view of another implementation, which the service of the engine refuses and releases.
+    class Foreign final : public SceneProvider, public TransitionProvider, public LoadingViewProvider {
+      public:
+        void release() noexcept override {
+            ++releases;
+        }
+
+        int releases = 0;
+    };
+
+    // A factory of an effect of a plugin, which lends the same recording effect for every change and keeps the directions it was asked for.
+    class Factory final : public EffectFactoryProvider {
+      public:
+        TransitionClient make(const ScenesClient::EffectOptions& options) override {
+            directions.push_back(options.direction);
+            return TransitionObject::lend(effect, {});
+        }
+
+        std::shared_ptr<test::RecordingEffect> effect = std::make_shared<test::RecordingEffect>(0.5F, 1.0F);
+        std::vector<Direction> directions;
+    };
+
     // Counts the releases of the callbacks that hold it.
     class Witness final {
       public:
@@ -102,7 +138,7 @@ class ScenesTest : public ::testing::Test {
     }
 
     [[nodiscard]] static ScenesClient::Change change() {
-        return {.parameters = core::Variant(), .transition = "", .seconds = 0.0F, .easing = "", .owner = 0, .ended = {}, .next = nullptr};
+        return {.parameters = core::Variant(), .transition = "", .seconds = 0.0F, .easing = "", .custom = {}, .inputDuringChange = false, .motionReduction = core::MotionReduction::Keep, .owner = 0, .ended = {}, .next = nullptr};
     }
 
     [[nodiscard]] ScenesClient::Change recorded() {
@@ -114,6 +150,11 @@ class ScenesTest : public ::testing::Test {
     [[nodiscard]] HaylenCallback record() {
         auto witness = std::make_shared<Witness>(releases);
         return core::ContractCallback::make<ScenesClient::Ended>([this, witness](const ScenesClient::Ended& ended) { endings.push_back(std::format("{} {}", core::EnumNames<Outcome>::name(ended.outcome), ended.message)); });
+    }
+
+    // A loading that chains no view and unloads nothing before the load.
+    [[nodiscard]] static ScenesClient::Loading quickLoading() {
+        return {.view = {}, .delay = 0.0F, .minimumTime = 0.0F, .fadeOut = 0.0F, .unloadBeforeLoad = false, .next = nullptr};
     }
 
     [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
@@ -227,6 +268,105 @@ TEST_F(ScenesTest, RefusesWhatItCannotPlay) {
     EXPECT_EQ(releases, 5);
     EXPECT_TRUE(endings.empty());
     EXPECT_EQ(scenes.getDepth(), 0U);
+}
+
+// The scenes, the custom transitions and the loading views that the engine lends play on the stack as they are, so the scripts reach the scenes through the contract alone.
+TEST_F(ScenesTest, PlaysTheScenesThatTheEngineLends) {
+    std::vector<std::string> log;
+    auto menu = std::make_shared<test::RecordingScene>("menu", log);
+    auto level = std::make_shared<test::RecordingScene>("level", log);
+    scenes.pushScene(SceneObject::lend(menu), recorded());
+    fixture.frames(2);
+    ASSERT_EQ(scenes.getDepth(), 1U);
+    const SceneClient bottom = scenes.getScene(0);
+    const SceneObject* lent = SceneObject::find(bottom);
+    ASSERT_NE(lent, nullptr);
+    EXPECT_EQ(lent->getScene(), menu);
+    bottom.release();
+    EXPECT_FALSE(scenes.getScene(1).isPresent());
+
+    scenes.preload(SceneObject::lend(level), recorded());
+    fixture.frames(1);
+    EXPECT_TRUE(scenes.isPreloaded(SceneObject::lend(level)));
+
+    auto effect = std::make_shared<test::RecordingEffect>(0.5F, 1.0F);
+    ScenesClient::Change options = recorded();
+    options.seconds = 0.5F;
+    options.custom = TransitionObject::lend(effect, {});
+    const HaylenScenesScenesLoading loading = ScenesClient::Loading::toC(quickLoading());
+    options.next = &loading.header;
+    scenes.replaceScene(SceneObject::lend(level), options);
+    fixture.frames(8, 0.1);
+    EXPECT_FALSE(effect->progresses.empty());
+    EXPECT_FALSE(scenes.isPreloaded(SceneObject::lend(level)));
+    EXPECT_EQ(scenes.getDepth(), 1U);
+
+    scenes.popTo(0, recorded());
+    fixture.frames(2);
+    EXPECT_EQ(scenes.getDepth(), 0U);
+    EXPECT_EQ(endings, (std::vector<std::string>{"completed ", "completed ", "completed ", "completed "}));
+    EXPECT_EQ(releases, 4);
+}
+
+// The service of the engine refuses the scenes, transitions and views of other implementations, which it cannot run, and releases them and the callback of the change.
+TEST_F(ScenesTest, RefusesTheObjectsOfOtherImplementations) {
+    std::vector<std::string> log;
+    auto menu = std::make_shared<test::RecordingScene>("menu", log);
+    Foreign foreign;
+    EXPECT_EQ(resultOf([&] { scenes.pushScene(foreign.SceneProvider::getClient(), recorded()); }), HAYLEN_RESULT_UNSUPPORTED);
+
+    ScenesClient::Change options = recorded();
+    options.custom = foreign.TransitionProvider::getClient();
+    EXPECT_EQ(resultOf([&] { scenes.pushScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_UNSUPPORTED);
+
+    ScenesClient::Loading viewed = quickLoading();
+    viewed.view = foreign.LoadingViewProvider::getClient();
+    const HaylenScenesScenesLoading loading = ScenesClient::Loading::toC(viewed);
+    options = recorded();
+    options.next = &loading.header;
+    EXPECT_EQ(resultOf([&] { scenes.replaceScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(resultOf([&] { (void)scenes.isPreloaded(foreign.SceneProvider::getClient()); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(resultOf([&] { scenes.cancelPreload(SceneObject::lend(menu)); }), HAYLEN_RESULT_INVALID);
+
+    options = recorded();
+    options.transition = "fade";
+    options.custom = TransitionObject::lend(std::make_shared<test::RecordingEffect>(0.5F, 1.0F), {});
+    EXPECT_EQ(resultOf([&] { scenes.pushScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_INVALID);
+
+    EXPECT_EQ(foreign.releases, 4);
+    EXPECT_EQ(releases, 4);
+    EXPECT_TRUE(endings.empty());
+    EXPECT_TRUE(log.empty());
+    EXPECT_EQ(scenes.getDepth(), 0U);
+}
+
+// A plugin names an effect in `haylen.scenes.Effects`, which a change asks for by its name and `makeEffect` makes with the options of the change, until the plugin removes it.
+TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
+    Factory factory;
+    const EffectsClient effects(engine->findObject(core::Names::intern(EffectsClient::kName)));
+    const HaylenHandle added = effects.add("test.band", factory.getClient(), owner);
+    EXPECT_EQ(resultOf([&] { (void)effects.add("test.band", factory.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+
+    const TransitionClient made = scenes.makeEffect("test.band", {.direction = Direction::UpRight, .color = math::Color::white(), .next = nullptr});
+    const TransitionObject* lent = TransitionObject::find(made);
+    ASSERT_NE(lent, nullptr);
+    EXPECT_EQ(lent->getEffect(), factory.effect);
+    made.release();
+    EXPECT_EQ(factory.directions, std::vector<Direction>{Direction::UpRight});
+
+    (void)scenes.push("test.Journal", change());
+    fixture.frames(1);
+    ScenesClient::Change options = recorded();
+    options.transition = "test.band";
+    options.seconds = 0.3F;
+    (void)scenes.replace("test.Journal", options);
+    fixture.frames(6, 0.1);
+    EXPECT_FALSE(factory.effect->progresses.empty());
+    EXPECT_EQ(endings, std::vector<std::string>{"completed "});
+
+    effects.remove(added);
+    EXPECT_FALSE(scenes.makeEffect("test.band", {.direction = Direction::Left, .color = math::Color::black(), .next = nullptr}).isPresent());
+    EXPECT_EQ(resultOf([&] { effects.remove(added); }), HAYLEN_RESULT_STALE);
 }
 
 // A type needs a name of its plugin that no other type holds, and goes with its owner or its removal, while the scenes of the type keep their hooks.

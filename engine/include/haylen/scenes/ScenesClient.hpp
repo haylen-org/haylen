@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `f7212282f1416871fe60f1bf952bc45b4e419cab9e67060cb20ed4684b7e7c4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8d50dd3114a888370a136aeb417828ade1143d2c38bec4d76ada3931d9f7f695`.
 #pragma once
 
 #include <cstdint>
@@ -8,8 +8,14 @@
 #include "haylen/contract/c/HaylenScenes.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/scenes/Direction.hpp"
+#include "haylen/scenes/LoadingViewClient.hpp"
 #include "haylen/scenes/Outcome.hpp"
+#include "haylen/scenes/SceneClient.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
 
 namespace haylen::scenes {
 
@@ -45,6 +51,9 @@ class ScenesClient final {
         std::string_view transition{};
         float seconds{};
         std::string_view easing{};
+        TransitionClient custom{};
+        bool inputDuringChange{};
+        haylen::core::MotionReduction motionReduction{};
         HaylenOwner owner{};
         HaylenCallback ended{};
         const HaylenStruct* next = nullptr;
@@ -57,6 +66,9 @@ class ScenesClient final {
             result.transition = haylen::core::ContractValues::toC(value.transition);
             result.seconds = value.seconds;
             result.easing = haylen::core::ContractValues::toC(value.easing);
+            result.custom = value.custom.getObject();
+            result.inputDuringChange = value.inputDuringChange;
+            result.motionReduction = static_cast<std::uint32_t>(value.motionReduction);
             result.owner = value.owner;
             result.ended = value.ended;
             return result;
@@ -67,8 +79,66 @@ class ScenesClient final {
             result.transition = haylen::core::ContractValues::fromC(value.transition);
             result.seconds = value.seconds;
             result.easing = haylen::core::ContractValues::fromC(value.easing);
+            result.custom = TransitionClient(value.custom);
+            result.inputDuringChange = value.inputDuringChange;
+            result.motionReduction = static_cast<haylen::core::MotionReduction>(value.motionReduction);
             result.owner = value.owner;
             result.ended = value.ended;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How the next scene of a push or a replace loads, which a caller chains to its change. A change without it loads without a view, unloads a replaced scene before the load and fades no view.
+    struct Loading {
+        LoadingViewClient view{};
+        float delay{};
+        float minimumTime{};
+        float fadeOut{};
+        bool unloadBeforeLoad{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenScenesScenesLoading toC(const Loading& value) noexcept {
+            HaylenScenesScenesLoading result{};
+            result.header.type = HAYLEN_SCENES_SCENES_LOADING_TYPE;
+            result.header.next = value.next;
+            result.view = value.view.getObject();
+            result.delay = value.delay;
+            result.minimumTime = value.minimumTime;
+            result.fadeOut = value.fadeOut;
+            result.unloadBeforeLoad = value.unloadBeforeLoad;
+            return result;
+        }
+        [[nodiscard]] static Loading fromC(const HaylenScenesScenesLoading& value) noexcept {
+            Loading result;
+            result.view = LoadingViewClient(value.view);
+            result.delay = value.delay;
+            result.minimumTime = value.minimumTime;
+            result.fadeOut = value.fadeOut;
+            result.unloadBeforeLoad = value.unloadBeforeLoad;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How an effect of a transition draws.
+    struct EffectOptions {
+        Direction direction{};
+        haylen::math::Color color{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenScenesScenesEffectOptions toC(const EffectOptions& value) noexcept {
+            HaylenScenesScenesEffectOptions result{};
+            result.header.type = HAYLEN_SCENES_SCENES_EFFECT_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.direction = static_cast<std::uint32_t>(value.direction);
+            result.color = haylen::core::ContractValues::toC(value.color);
+            return result;
+        }
+        [[nodiscard]] static EffectOptions fromC(const HaylenScenesScenesEffectOptions& value) noexcept {
+            EffectOptions result;
+            result.direction = static_cast<Direction>(value.direction);
+            result.color = haylen::core::ContractValues::fromC(value.color);
             result.next = value.header.next;
             return result;
         }
@@ -125,6 +195,75 @@ class ScenesClient final {
 
     [[nodiscard]] bool isTransitioning() const noexcept {
         return table->isTransitioning(self);
+    }
+
+    void pushScene(SceneClient scene, const ScenesClient::Change& options) const {
+        const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pushScene(self, scene.getObject(), &optionsValue, failure.getError());
+        failure.check(code, kName, "pushScene");
+    }
+
+    void replaceScene(SceneClient scene, const ScenesClient::Change& options) const {
+        const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->replaceScene(self, scene.getObject(), &optionsValue, failure.getError());
+        failure.check(code, kName, "replaceScene");
+    }
+
+    void popTo(std::uint32_t level, const ScenesClient::Change& options) const {
+        const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->popTo(self, level, &optionsValue, failure.getError());
+        failure.check(code, kName, "popTo");
+    }
+
+    void preload(SceneClient scene, const ScenesClient::Change& options) const {
+        const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->preload(self, scene.getObject(), &optionsValue, failure.getError());
+        failure.check(code, kName, "preload");
+    }
+
+    void cancelPreload(SceneClient scene) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->cancelPreload(self, scene.getObject(), failure.getError());
+        failure.check(code, kName, "cancelPreload");
+    }
+
+    [[nodiscard]] bool isPreloaded(SceneClient scene) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->isPreloaded(self, scene.getObject(), &result, failure.getError());
+        failure.check(code, kName, "isPreloaded");
+        return result;
+    }
+
+    void clear() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->clear(self, failure.getError());
+        failure.check(code, kName, "clear");
+    }
+
+    [[nodiscard]] SceneClient getScene(std::uint32_t index) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getScene(self, index, &result, failure.getError());
+        failure.check(code, kName, "getScene");
+        return SceneClient(result);
+    }
+
+    [[nodiscard]] float getLoadingViewOpacity() const noexcept {
+        return table->getLoadingViewOpacity(self);
+    }
+
+    [[nodiscard]] TransitionClient makeEffect(std::string_view name, const ScenesClient::EffectOptions& options) const {
+        const HaylenScenesScenesEffectOptions optionsValue = ScenesClient::EffectOptions::toC(options);
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeEffect(self, haylen::core::ContractValues::toC(name), &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "makeEffect");
+        return TransitionClient(result);
     }
 
   private:

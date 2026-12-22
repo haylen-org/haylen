@@ -7,6 +7,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/scenes/EffectsClient.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 
@@ -18,6 +19,7 @@ void ScenesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(manager);
     definition.provide(ScenesClient::kName, scenesService.getObject());
     definition.provide(SceneTypesClient::kName, typesService.getObject());
+    definition.provide(EffectsClient::kName, effectsService.getObject());
     definition.hook<&ScenesPlugin::followChange>(core::Stages::kPlatform);
     definition.hook<&ScenesPlugin::stepScenes>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.nodes", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::updateScenes>(core::Stages::kUpdate, {.before = {}, .after = {"haylen.lua"}});
@@ -34,6 +36,7 @@ void ScenesPlugin::start(core::Engine& engine) {
     manager.start(engine);
     typesService.start(owners);
     scenesService.start(engine, owners);
+    effectsService.start(owners.getClient());
 
     core::EventBus& events = engine.getEvents();
     const core::EventBus::Options first{.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}};
@@ -47,6 +50,7 @@ void ScenesPlugin::start(core::Engine& engine) {
 void ScenesPlugin::stop(core::Engine&) {
     manager.close();
     typesService.clear();
+    effectsService.stop();
 }
 
 // A change plays on real time, so it asks for the frames of an app that redraws on change until it ends.

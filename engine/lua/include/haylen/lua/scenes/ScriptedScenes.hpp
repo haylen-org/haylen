@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e02d06ef08a0f542e80f1eda49a411df51d36f79e0fa39cf82450067d07a547`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eb9b92514afa40d9bcb97b2a48f964052956d9c9db5c59cd01e50a5d9eaf7afa`.
 #pragma once
 
 #include <exception>
@@ -9,10 +9,13 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/scenes/Outcome.hpp"
+#include "haylen/scenes/SceneClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/scenes/ScenesProvider.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
 
 namespace haylen::lua::scenes {
 
@@ -104,6 +107,120 @@ class ScriptedScenes final : public haylen::scenes::ScenesProvider, public hayle
         return result;
     }
 
+    void pushScene(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        runMethod("pushScene", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            pushScenesScenesChange(L, options);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void replaceScene(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        runMethod("replaceScene", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            pushScenesScenesChange(L, options);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void popTo(std::uint32_t level, const haylen::scenes::ScenesClient::Change& options) override {
+        // clang-format off
+        runMethod("popTo", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, level);
+            pushScenesScenesChange(L, options);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void preload(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        runMethod("preload", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            pushScenesScenesChange(L, options);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void cancelPreload(haylen::scenes::SceneClient scene) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        runMethod("cancelPreload", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] bool isPreloaded(haylen::scenes::SceneClient scene) override {
+        haylen::lua::ContractValues::Lent lent;
+        bool result{};
+        // clang-format off
+        runMethod("isPreloaded", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void clear() override {
+        // clang-format off
+        runMethod("clear", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] haylen::scenes::SceneClient getScene(std::uint32_t index) override {
+        haylen::scenes::SceneClient result{};
+        // clang-format off
+        runMethod("getScene", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = readScenesSceneObject(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] float getLoadingViewOpacity() noexcept override {
+        float result{};
+        try {
+            // clang-format off
+            runMethod("getLoadingViewOpacity", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<float>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] haylen::scenes::TransitionClient makeEffect(std::string_view name, const haylen::scenes::ScenesClient::EffectOptions& options) override {
+        haylen::scenes::TransitionClient result{};
+        // clang-format off
+        runMethod("makeEffect", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, name);
+            pushScenesScenesEffectOptions(L, options);
+            callMethod(L, 2, 1);
+            result = readScenesTransitionObject(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
   private:
     static void callScenesScenesEnded(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -113,7 +230,7 @@ class ScriptedScenes final : public haylen::scenes::ScenesProvider, public hayle
     }
 
     static void pushScenesScenesChange(lua_State* L, const haylen::scenes::ScenesClient::Change& value) {
-        lua_createtable(L, 0, 6);
+        lua_createtable(L, 0, 9);
         haylen::lua::VariantConverter::push(L, value.parameters);
         lua_setfield(L, -2, "parameters");
         haylen::lua::Stack::push(L, value.transition);
@@ -122,10 +239,33 @@ class ScriptedScenes final : public haylen::scenes::ScenesProvider, public hayle
         lua_setfield(L, -2, "seconds");
         haylen::lua::Stack::push(L, value.easing);
         lua_setfield(L, -2, "easing");
+        haylen::lua::ContractValues::pushObject(L, value.custom.getObject(), "haylen.scenes.Transition");
+        lua_setfield(L, -2, "custom");
+        haylen::lua::Stack::push(L, value.inputDuringChange);
+        lua_setfield(L, -2, "inputDuringChange");
+        haylen::lua::Stack::push(L, value.motionReduction);
+        lua_setfield(L, -2, "motionReduction");
         haylen::lua::ContractValues::pushOwner(L, value.owner);
         lua_setfield(L, -2, "owner");
         haylen::lua::ContractValues::pushCallback(L, value.ended, &callScenesScenesEnded);
         lua_setfield(L, -2, "ended");
+    }
+
+    static void pushScenesScenesEffectOptions(lua_State* L, const haylen::scenes::ScenesClient::EffectOptions& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.direction);
+        lua_setfield(L, -2, "direction");
+        haylen::lua::Stack::push(L, value.color);
+        lua_setfield(L, -2, "color");
+    }
+
+    [[nodiscard]] static haylen::scenes::SceneClient readScenesSceneObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.scenes.Scene", object)) {
+            return haylen::scenes::SceneClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Scene", false);
+        return haylen::scenes::SceneClient();
     }
 
     [[nodiscard]] static haylen::scenes::ScenesClient::Ended readScenesScenesEnded(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
@@ -143,6 +283,15 @@ class ScriptedScenes final : public haylen::scenes::ScenesProvider, public hayle
         }
         lua_pop(L, 1);
         return result;
+    }
+
+    [[nodiscard]] static haylen::scenes::TransitionClient readScenesTransitionObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.scenes.Transition", object)) {
+            return haylen::scenes::TransitionClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Transition", false);
+        return haylen::scenes::TransitionClient();
     }
 };
 

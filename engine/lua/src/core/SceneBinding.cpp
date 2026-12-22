@@ -3,18 +3,24 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "core/EventsBinding.hpp"
+#include "core/ScriptedEffectFactory.hpp"
 #include "core/ScriptedLoadingView.hpp"
 #include "core/ScriptedScene.hpp"
 #include "core/ScriptedTransition.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -30,6 +36,13 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/scenes/Direction.hpp"
+#include "haylen/scenes/EffectsClient.hpp"
+#include "haylen/scenes/LoadingViewObject.hpp"
+#include "haylen/scenes/Outcome.hpp"
+#include "haylen/scenes/SceneObject.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
+#include "haylen/scenes/TransitionObject.hpp"
 #include "modules/SceneModule.hpp"
 #include "nodes/WorldBinding.hpp"
 #include "runtime/Owners.hpp"
@@ -45,17 +58,22 @@ template <> struct Type<haylen::core::SceneLoad> {
 
 namespace haylen::lua::core {
 
+haylen::scenes::ScenesClient SceneBinding::getClient(lua_State* L) {
+    return lua::Runtime::getEngine(L).getClient<haylen::scenes::ScenesClient>();
+}
+
 // A transition with a duration draws the effect that `effect` names, with its direction and color, or a custom effect table, and fades through its color, black by default, without one.
-haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields) {
-    haylen::core::SceneManager::Transition transition;
+void SceneBinding::readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request) {
     if (!fields) {
-        return transition;
+        return;
     }
 
-    fields->read("duration", transition.duration);
-    fields->read("ease", transition.ease);
-    fields->read("blockInput", transition.blockInput);
-    fields->read("reducedMotion", transition.motionReduction);
+    bool blockInput = true;
+    fields->read("duration", request.change.seconds);
+    fields->read("ease", request.ease);
+    fields->read("blockInput", blockInput);
+    fields->read("reducedMotion", request.change.motionReduction);
+    request.change.inputDuringChange = !blockInput;
 
     if (lua_getfield(L, index, "effect") == LUA_TTABLE) {
         lua_getfield(L, index, "color");
@@ -67,9 +85,9 @@ haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L
             throw std::invalid_argument("A custom transition effect takes no color or direction.");
         }
 
-        transition.effect = std::make_shared<lua::core::ScriptedTransition>(L, -1);
+        request.effect = std::make_shared<lua::core::ScriptedTransition>(L, -1);
         lua_pop(L, 1);
-        return transition;
+        return;
     }
 
     if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TSTRING) {
@@ -78,50 +96,77 @@ haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L
 
     lua_pop(L, 1);
 
-    // The renderers offer the built-in effects to the scene manager by name, such as the effects of the 2D renderer.
+    // The renderers and the scripts offer their effects to the scenes by name, such as the effects of the 2D renderer.
     std::string name(kDefaultEffect);
-    haylen::core::TransitionEffect::Options options;
+    haylen::scenes::ScenesClient::EffectOptions options{.direction = haylen::scenes::Direction::Left, .color = haylen::math::Color::black(), .next = nullptr};
     fields->read("effect", name);
     fields->read("direction", options.direction);
     fields->read("color", options.color);
 
-    std::shared_ptr<haylen::core::TransitionEffect> effect = lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().makeEffect(name, options);
-    if (!effect) {
+    const haylen::scenes::TransitionClient made = getClient(L).makeEffect(name, options);
+    if (!made.isPresent()) {
         lua_pushfstring(L, "unknown value '%s'", name.c_str());
         lua::Table::raiseFieldError(L, "effect");
     }
 
-    if (transition.duration > 0.0F) {
-        transition.effect = std::move(effect);
+    const haylen::scenes::TransitionObject* lent = haylen::scenes::TransitionObject::find(made);
+    std::shared_ptr<haylen::core::TransitionEffect> effect = lent == nullptr ? nullptr : lent->getEffect();
+    made.release();
+    if (!effect) {
+        throw std::runtime_error(std::format("The plugin that provides the scenes made the transition effect \"{}\" itself, so the change cannot ease it with its own curve.", name));
     }
 
-    return transition;
+    if (request.change.seconds > 0.0F) {
+        request.effect = std::move(effect);
+    }
 }
 
-haylen::core::SceneManager::Options SceneBinding::readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields) {
-    haylen::core::SceneManager::Options options{.transition = readTransition(L, index, fields)};
+void SceneBinding::readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request) {
+    const haylen::core::SceneManager::Options defaults;
+    request.loading = {.view = {}, .delay = defaults.loadingDelay, .minimumTime = defaults.minimumLoadingTime, .fadeOut = defaults.loadingFadeOut, .unloadBeforeLoad = defaults.unloadBeforeLoad, .next = nullptr};
+    readTransition(L, index, fields, request);
     if (!fields) {
-        return options;
+        return;
     }
 
-    fields->read("loadingDelay", options.loadingDelay);
-    fields->read("minimumLoadingTime", options.minimumLoadingTime);
-    fields->read("loadingFadeOut", options.loadingFadeOut);
-    fields->read("unloadBeforeLoad", options.unloadBeforeLoad);
+    fields->read("loadingDelay", request.loading.delay);
+    fields->read("minimumLoadingTime", request.loading.minimumTime);
+    fields->read("loadingFadeOut", request.loading.fadeOut);
+    fields->read("unloadBeforeLoad", request.loading.unloadBeforeLoad);
 
     if (lua_getfield(L, index, "parameters") != LUA_TNIL) {
-        options.parameters = lua::VariantConverter::read(L, -1);
+        request.change.parameters = lua::VariantConverter::read(L, -1);
     }
 
     lua_pop(L, 1);
 
     if (lua_getfield(L, index, "loading") != LUA_TNIL) {
         lua::Table::requireType(L, "loading", LUA_TTABLE);
-        options.loading = std::make_shared<lua::core::ScriptedLoadingView>(L, -1);
+        request.view = std::make_shared<lua::core::ScriptedLoadingView>(L, -1);
     }
 
     lua_pop(L, 1);
-    return options;
+}
+
+void SceneBinding::readChange(lua_State* L, Request& request) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    (void)lua::core::ScriptedScene::readProcessMode(L, 1);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kChangeFields});
+    readOptions(L, 2, fields, request);
+}
+
+// The objects that the service releases are lent last, once nothing of the script can fail before the call.
+void SceneBinding::lend(Request& request) {
+    if (request.effect) {
+        request.change.custom = haylen::scenes::TransitionObject::lend(std::move(request.effect), std::move(request.ease));
+    }
+
+    if (request.view) {
+        request.loading.view = haylen::scenes::LoadingViewObject::lend(std::move(request.view));
+    }
+
+    request.chained = haylen::scenes::ScenesClient::Loading::toC(request.loading);
+    request.change.next = &request.chained.header;
 }
 
 // Pushes the table of a Lua scene, or `false` for a scene pushed from C++, so positions in lists stay aligned.
@@ -132,6 +177,18 @@ void SceneBinding::pushScene(lua_State* L, const haylen::core::Scene& scene) {
     }
 
     lua_pushboolean(L, 0);
+}
+
+void SceneBinding::pushLent(lua_State* L, haylen::scenes::SceneClient scene) {
+    const haylen::scenes::SceneObject* lent = haylen::scenes::SceneObject::find(scene);
+    const std::shared_ptr<haylen::core::Scene> taken = lent == nullptr ? nullptr : lent->getScene();
+    scene.release();
+    if (!taken) {
+        lua_pushboolean(L, 0);
+        return;
+    }
+
+    pushScene(L, *taken);
 }
 
 void SceneBinding::pushLoadFailure(lua_State* L, const haylen::core::SceneManager::SceneLoadFailed& failure) {
@@ -146,43 +203,49 @@ void SceneBinding::pushLoad(lua_State* L, haylen::core::SceneLoad& load) {
     lua::Userdata::emplace<haylen::core::SceneLoad>(L, load.weak_from_this());
 }
 
-// Reads the change of a push or a replace, with the scene at index 1 and its options at index 2.
-haylen::core::SceneManager::Options SceneBinding::readChange(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    (void)lua::core::ScriptedScene::readProcessMode(L, 1);
-    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kChangeFields});
-    return readOptions(L, 2, fields);
-}
-
 // Asks for a change with `push(scene, options)`, which returns nothing, since the events of the scenes tell how the change goes.
 int SceneBinding::push(lua_State* L) {
-    haylen::core::SceneManager::Options change = readChange(L);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().push(lua::core::ScriptedScene::get(L, 1), std::move(change));
+    Request request;
+    readChange(L, request);
+    const haylen::scenes::ScenesClient scenes = getClient(L);
+    std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
+    lend(request);
+    scenes.pushScene(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
     return 0;
 }
 
 int SceneBinding::replace(lua_State* L) {
-    haylen::core::SceneManager::Options change = readChange(L);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().replace(lua::core::ScriptedScene::get(L, 1), std::move(change));
+    Request request;
+    readChange(L, request);
+    const haylen::scenes::ScenesClient scenes = getClient(L);
+    std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
+    lend(request);
+    scenes.replaceScene(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
     return 0;
 }
 
 int SceneBinding::pop(lua_State* L) {
-    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransitionFields});
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().pop(readTransition(L, 1, fields));
+    Request request;
+    readOptions(L, 1, lua::Options::find(L, 1, {kTransitionFields}), request);
+    lend(request);
+    getClient(L).pop(request.change);
     return 0;
 }
 
 int SceneBinding::popTo(lua_State* L) {
-    const auto level = lua::Stack::read<std::size_t>(L, 1);
-    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kTransitionFields});
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popTo(level, readTransition(L, 2, fields));
+    const auto level = lua::Stack::read<std::uint32_t>(L, 1);
+    Request request;
+    readOptions(L, 2, lua::Options::find(L, 2, {kTransitionFields}), request);
+    lend(request);
+    getClient(L).popTo(level, request.change);
     return 0;
 }
 
 int SceneBinding::popToRoot(lua_State* L) {
-    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransitionFields});
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popToRoot(readTransition(L, 1, fields));
+    Request request;
+    readOptions(L, 1, lua::Options::find(L, 1, {kTransitionFields}), request);
+    lend(request);
+    getClient(L).popTo(1, request.change);
     return 0;
 }
 
@@ -190,32 +253,37 @@ int SceneBinding::popToRoot(lua_State* L) {
 int SceneBinding::preloadAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     (void)lua::core::ScriptedScene::readProcessMode(L, 1);
-    haylen::core::Variant parameters = lua::VariantConverter::read(L, 2);
+    Request request;
+    request.change.parameters = lua::VariantConverter::read(L, 2);
     lua::Promise::checkOptions(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
+    std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
+    const std::weak_ptr<lua::core::ScriptedScene> held = scene;
     const lua::Promise promise(engine);
     const lua::Promise::Failure dropped{.code = "cancelled", .message = "The call \"scene.preloadAsync\" was cancelled."};
-    const haylen::core::Lifetime owner = readOwnerLifetime(L, 3);
     // clang-format off
-    engine.getService<haylen::core::SceneManager>().preload(scene, std::move(parameters), [promise, dropped](const haylen::core::SceneManager::Result& result) {
-        if (result.error) {
-            promise.rejectHandled(result.error->what());
+    request.change.ended = haylen::core::ContractCallback::make<haylen::scenes::ScenesClient::Ended>([promise, dropped](const haylen::scenes::ScenesClient::Ended& ended) {
+        if (ended.outcome == haylen::scenes::Outcome::Failed) {
+            promise.rejectHandled(std::string(ended.message));
             return;
         }
 
-        if (result.outcome != haylen::scenes::Outcome::Completed) {
+        if (ended.outcome != haylen::scenes::Outcome::Completed) {
             promise.rejectHandled(dropped);
             return;
         }
 
         promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
-    }, owner);
-    promise.tie(L, 3, "scene.preloadAsync", [&engine, held = std::weak_ptr<lua::core::ScriptedScene>(scene)] {
+    });
+    // clang-format on
+    lend(request);
+    getClient(L).preload(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
+    // clang-format off
+    promise.tie(L, 3, "scene.preloadAsync", [&engine, held] {
         const std::shared_ptr<lua::core::ScriptedScene> preloaded = held.lock();
-        haylen::core::SceneManager& scenes = engine.getService<haylen::core::SceneManager>();
-        if (preloaded && scenes.isPreloaded(*preloaded)) {
-            scenes.cancelPreload(*preloaded);
+        const haylen::scenes::ScenesClient scenes = engine.findClient<haylen::scenes::ScenesClient>();
+        if (preloaded && scenes.isPresent() && scenes.isPreloaded(haylen::scenes::SceneObject::lend(preloaded))) {
+            scenes.cancelPreload(haylen::scenes::SceneObject::lend(preloaded));
         }
     });
     // clang-format on
@@ -223,72 +291,65 @@ int SceneBinding::preloadAsync(lua_State* L) {
     return 1;
 }
 
-// The lifetime of the `owner` of the options at index, or of the default owner when they name none, so a completion never runs for an owner that ended.
-haylen::core::Lifetime SceneBinding::readOwnerLifetime(lua_State* L, int options) {
-    const std::optional<lua::Options> fields = lua_istable(L, options) ? std::optional(lua::Options::unchecked(L, options)) : std::nullopt;
-    const int owner = lua::Owners::pushOwner(L, fields);
-    if (owner == 0) {
-        return {};
-    }
-
-    const haylen::core::Lifetime lifetime = lua::Owners::getLifetime(L, owner);
-    lua_pop(L, 1);
-    return lifetime;
-}
-
 int SceneBinding::clear(lua_State* L) {
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().clear();
+    getClient(L).clear();
     return 0;
 }
 
 int SceneBinding::size(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().size());
+    lua::Stack::push(L, getClient(L).getDepth());
     return 1;
 }
 
 int SceneBinding::top(lua_State* L) {
-    const haylen::core::Scene* scene = lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().getTop();
-    if (scene == nullptr || dynamic_cast<const lua::core::ScriptedScene*>(scene) == nullptr) {
+    const haylen::scenes::ScenesClient scenes = getClient(L);
+    const std::uint32_t depth = scenes.getDepth();
+    if (depth == 0) {
         lua_pushnil(L);
         return 1;
     }
 
-    pushScene(L, *scene);
+    pushLent(L, scenes.getScene(depth - 1));
+    if (lua_isboolean(L, -1)) {
+        lua_pop(L, 1);
+        lua_pushnil(L);
+    }
+
     return 1;
 }
 
 // Returns the scene at a position counted from 1 at the bottom of the stack, or `nil` past its ends.
 int SceneBinding::at(lua_State* L) {
     const auto index = lua::Stack::read<lua_Integer>(L, 1);
-    const haylen::core::SceneManager& scenes = lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>();
-    if (index < 1 || static_cast<std::size_t>(index) > scenes.size()) {
+    const haylen::scenes::ScenesClient scenes = getClient(L);
+    if (index < 1 || index > static_cast<lua_Integer>(scenes.getDepth())) {
         lua_pushnil(L);
         return 1;
     }
 
-    pushScene(L, scenes.at(static_cast<std::size_t>(index - 1)));
+    pushLent(L, scenes.getScene(static_cast<std::uint32_t>(index - 1)));
     return 1;
 }
 
 int SceneBinding::list(lua_State* L) {
-    const haylen::core::SceneManager& scenes = lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>();
-    lua_createtable(L, static_cast<int>(scenes.size()), 0);
-    lua_Integer index = 0;
-    for (const std::shared_ptr<haylen::core::Scene>& scene : scenes) {
-        pushScene(L, *scene);
-        lua_rawseti(L, -2, ++index);
+    const haylen::scenes::ScenesClient scenes = getClient(L);
+    const std::uint32_t depth = scenes.getDepth();
+    lua_createtable(L, static_cast<int>(depth), 0);
+    for (std::uint32_t index = 0; index < depth; ++index) {
+        pushLent(L, scenes.getScene(index));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
     }
 
     return 1;
 }
 
 int SceneBinding::transitioning(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().isTransitioning());
+    lua::Stack::push(L, getClient(L).isTransitioning());
     return 1;
 }
 
 int SceneBinding::loadingViewOpacity(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().getLoadingViewOpacity());
+    lua::Stack::push(L, getClient(L).getLoadingViewOpacity());
     return 1;
 }
 
@@ -378,40 +439,15 @@ int SceneBinding::loadParameters(lua_State* L) {
 
 // Names an effect with `addEffect(name, factory, {owner})`, where `factory(options)` receives the `direction` and `color` of a change that names the effect and returns the table of the effect, which takes the fields of a custom effect.
 int SceneBinding::addEffect(lua_State* L) {
-    std::string name(lua::Stack::read<std::string_view>(L, 1));
+    const auto name = lua::Stack::read<std::string_view>(L, 1);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
-    lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    // clang-format off
-    haylen::core::Connection connection = engine.getService<haylen::core::SceneManager>().addEffect(std::move(name), [factory = listener.function, main](const haylen::core::TransitionEffect::Options& options) {
-        return makeEffect(*factory, main, options);
-    }, listener.lifetime);
-    // clang-format on
-    engine.getService<lua::ScriptPlugin>().getModule<lua::modules::SceneModule>().getEffects().add(connection);
-    lua::Owners::pushConnection(L, listener, std::move(connection));
+    const auto effects = engine.getClient<haylen::scenes::EffectsClient>();
+    auto factory = std::make_shared<lua::core::ScriptedEffectFactory>(effects, listener.function, lua::Runtime::getMainThread(L));
+    factory->attach(effects.add(name, factory->getClient(), 0));
+    engine.getService<lua::ScriptPlugin>().getModule<lua::modules::SceneModule>().keep(factory);
+    lua::Owners::pushConnection(L, listener, haylen::core::Connection(factory));
     return 1;
-}
-
-std::shared_ptr<haylen::core::TransitionEffect> SceneBinding::makeEffect(const lua::Owners::Function& factory, lua_State* L, const haylen::core::TransitionEffect::Options& options) {
-    if (!factory.push(L)) {
-        return nullptr;
-    }
-
-    lua_createtable(L, 0, 2);
-    lua::Stack::push(L, options.direction);
-    lua_setfield(L, -2, "direction");
-    lua::Stack::push(L, options.color);
-    lua_setfield(L, -2, "color");
-    lua::Runtime::protectedCall(L, 1, 1);
-
-    if (!lua_istable(L, -1)) {
-        lua_pop(L, 1);
-        throw std::invalid_argument("The factory of a transition effect must return the table of the effect.");
-    }
-
-    auto effect = std::make_shared<lua::core::ScriptedTransition>(L, -1);
-    lua_pop(L, 1);
-    return effect;
 }
 
 int SceneBinding::open(lua_State* L) {
