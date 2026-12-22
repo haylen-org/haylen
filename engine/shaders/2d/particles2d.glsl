@@ -990,8 +990,8 @@ void write_records(int sub, uint first, uint count, Particle2D particle, float l
     }
 }
 
-// Fires the sub-emitter for the particle at the index in the phase and returns how many records the firings ask for, writing them from the place on when `write` holds: a hit, every firing of the life of a particle that the step spreads along the way it went, and a death in the step, or a birth. The seed of each particle and sub-emitter is the same in both dispatches of a phase.
-uint fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool write) {
+// Fires the sub-emitter for the particle at the index in the phase and gives in `total` how many records the firings ask for, writing them from the place on when `write` holds: a hit, every firing of the life of a particle that the step spreads along the way it went, and a death in the step, or a birth. The seed of each particle and sub-emitter is the same in both dispatches of a phase.
+void fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool write, out uint total) {
     int at = int(setting_word(kSubEmitters + 1)) + sub * kSubEmitterWords;
     uint kind = setting_word(at);
     uint capacity = setting_word(at + 7);
@@ -1013,7 +1013,7 @@ uint fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool
         spread = step_update.x;
     }
 
-    uint total = 0u;
+    total = 0u;
     for (uint repeat = 0u; repeat < times && total < capacity; ++repeat) {
         float probability = setting(at + 4);
         if (probability < 1.0 && !(next_float(seed) < probability)) {
@@ -1028,6 +1028,14 @@ uint fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool
 
         total = min(total + count, capacity);
     }
+}
+
+// Returns how many records the firings of the sub-emitter for the particle at the index ask for in the phase, or none for an index past the particles.
+uint fire_count(bool valid, int sub, Particle2D particle, uint index, uint phase) {
+    uint total = 0u;
+    if (valid) {
+        fire(sub, particle, index, phase, 0u, false, total);
+    }
 
     return total;
 }
@@ -1037,8 +1045,8 @@ uint fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool
 // The workgroups of 128 invocations that scan their values, where each invocation of the workgroup reaches every call.
 shared uint scan_values[128];
 
-// Returns the sum of the values of the invocations before this one in the workgroup, and the sum of every value in `total`.
-uint scan_workgroup(uint value, out uint total) {
+// Leaves in `scan_values` the sum of the values of each invocation and of the invocations before it in the workgroup.
+void scan_inclusive(uint value) {
     uint local = gl_LocalInvocationID.x;
     scan_values[local] = value;
     barrier();
@@ -1048,16 +1056,21 @@ uint scan_workgroup(uint value, out uint total) {
         scan_values[local] += before;
         barrier();
     }
+}
 
+// Returns the sum of the values of the invocations before this one in the workgroup, and the sum of every value in `total`.
+uint scan_workgroup(uint value, out uint total) {
+    scan_inclusive(value);
     total = scan_values[127];
-    uint inclusive = scan_values[local];
+    uint inclusive = scan_values[gl_LocalInvocationID.x];
     barrier();
     return inclusive - value;
 }
 
 uint sum_workgroup(uint value) {
-    uint total;
-    scan_workgroup(value, total);
+    scan_inclusive(value);
+    uint total = scan_values[127];
+    barrier();
     return total;
 }
 
@@ -1240,7 +1253,7 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        total = sum_workgroup(valid ? fire(sub, particle, index, kPhaseStep, 0u, false) : 0u);
+        total = sum_workgroup(fire_count(valid, sub, particle, index, kPhaseStep));
         if (gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         }
@@ -1366,10 +1379,10 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        uint count = valid ? fire(sub, particle, index, kPhaseStep, 0u, false) : 0u;
+        uint count = fire_count(valid, sub, particle, index, kPhaseStep);
         uint first = scan_workgroup(count, total) + state_words[block_of(sub + 1, group)];
         if (count > 0u) {
-            fire(sub, particle, index, kPhaseStep, first, true);
+            fire(sub, particle, index, kPhaseStep, first, true, count);
         }
     }
 }
@@ -1476,13 +1489,13 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        uint fired = valid ? fire(sub, particle, index, kPhaseBirth, 0u, false) : 0u;
+        uint fired = fire_count(valid, sub, particle, index, kPhaseBirth);
         uint total;
         uint first = scan_workgroup(fired, total);
         if (!records && gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         } else if (records && fired > 0u) {
-            fire(sub, particle, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true);
+            fire(sub, particle, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
         }
     }
 }
@@ -1618,13 +1631,13 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        uint fired = valid ? fire(sub, particle, index, kPhaseBirth, 0u, false) : 0u;
+        uint fired = fire_count(valid, sub, particle, index, kPhaseBirth);
         uint total;
         uint first = scan_workgroup(fired, total);
         if (!records && gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         } else if (records && fired > 0u) {
-            fire(sub, particle, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true);
+            fire(sub, particle, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
         }
     }
 }
