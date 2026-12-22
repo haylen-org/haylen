@@ -134,16 +134,16 @@ TEST_F(NodeTree2DTest, PlacesTheListenerOfTheAudioAtItsNode) {
     fixture.frames(1);
 
     const audio::Listener& placed = engine.getService<audio::Audio>().getMixer().getListener();
-    test::VectorExpectations::expectNear({placed.position.x, placed.position.y}, {100.0F, 10.0F});
+    test::VectorExpectations::expectNear(math::Vec2{placed.position.x, placed.position.y}, {100.0F, 10.0F});
     EXPECT_FLOAT_EQ(placed.position.z, 0.0F);
-    test::VectorExpectations::expectNear({placed.up.x, placed.up.y}, {0.0F, 1.0F});
+    test::VectorExpectations::expectNear(math::Vec2{placed.up.x, placed.up.y}, {0.0F, 1.0F});
 
     ear.setX(20.0F);
     fixture.frames(1);
     const auto seconds = static_cast<float>(engine.getClock().getDelta());
     const audio::Listener& moving = engine.getService<audio::Audio>().getMixer().getListener();
-    test::VectorExpectations::expectNear({moving.position.x, moving.position.y}, {100.0F, 20.0F});
-    test::VectorExpectations::expectNear({moving.velocity.x, moving.velocity.y}, {0.0F, 10.0F / seconds});
+    test::VectorExpectations::expectNear(math::Vec2{moving.position.x, moving.position.y}, {100.0F, 20.0F});
+    test::VectorExpectations::expectNear(math::Vec2{moving.velocity.x, moving.velocity.y}, {0.0F, 10.0F / seconds});
 }
 
 } // namespace haylen::nodes2d
