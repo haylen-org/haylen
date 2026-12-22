@@ -14606,6 +14606,7 @@ O `DebugPlugin` se divide nos serviços `Drawings`, `Monitors`, `Console`, `Insp
 - **Complexity:** 9
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-385](#kb-385), [KB-486](#kb-486), [KB-372](#kb-372)
+- **Progress:** No `main`: os renderizadores como serviços `graphics2d::Renderer2D` e `graphics3d::Renderer3D`, a superfície de DirectComposition, o `engine/contract/gpu.json` com o serviço `haylen.gpu.Device` e os tipos `gpu::Api`, `gpu::SurfaceKind`, `gpu::Language` e `gpu::CaptureTool`, o `engine/contract/graphics.json` com a interface `FrameSource` e o registro `haylen.graphics.FrameSources`, e o `graphics2d::DrawList2D`, que a UI grava e o `Renderer2D::drawList` desenha em lote. Faltam a face do `Renderer2D` no contrato e os registros do `Renderer3D`.
 
 #### Description
 
