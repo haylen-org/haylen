@@ -210,7 +210,8 @@ class Collection : public Component {
         builder.template choice<&Collection::physics>("scrollPhysics", {.flags = inspected});
         builder.template property<&Collection::penScrolls>("penScrolls", {.flags = inspected});
         builder.template property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
+        builder.template property<&Collection::cacheAhead>("cacheAhead", {.minimum = 0.0, .maximum = kMaxCache, .flags = inspected});
+        builder.template property<&Collection::cacheBehind>("cacheBehind", {.minimum = 0.0, .maximum = kMaxCache, .flags = inspected});
         builder.template property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
         builder.template choice<&Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
         builder.template custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
@@ -402,7 +403,7 @@ class Collection : public Component {
 
     static constexpr int kMaxLanes = 64;
     static constexpr int kMaxPool = 256;
-    static constexpr float kMaxPrefetch = 4.0F;
+    static constexpr float kMaxCache = 4.0F;
     static constexpr int kStableFrames = 2;
     static constexpr float kSnapDelay = 0.12F;
     static constexpr float kSettleDistance = 0.5F;
@@ -461,7 +462,7 @@ class Collection : public Component {
     void updateGeometry(Context& context, float cross);
     void ensureArranged();
     void arrangeItems();
-    [[nodiscard]] std::optional<Range> findWindow(float prefetchLength) const;
+    [[nodiscard]] std::optional<Range> findWindow(float ahead, float behind) const;
     [[nodiscard]] std::optional<std::size_t> findSticky() const;
     [[nodiscard]] std::optional<Hold> findHold() const;
     void holdView();
@@ -542,7 +543,10 @@ class Collection : public Component {
     bool penScrolls = true;
     bool scrollbarShown = false;
     bool laneReserved = false;
-    float prefetch = 0.5F;
+
+    // The lengths beyond the view, in lengths of the view, where cells are bound ahead of the motion and where the cells that left the view behind it stay bound, so a scroll back shows them without binding them again.
+    float cacheAhead = 0.5F;
+    float cacheBehind = 0.5F;
     int poolSize = 8;
     Selection selection = Selection::None;
     std::optional<std::vector<std::string>> requestedSelection;

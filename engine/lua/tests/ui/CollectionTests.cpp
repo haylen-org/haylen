@@ -19,7 +19,7 @@ class CollectionTest : public ::testing::Test {
     // Mounts `gui` with the collection `list` of rows 60 units tall at the top of the screen, ten of which show, and gives it `count` items in the global `items`.
     void mountRows(int count, const std::string& more = {}) {
         fixture.runLua("ui = require('haylen.ui') items = {} for i = 1, " + std::to_string(count) + " do items[i] = {id = 'i' .. i, title = 'Item ' .. i} end");
-        fixture.runLua("gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, prefetch = 0" + more + ", types = {row = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}}, {placement = 'screen'}) list = gui:collection('list') list:setItems(items)");
+        fixture.runLua("gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, cacheAhead = 0, cacheBehind = 0" + more + ", types = {row = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}}, {placement = 'screen'}) list = gui:collection('list') list:setItems(items)");
         fixture.frames(3);
     }
 
@@ -136,7 +136,7 @@ TEST_F(CollectionTest, ReloadsAndReplacesItemsAtTheCostOfTheItemsItChanges) {
 // Types that join a collection that drew take their estimates before the next frame arranges the items.
 TEST_F(CollectionTest, EstimatesTheTypesThatJoinADrawnCollection) {
     fixture.runLua("ui = require('haylen.ui') items = {} for i = 1, 30 do items[i] = {id = 'i' .. i, type = 'row', title = 'Item ' .. i} end");
-    fixture.runLua("gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, prefetch = 0, types = {row = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}}, {placement = 'screen'}) list = gui:collection('list') list:setItems(items)");
+    fixture.runLua("gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, cacheAhead = 0, cacheBehind = 0, types = {row = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}}, {placement = 'screen'}) list = gui:collection('list') list:setItems(items)");
     fixture.frames(3);
     fixture.runLua("gui:set('list', {types = {row = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}, tall = {template = ui.label{}, estimatedSize = 200}, wide = {template = ui.label{}, estimatedSize = 100}}})");
     fixture.runLua("local extra = {} for i = 1, 1000 do extra[i] = {id = 'b' .. i, type = 'tall'} end list:insert(31, extra)");
@@ -292,7 +292,7 @@ TEST_F(CollectionTest, LoadsAPageAgainAfterItsLoaderFailed) {
     fixture.runLua(R"(
         ui = require('haylen.ui')
         loads = 0
-        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, gap = 0, prefetch = 0, types = {entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}})
+        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, gap = 0, cacheAhead = 0, cacheBehind = 0, types = {entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}})
         pages = gui:collection('pages')
         pages:setPages({count = 100, pageSize = 50, load = function(first, count)
             loads = loads + 1
@@ -320,7 +320,7 @@ TEST_F(CollectionTest, PagesItemsFromTheLuaLoader) {
             for i = 1, count do page[i] = {id = 'e' .. (first + i - 1), title = 'Entry ' .. (first + i - 1)} end
             return page
         end
-        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, gap = 0, prefetch = 0, types = {entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}})
+        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, gap = 0, cacheAhead = 0, cacheBehind = 0, types = {entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}}})
         pages = gui:collection('pages')
         pages:setPages({count = 100000, pageSize = 50, maxPages = 4, load = loader})
         loadsOf = function(first)
@@ -435,7 +435,7 @@ TEST_F(CollectionTest, OpensTheContextMenuOfAPartAndTellsWhereACellDrew) {
         rows = {}
         for i = 1, 30 do rows[i] = {id = 'r' .. i, title = 'Row ' .. i} end
         picked = 'none'
-        gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, prefetch = 0, types = {row = {template = ui.row{height = 60,
+        gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, cacheAhead = 0, cacheBehind = 0, types = {row = {template = ui.row{height = 60,
             ui.label{part = 'title', bind = {text = 'title'}, grow = 1},
             ui.contextMenu{part = 'menu', items = {{id = 'share', text = 'Share'}, {id = 'delete', text = 'Delete'}}, ui.button{part = 'more', text = 'More'}},
         }}}, onSelect = function(event) picked = event.part .. ' ' .. event.item .. ' ' .. event.cell.item end}}, {placement = 'screen'})
@@ -576,7 +576,7 @@ TEST_F(CollectionTest, SortsTheListOfADataGridWhenAPressOnATitleAsks) {
             gui:set('list', {sortColumn = event.column, sortDescending = event.descending})
             list:setItems(files)
         end
-        gui = ui.mount(ui.column{ui.dataGrid{id = 'list', width = 400, height = 600, prefetch = 0, onSort = sortFiles, columns = {{key = 'name', text = 'Name'}, {key = 'size', text = 'Size', width = 100, align = 'end'}}}}, {placement = 'screen'})
+        gui = ui.mount(ui.column{ui.dataGrid{id = 'list', width = 400, height = 600, cacheAhead = 0, cacheBehind = 0, onSort = sortFiles, columns = {{key = 'name', text = 'Name'}, {key = 'size', text = 'Size', width = 100, align = 'end'}}}}, {placement = 'screen'})
         list = gui:collection('list')
         list:setItems(files)
     )");

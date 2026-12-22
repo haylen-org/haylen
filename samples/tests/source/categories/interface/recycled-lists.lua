@@ -1,4 +1,4 @@
--- A list of mixed item types under sticky section headers, a grid with full width headers and multiple selection, and a horizontal shelf that snaps to its tiles, all built from a few recycled cells, with buttons that insert, remove, move, shuffle and scroll to an item.
+-- A list of mixed item types under sticky section headers that keeps the cells it scrolled past within a view behind it, a grid with full width headers and multiple selection, and a horizontal shelf that snaps to its tiles, all built from a few recycled cells, with buttons that insert, remove, move, shuffle and scroll to an item.
 local debug = require('haylen.debug')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -9,7 +9,7 @@ local layout = require('categories.interface.layout')
 local RecycledLists = haylen.class('RecycledLists', Test)
 
 RecycledLists.code = [[
-ui.collection{id = 'list', reorderable = true, types = {
+ui.collection{id = 'list', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
     header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, interactive = false},
     note = {template = ui.label{part = 'title', bind = {text = 'title'}}},
 }, onReorder = function(event) event.gui:collection('list'):move(event.from, event.to) end}
@@ -95,7 +95,7 @@ function RecycledLists:columns()
                 ui.button{id = 'shuffle', text = 'Shuffle', onClick = function() self:shuffle() end},
                 ui.button{id = 'jump', text = 'Go to item 150', onClick = function() self.list:scrollTo(150, {align = 'center'}) end},
             },
-            ui.collection{id = 'list', grow = 1, gap = 8, focusAlign = 'nearest', reorderable = true, types = {
+            ui.collection{id = 'list', grow = 1, gap = 8, focusAlign = 'nearest', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
                 header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, interactive = false},
                 note = {template = ui.panel{padding = {12, 16},
                     ui.row{gap = 16, ui.stack{width = 104, ui.icon{image = 'sprites/vector/leaf.svg', size = 36, align = 'center'}}, ui.label{part = 'title', bind = {text = 'title'}, grow = 1}},

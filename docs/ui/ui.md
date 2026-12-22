@@ -1332,7 +1332,7 @@ The command `haylen engine bench --suite ui` runs the UI benchmark, `engine/benc
 
 A change of the items costs only the items it touches. The methods `reload` and `replace` check only the ids they add against the set of ids that the collection holds. They rebind only their items, and leave the lines alone while the type and the id of the item stay. A `replace` with a new id arranges the lines again from its item. The methods `insert`, `remove` and `move` arrange the lines again only from the first item they change. So appending a page to a list of a hundred thousand items costs the items of the page. The one part that grows with the item count is the shift of the Lua list itself, which `table.insert` makes the same way.
 
-A frame at rest binds nothing, calls no binder and creates no cell. The engine tests check that it calls no Lua and that the collection allocates nothing in it. A frame of a fling binds only the items that enter the window. The cells stay bounded by the window, its prefetch and the pools of the types. The components inside the cells keep their own costs, since every visible container measures its children every frame. So cells with few parts keep long lists cheapest.
+A frame at rest binds nothing, calls no binder and creates no cell. The engine tests check that it calls no Lua and that the collection allocates nothing in it. A frame of a fling binds only the items that enter the window. The cells stay bounded by the window, its `cacheAhead` and `cacheBehind` and the pools of the types. The components inside the cells keep their own costs, since every visible container measures its children every frame. So cells with few parts keep long lists cheapest.
 
 ### Data grids and tree tables
 

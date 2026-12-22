@@ -82,7 +82,7 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
     };
 
     // A list 600 units tall of rows 60 units tall, which shows ten rows.
-    static constexpr const char* kRows = R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "prefetch": 0, "poolSize": 4, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})";
+    static constexpr const char* kRows = R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "cacheAhead": 0, "cacheBehind": 0, "poolSize": 4, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})";
 
     // Items with the ids `i<first>` and on and a title each, of one type or of none.
     [[nodiscard]] static std::vector<CollectionItems::Item> makeItems(std::size_t count, std::size_t first = 1, const std::string& type = {}) {
@@ -260,6 +260,31 @@ TEST_F(CollectionTest, BindsOnlyNewlyVisibleItems) {
     list.scrollBy(60.0, false);
     frames(2);
     EXPECT_EQ(source->reads, reads + 1);
+}
+
+// The cells that leave the view stay bound within the length behind it, so a scroll back shows them without binding them again, and they go once they pass that length.
+TEST_F(CollectionTest, KeepsTheCellsBehindTheViewWithinItsCacheLength) {
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "cacheAhead": 0, "cacheBehind": 1, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})");
+    Collection& list = gui->getCollection("list");
+    const std::shared_ptr<CountingSource> source = show(list, makeItems(1000));
+    frames(5);
+    const CollectionCell* first = list.findCell(0);
+    ASSERT_NE(first, nullptr);
+
+    list.scrollBy(600.0, false);
+    frames(3);
+    EXPECT_EQ(list.findCell(0), first);
+    const std::size_t reads = source->reads;
+
+    list.scrollBy(-600.0, false);
+    frames(3);
+    EXPECT_EQ(list.findCell(0), first);
+    EXPECT_EQ(source->reads, reads);
+
+    list.scrollBy(1800.0, false);
+    frames(3);
+    EXPECT_EQ(list.findCell(0), nullptr);
+    EXPECT_THROW(gui->set("list", {{"cacheBehind", 5}}), std::invalid_argument);
 }
 
 // An item replaced with its id or with a changed field binds again in the cell it has, an item replaced with another id takes the place of the old one, and an item moved up lands at its place.
@@ -674,7 +699,7 @@ TEST_F(CollectionTest, ShowsTheItemsThatArrivedWhileHiddenAtOnce) {
 
 // A feed that sticks to its end and drops its first item as a new one arrives moves the new row in with the row before it, so the two never overlap while they slide.
 TEST_F(CollectionTest, MovesANewItemInWithTheItemBeforeIt) {
-    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "prefetch": 0, "stickToEnd": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})");
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "cacheAhead": 0, "cacheBehind": 0, "stickToEnd": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})");
     Collection& list = gui->getCollection("list");
     const std::shared_ptr<CountingSource> source = show(list, makeItems(20));
     list.setScrollOffset(1.0e9);
@@ -1216,7 +1241,7 @@ TEST_F(CollectionTest, AllocatesNothingWhileIdle) {
 
 TEST_F(CollectionTest, AKindThatBuildsOnACollectionKeepsItsVirtualizationSelectionAndEvents) {
     getUi().getComponents().add<MarkedList>("markedList");
-    auto gui = mountCollection(R"({"kind": "markedList", "id": "list", "height": 600, "prefetch": 0, "poolSize": 4, "selection": "single"})");
+    auto gui = mountCollection(R"({"kind": "markedList", "id": "list", "height": 600, "cacheAhead": 0, "cacheBehind": 0, "poolSize": 4, "selection": "single"})");
     Collection& list = gui->getCollection("list");
     auto& marked = dynamic_cast<MarkedList&>(list);
     const debug::ObjectCounter::Snapshot before = getCells();

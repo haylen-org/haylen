@@ -802,8 +802,8 @@ math::Rect2D Collection::getItemRect(std::size_t index) const {
     return {std::floor(along), std::floor(viewport.y + insets.top + slot.crossStart), length, slot.crossLength};
 }
 
-// The window holds the lines in view and one more line on each side, so the next item is always a real focus target, the lines around the focused item while it lies within a view of them, as it does while a scroll follows the focus, and the prefetch length ahead of the motion.
-std::optional<Collection::Range> Collection::findWindow(float prefetchLength) const {
+// The window holds the lines in view and one more line on each side, so the next item is always a real focus target, the lines around the focused item while it lies within a view of them, as it does while a scroll follows the focus, the length ahead of the motion and the length behind it. A collection at rest counts the end of its content as ahead.
+std::optional<Collection::Range> Collection::findWindow(float ahead, float behind) const {
     const std::size_t lines = sizes->getLineCount();
     if (lines == 0) {
         return std::nullopt;
@@ -812,8 +812,9 @@ std::optional<Collection::Range> Collection::findWindow(float prefetchLength) co
     const double start = getViewStart();
     const double end = start + getMainLength() - kSettleDistance;
     const double velocity = scroller->getVelocity();
-    std::size_t first = sizes->findLine(velocity < 0.0 ? start - prefetchLength : start);
-    std::size_t last = sizes->findLine(velocity >= 0.0 ? end + prefetchLength : end);
+    const bool backward = velocity < 0.0;
+    std::size_t first = sizes->findLine(start - (backward ? ahead : behind));
+    std::size_t last = sizes->findLine(end + (backward ? behind : ahead));
     first = first > 0 ? first - 1 : 0;
     last = std::min(last + 1, lines - 1);
     if (focusedIndex && *focusedIndex < sizes->size()) {
@@ -1110,9 +1111,10 @@ void Collection::prepare(Context& context) {
     scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != Snap::None, true);
     scroller->update(context.getDeltaSeconds());
 
-    // Pages may arrive at once, which changes the items before the window binds, while the app may not replace the source that loads them.
-    const float ahead = prefetch * getMainLength();
-    if (const std::optional<Range> window = findWindow(ahead)) {
+    // Pages may arrive at once, which changes the items before the window binds, while the app may not replace the source that loads them. The cells ahead bind before they show, and the cells behind stay as they are until they leave the length behind.
+    const float ahead = cacheAhead * getMainLength();
+    const float behind = cacheBehind * getMainLength();
+    if (const std::optional<Range> window = findWindow(ahead, 0.0F)) {
         {
             const FlagScope scope(requesting);
             source->request(window->first, window->last - window->first + 1);
@@ -1121,13 +1123,13 @@ void Collection::prepare(Context& context) {
         ensureArranged();
     }
 
-    const std::optional<Range> window = findWindow(ahead);
+    const std::optional<Range> window = findWindow(ahead, 0.0F);
     if (!window) {
         return;
     }
 
     const std::optional<std::size_t> sticky = findSticky();
-    releaseOutside(*window, sticky);
+    releaseOutside(*findWindow(ahead, behind), sticky);
     {
         const FlagScope scope(binding);
         bindRange(window->first, window->last, true);
@@ -1246,8 +1248,8 @@ void Collection::bindWindow(Context& context) {
     for (int pass = 0; pass < 2; ++pass) {
         holdView();
         const std::optional<std::size_t> sticky = findSticky();
-        releaseOutside(*findWindow(prefetch * getMainLength()), sticky);
-        const std::optional<Range> window = findWindow(0.0F);
+        releaseOutside(*findWindow(cacheAhead * getMainLength(), cacheBehind * getMainLength()), sticky);
+        const std::optional<Range> window = findWindow(0.0F, 0.0F);
         bindRange(window->first, window->last, false);
 
         if (sticky) {
@@ -1270,7 +1272,7 @@ void Collection::bindWindow(Context& context) {
 
 // The bar shows once the cells left its lane, from the frame after the content grew longer than the view, and the lane goes the frame after the content fits again. The bar takes the pointer in its lane before the cells do, which draw only outside it.
 void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
-    const std::optional<Range> window = findWindow(0.0F);
+    const std::optional<Range> window = findWindow(0.0F, 0.0F);
     const std::optional<std::size_t> sticky = findSticky();
     const bool overflowing = scrollbarShown && scroller->getMaximum() > 0.0;
     const bool barShown = overflowing && laneReserved;

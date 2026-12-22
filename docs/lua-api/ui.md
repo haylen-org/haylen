@@ -1854,7 +1854,8 @@ The player scrolls a collection in these ways:
 | `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends, as [scroll physics](#scroll-physics) describes. |
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the content as a finger does. With `false`, a pen there is [precise](#pens-in-the-ui). |
 | `scrollbar` | boolean | `false` | Shows a scroll bar while the content is longer than the view, for a list whose position matters, such as a log or a long table. It fades while the content rests after touch input, and its lane stays. Without it, the cells take the whole width. |
-| `prefetch` | number from 0 to 4 | `0.5` | The views bound ahead in the direction of scrolling, so items show bound when they arrive. |
+| `cacheAhead` | number from 0 to 4 | `0.5` | The lengths of the view bound ahead in the direction of scrolling, so items show bound when they arrive. |
+| `cacheBehind` | number from 0 to 4 | `0.5` | The lengths of the view behind the direction of scrolling where cells that left the view stay bound, so a scroll back shows them without binding them again. |
 | `poolSize` | integer from 0 to 256 | `8` | The detached cells each type keeps for reuse between frames. |
 | `selection` | string | `'none'` | The values `'single'` and `'multiple'` let presses select items. |
 | `selected` | list of strings | empty | The ids of the selected items. The player changes the selection afterwards, and setting it again replaces it. |
@@ -1923,7 +1924,7 @@ A column with `editable = true` changes in place. A press on the mark of a check
 | `selectionUnit` | string | `'row'` | The value `'row'` selects whole rows, and `'cell'` selects one cell of a row. |
 | `selectedColumn` | string | none | The `key` of the column of the selected cell, in a grid that selects cells. The person changes it afterwards. |
 
-It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollPhysics`, `penScrolls`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
+It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollPhysics`, `penScrolls`, `scrollbar`, `cacheAhead`, `cacheBehind`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
 
 In a grid that selects cells, a press selects its cell and `select` reports the `key` of its column as `column` next to `item`. Left and right move the focus along the cells of the focused row in the order the columns show and scroll the column of the focused cell into view, while in a grid of rows they scroll the columns sideways.
 
@@ -5730,7 +5731,7 @@ print(saves.count)
 
 ### collection:setPages(options)
 
-Shows a list too long to build at once, which a loader gives a page at a time. The loader runs before the GUIs draw, for the pages that the view and its prefetch need. The items of a page on its way show the `placeholder` type. At most `maxPages` pages stay, so the pages farthest from the view go. A second call with the same `load` keeps the pages it loaded, and another loader starts over.
+Shows a list too long to build at once, which a loader gives a page at a time. The loader runs before the GUIs draw, for the pages that the view and its `cacheAhead` need. The items of a page on its way show the `placeholder` type. At most `maxPages` pages stay, so the pages farthest from the view go. A second call with the same `load` keeps the pages it loaded, and another loader starts over.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

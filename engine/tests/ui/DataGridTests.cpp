@@ -28,7 +28,7 @@ namespace haylen::ui {
 class DataGridTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A grid 400 units wide whose column `size` keeps 100 units, while `name` and `kind` share the rest, so the columns run from 0, 150 and 250.
-    static constexpr const char* kGrid = R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "prefetch": 0, "selection": "single", "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100, "align": "end"}, {"key": "kind", "text": "Kind", "sortable": false}]})";
+    static constexpr const char* kGrid = R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "cacheAhead": 0, "cacheBehind": 0, "selection": "single", "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100, "align": "end"}, {"key": "kind", "text": "Kind", "sortable": false}]})";
 
     std::shared_ptr<Gui> mountGrid(const std::string& grid = kGrid) {
         return mount(R"({"kind": "column", "children": [)" + grid + "]}");
@@ -199,7 +199,7 @@ TEST_F(DataGridTest, ScrollsOneHundredThousandRowsWithoutAllocating) {
 
 TEST_F(DataGridTest, ScrollsTheColumnsOfTheBodySidewaysWhileThePinnedOnesStay) {
     // clang-format off
-    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "prefetch": 0, "columns": [{"key": "name", "text": "Name", "width": 160, "pin": "start"},
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "cacheAhead": 0, "cacheBehind": 0, "columns": [{"key": "name", "text": "Name", "width": 160, "pin": "start"},
         {"key": "a", "text": "Alpha", "width": 200}, {"key": "b", "text": "Beta", "width": 200}, {"key": "kind", "text": "Kind", "width": 200}]})");
     // clang-format on
     Collection& grid = gui->getCollection("grid");
