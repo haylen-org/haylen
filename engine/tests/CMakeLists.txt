@@ -323,7 +323,7 @@ set(HAYLEN_TEST_SOURCES
   localization/CalendarTests.cpp
   localization/CatalogSourcesTests.cpp
   localization/CatalogTests.cpp
-  localization/FormatTests.cpp
+  localization/PluralRulesTests.cpp
   math/BatchMathTests.cpp
   math/ColorSpaceTests.cpp
   math/ColorTransformTests.cpp
