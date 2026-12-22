@@ -67,7 +67,7 @@ class ModelData3D final {
         float farPlane = 0.0F;
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it and the morph weights it starts from, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it and the morph weights it starts from, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -79,11 +79,15 @@ class ModelData3D final {
         std::optional<Camera> camera{};
         std::optional<RenderWorld3D::LightOptions> light{};
         bool bone = false;
+        bool visible = true;
+        bool selectable = true;
+        bool hoverable = true;
         core::Json data{};
     };
 
-    // The file that the model came from, which messages name.
+    // The file that the model came from, which messages name, and the packet of metadata of `KHR_xmp_json_ld` that its asset names, such as its title, author and license, or null.
     std::string file{};
+    core::Json metadata{};
     std::vector<Texture> textures{};
     std::vector<Material> materials{};
     std::vector<Mesh> meshes{};

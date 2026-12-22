@@ -46,6 +46,11 @@ TEST_F(Model3DTest, PlacesAModelInATree) {
     EXPECT_NE(lua("family:instantiate('tree')").find("haylen.Node3D"), std::string::npos);
 }
 
+// A model keeps the packet of metadata of its file, such as its license, and nil for a file without one.
+TEST_F(Model3DTest, KeepsTheMetadataOfItsFile) {
+    EXPECT_EQ(lua("local boxes = assets.load('node-metadata.glb') return boxes.metadata['xmpRights:UsageTerms'] .. ' ' .. tostring(assets.load('cube.glb').metadata)"), "MIT License nil");
+}
+
 // A model lists the variants of its materials, and a copy of it shows one of them by its name, or the materials of the file for nil.
 TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
     fixture.runLua("box = assets.load('material-variants.glb') copy = box:instantiate(tree)");

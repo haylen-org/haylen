@@ -332,6 +332,36 @@ TEST_F(ReaderTest, ReadsTheVariantsOfMaterials) {
     }
 }
 
+// The visibility, the selectability and the hoverability of nodes read with true for a node without them, the packets of metadata reach the objects that name them, and a packet that the file lacks fails.
+TEST_F(ReaderTest, ReadsTheFlagsOfNodesAndTheirMetadata) {
+    const Document document = read("node-metadata.glb");
+    ASSERT_EQ(document.nodes.size(), 3U);
+    EXPECT_TRUE(document.nodes[0].visible);
+    EXPECT_FALSE(document.nodes[1].visible);
+    EXPECT_TRUE(document.nodes[1].selectable);
+    EXPECT_FALSE(document.nodes[2].selectable);
+    EXPECT_FALSE(document.nodes[2].hoverable);
+    ASSERT_EQ(document.xmpPackets.size(), 2U);
+    const core::Json* license = document.findXmpPacket(document.asset.extensions);
+    ASSERT_NE(license, nullptr);
+    EXPECT_EQ(license->at("xmpRights:UsageTerms"), "MIT License");
+    const core::Json* locked = document.findXmpPacket(document.nodes[2].extensions);
+    ASSERT_NE(locked, nullptr);
+    EXPECT_EQ(locked->at("dc:title"), "Locked box");
+    EXPECT_EQ(document.findXmpPacket(document.nodes[0].extensions), nullptr);
+
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"KHR_xmp_json_ld"};
+    file.document["extensions"] = {{"KHR_xmp_json_ld", {{"packets", {{{"dc:title", "Triangle"}}}}}}};
+    file.document["nodes"][0]["extensions"] = {{"KHR_xmp_json_ld", {{"packet", 1}}}};
+    try {
+        (void)Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+        ADD_FAILURE() << "A packet that the file lacks must fail.";
+    } catch (const ReadError& error) {
+        EXPECT_EQ(error.getProblem(), ReadError::Problem::InvalidIndex);
+    }
+}
+
 // The extensions of the emission, the index of refraction, the transmission, the volume and the unlit surface read with the defaults of their specifications.
 TEST_F(ReaderTest, ReadsTheTransmissionVolumeAndUnlitSurfacesOfMaterials) {
     test::GltfFiles::File file = test::GltfFiles::triangle();

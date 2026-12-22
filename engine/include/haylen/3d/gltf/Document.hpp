@@ -55,6 +55,8 @@ struct Document {
     std::vector<Accessor> accessors;
     std::vector<BufferView> bufferViews;
     std::vector<Buffer> buffers;
+    // The packets of metadata of `KHR_xmp_json_ld`, each an object of JSON-LD, such as the title, the author and the license of the file, which the asset, the scenes, the nodes, the meshes, the materials, the images and the animations name by their places.
+    std::vector<core::Json> xmpPackets;
     std::vector<std::string> extensionsUsed;
     std::vector<std::string> extensionsRequired;
     core::Json extras;
@@ -65,6 +67,9 @@ struct Document {
 
     // Decodes an image through the image decoder of the engine, which refuses an image longer than `maxSide` on a side before it allocates a pixel. Throws `std::out_of_range` for an image the document lacks and `std::runtime_error` for bytes that do not decode.
     [[nodiscard]] graphics::Image decodeImage(std::size_t image, int maxSide) const;
+
+    // The packet of metadata that an object names in its `extensions`, such as those of the asset for the license of the file, or null for an object that names none.
+    [[nodiscard]] const core::Json* findXmpPacket(const core::Json& objectExtensions) const;
 
     // The length of an animation in seconds, the latest time of the inputs of its samplers. Throws `std::out_of_range` for an animation the document lacks.
     [[nodiscard]] float getDuration(std::size_t animation) const;

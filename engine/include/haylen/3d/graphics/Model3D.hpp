@@ -64,8 +64,9 @@ class Model3D final {
         return state != nullptr;
     }
 
-    // The file that the model came from.
+    // The file that the model came from, and the packet of metadata of `KHR_xmp_json_ld` that its asset names, such as its title, author and license, or null for a file without one.
     [[nodiscard]] const std::string& getFile() const;
+    [[nodiscard]] const core::Json& getMetadata() const;
 
     [[nodiscard]] std::span<const graphics::Texture> getTextures() const;
     [[nodiscard]] std::span<const Material3D> getMaterials() const;

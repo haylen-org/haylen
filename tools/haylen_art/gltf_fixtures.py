@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a sign cube with a texture of retroreflection, a box with variants of its materials, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a sign cube with a texture of retroreflection, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -724,6 +724,24 @@ class GltfFixtures:
         files["material-variants.glb"] = builder.glb()
 
     @staticmethod
+    def node_metadata_file(files: dict) -> None:
+        """Adds three boxes, one hidden through the extension of visibility and one that a person may neither select nor hover over, with the packets of metadata of the file and of a box through the extension of XMP metadata."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_xmp_json_ld"]
+        context = {"dc": "http://purl.org/dc/elements/1.1/", "xmpRights": "http://ns.adobe.com/xap/1.0/rights/"}
+        license_packet = {"@context": context, "dc:title": "Boxes", "dc:creator": ["Haylen"], "xmpRights:UsageTerms": "MIT License"}
+        box_packet = {"@context": context, "dc:title": "Locked box"}
+        builder.document["extensions"] = {"KHR_xmp_json_ld": {"packets": [license_packet, box_packet]}}
+        builder.document["asset"]["extensions"] = {"KHR_xmp_json_ld": {"packet": 0}}
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), None, "unsignedShort")
+        builder.add("nodes", {"name": "Shown", "mesh": mesh})
+        builder.add("nodes", {"name": "Hidden", "mesh": mesh, "translation": [2, 0, 0], "extensions": {"KHR_node_visibility": {"visible": False}}})
+        locked = {"KHR_node_selectability": {"selectable": False}, "KHR_node_hoverability": {"hoverable": False}, "KHR_xmp_json_ld": {"packet": 1}}
+        builder.add("nodes", {"name": "Locked", "mesh": mesh, "translation": [4, 0, 0], "extensions": locked})
+        builder.add("scenes", {"nodes": [0, 1, 2]})
+        files["node-metadata.glb"] = builder.glb()
+
+    @staticmethod
     def stream(name: str) -> bytes:
         """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
         return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
@@ -903,6 +921,7 @@ class GltfFixtures:
         GltfFixtures.transmission_file(files)
         GltfFixtures.retroreflection_file(files)
         GltfFixtures.material_variants_file(files)
+        GltfFixtures.node_metadata_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)
         GltfFixtures.draco_file(files)

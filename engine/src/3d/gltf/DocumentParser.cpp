@@ -58,6 +58,11 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         parser.counts.lights = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
+    if (const core::Json* packets = parser.findDocumentExtension(kXmp)) {
+        const core::Json* list = parser.find(*packets, "packets");
+        parser.counts.xmpPackets = list != nullptr && list->is_array() ? list->size() : 0;
+    }
+
     if (const core::Json* variants = parser.findDocumentExtension(kMaterialsVariants)) {
         const core::Json* list = parser.find(*variants, "variants");
         parser.counts.variants = list != nullptr && list->is_array() ? list->size() : 0;
@@ -79,6 +84,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readAnimations();
     parser.readScenes();
     parser.document.scene = parser.readOptionalIndex(root, "scene", "the document", parser.counts.scenes, "scene");
+    parser.readXmpPackets();
     parser.document.extras = parser.readExtras(root);
     parser.document.extensions = parser.readExtensions(root, "the document");
     return std::move(parser.document);
@@ -1127,6 +1133,9 @@ void DocumentParser::readNodes() {
         readNodeTransform(object, owner, node);
         node.extras = readExtras(object);
         node.extensions = readExtensions(object, owner);
+        node.visible = readNodeFlag(node.extensions, "KHR_node_visibility", "visible", owner);
+        node.selectable = readNodeFlag(node.extensions, "KHR_node_selectability", "selectable", owner);
+        node.hoverable = readNodeFlag(node.extensions, "KHR_node_hoverability", "hoverable", owner);
         if (const core::Json* light = findObject(node.extensions, kLightsPunctual, owner)) {
             node.light = readOptionalIndex(*light, "light", Diagnostics::key(kLightsPunctual, owner), counts.lights, "light");
             if (!node.light) {
@@ -1305,6 +1314,57 @@ void DocumentParser::readVariants() {
         document.variants.push_back(readString(*items[index], "name", owner));
         (void)readExtensions(*items[index], owner);
     }
+}
+
+// The packets come last, once every object that names one is read, and the asset takes its extensions here, since the asset is read before the list of the extensions that the file uses.
+void DocumentParser::readXmpPackets() {
+    if (const core::Json* packets = findDocumentExtension(kXmp)) {
+        const std::string holder = Diagnostics::key(kXmp, "the document");
+        for (const core::Json* packet : readList(*packets, "packets", "packet", holder, true)) {
+            document.xmpPackets.push_back(*packet);
+        }
+    }
+
+    document.asset.extensions = readExtensions(require(root, "asset", "the document"), "the asset");
+    checkXmpPacket(document.asset.extensions, "the asset");
+    for (std::size_t index = 0; index < document.scenes.size(); ++index) {
+        checkXmpPacket(document.scenes[index].extensions, Diagnostics::item("scene", index));
+    }
+
+    for (std::size_t index = 0; index < document.nodes.size(); ++index) {
+        checkXmpPacket(document.nodes[index].extensions, Diagnostics::item("node", index));
+    }
+
+    for (std::size_t index = 0; index < document.meshes.size(); ++index) {
+        checkXmpPacket(document.meshes[index].extensions, Diagnostics::item("mesh", index));
+    }
+
+    for (std::size_t index = 0; index < document.materials.size(); ++index) {
+        checkXmpPacket(document.materials[index].extensions, Diagnostics::item("material", index));
+    }
+
+    for (std::size_t index = 0; index < document.images.size(); ++index) {
+        checkXmpPacket(document.images[index].extensions, Diagnostics::item("image", index));
+    }
+
+    for (std::size_t index = 0; index < document.animations.size(); ++index) {
+        checkXmpPacket(document.animations[index].extensions, Diagnostics::item("animation", index));
+    }
+}
+
+void DocumentParser::checkXmpPacket(const core::Json& extensions, const std::string& owner) const {
+    if (const core::Json* metadata = findExtension(extensions, kXmp, owner)) {
+        (void)readIndex(*metadata, "packet", Diagnostics::key(kXmp, owner), counts.xmpPackets, "packet");
+    }
+}
+
+bool DocumentParser::readNodeFlag(const core::Json& extensions, std::string_view extension, std::string_view key, const std::string& owner) const {
+    const core::Json* object = findExtension(extensions, extension, owner);
+    if (object == nullptr || find(*object, key) == nullptr) {
+        return true;
+    }
+
+    return readBool(*object, key, Diagnostics::key(extension, owner));
 }
 
 Animation DocumentParser::readAnimation(const core::Json& object, const std::string& owner) {

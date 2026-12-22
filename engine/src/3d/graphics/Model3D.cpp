@@ -18,6 +18,7 @@ namespace haylen::graphics3d {
 
 struct Model3D::State {
     std::string file;
+    core::Json metadata;
     std::vector<graphics::Texture> textures;
     std::vector<Material3D> materials;
     std::vector<Mesh3D> meshes;
@@ -42,6 +43,7 @@ Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
 
 Model3D::Upload::Upload(const ModelData3D& source) : data(&source), made(std::make_shared<State>()) {
     made->file = source.file;
+    made->metadata = source.metadata;
 }
 
 // The textures come first, since the materials take them, and the materials before the meshes, whose slots take the materials.
@@ -140,6 +142,10 @@ Model3D Model3D::take(Model3D fresh) {
 
 const std::string& Model3D::getFile() const {
     return getState().file;
+}
+
+const core::Json& Model3D::getMetadata() const {
+    return getState().metadata;
 }
 
 std::span<const graphics::Texture> Model3D::getTextures() const {

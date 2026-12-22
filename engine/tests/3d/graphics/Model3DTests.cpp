@@ -301,6 +301,23 @@ TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
     EXPECT_EQ(renderWorld->size(), 2U);
 }
 
+// A node that the file hides is placed hidden, the selectability and hoverability of the nodes reach the model, and the model keeps the metadata of its file.
+TEST_F(Model3DTest, PlacesTheVisibilityOfNodesAndKeepsTheMetadataOfTheFile) {
+    const Model3D model = load("node-metadata.glb");
+    EXPECT_EQ(model.getMetadata().at("dc:title"), "Boxes");
+    ASSERT_EQ(model.getNodes().size(), 3U);
+    EXPECT_FALSE(model.getNodes()[2].selectable);
+    EXPECT_FALSE(model.getNodes()[2].hoverable);
+    EXPECT_TRUE(model.getNodes()[0].selectable);
+
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    EXPECT_TRUE(root.find("Shown").isVisible());
+    EXPECT_FALSE(root.find("Hidden").isVisible());
+    app.frames(1);
+    EXPECT_EQ(renderWorld->size(), 3U);
+    EXPECT_TRUE(load("cube.glb").getMetadata().is_null());
+}
+
 // A copy of a model shows the materials of a variant of its file and goes back to the materials of the file, a material that the app gave its mesh stays, and the copy keeps its variant when the file reloads.
 TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
     const Model3D model = load("material-variants.glb");

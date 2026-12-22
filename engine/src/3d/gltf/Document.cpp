@@ -7,6 +7,25 @@
 
 namespace haylen::gltf {
 
+// The reader checks that every packet that an object names exists, so the place of a packet always reaches one.
+const core::Json* Document::findXmpPacket(const core::Json& objectExtensions) const {
+    if (!objectExtensions.is_object()) {
+        return nullptr;
+    }
+
+    const auto metadata = objectExtensions.find("KHR_xmp_json_ld");
+    if (metadata == objectExtensions.end() || !metadata->is_object()) {
+        return nullptr;
+    }
+
+    const auto packet = metadata->find("packet");
+    if (packet == metadata->end() || !packet->is_number_unsigned()) {
+        return nullptr;
+    }
+
+    return &xmpPackets.at(packet->get<std::size_t>());
+}
+
 std::span<const std::uint8_t> Document::getImageBytes(std::size_t image) const {
     const Image& found = images.at(image);
     if (!found.bufferView) {

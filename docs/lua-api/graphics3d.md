@@ -1962,6 +1962,7 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
 | `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
 | `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw. |
+| `metadata` | table or `nil` | The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license under the keys of JSON-LD like `dc:title` and `xmpRights:UsageTerms`, or `nil` for a file without one. |
 | `materialVariants` | list of strings | The names of the variants of the materials of the file, which `KHR_materials_variants` gives, such as the colors that a product comes in, empty for a file without them. |
 
 The properties `skeleton` and `clips` of a model with a skeleton or animations raise `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` in an app that leaves out that plugin, as `model:instantiate` does.

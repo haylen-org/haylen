@@ -139,7 +139,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `file` | string | The path the document was read from. |
-| `asset` | table | `{version, minVersion, generator, copyright, extras}` of the file. |
+| `asset` | table | `{version, minVersion, generator, copyright, extras, extensions}` of the file. |
 | `scene` | table or nil | The scene to show when the app names none. |
 | `scenes` | list | Scenes, each `{index, name, nodes}` with its root nodes. |
 | `nodes` | list | [Nodes](#nodes). |
@@ -156,6 +156,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `bufferViews` | list | Buffer views, each `{index, name, buffer, byteOffset, byteLength, byteStride, target, compression}`. The `compression` of a view whose bytes decode from a stream of `EXT_meshopt_compression` or `KHR_meshopt_compression` is `{extension, buffer, byteOffset, byteLength, byteStride, count, mode, filter}`, the range of the stream and the elements it decodes into. The views of the accessors of meshes of Draco come after the views of the file. |
 | `buffers` | list | Buffers, each `{index, name, storage, uri, path, byteLength}`. A fallback buffer of compressed streams has the storage `'decoded'`, as does the buffer after the buffers of the file that holds the meshes of Draco. |
 | `variants` | list | The names of the variants of the materials of `KHR_materials_variants`, empty for a file without them. |
+| `xmpPackets` | list | The packets of metadata of `KHR_xmp_json_ld`, each a table of JSON-LD such as `{['dc:title'] = 'Boxes', ['xmpRights:UsageTerms'] = 'MIT License'}`. An object names its packet by its place, counted from zero, in `extensions.KHR_xmp_json_ld.packet`, so `document.xmpPackets[document.asset.extensions.KHR_xmp_json_ld.packet + 1]` is the metadata of the file, and a packet that the file lacks fails to read. |
 | `extensionsUsed` | list | The names of the extensions the file uses. |
 | `extensionsRequired` | list | The names of the extensions the file needs. |
 | `extras` | any | The `extras` of the document. |
@@ -163,7 +164,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 
 ### Nodes
 
-A node is `{index, name, children, parent, camera, light, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them.
+A node is `{index, name, children, parent, camera, light, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights, visible, selectable, hoverable}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them. The booleans `visible`, `selectable` and `hoverable` say whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select the node and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each `true` without its extension.
 
 ### Meshes
 

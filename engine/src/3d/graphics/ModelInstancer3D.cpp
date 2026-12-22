@@ -206,7 +206,7 @@ void ModelInstancer3D::addLight(const Model3D& model, std::size_t node, const no
 
 nodes3d::NodeProperties3D ModelInstancer3D::getProperties(std::size_t node) const {
     const ModelData3D::Node& source = model.getNodes()[node];
-    return {.name = source.name, .position = source.transform.position, .rotation = source.transform.rotation, .scale = source.transform.scale, .data = source.data};
+    return {.name = source.name, .position = source.transform.position, .rotation = source.transform.rotation, .scale = source.transform.scale, .visible = source.visible, .data = source.data};
 }
 
 } // namespace haylen::graphics3d

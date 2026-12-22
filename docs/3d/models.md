@@ -112,6 +112,17 @@ graphics3d.setMaterialVariant(right, 'Velvet')
 
 A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
 
+## Visibility and metadata of a file
+
+A node that `KHR_node_visibility` hides is placed hidden, with its descendants, and the app shows it by making its node visible, as the start of a door that opens later or a part that a configurator adds. The flags of `KHR_node_selectability` and `KHR_node_hoverability`, which say whether a person may select a node and hover over it, are in the nodes of the document of [`haylen.gltf`](../lua-api/gltf.md#nodes) and in `ModelData3D::Node` for the picking of the app. The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license, is the `metadata` of the model, so a viewer shows the credits of a model that it loads.
+
+```lua
+local boxes = assets.load('models/boxes.glb')
+print(boxes.metadata['dc:title'], boxes.metadata['xmpRights:UsageTerms'])
+local placed = boxes:instantiate(tree)
+placed:find('Hidden').visible = true
+```
+
 ## Cameras and lights of a file
 
 Each camera of the file becomes a `camera3d` component of its node and each light of the `KHR_lights_punctual` extension a `light3d` component, so the camera of an architect walking through a house or the lamps that an artist placed in a room come with the model. A camera of the file keeps the camera that the app starts its cameras from and takes the projection of the file: its vertical field of view or the height of an orthographic view, which is twice the `ymag` of glTF, and its near and far planes, with a far plane at infinity for a perspective without one, while the width of the view follows the aspect of the view that draws it. A light keeps the units of glTF, which are those of the render world, candela for a point or spot light and lux for a directional one, with its linear color turned into sRGB, and a point or spot light without a range reaches as far as it gives a surface that faces it 0.01 lux, the light of a dim night.

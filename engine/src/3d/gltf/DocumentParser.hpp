@@ -32,6 +32,7 @@ class DocumentParser final {
   private:
     static constexpr std::string_view kLightsPunctual = "KHR_lights_punctual";
     static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
+    static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
 
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     struct Counts {
@@ -50,6 +51,7 @@ class DocumentParser final {
         std::size_t skins = 0;
         std::size_t textures = 0;
         std::size_t variants = 0;
+        std::size_t xmpPackets = 0;
     };
 
     DocumentParser(const core::Json& documentRoot, const Source& documentSource, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
@@ -69,6 +71,13 @@ class DocumentParser final {
     void readCameras();
     void readLights();
     void readVariants();
+    void readXmpPackets();
+
+    // Checks the packet of metadata that the extensions of an object name, which must be a packet of the document.
+    void checkXmpPacket(const core::Json& extensions, const std::string& owner) const;
+
+    // Reads the flag of an extension of a node, such as `visible` of `KHR_node_visibility`, which is true without the extension or the key.
+    [[nodiscard]] bool readNodeFlag(const core::Json& extensions, std::string_view extension, std::string_view key, const std::string& owner) const;
 
     // The object of an extension of the document itself, such as its lights or the variants of its materials, or null when the document lacks it.
     [[nodiscard]] const core::Json* findDocumentExtension(std::string_view name) const;

@@ -32,6 +32,11 @@ struct Node {
 
     // The morph weights that replace the default weights of the mesh, empty when the node keeps them.
     std::vector<float> weights;
+
+    // Whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select it and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each true without its extension.
+    bool visible = true;
+    bool selectable = true;
+    bool hoverable = true;
     core::Json extras;
     core::Json extensions;
 

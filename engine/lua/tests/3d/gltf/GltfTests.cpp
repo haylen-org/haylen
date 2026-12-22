@@ -57,6 +57,14 @@ TEST_F(GltfTest, ReadsTheVariantsAndTheRetroreflectionOfMaterials) {
     EXPECT_EQ(fixture.lua("local layer = sign.materials[1].retroreflection return string.format('%.1f', layer.factor) .. ' ' .. tostring(layer.texture.texture == sign.textures[1])"), "0.8 true");
 }
 
+// The flags of the nodes of the extensions of visibility, selectability and hoverability are booleans, and the packets of metadata are tables.
+TEST_F(GltfTest, ReadsTheFlagsOfNodesAndThePacketsOfMetadata) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') boxes = gltf.read('node-metadata.glb')");
+    EXPECT_EQ(fixture.lua("local nodes = boxes.nodes return tostring(nodes[1].visible) .. ' ' .. tostring(nodes[2].visible) .. ' ' .. tostring(nodes[3].selectable) .. ' ' .. tostring(nodes[3].hoverable)"), "true false false false");
+    EXPECT_EQ(fixture.lua("return #boxes.xmpPackets .. ' ' .. boxes.xmpPackets[2]['dc:title'] .. ' ' .. boxes.asset.extensions.KHR_xmp_json_ld.packet"), "2 Locked box 0");
+}
+
 // The accessors of a document read into float buffers and sequences of integers, and its images decode on the frame thread and on the task pool.
 TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     test::LuaFixture fixture(files());

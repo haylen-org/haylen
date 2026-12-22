@@ -56,7 +56,7 @@ class GltfBinding final {
   private:
     // The lists of a document, in the order the graph builds them.
     static constexpr std::array<const char*, 14> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
-    static constexpr std::array<const char*, 8> kFields{"file", "asset", "scene", "variants", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
+    static constexpr std::array<const char*, 9> kFields{"file", "asset", "scene", "variants", "xmpPackets", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
     static constexpr std::array<std::string_view, 6> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxObjects"};
 

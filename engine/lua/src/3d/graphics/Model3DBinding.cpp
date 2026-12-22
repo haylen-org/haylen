@@ -26,6 +26,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -40,7 +41,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("metadata", &lua::Binding::native<&getMetadata>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -173,6 +174,17 @@ int Model3DBinding::getMaterialVariants(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
+    return 1;
+}
+
+int Model3DBinding::getMetadata(lua_State* L) {
+    const haylen::core::Json& metadata = lua::Userdata::check<Model3D>(L, 1).getMetadata();
+    if (metadata.is_null()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::JsonConverter::push(L, metadata);
     return 1;
 }
 

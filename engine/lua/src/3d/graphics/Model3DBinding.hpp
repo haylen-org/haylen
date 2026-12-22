@@ -43,6 +43,7 @@ class Model3DBinding final {
     static int getSkeleton(lua_State* L);
     static int getSkippedPrimitives(lua_State* L);
     static int getMaterialVariants(lua_State* L);
+    static int getMetadata(lua_State* L);
     static void requireAnimation(lua_State* L, const haylen::graphics3d::Model3D& model);
 };
 

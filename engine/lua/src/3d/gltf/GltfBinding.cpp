@@ -914,6 +914,9 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     set(L, "scale", node.scale);
     set(L, "localMatrix", node.getLocalMatrix());
     set(L, "weights", node.weights);
+    set(L, "visible", node.visible);
+    set(L, "selectable", node.selectable);
+    set(L, "hoverable", node.hoverable);
 }
 
 void GltfBinding::fillSampler(lua_State* L, const haylen::gltf::Sampler& sampler) {
@@ -936,7 +939,7 @@ void GltfBinding::fillTexture(lua_State* L, int graph, const haylen::gltf::Textu
 
 void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document) {
     set(L, "file", document.file);
-    lua_createtable(L, 0, 5);
+    lua_createtable(L, 0, 6);
     set(L, "version", document.asset.version);
     if (!document.asset.minVersion.empty()) {
         set(L, "minVersion", document.asset.minVersion);
@@ -951,9 +954,17 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
     }
 
     setJson(L, "extras", document.asset.extras);
+    setJson(L, "extensions", document.asset.extensions);
     lua_setfield(L, -2, "asset");
     setReference(L, graph, "scene", "scenes", document.scene);
     set(L, "variants", document.variants);
+    lua_createtable(L, static_cast<int>(document.xmpPackets.size()), 0);
+    for (std::size_t index = 0; index < document.xmpPackets.size(); ++index) {
+        lua::JsonConverter::push(L, document.xmpPackets[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "xmpPackets");
     set(L, "extensionsUsed", document.extensionsUsed);
     set(L, "extensionsRequired", document.extensionsRequired);
     setJson(L, "extras", document.extras);

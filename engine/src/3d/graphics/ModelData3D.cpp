@@ -21,6 +21,10 @@ namespace haylen::graphics3d {
 ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device) {
     ModelData3D data;
     data.file = document.file;
+    if (const core::Json* metadata = document.findXmpPacket(document.asset.extensions)) {
+        data.metadata = *metadata;
+    }
+
     GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
@@ -63,7 +67,7 @@ void ModelData3D::readNodes(const gltf::Document& document) {
     nodes.reserve(document.nodes.size());
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
         const gltf::Node& source = document.nodes[index];
-        Node node{.name = std::move(names[index]), .parent = source.parent, .children = source.children, .mesh = source.mesh, .skin = source.skin, .weights = source.weights, .data = source.extras};
+        Node node{.name = std::move(names[index]), .parent = source.parent, .children = source.children, .mesh = source.mesh, .skin = source.skin, .weights = source.weights, .visible = source.visible, .selectable = source.selectable, .hoverable = source.hoverable, .data = source.extras};
         node.transform = source.matrix ? math::Transform3D::fromMatrix(*source.matrix) : math::Transform3D{.position = source.translation, .rotation = source.rotation, .scale = source.scale};
         node.bone = skeleton && skeleton->findBone(node.name).has_value();
         if (source.camera) {
