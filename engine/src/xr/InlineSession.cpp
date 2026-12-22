@@ -15,12 +15,11 @@
 namespace haylen::xr {
 
 SessionClient::Frame InlineSession::beginFrame() {
-    if (!isRunning()) {
+    if (!states.isRunning()) {
         throw core::ContractError(HAYLEN_RESULT_FAILED, "The session of the runtime \"inline\" does not run, so it has no frame.");
     }
 
-    const bool shown = state == SessionClient::State::Visible || state == SessionClient::State::Focused;
-    return {.displayTime = clock, .shouldRender = shown, .viewCount = 1};
+    return {.displayTime = clock, .shouldRender = states.isShown(), .viewCount = 1};
 }
 
 // The one view looks along the negative z axis from the origin, with the vertical field of view and the shape of the window.
@@ -107,9 +106,8 @@ void InlineSession::pulse(std::uint64_t, float, float) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no sources of input.");
 }
 
-// The session reports its end in the next update, so the app that closes it hears the states on the frame thread outside its own call.
 void InlineSession::close() noexcept {
-    closing = true;
+    states.close();
 }
 
 void InlineSession::release() noexcept {
@@ -117,51 +115,13 @@ void InlineSession::release() noexcept {
 }
 
 void InlineSession::update(core::Engine::AppState app, float delta) {
-    if (state == SessionClient::State::Ended) {
-        return;
+    if (states.update(app)) {
+        clock += delta;
     }
-
-    if (state == SessionClient::State::Stopping) {
-        report(SessionClient::State::Ended);
-        return;
-    }
-
-    if (closing) {
-        report(SessionClient::State::Stopping);
-        return;
-    }
-
-    if (state == SessionClient::State::Idle) {
-        report(SessionClient::State::Ready);
-        return;
-    }
-
-    SessionClient::State following = SessionClient::State::Running;
-    if (app == core::Engine::AppState::Active) {
-        following = SessionClient::State::Focused;
-    } else if (app == core::Engine::AppState::Inactive) {
-        following = SessionClient::State::Visible;
-    }
-
-    if (following != state) {
-        report(following);
-    }
-
-    clock += delta;
 }
 
 bool InlineSession::isKnownSpace(SessionClient::Space value) noexcept {
     return value == SessionClient::Space::Viewer || value == SessionClient::Space::Local;
-}
-
-void InlineSession::report(SessionClient::State value) {
-    state = value;
-    const SessionClient::Event event{.kind = SessionClient::EventKind::StateChanged, .state = value};
-    events.invoke(SessionClient::Event::toC(event).header);
-}
-
-bool InlineSession::isRunning() const noexcept {
-    return state == SessionClient::State::Running || state == SessionClient::State::Visible || state == SessionClient::State::Focused;
 }
 
 } // namespace haylen::xr

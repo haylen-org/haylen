@@ -9,20 +9,21 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionProvider.hpp"
+#include "xr/WindowSessionStates.hpp"
 
 namespace haylen::xr {
 
 class InlineRuntime;
 
-// A session of the runtime `inline`, whose one view fills the window of the app with the vertical field of view that a camera of a window takes by default. It reports `ready` in the frame after it opened, then follows the app, `focused` while it is active, `visible` while it shows without the focus and `running` in the background, and ends in the frame after the app closed it.
+// A session of the runtime `inline`, whose one view fills the window of the app with the vertical field of view that a camera of a window takes by default, and whose states follow the app as `WindowSessionStates` describes.
 class InlineSession final : public SessionProvider {
   public:
     static constexpr float kVerticalFieldOfView = 1.5707963267948966F;
 
-    InlineSession(InlineRuntime& owner, core::Engine& host, core::ContractCallback callback) : runtime(owner), engine(host), events(std::move(callback)) {}
+    InlineSession(InlineRuntime& owner, core::Engine& host, core::ContractCallback callback) : runtime(owner), engine(host), states(std::move(callback)) {}
 
     [[nodiscard]] SessionClient::State getState() noexcept override {
-        return state;
+        return states.getState();
     }
 
     [[nodiscard]] SessionClient::Frame beginFrame() override;
@@ -78,15 +79,10 @@ class InlineSession final : public SessionProvider {
     [[nodiscard]] static bool isKnownSpace(SessionClient::Space value) noexcept;
 
   private:
-    void report(SessionClient::State value);
-    [[nodiscard]] bool isRunning() const noexcept;
-
     InlineRuntime& runtime;
     core::Engine& engine;
-    core::ContractCallback events;
-    SessionClient::State state = SessionClient::State::Idle;
+    WindowSessionStates states;
     double clock = 0.0;
-    bool closing = false;
 };
 
 } // namespace haylen::xr

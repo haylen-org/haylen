@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -12,6 +13,8 @@
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/Key.hpp"
+#include "haylen/input/MouseButton.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
@@ -306,6 +309,65 @@ TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
 }
 
 // A session whose owner ended lets its runtime go in the next frame, and nothing of it stays with the engine.
+TEST_F(XrTest, SimulatesAHeadsetThatTheKeyboardAndTheMouseDriveInDevelopment) {
+    test::EngineFixture fixture({}, nullptr, {.development = true});
+    core::Engine& engine = fixture.engine();
+    request(engine, {.mode = Session::Mode::ImmersiveVr, .space = Session::Space::LocalFloor});
+    fixture.frames(2);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    EXPECT_EQ(session->getRuntime(), "simulator");
+    EXPECT_EQ(session->getState(), Session::State::Focused);
+
+    // The eyes stand side by side at the height of the eyes over the floor, each in its half of the window, inside bounds of 4 by 3 meters, with a controller in each hand.
+    ASSERT_EQ(session->getViews().size(), 2U);
+    EXPECT_NEAR(session->getViews()[0].pose.position.x, -0.032F, 1e-5F);
+    EXPECT_NEAR(session->getViews()[1].pose.position.y, 1.6F, 1e-5F);
+    ASSERT_EQ(session->getTargets().size(), 2U);
+    EXPECT_FLOAT_EQ(session->getTargets()[1].viewport.x, std::floor(engine.getWindow().getFramebufferSize().x * 0.5F));
+    EXPECT_EQ(session->getBounds().size(), 4U);
+    EXPECT_NEAR(session->getBoundsDistance({0.0F, 1.6F, 0.0F}), 1.5F, 1e-5F);
+    ASSERT_EQ(session->getInputSources().size(), 2U);
+    EXPECT_EQ(session->getInputSources()[1].profile, "generic-trigger-squeeze-thumbstick");
+
+    // The right mouse button lets the mouse turn the head and the key W walk where it looks, and the left button pulls the trigger of the right controller.
+    engine.handleEvent({.type = platform::Event::Type::MouseDown, .mouseButton = input::MouseButton::Right});
+    engine.handleEvent({.type = platform::Event::Type::MouseMove, .delta = {100.0F, 0.0F}});
+    engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::W});
+    engine.handleEvent({.type = platform::Event::Type::MouseDown, .mouseButton = input::MouseButton::Left});
+    fixture.frames(3);
+    const std::optional<Session::Pose> viewer = session->getViewerPose();
+    ASSERT_TRUE(viewer.has_value());
+    EXPECT_LT(viewer->orientation.w, 0.9999F);
+    EXPECT_LT(viewer->position.z, 0.0F);
+    EXPECT_NEAR(viewer->position.y, 1.6F, 1e-5F);
+    EXPECT_FLOAT_EQ(session->getInputSources()[1].state.trigger, 1.0F);
+    EXPECT_EQ(session->getInputSources()[1].state.buttons & Session::kTrigger, Session::kTrigger);
+}
+
+TEST_F(XrTest, OffersTheSimulatorOnlyInDevelopmentAndWhileTheAppKeepsIt) {
+    // clang-format off
+    const auto support = [](core::Engine& engine) {
+        std::optional<platform::SystemAnswer> answer;
+        engine.getService<Xr>().getSupport(Session::Mode::ImmersiveVr, {}, [&answer](const platform::SystemAnswer& value) { answer = value; });
+        return answer;
+    };
+    // clang-format on
+
+    {
+        test::EngineFixture fixture;
+        const std::optional<platform::SystemAnswer> answer = support(fixture.engine());
+        ASSERT_TRUE(answer.has_value());
+        EXPECT_NE(answer->state, platform::SystemAnswer::State::Granted);
+    }
+
+    test::EngineFixture fixture({{"haylen.json", R"({"debug": {"xrSimulator": false}})"}}, nullptr, {.development = true});
+    const std::optional<platform::SystemAnswer> answer = support(fixture.engine());
+    ASSERT_TRUE(answer.has_value());
+    EXPECT_NE(answer->state, platform::SystemAnswer::State::Granted);
+}
+
 TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();

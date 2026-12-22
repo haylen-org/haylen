@@ -705,11 +705,12 @@ void AppConfig::readUi(const JsonReader& section, AppConfig& config) {
 }
 
 void AppConfig::readDebug(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"stats", "statsItems", "drawings", "objectEvents", "console", "safeArea", "fold", "showSafeArea"});
+    section.requireObject({"stats", "statsItems", "drawings", "objectEvents", "console", "safeArea", "fold", "showSafeArea", "xrSimulator"});
     section.readInto("stats", config.debug.stats);
     section.readInto("objectEvents", config.debug.objectEvents);
     section.readInto("console", config.debug.console);
     section.readInto("showSafeArea", config.debug.showSafeArea);
+    section.readInto("xrSimulator", config.debug.xrSimulator);
 
     if (const std::optional<JsonReader> items = section.find("statsItems")) {
         items->requireList();
@@ -842,7 +843,7 @@ Json AppConfig::toJson() const {
         statsItems.push_back(core::EnumNames<debug::StatsDisplay::Item>::name(item));
     }
 
-    Json debugJson = {{"stats", core::EnumNames<debug::StatsDisplay::Mode>::name(debug.stats)}, {"statsItems", statsItems}, {"drawings", debug.drawings}, {"objectEvents", debug.objectEvents}, {"console", debug.console}, {"showSafeArea", debug.showSafeArea}};
+    Json debugJson = {{"stats", core::EnumNames<debug::StatsDisplay::Mode>::name(debug.stats)}, {"statsItems", statsItems}, {"drawings", debug.drawings}, {"objectEvents", debug.objectEvents}, {"console", debug.console}, {"showSafeArea", debug.showSafeArea}, {"xrSimulator", debug.xrSimulator}};
     if (debug.safeArea) {
         debugJson["safeArea"] = debug.safeArea->toJson();
     }

@@ -29,6 +29,11 @@ void XrPlugin::start(core::Engine& engine) {
     xr.start(engine, core::LifetimesClient(lifetimesObject), input::DevicesClient(devicesObject));
     inlineRuntime = std::make_unique<InlineRuntime>(engine);
     inlineHandle = xr.add(inlineRuntime->getClient(), 0);
+    if (engine.getDevelopmentSession() != nullptr && engine.getConfig().debug.xrSimulator) {
+        simulatorRuntime = std::make_unique<SimulatorRuntime>(engine);
+        simulatorHandle = xr.add(simulatorRuntime->getClient(), 0);
+    }
+
     const SystemRuntimeClient system(systemObject);
     if (system.isPresent()) {
         systemHandle = xr.add(system.getRuntime(), 0);
@@ -40,14 +45,23 @@ void XrPlugin::stop(core::Engine&) {
         xr.remove(std::exchange(systemHandle, 0));
     }
 
+    if (simulatorHandle != 0) {
+        xr.remove(std::exchange(simulatorHandle, 0));
+    }
+
     xr.remove(std::exchange(inlineHandle, 0));
     xr.stop();
+    simulatorRuntime.reset();
     inlineRuntime.reset();
 }
 
 // A session moves by itself, so the engine plays every frame while one is open, also in an app that redraws only on change.
 void XrPlugin::followRuntimes(core::Engine& engine, const core::Plugin::StageContext& context) {
     inlineRuntime->update(context.delta);
+    if (simulatorRuntime != nullptr) {
+        simulatorRuntime->update(context.delta);
+    }
+
     xr.collect();
     if (!xr.getSessions().empty()) {
         engine.getFrames().requestFrame(getLifetime());

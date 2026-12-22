@@ -115,6 +115,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 | `debug.safeArea` | string, number or array | Absent | A safe area to simulate instead of the one of the device: a device name such as `"iphoneDynamicIsland"`, or insets in window points, one number for every side, two for the top and bottom and the sides, or four for the top, right, bottom and left, as [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) describes. |
 | `debug.fold` | string or object | Absent | A fold to simulate instead of the one of the device: a preset such as `"book"` or `"tabletop"`, or an object with `axis`, `state` and `hinge`, as [`window.setFoldSimulation`](../lua-api/window.md#windowsetfoldsimulationvalue) describes. |
 | `debug.showSafeArea` | boolean | `false` | Shows the debug view of the safe area from the start, as [`ui.setSafeAreaVisible`](../lua-api/ui.md#uisetsafeareavisiblevisible) describes. |
+| `debug.xrSimulator` | boolean | `true` | Offers the [XR simulator](../xr/xr.md#the-runtime-simulator) in development runs, a headset that the keyboard and the mouse drive in the window, so `immersiveVr` sessions run without a headset. Shipped apps never have it. |
 
 ## Lua
 

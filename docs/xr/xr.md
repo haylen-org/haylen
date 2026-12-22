@@ -4,7 +4,7 @@ This guide explains how XR works in Haylen: the runtimes that run sessions, the 
 
 ## Runtimes
 
-A runtime of XR is the part that talks to the system of a device: WebXR in a browser, the system of a headset or the AR of a phone. The engine keeps every runtime in the registry `haylen.xr.Runtimes` of the plugin contract, which the built-in plugin `haylen.xr` provides. The engine adds the runtime `inline` first, the runtime of the platform joins after it, such as `webXr` on the web, which the platform hands the engine through the service `haylen.xr.SystemRuntime`, and a plugin adds its own runtime with `add` under an owner, so it leaves when the plugin ends.
+A runtime of XR is the part that talks to the system of a device: WebXR in a browser, the system of a headset or the AR of a phone. The engine keeps every runtime in the registry `haylen.xr.Runtimes` of the plugin contract, which the built-in plugin `haylen.xr` provides. The engine adds the runtime `inline` first, the runtime `simulator` in development runs after it, the runtime of the platform after them, such as `webXr` on the web, which the platform hands the engine through the service `haylen.xr.SystemRuntime`, and a plugin adds its own runtime with `add` under an owner, so it leaves when the plugin ends.
 
 When the app asks about a mode, the engine asks the runtimes one after another, from the one added last to the first. The first runtime that grants the mode, or that grants it once the person agrees, answers. So a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine. When no runtime grants the mode, the answer is `denied` if a runtime refused it to the app and `unsupported` otherwise, with the sentence of every runtime that says why.
 
@@ -264,6 +264,25 @@ end, {owner = self})
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
+
+## The runtime simulator
+
+A development run, such as `haylen app run`, adds the runtime `simulator`, a headset that the keyboard and the mouse drive inside the window, so an app of XR runs and is debugged without a headset. It runs `immersiveVr` sessions, and since the runtime of the platform comes after it, a headset that the platform reaches still serves first. Shipped apps never have it, and `debug.xrSimulator` of `haylen.json` set to `false` leaves it out of development runs too, such as for an app that tests the answers of a device without a headset.
+
+The two eyes draw side by side into the window, each with a vertical field of view of 90 degrees and its half of the window, 64 millimeters apart at a height of 1.6 meters over the floor. Its spaces all stand on that floor, `local` at the height of the eyes, and `stage` holds bounds of 4 by 3 meters, so the warnings of the play area show too. Two controllers stand below and in front of the head with the profile `generic-trigger-squeeze-thumbstick`, and the right one aims at the pointer, so its ray points at what the mouse is over. The simulator reads the keyboard and the mouse beside the app, which still hears them, while the app has the focus.
+
+| Input | What it does |
+| --- | --- |
+| Right mouse button and the mouse | Turns the head. |
+| Right mouse button and `W`, `A`, `S`, `D`, `Q` and `E` | Moves the head forward, left, back, right, down and up. |
+| Left mouse button | Pulls the trigger of the right controller. |
+| `G` | Squeezes the right controller. |
+| `1` and `2` | Press the primary and the secondary buttons of the right controller. |
+| `I`, `J`, `K` and `L` | Push the thumbstick of the right controller. |
+| Arrow keys | Push the thumbstick of the left controller. |
+| `F` and `M` | Pull the trigger and press the menu button of the left controller. |
+
+The simulator composes no layers, which the 3D renderer then draws into the views, takes no frame rate, view scale or foveation, since the window paces and sizes its views, and its controllers have no motors.
 
 ## The runtime webXr
 

@@ -149,6 +149,7 @@ struct AppConfig {
         std::optional<platform::SafeAreaSimulation> safeArea;
         std::optional<platform::FoldSimulation> fold;
         bool showSafeArea = false;
+        bool xrSimulator = true;
     };
 
     // How the content of a protected release reaches the device, from the `content` object: the server of its updates and downloads, and the files that need not be on the device before the app starts.
