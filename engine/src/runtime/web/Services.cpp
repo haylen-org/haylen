@@ -42,6 +42,7 @@
 #include "runtime/web/ContentStore.hpp"
 #include "runtime/web/Displays.hpp"
 #include "runtime/web/Editor.hpp"
+#include "runtime/web/Formatter.hpp"
 #include "runtime/web/Languages.hpp"
 #include "runtime/web/NativeListeners.hpp"
 #include "runtime/web/NativeViews.hpp"
@@ -223,6 +224,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<AudioOutput>()));
+    runtime.provide(port::Provision::of(std::make_shared<Formatter>()));
     runtime.addCapability(page);
     runtime.addCapability(std::make_shared<Editor>());
     runtime.addCapability(std::make_shared<Streams>());

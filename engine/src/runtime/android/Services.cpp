@@ -46,6 +46,7 @@
 #include "runtime/android/Context.hpp"
 #include "runtime/android/Displays.hpp"
 #include "runtime/android/Fonts.hpp"
+#include "runtime/android/Formatter.hpp"
 #include "runtime/android/FrameTransactions.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
@@ -156,6 +157,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
+    runtime.provide(port::Provision::of(std::make_shared<Formatter>(jni)));
     runtime.provide(port::Provision::of(accessibility));
     runtime.provide(port::Provision::of(nativeViews));
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>(jni)));

@@ -44,6 +44,7 @@ class UiPlugin final : public core::Plugin {
 
     Ui ui;
     HaylenObject nativeViewsObject{};
+    HaylenObject formatterObject{};
     GuisService guisService{ui};
     ThemesService themesService{ui};
     NavigationService navigationService{ui};

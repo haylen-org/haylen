@@ -97,7 +97,7 @@ ui::ComponentRegistry& Ui::getComponents() const {
     return *components;
 }
 
-void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViewsClient nativeViewsClient) {
+void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViewsClient nativeViewsClient, localization::FormatterClient formatter) {
     pluginLifetime = std::move(value);
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
@@ -167,6 +167,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .videos = [this](std::string_view path, const graphics::Video::Options& options, core::Lifetime lifetime) { return videos->open(path, options, lifetime); },
         .closedVideos = [this](const graphics::Video& video) { videos->close(video); },
         .runtimes = [&engine](std::uint64_t id) { return findRuntime(engine, id); },
+        .formatter = formatter,
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on

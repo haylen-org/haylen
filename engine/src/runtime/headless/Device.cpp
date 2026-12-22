@@ -40,6 +40,7 @@ void Device::provide(RuntimePlugin& runtime) {
     runtime.provide(borrow(turnScreen));
     runtime.provide(borrow(screenReader));
     runtime.provide(borrow(fonts));
+    runtime.provide(borrow(formatter));
     runtime.provide(borrow(videos));
     runtime.provide(borrow(clipboardService));
     runtime.provide(borrow(gamepadsService));

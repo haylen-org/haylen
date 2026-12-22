@@ -364,7 +364,7 @@ local intro = assets.load(localization.assetPath('voice/intro.ogg'))
 
 These functions follow the current language, or the language of the option `language`, a language tag in any form, such as `pt-BR`, `pt_BR` or `PT_br`. A `language` that is no language tag raises the error of [`localization.normalizeTag`](#localizationnormalizetagtag). An unknown option raises `Unknown option "<key>".`.
 
-Numbers, dates and lists know the marks and the words of these languages: `en`, `en-GB`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `sv`, `da`, `nb`, `fi`, `pl`, `cs`, `ru`, `uk`, `tr`, `ja`, `zh`, `ko`, `ar`, `he`, `hi`, `id`, `vi`, `th`, `el`, `ro` and `hu`. Another tag takes the data of its base language, so `pt-BR` uses `pt`. A language outside the list, or no language at all, uses English.
+The system of the device writes the numbers, dates and lists, with the marks and the words that it knows for the language, through the formatter that the [guide](../core/localization.md#the-formatter-of-each-platform) describes. So the text of one language can differ a little between platforms, such as the space before a percent sign. A tag that the system does not know takes the data of its base language, so `pt-BR` uses `pt` where the system has no `pt-BR`, and a language that the system lacks whole, or no language at all, uses English. A platform without a formatter raises `This platform has no formatter of numbers, dates and lists, so the app adds a plugin that provides one.`, and a system that fails to write a text raises a sentence that names the system and the language.
 
 #### localization.pluralCategory(count, options)
 
@@ -401,15 +401,15 @@ The fraction digits default by style:
 
 - A decimal number shows from 0 to 3 digits.
 - A percentage shows none.
-- An amount shows the digits of its currency: none for `JPY` and `KRW`, and 2 for every other code.
+- An amount shows the digits of its currency, such as none for `JPY` and 2 for `EUR`.
 - A compact number shows one digit below ten and none from ten up.
 - When you give only one of the two options, the other moves so that the minimum never passes the maximum.
 
-The language also places the percent sign and the currency symbol, such as `25 %` and `1.234,50 €` in German or `%25` in Turkish. The currency symbols that the engine knows are those of `USD`, `EUR`, `GBP`, `JPY`, `CNY`, `KRW`, `BRL`, `INR`, `RUB`, `CAD`, `AUD`, `MXN`, `CHF`, `SEK`, `NOK`, `DKK`, `PLN`, `CZK`, `TRY`, `ILS` and `UAH`. Any other code prints itself, such as `XYZ10.00`.
+The language also places the percent sign and the currency symbol, such as `25 %` and `1.234,50 €` in German or `%25` in Turkish. The symbol of a currency is the one that the language uses for it, and a code that the language has no symbol for prints itself, such as `XYZ 10.00`.
 
 A compact number takes the largest scale of the language that it reaches, such as thousands or millions. A number below the first scale prints whole, such as `950`. A number that rounds up to the next scale moves to it, so `999950` prints `1M`.
 
-A number that is not finite raises `A number to format must be finite.`. Another style raises `The style of a number must be "decimal", "percent", "currency" or "compact".`. Fraction digits out of range raise `Fraction digits run from 0 to 20, with the minimum not above the maximum.`.
+A number that is not finite raises `A number to format must be finite.`. Another style raises `The style of a number must be "decimal", "percent", "currency" or "compact".`. Fraction digits out of range raise `Fraction digits run from 0 to 20, with the minimum not above the maximum.`. A currency that is not three capital letters raises `A currency is its ISO 4217 code of three capital letters, such as "EUR".`.
 
 ```lua
 local localization = require('haylen.localization')
@@ -431,14 +431,14 @@ Writes a moment in Unix seconds, such as the value of `os.time()`, as a date, a 
 | `timeZoneOffset` | integer | the time zone of the device | A fixed offset from UTC in minutes, from `-1080` to `1080`. |
 | `language` | string | the current language | The language whose patterns and names to use. |
 
-The languages `en`, `en-GB`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `sv`, `da`, `nb`, `fi`, `pl`, `cs`, `ru`, `uk`, `tr`, `ja`, `zh` and `ko` write the names of months and days. The other languages write every style with numbers. The clock of a language has 12 or 24 hours, such as `2:05 PM` in English and `14:05` in British English. With `date = false` and no `time`, the result is an empty string.
+The style `'short'` writes the date with numbers, and the longer styles write the names of the months and days of the language. The time follows the clock of the language, with 12 or 24 hours, such as `2:05 PM` in English and `14:05` in British English, and the language joins the date and the time.
 
-Another date style raises `The date of a date format must be "short", "medium", "long", "full" or false.`. An offset beyond 18 hours raises `A time zone offset runs from -1080 to 1080 minutes.`. A moment that is not finite or lies beyond the range of 64-bit integers raises `A moment to format is a finite number of seconds within the range of 64-bit integers.`. Without `timeZoneOffset`, a moment that the system cannot convert to the time zone of the device raises `The system cannot express the moment <seconds> in the time zone of the device. Pass a "timeZoneOffset" to format it.`. Windows converts no moment before 1970 this way.
+Another date style raises `The date of a date format must be "short", "medium", "long", "full" or false.`. A format with `date = false` and no `time` raises `A date format writes the date, the time or both. Give "date" a style or set "time" to true.`. An offset beyond 18 hours raises `A time zone offset runs from -1080 to 1080 minutes.`, and a moment that the offset moves past the range of 64-bit integers raises `The moment is too far from 1970 to shift by the time zone offset.`. A moment that is not finite or lies beyond the range of 64-bit integers raises `A moment to format is a finite number of seconds within the range of 64-bit integers.`. Without `timeZoneOffset`, a moment that the system cannot convert to the time zone of the device raises `The system cannot express the moment <seconds> in the time zone of the device.`.
 
 ```lua
 local localization = require('haylen.localization')
 
-print(localization.formatDate(1791900300, {date = 'long', time = true, timeZoneOffset = 0, language = 'en'})) -- October 13, 2026 2:05 PM
+print(localization.formatDate(1791900300, {date = 'long', time = true, timeZoneOffset = 0, language = 'en'})) -- October 13, 2026, 2:05 PM
 print(localization.formatDate(os.time(), {date = 'short', language = 'en-GB'}))
 print(localization.formatDate(os.time(), {date = false, time = true}))
 ```
@@ -463,7 +463,7 @@ print(localization.formatList({'red', 'blue'}, {type = 'or', language = 'es'})) 
 
 ### Calendars
 
-The calendar of a language lays out date and time pickers, such as the [`datePicker` and `timePicker`](ui.md#uidatepickerproperties) of `haylen.ui`. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock. A language that the tables lack takes the calendar of its base language, or of English.
+The calendar of a language lays out date and time pickers, such as the [`datePicker` and `timePicker`](ui.md#uidatepickerproperties) of `haylen.ui`. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock, which the system of the device knows. A language that the system lacks takes the calendar of its base language, or of English. A browser without the week of `Intl.Locale`, such as Firefox before 153, raises `This browser does not tell the first day of the week of a language.` for the calendar, so for `firstDay`, `hourCycle` and the date and time pickers.
 
 #### localization.firstDay(options)
 

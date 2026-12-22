@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `ea3ae9d0d3ca403c09daa8bed6a8d032be7b0d3510d9ae3ea4cf2c7a99c49955`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `2c19ce72aeb29746aaf2ed38889415bfffe97b3eb8fc5789fd4f44072adf3ddd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release.
+// The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, and the formatter of numbers, dates and lists that each platform provides from its system.
 
 // The current language changed, because the app picked one, the languages of the system changed, the fallback changed or the app added a language that matches better. It arrives at the start of the frame after the change.
 typedef struct HaylenLocalizationCatalogsLanguageChanged {
@@ -22,6 +22,68 @@ static const uint64_t HAYLEN_LOCALIZATION_CATALOGS_LANGUAGE_CHANGED_TYPE = 0xCF9
 
 // The name of the type of `HaylenLocalizationCatalogsLanguageChanged` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_LOCALIZATION_CATALOGS_LANGUAGE_CHANGED_NAME[] = "LanguageChanged";
+
+// How a number is written.
+enum HaylenLocalizationFormatterNumberStyle { HAYLEN_LOCALIZATION_FORMATTER_NUMBER_STYLE_DECIMAL = 0, HAYLEN_LOCALIZATION_FORMATTER_NUMBER_STYLE_PERCENT = 1, HAYLEN_LOCALIZATION_FORMATTER_NUMBER_STYLE_CURRENCY = 2, HAYLEN_LOCALIZATION_FORMATTER_NUMBER_STYLE_COMPACT = 3 };
+
+// Which parts of a moment are written.
+enum HaylenLocalizationFormatterDateParts { HAYLEN_LOCALIZATION_FORMATTER_DATE_PARTS_DATE = 0, HAYLEN_LOCALIZATION_FORMATTER_DATE_PARTS_TIME = 1, HAYLEN_LOCALIZATION_FORMATTER_DATE_PARTS_DATE_AND_TIME = 2 };
+
+// How a date is written.
+enum HaylenLocalizationFormatterDateStyle { HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_SHORT = 0, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_MEDIUM = 1, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_LONG = 2, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_FULL = 3 };
+
+// The time zone that a moment is written in.
+enum HaylenLocalizationFormatterTimeZone { HAYLEN_LOCALIZATION_FORMATTER_TIME_ZONE_DEVICE = 0, HAYLEN_LOCALIZATION_FORMATTER_TIME_ZONE_OFFSET = 1 };
+
+// How the items of a list join.
+enum HaylenLocalizationFormatterListType { HAYLEN_LOCALIZATION_FORMATTER_LIST_TYPE_AND = 0, HAYLEN_LOCALIZATION_FORMATTER_LIST_TYPE_OR = 1 };
+
+// A day of the week.
+enum HaylenLocalizationFormatterWeekday { HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_SUNDAY = 0, HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_MONDAY = 1, HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_TUESDAY = 2, HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_WEDNESDAY = 3, HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_THURSDAY = 4, HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_FRIDAY = 5, HAYLEN_LOCALIZATION_FORMATTER_WEEKDAY_SATURDAY = 6 };
+
+// How long a name is.
+enum HaylenLocalizationFormatterWidth { HAYLEN_LOCALIZATION_FORMATTER_WIDTH_SHORT = 0, HAYLEN_LOCALIZATION_FORMATTER_WIDTH_LONG = 1 };
+
+// How the clock of a language counts the hours.
+enum HaylenLocalizationFormatterHourCycle { HAYLEN_LOCALIZATION_FORMATTER_HOUR_CYCLE_H12 = 0, HAYLEN_LOCALIZATION_FORMATTER_HOUR_CYCLE_H23 = 1 };
+
+// A half of the day on a clock of twelve hours.
+enum HaylenLocalizationFormatterDayPeriod { HAYLEN_LOCALIZATION_FORMATTER_DAY_PERIOD_AM = 0, HAYLEN_LOCALIZATION_FORMATTER_DAY_PERIOD_PM = 1 };
+
+// How `formatNumber` writes a number.
+typedef struct HaylenLocalizationFormatterNumberOptions {
+    HaylenStruct header;
+    uint32_t style;
+    int32_t minimumFractionDigits;
+    int32_t maximumFractionDigits;
+    HaylenString currency;
+    bool grouping;
+} HaylenLocalizationFormatterNumberOptions;
+
+// The id of the type of `HaylenLocalizationFormatterNumberOptions`, the hash of `haylen.localization.Formatter.NumberOptions`.
+static const uint64_t HAYLEN_LOCALIZATION_FORMATTER_NUMBER_OPTIONS_TYPE = 0x97EAC92BD042CA0CULL;
+
+// How `formatDate` writes a moment.
+typedef struct HaylenLocalizationFormatterDateOptions {
+    HaylenStruct header;
+    uint32_t parts;
+    uint32_t date;
+    uint32_t timeZone;
+    int32_t offsetMinutes;
+} HaylenLocalizationFormatterDateOptions;
+
+// The id of the type of `HaylenLocalizationFormatterDateOptions`, the hash of `haylen.localization.Formatter.DateOptions`.
+static const uint64_t HAYLEN_LOCALIZATION_FORMATTER_DATE_OPTIONS_TYPE = 0x5873B0BD097D67A3ULL;
+
+// The facts of the Gregorian calendar of a language.
+typedef struct HaylenLocalizationFormatterCalendar {
+    HaylenStruct header;
+    uint32_t firstDay;
+    uint32_t hourCycle;
+} HaylenLocalizationFormatterCalendar;
+
+// The id of the type of `HaylenLocalizationFormatterCalendar`, the hash of `haylen.localization.Formatter.Calendar`.
+static const uint64_t HAYLEN_LOCALIZATION_FORMATTER_CALENDAR_TYPE = 0x39CCB4B9B0C67EE1ULL;
 
 // A source of texts that a plugin adds to the catalog, such as one that downloads the texts of each language from a server. The texts of a source lie over the texts of the package, key by key, and the texts of a source added later lie over those of a source added before it.
 typedef struct HaylenLocalizationCatalogSourceTable {
@@ -60,6 +122,27 @@ typedef struct HaylenLocalizationCatalogSourcesTable {
     // Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one.
     HaylenResult (*deliver)(void* self, HaylenHandle source, HaylenString language, HaylenString texts, HaylenError* error);
 } HaylenLocalizationCatalogSourcesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenLocalizationFormatterTable`.
+static const char HAYLEN_LOCALIZATION_FORMATTER_SERVICE[] = "haylen.localization.Formatter";
+
+// The formatter of numbers, dates and lists in a language, with the names and the facts of its calendar, which the runtime of each platform provides from the formatters of its system, so every language that the system knows is written as the system writes it. A plugin of the engine that provides the service replaces the formatter of the platform for that engine. A language that the formatter does not know takes the forms of its base language, or of the root language of the formatter.
+typedef struct HaylenLocalizationFormatterTable {
+    // Writes a number in a language. The text stays valid until the next call of the service.
+    HaylenResult (*formatNumber)(void* self, HaylenString language, double value, const HaylenLocalizationFormatterNumberOptions* options, HaylenString* result, HaylenError* error);
+    // Writes a moment in a language as a date, a time or both, in the Gregorian calendar. The text stays valid until the next call of the service.
+    HaylenResult (*formatDate)(void* self, HaylenString language, int64_t seconds, const HaylenLocalizationFormatterDateOptions* options, HaylenString* result, HaylenError* error);
+    // Joins texts into a list in a language. The text stays valid until the next call of the service.
+    HaylenResult (*formatList)(void* self, HaylenString language, const HaylenString* items, size_t itemsCount, uint32_t type, HaylenString* result, HaylenError* error);
+    // Returns the facts of the Gregorian calendar of a language, which date and time pickers lay out by.
+    HaylenResult (*getCalendar)(void* self, HaylenString language, HaylenLocalizationFormatterCalendar* result, HaylenError* error);
+    // Returns the name of a month as a language writes it alone, such as in the title of a calendar. The text stays valid until the next call of the service.
+    HaylenResult (*getMonthName)(void* self, HaylenString language, int32_t month, uint32_t width, HaylenString* result, HaylenError* error);
+    // Returns the name of a day of the week as a language writes it alone, such as in the header of a column of a calendar. The text stays valid until the next call of the service.
+    HaylenResult (*getDayName)(void* self, HaylenString language, uint32_t day, uint32_t width, HaylenString* result, HaylenError* error);
+    // Returns the name of a half of the day that a clock of twelve hours shows next to the hour. The text stays valid until the next call of the service.
+    HaylenResult (*getDayPeriodName)(void* self, HaylenString language, uint32_t period, HaylenString* result, HaylenError* error);
+} HaylenLocalizationFormatterTable;
 
 #ifdef __cplusplus
 }

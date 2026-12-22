@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2ce8a0e51e74a0a812e01f25c014440a42cb532b05dcc91a17d1d0ae55a0bf14`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `68649807dc1ab61681e5d90876608d47b556767ecf9a0b55a24c9b4da057ff70`.
 #pragma once
 
 #include <array>
@@ -70,6 +70,7 @@
 #include "haylen/lua/localization/CatalogSourceClientBinding.hpp"
 #include "haylen/lua/localization/CatalogSourcesClientBinding.hpp"
 #include "haylen/lua/localization/CatalogsClientBinding.hpp"
+#include "haylen/lua/localization/FormatterClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorsClientBinding.hpp"
 #include "haylen/lua/net/LobbyClientBinding.hpp"
@@ -225,6 +226,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::input::VirtualGamepadClientBinding::kMetatable, haylen::lua::input::VirtualGamepadClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogsClientBinding::kMetatable, haylen::lua::localization::CatalogsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogSourcesClientBinding::kMetatable, haylen::lua::localization::CatalogSourcesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::localization::FormatterClientBinding::kMetatable, haylen::lua::localization::FormatterClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogSourceClientBinding::kMetatable, haylen::lua::localization::CatalogSourceClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ServicesClientBinding::kMetatable, haylen::lua::ServicesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ServiceClientBinding::kMetatable, haylen::lua::ServiceClientBinding::getMethods());

@@ -81,7 +81,7 @@ std::int64_t DatePicker::toSeconds(const Date& from) noexcept {
 
 DatePicker::Date DatePicker::getToday() {
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-    const localization::DateFormat::Fields fields = localization::DateFormat::toFields(now.time_since_epoch().count(), std::nullopt);
+    const localization::Calendar::Fields fields = localization::Calendar::toLocalFields(now.time_since_epoch().count());
     return {.year = fields.year, .month = fields.month, .day = fields.day};
 }
 
@@ -146,10 +146,9 @@ math::Rect2D DatePicker::getDayRect(const Places& places, int slot) const noexce
 }
 
 // The first week of the month starts on the first day of the language, so the days before the first of the month stay empty.
-int DatePicker::getLeadingDays(Context& context) const {
-    const auto first = static_cast<int>(localization::Calendar::getFirstDay(context.getLanguage()));
+int DatePicker::getLeadingDays() const {
     const auto starts = static_cast<int>(localization::Calendar::getWeekday(shownMonth.year, shownMonth.month, 1));
-    return (starts - first + kWeekDays) % kWeekDays;
+    return (starts - firstDay + kWeekDays) % kWeekDays;
 }
 
 void DatePicker::followText(Context& context) {
@@ -161,13 +160,13 @@ void DatePicker::followText(Context& context) {
     textDate = date;
     textLanguage = language;
     textStyle = dateStyle;
-    shownText = date ? localization::DateFormat::format(language, toSeconds(*date), {.date = dateStyle, .time = false, .timeZoneOffset = 0}) : std::string();
+    shownText = date ? std::string(context.getFormatter().formatDate(language, toSeconds(*date), {.parts = localization::FormatterClient::DateParts::Date, .date = dateStyle, .timeZone = localization::FormatterClient::TimeZone::Offset})) : std::string();
     invalidateLayout();
     invalidatePaint();
 }
 
-// Screen readers read each day by its full date, such as "Monday, December 21, 2026", written once for each month that the calendar shows.
-void DatePicker::nameDays(Context& context) {
+// Screen readers read each day by its full date, such as "Monday, December 21, 2026", and the calendar shows the name of its month and the short names of the days from the first day of the week, written once for each month that the calendar shows.
+void DatePicker::nameMonth(Context& context) {
     const std::string& language = context.getLanguage();
     if (namedMonth == shownMonth && namesLanguage == language) {
         return;
@@ -175,11 +174,19 @@ void DatePicker::nameDays(Context& context) {
 
     namedMonth = shownMonth;
     namesLanguage = language;
+    const localization::FormatterClient& formatter = context.getFormatter();
+    monthName = formatter.getMonthName(language, shownMonth.month, localization::FormatterClient::Width::Long);
+    firstDay = static_cast<int>(formatter.getCalendar(language).firstDay);
+    for (int column = 0; column < kWeekDays; ++column) {
+        const auto weekday = static_cast<localization::FormatterClient::Weekday>((firstDay + column) % kWeekDays);
+        weekdayNames[static_cast<std::size_t>(column)] = formatter.getDayName(language, weekday, localization::FormatterClient::Width::Short);
+    }
+
     const int count = localization::Calendar::getDaysInMonth(shownMonth.year, shownMonth.month);
     dayNames.resize(static_cast<std::size_t>(count));
     for (int day = 1; day <= count; ++day) {
         const Date named{.year = shownMonth.year, .month = shownMonth.month, .day = day};
-        dayNames[static_cast<std::size_t>(day - 1)] = localization::DateFormat::format(language, toSeconds(named), {.date = localization::DateFormat::Style::Full, .time = false, .timeZoneOffset = 0});
+        dayNames[static_cast<std::size_t>(day - 1)] = formatter.formatDate(language, toSeconds(named), {.parts = localization::FormatterClient::DateParts::Date, .date = localization::FormatterClient::DateStyle::Full, .timeZone = localization::FormatterClient::TimeZone::Offset});
     }
 }
 
@@ -257,8 +264,8 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
         tree.addPart(context, item, *area, Element::Role::Button, step < 0 ? "Previous month" : "Next month", enabled ? 0 : Element::Disabled);
     }
 
-    nameDays(context);
-    const int lead = getLeadingDays(context);
+    nameMonth(context);
+    const int lead = getLeadingDays();
     const int count = localization::Calendar::getDaysInMonth(shownMonth.year, shownMonth.month);
     const bool todayShown = today.year == shownMonth.year && today.month == shownMonth.month;
     const bool dateShown = date && date->year == shownMonth.year && date->month == shownMonth.month;
@@ -307,9 +314,8 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
 
 // The title names the month and its year, the arrows of the buttons point away from the title, and the names of the days start from the first day of the language.
 void DatePicker::paintCalendar(Painter& painter, Context& context, const Places& places) const {
-    const std::string& language = context.getLanguage();
     std::string& title = context.getFrameText();
-    title.append(localization::Calendar::getMonthName(language, shownMonth.month, localization::Calendar::Width::Long));
+    title.append(monthName);
     title.push_back(' ');
     Typography::appendNumber(title, static_cast<double>(shownMonth.year), 0);
     Typography::drawAligned(painter, context, Theme::Font::Body, places.title, context.getColor(Theme::Color::Text), title, Alignment::Center);
@@ -326,12 +332,10 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
         paintRing(painter, context, *area, item);
     }
 
-    const auto first = static_cast<int>(localization::Calendar::getFirstDay(language));
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
     for (int column = 0; column < kWeekDays; ++column) {
-        const auto weekday = static_cast<localization::Calendar::Weekday>((first + column) % kWeekDays);
         const math::Rect2D name = context.mirror({places.weekdays.x + places.cell * static_cast<float>(column), places.weekdays.y, places.cell, places.weekdays.height}, places.weekdays);
-        Typography::drawAligned(painter, context, Theme::Font::Caption, name, muted, localization::Calendar::getDayName(language, weekday, localization::Calendar::Width::Short), Alignment::Center);
+        Typography::drawAligned(painter, context, Theme::Font::Caption, name, muted, weekdayNames[static_cast<std::size_t>(column)], Alignment::Center);
     }
 
     paintDays(painter, context, places);
@@ -339,7 +343,7 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
 
 // The date fills its circle with the accent, a day under the pointer or a press fills its circle with the color of the hover or the press, today wears a ring of the accent, and the days outside the range show disabled.
 void DatePicker::paintDays(Painter& painter, Context& context, const Places& places) const {
-    const int lead = getLeadingDays(context);
+    const int lead = getLeadingDays();
     const float ring = context.getMetric(Theme::Metric::BorderWidth) * 1.5F;
     for (std::size_t index = 0; index < dayItems.size(); ++index) {
         const int day = static_cast<int>(index) + 1;

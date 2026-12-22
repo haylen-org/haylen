@@ -69,6 +69,17 @@
     static byte[] text();
 }
 
+-keep class dev.haylen.HaylenFormatter {
+    static byte[] formatNumber(byte[], double, int, int, int, byte[], boolean);
+    static byte[] formatDate(byte[], long, int, int, boolean, int);
+    static byte[] formatList(byte[], byte[], boolean);
+    static boolean joinsWithOr();
+    static int[] calendar(byte[]);
+    static byte[] monthName(byte[], int, boolean);
+    static byte[] dayName(byte[], int, boolean);
+    static byte[] dayPeriodName(byte[], int);
+}
+
 -keep class dev.haylen.HaylenGamepads {
     static void rumble(int, float, float, long);
 }

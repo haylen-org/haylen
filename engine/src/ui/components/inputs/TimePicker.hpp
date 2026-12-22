@@ -1,11 +1,13 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
@@ -61,18 +63,21 @@ class TimePicker final : public Component {
 
     static constexpr int kColumns = 6;
     static constexpr int kMinutesPerDay = 24 * 60;
+    // The time of a cell or of the field alone, written at UTC since the time of a picker belongs to no day.
+    static constexpr localization::FormatterClient::DateOptions kTimeOptions{.parts = localization::FormatterClient::DateParts::Time, .timeZone = localization::FormatterClient::TimeZone::Offset};
 
     // Reads a time written as `HH:MM` on a clock of twenty-four hours, or nothing for an empty text.
     [[nodiscard]] static std::optional<int> parse(const PropertyReader& reader, std::string_view text);
 
-    [[nodiscard]] bool isTwelveHours(Context& context) const;
+    // Follows the language, and reads the clock of the language and the names of its periods again when it changed.
+    void followLanguage(Context& context);
 
     // Lays out the cells of the grids in the box, which `measureGrids` measures.
     void placeCells(Context& context, const math::Rect2D& box);
     [[nodiscard]] math::Vec2 measureGrids(Context& context) const;
     [[nodiscard]] int getChosenMinutes() const noexcept;
     [[nodiscard]] bool isChosen(const Cell& cell) const noexcept;
-    void writeCell(Context& context, std::string& out, const Cell& cell) const;
+    void writeCell(std::string& out, const Cell& cell) const;
 
     // Follows the language and the time, and writes the text of the field and the names of the cells that screen readers read again when either changed.
     void followText(Context& context);
@@ -96,6 +101,9 @@ class TimePicker final : public Component {
     std::string textLanguage;
     std::optional<int> textTime;
     std::vector<std::string> cellNames;
+    std::optional<std::string> clockLanguage;
+    bool twelveHours = false;
+    std::array<std::string, 2> periodNames;
     std::string namesLanguage;
     std::optional<int> namedTime;
     int namedStep = 0;

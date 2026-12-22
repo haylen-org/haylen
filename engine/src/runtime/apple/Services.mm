@@ -56,6 +56,7 @@
 #import "runtime/apple/Displays.hpp"
 #import "runtime/apple/Fold.hpp"
 #import "runtime/apple/Fonts.hpp"
+#import "runtime/apple/Formatter.hpp"
 #import "runtime/apple/Gamepads.hpp"
 #import "runtime/apple/Languages.hpp"
 #import "runtime/apple/Memory.hpp"
@@ -150,6 +151,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(screens));
     const auto fonts = std::make_shared<Fonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, [fonts](const SystemFont& font) { return fonts->read(font); })));
+    runtime.provide(port::Provision::of(std::make_shared<Formatter>()));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(

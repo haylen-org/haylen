@@ -171,6 +171,11 @@ bool Segmenter::isSpace(char32_t codePoint) noexcept {
     return codePoint == U'\t' || SBCodepointGetGeneralCategory(codePoint) == SBGeneralCategoryZS;
 }
 
+bool Segmenter::isSymbolOrSeparator(char32_t codePoint) noexcept {
+    const SBGeneralCategory category = SBCodepointGetGeneralCategory(codePoint);
+    return (category >= SBGeneralCategorySM && category <= SBGeneralCategorySO) || (category >= SBGeneralCategoryZS && category <= SBGeneralCategoryZP);
+}
+
 bool Segmenter::isParagraphSeparator(char32_t codePoint) noexcept {
     return SBCodepointGetBidiType(codePoint) == SBBidiTypeB;
 }

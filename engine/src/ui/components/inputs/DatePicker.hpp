@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <compare>
 #include <cstdint>
 #include <optional>
@@ -8,7 +9,7 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/localization/DateFormat.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
@@ -96,11 +97,11 @@ class DatePicker final : public Component {
     [[nodiscard]] Places place(Context& context, const math::Rect2D& box) const;
     [[nodiscard]] math::Vec2 measureCalendar(Context& context) const;
     [[nodiscard]] math::Rect2D getDayRect(const Places& places, int slot) const noexcept;
-    [[nodiscard]] int getLeadingDays(Context& context) const;
+    [[nodiscard]] int getLeadingDays() const;
 
-    // Follows the language and the date, and writes the text of the field and the names of the days of the shown month again when either changed.
+    // Follows the language and the date, and writes the text of the field and the names of the shown month again when either changed.
     void followText(Context& context);
-    void nameDays(Context& context);
+    void nameMonth(Context& context);
 
     // Draws the calendar while it is open, and returns the day that the person picked.
     [[nodiscard]] std::optional<Date> drawCalendar(Context& context);
@@ -112,7 +113,7 @@ class DatePicker final : public Component {
     std::string minimum;
     std::string maximum;
     TextValue placeholder;
-    localization::DateFormat::Style dateStyle = localization::DateFormat::Style::Medium;
+    localization::FormatterClient::DateStyle dateStyle = localization::FormatterClient::DateStyle::Medium;
 
     std::optional<Date> date;
     std::optional<Date> lowest;
@@ -125,12 +126,15 @@ class DatePicker final : public Component {
     Date shownMonth;
     Date today;
 
-    // The text of the field and the names of the days that screen readers read, with the language, the date, the style and the month they were written for.
+    // The text of the field, the names of the days that screen readers read and the names that the calendar shows, from the first day of the week, with the language, the date, the style and the month they were written for.
     std::string shownText;
     std::string textLanguage;
     std::optional<Date> textDate;
-    localization::DateFormat::Style textStyle = localization::DateFormat::Style::Medium;
+    localization::FormatterClient::DateStyle textStyle = localization::FormatterClient::DateStyle::Medium;
     std::vector<std::string> dayNames;
+    std::string monthName;
+    std::array<std::string, kWeekDays> weekdayNames;
+    int firstDay = 0;
     std::string namesLanguage;
     std::optional<Date> namedMonth;
 

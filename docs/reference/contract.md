@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 166 of the contract.
+The engine follows version 167 of the contract.
 
 ## The context ai
 
@@ -2923,7 +2923,7 @@ In Lua: A file system reads the files of its scheme from any thread, where Lua n
 
 ## The context localization
 
-The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release.
+The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, and the formatter of numbers, dates and lists that each platform provides from its system.
 
 ### `haylen.localization.CatalogSource`
 
@@ -2970,6 +2970,147 @@ In Lua: the module `haylen.plugins` reaches it.
 | `add(name: string, source: object<CatalogSource>, owner: owner)` | `handle<CatalogSource>` | `frame` | `invalid`, `stale` | Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once. |
 | `remove(source: handle<CatalogSource>)` | Nothing | `frame` | `stale` | Removes a source with its texts, so the texts under them show again. |
 | `deliver(source: handle<CatalogSource>, language: string, texts: string)` | Nothing | `frame` | `invalid`, `stale` | Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one. |
+
+### `haylen.localization.Formatter`
+
+A singleton service. The formatter of numbers, dates and lists in a language, with the names and the facts of its calendar, which the runtime of each platform provides from the formatters of its system, so every language that the system knows is written as the system writes it. A plugin of the engine that provides the service replaces the formatter of the platform for that engine. A language that the formatter does not know takes the forms of its base language, or of the root language of the formatter. The C++ layer calls it through `localization::FormatterClient` and implements it through `localization::FormatterProvider`.
+
+Without a provider: This platform has no formatter of numbers, dates and lists, so the app adds a plugin that provides one.
+
+In Lua: the module `haylen.localization` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `formatNumber(language: string, value: f64, options: struct<NumberOptions>)` | `string` | `frame` | `invalid`, `unsupported` | Writes a number in a language. The text stays valid until the next call of the service. |
+| `formatDate(language: string, seconds: i64, options: struct<DateOptions>)` | `string` | `frame` | `invalid`, `unsupported` | Writes a moment in a language as a date, a time or both, in the Gregorian calendar. The text stays valid until the next call of the service. |
+| `formatList(language: string, items: list<string>, type: enum<ListType>)` | `string` | `frame` | `unsupported` | Joins texts into a list in a language. The text stays valid until the next call of the service. |
+| `getCalendar(language: string)` | `struct<Calendar>` | `frame` | `unsupported` | Returns the facts of the Gregorian calendar of a language, which date and time pickers lay out by. |
+| `getMonthName(language: string, month: i32, width: enum<Width>)` | `string` | `frame` | `invalid`, `unsupported` | Returns the name of a month as a language writes it alone, such as in the title of a calendar. The text stays valid until the next call of the service. |
+| `getDayName(language: string, day: enum<Weekday>, width: enum<Width>)` | `string` | `frame` | `unsupported` | Returns the name of a day of the week as a language writes it alone, such as in the header of a column of a calendar. The text stays valid until the next call of the service. |
+| `getDayPeriodName(language: string, period: enum<DayPeriod>)` | `string` | `frame` | `unsupported` | Returns the name of a half of the day that a clock of twelve hours shows next to the hour. The text stays valid until the next call of the service. |
+
+#### The enum `Formatter.NumberStyle` of localization
+
+How a number is written.
+
+| Value | Description |
+| --- | --- |
+| `decimal` | A plain number with the decimal mark and the grouping of the language. |
+| `percent` | A ratio written as a percentage, so 0.25 is 25 percent. |
+| `currency` | An amount of the currency of `currency`, with its symbol where the language writes one. |
+| `compact` | A short number in the scales of the language, such as `1.2K` or `1,2 Mio.`. |
+
+#### The enum `Formatter.DateParts` of localization
+
+Which parts of a moment are written.
+
+| Value | Description |
+| --- | --- |
+| `date` | The date alone. |
+| `time` | The hour and minute alone, in the clock of the language. |
+| `dateAndTime` | The date followed by the hour and minute, joined as the language joins them. |
+
+#### The enum `Formatter.DateStyle` of localization
+
+How a date is written.
+
+| Value | Description |
+| --- | --- |
+| `short` | The date in numbers, such as `6/21/26`. |
+| `medium` | The date with the short name of its month, such as `Jun 21, 2026`. |
+| `long` | The date with the full name of its month, such as `June 21, 2026`. |
+| `full` | The date with the name of its day, such as `Sunday, June 21, 2026`. |
+
+#### The enum `Formatter.TimeZone` of localization
+
+The time zone that a moment is written in.
+
+| Value | Description |
+| --- | --- |
+| `device` | The time zone of the device. |
+| `offset` | A fixed offset from UTC, which `offsetMinutes` gives. |
+
+#### The enum `Formatter.ListType` of localization
+
+How the items of a list join.
+
+| Value | Description |
+| --- | --- |
+| `and` | All of the items, such as `red, green, and blue`. |
+| `or` | One of the items, such as `red, green, or blue`. |
+
+#### The enum `Formatter.Weekday` of localization
+
+A day of the week.
+
+| Value | Description |
+| --- | --- |
+| `sunday` | Sunday. |
+| `monday` | Monday. |
+| `tuesday` | Tuesday. |
+| `wednesday` | Wednesday. |
+| `thursday` | Thursday. |
+| `friday` | Friday. |
+| `saturday` | Saturday. |
+
+#### The enum `Formatter.Width` of localization
+
+How long a name is.
+
+| Value | Description |
+| --- | --- |
+| `short` | The short name that the headers of a calendar show, such as `Mon` or `Jan`. |
+| `long` | The full name, such as `Monday` or `January`. |
+
+#### The enum `Formatter.HourCycle` of localization
+
+How the clock of a language counts the hours.
+
+| Value | Description |
+| --- | --- |
+| `h12` | Twelve hours with a period before and after noon. |
+| `h23` | Twenty-four hours from midnight. |
+
+#### The enum `Formatter.DayPeriod` of localization
+
+A half of the day on a clock of twelve hours.
+
+| Value | Description |
+| --- | --- |
+| `am` | The period before noon. |
+| `pm` | The period from noon. |
+
+#### The struct `Formatter.NumberOptions` of localization
+
+How `formatNumber` writes a number.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `style` | `enum<NumberStyle>` | The style of the number. |
+| `minimumFractionDigits` | `i32` | The fewest digits after the decimal mark, from 0 to 20, or -1 for the default of the style. |
+| `maximumFractionDigits` | `i32` | The most digits after the decimal mark, from 0 to 20 and not below the minimum, or -1 for the default of the style: 3 for decimals, 0 for percentages, the digits of the currency for amounts and the digits that the language shows for compact numbers. |
+| `currency` | `string` | The ISO 4217 code of the currency of an amount, such as `EUR`. |
+| `grouping` | `bool` | Whether the digits of large numbers are grouped, such as `1,000`. |
+
+#### The struct `Formatter.DateOptions` of localization
+
+How `formatDate` writes a moment.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `parts` | `enum<DateParts>` | Which parts of the moment are written. |
+| `date` | `enum<DateStyle>` | The style of the date, where the parts hold one. |
+| `timeZone` | `enum<TimeZone>` | The time zone of the moment. |
+| `offsetMinutes` | `i32` | The offset from UTC in minutes of the `offset` time zone, from -1080 to 1080. |
+
+#### The struct `Formatter.Calendar` of localization
+
+The facts of the Gregorian calendar of a language.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `firstDay` | `enum<Weekday>` | The day that starts the weeks. |
+| `hourCycle` | `enum<HourCycle>` | How the clock counts the hours. |
 
 ## The context lua
 

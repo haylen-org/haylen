@@ -1,6 +1,6 @@
 {
   "context": "localization",
-  "documentation": "The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release.",
+  "documentation": "The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, and the formatter of numbers, dates and lists that each platform provides from its system.",
   "interfaces": [
     {
       "name": "CatalogSource",
@@ -128,6 +128,211 @@
             {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
             {"name": "texts", "type": "string", "documentation": "The JSON text of the language, an object as a language file of the package holds, with nested objects, plural forms and `@direction`."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "Formatter",
+      "kind": "singleton",
+      "documentation": "The formatter of numbers, dates and lists in a language, with the names and the facts of its calendar, which the runtime of each platform provides from the formatters of its system, so every language that the system knows is written as the system writes it. A plugin of the engine that provides the service replaces the formatter of the platform for that engine. A language that the formatter does not know takes the forms of its base language, or of the root language of the formatter.",
+      "lua": {"module": "haylen.localization"},
+      "absent": "This platform has no formatter of numbers, dates and lists, so the app adds a plugin that provides one.",
+      "enums": [
+        {
+          "name": "NumberStyle",
+          "documentation": "How a number is written.",
+          "values": [
+            {"name": "decimal", "documentation": "A plain number with the decimal mark and the grouping of the language."},
+            {"name": "percent", "documentation": "A ratio written as a percentage, so 0.25 is 25 percent."},
+            {"name": "currency", "documentation": "An amount of the currency of `currency`, with its symbol where the language writes one."},
+            {"name": "compact", "documentation": "A short number in the scales of the language, such as `1.2K` or `1,2 Mio.`."}
+          ]
+        },
+        {
+          "name": "DateParts",
+          "documentation": "Which parts of a moment are written.",
+          "values": [
+            {"name": "date", "documentation": "The date alone."},
+            {"name": "time", "documentation": "The hour and minute alone, in the clock of the language."},
+            {"name": "dateAndTime", "documentation": "The date followed by the hour and minute, joined as the language joins them."}
+          ]
+        },
+        {
+          "name": "DateStyle",
+          "documentation": "How a date is written.",
+          "values": [
+            {"name": "short", "documentation": "The date in numbers, such as `6/21/26`."},
+            {"name": "medium", "documentation": "The date with the short name of its month, such as `Jun 21, 2026`."},
+            {"name": "long", "documentation": "The date with the full name of its month, such as `June 21, 2026`."},
+            {"name": "full", "documentation": "The date with the name of its day, such as `Sunday, June 21, 2026`."}
+          ]
+        },
+        {
+          "name": "TimeZone",
+          "documentation": "The time zone that a moment is written in.",
+          "values": [
+            {"name": "device", "documentation": "The time zone of the device."},
+            {"name": "offset", "documentation": "A fixed offset from UTC, which `offsetMinutes` gives."}
+          ]
+        },
+        {
+          "name": "ListType",
+          "documentation": "How the items of a list join.",
+          "values": [
+            {"name": "and", "documentation": "All of the items, such as `red, green, and blue`."},
+            {"name": "or", "documentation": "One of the items, such as `red, green, or blue`."}
+          ]
+        },
+        {
+          "name": "Weekday",
+          "documentation": "A day of the week.",
+          "values": [
+            {"name": "sunday", "documentation": "Sunday."},
+            {"name": "monday", "documentation": "Monday."},
+            {"name": "tuesday", "documentation": "Tuesday."},
+            {"name": "wednesday", "documentation": "Wednesday."},
+            {"name": "thursday", "documentation": "Thursday."},
+            {"name": "friday", "documentation": "Friday."},
+            {"name": "saturday", "documentation": "Saturday."}
+          ]
+        },
+        {
+          "name": "Width",
+          "documentation": "How long a name is.",
+          "values": [
+            {"name": "short", "documentation": "The short name that the headers of a calendar show, such as `Mon` or `Jan`."},
+            {"name": "long", "documentation": "The full name, such as `Monday` or `January`."}
+          ]
+        },
+        {
+          "name": "HourCycle",
+          "documentation": "How the clock of a language counts the hours.",
+          "values": [
+            {"name": "h12", "documentation": "Twelve hours with a period before and after noon."},
+            {"name": "h23", "documentation": "Twenty-four hours from midnight."}
+          ]
+        },
+        {
+          "name": "DayPeriod",
+          "documentation": "A half of the day on a clock of twelve hours.",
+          "values": [
+            {"name": "am", "documentation": "The period before noon."},
+            {"name": "pm", "documentation": "The period from noon."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "NumberOptions",
+          "documentation": "How `formatNumber` writes a number.",
+          "fields": [
+            {"name": "style", "type": "enum<NumberStyle>", "documentation": "The style of the number."},
+            {"name": "minimumFractionDigits", "type": "i32", "documentation": "The fewest digits after the decimal mark, from 0 to 20, or -1 for the default of the style."},
+            {"name": "maximumFractionDigits", "type": "i32", "documentation": "The most digits after the decimal mark, from 0 to 20 and not below the minimum, or -1 for the default of the style: 3 for decimals, 0 for percentages, the digits of the currency for amounts and the digits that the language shows for compact numbers."},
+            {"name": "currency", "type": "string", "documentation": "The ISO 4217 code of the currency of an amount, such as `EUR`."},
+            {"name": "grouping", "type": "bool", "documentation": "Whether the digits of large numbers are grouped, such as `1,000`."}
+          ]
+        },
+        {
+          "name": "DateOptions",
+          "documentation": "How `formatDate` writes a moment.",
+          "fields": [
+            {"name": "parts", "type": "enum<DateParts>", "documentation": "Which parts of the moment are written."},
+            {"name": "date", "type": "enum<DateStyle>", "documentation": "The style of the date, where the parts hold one."},
+            {"name": "timeZone", "type": "enum<TimeZone>", "documentation": "The time zone of the moment."},
+            {"name": "offsetMinutes", "type": "i32", "documentation": "The offset from UTC in minutes of the `offset` time zone, from -1080 to 1080."}
+          ]
+        },
+        {
+          "name": "Calendar",
+          "documentation": "The facts of the Gregorian calendar of a language.",
+          "fields": [
+            {"name": "firstDay", "type": "enum<Weekday>", "documentation": "The day that starts the weeks."},
+            {"name": "hourCycle", "type": "enum<HourCycle>", "documentation": "How the clock counts the hours."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "formatNumber",
+          "documentation": "Writes a number in a language. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."},
+            {"name": "value", "type": "f64", "documentation": "The number, which is finite."},
+            {"name": "options", "type": "struct<NumberOptions>", "documentation": "How the number is written."}
+          ],
+          "returns": {"type": "string", "documentation": "The number as the language writes it."}
+        },
+        {
+          "name": "formatDate",
+          "documentation": "Writes a moment in a language as a date, a time or both, in the Gregorian calendar. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."},
+            {"name": "seconds", "type": "i64", "documentation": "The moment in seconds since the start of 1970 in UTC."},
+            {"name": "options", "type": "struct<DateOptions>", "documentation": "How the moment is written."}
+          ],
+          "returns": {"type": "string", "documentation": "The moment as the language writes it."}
+        },
+        {
+          "name": "formatList",
+          "documentation": "Joins texts into a list in a language. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."},
+            {"name": "items", "type": "list<string>", "documentation": "The texts of the list in order."},
+            {"name": "type", "type": "enum<ListType>", "documentation": "How the items join."}
+          ],
+          "returns": {"type": "string", "documentation": "The list as the language writes it."}
+        },
+        {
+          "name": "getCalendar",
+          "documentation": "Returns the facts of the Gregorian calendar of a language, which date and time pickers lay out by.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."}
+          ],
+          "returns": {"type": "struct<Calendar>", "documentation": "The facts of the calendar."}
+        },
+        {
+          "name": "getMonthName",
+          "documentation": "Returns the name of a month as a language writes it alone, such as in the title of a calendar. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."},
+            {"name": "month", "type": "i32", "documentation": "The month, from 1 for January to 12."},
+            {"name": "width", "type": "enum<Width>", "documentation": "How long the name is."}
+          ],
+          "returns": {"type": "string", "documentation": "The name of the month."}
+        },
+        {
+          "name": "getDayName",
+          "documentation": "Returns the name of a day of the week as a language writes it alone, such as in the header of a column of a calendar. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."},
+            {"name": "day", "type": "enum<Weekday>", "documentation": "The day."},
+            {"name": "width", "type": "enum<Width>", "documentation": "How long the name is."}
+          ],
+          "returns": {"type": "string", "documentation": "The name of the day."}
+        },
+        {
+          "name": "getDayPeriodName",
+          "documentation": "Returns the name of a half of the day that a clock of twelve hours shows next to the hour. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."},
+            {"name": "period", "type": "enum<DayPeriod>", "documentation": "The half of the day."}
+          ],
+          "returns": {"type": "string", "documentation": "The name of the period, such as `AM`."}
         }
       ]
     }

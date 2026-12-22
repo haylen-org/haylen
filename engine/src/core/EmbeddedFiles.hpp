@@ -64,6 +64,9 @@ class EmbeddedFiles final {
     // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.
     [[nodiscard]] static std::span<const std::uint8_t> getLtcTable();
 
+    // The forms of numbers, dates and lists of the locales of the CLDR, which the library `haylen-cldr` embeds.
+    [[nodiscard]] static std::span<const std::uint8_t> getCldrLocales();
+
     // The highlight rules of Lua, JSON and the Haylen shader language, which `text::HighlightRules::getBuiltIn` reads.
     [[nodiscard]] static std::span<const std::uint8_t> getLuaHighlightRules();
     [[nodiscard]] static std::span<const std::uint8_t> getJsonHighlightRules();

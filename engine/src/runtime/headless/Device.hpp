@@ -66,6 +66,7 @@
 #include "runtime/Process.hpp"
 #include "runtime/RuntimePlugin.hpp"
 #include "runtime/SystemFontsService.hpp"
+#include "runtime/cldr/Formatter.hpp"
 #include "runtime/headless/BackgroundAudio.hpp"
 #include "runtime/headless/CrashReports.hpp"
 #include "runtime/headless/Network.hpp"
@@ -397,6 +398,7 @@ class Device : public NativeWindow {
         AccessibilityService::LiveRegions::Platform
     };
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
+    cldr::Formatter formatter;
     VideoDecodersService videos{[this](std::shared_ptr<io::PackageReader> file, std::string_view path) { return openVideo(std::move(file), path); }};
     NativeCallsService nativeCalls{
         [this] { return nativePlugins; },

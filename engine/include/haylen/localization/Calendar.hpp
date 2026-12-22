@@ -1,72 +1,37 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
-#include <string_view>
 
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 
 namespace haylen::localization {
 
-// The facts of the Gregorian calendar as a language shows it, which date and time pickers lay out by: the day that starts its weeks, the names of its days and months, whether its clock counts twelve or twenty-four hours, and the lengths of its months. The Gregorian calendar is the one calendar that the catalog supports. The language is a tag in the canonical form that `Catalog::normalizeTag` returns, and a language that the tables lack takes the facts of its base language, or of English.
+// The arithmetic of the Gregorian calendar, which date and time pickers lay out by: the lengths of its months, the day of the week of a date and the fields of a moment. Every year of the proleptic Gregorian calendar is valid. The names of the days and months and the facts of a language come from the formatter, `FormatterClient`.
 class Calendar final {
   public:
-    enum class Weekday : std::uint8_t {
-        Sunday,
-        Monday,
-        Tuesday,
-        Wednesday,
-        Thursday,
-        Friday,
-        Saturday,
+    // The fields of a moment in a time zone, with the month from 1.
+    struct Fields {
+        std::int64_t year = 1970;
+        int month = 1;
+        int day = 1;
+        int hour = 0;
+        int minute = 0;
+        FormatterClient::Weekday weekday = FormatterClient::Weekday::Thursday;
     };
-
-    // The long names, such as "Monday", and the short ones that the headers of a month show, such as "Mon".
-    enum class Width : std::uint8_t {
-        Short,
-        Long,
-    };
-
-    // A clock of twelve hours with a period before and after noon, or of twenty-four hours from midnight.
-    enum class HourCycle : std::uint8_t {
-        H12,
-        H23,
-    };
-
-    [[nodiscard]] static Weekday getFirstDay(std::string_view language) noexcept;
-    [[nodiscard]] static std::string_view getDayName(std::string_view language, Weekday day, Width width) noexcept;
-
-    // The month runs from 1 for January to 12. Throws `std::invalid_argument` for any other month.
-    [[nodiscard]] static std::string_view getMonthName(std::string_view language, int month, Width width);
-
-    [[nodiscard]] static HourCycle getHourCycle(std::string_view language) noexcept;
-
-    // The name of the period before noon, or after it, that a clock of twelve hours shows next to the hour.
-    [[nodiscard]] static std::string_view getDayPeriodName(std::string_view language, bool afternoon) noexcept;
 
     // Throws `std::invalid_argument` for a month outside 1 to 12.
     [[nodiscard]] static int getDaysInMonth(std::int64_t year, int month);
 
-    // The day of the week of a date, which is valid for any year of the proleptic Gregorian calendar.
-    [[nodiscard]] static Weekday getWeekday(std::int64_t year, int month, int day);
+    // Throws `std::invalid_argument` for a day that its month does not have.
+    [[nodiscard]] static FormatterClient::Weekday getWeekday(std::int64_t year, int month, int day);
 
     [[nodiscard]] static bool isLeapYear(std::int64_t year) noexcept;
+
+    // The fields of the moment in Unix seconds at a fixed offset in minutes from UTC. Throws `std::invalid_argument` for a moment that the offset moves beyond the range of the seconds.
+    [[nodiscard]] static Fields toFields(std::int64_t seconds, int offsetMinutes);
+
+    // The fields of the moment in Unix seconds in the time zone of the device. Throws `std::invalid_argument` for a moment that the system cannot express in that zone.
+    [[nodiscard]] static Fields toLocalFields(std::int64_t seconds);
 };
 
 } // namespace haylen::localization
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::localization::Calendar::Weekday> : EnumTable<haylen::localization::Calendar::Weekday> {
-    static constexpr std::array<Entry, 7> kNames{{{"sunday", Value::Sunday}, {"monday", Value::Monday}, {"tuesday", Value::Tuesday}, {"wednesday", Value::Wednesday}, {"thursday", Value::Thursday}, {"friday", Value::Friday}, {"saturday", Value::Saturday}}};
-};
-
-template <> struct EnumNames<haylen::localization::Calendar::Width> : EnumTable<haylen::localization::Calendar::Width> {
-    static constexpr std::array<Entry, 2> kNames{{{"short", Value::Short}, {"long", Value::Long}}};
-};
-
-template <> struct EnumNames<haylen::localization::Calendar::HourCycle> : EnumTable<haylen::localization::Calendar::HourCycle> {
-    static constexpr std::array<Entry, 2> kNames{{{"h12", Value::H12}, {"h23", Value::H23}}};
-};
-
-} // namespace haylen::core

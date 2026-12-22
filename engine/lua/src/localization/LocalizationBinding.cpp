@@ -11,15 +11,13 @@
 #include <vector>
 
 #include "haylen/assets/LoadError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/localization/Calendar.hpp"
-#include "haylen/localization/DateFormat.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/localization/LanguageTag.hpp"
-#include "haylen/localization/ListFormat.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
-#include "haylen/localization/NumberFormat.hpp"
 #include "haylen/localization/PluralRules.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -164,16 +162,23 @@ std::string LocalizationBinding::readLanguage(lua_State* L, const std::optional<
     return language ? haylen::localization::LanguageTag::normalize(*language) : getCatalog(L).getLanguage();
 }
 
+haylen::localization::FormatterClient LocalizationBinding::getFormatter(lua_State* L) {
+    return lua::Runtime::getEngine(L).findClient<haylen::localization::FormatterClient>();
+}
+
 // Writes a number with `formatNumber(value[, {style, minimumFractionDigits, maximumFractionDigits, currency, grouping, language}])`.
 int LocalizationBinding::formatNumber(lua_State* L) {
     const double value = luaL_checknumber(L, 1);
-    haylen::localization::NumberFormat::Options options;
+    std::string currency = "USD";
+    std::optional<std::int32_t> minimum;
+    std::optional<std::int32_t> maximum;
+    haylen::localization::FormatterClient::NumberOptions options{.style = haylen::localization::FormatterClient::NumberStyle::Decimal, .grouping = true};
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kNumberOptions});
     if (fields) {
         std::string style;
         fields->read("style", style);
         if (!style.empty()) {
-            const std::optional<haylen::localization::NumberFormat::Style> found = haylen::core::EnumNames<haylen::localization::NumberFormat::Style>::fromName(style);
+            const std::optional<haylen::localization::FormatterClient::NumberStyle> found = haylen::core::EnumNames<haylen::localization::FormatterClient::NumberStyle>::fromName(style);
             if (!found) {
                 return luaL_error(L, "The style of a number must be \"decimal\", \"percent\", \"currency\" or \"compact\".");
             }
@@ -181,13 +186,16 @@ int LocalizationBinding::formatNumber(lua_State* L) {
             options.style = *found;
         }
 
-        fields->read("minimumFractionDigits", options.minimumFractionDigits);
-        fields->read("maximumFractionDigits", options.maximumFractionDigits);
-        fields->read("currency", options.currency);
+        fields->read("minimumFractionDigits", minimum);
+        fields->read("maximumFractionDigits", maximum);
+        fields->read("currency", currency);
         fields->read("grouping", options.grouping);
     }
 
-    lua::Stack::push(L, haylen::localization::NumberFormat::format(readLanguage(L, fields), value, options));
+    options.minimumFractionDigits = minimum.value_or(-1);
+    options.maximumFractionDigits = maximum.value_or(-1);
+    options.currency = currency;
+    lua::Stack::push(L, getFormatter(L).formatNumber(readLanguage(L, fields), value, options));
     return 1;
 }
 
@@ -198,14 +206,16 @@ int LocalizationBinding::formatDate(lua_State* L) {
         throw std::invalid_argument("A moment to format is a finite number of seconds within the range of 64-bit integers.");
     }
 
-    const auto seconds = static_cast<std::int64_t>(moment);
-    haylen::localization::DateFormat::Options options;
+    bool date = true;
+    bool time = false;
+    std::optional<std::int32_t> offset;
+    haylen::localization::FormatterClient::DateOptions options{.date = haylen::localization::FormatterClient::DateStyle::Medium};
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kDateOptions});
     if (fields) {
         if (lua_getfield(L, 2, "date") == LUA_TBOOLEAN && lua_toboolean(L, -1) == 0) {
-            options.date.reset();
+            date = false;
         } else if (!lua_isnil(L, -1)) {
-            const std::optional<haylen::localization::DateFormat::Style> found = lua_type(L, -1) == LUA_TSTRING ? haylen::core::EnumNames<haylen::localization::DateFormat::Style>::fromName(lua_tostring(L, -1)) : std::nullopt;
+            const std::optional<haylen::localization::FormatterClient::DateStyle> found = lua_type(L, -1) == LUA_TSTRING ? haylen::core::EnumNames<haylen::localization::FormatterClient::DateStyle>::fromName(lua_tostring(L, -1)) : std::nullopt;
             if (!found) {
                 return luaL_error(L, "The date of a date format must be \"short\", \"medium\", \"long\", \"full\" or false.");
             }
@@ -214,24 +224,31 @@ int LocalizationBinding::formatDate(lua_State* L) {
         }
 
         lua_pop(L, 1);
-        fields->read("time", options.time);
-        fields->read("timeZoneOffset", options.timeZoneOffset);
+        fields->read("time", time);
+        fields->read("timeZoneOffset", offset);
     }
 
-    lua::Stack::push(L, haylen::localization::DateFormat::format(readLanguage(L, fields), seconds, options));
+    if (!date && !time) {
+        return luaL_error(L, "A date format writes the date, the time or both. Give \"date\" a style or set \"time\" to true.");
+    }
+
+    options.parts = !date ? haylen::localization::FormatterClient::DateParts::Time : time ? haylen::localization::FormatterClient::DateParts::DateAndTime : haylen::localization::FormatterClient::DateParts::Date;
+    options.timeZone = offset ? haylen::localization::FormatterClient::TimeZone::Offset : haylen::localization::FormatterClient::TimeZone::Device;
+    options.offsetMinutes = offset.value_or(0);
+    lua::Stack::push(L, getFormatter(L).formatDate(readLanguage(L, fields), static_cast<std::int64_t>(moment), options));
     return 1;
 }
 
 // Joins strings with `formatList(items[, {type = 'and', language}])`.
 int LocalizationBinding::formatList(lua_State* L) {
     const std::vector<std::string> items = lua::Stack::read<std::vector<std::string>>(L, 1);
-    haylen::localization::ListFormat::Type type = haylen::localization::ListFormat::Type::And;
+    haylen::localization::FormatterClient::ListType type = haylen::localization::FormatterClient::ListType::And;
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kListOptions});
     if (fields) {
         std::string name;
         fields->read("type", name);
         if (!name.empty()) {
-            const std::optional<haylen::localization::ListFormat::Type> found = haylen::core::EnumNames<haylen::localization::ListFormat::Type>::fromName(name);
+            const std::optional<haylen::localization::FormatterClient::ListType> found = haylen::core::EnumNames<haylen::localization::FormatterClient::ListType>::fromName(name);
             if (!found) {
                 return luaL_error(L, "The type of a list must be \"and\" or \"or\".");
             }
@@ -240,12 +257,18 @@ int LocalizationBinding::formatList(lua_State* L) {
         }
     }
 
-    lua::Stack::push(L, haylen::localization::ListFormat::format(readLanguage(L, fields), items, type));
+    std::vector<HaylenString> texts;
+    texts.reserve(items.size());
+    for (const std::string& item : items) {
+        texts.push_back(haylen::core::ContractValues::toC(item));
+    }
+
+    lua::Stack::push(L, getFormatter(L).formatList(readLanguage(L, fields), texts, type));
     return 1;
 }
 
-haylen::localization::Calendar::Width LocalizationBinding::readWidth(const std::optional<lua::Options>& fields) {
-    haylen::localization::Calendar::Width width = haylen::localization::Calendar::Width::Long;
+haylen::localization::FormatterClient::Width LocalizationBinding::readWidth(const std::optional<lua::Options>& fields) {
+    haylen::localization::FormatterClient::Width width = haylen::localization::FormatterClient::Width::Long;
     if (fields) {
         fields->read("width", width);
     }
@@ -256,18 +279,19 @@ haylen::localization::Calendar::Width LocalizationBinding::readWidth(const std::
 // Returns the day that starts the weeks of a language with `firstDay([{language}])`, such as "monday".
 int LocalizationBinding::firstDay(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kLanguageOptions});
-    lua::Stack::push(L, haylen::localization::Calendar::getFirstDay(readLanguage(L, fields)));
+    lua::Stack::push(L, getFormatter(L).getCalendar(readLanguage(L, fields)).firstDay);
     return 1;
 }
 
 // Returns the names of the days from Sunday with `dayNames([{width = 'long', language}])`.
 int LocalizationBinding::dayNames(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kNameOptions});
-    const haylen::localization::Calendar::Width width = readWidth(fields);
+    const haylen::localization::FormatterClient::Width width = readWidth(fields);
     const std::string language = readLanguage(L, fields);
+    const haylen::localization::FormatterClient formatter = getFormatter(L);
     lua_createtable(L, 7, 0);
     for (int day = 0; day < 7; ++day) {
-        lua::Stack::push(L, haylen::localization::Calendar::getDayName(language, static_cast<haylen::localization::Calendar::Weekday>(day), width));
+        lua::Stack::push(L, formatter.getDayName(language, static_cast<haylen::localization::FormatterClient::Weekday>(day), width));
         lua_rawseti(L, -2, day + 1);
     }
 
@@ -277,11 +301,12 @@ int LocalizationBinding::dayNames(lua_State* L) {
 // Returns the names of the months from January with `monthNames([{width = 'long', language}])`.
 int LocalizationBinding::monthNames(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kNameOptions});
-    const haylen::localization::Calendar::Width width = readWidth(fields);
+    const haylen::localization::FormatterClient::Width width = readWidth(fields);
     const std::string language = readLanguage(L, fields);
+    const haylen::localization::FormatterClient formatter = getFormatter(L);
     lua_createtable(L, 12, 0);
     for (int month = 1; month <= 12; ++month) {
-        lua::Stack::push(L, haylen::localization::Calendar::getMonthName(language, month, width));
+        lua::Stack::push(L, formatter.getMonthName(language, month, width));
         lua_rawseti(L, -2, month);
     }
 
@@ -291,7 +316,7 @@ int LocalizationBinding::monthNames(lua_State* L) {
 // Returns whether the clock of a language counts twelve or twenty-four hours with `hourCycle([{language}])`, as "h12" or "h23".
 int LocalizationBinding::hourCycle(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kLanguageOptions});
-    lua::Stack::push(L, haylen::localization::Calendar::getHourCycle(readLanguage(L, fields)));
+    lua::Stack::push(L, getFormatter(L).getCalendar(readLanguage(L, fields)).hourCycle);
     return 1;
 }
 

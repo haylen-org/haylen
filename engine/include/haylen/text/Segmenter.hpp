@@ -40,6 +40,9 @@ class Segmenter final {
 
     [[nodiscard]] static bool isSpace(char32_t codePoint) noexcept;
 
+    // Tells whether a code point is a symbol or a separator of Unicode, such as a currency sign or a space, which the spacing of currencies keeps beside digits without a space of its own.
+    [[nodiscard]] static bool isSymbolOrSeparator(char32_t codePoint) noexcept;
+
     // Tells whether a code point ends a paragraph by the Unicode Bidirectional Algorithm: a line feed, a carriage return, next line, the paragraph separator or an information separator from U+001C to U+001E.
     [[nodiscard]] static bool isParagraphSeparator(char32_t codePoint) noexcept;
 

@@ -187,7 +187,43 @@ A placeholder such as `{name}` takes the value of the argument of that name. A k
 
 ## Numbers, dates and lists
 
-The functions `formatNumber`, `formatDate` and `formatList` write values with the marks and the words of the current language, such as `1.234,5` in German and `1,234.5` in English. They also take a `language` option for a value in another language. The [reference](../lua-api/localization.md#plurals-numbers-dates-and-lists) lists the languages they know.
+The functions `formatNumber`, `formatDate` and `formatList` write values with the marks and the words of the current language, such as `1.234,5` in German and `1,234.5` in English. They also take a `language` option for a value in another language. The text comes from the formatter of the platform, so every language that the system knows writes its numbers, dates and lists as the other apps of the system do. The [reference](../lua-api/localization.md#plurals-numbers-dates-and-lists) lists their options.
+
+```lua
+local localization = require('haylen.localization')
+
+print(localization.formatNumber(1530000, {style = 'compact'}))
+print(localization.formatDate(os.time(), {date = 'long', time = true}))
+print(localization.formatList({'red', 'green', 'blue'}, {type = 'or'}))
+```
+
+## The formatter of each platform
+
+The service `haylen.localization.Formatter` of the plugin contract writes the numbers, dates and lists and tells the calendar of a language, and the runtime of each platform provides it from its system. The plural rules stay in the engine, because they are small and complete.
+
+| Platform | Formatter |
+| --- | --- |
+| Apple platforms | The formatters of Foundation. Foundation offers no compact numbers and no lists joined with "or" to Objective-C, so the data of the CLDR writes those. |
+| Android | The ICU of Android. Android joins lists with "or" from Android 13, so the data of the CLDR writes them on an older Android. |
+| Web | The `Intl` of the browser. A browser without the week of `Intl.Locale`, such as Firefox before 153, answers `unsupported` for the first day of the week. |
+| Windows | The ICU of Windows in `icu.dll`, which Windows 10 1903 and later hold. The data of the CLDR writes the lists joined with "or" on a Windows whose ICU lacks them. |
+| Linux | The data of the CLDR, since the system has no formatter of its own. |
+| Headless | The data of the CLDR, so the tests write the same text on every machine. |
+
+The data of the CLDR is the file `engine/data/cldr-locales.json`, which the command `uv run python -m haylen_art.cldr_tables` writes from a release of the CLDR and `--check` writes again and compares. The library `haylen-cldr` carries it on every platform but the web, where the browser writes everything.
+
+A plugin of the engine that provides `haylen.localization.Formatter` replaces the formatter of the platform for its engine, for the Lua functions, the date pickers and the time pickers alike, such as a plugin that brings a formatter of its own data:
+
+```cpp
+class MyFormatter final : public haylen::localization::FormatterProvider {
+    // The seven functions of the formatter, such as formatNumber and getCalendar.
+};
+
+void MyPlugin::define(haylen::core::PluginDefinition& definition) {
+    definition.setId("my-formatter");
+    definition.provide(haylen::localization::FormatterClient::kName, formatter.getObject());
+}
+```
 
 ## Calendars
 
@@ -216,4 +252,4 @@ The function `localization.setPseudo(true)` turns every text of the catalog into
 
 ## From C++
 
-The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::localization::Catalog>()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `haylen::localization::LocalizationPlugin` of `haylen/localization/LocalizationPlugin.hpp` offers `loadFolder`, `loadFolderAsync`, which answers on the frame thread with the languages or the `assets::LoadError` of the first file that failed, and `getAssetPath`, and the assets of the type `catalog` hand out a `std::shared_ptr<haylen::localization::LanguageFile>` of `haylen/localization/LanguageFile.hpp` with the `language` and the `texts` of the file, and plugins of every language reach the catalog through `haylen.localization.Catalogs` and add sources of texts through `haylen.localization.CatalogSources`, as [texts from plugins](#texts-from-plugins) describes. The class `haylen::localization::Calendar` of `haylen/localization/Calendar.hpp` answers the calendar functions with `getFirstDay`, `getDayName`, `getMonthName`, `getHourCycle` and `getDayPeriodName`, and adds `getDaysInMonth`, `getWeekday` and `isLeapYear`. They throw `std::invalid_argument` or `std::runtime_error` with the messages of Lua.
+The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::localization::Catalog>()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `haylen::localization::LocalizationPlugin` of `haylen/localization/LocalizationPlugin.hpp` offers `loadFolder`, `loadFolderAsync`, which answers on the frame thread with the languages or the `assets::LoadError` of the first file that failed, and `getAssetPath`, and the assets of the type `catalog` hand out a `std::shared_ptr<haylen::localization::LanguageFile>` of `haylen/localization/LanguageFile.hpp` with the `language` and the `texts` of the file, and plugins of every language reach the catalog through `haylen.localization.Catalogs` and add sources of texts through `haylen.localization.CatalogSources`, as [texts from plugins](#texts-from-plugins) describes. The client `haylen::localization::FormatterClient` of `haylen/localization/FormatterClient.hpp`, which `engine.findClient<haylen::localization::FormatterClient>()` returns, writes numbers, dates and lists and tells the calendar of a language, and fails with `core::ContractError` with the messages of Lua. The class `haylen::localization::Calendar` of `haylen/localization/Calendar.hpp` holds the arithmetic of the Gregorian calendar that the pickers lay out by: `getDaysInMonth`, `getWeekday`, `isLeapYear`, and `toFields` and `toLocalFields`, which split a moment into its fields at an offset or in the zone of the device.

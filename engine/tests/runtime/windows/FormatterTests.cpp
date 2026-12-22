@@ -1,0 +1,55 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/ContractValues.hpp"
+#include "runtime/windows/Formatter.hpp"
+
+namespace haylen::platform::windows {
+
+class WindowsFormatterTest : public ::testing::Test {
+  protected:
+    using Client = localization::FormatterClient;
+
+    [[nodiscard]] static Client::NumberOptions styled(Client::NumberStyle style, std::string_view currency = {}) {
+        return {.style = style, .minimumFractionDigits = -1, .maximumFractionDigits = -1, .currency = currency, .grouping = true};
+    }
+
+    [[nodiscard]] std::string list(const std::vector<std::string_view>& items, Client::ListType type) {
+        std::vector<HaylenString> texts;
+        for (const std::string_view item : items) {
+            texts.push_back(core::ContractValues::toC(item));
+        }
+
+        return std::string(formatter.formatList("en", texts, type));
+    }
+
+    Formatter formatter;
+};
+
+// The ICU of Windows writes the numbers, the compact numbers, the amounts and the lists.
+TEST_F(WindowsFormatterTest, WritesNumbersAndListsThroughTheIcuOfWindows) {
+    EXPECT_EQ(formatter.formatNumber("en", 1234.5, styled(Client::NumberStyle::Decimal)), "1,234.5");
+    EXPECT_EQ(formatter.formatNumber("de", 0.25, styled(Client::NumberStyle::Percent)), "25\u00A0%");
+    EXPECT_EQ(formatter.formatNumber("en", 1235.4, styled(Client::NumberStyle::Currency, "JPY")), "¥1,235");
+    EXPECT_EQ(formatter.formatNumber("en", 1234, styled(Client::NumberStyle::Compact)), "1.2K");
+    EXPECT_EQ(list({"apples", "pears", "plums"}, Client::ListType::And), "apples, pears, and plums");
+    EXPECT_EQ(list({"red", "blue"}, Client::ListType::Or), "red or blue");
+}
+
+TEST_F(WindowsFormatterTest, WritesDatesAndTellsTheCalendarThroughTheIcuOfWindows) {
+    constexpr std::int64_t kMoment = 1791900300;
+    const Client::DateOptions options{.parts = Client::DateParts::Date, .date = Client::DateStyle::Medium, .timeZone = Client::TimeZone::Offset, .offsetMinutes = 0};
+    EXPECT_EQ(formatter.formatDate("en", kMoment, options), "Oct 13, 2026");
+    EXPECT_EQ(formatter.getCalendar("de").firstDay, Client::Weekday::Monday);
+    EXPECT_EQ(formatter.getCalendar("de").hourCycle, Client::HourCycle::H23);
+    EXPECT_EQ(formatter.getCalendar("en").hourCycle, Client::HourCycle::H12);
+    EXPECT_EQ(formatter.getMonthName("en", 2, Client::Width::Long), "February");
+    EXPECT_EQ(formatter.getDayName("fr", Client::Weekday::Friday, Client::Width::Long), "vendredi");
+    EXPECT_EQ(formatter.getDayPeriodName("en", Client::DayPeriod::Pm), "PM");
+}
+
+} // namespace haylen::platform::windows

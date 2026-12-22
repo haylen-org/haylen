@@ -1807,6 +1807,127 @@ class HaylenContextLoss {
     }
 }
 
+// The formatter of numbers, dates and lists of the engine on the web, which writes them through the `Intl` of the browser in the Gregorian calendar. Each request and its answer cross as JSON, and an answer holds the text, the facts of a calendar or the code and the message of a failure.
+class HaylenFormatter {
+    // A failure answers its code and its sentence, the code "unsupported" for what the browser does not tell and "failed" for a text that the browser could not write.
+    answer(request) {
+        const call = JSON.parse(request);
+        try {
+            switch (call.kind) {
+                case "number":
+                    return JSON.stringify({ text: this.formatNumber(call) });
+                case "date":
+                    return JSON.stringify({ text: this.formatDate(call) });
+                case "list":
+                    return JSON.stringify({ text: this.formatList(call) });
+                case "calendar":
+                    return JSON.stringify(this.readCalendar(call.language));
+                case "month":
+                    return JSON.stringify({ text: this.nameMonth(call) });
+                case "day":
+                    return JSON.stringify({ text: this.nameDay(call) });
+                default:
+                    return JSON.stringify({ text: this.nameDayPeriod(call) });
+            }
+        } catch (error) {
+            if (error.code === "unsupported") {
+                return JSON.stringify({ code: error.code, message: error.message });
+            }
+
+            return JSON.stringify({ code: "failed", message: `The browser could not format the text of the language "${call.language}".` });
+        }
+    }
+
+    // The digits that the call leaves at -1 come from the style, a minimum alone raises the maximum to it and a maximum alone lowers the minimum to it.
+    formatNumber(call) {
+        const format = { useGrouping: call.grouping };
+        if (call.style === "percent") {
+            format.style = "percent";
+        } else if (call.style === "currency") {
+            format.style = "currency";
+            format.currency = call.currency;
+        } else if (call.style === "compact") {
+            format.notation = "compact";
+            format.compactDisplay = "short";
+        }
+
+        const fallback = new Intl.NumberFormat(call.language, format).resolvedOptions();
+        let minimum = fallback.minimumFractionDigits;
+        let maximum = fallback.maximumFractionDigits;
+        if (call.minimum >= 0) {
+            minimum = call.minimum;
+            maximum = Math.max(maximum, minimum);
+        }
+
+        if (call.maximum >= 0) {
+            maximum = call.maximum;
+            minimum = Math.min(minimum, maximum);
+        }
+
+        const digits = call.minimum >= 0 || call.maximum >= 0 ? { minimumFractionDigits: minimum, maximumFractionDigits: maximum } : {};
+        return new Intl.NumberFormat(call.language, { ...format, ...digits }).format(call.value);
+    }
+
+    // A moment at a fixed offset is the moment moved by the offset and written in UTC, which every browser formats, while the browsers that name a zone by its offset are recent.
+    formatDate(call) {
+        const format = { calendar: "gregory" };
+        if (call.parts !== "time") {
+            format.dateStyle = call.date;
+        }
+
+        if (call.parts !== "date") {
+            format.timeStyle = "short";
+        }
+
+        let milliseconds = call.seconds * 1000;
+        if (call.timeZone === "offset") {
+            milliseconds += call.offsetMinutes * 60000;
+            format.timeZone = "UTC";
+        }
+
+        return new Intl.DateTimeFormat(call.language, format).format(new Date(milliseconds));
+    }
+
+    formatList(call) {
+        const type = call.type === "or" ? "disjunction" : "conjunction";
+        return new Intl.ListFormat(call.language, { type, style: "long" }).format(call.items);
+    }
+
+    // The week of `Intl.Locale` counts its days from 1 for Monday to 7 for Sunday, through the method of the browsers that follow the current standard or the property of the earlier ones.
+    readCalendar(language) {
+        const locale = new Intl.Locale(language);
+        const week = typeof locale.getWeekInfo === "function" ? locale.getWeekInfo() : locale.weekInfo;
+        if (week === undefined) {
+            const error = new Error("This browser does not tell the first day of the week of a language.");
+            error.code = "unsupported";
+            throw error;
+        }
+
+        const cycle = new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions().hourCycle;
+        const twentyFour = cycle === "h23" || cycle === "h24";
+        return { firstDay: week.firstDay % 7, hourCycle: twentyFour ? "h23" : "h12" };
+    }
+
+    // A month alone takes the form that names it on its own, as the heading of a calendar does.
+    nameMonth(call) {
+        const format = new Intl.DateTimeFormat(call.language, { month: call.width, timeZone: "UTC", calendar: "gregory" });
+        return format.format(new Date(Date.UTC(2000, call.month - 1, 1)));
+    }
+
+    // The 2nd of January of 2000 was a Sunday, the first day of the count of the engine.
+    nameDay(call) {
+        const format = new Intl.DateTimeFormat(call.language, { weekday: call.width, timeZone: "UTC" });
+        return format.format(new Date(Date.UTC(2000, 0, 2 + call.day)));
+    }
+
+    nameDayPeriod(call) {
+        const format = new Intl.DateTimeFormat(call.language, { hour: "numeric", hour12: true, timeZone: "UTC" });
+        const hour = call.period === "am" ? 9 : 21;
+        const parts = format.formatToParts(new Date(Date.UTC(2000, 0, 1, hour)));
+        return parts.find((part) => part.type === "dayPeriod").value;
+    }
+}
+
 // The engine side of the runtime, the one object that the engine calls, as `Module.haylenRuntime`. It reads the options that the page sets in `Module.haylen` before the runtime loads, prepares the launch of the app, and on the page answers the page side, which calls `attachPage` as it loads.
 class HaylenRuntime {
     static kProjectBudget = { files: 4096, bytes: 256 * 1024 * 1024 };
@@ -1833,6 +1954,7 @@ class HaylenRuntime {
         this.videoDecoder = new HaylenVideoDecoder(this);
         this.streams = new HaylenStreams(this);
         this.contextLoss = new HaylenContextLoss();
+        this.formatter = new HaylenFormatter();
         this.releaseAddress = "";
         this.page = null;
 

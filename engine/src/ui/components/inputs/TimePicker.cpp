@@ -6,8 +6,7 @@
 #include <cstdint>
 
 #include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/localization/Calendar.hpp"
-#include "haylen/localization/DateFormat.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -60,8 +59,18 @@ std::optional<int> TimePicker::parse(const PropertyReader& reader, std::string_v
     return hour * 60 + minute;
 }
 
-bool TimePicker::isTwelveHours(Context& context) const {
-    return localization::Calendar::getHourCycle(context.getLanguage()) == localization::Calendar::HourCycle::H12;
+void TimePicker::followLanguage(Context& context) {
+    const std::string& language = context.getLanguage();
+    if (clockLanguage == language) {
+        return;
+    }
+
+    clockLanguage = language;
+    const localization::FormatterClient& formatter = context.getFormatter();
+    twelveHours = formatter.getCalendar(language).hourCycle == localization::FormatterClient::HourCycle::H12;
+    periodNames[0] = formatter.getDayPeriodName(language, localization::FormatterClient::DayPeriod::Am);
+    periodNames[1] = formatter.getDayPeriodName(language, localization::FormatterClient::DayPeriod::Pm);
+    invalidateLayout();
 }
 
 int TimePicker::getChosenMinutes() const noexcept {
@@ -72,12 +81,11 @@ int TimePicker::getChosenMinutes() const noexcept {
 math::Vec2 TimePicker::measureGrids(Context& context) const {
     const float cell = context.getMetric(Theme::Metric::ControlHeight);
     const float gap = context.getMetric(Theme::Metric::ItemSpacing);
-    const bool twelve = isTwelveHours(context);
-    const int hourRows = (twelve ? 12 : 24) / kColumns;
+    const int hourRows = (twelveHours ? 12 : 24) / kColumns;
     const int minuteCount = 60 / minuteStep;
     const int minuteRows = (minuteCount + kColumns - 1) / kColumns;
-    const int rows = hourRows + minuteRows + (twelve ? 1 : 0);
-    const float gaps = gap * (twelve ? 2.0F : 1.0F);
+    const int rows = hourRows + minuteRows + (twelveHours ? 1 : 0);
+    const float gaps = gap * (twelveHours ? 2.0F : 1.0F);
     return {cell * 1.25F * static_cast<float>(kColumns), cell * static_cast<float>(rows) + gaps};
 }
 
@@ -86,7 +94,6 @@ void TimePicker::placeCells(Context& context, const math::Rect2D& box) {
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     const float width = box.width / static_cast<float>(kColumns);
     const float gap = context.getMetric(Theme::Metric::ItemSpacing);
-    const bool twelve = isTwelveHours(context);
     const int chosen = getChosenMinutes();
     const int minutePart = chosen % 60;
     const int hourPart = chosen / 60;
@@ -94,15 +101,15 @@ void TimePicker::placeCells(Context& context, const math::Rect2D& box) {
     cells.clear();
 
     float top = box.y;
-    const int hours = twelve ? 12 : 24;
+    const int hours = twelveHours ? 12 : 24;
     for (int slot = 0; slot < hours; ++slot) {
-        const int hour = twelve ? slot + (afternoon ? 12 : 0) : slot;
+        const int hour = twelveHours ? slot + (afternoon ? 12 : 0) : slot;
         const math::Rect2D area{box.x + width * static_cast<float>(slot % kColumns), top + height * static_cast<float>(slot / kColumns), width, height};
         cells.push_back({.minutes = hour * 60 + minutePart, .period = false, .minute = false, .area = context.mirror(area, box)});
     }
 
     top += height * static_cast<float>(hours / kColumns) + gap;
-    if (twelve) {
+    if (twelveHours) {
         const int morning = chosen % (kMinutesPerDay / 2);
         for (int half = 0; half < 2; ++half) {
             const math::Rect2D area{box.x + box.width * 0.5F * static_cast<float>(half), top, box.width * 0.5F, height};
@@ -132,10 +139,9 @@ bool TimePicker::isChosen(const Cell& cell) const noexcept {
 }
 
 // An hour shows as the clock of the language counts it, from 12 to 11 or from 00 to 23, a minute with two digits and a period by its name.
-void TimePicker::writeCell(Context& context, std::string& out, const Cell& cell) const {
-    const std::string& language = context.getLanguage();
+void TimePicker::writeCell(std::string& out, const Cell& cell) const {
     if (cell.period) {
-        out.append(localization::Calendar::getDayPeriodName(language, cell.minutes >= kMinutesPerDay / 2));
+        out.append(periodNames[cell.minutes >= kMinutesPerDay / 2 ? 1 : 0]);
         return;
     }
 
@@ -147,7 +153,7 @@ void TimePicker::writeCell(Context& context, std::string& out, const Cell& cell)
     }
 
     const int hour = cell.minutes / 60;
-    if (isTwelveHours(context)) {
+    if (twelveHours) {
         Typography::appendNumber(out, static_cast<double>(hour % 12 == 0 ? 12 : hour % 12), 0);
         return;
     }
@@ -164,13 +170,14 @@ void TimePicker::followText(Context& context) {
 
     textTime = time;
     textLanguage = language;
-    shownText = time ? localization::DateFormat::format(language, static_cast<std::int64_t>(*time) * 60, {.date = std::nullopt, .time = true, .timeZoneOffset = 0}) : std::string();
+    shownText = time ? std::string(context.getFormatter().formatDate(language, static_cast<std::int64_t>(*time) * 60, kTimeOptions)) : std::string();
     invalidateLayout();
     invalidatePaint();
 }
 
 math::Vec2 TimePicker::measureContent(LayoutContext& layout, const Constraints&) {
     Context& context = layout.getContext();
+    followLanguage(context);
     followText(context);
     const float placeholderWidth = Typography::measure(context, Theme::Font::Body, context.getText(placeholder)).x;
     const float textWidth = Typography::measure(context, Theme::Font::Body, shownText).x;
@@ -180,6 +187,7 @@ math::Vec2 TimePicker::measureContent(LayoutContext& layout, const Constraints&)
 }
 
 void TimePicker::render(Context& context, const math::Rect2D&) {
+    followLanguage(context);
     const math::Rect2D& box = getBounds();
     const Widgets::Interaction state = Widgets::interact(context, box, context.getMetric(Theme::Metric::ControlRadius), "##time");
     if (takeFocusRequest()) {
@@ -234,7 +242,7 @@ std::optional<TimePicker::Cell> TimePicker::drawGrids(Context& context) {
         for (std::size_t index = 0; index < cells.size(); ++index) {
             const Cell& cell = cells[index];
             const auto seconds = static_cast<std::int64_t>(cell.minutes) * 60;
-            cellNames[index] = cell.period ? std::string(localization::Calendar::getDayPeriodName(language, cell.minutes >= kMinutesPerDay / 2)) : localization::DateFormat::format(language, seconds, {.date = std::nullopt, .time = true, .timeZoneOffset = 0});
+            cellNames[index] = cell.period ? periodNames[cell.minutes >= kMinutesPerDay / 2 ? 1 : 0] : std::string(context.getFormatter().formatDate(language, seconds, kTimeOptions));
         }
     }
 
@@ -296,7 +304,7 @@ void TimePicker::paintGrids(Painter& painter, Context& context) const {
         }
 
         std::string& text = context.getFrameText();
-        writeCell(context, text, cell);
+        writeCell(text, cell);
         Typography::drawAligned(painter, context, Theme::Font::Body, cell.area, context.getColor(chosen ? Theme::Color::OnAccent : Theme::Color::Text), text, Alignment::Center);
         paintRing(painter, context, fill, cellItems[index]);
     }

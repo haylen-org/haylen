@@ -23,6 +23,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Video.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -217,7 +218,7 @@ class Context final {
     // Returns the embedded app of a number that `platform::EmbeddedRuntime::getId` gives, or null for a number that names none.
     using RuntimeSource = std::function<std::shared_ptr<platform::EmbeddedRuntime>(std::uint64_t id)>;
 
-    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, the sound files, the voices and the videos of the views that play them, and the embedded apps that views show.
+    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, the sound files, the voices and the videos of the views that play them, the embedded apps that views show, and the formatter that writes the dates and the names of the calendar of pickers.
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
@@ -234,6 +235,7 @@ class Context final {
         VideoOpener videos;
         VideoCloser closedVideos;
         RuntimeSource runtimes;
+        localization::FormatterClient formatter;
     };
 
     Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
@@ -735,6 +737,11 @@ class Context final {
         return getDirection() == text::Direction::RightToLeft;
     }
     [[nodiscard]] const std::string& getLanguage() const noexcept;
+
+    // The formatter of the engine, whose client answers `unsupported` where no plugin provides one.
+    [[nodiscard]] const localization::FormatterClient& getFormatter() const noexcept {
+        return sources.formatter;
+    }
 
     // Returns where a rectangle laid out inside an area from the left goes in the direction of the UI, which is its mirror image across the area when the UI reads right to left.
     [[nodiscard]] math::Rect2D mirror(const math::Rect2D& rect, const math::Rect2D& area) const noexcept;

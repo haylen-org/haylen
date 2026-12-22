@@ -44,6 +44,7 @@
 #include "runtime/windows/ChildWindows.hpp"
 #include "runtime/windows/Desktop.hpp"
 #include "runtime/windows/Fonts.hpp"
+#include "runtime/windows/Formatter.hpp"
 #include "runtime/windows/Languages.hpp"
 #include "runtime/windows/Links.hpp"
 #include "runtime/windows/Memory.hpp"
@@ -102,6 +103,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&Fonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
+    runtime.provide(port::Provision::of(std::make_shared<Formatter>()));
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
     openxr::Runtime::provide(runtime, {});
 

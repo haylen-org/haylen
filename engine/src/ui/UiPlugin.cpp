@@ -15,6 +15,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/ui/AccessibilityProvidersClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
@@ -42,6 +43,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(LanguageProvidersClient::kName, languageProvidersService.getObject());
     definition.provide(TextInputSessionsClient::kName, textInputSessionsService.getObject());
     definition.require(platform::NativeViewsClient::kName, nativeViewsObject, core::PluginDefinition::Need::Optional);
+    definition.require(localization::FormatterClient::kName, formatterObject, core::PluginDefinition::Need::Optional);
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
     definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -58,7 +60,7 @@ void UiPlugin::start(core::Engine& engine) {
     layersService.start(engine);
     accessibilityProvidersService.start(engine);
     languageProvidersService.start(engine);
-    ui.start(engine, getLifetime(), platform::NativeViewsClient(nativeViewsObject));
+    ui.start(engine, getLifetime(), platform::NativeViewsClient(nativeViewsObject), localization::FormatterClient(formatterObject));
     textInputSessionsService.start(engine, getLifetime());
     addThemeType(engine);
 }

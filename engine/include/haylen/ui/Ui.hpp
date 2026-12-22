@@ -16,6 +16,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
@@ -104,7 +105,7 @@ class Ui final {
     static constexpr std::string_view kService = "haylen.ui.Ui";
 
     // Starts the UI in an engine with the lifetime of the plugin that runs it, which owns what the UI registers, and the native views of the platform, which an absent client leaves to the placeholders of the nodes, and stops it.
-    void start(core::Engine& engine, core::Lifetime lifetime, platform::NativeViewsClient nativeViewsClient);
+    void start(core::Engine& engine, core::Lifetime lifetime, platform::NativeViewsClient nativeViewsClient, localization::FormatterClient formatter);
     void stop(core::Engine& engine);
 
     // Keeps an input of the player for the input router, which the UI hears in the order of the plugins, before the scenes.

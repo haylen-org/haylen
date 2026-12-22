@@ -401,6 +401,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/android/HandledMessagesTests.cpp
   runtime/android/KeyClaimsTests.cpp
   runtime/android/YuvImageTests.cpp
+  runtime/cldr/FormatterTests.cpp
   runtime/EventQueueServiceTests.cpp
   runtime/PluginViewsTests.cpp
   runtime/FrameTimerTests.cpp
@@ -643,7 +644,7 @@ if(WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
 endif()
 # The objects of the headless runtime reach only the programs that link it themselves, and the tests add every optional plugin of the build to their engines.
-target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen-built-in-plugins haylen::headless haylen-system-readers)
+target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen-built-in-plugins haylen::headless haylen-system-readers haylen-cldr)
 # The tests of the dedicated server run where the server builds, on the desktops.
 if(TARGET haylen-server-runtime)
   target_sources(haylen-tests PRIVATE runtime/server/MetricsTests.cpp runtime/server/OptionsTests.cpp)
@@ -677,9 +678,9 @@ add_custom_target(haylen-test-shaders DEPENDS ${haylen_test_shader_files})
 add_dependencies(haylen-test-support haylen-test-shaders)
 get_filename_component(haylen_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
 set(haylen_test_paths data "${CMAKE_CURRENT_LIST_DIR}/data" testShaders "${CMAKE_CURRENT_BINARY_DIR}/shaders" shaders "${haylen_tests_shaders}")
-# On Windows the tests also convert text to the UTF-16 of the system, run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
+# On Windows the tests also convert text to the UTF-16 of the system, run the decoder of Media Foundation, the font fallback of DirectWrite, the formatter of the ICU of Windows and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
-  target_sources(haylen-tests PRIVATE core/WideTextTests.cpp runtime/windows/AccessibilityTests.cpp runtime/windows/FontsTests.cpp runtime/windows/AccessibilitySettingsTests.cpp runtime/windows/VideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityHostedWindow.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityHosts.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityTextRange.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Fonts.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/FontText.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilitySettings.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Messages.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Settings.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/VideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/PackageStream.cpp")
+  target_sources(haylen-tests PRIVATE core/WideTextTests.cpp runtime/windows/AccessibilityTests.cpp runtime/windows/FontsTests.cpp runtime/windows/FormatterTests.cpp runtime/windows/AccessibilitySettingsTests.cpp runtime/windows/VideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityHostedWindow.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityHosts.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityTextRange.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Fonts.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/FontText.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Formatter.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/AccessibilitySettings.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Messages.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/Settings.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/VideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/windows/PackageStream.cpp")
   target_link_libraries(haylen-tests PRIVATE advapi32 dwrite ole32 oleaut32 mfplat mfreadwrite mfuuid uiautomationcore)
 endif()
 # On Linux the tests also find the fonts of the system through fontconfig, where the system has it, tell the changes of the accessible elements as the assistive technologies of AT-SPI hear them, and drive the desktop of a Wayland session on the compositor that "HAYLEN_TEST_WAYLAND_DISPLAY" names.
@@ -687,13 +688,15 @@ if(HAYLEN_PLATFORM STREQUAL "linux")
   target_sources(haylen-tests PRIVATE runtime/linux/FontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/Fonts.cpp" runtime/linux/ToldElementsTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/ToldElements.cpp" runtime/sdl/linux/WaylandDesktopTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDesktop.cpp")
   target_link_libraries(haylen-tests PRIVATE ${CMAKE_DL_LIBS})
 endif()
-# On Apple platforms the tests also read the list of the plugins of an app, find the fonts of the system through CoreText, turn the text of apps into strings of Foundation and push the frames of a plugin through its video stream.
+# On Apple platforms the tests also read the list of the plugins of an app, find the fonts of the system through CoreText, turn the text of apps into strings of Foundation, format numbers, dates and lists through Foundation and push the frames of a plugin through its video stream.
 if(APPLE)
   target_sources(haylen-tests PRIVATE runtime/apple/PluginListTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/apple/PluginList.cpp")
   target_sources(haylen-tests PRIVATE runtime/apple/FontsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Fonts.mm")
   set_source_files_properties(runtime/apple/FontsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Fonts.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_sources(haylen-tests PRIVATE runtime/apple/StringsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Strings.mm")
   set_source_files_properties(runtime/apple/StringsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Strings.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-tests PRIVATE runtime/apple/FormatterTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Formatter.mm")
+  set_source_files_properties(runtime/apple/FormatterTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Formatter.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_sources(haylen-tests PRIVATE runtime/apple/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoStream.mm")
   set_source_files_properties(runtime/apple/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoStream.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(haylen-tests PRIVATE "-framework CoreText" "-framework CoreVideo" "-framework Foundation")

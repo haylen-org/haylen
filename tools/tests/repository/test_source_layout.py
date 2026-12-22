@@ -13,7 +13,7 @@ class SourceLayoutTest:
     # The folders that hold one implementation of a capability among others, of which the build picks one by the system interface, by what the platform allows or by whether Varn builds its TLS.
     VARIANTS = frozenset({"android", "libffi", "poco", "posix", "quic", "unavailable", "web", "windows"})
     # The folders of the runtime of one platform, whose files live in the namespace `haylen::platform::<folder>`, while the root of the runtime, its folder `native` and the files of the context of the platform live in `haylen::platform`.
-    PLATFORM_FOLDERS = frozenset({"android", "apple", "headless", "linux", "openxr", "posix", "sdl", "server", "web", "windows", "worker"})
+    PLATFORM_FOLDERS = frozenset({"android", "apple", "cldr", "headless", "linux", "openxr", "posix", "sdl", "server", "web", "windows", "worker"})
     PLATFORM_ROOTS = ("engine/include/haylen/platform/", "engine/src/platform/", "engine/src/runtime/", "engine/tests/platform/", "engine/tests/runtime/")
     NAMESPACE = re.compile(r"\bnamespace\s+([\w:]+)\s*\{")
     FORWARD_DECLARATION = re.compile(r"\b(?:class|struct)\s+\w+\s*;")

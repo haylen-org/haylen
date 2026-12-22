@@ -32,6 +32,7 @@
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
+#include "runtime/cldr/Formatter.hpp"
 #include "runtime/linux/Accessibility.hpp"
 #include "runtime/linux/AccessibilitySettings.hpp"
 #include "runtime/linux/AudioPorts.hpp"
@@ -109,6 +110,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     const auto fonts = std::make_shared<Fonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
+    runtime.provide(port::Provision::of(std::make_shared<cldr::Formatter>()));
     const auto audioRoute = std::make_shared<AudioRoute>();
     runtime.provide(port::Provision::of(audioRoute));
     openxr::Runtime::provide(runtime, {});

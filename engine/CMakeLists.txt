@@ -557,13 +557,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/localization/Catalog.cpp
   src/localization/CatalogSourcesService.cpp
   src/localization/CatalogsService.cpp
-  src/localization/DateFormat.cpp
+  src/localization/FormatterRules.cpp
   src/localization/LanguageFile.cpp
   src/localization/LanguageTag.cpp
-  src/localization/ListFormat.cpp
   src/localization/LocalizationPlugin.cpp
-  src/localization/LocaleData.cpp
-  src/localization/NumberFormat.cpp
   src/localization/PluralRules.cpp
   src/math/Box3D.cpp
   src/math/Color.cpp
@@ -1757,6 +1754,19 @@ endif()
 haylen_enable_warnings(haylen-system-readers)
 haylen_enable_coverage(haylen-system-readers)
 
+# The formatter of the CLDR writes numbers, dates and lists by the data of the CLDR that `haylen_art.cldr_tables` writes into `data/cldr-locales.json`: everything on the headless platform and on Linux, and what the formatter of another system lacks. A page formats everything through the `Intl` of its browser, so the web carries no data of the CLDR.
+add_library(haylen-cldr STATIC
+  src/runtime/cldr/DatePattern.cpp
+  src/runtime/cldr/Formatter.cpp
+  src/runtime/cldr/Locales.cpp
+  src/runtime/cldr/NumberPattern.cpp
+)
+target_include_directories(haylen-cldr PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+target_link_libraries(haylen-cldr PUBLIC haylen-engine)
+haylen_embed_file(haylen-cldr "${CMAKE_CURRENT_SOURCE_DIR}/data/cldr-locales.json" getCldrLocales)
+haylen_enable_warnings(haylen-cldr)
+haylen_enable_coverage(haylen-cldr)
+
 # The runtime turns the engine into an app: the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, which play apps through the player of `haylen-portable-runtime`, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
 set(HAYLEN_RUNTIME_SOURCES)
 # A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
@@ -1779,6 +1789,7 @@ elseif(APPLE)
     src/runtime/apple/Cutouts.mm
     src/runtime/apple/Fold.mm
     src/runtime/apple/Fonts.mm
+    src/runtime/apple/Formatter.mm
     src/runtime/apple/Outputs.mm
     src/runtime/apple/Languages.mm
     src/runtime/apple/Memory.mm
@@ -1863,14 +1874,14 @@ elseif(APPLE)
   list(APPEND HAYLEN_RUNTIME_SOURCES ${HAYLEN_APPLE_SOURCES})
   set_source_files_properties(${HAYLEN_APPLE_SOURCES} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 elseif(WIN32)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/windows/Accessibility.cpp src/runtime/windows/AccessibilityElement.cpp src/runtime/windows/AccessibilityHostedWindow.cpp src/runtime/windows/AccessibilityHosts.cpp src/runtime/windows/AccessibilityRoot.cpp src/runtime/windows/AccessibilitySettings.cpp src/runtime/windows/AccessibilityTextRange.cpp src/runtime/windows/AccessibilityTree.cpp src/runtime/windows/AudioRoute.cpp src/runtime/windows/Battery.cpp src/runtime/windows/ChildWindows.cpp src/runtime/windows/CompositionOverlay.cpp src/runtime/windows/Desktop.cpp src/runtime/windows/Fonts.cpp src/runtime/windows/FontText.cpp src/runtime/windows/Languages.cpp src/runtime/windows/Links.cpp src/runtime/windows/Main.cpp src/runtime/windows/Memory.cpp src/runtime/windows/Messages.cpp src/runtime/windows/Network.cpp src/runtime/windows/PowerSaving.cpp src/runtime/windows/Services.cpp src/runtime/windows/Settings.cpp src/runtime/windows/System.cpp src/runtime/windows/Theme.cpp src/runtime/windows/TimeZone.cpp src/runtime/windows/PackageStream.cpp src/runtime/windows/VideoDecoder.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/windows/Accessibility.cpp src/runtime/windows/AccessibilityElement.cpp src/runtime/windows/AccessibilityHostedWindow.cpp src/runtime/windows/AccessibilityHosts.cpp src/runtime/windows/AccessibilityRoot.cpp src/runtime/windows/AccessibilitySettings.cpp src/runtime/windows/AccessibilityTextRange.cpp src/runtime/windows/AccessibilityTree.cpp src/runtime/windows/AudioRoute.cpp src/runtime/windows/Battery.cpp src/runtime/windows/ChildWindows.cpp src/runtime/windows/CompositionOverlay.cpp src/runtime/windows/Desktop.cpp src/runtime/windows/Fonts.cpp src/runtime/windows/FontText.cpp src/runtime/windows/Formatter.cpp src/runtime/windows/Languages.cpp src/runtime/windows/Links.cpp src/runtime/windows/Main.cpp src/runtime/windows/Memory.cpp src/runtime/windows/Messages.cpp src/runtime/windows/Network.cpp src/runtime/windows/PowerSaving.cpp src/runtime/windows/Services.cpp src/runtime/windows/Settings.cpp src/runtime/windows/System.cpp src/runtime/windows/Theme.cpp src/runtime/windows/TimeZone.cpp src/runtime/windows/PackageStream.cpp src/runtime/windows/VideoDecoder.cpp)
 elseif(ANDROID)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/android/AccessibilityTree.cpp src/runtime/android/Activity.cpp src/runtime/android/AssetPackage.cpp src/runtime/android/AssetReader.cpp src/runtime/android/AudioRoute.cpp src/runtime/android/AudioSession.cpp src/runtime/android/BackgroundAudio.cpp src/runtime/android/BackgroundTime.cpp src/runtime/android/Bridge.cpp src/runtime/android/Clipboard.cpp src/runtime/android/Context.cpp src/runtime/android/Displays.cpp src/runtime/android/EglContext.cpp src/runtime/android/Fonts.cpp src/runtime/android/FrameTransactions.cpp src/runtime/android/Gamepads.cpp src/runtime/android/Graphics.cpp src/runtime/android/InputEvents.cpp src/runtime/android/Jni.cpp src/runtime/android/JniExports.cpp src/runtime/android/Keys.cpp src/runtime/android/MessageQueue.cpp src/runtime/android/MouseWheel.cpp src/runtime/android/NativeViews.cpp src/runtime/android/Network.cpp src/runtime/android/Outputs.cpp src/runtime/android/PluginBackgroundTasks.cpp src/runtime/android/PluginDisplays.cpp src/runtime/android/Plugins.cpp src/runtime/android/Pointer.cpp src/runtime/android/RotaryInput.cpp src/runtime/android/Runtime.cpp src/runtime/android/Screens.cpp src/runtime/android/Services.cpp src/runtime/android/Streams.cpp src/runtime/android/System.cpp src/runtime/android/TextInput.cpp src/runtime/android/TurnScreen.cpp src/runtime/android/VideoDecoder.cpp src/runtime/android/Window.cpp src/runtime/android/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/android/AccessibilityTree.cpp src/runtime/android/Activity.cpp src/runtime/android/AssetPackage.cpp src/runtime/android/AssetReader.cpp src/runtime/android/AudioRoute.cpp src/runtime/android/AudioSession.cpp src/runtime/android/BackgroundAudio.cpp src/runtime/android/BackgroundTime.cpp src/runtime/android/Bridge.cpp src/runtime/android/Clipboard.cpp src/runtime/android/Context.cpp src/runtime/android/Displays.cpp src/runtime/android/EglContext.cpp src/runtime/android/Fonts.cpp src/runtime/android/Formatter.cpp src/runtime/android/FrameTransactions.cpp src/runtime/android/Gamepads.cpp src/runtime/android/Graphics.cpp src/runtime/android/InputEvents.cpp src/runtime/android/Jni.cpp src/runtime/android/JniExports.cpp src/runtime/android/Keys.cpp src/runtime/android/MessageQueue.cpp src/runtime/android/MouseWheel.cpp src/runtime/android/NativeViews.cpp src/runtime/android/Network.cpp src/runtime/android/Outputs.cpp src/runtime/android/PluginBackgroundTasks.cpp src/runtime/android/PluginDisplays.cpp src/runtime/android/Plugins.cpp src/runtime/android/Pointer.cpp src/runtime/android/RotaryInput.cpp src/runtime/android/Runtime.cpp src/runtime/android/Screens.cpp src/runtime/android/Services.cpp src/runtime/android/Streams.cpp src/runtime/android/System.cpp src/runtime/android/TextInput.cpp src/runtime/android/TurnScreen.cpp src/runtime/android/VideoDecoder.cpp src/runtime/android/Window.cpp src/runtime/android/WindowService.cpp)
   # The video decoder references the functions of Android 9 that it needs weakly, so the runtime links `mediandk` and runs on older versions, which decode no video, and the transactions of the window reference those of Android 14 the same way, so older versions present every frame through the swapchain.
   set_source_files_properties(src/runtime/android/VideoDecoder.cpp src/runtime/android/FrameTransactions.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
 elseif(EMSCRIPTEN)
   # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::web::Main` picks as the page asks.
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/web/AudioOutput.cpp src/runtime/web/PeerConnections.cpp src/runtime/web/WebSockets.cpp src/runtime/web/WebTransports.cpp src/runtime/web/AccessibilitySettings.cpp src/runtime/web/Battery.cpp src/runtime/web/Bridge.cpp src/runtime/web/Displays.cpp src/runtime/web/Editor.cpp src/runtime/web/Exports.cpp src/runtime/web/GlColorSpace.cpp src/runtime/web/GlContextLoss.cpp src/runtime/web/Languages.cpp src/runtime/web/Main.cpp src/runtime/web/NativeListeners.cpp src/runtime/web/NativeViews.cpp src/runtime/web/Network.cpp src/runtime/web/Outputs.cpp src/runtime/web/Page.cpp src/runtime/web/Services.cpp src/runtime/web/StoreFiles.cpp src/runtime/web/Streams.cpp src/runtime/web/SystemObserver.cpp src/runtime/web/TextInput.cpp src/runtime/web/Theme.cpp src/runtime/web/TimeZone.cpp src/runtime/web/VideoDecoder.cpp src/runtime/web/xr/Runtime.cpp src/runtime/web/xr/Session.cpp src/runtime/worker/GlContext.cpp src/runtime/worker/Runtime.cpp src/runtime/worker/Window.cpp src/runtime/worker/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/web/AudioOutput.cpp src/runtime/web/Formatter.cpp src/runtime/web/PeerConnections.cpp src/runtime/web/WebSockets.cpp src/runtime/web/WebTransports.cpp src/runtime/web/AccessibilitySettings.cpp src/runtime/web/Battery.cpp src/runtime/web/Bridge.cpp src/runtime/web/Displays.cpp src/runtime/web/Editor.cpp src/runtime/web/Exports.cpp src/runtime/web/GlColorSpace.cpp src/runtime/web/GlContextLoss.cpp src/runtime/web/Languages.cpp src/runtime/web/Main.cpp src/runtime/web/NativeListeners.cpp src/runtime/web/NativeViews.cpp src/runtime/web/Network.cpp src/runtime/web/Outputs.cpp src/runtime/web/Page.cpp src/runtime/web/Services.cpp src/runtime/web/StoreFiles.cpp src/runtime/web/Streams.cpp src/runtime/web/SystemObserver.cpp src/runtime/web/TextInput.cpp src/runtime/web/Theme.cpp src/runtime/web/TimeZone.cpp src/runtime/web/VideoDecoder.cpp src/runtime/web/xr/Runtime.cpp src/runtime/web/xr/Session.cpp src/runtime/worker/GlContext.cpp src/runtime/worker/Runtime.cpp src/runtime/worker/Window.cpp src/runtime/worker/WindowService.cpp)
 else()
   list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/linux/Accessibility.cpp src/runtime/linux/AccessibilitySettings.cpp src/runtime/linux/AudioPorts.cpp src/runtime/linux/AudioRoute.cpp src/runtime/linux/Battery.cpp src/runtime/linux/X11ChildWindows.cpp src/runtime/linux/X11Desktop.cpp src/runtime/linux/Fonts.cpp src/runtime/linux/Glib.cpp src/runtime/linux/Languages.cpp src/runtime/linux/Links.cpp src/runtime/linux/Main.cpp src/runtime/linux/Memory.cpp src/runtime/linux/Network.cpp src/runtime/linux/PowerSaving.cpp src/runtime/linux/Services.cpp src/runtime/linux/SessionBus.cpp src/runtime/linux/Signal.cpp src/runtime/linux/System.cpp src/runtime/linux/Theme.cpp src/runtime/linux/TimeZone.cpp src/runtime/linux/ToldElements.cpp)
 endif()
@@ -1913,6 +1924,9 @@ add_library(haylen-runtime OBJECT ${HAYLEN_RUNTIME_SOURCES})
 add_library(haylen::runtime ALIAS haylen-runtime)
 target_include_directories(haylen-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
 target_link_libraries(haylen-runtime PUBLIC haylen-portable-runtime haylen-gpu PRIVATE haylen-system-readers)
+if(NOT EMSCRIPTEN)
+  target_link_libraries(haylen-runtime PRIVATE haylen-cldr)
+endif()
 if(HAYLEN_PORT_PLATFORM)
   target_link_libraries(haylen-runtime PRIVATE ${HAYLEN_PORT_RUNTIME_LIBRARIES})
 elseif(NOT ANDROID)
@@ -1959,7 +1973,7 @@ if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS) OR haylen_b
   )
   add_library(haylen::headless ALIAS haylen-headless-runtime)
   target_include_directories(haylen-headless-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-headless-runtime PUBLIC haylen-portable-runtime)
+  target_link_libraries(haylen-headless-runtime PUBLIC haylen-portable-runtime PRIVATE haylen-cldr)
   haylen_enable_warnings(haylen-headless-runtime)
 endif()
 

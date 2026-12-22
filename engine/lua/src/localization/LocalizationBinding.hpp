@@ -7,7 +7,7 @@
 
 struct lua_State;
 
-#include "haylen/localization/Calendar.hpp"
+#include "haylen/localization/FormatterClient.hpp"
 #include "haylen/lua/Options.hpp"
 
 namespace haylen::localization {
@@ -30,11 +30,14 @@ class LocalizationBinding final {
 
     [[nodiscard]] static haylen::localization::Catalog& getCatalog(lua_State* L);
 
+    // The formatter of the engine, whose client answers `unsupported` with its sentence where no plugin provides one.
+    [[nodiscard]] static haylen::localization::FormatterClient getFormatter(lua_State* L);
+
     // Reads the `language` option of the table at the index, the current language by default.
     [[nodiscard]] static std::string readLanguage(lua_State* L, const std::optional<lua::Options>& fields);
 
     // Reads the `width` of names from the option table at the index, which also takes `language`, the long names by default.
-    [[nodiscard]] static haylen::localization::Calendar::Width readWidth(const std::optional<lua::Options>& fields);
+    [[nodiscard]] static haylen::localization::FormatterClient::Width readWidth(const std::optional<lua::Options>& fields);
 
     static int add(lua_State* L);
     static int loadFolder(lua_State* L);
