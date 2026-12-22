@@ -20,13 +20,16 @@ using haylen::platform::AccessibilityElements;
     BOOL asked;
 }
 
+#if !TARGET_OS_OSX
+@synthesize pinned;
+#endif
+
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     known = [NSMutableDictionary dictionary];
     shown = @[];
     self.translatesAutoresizingMaskIntoConstraints = NO;
 #if !TARGET_OS_OSX
-    self.userInteractionEnabled = NO;
     self.isAccessibilityElement = NO;
 #endif
     return self;
@@ -98,6 +101,8 @@ using haylen::platform::AccessibilityElements;
     if (reordered || moved || (refocused && target != nil)) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, refocused ? target : nil);
     }
+
+    [self pin:target != nil && target.nativeView == 0 ? target : nil];
 #endif
 }
 
@@ -221,6 +226,70 @@ using haylen::platform::AccessibilityElements;
     return shown;
 }
 #else
+// The view lets every touch through to the app. It takes part in the focus system all the same, which leaves out the views that take no touches.
+- (UIView*)hitTest:(CGPoint)point withEvent:(UIEvent*)event {
+    return nil;
+}
+
+// The focus of UIKit moves to the element that holds the focus of the GUI, and leaves the elements once the focus of the GUI is on none of them, unless it already moved on, such as into the host of a native view. A focus system that defers the focus until the person uses a keyboard shows it once the person does.
+- (void)pin:(nullable HaylenAccessibilityElement*)element {
+    if (element == pinned) {
+        return;
+    }
+
+    pinned = element;
+    UIFocusSystem* system = [UIFocusSystem focusSystemForEnvironment:self];
+    if (system == nil) {
+        return;
+    }
+
+    if (element != nil) {
+        [system requestFocusUpdateToEnvironment:element];
+    } else if ([self holds:system.focusedItem]) {
+        [system requestFocusUpdateToEnvironment:self];
+    }
+
+    [system updateFocusIfNeeded];
+}
+
+- (NSArray<id<UIFocusEnvironment>>*)preferredFocusEnvironments {
+    return pinned != nil ? @[ pinned ] : @[];
+}
+
+// UIView lists its subviews that intersect the rect, and the element that holds the focus of the GUI is the one focus item of the view besides them.
+- (NSArray<id<UIFocusItem>>*)focusItemsInRect:(CGRect)rect {
+    NSArray<id<UIFocusItem>>* items = [super focusItemsInRect:rect];
+    HaylenAccessibilityElement* element = pinned;
+    if (element == nil || !CGRectIntersectsRect(rect, element.frame)) {
+        return items;
+    }
+
+    return [items arrayByAddingObject:element];
+}
+
+// The engine moves the focus of the GUI with the keys, the remote and the gamepads that reach it as plain input, so the focus system keeps the focus of UIKit on the element that holds it: it never moves the focus away from it by a heading of the person, and no update lands on another element of the view. An update without a heading, such as the one that the host of a native view asks for once the focus of the GUI reaches it, leaves the element.
+- (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext*)context {
+    id<UIFocusItem> next = context.nextFocusedItem;
+    if ([self holds:next]) {
+        return next == pinned;
+    }
+
+    if ([self holds:context.previouslyFocusedItem] && context.focusHeading != UIFocusHeadingNone) {
+        return NO;
+    }
+
+    return [super shouldUpdateFocusInContext:context];
+}
+
+- (BOOL)holds:(nullable id<UIFocusItem>)item {
+    if (![item isKindOfClass:HaylenAccessibilityElement.class]) {
+        return NO;
+    }
+
+    HaylenAccessibilityElement* element = static_cast<HaylenAccessibilityElement*>(item);
+    return known[@(element.identifier)] == element;
+}
+
 - (NSArray*)accessibilityElements {
     asked = YES;
     return shown;

@@ -5,15 +5,14 @@ import XCTest
 class RemoteTextInputTests: HaylenUiTestCase {
     func testTheKeyboardOfTheSystemTypesIntoTheSearch() throws {
         let remote = XCUIRemote.shared
-        waitFor(element(matching: "Search by code or title.*"))
-        // The focus of a GUI belongs to the engine, which XCUITest does not read, so the test takes the path that the menu lays out. The menu opens with the focus on its first category, since no person opened a test before, and the search lies right above the list, one press of Up away, under the filter of dimensions.
-        remote.press(.up)
-        settle()
+        // The element of the control that holds the focus of the GUI holds the focus of UIKit, so the test walks the focus up from the first category of the menu until the search holds it.
+        let search = waitFor(element(matching: "Search by code or title.*"))
+        focus(search, in: app)
         try saveScreenshot("search-focused")
         remote.press(.select)
         // The keyboard of the system shows before it takes keys, which reach its text line once that line holds the keyboard focus, and the test goes on once the line shows what it typed.
         let line = app.textViews.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
-        waitUntil("The keyboard of the system does not open after Up from the first category and Select, so the search of the menu does not lie right above its list.") {
+        waitUntil("The keyboard of the system does not open after Select on the search of the menu.") {
             line.exists
         }
         line.typeText("text fields")

@@ -128,29 +128,12 @@ class HaylenUiTestCase: XCTestCase {
     }
 #endif
 
-    // The arrows of the remote of a TV that move the focus of a GUI.
-    enum Arrow {
-        case up, down, left, right
+    // Presses a component of a GUI of the engine the way the person does: a tap, a click on a Mac, or on the Apple TV the select button of the remote once the focus reached it.
+    func activate(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        activate(element(label), file: file, line: line)
     }
 
-    // Presses a component of a GUI of the engine the way the person does: a tap, a click on a Mac, or on the Apple TV the arrows of the remote and then its select button. The focus of a GUI belongs to the engine, which XCUITest does not read, so a test names the arrows that take the focus from the component that holds it to this one, which the other platforms ignore.
-    func activate(_ label: String, after arrows: [Arrow] = [], file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(element(label), file: file, line: line)
-#if os(tvOS)
-        let remote = XCUIRemote.shared
-        for arrow in arrows {
-            remote.press(Self.button(for: arrow))
-            settle()
-        }
-        remote.press(.select)
-#elseif os(macOS)
-        element(label).click()
-#else
-        element(label).tap()
-#endif
-    }
-
-    // Presses a native view the way the person does: a tap, a click on a Mac, or on the Apple TV the select button of the remote once the focus of UIKit reached the view.
+    // Presses an element the way the person does: a tap, a click on a Mac, or on the Apple TV the select button of the remote once the focus of UIKit reached it. The element of the control that holds the focus of a GUI holds the focus of UIKit, so the focus walks to a control of a GUI as it walks to a native view.
     func activate(_ view: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(view, file: file, line: line)
 #if os(tvOS)
@@ -164,31 +147,11 @@ class HaylenUiTestCase: XCTestCase {
     }
 
 #if os(tvOS)
-    // The time a GUI takes to move its focus after a press of the remote, a few of its frames, since nothing that XCUITest reads shows that it moved.
-    static let focusMoveTime: TimeInterval = 0.5
-
-    // The most presses of the arrows that the focus of UIKit takes to reach a view, and the longest wait for it to move after one press.
+    // The most presses of the arrows that the focus of UIKit takes to reach an element, and the longest wait for it to move after one press.
     static let focusMoves = 24
     static let focusMoveTimeout: TimeInterval = 2
 
-    static func button(for arrow: Arrow) -> XCUIRemote.Button {
-        switch arrow {
-        case .up:
-            return .up
-        case .down:
-            return .down
-        case .left:
-            return .left
-        case .right:
-            return .right
-        }
-    }
-
-    func settle() {
-        RunLoop.current.run(until: Date().addingTimeInterval(Self.focusMoveTime))
-    }
-
-    // Moves the focus of UIKit onto a native view of the app or of the system UI over it, pressing the arrow that points from the view that holds the focus toward it.
+    // Moves the focus of UIKit onto an element of the app, a control of a GUI or a native view, or of the system UI over it, pressing the arrow that points from the element that holds the focus toward it.
     func focus(_ target: XCUIElement, in root: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let remote = XCUIRemote.shared
         for _ in 0..<Self.focusMoves where !target.hasFocus {
@@ -200,10 +163,11 @@ class HaylenUiTestCase: XCTestCase {
             let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in target.hasFocus || self.focusedFrame(in: root) != from }, object: nil)
             _ = XCTWaiter.wait(for: [moved], timeout: Self.focusMoveTimeout)
         }
-        XCTAssertTrue(target.hasFocus, "The focus does not reach \(target.description).", file: file, line: line)
+        let holder = root.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        XCTAssertTrue(target.hasFocus, "The focus does not reach \(target.description) after \(Self.focusMoves) presses of the arrows, while \(holder.exists ? "\"\(holder.label)\"" : "nothing") holds it.", file: file, line: line)
     }
 
-    // The frame of the view of the app or of the system UI that holds the focus of UIKit, or an empty frame while none does.
+    // The frame of the element of the app or of the system UI that holds the focus of UIKit, or an empty frame while none does.
     func focusedFrame(in root: XCUIApplication) -> CGRect {
         let focused = root.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
         return focused.exists ? focused.frame : .zero

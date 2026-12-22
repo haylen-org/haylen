@@ -16,18 +16,18 @@ class ScreenTests: TestProjectCase {
         expectCheck("The app is covered while the screen shows")
         expectCheck("A second screen fails with \"busy\"")
 
-        activate("Cancel after a second", after: [.down])
+        activate("Cancel after a second")
         expectCheck("A cancel closes the screen", containing: "The call failed with \"cancelled\"")
 
         // The app restarts a second after the screen covers it, from a timer that nothing outside the app shows, so the test answers the screen once that time passed.
-        activate("Restart under it", after: [.down])
+        activate("Restart under it")
         waitFor(app.buttons["Decline"])
         Thread.sleep(forTimeInterval: Self.restartDelay)
         activate(app.buttons["Decline"])
         expectCheck("The next app hears \"screenRestored\"", containing: "declined")
 
         // The app that starts again under the screen focuses "Open the screen", and the focus skips "Open by redirect", which only the web offers.
-        activate("Open in SwiftUI", after: [.down, .down, .down])
+        activate("Open in SwiftUI")
         activate(app.buttons["Confirm"])
         expectCheck("The SwiftUI screen answers the call", containing: "The person confirmed")
         try saveScreenshot("screen-answers")

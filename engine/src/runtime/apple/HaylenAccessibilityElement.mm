@@ -456,6 +456,61 @@ using haylen::platform::BoundaryGuard;
         [self perform:AccessibilityElement::Focus];
     }
 }
+
+// Only the element that holds the focus of the GUI takes the focus of UIKit, which its view moves there, so the focus system, XCUITest and the search of the Apple TV read where the focus of the GUI is.
+- (BOOL)canBecomeFocused {
+    HaylenAccessibilityView* container = view;
+    return container != nil && container.pinned == self;
+}
+
+// The frame in the coordinate space of the view, which is the container of the focus items of the view.
+- (CGRect)frame {
+    HaylenAccessibilityView* container = view;
+    if (container == nil) {
+        return CGRectZero;
+    }
+
+    return BoundaryGuard::run(__func__, CGRectZero, [&] { return [container frameOfElement:_identifier]; });
+}
+
+- (nullable id<UIFocusEnvironment>)parentFocusEnvironment {
+    return view;
+}
+
+- (nullable id<UIFocusItemContainer>)focusItemContainer {
+    return nil;
+}
+
+- (NSArray<id<UIFocusEnvironment>>*)preferredFocusEnvironments {
+    return @[];
+}
+
+- (void)setNeedsFocusUpdate {
+    [[UIFocusSystem focusSystemForEnvironment:self] requestFocusUpdateToEnvironment:self];
+}
+
+- (void)updateFocusIfNeeded {
+    [[UIFocusSystem focusSystemForEnvironment:self] updateFocusIfNeeded];
+}
+
+- (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext*)context {
+    return YES;
+}
+
+- (void)didUpdateFocusInContext:(UIFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+}
+
+#if !TARGET_OS_TV
+// The GUI draws the focus of its controls itself, so the system draws no halo around the element.
+- (nullable UIFocusEffect*)focusEffect {
+    return nil;
+}
+#endif
+
+// A focus system that defers the focus until the person uses a keyboard still shows the focus of the GUI, which the app already shows.
+- (UIFocusItemDeferralMode)focusItemDeferralMode API_AVAILABLE(ios(18.0), tvos(18.0)) {
+    return UIFocusItemDeferralModeNever;
+}
 #endif
 
 @end

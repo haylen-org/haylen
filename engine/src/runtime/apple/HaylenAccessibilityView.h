@@ -15,9 +15,10 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class HaylenAccessibilityElement;
 @class HaylenNativeViewsLayer;
 
-// The view over the view of the app whose accessibility elements are the elements of the UI, which lets every touch and click through to the app. An assistive technology that asks the view for its elements, such as VoiceOver or Accessibility Inspector, makes the engine build the tree from then on.
+// The view over the view of the app whose accessibility elements are the elements of the UI, which lets every touch and click through to the app. On UIKit it is also the focus environment of the elements, which keeps the focus of the focus system on the element that holds the focus of the GUI. An assistive technology that asks the view for its elements, such as VoiceOver or Accessibility Inspector, makes the engine build the tree from then on.
 #if TARGET_OS_OSX
 @interface HaylenAccessibilityView : NSView
 #else
@@ -42,6 +43,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The part of an element that shows, in points of the view, or an empty frame for an element that the elements lack.
 - (CGRect)frameOfElement:(std::uint64_t)identifier;
+
+#if !TARGET_OS_OSX
+// The element that holds the focus of the GUI and takes the focus of UIKit, or nil while the focus of the GUI is on no element or on a native view, whose host takes the focus of UIKit instead.
+@property(nonatomic, readonly, nullable) HaylenAccessibilityElement* pinned;
+#endif
 
 - (void)announce:(NSString*)text interrupt:(BOOL)interrupt;
 

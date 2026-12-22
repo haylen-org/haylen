@@ -1,14 +1,13 @@
 #if os(macOS)
 import XCTest
 
-// GUI-016: the element of the control that holds the focus of the GUI reads as focused, as a control of AppKit with the keyboard focus does, and the arrow keys move it to the next control.
+// GUI-016: the element of the control that holds the focus of the GUI reads as focused, as a control of AppKit with the keyboard focus does, and the arrow keys move it to the next control. A Mac Catalyst app tells it through the focus system of UIKit, whose focused item the Mac reads as the keyboard focus.
 class MacFocusTests: TestProjectCase {
     override var code: String {
         "GUI-016"
     }
 
     func testTheElementOfTheFocusedButtonReadsAsFocused() throws {
-        try XCTSkipIf(drivesMacCatalyst, "A Mac Catalyst app reads its elements through UIKit, whose elements tell no focus but that of the focus system of UIKit.")
         waitForFocus("N5")
         app.typeKey(XCUIKeyboardKey.rightArrow, modifierFlags: [])
         waitForFocus("N6")

@@ -16,11 +16,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class HaylenAccessibilityView;
 
-// An element of the UI of the app as the screen readers of Apple platforms see it, which hands the actions they ask of it to the engine. The view of the elements keeps one object for every element id, so a screen reader keeps its place while the tree changes, and the element reads its frame from the view whenever a screen reader asks for it, so it follows its parents as they move.
+// An element of the UI of the app as the screen readers of Apple platforms see it, which hands the actions they ask of it to the engine. The view of the elements keeps one object for every element id, so a screen reader keeps its place while the tree changes, and the element reads its frame from the view whenever a screen reader asks for it, so it follows its parents as they move. On UIKit the element is also an item of the focus system, which only the element that holds the focus of the GUI can take, so the focus of UIKit follows the focus of the engine.
 #if TARGET_OS_OSX
 @interface HaylenAccessibilityElement : NSAccessibilityElement
 #else
-@interface HaylenAccessibilityElement : UIAccessibilityElement
+@interface HaylenAccessibilityElement : UIAccessibilityElement <UIFocusItem>
 #endif
 
 @property(nonatomic, readonly) std::uint64_t identifier;

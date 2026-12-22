@@ -10,18 +10,18 @@ class StoreTests: TestProjectCase {
         expectCheck("The store lists its products", containing: "holds 3 products")
 
         // The remote of the TV starts on "Restore the purchases", and the products lie left of it, one under the other. The purchase sheet is an alert, whose buttons tvOS nests in buttons of the same label.
-        activate("0.99 USD", after: [.left])
+        activate("0.99 USD")
         activate(app.alerts.buttons["Buy for 0.99 USD"].firstMatch)
         expectCheck("The purchase of \"coins.small\" answers", containing: "bought it in the transaction")
 
-        activate("9.99 USD", after: [.down])
+        activate("9.99 USD")
         activate(app.alerts.buttons["Cancel"].firstMatch)
         expectCheck("The purchase of \"coins.large\" answers", containing: "The person cancelled")
 
-        activate("2.99 USD", after: [.down])
+        activate("2.99 USD")
         activate(app.alerts.buttons["Buy for 2.99 USD"].firstMatch)
         expectCheck("The purchase of \"ads.remove\" answers", containing: "bought it in the transaction")
-        activate("Restore the purchases", after: [.right, .up])
+        activate("Restore the purchases")
         expectCheck("The kept purchases come back", containing: "The device keeps \"ads.remove\".")
         expectCheck("The event \"purchaseUpdated\" reports each transaction")
         try saveScreenshot("store")

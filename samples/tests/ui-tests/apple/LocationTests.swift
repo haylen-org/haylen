@@ -19,7 +19,7 @@ class LocationTests: TestProjectCase {
         activate("Find the location")
         answerAlert(.allowWhileUsing)
         expectCheck("The platform tells where the device is", containing: String(format: "found %.5f, %.5f", Self.place.coordinate.latitude, Self.place.coordinate.longitude))
-        activate("Show the map", after: [.down])
+        activate("Show the map")
         expectCheck("A native map shows over the app", containing: "placed a map drawn with")
         try saveScreenshot("map")
     }
