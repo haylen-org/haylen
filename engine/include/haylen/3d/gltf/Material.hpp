@@ -152,7 +152,7 @@ struct Material {
     std::optional<Volume> volume;
     bool unlit = false;
 
-    // The materials of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, which a file loads at first while the full material arrives, or none.
+    // The materials of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, which the levels of detail of a node take, or none.
     std::vector<std::size_t> lods;
 
     // The extras and extensions of the part `pbrMetallicRoughness`, apart from those of the material.

@@ -583,7 +583,7 @@ TEST_F(ReaderTest, ReadsTheLevelsOfDetailOfANodeAndAMaterial) {
     EXPECT_EQ(document.nodes.at(0).lods, (std::vector<std::size_t>{1, 2}));
     EXPECT_EQ(document.nodes.at(0).lodCoverages, (std::vector<float>{0.25F, 0.04F, 0.0025F}));
     EXPECT_TRUE(document.nodes.at(1).lods.empty());
-    EXPECT_EQ(document.materials.at(0).lods, (std::vector<std::size_t>{1}));
+    EXPECT_EQ(document.materials.at(0).lods, (std::vector<std::size_t>{1, 2}));
     EXPECT_TRUE(document.materials.at(1).lods.empty());
 }
 

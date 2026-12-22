@@ -66,12 +66,42 @@ GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::s
             lod.submeshes.assign(first + static_cast<std::ptrdiff_t>(firstParts[level]), first + static_cast<std::ptrdiff_t>(firstParts[level + 1]));
         }
 
+        lowerMaterials(document, level, result.mesh, lod.submeshes);
         result.mesh.data.lods.push_back(std::move(lod));
     }
 
     result.mesh.weights = document.meshes[meshes.front()].weights;
     result.mesh.weights.resize(result.mesh.data.morphTargets.size(), 0.0F);
     return result;
+}
+
+// A material with lower levels of `MSFT_lod` draws a level of detail of the node with its own level of the same place, or its lowest past its levels, so a far node draws with its lighter materials. Each lowered submesh takes a slot of its own, in every variant of the materials too.
+void GltfMesh3D::lowerMaterials(const gltf::Document& document, std::size_t level, ModelData3D::Mesh& mesh, std::vector<MeshData3D::Submesh>& submeshes) {
+    // clang-format off
+    const auto lower = [&document, level](std::optional<std::size_t> material) -> std::optional<std::size_t> {
+        if (!material || document.materials[*material].lods.empty()) {
+            return material;
+        }
+
+        const std::vector<std::size_t>& levels = document.materials[*material].lods;
+        return levels[std::min(level, levels.size()) - 1];
+    };
+    // clang-format on
+
+    for (MeshData3D::Submesh& submesh : submeshes) {
+        const std::optional<std::size_t> material = mesh.materials[submesh.material];
+        if (lower(material) == material) {
+            continue;
+        }
+
+        const auto slot = static_cast<std::uint32_t>(mesh.materials.size());
+        mesh.materials.push_back(lower(material));
+        for (std::vector<std::optional<std::size_t>>& variant : mesh.variantMaterials) {
+            variant.push_back(lower(variant[submesh.material]));
+        }
+
+        submesh.material = slot;
+    }
 }
 
 // Every primitive of triangles of a mesh becomes a part with the material of its slot, and the primitives of points and lines stay out, which the count returns.

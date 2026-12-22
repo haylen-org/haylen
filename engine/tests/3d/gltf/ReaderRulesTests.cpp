@@ -391,7 +391,7 @@ TEST_F(ReaderRulesTest, RefusesLevelsOfDetailThatBreakTheirRules) {
     EXPECT_EQ(levels([](test::GltfFiles::File&) {}), std::nullopt);
     EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["nodes"][0]["extensions"]["MSFT_lod"]["ids"] = core::Json::array({0, 2}); }), Problem::InvalidValue);
     EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["nodes"][0]["extensions"]["MSFT_lod"].erase("ids"); }), Problem::MissingProperty);
-    EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["materials"][0]["extensions"]["MSFT_lod"]["ids"] = core::Json::array({2}); }), Problem::InvalidIndex);
+    EXPECT_EQ(levels([](test::GltfFiles::File& file) { file.document["materials"][0]["extensions"]["MSFT_lod"]["ids"] = core::Json::array({3}); }), Problem::InvalidIndex);
     EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({0.25}); }), Problem::InvalidValue);
     EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({0.04, 0.25}); }), Problem::InvalidValue);
     EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({1.0, 0.25}); }), Problem::InvalidValue);
