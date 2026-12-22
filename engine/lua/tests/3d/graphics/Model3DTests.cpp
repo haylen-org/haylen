@@ -66,6 +66,20 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfAFile) {
     EXPECT_NE(lua("graphics3d.camera(lamp)").find("A camera of a node needs a component of the type \"camera3d\"."), std::string::npos);
 }
 
+// A script reads and replaces the morph weights that a mesh of a model starts from through its component.
+TEST_F(Model3DTest, ChangesTheMorphWeightsOfAMesh) {
+    // clang-format off
+    fixture.runLua(R"(
+        shapes = require('haylen.nodes').newWorld()
+        face = assets.load('morph.glb'):instantiate(nodes3d.tree(shapes)):children()[1]:component('mesh3d')
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local weights = graphics3d.morphWeights(face) return weights[1] .. ' ' .. weights[2]"), "0.25 0.75");
+    EXPECT_EQ(lua("graphics3d.setMorphWeights(face, {1, 0}) local weights = graphics3d.morphWeights(face) return weights[1] .. ' ' .. weights[2]"), "1.0 0.0");
+    EXPECT_NE(lua("graphics3d.setMorphWeights(face, {1})").find("The mesh of the component takes one morph weight for each of its 2 targets, while 1 were given."), std::string::npos);
+}
+
 // A model made from the bytes of a file reads them on the workers and makes its meshes on the frame thread, and a file that is no glTF rejects the promise.
 TEST_F(Model3DTest, MakesAModelFromBytesOnTheWorkers) {
     // clang-format off

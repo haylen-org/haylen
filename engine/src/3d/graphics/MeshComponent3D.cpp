@@ -1,6 +1,8 @@
 #include "3d/graphics/MeshComponent3D.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -99,6 +101,12 @@ void MeshComponent3D::setMorphWeights(const nodes::Component& component, std::ve
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     static_cast<Pool&>(place.pool).setMorphWeights(place.index, std::move(weights));
+}
+
+std::span<const float> MeshComponent3D::getMorphWeights(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return static_cast<const Pool&>(place.pool).at(place.index).weights;
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
@@ -213,9 +221,28 @@ void MeshComponent3D::Pool::setSkin(std::size_t index, std::shared_ptr<const ani
 
 void MeshComponent3D::Pool::setMorphWeights(std::size_t index, std::vector<float> weights) {
     Entry& entry = entries[index];
+    if (!weights.empty()) {
+        checkMorphWeights(entry.mesh, weights);
+    }
+
     entry.weights = std::move(weights);
     if (entry.instance && attached && !entry.weights.empty()) {
         attached->setMorphWeights(*entry.instance, entry.weights);
+    }
+}
+
+void MeshComponent3D::Pool::checkMorphWeights(const Mesh3D& mesh, std::span<const float> weights) {
+    const std::size_t targets = mesh.getMorphReaches().size();
+    if (targets == 0) {
+        throw std::invalid_argument("The mesh of the component has no morph targets, so it takes no morph weights.");
+    }
+
+    if (weights.size() != targets) {
+        throw std::invalid_argument(std::format("The mesh of the component takes one morph weight for each of its {} targets, while {} were given.", targets, weights.size()));
+    }
+
+    if (!std::ranges::all_of(weights, [](float weight) { return std::isfinite(weight); })) {
+        throw std::invalid_argument("The morph weights of a mesh component must be finite numbers.");
     }
 }
 

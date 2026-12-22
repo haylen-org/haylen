@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -30,6 +31,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
@@ -254,6 +256,22 @@ TEST_F(Model3DTest, ChangesInPlaceWhenItsFileReloads) {
     EXPECT_EQ(std::ranges::count(instances.meshes, model.getMeshes()[0]), 2);
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{model.getMaterials()[0]}), 1);
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{own}), 1);
+}
+
+// A mesh component of a model starts from the morph weights of its node, which the app replaces through it, and refuses weights that its mesh cannot take.
+TEST_F(Model3DTest, SetsTheMorphWeightsOfAMeshComponent) {
+    const nodes3d::Node3D root = graphics().instantiate(load("morph.glb"), *tree, {}, {});
+    const nodes::Component face = root.getChildren()[0].findComponent(graphics().getMeshType());
+    const std::span<const float> starts = graphics().getMorphWeights(face);
+    EXPECT_EQ(std::vector<float>(starts.begin(), starts.end()), (std::vector<float>{0.25F, 0.75F}));
+
+    graphics().setMorphWeights(face, {1.0F, 0.0F});
+    app.frames(1);
+    ASSERT_EQ(renderWorld->size(), 1U);
+    EXPECT_EQ(renderWorld->getInstances().morphWeights[0], (std::vector<float>{1.0F, 0.0F}));
+    EXPECT_THROW(graphics().setMorphWeights(face, {1.0F}), std::invalid_argument);
+    EXPECT_THROW(graphics().setMorphWeights(face, {std::nanf(""), 0.0F}), std::invalid_argument);
+    EXPECT_THROW(graphics().setMorphWeights(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()), {}), std::invalid_argument);
 }
 
 // A character becomes a root with an animator of its skeleton and clip, and its skinned body is a node under the root that draws once a frame runs.

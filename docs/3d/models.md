@@ -62,7 +62,7 @@ animator.clip = 'Walk'
 local sword = hero:find('Sword')
 ```
 
-The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through its `mesh3d` component.
+The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through [`graphics3d.setMorphWeights`](../lua-api/graphics3d.md#graphics3dsetmorphweightscomponent-weights) of its `mesh3d` component, and the tracks of weights of the animations of the file replace them while they play.
 
 ## Changing a model while the app runs
 

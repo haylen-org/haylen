@@ -285,11 +285,24 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getMeshType() cons
 }
 
 void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, std::vector<Material3D> materials) const {
+    checkMeshComponent(component);
+    MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
+}
+
+void Graphics3DPlugin::setMorphWeights(const nodes::Component& component, std::vector<float> weights) const {
+    checkMeshComponent(component);
+    MeshComponent3D::setMorphWeights(component, std::move(weights));
+}
+
+std::span<const float> Graphics3DPlugin::getMorphWeights(const nodes::Component& component) const {
+    checkMeshComponent(component);
+    return MeshComponent3D::getMorphWeights(component);
+}
+
+void Graphics3DPlugin::checkMeshComponent(const nodes::Component& component) const {
     if (component.getType() != mesh) {
         throw std::invalid_argument("A mesh of a node needs a component of the type \"mesh3d\".");
     }
-
-    MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getEnvironmentType() const noexcept {

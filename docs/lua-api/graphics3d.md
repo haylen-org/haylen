@@ -39,6 +39,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.morphWeights(component)`](#graphics3dmorphweightscomponent) | A list of numbers | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
@@ -441,6 +443,19 @@ graphics3d.setMesh(lamp:addComponent('mesh3d', {castsShadows = false}), bulb, {g
 #### graphics3d.setMesh(component, mesh, materials)
 
 Gives a [`Component`](nodes.md#component) of the type `mesh3d` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
+
+#### graphics3d.setMorphWeights(component, weights)
+
+Gives a [`Component`](nodes.md#component) of the type `mesh3d` the weights of the morph targets of its mesh that it starts from, a list of one number for each target, which may lie below 0 or above 1, or an empty list, which leaves every weight at 0. The tracks of weights of the [animator](animation3d.md#animator3d) above its node replace them while they play. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, weights for a mesh without morph targets raise `The mesh of the component has no morph targets, so it takes no morph weights.`, another count `The mesh of the component takes one morph weight for each of its <count> targets, while <count> were given.` and weights that are not finite `The morph weights of a mesh component must be finite numbers.`.
+
+```lua
+local face = hero:find('Face'):component('mesh3d')
+graphics3d.setMorphWeights(face, {0.8, 0, 0.3})
+```
+
+#### graphics3d.morphWeights(component)
+
+Returns the list of the weights of the morph targets that a [`Component`](nodes.md#component) of the type `mesh3d` starts from, the weights of its node in the file for a model, and an empty list for a mesh that holds none. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
 
 #### Mesh component properties
 
@@ -3685,7 +3700,10 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `This light belongs to another render world.` | Raised by `world:removeLight`, as its section explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
-| `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, as its section explains. |
+| `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights` and `graphics3d.morphWeights`, as their sections explain. |
+| `The mesh of the component has no morph targets, so it takes no morph weights.` | Raised by `graphics3d.setMorphWeights` for a mesh without morph targets. |
+| `The mesh of the component takes one morph weight for each of its <count> targets, while <count> were given.` | Raised by `graphics3d.setMorphWeights` for another count of weights. |
+| `The morph weights of a mesh component must be finite numbers.` | Raised by `graphics3d.setMorphWeights` for weights that are not finite. |
 | `A camera of a node needs a component of the type "camera3d".` | Raised by `graphics3d.camera` and `graphics3d.setCamera`, as their sections explain. |
 | `An environment of a node needs a component of the type "environment3d".` | Raised by `graphics3d.setEnvironment` and `graphics3d.environment`, as their sections explain. |
 | `A mesh component needs at least one material, and every material must be valid.` | Raised by `graphics3d.setMesh`, as its section explains. |

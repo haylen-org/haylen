@@ -103,7 +103,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Bends the mesh of the component by the pose of the nearest animator at or above its node whose skeleton is the skeleton of the skin, from the next `sync`, as `RenderWorld3D::setPose` bends an instance, or by none for a null skin. Throws `std::logic_error` when the app leaves out the plugin of 3D animation.
         void setSkin(std::size_t index, std::shared_ptr<const animation3d::Skin3D> skin);
 
-        // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, with its errors from the next `sync`, or leaves them at 0 for no weights.
+        // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, or leaves them at 0 for no weights. Throws `std::invalid_argument` for weights of a mesh without morph targets, another count of weights than the targets of the mesh and weights that are not finite.
         void setMorphWeights(std::size_t index, std::vector<float> weights);
 
         // Follows the render world of the tree, adds the instances that wait, places those of the nodes that moved, poses the skinned ones and moves the morphed ones by the weights of the animator above them.
@@ -125,6 +125,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void pose(const Entry& entry);
         void morph(const Entry& entry);
         void followMorphs(std::size_t index);
+        static void checkMorphWeights(const Mesh3D& mesh, std::span<const float> weights);
 
         // The nearest animator at or above the node, or nothing.
         [[nodiscard]] std::optional<animation3d::Animator3D> findAnimator(const nodes3d::Node3D& node) const;
@@ -163,6 +164,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // Gives a component of this type its skin and its morph weights, as `Pool::setSkin` and `Pool::setMorphWeights` do.
     static void setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin);
     static void setMorphWeights(const nodes::Component& component, std::vector<float> weights);
+
+    // The morph weights that a component of this type starts from, which the tracks of weights of the animator above it replace while they play.
+    [[nodiscard]] static std::span<const float> getMorphWeights(const nodes::Component& component);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "mesh3d";
