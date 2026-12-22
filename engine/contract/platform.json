@@ -460,6 +460,114 @@
       ]
     },
     {
+      "name": "NativeViewMaker",
+      "documentation": "The maker of one native view of a plugin, which a plugin adds to `haylen.platform.NativeViewMakers` and which makes the content of every node that names its plugin and its view.",
+      "lua": {"module": "haylen.ui"},
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "The view that a node asks a maker for.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The number of the view, which the calls of the bridge to the plugin name it by."},
+            {"name": "params", "type": "string", "documentation": "The parameters of the node as a JSON object."},
+            {"name": "mode", "type": "enum<NativeViews.Mode>", "documentation": "How the GUI shows the view."},
+            {"name": "interaction", "type": "enum<NativeViews.Interaction>", "documentation": "Who takes the pointer over the view."},
+            {"name": "focusable", "type": "bool", "documentation": "Whether the view takes the focus of the keyboard."},
+            {"name": "parent", "type": "u64", "documentation": "The native window of the app that a view of the `layered` mode makes its child window in, an `HWND` on Windows, or 0 in the `stream` mode."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "make",
+          "documentation": "Makes the content of a view. In the `layered` mode the content holds a child window of `parent`, which the platform places, clips and fades with its node. In the `stream` mode the plugin pushes the frames of the view into a video stream of its own and reports `ready` with the name of the stream. The callback takes the events of the plugin, the preferred size, a failure and the focus that leaves the view, on the frame thread, until the content is released.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "The view to make."},
+            {"name": "events", "type": "callback<NativeViews.Event>", "documentation": "The callback that tells the engine what happens to the view, which the content releases with itself."}
+          ],
+          "returns": {"type": "object<NativeViewContent>", "documentation": "The content, which the platform releases once the node lets the view go."}
+        }
+      ]
+    },
+    {
+      "name": "NativeViewContent",
+      "documentation": "The content of one native view that a `haylen.platform.NativeViewMaker` made, which the platform drives on the frame thread and lets go once with `release`, after which no call reaches it.",
+      "lua": {"module": "haylen.ui"},
+      "functions": [
+        {
+          "name": "getWindow",
+          "documentation": "Returns the child window of a view of the `layered` mode, an `HWND` on Windows, or 0 in the `stream` mode.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The child window."}
+        },
+        {
+          "name": "setParams",
+          "documentation": "Takes the parameters that the node holds now, every time the app changes them.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "params", "type": "string", "documentation": "The parameters of the node as a JSON object."}
+          ]
+        },
+        {
+          "name": "setVisible",
+          "documentation": "Hears that the view hides or shows again, such as when its node scrolls out of sight.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "visible", "type": "bool", "documentation": "Whether the view shows."}
+          ]
+        },
+        {
+          "name": "pointer",
+          "documentation": "In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "pointer", "type": "struct<NativeView.Pointer>", "documentation": "The pointer."}
+          ]
+        },
+        {
+          "name": "key",
+          "documentation": "In the `stream` mode, takes a key that the node takes while it holds the focus.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "key", "type": "struct<NativeView.Key>", "documentation": "The key."}
+          ]
+        },
+        {
+          "name": "text",
+          "documentation": "In the `stream` mode, takes the text that a key typed while the node holds the focus.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "text", "type": "string", "documentation": "The text."}
+          ]
+        },
+        {
+          "name": "focus",
+          "documentation": "Takes the focus of the keyboard at the first or the last control of the view.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "entry", "type": "enum<NativeView.FocusEntry>", "documentation": "Where the focus enters."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the content go, once its node leaves the GUI.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "VideoDecoder",
       "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
       "lua": {"module": "haylen.video"},
@@ -2122,6 +2230,37 @@
           "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "state", "type": "struct<State>", "documentation": "The session that the requests combine into."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NativeViewMakers",
+      "kind": "registry",
+      "documentation": "The makers of the native views of plugins that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which the platforms that show the views of engine parts ask for the view of a `nativeView` node. A view of a plugin holds one maker at a time.",
+      "lua": {"module": "haylen.ui"},
+      "absent": "This platform makes no native views of engine parts, so a maker that a plugin adds never makes a view.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Makes the view of the plugin with the maker until it is removed or its owner ends. Fails with `invalid` for an empty plugin or view, or a view that another maker makes.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "view", "type": "string", "documentation": "The name of the view in the plugin."},
+            {"name": "maker", "type": "object<NativeViewMaker>", "documentation": "The maker."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the maker, or 0 for a maker that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<NativeViewMaker>", "documentation": "The handle of the maker, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a maker, while the views that it made stay until their nodes let them go.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "maker", "type": "handle<NativeViewMaker>", "documentation": "The handle of the maker."}
           ]
         }
       ]

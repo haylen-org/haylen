@@ -2024,6 +2024,7 @@ The desktop part of a plugin is its [engine part](#engine-parts). The desktop pl
 - It sends events with `emit` of `haylen.platform.NativeReplies`, retained, batched or kept for the next app while no app runs.
 - It hears the errors of the app through the event `AppErrorRaised` of `haylen.core.Events`.
 - It feeds the [streams](#streams) of the plugin through `haylen.platform.Streams`, shares memory through `haylen.platform.DataViews` and opens its [screens](#desktop-screens) over the window of the app through `haylen.platform.ScreenOpeners`.
+- It makes the [native views](#desktop-native-views) of the plugin through `haylen.platform.NativeViewMakers`.
 
 The engine part runs on every platform, so it adds its handlers only where `getPlugins` of `haylen.platform.NativeCalls` lists no native part of the plugin in the language of the platform, such as the Swift part of the macOS app. The engine dispatches every call to the handlers of `haylen.platform.BridgeHandlers` first and to the native parts of the platform after them. The handlers end with the owner, which the engine part ends when the engine stops it, so it adds them again in the next engine after a restart. The engine part reads the parameters of the plugin through its Lua API, which passes what it needs in its calls. On Linux the frame thread dispatches the default main context of GLib once per frame without waiting, so an engine part that uses GLib or GTK 3 on the frame thread, such as for a dialog over the window of the app, receives their signals there.
 
@@ -2053,6 +2054,21 @@ void MyPluginEngine::resolve(std::uint64_t call, bool ok, std::string_view json)
     static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, nullptr);
 }
 ```
+
+### Desktop native views
+
+The engine part adds a maker of the interface `haylen.platform.NativeViewMaker` for each view of the plugin to `haylen.platform.NativeViewMakers` under an owner, and the Windows and Linux apps and the desktop player ask it for the view of every `nativeView` node that names the plugin and the view, as the [native views guide](../ui/native-views.md#windows-and-linux) describes. Its `make` receives the request of the node, with its number, parameters, mode, interaction, focus and the window of the app in `parent`, and the callback that tells the node what happens to the view, and returns a `haylen.platform.NativeViewContent`:
+
+| Function | Meaning |
+| --- | --- |
+| `getWindow` | The child window of a view of the `layered` mode, an `HWND` that the plugin made as a child of `parent` on Windows, which the platform places, clips and fades with its node, or 0 in the `stream` mode. |
+| `setParams` | Takes the parameters that the node holds now. |
+| `setVisible` | Hears that the view hides or shows again. |
+| `pointer`, `key`, `text` | In the `stream` mode, take the input that the node takes over the picture of the view. |
+| `focus` | Takes the focus of the keyboard at the first or the last control of the view. |
+| `release` | Lets the content go, once its node leaves the GUI. |
+
+A view of the `stream` mode pushes its frames into a video stream of the plugin that `haylen.platform.Streams` opened and reports `ready` with the name of the stream through the callback, which also sends the events of the plugin, the preferred size, a failure and the focus that leaves the view.
 
 ## Native views
 

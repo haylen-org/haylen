@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ad429dfe1f74ed7a89a6e962a05b272003d3bc2649f1b1357cd40d0dff9f5379`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e52c9d72613666fb833ea419fbcfd042e408bc6554fdaecef5824770864a6e24`.
 #pragma once
 
 #include <array>
@@ -52,6 +52,7 @@
 #include "haylen/lua/platform/ScriptedDisplays.hpp"
 #include "haylen/lua/platform/ScriptedGamepads.hpp"
 #include "haylen/lua/platform/ScriptedNativeCalls.hpp"
+#include "haylen/lua/platform/ScriptedNativeViewMakers.hpp"
 #include "haylen/lua/platform/ScriptedNativeViews.hpp"
 #include "haylen/lua/platform/ScriptedNetwork.hpp"
 #include "haylen/lua/platform/ScriptedOutputs.hpp"
@@ -217,6 +218,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.platform.Displays") {
             return std::make_unique<haylen::lua::platform::ScriptedDisplays>();
+        }
+        if (service == "haylen.platform.NativeViewMakers") {
+            return std::make_unique<haylen::lua::platform::ScriptedNativeViewMakers>();
         }
         if (service == "haylen.platform.NativeCalls") {
             return std::make_unique<haylen::lua::platform::ScriptedNativeCalls>();

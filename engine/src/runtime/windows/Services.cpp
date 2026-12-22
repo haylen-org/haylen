@@ -26,7 +26,10 @@
 #include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
+#include "runtime/NativeViewMakersService.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/PluginViews.hpp"
+#include "runtime/Process.hpp"
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
@@ -37,6 +40,7 @@
 #include "runtime/windows/AccessibilitySettings.hpp"
 #include "runtime/windows/AudioRoute.hpp"
 #include "runtime/windows/Battery.hpp"
+#include "runtime/windows/ChildWindows.hpp"
 #include "runtime/windows/Desktop.hpp"
 #include "runtime/windows/Fonts.hpp"
 #include "runtime/windows/Languages.hpp"
@@ -98,6 +102,20 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&Fonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
+
+    const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
+    const auto children = std::make_shared<ChildWindows>();
+    // clang-format off
+    const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
+        .getParent = &ChildWindows::getParent,
+        .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction); },
+        .forget = [children](std::uint64_t window) { children->forget(window); },
+        .blur = [children] { children->blur(); },
+        .commit = [children] { children->commit(); }});
+    // clang-format on
+    runtime.addCapability(pluginViews);
+    runtime.provide(port::Provision::of(makers));
+    runtime.provide(port::Provision::of(pluginViews));
 
     const auto messages = std::make_shared<Messages>();
     runtime.addObserver(std::make_unique<Languages>(messages));

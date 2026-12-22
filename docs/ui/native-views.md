@@ -159,7 +159,7 @@ The platform shows native views through the service `haylen.platform.NativeViews
 | macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Provided, with the views that the Apple parts of plugins add through `context.views`, as [Apple platforms](#apple-platforms) describes. |
 | Android | Provided, with the views that the Android parts of plugins add through `context.views()`, as [Android](#android) describes. |
 | Web | Provided, with the views that the web modules of plugins add through `context.views.add`, as [the web](#the-web) describes. |
-| Windows and Linux | Not provided yet, so every node shows its placeholder. |
+| Windows and Linux | Provided, with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`, as [Windows and Linux](#windows-and-linux) describes. |
 | Headless | Not provided. The tests of the engine provide views that record their frames. |
 
 ## Apple platforms
@@ -201,6 +201,22 @@ A view of the `texture` mode draws itself into a bitmap every time it changes, w
 | Below Android 13 a view takes the smallest radius of its corners on every corner. | The outline of a view takes a path of its own only from Android 13. |
 | A view of the `texture` mode that holds a `SurfaceView` or a `TextureView` fails. | Those views draw outside the drawing of the view, so a bitmap never holds their pixels. |
 | A view fails when its activity goes away. | Every view belongs to the window of the activity that showed it. |
+
+## Windows and Linux
+
+On Windows and Linux a view comes from the engine part of its plugin, whose maker the desktop part adds, as [desktop native views](../platform/plugins.md#desktop-native-views) describes, and the stacking is `above`, so nothing that the GUIs draw lies over a view.
+
+On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window. Linux shows the views of plugins as pictures of the `stream` mode alone. Both have these limits:
+
+| Limit | Why |
+| --- | --- |
+| A view of the `layered` mode on Linux fails. | Wayland places a surface of another library inside the window of an app only as a subsurface that the toolkit of that library made, so no window of a plugin joins the window of the app. |
+| A view of the `texture` mode fails. | The desktops draw the windows of plugins only into the window. |
+| Nothing that the GUIs draw lies over a child window, and its edges take no antialiasing. | The child windows lie over the swapchain of the app, and a region of a window holds whole pixels. |
+| A child window takes no rotation or shear. | A window of Windows is a rectangle in whole pixels. |
+| A child window keeps every press that lands on it with `cooperative` as with `nativeFirst`, and with `none` it is disabled, so the presses over it reach the window of the app. | Windows hands the mouse to the window under it. |
+| Child windows that overlap keep the order in which their views were made. | The runtime keeps the order of the windows that Windows gave them. |
+| Narrator reaches a child window as a child of the window of the app, apart from the element of its node. | The elements of the GUIs are fragments of the window of the app, which hold no window of their own. |
 
 ## The web
 

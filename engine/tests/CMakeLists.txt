@@ -383,6 +383,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/android/KeyClaimsTests.cpp
   runtime/android/YuvImageTests.cpp
   runtime/EventQueueServiceTests.cpp
+  runtime/PluginViewsTests.cpp
   runtime/FrameTimerTests.cpp
   runtime/GraphicsStartupTests.cpp
   runtime/GraphicsApiOrderTests.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `787ffa5e3eadb96fe84a8e1dd44513f283301d0c88b8e44ff91a30b5c66cb8f9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67662755eee8e0ed997c3702533efef463008dcfaf8c59f1f8d26041f103a4e5`.
 #pragma once
 
 #include <array>
@@ -95,6 +95,9 @@
 #include "haylen/lua/platform/NativeOverlayClientBinding.hpp"
 #include "haylen/lua/platform/NativeRepliesClientBinding.hpp"
 #include "haylen/lua/platform/NativeViewClientBinding.hpp"
+#include "haylen/lua/platform/NativeViewContentClientBinding.hpp"
+#include "haylen/lua/platform/NativeViewMakerClientBinding.hpp"
+#include "haylen/lua/platform/NativeViewMakersClientBinding.hpp"
 #include "haylen/lua/platform/NativeViewsClientBinding.hpp"
 #include "haylen/lua/platform/NetworkClientBinding.hpp"
 #include "haylen/lua/platform/OutputsClientBinding.hpp"
@@ -246,6 +249,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::DisplaysClientBinding::kMetatable, haylen::lua::platform::DisplaysClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoDecodersClientBinding::kMetatable, haylen::lua::platform::VideoDecodersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioRouteClientBinding::kMetatable, haylen::lua::platform::AudioRouteClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::NativeViewMakersClientBinding::kMetatable, haylen::lua::platform::NativeViewMakersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeCallsClientBinding::kMetatable, haylen::lua::platform::NativeCallsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreensClientBinding::kMetatable, haylen::lua::platform::ScreensClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeRepliesClientBinding::kMetatable, haylen::lua::platform::NativeRepliesClientBinding::getMethods());
@@ -266,6 +270,8 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::WebTransportConnectionClientBinding::kMetatable, haylen::lua::platform::WebTransportConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeViewClientBinding::kMetatable, haylen::lua::platform::NativeViewClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeOverlayClientBinding::kMetatable, haylen::lua::platform::NativeOverlayClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::NativeViewMakerClientBinding::kMetatable, haylen::lua::platform::NativeViewMakerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::NativeViewContentClientBinding::kMetatable, haylen::lua::platform::NativeViewContentClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoDecoderClientBinding::kMetatable, haylen::lua::platform::VideoDecoderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BridgeHandlerClientBinding::kMetatable, haylen::lua::platform::BridgeHandlerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreenOpenerClientBinding::kMetatable, haylen::lua::platform::ScreenOpenerClientBinding::getMethods());
@@ -360,6 +366,9 @@ class ContractClients final {
         if (registry == "haylen.net.Authenticators") {
             return Contribution{.parameters = kNetAuthenticators, .owner = 2};
         }
+        if (registry == "haylen.platform.NativeViewMakers") {
+            return Contribution{.parameters = kPlatformNativeViewMakers, .owner = 3};
+        }
         if (registry == "haylen.platform.BridgeHandlers") {
             return Contribution{.parameters = kPlatformBridgeHandlers, .owner = 2};
         }
@@ -414,6 +423,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kNetTransports{"name", "transport", "owner"};
     static constexpr std::array<std::string_view, 3> kNetMatchmakers{"name", "matchmaker", "owner"};
     static constexpr std::array<std::string_view, 3> kNetAuthenticators{"name", "authenticator", "owner"};
+    static constexpr std::array<std::string_view, 4> kPlatformNativeViewMakers{"plugin", "view", "maker", "owner"};
     static constexpr std::array<std::string_view, 3> kPlatformBridgeHandlers{"method", "handler", "owner"};
     static constexpr std::array<std::string_view, 4> kPlatformScreenOpeners{"plugin", "screen", "opener", "owner"};
     static constexpr std::array<std::string_view, 3> kScenesSceneTypes{"name", "type", "owner"};

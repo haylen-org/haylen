@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `773151c814f1206c60e474c3667a05a28962f4de238c64e6d667b9d688d3a563`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c20fb90dbe8f2689dcf99e1279eafaf5759b480fdda72b2903394357d1bb4261`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -169,6 +169,20 @@ typedef struct HaylenPlatformNativeOverlayFrame {
 
 // The id of the type of `HaylenPlatformNativeOverlayFrame`, the hash of `haylen.platform.NativeOverlay.Frame`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE = 0xB994BEF4A2B731E9ULL;
+
+// The view that a node asks a maker for.
+typedef struct HaylenPlatformNativeViewMakerRequest {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenString params;
+    uint32_t mode;
+    uint32_t interaction;
+    bool focusable;
+    uint64_t parent;
+} HaylenPlatformNativeViewMakerRequest;
+
+// The id of the type of `HaylenPlatformNativeViewMakerRequest`, the hash of `haylen.platform.NativeViewMaker.Request`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE = 0x1E3EDE1E91E5D422ULL;
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -1133,6 +1147,32 @@ typedef struct HaylenPlatformNativeOverlayTable {
     void (*release)(void* self);
 } HaylenPlatformNativeOverlayTable;
 
+// The maker of one native view of a plugin, which a plugin adds to `haylen.platform.NativeViewMakers` and which makes the content of every node that names its plugin and its view.
+typedef struct HaylenPlatformNativeViewMakerTable {
+    // Makes the content of a view. In the `layered` mode the content holds a child window of `parent`, which the platform places, clips and fades with its node. In the `stream` mode the plugin pushes the frames of the view into a video stream of its own and reports `ready` with the name of the stream. The callback takes the events of the plugin, the preferred size, a failure and the focus that leaves the view, on the frame thread, until the content is released.
+    HaylenResult (*make)(void* self, const HaylenPlatformNativeViewMakerRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error);
+} HaylenPlatformNativeViewMakerTable;
+
+// The content of one native view that a `haylen.platform.NativeViewMaker` made, which the platform drives on the frame thread and lets go once with `release`, after which no call reaches it.
+typedef struct HaylenPlatformNativeViewContentTable {
+    // Returns the child window of a view of the `layered` mode, an `HWND` on Windows, or 0 in the `stream` mode.
+    uint64_t (*getWindow)(void* self);
+    // Takes the parameters that the node holds now, every time the app changes them.
+    void (*setParams)(void* self, HaylenString params);
+    // Hears that the view hides or shows again, such as when its node scrolls out of sight.
+    void (*setVisible)(void* self, bool visible);
+    // In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view.
+    HaylenResult (*pointer)(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);
+    // In the `stream` mode, takes a key that the node takes while it holds the focus.
+    HaylenResult (*key)(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error);
+    // In the `stream` mode, takes the text that a key typed while the node holds the focus.
+    void (*text)(void* self, HaylenString text);
+    // Takes the focus of the keyboard at the first or the last control of the view.
+    void (*focus)(void* self, uint32_t entry);
+    // Lets the content go, once its node leaves the GUI.
+    void (*release)(void* self);
+} HaylenPlatformNativeViewContentTable;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -1459,6 +1499,17 @@ typedef struct HaylenPlatformAudioSessionTable {
     // Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running.
     HaylenResult (*apply)(void* self, const HaylenPlatformAudioSessionState* state, HaylenError* error);
 } HaylenPlatformAudioSessionTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeViewMakersTable`.
+static const char HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE[] = "haylen.platform.NativeViewMakers";
+
+// The makers of the native views of plugins that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which the platforms that show the views of engine parts ask for the view of a `nativeView` node. A view of a plugin holds one maker at a time.
+typedef struct HaylenPlatformNativeViewMakersTable {
+    // Makes the view of the plugin with the maker until it is removed or its owner ends. Fails with `invalid` for an empty plugin or view, or a view that another maker makes.
+    HaylenResult (*add)(void* self, HaylenString plugin, HaylenString view, HaylenObject maker, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a maker, while the views that it made stay until their nodes let them go.
+    HaylenResult (*remove)(void* self, HaylenHandle maker, HaylenError* error);
+} HaylenPlatformNativeViewMakersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeCallsTable`.
 static const char HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE[] = "haylen.platform.NativeCalls";

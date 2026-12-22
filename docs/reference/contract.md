@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 144 of the contract.
+The engine follows version 145 of the contract.
 
 ## The context ai
 
@@ -3917,6 +3917,46 @@ Where an overlay lies in one frame.
 | `layer` | `u32` | The layer of the view that the overlay lies over. |
 | `visible` | `bool` | Whether the overlay shows, which an overlay that no content covers in a frame turns off. |
 
+### `haylen.platform.NativeViewMaker`
+
+An interface. The maker of one native view of a plugin, which a plugin adds to `haylen.platform.NativeViewMakers` and which makes the content of every node that names its plugin and its view. The C++ layer calls it through `platform::NativeViewMakerClient` and implements it through `platform::NativeViewMakerProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `make(request: struct<Request>, events: callback<NativeViews.Event>)` | `object<NativeViewContent>` | `frame` | `failed`, `unsupported` | Makes the content of a view. In the `layered` mode the content holds a child window of `parent`, which the platform places, clips and fades with its node. In the `stream` mode the plugin pushes the frames of the view into a video stream of its own and reports `ready` with the name of the stream. The callback takes the events of the plugin, the preferred size, a failure and the focus that leaves the view, on the frame thread, until the content is released. |
+
+#### The struct `NativeViewMaker.Request` of platform
+
+The view that a node asks a maker for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the view, which the calls of the bridge to the plugin name it by. |
+| `params` | `string` | The parameters of the node as a JSON object. |
+| `mode` | `enum<NativeViews.Mode>` | How the GUI shows the view. |
+| `interaction` | `enum<NativeViews.Interaction>` | Who takes the pointer over the view. |
+| `focusable` | `bool` | Whether the view takes the focus of the keyboard. |
+| `parent` | `u64` | The native window of the app that a view of the `layered` mode makes its child window in, an `HWND` on Windows, or 0 in the `stream` mode. |
+
+### `haylen.platform.NativeViewContent`
+
+An interface. The content of one native view that a `haylen.platform.NativeViewMaker` made, which the platform drives on the frame thread and lets go once with `release`, after which no call reaches it. The C++ layer calls it through `platform::NativeViewContentClient` and implements it through `platform::NativeViewContentProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getWindow()` | `u64` | `frame` | None | Returns the child window of a view of the `layered` mode, an `HWND` on Windows, or 0 in the `stream` mode. |
+| `setParams(params: string)` | Nothing | `frame` | None | Takes the parameters that the node holds now, every time the app changes them. |
+| `setVisible(visible: bool)` | Nothing | `frame` | None | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
+| `pointer(pointer: struct<NativeView.Pointer>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view. |
+| `key(key: struct<NativeView.Key>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a key that the node takes while it holds the focus. |
+| `text(text: string)` | Nothing | `frame` | None | In the `stream` mode, takes the text that a key typed while the node holds the focus. |
+| `focus(entry: enum<NativeView.FocusEntry>)` | Nothing | `frame` | None | Takes the focus of the keyboard at the first or the last control of the view. |
+| `release()` | Nothing | `frame` | None | Lets the content go, once its node leaves the GUI. |
+
 ### `haylen.platform.VideoDecoder`
 
 An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
@@ -5020,6 +5060,19 @@ The session that the requests of the app combine into.
 | `record` | `bool` | Whether a request records, such as a capture of the microphone, which wins over playing alone, so the session plays and records. |
 | `voice` | `bool` | Whether a request asks for the voice mode of a call, which tunes the input and the output of the system for speech while any request asks for it. |
 | `mixWithOthers` | `bool` | Whether the sound of other apps plays along, which holds only while every request accepts it. |
+
+### `haylen.platform.NativeViewMakers`
+
+A registry service. The makers of the native views of plugins that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which the platforms that show the views of engine parts ask for the view of a `nativeView` node. A view of a plugin holds one maker at a time. The C++ layer calls it through `platform::NativeViewMakersClient` and implements it through `platform::NativeViewMakersProvider`.
+
+Without a provider: This platform makes no native views of engine parts, so a maker that a plugin adds never makes a view.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(plugin: string, view: string, maker: object<NativeViewMaker>, owner: owner)` | `handle<NativeViewMaker>` | `frame` | `invalid`, `stale`, `unsupported` | Makes the view of the plugin with the maker until it is removed or its owner ends. Fails with `invalid` for an empty plugin or view, or a view that another maker makes. |
+| `remove(maker: handle<NativeViewMaker>)` | Nothing | `frame` | `stale`, `unsupported` | Removes a maker, while the views that it made stay until their nodes let them go. |
 
 ### `haylen.platform.NativeCalls`
 

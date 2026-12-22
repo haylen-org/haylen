@@ -22,7 +22,10 @@
 #include "platform/TextInputService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
+#include "runtime/NativeViewMakersService.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/PluginViews.hpp"
+#include "runtime/Process.hpp"
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
@@ -103,6 +106,11 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
     const auto audioRoute = std::make_shared<AudioRoute>();
     runtime.provide(port::Provision::of(audioRoute));
+
+    // Wayland places a surface of another library in the window of the app only as a subsurface of the toolkit that made it, so the engine parts of plugins show their views on Linux as pictures of the stream mode.
+    const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
+    runtime.provide(port::Provision::of(makers));
+    runtime.provide(port::Provision::of(std::make_shared<PluginViews>(makers, "Linux shows the native views of plugins only as pictures of the stream mode, since Wayland places no window of a plugin inside the window of the app. Use the stream mode, whose frames the plugin draws.")));
     runtime.addObserver(std::make_unique<Languages>());
     runtime.addObserver(std::make_unique<TimeZone>());
     runtime.addObserver(std::make_unique<Battery>());
