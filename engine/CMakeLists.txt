@@ -357,6 +357,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/StoreFiles.cpp
   src/content/StoresService.cpp
   src/content/UpdateScreen.cpp
+  src/content/UpdateScreensService.cpp
   src/content/Updater.cpp
   src/conversation/Conversation.cpp
   src/conversation/ConversationPlugin.cpp
@@ -379,6 +380,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Engine.cpp
   src/core/EngineHolds.cpp
   src/core/ErrorScreen.cpp
+  src/core/ErrorScreensService.cpp
   src/core/EventBus.cpp
   src/core/FloatBuffer.cpp
   src/core/FrameClock.cpp

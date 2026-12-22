@@ -245,6 +245,7 @@ set(HAYLEN_TEST_SOURCES
   core/ContractRegistryTests.cpp
   core/CoreTests.cpp
   core/EngineEventsTests.cpp
+  core/ErrorScreensTests.cpp
   core/EventBusTests.cpp
   core/FloatBufferTests.cpp
   core/Fnv1aTests.cpp

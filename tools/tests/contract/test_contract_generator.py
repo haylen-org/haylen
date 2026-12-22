@@ -431,6 +431,7 @@ class ContractGeneratorTest:
                         {**function, "name": "spin", "thread": "frame", "errors": [], "parameters": [{"name": "angle", "type": "angle", "documentation": "An angle."}]},
                         {**function, "name": "store", "thread": "frame", "errors": [], "parameters": [{"name": "value", "type": "variant", "documentation": "a value"}]},
                         {**function, "name": "getObject", "thread": "frame", "errors": [], "parameters": []},
+                        {**function, "name": "close", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "code", "type": "u32", "documentation": "The code."}]},
                     ],
                 }
             ],
@@ -449,6 +450,7 @@ class ContractGeneratorTest:
             'The file `broken.json` describes the function "Things.use", which takes a struct, without the error "unsupported". A plugin may chain a struct that the provider does not know and mark it as required, which fails the call, so add "unsupported" to its errors.',
             'The file `broken.json` describes the function "Things.store" without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.',
             'The file `broken.json` names the function "Things.getObject", which every generated client and provider keeps for itself. Give the function another name.',
+            'The file `broken.json` names a parameter of the function "Things.close" "code", which the generated client of a function that fails keeps for its own values. Give the parameter another name.',
         ]
 
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):

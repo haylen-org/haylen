@@ -11,13 +11,16 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/content/TransportClient.hpp"
+#include "haylen/content/UpdateScreensClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Window.hpp"
 
 namespace haylen::content {
 
@@ -26,6 +29,8 @@ void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Content");
     definition.provide(*this);
     definition.require(TransportClient::kName, transportObject);
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.provide(UpdateScreensClient::kName, screens.getObject());
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ContentPlugin::update>(core::Stages::kUpdate);
     definition.hook<&ContentPlugin::renderOverlay>(core::Stages::kOverlay);
@@ -39,6 +44,7 @@ ContentPlugin::~ContentPlugin() = default;
 void ContentPlugin::start(core::Engine& engine) {
     transport.emplace(TransportClient(transportObject), engine.getJobs());
     engine.getContent().start(*transport);
+    screens.start(engine, core::LifetimesClient(lifetimesObject));
     engine.getAssets().addSource(std::make_shared<AssetSource>(engine.getContent()), getLifetime());
 
     // The plain data files of the content, which reload in place, so every holder of one reads the changed document.
@@ -58,7 +64,7 @@ void ContentPlugin::start(core::Engine& engine) {
 
     // clang-format off
     engine.getService<input::Input>().listen([this](const platform::Event& event) {
-        if (screen) {
+        if (screen && !screens.isShowing()) {
             screen->handleEvent(event);
         }
     }, getLifetime());
@@ -71,6 +77,7 @@ void ContentPlugin::start(core::Engine& engine) {
 }
 
 void ContentPlugin::stop(core::Engine& engine) {
+    screens.stop();
     engine.getContent().stop();
     transport.reset();
     screen.reset();
@@ -82,15 +89,28 @@ void ContentPlugin::update(core::Engine& engine, const core::Plugin::StageContex
     manager.update();
     const bool waiting = manager.getProgress().totalBytes > 0 || manager.getStatus() == ContentManager::Status::Failed;
     if (!manager.isHoldingStart() || !waiting) {
+        screens.hide();
         screen.reset();
         return;
     }
 
     if (!screen) {
         screen = std::make_unique<UpdateScreen>(engine);
+        screens.show();
     }
 
-    screen->update();
+    if (screens.isShowing()) {
+        const std::string status = UpdateScreen::getStatus(manager);
+        screens.update(describe(engine, status));
+    } else {
+        screen->update();
+    }
+}
+
+UpdateScreenClient::Progress ContentPlugin::describe(core::Engine& engine, const std::string& status) {
+    const ContentManager& manager = engine.getContent();
+    const ContentManager::Progress& progress = manager.getProgress();
+    return {.receivedBytes = progress.receivedBytes, .totalBytes = progress.totalBytes, .failed = manager.getStatus() == ContentManager::Status::Failed, .canQuit = engine.getWindow().canQuit(), .status = status};
 }
 
 void ContentPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -120,7 +140,9 @@ bool ContentPlugin::isMoving() const {
 }
 
 void ContentPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContext&) {
-    if (screen) {
+    if (screens.isShowing()) {
+        screens.render();
+    } else if (screen) {
         screen->render();
     }
 }

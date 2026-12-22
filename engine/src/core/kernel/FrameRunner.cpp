@@ -158,7 +158,9 @@ void FrameRunner::render() {
         engine.reportError(exception);
     }
 
-    if (state.errorScreen) {
+    if (state.errorScreensService->isShowing()) {
+        state.errorScreensService->render();
+    } else if (state.errorScreen) {
         state.errorScreen->render();
     }
 

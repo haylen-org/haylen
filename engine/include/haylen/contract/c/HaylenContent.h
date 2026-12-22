@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `2fa89cc6c8ceffea0d32a735011d24f703c43196d790afe1c12b0fe90b99c297`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `134d2bddf2cb2c1b51bcc430ff66a66e408baf28634d556c54053697cc90a50a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -52,6 +52,22 @@ typedef struct HaylenContentStoreFilesName {
 
 // The id of the type of `HaylenContentStoreFilesName`, the hash of `haylen.content.StoreFiles.Name`.
 static const uint64_t HAYLEN_CONTENT_STORE_FILES_NAME_TYPE = 0x40887B80C8BD01D0ULL;
+
+// Where the content that the start waits for stands.
+typedef struct HaylenContentUpdateScreenProgress {
+    HaylenStruct header;
+    uint64_t receivedBytes;
+    uint64_t totalBytes;
+    bool failed;
+    bool canQuit;
+    HaylenString status;
+} HaylenContentUpdateScreenProgress;
+
+// The id of the type of `HaylenContentUpdateScreenProgress`, the hash of `haylen.content.UpdateScreen.Progress`.
+static const uint64_t HAYLEN_CONTENT_UPDATE_SCREEN_PROGRESS_TYPE = 0x9E02AF0C606A600FULL;
+
+// What the person asks after the content failed to come.
+enum HaylenContentUpdateScreensAction { HAYLEN_CONTENT_UPDATE_SCREENS_ACTION_RETRY = 0, HAYLEN_CONTENT_UPDATE_SCREENS_ACTION_QUIT = 1 };
 
 // What happened to a download.
 enum HaylenContentTransportEventKind { HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_STARTED = 0, HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_RECEIVED = 1, HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_COMPLETED = 2, HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_FAILED = 3 };
@@ -146,6 +162,18 @@ typedef struct HaylenContentStoreFilesTable {
     void (*release)(void* self);
 } HaylenContentStoreFilesTable;
 
+// A screen that a plugin implements, which shows the content that the start of the app waits for, such as a screen in the art of the app with a game to play while it downloads.
+typedef struct HaylenContentUpdateScreenTable {
+    // Shows the screen, once the start of the app waits for content that downloads or that failed to come.
+    HaylenResult (*show)(void* self, HaylenError* error);
+    // Runs once in each frame while the screen shows, with the progress of the content.
+    HaylenResult (*update)(void* self, const HaylenContentUpdateScreenProgress* progress, HaylenError* error);
+    // Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`.
+    HaylenResult (*render)(void* self, HaylenError* error);
+    // Hides the screen, once the content came, or the screen leaves the registry.
+    void (*hide)(void* self);
+} HaylenContentUpdateScreenTable;
+
 // One download that a transport runs for the content manager. The content manager lets it go once with `release`, which ends a download that still runs without reporting anything more, and no call reaches it after that.
 typedef struct HaylenContentTransferTable {
     // Ends the download, which reports the event `failed` with the reason `cancelled`.
@@ -188,6 +216,19 @@ typedef struct HaylenContentStoresTable {
     // Removes a store, so the releases that open from then on take the store added before it or the store of the platform.
     HaylenResult (*remove)(void* self, HaylenHandle store, HaylenError* error);
 } HaylenContentStoresTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenContentUpdateScreensTable`.
+static const char HAYLEN_CONTENT_UPDATE_SCREENS_SERVICE[] = "haylen.content.UpdateScreens";
+
+// The screens that plugins add, which show the content that the start of the app waits for in place of the screen that the engine draws: the progress of its download and, after a failure, its reason with the actions of the person. The screen added last shows, the screen of the engine shows while no plugin added one, and it shows in place of a screen whose function fails, with the failure in the log. A screen hears the input of the player through `haylen.input.Filters`.
+typedef struct HaylenContentUpdateScreensTable {
+    // Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content.
+    HaylenResult (*add)(void* self, HaylenObject screen, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place.
+    HaylenResult (*remove)(void* self, HaylenHandle screen, HaylenError* error);
+    // Does what the person asked on the screen that shows. Fails with `unsupported` while no download failed and for `quit` on a platform that keeps apps from closing themselves, such as iOS.
+    HaylenResult (*perform)(void* self, uint32_t action, HaylenError* error);
+} HaylenContentUpdateScreensTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenContentTransportTable`.
 static const char HAYLEN_CONTENT_TRANSPORT_SERVICE[] = "haylen.content.Transport";

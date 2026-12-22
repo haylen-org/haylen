@@ -19,6 +19,9 @@
 #include "haylen/content/TransferClient.hpp"
 #include "haylen/content/TransportClient.hpp"
 #include "haylen/content/TransportProvider.hpp"
+#include "haylen/content/UpdateScreenClient.hpp"
+#include "haylen/content/UpdateScreenProvider.hpp"
+#include "haylen/content/UpdateScreensClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Connection.hpp"
@@ -85,6 +88,48 @@ class ContentManagerTest : public test::ContentAppFixture {
         // clang-format on
     }
 
+    // A plugin that shows the wait for the content on a screen of its own, which records what the content plugin hands it.
+    class WaitingScreenPlugin final : public haylen::core::Plugin, public haylen::content::UpdateScreenProvider {
+      public:
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("tests.waiting-screen");
+            definition.require(haylen::content::UpdateScreensClient::kName, screensObject);
+        }
+
+        void start(haylen::core::Engine&) override {
+            (void)getScreens().add(getClient(), 0);
+        }
+
+        void show() override {
+            showing = true;
+        }
+
+        void update(const haylen::content::UpdateScreenClient::Progress& progress) override {
+            failed = progress.failed;
+            status = std::string(progress.status);
+        }
+
+        void render() override {
+            ++renders;
+        }
+
+        void hide() noexcept override {
+            showing = false;
+        }
+
+        [[nodiscard]] haylen::content::UpdateScreensClient getScreens() const {
+            return haylen::content::UpdateScreensClient(screensObject);
+        }
+
+        bool showing = false;
+        bool failed = false;
+        std::string status;
+        int renders = 0;
+
+      private:
+        HaylenObject screensObject{};
+    };
+
     CountingTransportPlugin* countingTransport = nullptr;
 };
 
@@ -126,6 +171,31 @@ TEST_F(ContentManagerTest, DownloadsOverHttpWithoutATransportOfAPlugin) {
     EXPECT_NE(dynamic_cast<haylen::content::HttpTransportPlugin*>(haylen::content::TransportProvider::findProvider(transport)), nullptr);
 }
 
+// A plugin that adds an update screen shows the wait in place of the screen of the engine, and its retry downloads again.
+TEST_F(ContentManagerTest, ShowsTheWaitOnTheUpdateScreenOfAPlugin) {
+    WaitingScreenPlugin* screen = nullptr;
+    // clang-format off
+    configurePlugins = [&screen](haylen::core::PluginSet& plugins) {
+        auto plugin = std::make_unique<WaitingScreenPlugin>();
+        screen = plugin.get();
+        plugins.add(std::move(plugin));
+    };
+    // clang-format on
+    setPacksStatus(503);
+    run(shipWithoutContent());
+
+    ASSERT_NE(screen, nullptr);
+    ASSERT_TRUE(frameUntil([&screen] { return screen->failed; }));
+    EXPECT_TRUE(screen->showing);
+    EXPECT_GT(screen->renders, 0);
+    EXPECT_EQ(screen->status, haylen::content::UpdateScreen::getStatus(engine->getContent()));
+
+    setPacksStatus(0);
+    screen->getScreens().perform(haylen::content::UpdateScreensClient::Action::Retry);
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    EXPECT_FALSE(screen->showing);
+}
+
 TEST_F(ContentManagerTest, ShowsWhyTheRequiredContentCannotDownloadAndTriesAgain) {
     setPacksStatus(503);
     run(shipWithoutContent());
@@ -154,9 +224,9 @@ TEST_F(ContentManagerTest, RefusesToDownloadTheRequiredContentWithoutRoomForIt) 
     EXPECT_EQ(error->getCode(), haylen::content::Error::Code::InsufficientStorage) << error->what();
     ASSERT_TRUE(error->getDetails().requiredBytes);
 
-    const haylen::content::UpdateScreen screen(*engine);
+    const std::string status = haylen::content::UpdateScreen::getStatus(engine->getContent());
     const std::string expected = "The device needs " + haylen::content::UpdateScreen::formatBytes(*error->getDetails().requiredBytes) + " of free room";
-    EXPECT_NE(screen.getStatus().find(expected), std::string::npos) << screen.getStatus();
+    EXPECT_NE(status.find(expected), std::string::npos) << status;
 }
 
 // A device that refused the content store leaves the app without updates, and a check says so instead of asking for a server that the app already names.

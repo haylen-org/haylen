@@ -1365,6 +1365,90 @@
       ]
     },
     {
+      "name": "ErrorScreens",
+      "kind": "registry",
+      "documentation": "The screens that plugins add, which show the error that stopped the app in place of the screen that the engine draws. The screen added last shows each error, the screen of the engine shows while no plugin added one, and it shows in place of a screen whose function fails, with the failure in the log. A screen hears the input of the player through `haylen.input.Filters` and copies the report through `haylen.platform.Clipboard`.",
+      "lua": {
+        "reason": "The screen shows once an error stopped the scripts of the app, so no script draws it."
+      },
+      "enums": [
+        {
+          "name": "Action",
+          "documentation": "What the person asks of the app that stopped.",
+          "values": [
+            {
+              "name": "restart",
+              "documentation": "Starts the app again."
+            },
+            {
+              "name": "back",
+              "documentation": "Goes back to an app that recovers from its errors, whose listeners of `appRecovered` run first."
+            },
+            {
+              "name": "close",
+              "documentation": "Closes an app that another app launched, which starts again."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "screen",
+              "type": "object<ErrorScreen>",
+              "documentation": "The screen."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the screen, or 0 for a screen that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<ErrorScreen>",
+            "documentation": "The handle of the screen in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "screen",
+              "type": "handle<ErrorScreen>",
+              "documentation": "The handle of the screen."
+            }
+          ]
+        },
+        {
+          "name": "perform",
+          "documentation": "Does what the person asked on the screen that shows. Fails with `unsupported` while no error shows, for `back` in an app that does not recover from its errors and for `close` in an app that no other app launched.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "action",
+              "type": "enum<Action>",
+              "documentation": "The action."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Frames",
       "kind": "singleton",
       "documentation": "The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame.",
@@ -2435,6 +2519,109 @@
               "documentation": "Whether the work of the task succeeded, false for a task that failed or ran past its seconds."
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "ErrorScreen",
+      "documentation": "A screen that a plugin implements, which shows the error that stopped the app with its message, its place in the code, its stack and the actions of the person, such as a screen in the art of a studio or one that sends the report to a server of the app.",
+      "lua": {
+        "reason": "The screen shows once an error stopped the scripts of the app, so no script implements it."
+      },
+      "structs": [
+        {
+          "name": "Error",
+          "documentation": "The error that stopped the app.",
+          "fields": [
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The message of the error without its place."
+            },
+            {
+              "name": "file",
+              "type": "string",
+              "documentation": "The file of the package where the error rose, or an empty text."
+            },
+            {
+              "name": "line",
+              "type": "i32",
+              "documentation": "The line of that file, or 0."
+            },
+            {
+              "name": "stack",
+              "type": "string",
+              "documentation": "The stack of calls that led to the error, one call on each line with the innermost first, or an empty text."
+            },
+            {
+              "name": "report",
+              "type": "string",
+              "documentation": "The whole error as the log and the clipboard receive it."
+            },
+            {
+              "name": "phase",
+              "type": "string",
+              "documentation": "The step of the app that failed, such as `startup`, `lifecycle` or `frame`."
+            },
+            {
+              "name": "resumable",
+              "type": "bool",
+              "documentation": "Whether a fix that development reloads resumes the app, since the code that failed runs again."
+            },
+            {
+              "name": "canGoBack",
+              "type": "bool",
+              "documentation": "Whether the app recovers from its errors, so `back` goes back to it."
+            },
+            {
+              "name": "canClose",
+              "type": "bool",
+              "documentation": "Whether another app launched the app, so `close` closes it."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "show",
+          "documentation": "Shows an error, in place of the error that showed before when one did.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "stopped",
+              "type": "struct<Error>",
+              "documentation": "The error."
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Runs once in each frame while the screen shows, after the input of the frame.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "render",
+          "documentation": "Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`, in place of the views of the app.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "hide",
+          "documentation": "Hides the screen, once the app goes back, restarts or stops, or the screen leaves the registry.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
         }
       ]
     },

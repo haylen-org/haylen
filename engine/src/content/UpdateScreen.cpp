@@ -53,8 +53,8 @@ std::string UpdateScreen::formatBytes(std::uint64_t bytes) {
     return std::format("{:.1f} {}", value, kUnits[unit]);
 }
 
-std::string UpdateScreen::getStatus() const {
-    if (hasFailed()) {
+std::string UpdateScreen::getStatus(const ContentManager& content) {
+    if (content.getStatus() == ContentManager::Status::Failed) {
         const std::optional<Error>& error = content.getError();
         if (!error) {
             return "The content could not be downloaded.";
@@ -111,7 +111,7 @@ void UpdateScreen::render() {
     y = bar.getBottom() + kGap * unit;
 
     const text::Style status{.size = kBodySize * unit, .color = hasFailed() ? kErrorColor : textColor, .align = text::Alignment::Center, .maxWidth = safe.width - kMargin * 2.0F * unit};
-    const std::string statusText = getStatus();
+    const std::string statusText = getStatus(content);
     canvas.drawText(font, statusText, {center.x, y}, status);
     y += font.measure(statusText, status).y + kGap * 1.5F * unit;
 

@@ -27,7 +27,7 @@ namespace haylen::content {
 
 class ContentManager;
 
-// What the engine draws while an app waits for the content it needs to start, in the background color of its splash screen with the name of the app: the progress of the download with its bytes, and after a failure its reason, such as an offline device or a full disk, with a button that tries again and, where the platform lets apps close themselves, one that quits. A mouse, a finger, the keyboard, a gamepad and a TV remote press the buttons, and the directional pad and the arrow keys move the focus between them. It draws no logo, since the launch screen of each platform shows the logo at a place of its own and fades out into this screen, so no logo moves as one hands over to the other.
+// What the engine draws while an app waits for the content it needs to start and no screen that a plugin adds to `haylen.content.UpdateScreens` shows, in the background color of its splash screen with the name of the app: the progress of the download with its bytes, and after a failure its reason, such as an offline device or a full disk, with a button that tries again and, where the platform lets apps close themselves, one that quits. A mouse, a finger, the keyboard, a gamepad and a TV remote press the buttons, and the directional pad and the arrow keys move the focus between them. It draws no logo, since the launch screen of each platform shows the logo at a place of its own and fades out into this screen, so no logo moves as one hands over to the other.
 class UpdateScreen final {
   public:
     enum class Action { Retry, Quit };
@@ -47,8 +47,8 @@ class UpdateScreen final {
     // Whether the platform lets an app close itself, which iOS, iPadOS and tvOS do not.
     [[nodiscard]] bool canQuit() const;
 
-    // The sentence under the progress bar: what downloads, or why the content could not come.
-    [[nodiscard]] std::string getStatus() const;
+    // The sentence under the progress bar, which every update screen receives: what downloads, or why the content could not come.
+    [[nodiscard]] static std::string getStatus(const ContentManager& content);
 
     // The bytes in the units people read, such as `12.4 MB`.
     [[nodiscard]] static std::string formatBytes(std::uint64_t bytes);

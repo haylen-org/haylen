@@ -17,6 +17,7 @@ class ContractRules:
     }
     # The names of members that the C forms of structs use themselves.
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
+    CLIENT_LOCALS: ClassVar[frozenset[str]] = frozenset({"failure", "code"})
     # The names of the functions that every generated client and provider gives itself.
     OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
@@ -205,4 +206,8 @@ class ContractRules:
                 )
             if parameter["name"] in ContractRules.RESERVED:
                 found.append(f'The file `{file}` names a parameter of {place} "{parameter["name"]}", which the C form of every function keeps for itself. Give the parameter another name.')
+            if function.get("errors") and parameter["name"] in ContractRules.CLIENT_LOCALS:
+                found.append(
+                    f'The file `{file}` names a parameter of {place} "{parameter["name"]}", which the generated client of a function that fails keeps for its own values. Give the parameter another name.'
+                )
         return found

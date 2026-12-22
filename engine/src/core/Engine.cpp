@@ -27,6 +27,7 @@
 #include "haylen/content/PackSourcesClient.hpp"
 #include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ErrorScreensClient.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/FramesClient.hpp"
@@ -192,6 +193,8 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.pluginsService.setScope(current.plugins.get());
     current.stageHooksService = std::make_unique<StageHooksService>(*current.plugins, lifetimes.getClient());
     current.services.set(StageHooksClient::kName, current.stageHooksService->getObject());
+    current.errorScreensService = std::make_unique<ErrorScreensService>(*this, lifetimes.getClient());
+    current.services.set(ErrorScreensClient::kName, current.errorScreensService->getObject());
 }
 
 Engine::EntryScope::EntryScope(const Engine& owner, std::string_view stage) noexcept : observer(owner.state->entryObserver) {
@@ -230,8 +233,10 @@ Engine::~Engine() {
     current.jobs->stop();
 
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
+    current.errorScreensService->hide();
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
+    current.errorScreensService.reset();
     current.stageHooksService.reset();
     current.assetsService.reset();
     current.assetTypesService.reset();
@@ -378,7 +383,9 @@ void Engine::frame(double frameSeconds) {
     runner.runInputStage(delta);
 
     try {
-        if (current.errorScreen) {
+        if (current.errorScreensService->isShowing()) {
+            current.errorScreensService->update();
+        } else if (current.errorScreen) {
             current.errorScreen->update();
         }
 
@@ -482,8 +489,8 @@ void Engine::dispatchEvent(const platform::Event& event) {
         input->receive(event);
     }
 
-    // The error screen takes the input of the stopped app, so its actions work even when a plugin fails on the same event.
-    if (current.errorScreen) {
+    // The error screen of the engine takes the input of the stopped app, so its actions work even when a plugin fails on the same event, while the screen of a plugin hears it through the filters of the input.
+    if (current.errorScreen && !current.errorScreensService->isShowing()) {
         current.errorScreen->handleEvent(event);
     }
 
@@ -690,6 +697,7 @@ void Engine::cancel(const core::AppError& error) {
     EngineState& current = *state;
     current.cancelled = true;
     current.recovering = false;
+    current.errorScreensService->hide();
     current.errorScreen.reset();
     showError(error, false);
 }
@@ -709,6 +717,7 @@ void Engine::showError(const core::AppError& error, bool resumable) {
     current.starting = false;
 
     current.platform->reportError(getErrorRecord());
+    current.errorScreensService->show(current.errorScreen->getError(), current.errorScreen->getReport(), current.errorPhase, resumable);
     current.events.post(AppErrorRaised{.error = current.errorScreen->getError(), .phase = current.errorPhase});
 }
 
@@ -739,6 +748,7 @@ bool Engine::clearError() noexcept {
         return false;
     }
 
+    current.errorScreensService->hide();
     current.errorScreen.reset();
     current.recovering = false;
     current.platform->leaveError();
@@ -762,6 +772,7 @@ void Engine::leaveErrorScreen() {
     EngineState& current = *state;
     current.recovering = false;
     const AppRecovered recovered{.error = current.errorScreen->getError(), .phase = current.errorPhase};
+    current.errorScreensService->hide();
     current.errorScreen.reset();
     current.events.emit(recovered);
 }

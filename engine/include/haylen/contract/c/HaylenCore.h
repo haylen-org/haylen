@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `60c45ec33994e94e4a1cff7cdc022c81a8ce3b5f908098f9bef9a2bc934cfffb`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `364744e786659d7116d045af8c2672a8132fa95f1e285abdb6e2480541191b0c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -48,6 +48,23 @@ enum HaylenCoreProcessMode { HAYLEN_CORE_PROCESS_MODE_INHERIT = 0, HAYLEN_CORE_P
 
 // What a tween or a scene transition does while the system asks for reduced motion: it keeps playing as it is, plays in a quarter of its time, or skips to its end.
 enum HaylenCoreMotionReduction { HAYLEN_CORE_MOTION_REDUCTION_KEEP = 0, HAYLEN_CORE_MOTION_REDUCTION_SHORTEN = 1, HAYLEN_CORE_MOTION_REDUCTION_SKIP = 2 };
+
+// The error that stopped the app.
+typedef struct HaylenCoreErrorScreenError {
+    HaylenStruct header;
+    HaylenString message;
+    HaylenString file;
+    int32_t line;
+    HaylenString stack;
+    HaylenString report;
+    HaylenString phase;
+    bool resumable;
+    bool canGoBack;
+    bool canClose;
+} HaylenCoreErrorScreenError;
+
+// The id of the type of `HaylenCoreErrorScreenError`, the hash of `haylen.core.ErrorScreen.Error`.
+static const uint64_t HAYLEN_CORE_ERROR_SCREEN_ERROR_TYPE = 0x227F57679A8E1A69ULL;
 
 // What a run of a hook receives.
 typedef struct HaylenCoreStageHookContext {
@@ -291,6 +308,9 @@ typedef struct HaylenCoreExecutorTurn {
 // The id of the type of `HaylenCoreExecutorTurn`, the hash of `haylen.core.Executor.Turn`.
 static const uint64_t HAYLEN_CORE_EXECUTOR_TURN_TYPE = 0x2692A0AD48D41959ULL;
 
+// What the person asks of the app that stopped.
+enum HaylenCoreErrorScreensAction { HAYLEN_CORE_ERROR_SCREENS_ACTION_RESTART = 0, HAYLEN_CORE_ERROR_SCREENS_ACTION_BACK = 1, HAYLEN_CORE_ERROR_SCREENS_ACTION_CLOSE = 2 };
+
 // Where the engine is in its frames.
 typedef struct HaylenCoreFramesMarker {
     HaylenStruct header;
@@ -443,6 +463,18 @@ typedef struct HaylenCoreBackgroundTaskTable {
     // Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed.
     HaylenResult (*finish)(void* self, bool succeeded, HaylenError* error);
 } HaylenCoreBackgroundTaskTable;
+
+// A screen that a plugin implements, which shows the error that stopped the app with its message, its place in the code, its stack and the actions of the person, such as a screen in the art of a studio or one that sends the report to a server of the app.
+typedef struct HaylenCoreErrorScreenTable {
+    // Shows an error, in place of the error that showed before when one did.
+    HaylenResult (*show)(void* self, const HaylenCoreErrorScreenError* stopped, HaylenError* error);
+    // Runs once in each frame while the screen shows, after the input of the frame.
+    HaylenResult (*update)(void* self, HaylenError* error);
+    // Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`, in place of the views of the app.
+    HaylenResult (*render)(void* self, HaylenError* error);
+    // Hides the screen, once the app goes back, restarts or stops, or the screen leaves the registry.
+    void (*hide)(void* self);
+} HaylenCoreErrorScreenTable;
 
 // A hook of a stage of the frame that a plugin adds while the app runs.
 typedef struct HaylenCoreStageHookTable {
@@ -599,6 +631,19 @@ typedef struct HaylenCoreExecutorTable {
     // Runs a turn of a pool on one of its threads. The executor invokes the turn once on that thread and releases it there after the invocation returns, or releases it without invoking it once the executor stops, and the job system that posted it waits for that release before it stops, so the executor runs or releases every turn it took. A post that fails takes no turn, which stays with the caller.
     HaylenResult (*post)(void* self, uint32_t pool, HaylenCallback turn, HaylenError* error);
 } HaylenCoreExecutorTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreErrorScreensTable`.
+static const char HAYLEN_CORE_ERROR_SCREENS_SERVICE[] = "haylen.core.ErrorScreens";
+
+// The screens that plugins add, which show the error that stopped the app in place of the screen that the engine draws. The screen added last shows each error, the screen of the engine shows while no plugin added one, and it shows in place of a screen whose function fails, with the failure in the log. A screen hears the input of the player through `haylen.input.Filters` and copies the report through `haylen.platform.Clipboard`.
+typedef struct HaylenCoreErrorScreensTable {
+    // Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen.
+    HaylenResult (*add)(void* self, HaylenObject screen, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place.
+    HaylenResult (*remove)(void* self, HaylenHandle screen, HaylenError* error);
+    // Does what the person asked on the screen that shows. Fails with `unsupported` while no error shows, for `back` in an app that does not recover from its errors and for `close` in an app that no other app launched.
+    HaylenResult (*perform)(void* self, uint32_t action, HaylenError* error);
+} HaylenCoreErrorScreensTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreFramesTable`.
 static const char HAYLEN_CORE_FRAMES_SERVICE[] = "haylen.core.Frames";

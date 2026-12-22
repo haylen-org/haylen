@@ -13,6 +13,7 @@
 #include "assets/TypesService.hpp"
 #include "content/PackSourcesService.hpp"
 #include "core/ErrorScreen.hpp"
+#include "core/ErrorScreensService.hpp"
 #include "core/kernel/AppConfigService.hpp"
 #include "core/kernel/EventsService.hpp"
 #include "core/kernel/FrameRunner.hpp"
@@ -116,7 +117,9 @@ struct EngineState {
     std::unique_ptr<JobSystem> jobs;
     Engine::EntryObserver* entryObserver = nullptr;
 
+    // The error that stopped the app with the screen of the engine, which draws while no screen that a plugin adds to `errorScreensService` shows the error.
     std::unique_ptr<ErrorScreen> errorScreen;
+    std::unique_ptr<ErrorScreensService> errorScreensService;
     bool recoverable = false;
     bool recovering = false;
     bool cancelled = false;

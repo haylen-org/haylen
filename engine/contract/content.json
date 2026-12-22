@@ -461,6 +461,89 @@
       ]
     },
     {
+      "name": "UpdateScreen",
+      "documentation": "A screen that a plugin implements, which shows the content that the start of the app waits for, such as a screen in the art of the app with a game to play while it downloads.",
+      "lua": {
+        "reason": "The screen shows before the app starts, so no script implements it."
+      },
+      "structs": [
+        {
+          "name": "Progress",
+          "documentation": "Where the content that the start waits for stands.",
+          "fields": [
+            {
+              "name": "receivedBytes",
+              "type": "u64",
+              "documentation": "The bytes that arrived."
+            },
+            {
+              "name": "totalBytes",
+              "type": "u64",
+              "documentation": "The bytes that the start waits for, or 0 while the content manager looks for them on the device."
+            },
+            {
+              "name": "failed",
+              "type": "bool",
+              "documentation": "Whether the download failed, so the screen offers `retry` and, where the platform allows it, `quit`."
+            },
+            {
+              "name": "canQuit",
+              "type": "bool",
+              "documentation": "Whether the platform lets the app close itself."
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "documentation": "The sentence that tells the person what downloads or why the content could not come, such as an offline device or a full disk."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "show",
+          "documentation": "Shows the screen, once the start of the app waits for content that downloads or that failed to come.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "update",
+          "documentation": "Runs once in each frame while the screen shows, with the progress of the content.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "progress",
+              "type": "struct<Progress>",
+              "documentation": "The progress."
+            }
+          ]
+        },
+        {
+          "name": "render",
+          "documentation": "Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "hide",
+          "documentation": "Hides the screen, once the content came, or the screen leaves the registry.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Transfer",
       "documentation": "One download that a transport runs for the content manager. The content manager lets it go once with `release`, which ends a download that still runs without reporting anything more, and no call reaches it after that.",
       "lua": {
@@ -641,6 +724,86 @@
               "name": "store",
               "type": "handle<Store>",
               "documentation": "The handle of the store."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "UpdateScreens",
+      "kind": "registry",
+      "documentation": "The screens that plugins add, which show the content that the start of the app waits for in place of the screen that the engine draws: the progress of its download and, after a failure, its reason with the actions of the person. The screen added last shows, the screen of the engine shows while no plugin added one, and it shows in place of a screen whose function fails, with the failure in the log. A screen hears the input of the player through `haylen.input.Filters`.",
+      "lua": {
+        "reason": "The screen shows before the app starts, so no script of the app runs yet."
+      },
+      "enums": [
+        {
+          "name": "Action",
+          "documentation": "What the person asks after the content failed to come.",
+          "values": [
+            {
+              "name": "retry",
+              "documentation": "Tries the download again."
+            },
+            {
+              "name": "quit",
+              "documentation": "Quits the app, where the platform lets an app close itself."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "screen",
+              "type": "object<UpdateScreen>",
+              "documentation": "The screen."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the screen, or 0 for a screen that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<UpdateScreen>",
+            "documentation": "The handle of the screen in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "screen",
+              "type": "handle<UpdateScreen>",
+              "documentation": "The handle of the screen."
+            }
+          ]
+        },
+        {
+          "name": "perform",
+          "documentation": "Does what the person asked on the screen that shows. Fails with `unsupported` while no download failed and for `quit` on a platform that keeps apps from closing themselves, such as iOS.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "action",
+              "type": "enum<Action>",
+              "documentation": "The action."
             }
           ]
         }

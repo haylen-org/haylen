@@ -740,7 +740,31 @@ The manager publishes `contentUpdateAvailable`, `contentUpdateReady`, `contentUp
 
 While the app waits for required content that downloads, the engine draws the update screen in the background color of the [splash screen](../tools/distribution.md) of `haylen.json`, with the name of the app. It draws no logo, because the launch screen of each platform shows the logo at a place of its own and fades out into the update screen, so no logo moves as one hands over to the other. A round bar fills as the download goes on, with the bytes received and the size of the download under it. After a failure, the screen gives the reason in plain words, such as an offline device, or a device without room and the room it needs. It then offers a button that tries again and a button that quits where the window of the platform lets an app close itself, which iOS, iPadOS and tvOS never do.
 
-A mouse, a finger, Enter, the south button of a gamepad and the select button of a TV remote press the focused button, and the arrow keys and the directional pad move the focus. No screen shows while the manager only finds the content on the device, and apps never draw a screen of their own to download their required content.
+A mouse, a finger, Enter, the south button of a gamepad and the select button of a TV remote press the focused button, and the arrow keys and the directional pad move the focus. No screen shows while the manager only finds the content on the device.
+
+A plugin replaces the update screen through the registry `haylen.content.UpdateScreens` of the [plugin contract](../reference/contract.md), such as a screen in the art of the app with a game to play while it downloads. The screen that a plugin adds last shows in place of the screen of the engine. It receives `show` once the start waits, then `update` with the bytes, whether the download failed, whether the platform lets the app quit and the sentence of the status in each frame, `render` in each frame that draws, where it draws through `haylen.graphics2d.Canvases2D`, and `hide` once the content came. It hears the input through `haylen.input.Filters`, and `perform` of the registry tries again or quits for it. A screen whose function fails hides, and the screen of the engine shows the rest of the wait, with the failure in the log.
+
+```cpp
+class WaitingScreen final : public haylen::content::UpdateScreenProvider {
+  public:
+    void show() override {}
+    void update(const haylen::content::UpdateScreenClient::Progress& progress) override {
+        received = progress.receivedBytes;
+        total = progress.totalBytes;
+    }
+    void render() override {
+        // Draw the progress through haylen.graphics2d.Canvases2D.
+    }
+    void hide() noexcept override {}
+
+  private:
+    std::uint64_t received = 0;
+    std::uint64_t total = 0;
+};
+
+// In the start of the plugin, with the client of haylen.content.UpdateScreens that it requires.
+const HaylenHandle handle = screens.add(waiting.getClient(), owner);
+```
 
 ## The web
 

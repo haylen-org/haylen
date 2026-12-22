@@ -705,6 +705,30 @@ The failed stack of such a failure is gone by the time the handler runs. So the 
 
 The class `core::ErrorScreen` draws the error with the renderer alone, so it works even when the UI is what failed. It shows the name and version of the app, the platform and the version of the engine, the message wrapped to the safe area, the file and line, the lines around the error line when the error points into a file of the package, and the stack. The [Lua guide](lua.md#using-the-error-screen) describes its buttons, keys and scrolling. Gamepads reach the screen through `ErrorScreen::update` once per frame, and TV remotes also send arrow keys and Enter. In development, a hint says whether saving a fix resumes the app or restarts it. The log receives the same report that the clipboard does. The UI does not draw while the screen shows, so the screen hands screen readers a tree of its own while the platform or the app wants one: a dialog with the title as a heading, the details, the message, the file and line, the excerpt and the stack as texts, and its buttons. The actions that screen readers ask for reach `ErrorScreen::update` before the plugins start their frame, so they press and focus the buttons as a click and the directional pad do.
 
+A plugin replaces the error screen through the registry `haylen.core.ErrorScreens` of the [plugin contract](../reference/contract.md), such as a screen in the art of a studio or one that sends the report to a server of the app. The screen that a plugin adds last shows each error in place of the screen of the engine. It receives `show` with the message, the file and line, the stack, the whole report, the phase and whether the app can go back or close, then `update` in each frame and `render` in each frame that draws, where it draws through `haylen.graphics2d.Canvases2D`, and `hide` once the error leaves. It hears the input through `haylen.input.Filters`, copies the report through `haylen.platform.Clipboard`, and `perform` of the registry restarts the app, goes back to it or closes it. A screen that leaves while it shows hands the error to the screen added before it, and a screen whose function fails hides, so the screen of the engine shows the rest of that error, with the failure in the log.
+
+```cpp
+class StudioErrorScreen final : public haylen::core::ErrorScreenProvider {
+  public:
+    void show(const haylen::core::ErrorScreenClient::Error& stopped) override {
+        report = std::string(stopped.report);
+    }
+    void update() override {}
+    void render() override {
+        // Draw the report through haylen.graphics2d.Canvases2D.
+    }
+    void hide() noexcept override {
+        report.clear();
+    }
+
+  private:
+    std::string report;
+};
+
+// In the start of the plugin, with the client of haylen.core.ErrorScreens that it requires.
+const HaylenHandle handle = screens.add(studioScreen.getClient(), owner);
+```
+
 ### Outputs on other displays
 
 The app runs in one window, with one engine and one Lua state, and it shows more on other displays through outputs, which `platform::Outputs` owns. An output opens on the platform through the service `haylen.platform.Outputs` of the plugin contract, which answers at once with the reason when the platform cannot show it, and the engine then ends the output in the next frame. It opens a window of SDL on the display on desktops, a window in the scene of an external display on iPhones and iPads, a `Presentation` of the display manager on Android and a window of the browser on the screen on the web. The platform announces every change of the output with `Event::Type::OutputChanged` and its number. On the frame thread the engine reads the report of the output, a surface with the size of its drawable or an ending, and keeps the GPU device in step. The call `gpu::Device::addSurface` makes a swapchain on the surface of a new output, and `resizeSurface` follows its size. The call `removeSurface` lets it go when it hides or closes, before the platform closes the window that showed it. So the frame thread alone touches the GPU, and one device draws the window and every output.

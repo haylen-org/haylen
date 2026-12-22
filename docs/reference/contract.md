@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 205 of the contract.
+The engine follows version 206 of the contract.
 
 ## The context ai
 
@@ -1112,6 +1112,31 @@ The name of a file that a listing writes.
 | --- | --- | --- |
 | `name` | `string` | The name of the file inside the folder. |
 
+### `haylen.content.UpdateScreen`
+
+An interface. A screen that a plugin implements, which shows the content that the start of the app waits for, such as a screen in the art of the app with a game to play while it downloads. The C++ layer calls it through `content::UpdateScreenClient` and implements it through `content::UpdateScreenProvider`.
+
+In Lua: The screen shows before the app starts, so no script implements it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `show()` | Nothing | `frame` | `failed` | Shows the screen, once the start of the app waits for content that downloads or that failed to come. |
+| `update(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Runs once in each frame while the screen shows, with the progress of the content. |
+| `render()` | Nothing | `frame` | `failed` | Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`. |
+| `hide()` | Nothing | `frame` | None | Hides the screen, once the content came, or the screen leaves the registry. |
+
+#### The struct `UpdateScreen.Progress` of content
+
+Where the content that the start waits for stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `receivedBytes` | `u64` | The bytes that arrived. |
+| `totalBytes` | `u64` | The bytes that the start waits for, or 0 while the content manager looks for them on the device. |
+| `failed` | `bool` | Whether the download failed, so the screen offers `retry` and, where the platform allows it, `quit`. |
+| `canQuit` | `bool` | Whether the platform lets the app close itself. |
+| `status` | `string` | The sentence that tells the person what downloads or why the content could not come, such as an offline device or a full disk. |
+
 ### `haylen.content.Transfer`
 
 An interface. One download that a transport runs for the content manager. The content manager lets it go once with `release`, which ends a download that still runs without reporting anything more, and no call reaches it after that. The C++ layer calls it through `content::TransferClient` and implements it through `content::TransferProvider`.
@@ -1156,6 +1181,27 @@ In Lua: The process opens the content store of an app before any engine or Lua r
 | --- | --- | --- | --- | --- |
 | `add(store: object<Store>, owner: owner)` | `handle<Store>` | `frame` | `invalid`, `stale` | Adds a store, which opens the content stores of the releases that open from then on, under an owner whose end removes it. |
 | `remove(store: handle<Store>)` | Nothing | `frame` | `stale` | Removes a store, so the releases that open from then on take the store added before it or the store of the platform. |
+
+### `haylen.content.UpdateScreens`
+
+A registry service. The screens that plugins add, which show the content that the start of the app waits for in place of the screen that the engine draws: the progress of its download and, after a failure, its reason with the actions of the person. The screen added last shows, the screen of the engine shows while no plugin added one, and it shows in place of a screen whose function fails, with the failure in the log. A screen hears the input of the player through `haylen.input.Filters`. The C++ layer calls it through `content::UpdateScreensClient` and implements it through `content::UpdateScreensProvider`.
+
+In Lua: The screen shows before the app starts, so no script of the app runs yet.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(screen: object<UpdateScreen>, owner: owner)` | `handle<UpdateScreen>` | `frame` | `stale` | Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content. |
+| `remove(screen: handle<UpdateScreen>)` | Nothing | `frame` | `stale` | Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place. |
+| `perform(action: enum<Action>)` | Nothing | `frame` | `unsupported` | Does what the person asked on the screen that shows. Fails with `unsupported` while no download failed and for `quit` on a platform that keeps apps from closing themselves, such as iOS. |
+
+#### The enum `UpdateScreens.Action` of content
+
+What the person asks after the content failed to come.
+
+| Value | Description |
+| --- | --- |
+| `retry` | Tries the download again. |
+| `quit` | Quits the app, where the platform lets an app close itself. |
 
 ### `haylen.content.Transport`
 
@@ -1365,6 +1411,35 @@ In Lua: the module `haylen` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `finish(succeeded: bool)` | Nothing | `frame` | `failed` | Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed. |
+
+### `haylen.core.ErrorScreen`
+
+An interface. A screen that a plugin implements, which shows the error that stopped the app with its message, its place in the code, its stack and the actions of the person, such as a screen in the art of a studio or one that sends the report to a server of the app. The C++ layer calls it through `core::ErrorScreenClient` and implements it through `core::ErrorScreenProvider`.
+
+In Lua: The screen shows once an error stopped the scripts of the app, so no script implements it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `show(stopped: struct<Error>)` | Nothing | `frame` | `failed`, `unsupported` | Shows an error, in place of the error that showed before when one did. |
+| `update()` | Nothing | `frame` | `failed` | Runs once in each frame while the screen shows, after the input of the frame. |
+| `render()` | Nothing | `frame` | `failed` | Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`, in place of the views of the app. |
+| `hide()` | Nothing | `frame` | None | Hides the screen, once the app goes back, restarts or stops, or the screen leaves the registry. |
+
+#### The struct `ErrorScreen.Error` of core
+
+The error that stopped the app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `message` | `string` | The message of the error without its place. |
+| `file` | `string` | The file of the package where the error rose, or an empty text. |
+| `line` | `i32` | The line of that file, or 0. |
+| `stack` | `string` | The stack of calls that led to the error, one call on each line with the innermost first, or an empty text. |
+| `report` | `string` | The whole error as the log and the clipboard receive it. |
+| `phase` | `string` | The step of the app that failed, such as `startup`, `lifecycle` or `frame`. |
+| `resumable` | `bool` | Whether a fix that development reloads resumes the app, since the code that failed runs again. |
+| `canGoBack` | `bool` | Whether the app recovers from its errors, so `back` goes back to it. |
+| `canClose` | `bool` | Whether another app launched the app, so `close` closes it. |
 
 ### `haylen.core.StageHook`
 
@@ -1801,6 +1876,28 @@ What a turn of a pool receives on the thread of the executor that runs it.
 | Field | Type | Description |
 | --- | --- | --- |
 | `pool` | `enum<Jobs.Pool>` | The pool whose next job the turn runs. |
+
+### `haylen.core.ErrorScreens`
+
+A registry service. The screens that plugins add, which show the error that stopped the app in place of the screen that the engine draws. The screen added last shows each error, the screen of the engine shows while no plugin added one, and it shows in place of a screen whose function fails, with the failure in the log. A screen hears the input of the player through `haylen.input.Filters` and copies the report through `haylen.platform.Clipboard`. The C++ layer calls it through `core::ErrorScreensClient` and implements it through `core::ErrorScreensProvider`.
+
+In Lua: The screen shows once an error stopped the scripts of the app, so no script draws it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(screen: object<ErrorScreen>, owner: owner)` | `handle<ErrorScreen>` | `frame` | `stale` | Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen. |
+| `remove(screen: handle<ErrorScreen>)` | Nothing | `frame` | `stale` | Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place. |
+| `perform(action: enum<Action>)` | Nothing | `frame` | `unsupported` | Does what the person asked on the screen that shows. Fails with `unsupported` while no error shows, for `back` in an app that does not recover from its errors and for `close` in an app that no other app launched. |
+
+#### The enum `ErrorScreens.Action` of core
+
+What the person asks of the app that stopped.
+
+| Value | Description |
+| --- | --- |
+| `restart` | Starts the app again. |
+| `back` | Goes back to an app that recovers from its errors, whose listeners of `appRecovered` run first. |
+| `close` | Closes an app that another app launched, which starts again. |
 
 ### `haylen.core.Frames`
 
