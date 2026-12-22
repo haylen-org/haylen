@@ -35,7 +35,7 @@ const std::array<std::pair<std::string_view, NativeDemoDesktop::Handler>, 20> Na
 
 const std::array<std::pair<std::string_view, std::string_view>, 17> NativeDemoDesktop::kUnsupported{{
     {"parameters", "The desktop half of the engine part leaves the parameters of the plugin to its Lua API."},
-    {"showScreen", "The desktops give engine parts no view API, so the plugin cannot show a native screen over the app."},
+    {"showScreen", "The desktops show the views of engine parts only inside the GUIs, so the plugin cannot show a native screen over the app."},
     {"pickFile", "The desktop systems share no API for a file picker, so the desktop half of the plugin has none."},
     {"startCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the desktop half of the plugin leaves to the native parts of real plugins."},
     {"stopCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the desktop half of the plugin leaves to the native parts of real plugins."},
@@ -44,11 +44,11 @@ const std::array<std::pair<std::string_view, std::string_view>, 17> NativeDemoDe
     {"stopMicrophone", "The desktop systems record the microphone through APIs of their own, which the desktop half of the plugin leaves to the native parts of real plugins."},
     {"location", "The desktop systems tell the location through services of their own, which the desktop half of the plugin leaves to the native parts of real plugins."},
     {"share", "The desktop systems share no API for a share sheet, so the desktop half of the plugin has none."},
-    {"showMap", "The desktops give engine parts no view API, so the plugin cannot place a map over the app."},
-    {"removeMap", "The desktops give engine parts no view API, so the plugin cannot place a map over the app."},
-    {"showBanner", "The desktops give engine parts no view API, so the plugin cannot place a banner over the app."},
-    {"setBannerVisible", "The desktops give engine parts no view API, so the plugin cannot place a banner over the app."},
-    {"removeBanner", "The desktops give engine parts no view API, so the plugin cannot place a banner over the app."},
+    {"showMap", "The desktops show the views of engine parts only inside the GUIs, so the plugin cannot place a map over the app."},
+    {"removeMap", "The desktops show the views of engine parts only inside the GUIs, so the plugin cannot place a map over the app."},
+    {"showBanner", "The desktops show the views of engine parts only inside the GUIs, so the plugin cannot place a banner over the app."},
+    {"setBannerVisible", "The desktops show the views of engine parts only inside the GUIs, so the plugin cannot place a banner over the app."},
+    {"removeBanner", "The desktops show the views of engine parts only inside the GUIs, so the plugin cannot place a banner over the app."},
     {"showVirtualController", "Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController."},
     {"hideVirtualController", "Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController."},
 }};
@@ -98,7 +98,12 @@ HaylenResult NativeDemoDesktop::add(HaylenError* error) {
     }
 
     const HaylenCallback listener{.invoke = &NativeDemoDesktop::hearError, .user = this, .release = nullptr};
-    return services.listenToErrors(listener, error);
+    const HaylenResult listened = services.listenToErrors(listener, error);
+    if (listened != HAYLEN_RESULT_OK) {
+        return listened;
+    }
+
+    return views.add(error);
 }
 
 // The engine hands JSON text, which the part reads without letting an exception cross the contract.
@@ -404,14 +409,14 @@ varn_dataview* NativeDemoDesktop::findView(const Call& call, const Json& token) 
 
 void NativeDemoDesktop::startVideo(const Call& call) {
     const unsigned generation = restart(Work::Video);
-    const std::optional<HaylenObject> stream = services.openVideo("island", HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, kVideoWidth, kVideoHeight);
+    const std::optional<HaylenObject> stream = services.openVideo("island", HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
     if (!stream) {
         fail(call.id, "The video stream could not open.", "streamFailed");
         return;
     }
 
     std::thread(&NativeDemoDesktop::playVideo, this, generation, *stream).detach();
-    succeed(call.id, {{"width", kVideoWidth}, {"height", kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"language", kLanguage}});
+    succeed(call.id, {{"width", NativeDemoPicture::kVideoWidth}, {"height", NativeDemoPicture::kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"language", kLanguage}});
 }
 
 void NativeDemoDesktop::stopVideo(const Call& call) {
@@ -572,12 +577,12 @@ void NativeDemoDesktop::openApp(const Call& call) {
 
 // Pushes a frame of the picture into the video stream 30 times per second, with the seconds since the start as its timestamp.
 void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream) const {
-    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(kVideoWidth) * kVideoHeight * 4);
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(NativeDemoPicture::kVideoWidth) * NativeDemoPicture::kVideoHeight * 4);
     const auto started = std::chrono::steady_clock::now();
     for (int frame = 0; isCurrent(Work::Video, generation); ++frame) {
-        NativeDemoPicture::drawIsland(pixels, kVideoWidth, kVideoHeight, frame, true);
+        NativeDemoPicture::drawIsland(pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, frame, true);
         const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
-        NativeDemoServices::pushVideo(stream, pixels, kVideoWidth, kVideoHeight, kVideoWidth * 4, elapsed.count());
+        NativeDemoServices::pushVideo(stream, pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, NativeDemoPicture::kVideoWidth * 4, elapsed.count());
         std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(frame + 1) / NativeDemoPicture::kFramesPerSecond));
     }
 }

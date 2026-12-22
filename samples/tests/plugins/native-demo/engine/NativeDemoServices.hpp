@@ -14,7 +14,7 @@
 
 namespace native_demo {
 
-// The services of the contract that the engine part of Native Demo reaches besides the network: the type registry and the events, the answers, events and ends of screens of `haylen.platform.NativeReplies`, the handlers and openers that it adds, its video and audio streams, its data views and the window of the app. The platform services belong to the process, so threads of the part answer through them at any time.
+// The services of the contract that the engine part of Native Demo reaches besides the network: the type registry and the events, the answers, events and ends of screens of `haylen.platform.NativeReplies`, the handlers, openers and makers of native views that it adds, its video and audio streams, its data views and the window of the app. The platform services belong to the process, so threads of the part answer through them at any time.
 class NativeDemoServices final {
   public:
     // A handler of every method of the part and an opener of every screen of the part, which `start` adds under the owner of the part.
@@ -30,7 +30,7 @@ class NativeDemoServices final {
         std::int64_t line = 0;
     };
 
-    static constexpr std::size_t kRequirementCount = 10;
+    static constexpr std::size_t kRequirementCount = 11;
 
     // Fills the requirements of the services with the places where the engine writes their providers.
     void require(std::span<HaylenServiceRequirement, kRequirementCount> requirements);
@@ -48,6 +48,9 @@ class NativeDemoServices final {
 
     // Adds the handler for each method and the opener for each screen under the owner of the part.
     HaylenResult add(std::span<const std::string_view> methods, std::span<const std::string_view> screens, Parts parts, HaylenError* error) const;
+
+    // Adds the maker of a native view of the plugin under the owner of the part, where the platform shows the native views of engine parts, and does nothing elsewhere.
+    HaylenResult addViewMaker(std::string_view view, HaylenObject maker, HaylenError* error) const;
 
     // Listens under the owner of the part to the errors that stop the app, which `readError` reads in the listener on the frame thread.
     HaylenResult listenToErrors(HaylenCallback listener, HaylenError* error);
@@ -90,6 +93,7 @@ class NativeDemoServices final {
     HaylenObject views{};
     HaylenObject desktop{};
     HaylenObject calls{};
+    HaylenObject viewMakers{};
     HaylenOwner owner = 0;
     std::array<std::uint32_t, 3> errorProperties{};
 };

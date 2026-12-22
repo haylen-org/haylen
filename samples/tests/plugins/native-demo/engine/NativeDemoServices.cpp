@@ -17,14 +17,16 @@ void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequiremen
         {HAYLEN_PLATFORM_DATA_VIEWS_SERVICE, &views},
         {HAYLEN_PLATFORM_DESKTOP_SERVICE, &desktop},
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &calls},
+        {HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE, &viewMakers},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
         requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
 
-    // Only a desktop has a window, and only a platform with native parts in a language of its own answers calls in them.
+    // Only a desktop has a window, only a platform with native parts in a language of its own answers calls in them, and only Windows and Linux show the native views of engine parts.
     requirements[8].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     requirements[9].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    requirements[10].flags = HAYLEN_REQUIREMENT_OPTIONAL;
 }
 
 bool NativeDemoServices::hasPlatformPart() const {
@@ -71,6 +73,15 @@ HaylenResult NativeDemoServices::add(std::span<const std::string_view> methods, 
     }
 
     return HAYLEN_RESULT_OK;
+}
+
+HaylenResult NativeDemoServices::addViewMaker(std::string_view view, HaylenObject maker, HaylenError* error) const {
+    if (viewMakers.table == nullptr) {
+        return HAYLEN_RESULT_OK;
+    }
+
+    HaylenHandle handle = 0;
+    return static_cast<const HaylenPlatformNativeViewMakersTable*>(viewMakers.table)->add(viewMakers.self, text("native-demo"), text(view), maker, owner, &handle, error);
 }
 
 // The part reads the message, the file and the line of each error through the type registry, as it reads every event of the engine.

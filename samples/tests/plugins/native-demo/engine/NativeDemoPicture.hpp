@@ -9,8 +9,10 @@ namespace native_demo {
 // The pictures of the demo. The island is a small island with a palm and its coconuts under the sun and two clouds, in a sea with waves, in fractions of the width and the height of the picture, the same on every platform. Every shape has the outline of the art, the sun a soft halo, the sand and the leaves a lighter highlight and the island a shadow on the water. The video moves the waves and floats the sun with the time.
 class NativeDemoPicture final {
   public:
-    // The frames per second of the video, which sets the time of each frame.
+    // The frames per second of the video, which sets the time of each frame, and the size of its frames.
     static constexpr int kFramesPerSecond = 30;
+    static constexpr int kVideoWidth = 320;
+    static constexpr int kVideoHeight = 180;
 
     // Draws the island at the time of the frame into pixels of four bytes, RGBA or BGRA, with four samples a pixel for smooth edges.
     static void drawIsland(std::span<std::uint8_t> pixels, int width, int height, int frame, bool bgra);
