@@ -16,6 +16,7 @@ Every plugin is built from the same few pieces, and each kind below uses some of
 | Permissions | The permissions that the plugin owns and asks the system for. | [Permissions](plugins.md#permissions) |
 | Screens and native views | Native screens that cover the app and native views that sit in the layout of a GUI. | [Plugin screens](plugins.md#plugin-screens), [Native views](plugins.md#native-views) |
 | Tool extensions | Programs that the command `haylen` runs while it prepares, builds, packages and publishes an app. | [Tool extensions](../tools/extensions.md) |
+| Editor modules | An ES module that a web editor starts to add inspectors, property editors, gizmos, panels and commands for the types of the plugin. | [Extending the editor](../tools/build.md#extending-the-editor) |
 | Language runtimes | The runtime of another language, which runs the apps of its kind. | [Language runtimes](../core/languages.md) |
 
 A plugin declares its parts and contributions in `plugin.json`. This one is an ad plugin with a native part on Android and on Apple platforms, its permission, the keys that the `Info.plist` needs, the package of its SDK and the id of the app that the manifest of its Android module reads.
@@ -144,6 +145,10 @@ A language runtime runs the apps whose `kind` names its language, through the re
 ### Tool extensions
 
 A tool extension adds a step to the tooling, such as an importer of a format, a compiler of shaders or sources, a processor of assets, a package format, a signer that keeps its key on a server, an uploader of symbols or a command of the plugin, through a `toolExtension` contribution, as [Tool extensions](../tools/extensions.md) explains. It runs on the machine that builds, never in the app.
+
+### Editor extensions
+
+An editor extension shows the types of a plugin in a web editor the way the plugin wants them seen, such as a curve editor for a property of a terrain, handles that move the points of a path over the view of the app, a panel with a palette of tiles or a command that bakes something. Its editor module, which a `web.editorModule` contribution names, adds inspectors, property editors and gizmos by the name of a type and panels and commands by names of the plugin, and reads the app through the requests of the editor contract, as [Extending the editor](../tools/build.md#extending-the-editor) explains. It runs only in an editor, so the site of an app never carries it.
 
 ### Console plugins
 

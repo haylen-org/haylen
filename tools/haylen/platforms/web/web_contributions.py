@@ -21,6 +21,7 @@ class WebContributions:
     SERVICE_WORKER = "web.serviceWorker"
     MANIFEST = "web.manifest"
     WELL_KNOWN_FILE = "web.wellKnownFile"
+    EDITOR_MODULE = "web.editorModule"
     PLATFORMS = frozenset({WebPlatform.PLATFORM})
     PATH: ClassVar[dict[str, object]] = {"type": "string", "minLength": 1, "not": {"pattern": "^/|(^|/)\\.\\.(/|$)"}, "description": "A path relative to the plugin folder."}
     SOURCES: ClassVar[dict[str, object]] = {"type": "array", "items": {"type": "string", "pattern": "^[^\\s;,]+$"}, "uniqueItems": True}
@@ -106,6 +107,23 @@ class WebContributions:
                 (),
                 MergeMode.ACCUMULATE,
                 "A script that the one service worker of the site imports, for push messages, clicks on notifications, background sync and caches.",
+            ),
+            (
+                WebContributions.EDITOR_MODULE,
+                {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["file"],
+                    "properties": {
+                        "file": {
+                            **WebContributions.PATH,
+                            "description": "An ES module of the plugin folder whose default export is a class with start(context), which a web editor starts with a context of the editor contract.",
+                        }
+                    },
+                },
+                (),
+                MergeMode.ACCUMULATE,
+                "An ES module that a web editor starts with a context of the editor contract, which adds inspectors, property editors, gizmos, panels and commands for the types of the plugin. The site of an app leaves it out, since only an editor runs it.",
             ),
             (
                 WebContributions.MANIFEST,

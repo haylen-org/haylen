@@ -87,6 +87,7 @@ class WebProject:
         files |= modules
         loaded = self.plugin_scripts(parts, files)
         workers = self.service_worker_scripts(files)
+        self.check_editor_modules()
 
         import_map = WebProject.import_map(parts)
         policy = WebPolicy.of(self.product.primary.of_type(WebContributions.POLICY), loaded, () if import_map is None else (import_map,), self.features())
@@ -170,17 +171,22 @@ class WebProject:
     def integrity(content: bytes) -> str:
         return "sha384-" + base64.b64encode(hashlib.sha384(content).digest()).decode("ascii")
 
-    def plugin_file(self, contribution: MergedContribution, files: dict[str, tuple[bytes, int | None]]) -> tuple[str, bytes]:
-        """Copies a script of the plugin folder that a contribution names to `plugin-scripts/<id>/`, which the release keeps as it is, so its hash holds, and returns its path in the site with its content."""
-        owner = contribution.owners[0]
+    @staticmethod
+    def plugin_path(contribution: MergedContribution, what: str) -> Path:
+        """The file of the plugin folder that the `file` of a contribution names, which must exist."""
         relative = str(contribution.field("file"))
         path = contribution.folders[0] / relative
         if not path.is_file():
             raise InvalidContributionError(
-                f'The script "{relative}" of the contribution "{contribution.type}" of the plugin "{owner}" at `{contribution.origins[0]}` does not exist in the plugin folder.'
+                f'The {what} "{relative}" of the contribution "{contribution.type}" of the plugin "{contribution.owners[0]}" at `{contribution.origins[0]}` does not exist in the plugin folder.'
             )
-        content = path.read_bytes()
-        site_path = f"{WebProject.PLUGIN_SCRIPTS}/{owner}/{PurePosixPath(relative).as_posix()}"
+        return path
+
+    def plugin_file(self, contribution: MergedContribution, files: dict[str, tuple[bytes, int | None]]) -> tuple[str, bytes]:
+        """Copies a script of the plugin folder that a contribution names to `plugin-scripts/<id>/`, which the release keeps as it is, so its hash holds, and returns its path in the site with its content."""
+        relative = str(contribution.field("file"))
+        content = WebProject.plugin_path(contribution, "script").read_bytes()
+        site_path = f"{WebProject.PLUGIN_SCRIPTS}/{contribution.owners[0]}/{PurePosixPath(relative).as_posix()}"
         files[site_path] = (content, None)
         return site_path, content
 
@@ -208,6 +214,11 @@ class WebProject:
             entry = parts[owner].setdefault("scripts", [])
             entry.append({"src": source, "integrity": integrity})
         return tuple(hashes)
+
+    def check_editor_modules(self) -> None:
+        """Checks that the module of every `web.editorModule` contribution exists in its plugin folder. The site leaves the modules out, since only a web editor starts them, through the request `plugins` of the editor contract."""
+        for contribution in self.product.primary.of_type(WebContributions.EDITOR_MODULE):
+            WebProject.plugin_path(contribution, "editor module")
 
     def service_worker_scripts(self, files: dict[str, tuple[bytes, int | None]]) -> tuple[str, ...]:
         """Copies the scripts of the `web.serviceWorker` contributions and returns their paths in the site, in the load order of their plugins."""

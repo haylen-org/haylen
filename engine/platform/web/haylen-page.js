@@ -729,7 +729,7 @@ class HaylenPlugins {
 
         const { plugins } = await response.json();
         const scripts = plugins.flatMap((plugin) => (plugin.scripts || []).map((script) => this.loadScript(plugin.id, script, address)));
-        const modules = plugins.map((plugin) => HaylenPlugins.importModule(plugin, address));
+        const modules = plugins.map((plugin) => HaylenPlugins.importModule(plugin, plugin.module, address));
         const [imported] = await Promise.all([Promise.all(modules), Promise.all(scripts)]);
         return imported;
     }
@@ -765,28 +765,31 @@ class HaylenPlugins {
         await this.startModules(modules);
     }
 
-    // Makes the class of every plugin once and starts it with the context of the plugin, in the order of the modules, awaiting the promise that `start` may return.
+    // Makes the class of every module once and starts it with its context, in the order of the modules, awaiting the promise that `start` may return: the context of the plugin for a web module, and a context of the editor for an editor module.
     async startModules(modules) {
-        for (const { plugin, PluginClass } of modules) {
-            const context = this.createContext(plugin.id, plugin.parameters, plugin.userActivation);
+        for (const { plugin, PluginClass, editor } of modules) {
+            const context = editor ? new HaylenEditorContext(this.page, plugin.id, plugin.parameters) : this.createContext(plugin.id, plugin.parameters, plugin.userActivation);
             try {
                 const instance = new PluginClass();
                 await instance.start(context);
                 this.started.push({ id: plugin.id, instance, context });
             } catch (error) {
-                throw new Error("The plugin \"" + plugin.id + "\" could not be started: " + (error.message || error));
+                context.close();
+                const subject = editor ? "The editor module of the plugin \"" : "The plugin \"";
+                throw new Error(subject + plugin.id + "\" could not be started: " + (error.message || error));
             }
         }
     }
 
-    // The request `plugins` of the editor contract, which replaces the web parts of the plugins that run with the plugins that the editor names, before its next run and without a reload of the page. The plugins that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and every plugin starts in the order of the list with the same context that the plugins of a built site get. A list that is not well formed fails with `invalidRequest`, and a module that does not import or a plugin that does not start fails with `failed`, after the plugins of the list that started stopped again, so either every plugin of the list runs or none does.
+    // The request `plugins` of the editor contract, which replaces the web parts and the editor modules of the plugins that run with those of the plugins that the editor names, before its next run and without a reload of the page. The modules that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and the modules start in the order of the list, the web module of each plugin with the same context that the plugins of a built site get and then its editor module with a context of the editor. A list that is not well formed fails with `invalidRequest`, and a module that does not import or does not start fails with `failed`, after the modules of the list that started stopped again, so either every module of the list runs or none does.
     async load(params) {
         const plugins = HaylenPlugins.readEditorList(params);
         await this.unload();
 
         let modules;
         try {
-            modules = await Promise.all(plugins.map((plugin) => HaylenPlugins.importEditorModule(plugin)));
+            const imports = plugins.flatMap((plugin) => HaylenPlugins.kEditorFields.filter((field) => plugin[field] !== undefined).map((field) => HaylenPlugins.importEditorModule(plugin, field)));
+            modules = await Promise.all(imports);
         } catch (error) {
             throw HaylenEditor.failure("failed", error.message);
         }
@@ -801,7 +804,7 @@ class HaylenPlugins {
         return { plugins: plugins.map((plugin) => plugin.id) };
     }
 
-    // Stops every plugin that started and closes its context, so its id takes a new context.
+    // Stops every module that started and closes its context, so its id takes a new context.
     async unload() {
         const started = [...this.started];
         await this.stop();
@@ -810,7 +813,7 @@ class HaylenPlugins {
         }
     }
 
-    // Reads the plugins of the request `plugins`: each one with its `id`, the `module` that holds its web module, as an address or as the bytes of its source, its `parameters` and the names of its methods that need the `userActivation` of the person.
+    // Reads the plugins of the request `plugins`: each one with its `id`, the `module` that holds its web module and the `editorModule` that holds its editor module, at least one of them, each as an address or as the bytes of its source, its `parameters` and the names of its methods that need the `userActivation` of the person.
     static readEditorList(params) {
         const plugins = params?.plugins;
         if (!Array.isArray(plugins)) {
@@ -828,9 +831,16 @@ class HaylenPlugins {
                 throw HaylenEditor.failure("invalidRequest", where + " names the plugin \"" + plugin.id + "\" a second time.");
             }
 
-            const module = plugin.module;
-            if (typeof module !== "string" && !(module instanceof ArrayBuffer) && !ArrayBuffer.isView(module)) {
-                throw HaylenEditor.failure("invalidRequest", where + " needs a \"module\", the address of the web module of \"" + plugin.id + "\" as a string, or its source as an ArrayBuffer or a view of one.");
+            const given = HaylenPlugins.kEditorFields.filter((field) => plugin[field] !== undefined);
+            if (given.length === 0) {
+                throw HaylenEditor.failure("invalidRequest", where + " needs a \"module\" with the web module of \"" + plugin.id + "\", an \"editorModule\" with its editor module or both.");
+            }
+
+            for (const field of given) {
+                const module = plugin[field];
+                if (typeof module !== "string" && !(module instanceof ArrayBuffer) && !ArrayBuffer.isView(module)) {
+                    throw HaylenEditor.failure("invalidRequest", where + " needs its \"" + field + "\" as the address of the module as a string, or its source as an ArrayBuffer or a view of one.");
+                }
             }
 
             ids.add(plugin.id);
@@ -839,15 +849,20 @@ class HaylenPlugins {
         return plugins;
     }
 
-    // Imports the web module of a plugin of the editor from its address, relative to the page, or from the bytes of its source, through an address of a blob that lives while the module imports.
-    static async importEditorModule(plugin) {
-        if (typeof plugin.module === "string") {
-            return HaylenPlugins.importModule(plugin, document.baseURI);
+    // The fields of an item of the request `plugins` that hold a module, in the order their modules start.
+    static kEditorFields = ["module", "editorModule"];
+
+    // Imports the web module or the editor module of a plugin of the editor, by the field of the item that holds it, from its address, relative to the page, or from the bytes of its source, through an address of a blob that lives while the module imports.
+    static async importEditorModule(plugin, field) {
+        const module = plugin[field];
+        const editor = field === "editorModule";
+        if (typeof module === "string") {
+            return { ...(await HaylenPlugins.importModule(plugin, module, document.baseURI, editor)), editor };
         }
 
-        const source = URL.createObjectURL(new Blob([plugin.module], { type: "text/javascript" }));
+        const source = URL.createObjectURL(new Blob([module], { type: "text/javascript" }));
         try {
-            return await HaylenPlugins.importModule({ ...plugin, module: source }, document.baseURI);
+            return { ...(await HaylenPlugins.importModule(plugin, source, document.baseURI, editor)), editor };
         } finally {
             URL.revokeObjectURL(source);
         }
@@ -876,19 +891,20 @@ class HaylenPlugins {
         this.page.notify("onLog", "error", message);
     }
 
-    // Imports the module of a plugin, whose path the list gives next to itself, and which exports the class of the plugin as its default export.
-    static async importModule(plugin, address) {
-        const url = new URL(plugin.module, address).href;
+    // Imports a module of a plugin at an address relative to `address`, the web module or the editor module, which exports its class as its default export.
+    static async importModule(plugin, path, address, editor = false) {
+        const url = new URL(path, address).href;
+        const subject = editor ? "The editor module of the plugin \"" + plugin.id + "\"" : "The plugin \"" + plugin.id + "\"";
         let module;
         try {
             module = await import(url);
         } catch (error) {
-            throw new Error("The plugin \"" + plugin.id + "\" could not be imported from \"" + url + "\": " + (error.message || error));
+            throw new Error(subject + " could not be imported from \"" + url + "\": " + (error.message || error));
         }
 
         const PluginClass = module.default;
         if (typeof PluginClass !== "function" || typeof PluginClass.prototype?.start !== "function") {
-            throw new Error("The plugin \"" + plugin.id + "\" does not export its class with \"start(context)\" as the default export of \"" + url + "\". Write \"export default class\" with a \"start\" method.");
+            throw new Error(subject + " does not export its class with \"start(context)\" as the default export of \"" + url + "\". Write \"export default class\" with a \"start\" method.");
         }
 
         return { plugin, PluginClass };
@@ -993,38 +1009,21 @@ class HaylenPluginContext {
         // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as hit tests, the estimate of the light or the depth.
         this.xr = { addFeatures: (names, options) => this.page.xr.addFeatures(id, names, options), on: (event, listener) => this.page.xr.on(id, event, listener) };
         // What the plugin added through the context and has not ended yet, which `close` ends.
-        this.held = new Set();
-        this.overlay = { add: (element, placement) => this.hold(this.page.overlays.add(id, element, placement), "remove") };
+        this.held = new HaylenHoldings();
+        this.overlay = { add: (element, placement) => this.held.keep(this.page.overlays.add(id, element, placement), "remove") };
     }
 
     addHandler(method, handler) {
-        return this.hold(this.page.bridge.addHandler(this.id + "." + method, handler), "disconnect");
+        return this.held.keep(this.page.bridge.addHandler(this.id + "." + method, handler), "disconnect");
     }
 
     addScreen(name, open) {
-        return this.hold(this.page.pluginScreens.add(this.id + "." + name, open), "disconnect");
-    }
-
-    // Keeps what the plugin added until it ends it through its method or until the context closes.
-    hold(added, end) {
-        const ending = added[end].bind(added);
-        const entry = () => ending();
-        this.held.add(entry);
-        added[end] = () => {
-            this.held.delete(entry);
-            ending();
-        };
-        return added;
+        return this.held.keep(this.page.pluginScreens.add(this.id + "." + name, open), "disconnect");
     }
 
     // Ends the handlers, screens, listeners and overlay elements that the plugin still holds after its `stop`, and lets go of its id, as the request `plugins` of an editor does for the plugins of its previous run.
     close() {
-        const held = [...this.held];
-        this.held.clear();
-        for (const end of held) {
-            end();
-        }
-
+        this.held.endAll();
         this.plugins.release(this.id);
     }
 
@@ -1054,7 +1053,7 @@ class HaylenPluginContext {
 
     // Hears an event of the engine by its name in Lua, such as `appErrorRaised`, with the fields of the event as one object, until the connection that it returns disconnects.
     on(event, handler) {
-        return this.hold(this.plugins.listen(this.id, event, handler), "disconnect");
+        return this.held.keep(this.plugins.listen(this.id, event, handler), "disconnect");
     }
 
     require(needs) {
@@ -1063,6 +1062,167 @@ class HaylenPluginContext {
 
     serviceWorker() {
         return this.page.serviceWorker.ready();
+    }
+}
+
+// What the editor module of a plugin receives in `start(context)`: the values of the parameters of the plugin, the ways to add inspectors, property editors, gizmos, panels and commands to the editor of the page, which `Module.haylen.editor.extensions` lists, and the requests of the editor contract. Panels and commands take the id of the plugin in front of their names, as methods do.
+class HaylenEditorContext {
+    constructor(page, id, parameters) {
+        this.page = page;
+        this.id = id;
+        this.parameters = parameters || {};
+        // What the module added through the context and has not ended yet, which `close` ends.
+        this.held = new HaylenHoldings();
+    }
+
+    // Adds what the editor shows in place of its own list of the properties of an object whose type is `type`, such as "Camera2D", as the entries of the request `inspect` name it.
+    addInspector(type, create) {
+        return this.add({ kind: "inspector", type: HaylenEditorContext.readText(type, "type", "Camera2D"), create: HaylenEditorContext.readFunction(create, "create") });
+    }
+
+    // Adds what the editor shows to edit the property `property` of the objects whose type is `type`, such as the property "zoom" of "Camera2D".
+    addPropertyEditor(type, property, create) {
+        const named = HaylenEditorContext.readText(type, "type", "Camera2D");
+        return this.add({ kind: "propertyEditor", type: named, property: HaylenEditorContext.readText(property, "property", "zoom"), create: HaylenEditorContext.readFunction(create, "create") });
+    }
+
+    // Adds the handles that the editor draws over the view of the app for a selected object whose type is `type`.
+    addGizmo(type, create) {
+        return this.add({ kind: "gizmo", type: HaylenEditorContext.readText(type, "type", "Camera2D"), create: HaylenEditorContext.readFunction(create, "create") });
+    }
+
+    // Adds a panel of the editor named `<id>.<name>`, with the `title` of its options or its name as its title.
+    addPanel(name, create, options = {}) {
+        const named = this.id + "." + HaylenEditorContext.readText(name, "name", "palette");
+        return this.add({ kind: "panel", name: named, title: options.title ?? named, create: HaylenEditorContext.readFunction(create, "create") });
+    }
+
+    // Adds a command of the editor named `<id>.<name>`, which the editor runs from its menus or its palette, with the `title` of its options or its name as its title.
+    addCommand(name, run, options = {}) {
+        const named = this.id + "." + HaylenEditorContext.readText(name, "name", "bake");
+        return this.add({ kind: "command", name: named, title: options.title ?? named, run: HaylenEditorContext.readFunction(run, "run") });
+    }
+
+    // Sends a request of the editor contract, such as "inspect" or "console". The requests "plugins" and "dispose" belong to the editor alone, since they end the module that sends them.
+    request(method, params = {}) {
+        if (method === "plugins" || method === "dispose") {
+            return Promise.reject(HaylenEditor.failure("invalidRequest", "The editor module of the plugin \"" + this.id + "\" cannot send the request \"" + method + "\", which only the editor sends."));
+        }
+
+        return this.page.editor.request(method, params);
+    }
+
+    add(extension) {
+        return this.held.keep(this.page.editorExtensions.add({ ...extension, plugin: this.id }), "disconnect");
+    }
+
+    // Ends what the module still holds after its `stop`, so the editor lists nothing of it.
+    close() {
+        this.held.endAll();
+    }
+
+    static readText(value, name, example) {
+        if (typeof value !== "string" || value === "") {
+            throw new Error("An editor module names its " + name + " as text, such as \"" + example + "\".");
+        }
+
+        return value;
+    }
+
+    static readFunction(value, name) {
+        if (typeof value !== "function") {
+            throw new Error("An editor module gives its \"" + name + "\" as a function.");
+        }
+
+        return value;
+    }
+}
+
+// The inspectors, property editors, gizmos, panels and commands that the editor modules of plugins add, which the editor of the page reads through `Module.haylen.editor.extensions` with `list(kind)` and follows with `on("changed", listener)`.
+class HaylenEditorExtensions {
+    static kKinds = ["inspector", "propertyEditor", "gizmo", "panel", "command"];
+
+    constructor(page) {
+        this.page = page;
+        this.entries = [];
+        this.listeners = new Set();
+    }
+
+    // Adds an extension until the connection that it returns disconnects. A panel or a command takes a name that no other one of its kind holds.
+    add(extension) {
+        const named = extension.name !== undefined && this.entries.some((entry) => entry.kind === extension.kind && entry.name === extension.name);
+        if (named) {
+            throw new Error("The editor already has a " + extension.kind + " named \"" + extension.name + "\". Give each one a name of its own.");
+        }
+
+        const entry = Object.freeze({ ...extension });
+        this.entries.push(entry);
+        this.changed();
+        return new HaylenConnection(() => {
+            this.entries.splice(this.entries.indexOf(entry), 1);
+            this.changed();
+        });
+    }
+
+    // The extensions of one kind, in the order they were added.
+    list(kind) {
+        if (!HaylenEditorExtensions.kKinds.includes(kind)) {
+            throw HaylenEditor.failure("invalidRequest", "The editor has no extensions of the kind \"" + kind + "\". Name one of " + HaylenEditorExtensions.kKinds.map((name) => "\"" + name + "\"").join(", ") + ".");
+        }
+
+        return this.entries.filter((entry) => entry.kind === kind);
+    }
+
+    // Hears every change of the extensions, once for each change, after the change ended, until the connection that it returns disconnects.
+    on(event, listener) {
+        if (event !== "changed" || typeof listener !== "function") {
+            throw HaylenEditor.failure("invalidRequest", "The extensions of the editor tell only the event \"changed\", to a listener that is a function.");
+        }
+
+        this.listeners.add(listener);
+        return new HaylenConnection(() => this.listeners.delete(listener));
+    }
+
+    // A listener that fails is logged and keeps no other listener from hearing the change.
+    changed() {
+        for (const listener of [...this.listeners]) {
+            queueMicrotask(() => {
+                try {
+                    listener();
+                } catch (error) {
+                    const message = "A listener of the extensions of the editor failed: " + (error.message || error);
+                    console.error(message);
+                    this.page.notify("onLog", "error", message);
+                }
+            });
+        }
+    }
+}
+
+// What a context of a module added and has not ended yet: each registration keeps its own way to end, and `endAll` ends those that remain when the context closes.
+class HaylenHoldings {
+    constructor() {
+        this.held = new Set();
+    }
+
+    // Keeps a registration until it ends through its method `end` or until `endAll`, and returns it.
+    keep(added, end) {
+        const ending = added[end].bind(added);
+        const entry = () => ending();
+        this.held.add(entry);
+        added[end] = () => {
+            this.held.delete(entry);
+            ending();
+        };
+        return added;
+    }
+
+    endAll() {
+        const held = [...this.held];
+        this.held.clear();
+        for (const end of held) {
+            end();
+        }
     }
 }
 
@@ -3966,11 +4126,12 @@ class HaylenOrientation {
     }
 }
 
-// The editor contract of `Module.haylen.editor`, version 3 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
+// The editor contract of `Module.haylen.editor`, version 4 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
 class HaylenEditor {
-    constructor(engine) {
-        this.protocol = 3;
+    constructor(engine, extensions) {
+        this.protocol = 4;
         this.engine = engine;
+        this.extensions = extensions;
     }
 
     request(method, params = {}) {
@@ -6355,6 +6516,7 @@ class HaylenPage {
         this.pluginScreens = new HaylenPluginScreens(this);
         this.requirements = new HaylenRequirements(this);
         this.plugins = new HaylenPlugins(this);
+        this.editorExtensions = new HaylenEditorExtensions(this);
         this.serviceWorker = new HaylenServiceWorker(this);
         this.openedFiles = new HaylenOpenedFiles(this);
         this.overlays = new HaylenOverlays(this);
@@ -6422,7 +6584,8 @@ class HaylenPage {
         haylen.openLink = (url) => this.bridge.openLink(url);
         haylen.createPluginContext = (id, parameters, userActivation) => this.plugins.createContext(id, parameters, userActivation);
         haylen.nativePlugins = () => this.plugins.ids();
-        haylen.editor = this.worker !== null ? new HaylenWorkerEditor(this.worker) : new HaylenEditor(this.engine);
+        this.editor = this.worker !== null ? new HaylenWorkerEditor(this.worker, this.editorExtensions) : new HaylenEditor(this.engine, this.editorExtensions);
+        haylen.editor = this.editor;
     }
 
     // The files of the runtime lie next to its script, whose folder Emscripten knows on the page, while in the Worker mode the page names the script.

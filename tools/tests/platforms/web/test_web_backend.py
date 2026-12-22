@@ -241,6 +241,22 @@ class WebBackendTest:
         well_known = json.loads((project / ".well-known" / "apple-app-site-association").read_text(encoding="utf-8"))
         assert well_known["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.com.haylen.app.garden"]
 
+    def test_the_site_leaves_out_the_editor_modules_of_plugins_and_a_missing_one_stops_the_preparation(self, fixture: DesktopFixture):
+        app = self.app(fixture)
+        contribution = {"type": "web.editorModule", "platforms": ["web"], "file": "web/inspectors.js"}
+        folder = fixture.plugin(app, "kit", ["web"], [contribution], {"web/inspectors.js": "export default class Inspectors {\n    start(context) {}\n}\n"})
+        document = json.loads((app / "haylen.json").read_text(encoding="utf-8"))
+        document["plugins"]["kit"] = {}
+        (app / "haylen.json").write_text(json.dumps(document), encoding="utf-8")
+        product = fixture.resolve(app, "web")
+        project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+        assert not list(project.rglob("inspectors.js"))
+
+        (folder / "web" / "inspectors.js").unlink()
+        product = fixture.resolve(app, "web")
+        with pytest.raises(InvalidContributionError, match=re.escape('The editor module "web/inspectors.js" of the contribution "web.editorModule" of the plugin "kit"')):
+            WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
+
     def test_the_file_types_of_plugins_join_the_file_handlers_of_the_manifest(self, fixture: DesktopFixture):
         level = {"type": "fileType", "platforms": ["web"], "identifier": "com.example.level", "name": "Island level", "extensions": ["level", "lvl"], "mimeTypes": ["application/x-island-level"]}
         app = fixture.app({"plugins": {"files": {}}}, "garden")
