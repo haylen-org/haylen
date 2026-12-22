@@ -7,9 +7,9 @@
 
 namespace haylen::animation3d {
 
-ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds) : ModifierPose3D(moved, modelRoom, skeletonWorld, seconds, Ground{}) {}
+ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds) : ModifierPose3D(moved, modelRoom, skeletonWorld, seconds, Surroundings{}) {}
 
-ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds, Ground under) : pose(moved), model(modelRoom), world(skeletonWorld), deltaSeconds(seconds), ground(under) {
+ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds, Surroundings around) : pose(moved), model(modelRoom), world(skeletonWorld), deltaSeconds(seconds), surroundings(around) {
     if (model.size() != pose.getSkeleton().getBoneCount()) {
         throw std::invalid_argument("The pose of a skeleton modifier needs room for the model transform of every bone.");
     }
@@ -71,11 +71,21 @@ math::Transform3D ModifierPose3D::resolve(const SkeletonModifier3D::Target& targ
 }
 
 std::optional<Ground3D::Hit> ModifierPose3D::castGround(const math::Ray3D& ray, std::span<const std::string> categories) const {
-    if (ground.service == nullptr || ground.tree == nullptr) {
+    if (surroundings.ground == nullptr || surroundings.tree == nullptr) {
         return std::nullopt;
     }
 
-    return ground.service->cast(*ground.tree, ray, categories);
+    return surroundings.ground->cast(*surroundings.tree, ray, categories);
+}
+
+const xr::Hand* ModifierPose3D::findHand(xr::SessionClient::Handedness side) const noexcept {
+    for (const xr::Hand& hand : surroundings.hands) {
+        if (hand.handedness == side && hand.tracked) {
+            return &hand;
+        }
+    }
+
+    return nullptr;
 }
 
 math::Vec3 ModifierPose3D::getBoneAxis(std::size_t bone) const {

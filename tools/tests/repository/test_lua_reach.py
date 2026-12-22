@@ -55,6 +55,7 @@ class LuaReachTest:
             "haylen/3d/animation/LookAt3D.hpp": "Lua makes the skeleton modifier of the kind `lookAt` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/SplineIk3D.hpp": "Lua makes the skeleton modifier of the kind `spline` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/SpringBones3D.hpp": "Lua makes the skeleton modifier of the kind `springBones` from the description of `animator:addModifier`, which names its settings.",
+            "haylen/3d/animation/TrackedHand3D.hpp": "Lua makes the skeleton modifier of the kind `trackedHand` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/TwistDistribution3D.hpp": "Lua makes the skeleton modifier of the kind `twistDistribution` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/TwoBoneIk3D.hpp": "Lua makes the skeleton modifier of the kind `twoBone` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/graphics/Denoiser3D.hpp": "The screen effects of the 3D renderer and of C++ plugins denoise their images with it.",

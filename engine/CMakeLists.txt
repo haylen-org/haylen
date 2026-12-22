@@ -1484,6 +1484,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/SplineIk3D.cpp
     src/3d/animation/SpringBones3D.cpp
     src/3d/animation/Track3D.cpp
+    src/3d/animation/TrackedHand3D.cpp
     src/3d/animation/TwistDistribution3D.cpp
     src/3d/animation/TwoBoneIk3D.cpp
 )

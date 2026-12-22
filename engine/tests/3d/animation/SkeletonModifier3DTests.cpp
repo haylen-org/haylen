@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -28,6 +29,7 @@
 #include "haylen/3d/animation/SkeletonModifiers3D.hpp"
 #include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/SpringBones3D.hpp"
+#include "haylen/3d/animation/TrackedHand3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -40,6 +42,8 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/xr/Hand.hpp"
+#include "haylen/xr/SessionClient.hpp"
 
 namespace haylen::animation3d {
 
@@ -138,10 +142,24 @@ class SkeletonModifier3DTest : public ::testing::Test {
         const std::shared_ptr<nodes3d::NodeTree3D> tree = nodes3d::NodeTree3D::create();
         for (std::size_t update = 0; update < updates; ++update) {
             posed.pose.setRest();
-            ModifierPose3D moved(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.service = &ground, .tree = tree.get()});
+            ModifierPose3D moved(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.ground = &ground, .tree = tree.get()});
             modifier.apply(moved);
         }
         return posed.positionOf(bone);
+    }
+
+    // A hand that lies flat along x with its back up, with the wrist at the origin and an index finger of three bones.
+    static std::shared_ptr<const Skeleton3D> hand() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+            {.name = "Wrist"},
+            {.name = "IndexProximal", .parent = 0, .rest = {.position = {0.1F, 0.0F, 0.0F}}},
+            {.name = "IndexIntermediate", .parent = 1, .rest = {.position = {0.04F, 0.0F, 0.0F}}},
+            {.name = "IndexEnd", .parent = 2, .rest = {.position = {0.03F, 0.0F, 0.0F}}},
+        });
+    }
+
+    static void place(xr::Hand& tracked, xr::Hand::Joint joint, math::Vec3 position, math::Quat orientation = {}) {
+        tracked.joints[static_cast<std::size_t>(joint)].location = {.tracked = true, .pose = {.position = position, .orientation = orientation}};
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected, float tolerance) {
@@ -348,6 +366,46 @@ TEST_F(SkeletonModifier3DTest, EasesTheFeetOntoTheGroundAndKeepsTheirPlaceInTheS
 
     EXPECT_THROW(FootPlacement3D(FootPlacement3D::Settings{}), std::invalid_argument);
     EXPECT_THROW(FootPlacement3D({.legs = {{.upper = "Hip", .middle = "Knee", .end = "Foot"}}, .depth = -1.0F}), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, MovesTheHandOfAnAvatarAsXrTracksTheHandOfThePerson) {
+    using Joint = xr::Hand::Joint;
+    Posed posed(hand());
+    TrackedHand3D tracked({.bones = {{Joint::Wrist, "Wrist"}, {Joint::IndexProximal, "IndexProximal"}, {Joint::IndexIntermediate, "IndexIntermediate"}}});
+    tracked.bind(posed.pose.getSkeleton());
+
+    // The person holds the hand flat along negative z, as the joints of XR look, with the last joint of the index bent down.
+    xr::Hand person;
+    person.handedness = xr::SessionClient::Handedness::Left;
+    person.tracked = true;
+    place(person, Joint::Wrist, {1.0F, 1.0F, 0.0F});
+    place(person, Joint::MiddleProximal, {1.0F, 1.0F, -0.1F});
+    place(person, Joint::IndexProximal, {1.0F, 1.0F, -0.1F});
+    place(person, Joint::IndexIntermediate, {1.0F, 1.0F, -0.14F}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, -math::Math::kPi / 2.0F));
+    place(person, Joint::IndexDistal, {1.0F, 0.98F, -0.14F});
+    const std::array<xr::Hand, 1> hands{person};
+
+    ModifierPose3D moved(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.hands = hands});
+    tracked.apply(moved);
+    expectNear(posed.positionOf(0), {1.0F, 1.0F, 0.0F}, 1e-4F);
+    expectNear(posed.positionOf(1), {1.0F, 1.0F, -0.1F}, 1e-4F);
+    expectNear(posed.view().getModel(2).rotation.rotate({1.0F, 0.0F, 0.0F}), {0.0F, -1.0F, 0.0F}, 1e-4F);
+    expectNear(posed.view().getModel(2).rotation.rotate({0.0F, 1.0F, 0.0F}), {0.0F, 0.0F, -1.0F}, 1e-4F);
+    expectNear(posed.positionOf(3), {1.0F, 0.97F, -0.14F}, 1e-4F);
+
+    // The other hand of the person moves nothing.
+    Posed untouched(hand());
+    TrackedHand3D right({.hand = xr::SessionClient::Handedness::Right, .bones = {{Joint::Wrist, "Wrist"}}});
+    right.bind(untouched.pose.getSkeleton());
+    ModifierPose3D still(untouched.pose, untouched.room, math::Transform3D{}, 1.0F / 60.0F, {.hands = hands});
+    right.apply(still);
+    expectNear(untouched.positionOf(1), {0.1F, 0.0F, 0.0F}, 1e-6F);
+
+    EXPECT_THROW(TrackedHand3D({.bones = {{Joint::IndexProximal, "IndexProximal"}}}), std::invalid_argument);
+    EXPECT_THROW(TrackedHand3D({.bones = {{Joint::Wrist, "Wrist"}, {Joint::IndexTip, "IndexEnd"}}}), std::invalid_argument);
+    EXPECT_THROW(TrackedHand3D({.hand = xr::SessionClient::Handedness::None, .bones = {{Joint::Wrist, "Wrist"}}}), std::invalid_argument);
+    TrackedHand3D twice({.bones = {{Joint::Wrist, "Wrist"}, {Joint::IndexProximal, "Wrist"}}});
+    EXPECT_THROW(twice.bind(posed.pose.getSkeleton()), std::invalid_argument);
 }
 
 TEST_F(SkeletonModifier3DTest, SharesTheTurnOfALookAmongItsBonesWithinItsLargestAngle) {
