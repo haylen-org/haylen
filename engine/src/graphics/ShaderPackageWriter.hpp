@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -19,6 +20,8 @@ class ShaderPackageWriter final {
     // The number of sources that one chunk holds at most, and the level of zstd of the index and the chunks, as the shader compiler writes them.
     static constexpr std::size_t kChunkSources = 16;
     static constexpr int kCompressionLevel = 19;
+    // The chunks of a target compress with its dictionary while its sources hold at least this many times the bytes of the dictionary, since the dictionaries of the engine pay for their own bytes from four to seven times.
+    static constexpr std::size_t kDictionaryShare = 10;
 
     // The code of a source, with the Metal library that follows it in its chunk.
     struct Source {
@@ -38,6 +41,8 @@ class ShaderPackageWriter final {
         std::vector<ShaderPackage::Layout> layouts{};
         std::vector<ShaderPackage::Interface> interfaces{};
         std::vector<ShaderPackage::Program> programs{};
+        // The dictionary of each target, which its chunks compress with while it spans more than one chunk and its sources hold at least `kDictionaryShare` times the bytes of the dictionary.
+        std::map<std::uint8_t, std::vector<std::byte>> dictionaries{};
     };
 
     ShaderPackageWriter() = delete;
@@ -50,8 +55,10 @@ class ShaderPackageWriter final {
 
   private:
     class Bytes;
+    class Digest;
 
     [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes);
+    [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes, const Digest& digest);
     static void writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents);
     static void writeLayout(Bytes& index, const ShaderPackage::Layout& layout);
     static void writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members);

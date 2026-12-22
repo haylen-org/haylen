@@ -5,6 +5,8 @@
 #include <bit>
 #include <format>
 #include <iterator>
+#include <memory>
+#include <new>
 #include <stdexcept>
 #include <utility>
 
@@ -53,6 +55,23 @@ class ShaderPackageWriter::Bytes final {
     std::vector<std::uint8_t> bytes;
 };
 
+// The digest that zstd makes of a dictionary once, which compresses every chunk that the dictionary serves.
+class ShaderPackageWriter::Digest final {
+  public:
+    explicit Digest(std::span<const std::uint8_t> dictionary) : digest(ZSTD_createCDict(dictionary.data(), dictionary.size(), kCompressionLevel), &ZSTD_freeCDict) {
+        if (!digest) {
+            throw std::bad_alloc();
+        }
+    }
+
+    [[nodiscard]] const ZSTD_CDict* get() const noexcept {
+        return digest.get();
+    }
+
+  private:
+    std::unique_ptr<ZSTD_CDict, decltype(&ZSTD_freeCDict)> digest;
+};
+
 std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     Bytes index;
     index.writeString(contents.name);
@@ -91,12 +110,14 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
 
     // The sources split into chunks of consecutive sources of one target, at most `kChunkSources` each, and every chunk holds the code of its sources, each followed by its library.
     std::vector<std::vector<std::uint8_t>> chunks;
+    std::vector<std::uint8_t> chunkTargets;
     std::vector<std::pair<std::size_t, std::size_t>> places;
     std::size_t inChunk = 0;
     for (std::size_t place = 0; place < contents.sources.size(); ++place) {
         const Source& source = contents.sources[place];
         if (chunks.empty() || inChunk == kChunkSources || contents.sources[place - 1].target != source.target) {
             chunks.emplace_back();
+            chunkTargets.push_back(source.target);
             inChunk = 0;
         }
 
@@ -111,14 +132,50 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         ++inChunk;
     }
 
+    // The chunks of a target compress with its dictionary while the target spans more than one chunk and its sources hold at least `kDictionaryShare` times the bytes of the dictionary.
+    std::vector<const std::vector<std::byte>*> dictionaries;
+    std::vector<std::uint8_t> chunkDictionaries(chunks.size(), 0);
+    for (std::size_t first = 0; first < chunks.size();) {
+        const std::uint8_t target = chunkTargets[first];
+        std::size_t end = first;
+        std::size_t plainSize = 0;
+        while (end < chunks.size() && chunkTargets[end] == target) {
+            plainSize += chunks[end].size();
+            ++end;
+        }
+
+        const auto dictionary = contents.dictionaries.find(target);
+        if (dictionary != contents.dictionaries.end() && end - first > 1 && plainSize >= kDictionaryShare * dictionary->second.size()) {
+            dictionaries.push_back(&dictionary->second);
+            std::fill(chunkDictionaries.begin() + static_cast<std::ptrdiff_t>(first), chunkDictionaries.begin() + static_cast<std::ptrdiff_t>(end), static_cast<std::uint8_t>(dictionaries.size()));
+        }
+
+        first = end;
+    }
+
+    // The dictionaries come first in the area after the index, each compressed on its own, and the chunks follow them.
     std::vector<std::vector<std::uint8_t>> packed;
+    std::vector<Digest> digests;
     std::size_t offset = 0;
-    index.writeCount(chunks.size(), 4);
-    for (const std::vector<std::uint8_t>& chunk : chunks) {
-        packed.push_back(compress(chunk));
+    index.writeCount(dictionaries.size(), 1);
+    for (const std::vector<std::byte>* dictionary : dictionaries) {
+        const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(dictionary->data()), dictionary->size());
+        packed.push_back(compress(bytes));
+        digests.emplace_back(bytes);
         index.writeCount(offset, 4);
         index.writeCount(packed.back().size(), 4);
-        index.writeCount(chunk.size(), 4);
+        index.writeCount(bytes.size(), 4);
+        offset += packed.back().size();
+    }
+
+    index.writeCount(chunks.size(), 4);
+    for (std::size_t chunk = 0; chunk < chunks.size(); ++chunk) {
+        const std::uint8_t dictionary = chunkDictionaries[chunk];
+        packed.push_back(dictionary == 0 ? compress(chunks[chunk]) : compress(chunks[chunk], digests[dictionary - 1U]));
+        index.writeCount(offset, 4);
+        index.writeCount(packed.back().size(), 4);
+        index.writeCount(chunks[chunk].size(), 4);
+        index.writeByte(dictionary);
         offset += packed.back().size();
     }
 
@@ -156,8 +213,8 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     file.writeCount(packedIndex.size(), 4);
     file.writeCount(index.get().size(), 4);
     file.writeBytes(packedIndex);
-    for (const std::vector<std::uint8_t>& chunk : packed) {
-        file.writeBytes(chunk);
+    for (const std::vector<std::uint8_t>& part : packed) {
+        file.writeBytes(part);
     }
 
     return std::move(file.get());
@@ -329,6 +386,22 @@ void ShaderPackageWriter::writeBindings(Bytes& index, const std::vector<ShaderPa
     }
 }
 
+std::vector<std::uint8_t> ShaderPackageWriter::compress(std::span<const std::uint8_t> bytes, const Digest& digest) {
+    const std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> context(ZSTD_createCCtx(), &ZSTD_freeCCtx);
+    if (!context) {
+        throw std::bad_alloc();
+    }
+
+    std::vector<std::uint8_t> packed(ZSTD_compressBound(bytes.size()));
+    const std::size_t size = ZSTD_compress_usingCDict(context.get(), packed.data(), packed.size(), bytes.data(), bytes.size(), digest.get());
+    if (ZSTD_isError(size) != 0) {
+        throw std::runtime_error(std::format("A shader package cannot be compressed, and zstd reports \"{}\".", ZSTD_getErrorName(size)));
+    }
+
+    packed.resize(size);
+    return packed;
+}
+
 std::vector<std::uint8_t> ShaderPackageWriter::compress(std::span<const std::uint8_t> bytes) {
     std::vector<std::uint8_t> packed(ZSTD_compressBound(bytes.size()));
     const std::size_t size = ZSTD_compress(packed.data(), packed.size(), bytes.data(), bytes.size(), kCompressionLevel);
@@ -392,10 +465,18 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
         }
     }
 
+    // Each target keeps the dictionary of the chunk of its first kept source, which the writer uses while the kept sources still hold enough bytes for it.
     for (std::size_t index = 0; index < usedSources.size(); ++index) {
-        if (usedSources[index]) {
-            const ShaderPackage::SourceBytes bytes = package.getSource(index);
-            kept.sources.push_back({.target = package.getSources()[index].target, .code = {bytes.code.begin(), bytes.code.end()}, .library = {bytes.library.begin(), bytes.library.end()}});
+        if (!usedSources[index]) {
+            continue;
+        }
+
+        const std::uint8_t target = package.getSources()[index].target;
+        const ShaderPackage::SourceBytes bytes = package.getSource(index);
+        kept.sources.push_back({.target = target, .code = {bytes.code.begin(), bytes.code.end()}, .library = {bytes.library.begin(), bytes.library.end()}});
+        const std::span<const std::byte> dictionary = kept.dictionaries.contains(target) ? std::span<const std::byte>() : package.getSourceDictionary(index);
+        if (!dictionary.empty()) {
+            kept.dictionaries.emplace(target, std::vector<std::byte>(dictionary.begin(), dictionary.end()));
         }
     }
 

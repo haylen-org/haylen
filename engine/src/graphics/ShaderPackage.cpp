@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <memory>
+#include <new>
 
 #include <zstd.h>
 
@@ -77,9 +79,10 @@ std::shared_ptr<const ShaderPackage> ShaderPackage::open(std::unique_ptr<io::Pac
     }
 
     // Only the header and the packed index are read now, and the area of the chunks stays in the file until a source asks for its chunk.
-    package->indexBytes = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength);
+    package->indexBytes = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength, {});
     package->readIndex(size - kHeaderSize - packedSize);
     package->chunkArea = kHeaderSize + packedSize;
+    package->decodedDictionaries.resize(package->dictionaries.size());
     package->decoded.resize(package->chunks.size());
     return package;
 }
@@ -137,15 +140,20 @@ void ShaderPackage::readIndex(std::uint64_t area) {
         targets.push_back(read);
     }
 
+    const std::uint8_t dictionaryCount = cursor.readByte();
+    for (std::uint8_t dictionary = 0; dictionary < dictionaryCount; ++dictionary) {
+        dictionaries.push_back(readPart(cursor, area, kMaxDictionaryLength));
+    }
+
     const std::uint32_t chunkCount = cursor.readWord();
-    if (chunkCount > index.size() / 12) {
+    if (chunkCount > index.size() / 13) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
     chunks.reserve(chunkCount);
     for (std::uint32_t chunk = 0; chunk < chunkCount; ++chunk) {
-        const Chunk read{.offset = cursor.readWord(), .size = cursor.readWord(), .length = cursor.readWord()};
-        if (read.offset > area || read.size > area - read.offset || read.length > kMaxChunkLength) {
+        const Chunk read{.part = readPart(cursor, area, kMaxChunkLength), .dictionary = cursor.readByte()};
+        if (read.dictionary > dictionaries.size()) {
             throw ShaderPackageError(ShaderPackageError::Problem::Code);
         }
 
@@ -164,7 +172,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
             throw ShaderPackageError(ShaderPackageError::Problem::MissingSource);
         }
 
-        const std::uint32_t length = chunks[read.chunk].length;
+        const std::uint32_t length = chunks[read.chunk].part.length;
         if (read.offset > length || std::uint64_t{read.size} + read.librarySize > length - read.offset || read.size == 0) {
             throw ShaderPackageError(ShaderPackageError::Problem::Code);
         }
@@ -437,13 +445,19 @@ std::vector<ShaderPackage::Binding> ShaderPackage::readBindings(Cursor& index) {
     return bindings;
 }
 
-std::vector<std::byte> ShaderPackage::decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit) {
+// A part that a dictionary compressed decompresses with it, and every other part with an empty one.
+std::vector<std::byte> ShaderPackage::decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit, std::span<const std::byte> dictionary) {
     if (length > limit || ZSTD_getFrameContentSize(packed.data(), packed.size()) != length) {
         throw ShaderPackageError(ShaderPackageError::Problem::Code);
     }
 
+    const std::unique_ptr<ZSTD_DCtx, decltype(&ZSTD_freeDCtx)> context(ZSTD_createDCtx(), &ZSTD_freeDCtx);
+    if (!context) {
+        throw std::bad_alloc();
+    }
+
     std::vector<std::byte> plain(length);
-    const std::size_t written = ZSTD_decompress(plain.data(), plain.size(), packed.data(), packed.size());
+    const std::size_t written = ZSTD_decompress_usingDict(context.get(), plain.data(), plain.size(), packed.data(), packed.size(), dictionary.data(), dictionary.size());
     if (ZSTD_isError(written) != 0 || written != length) {
         throw ShaderPackageError(ShaderPackageError::Problem::Code);
     }
@@ -451,27 +465,57 @@ std::vector<std::byte> ShaderPackage::decompress(std::span<const std::uint8_t> p
     return plain;
 }
 
-ShaderPackage::SourceBytes ShaderPackage::getSource(std::size_t index) const {
-    const Source& source = sources.at(index);
-    std::shared_ptr<const std::vector<std::byte>> chunk;
+// A part lies inside the area after the index and declares a size that the reader takes.
+ShaderPackage::Part ShaderPackage::readPart(Cursor& index, std::uint64_t area, std::size_t limit) {
+    const Part read{.offset = index.readWord(), .size = index.readWord(), .length = index.readWord()};
+    if (read.offset > area || read.size > area - read.offset || read.length > limit) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Code);
+    }
+
+    return read;
+}
+
+// Two threads that ask for one part at once may both decode it, and the first one keeps it.
+std::shared_ptr<const std::vector<std::byte>> ShaderPackage::decodeOnce(std::shared_ptr<const std::vector<std::byte>>& slot, const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const {
     {
         const std::scoped_lock lock(decoding);
-        chunk = decoded[source.chunk];
-    }
-
-    // Two threads that ask for one chunk at once may both decode it, and the first one keeps it.
-    if (!chunk) {
-        const Chunk& place = chunks[source.chunk];
-        auto made = std::make_shared<const std::vector<std::byte>>(decompress(readRange(chunkArea + place.offset, place.size), place.length, kMaxChunkLength));
-        const std::scoped_lock lock(decoding);
-        if (!decoded[source.chunk]) {
-            decoded[source.chunk] = std::move(made);
+        if (slot) {
+            return slot;
         }
-
-        chunk = decoded[source.chunk];
     }
 
-    const std::span<const std::byte> all(*chunk);
+    auto made = std::make_shared<const std::vector<std::byte>>(decompress(readRange(chunkArea + part.offset, part.size), part.length, limit, dictionary));
+    const std::scoped_lock lock(decoding);
+    if (!slot) {
+        slot = std::move(made);
+    }
+
+    return slot;
+}
+
+std::span<const std::byte> ShaderPackage::getSourceDictionary(std::size_t index) const {
+    const std::uint8_t dictionary = chunks[sources.at(index).chunk].dictionary;
+    if (dictionary == 0) {
+        return {};
+    }
+
+    return *decodeOnce(decodedDictionaries[dictionary - 1U], dictionaries[dictionary - 1U], kMaxDictionaryLength, {});
+}
+
+ShaderPackage::SourceBytes ShaderPackage::getSource(std::size_t index) const {
+    const Source& source = sources.at(index);
+    std::shared_ptr<const std::vector<std::byte>> plain;
+    {
+        const std::scoped_lock lock(decoding);
+        plain = decoded[source.chunk];
+    }
+
+    // The dictionary is read only for a chunk that no thread decoded yet.
+    if (!plain) {
+        plain = decodeOnce(decoded[source.chunk], chunks[source.chunk].part, kMaxChunkLength, getSourceDictionary(index));
+    }
+
+    const std::span<const std::byte> all(*plain);
     return {.code = all.subspan(source.offset, source.size), .library = all.subspan(source.offset + source.size, source.librarySize)};
 }
 

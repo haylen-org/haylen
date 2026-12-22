@@ -357,6 +357,14 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
 
     // Every chunk lies inside the file and decodes to the size it declares, and every program names a reflection of the file.
     EXPECT_EQ(readError(std::span(valid).first(valid.size() - 1)), Problem::Code);
+
+    // The dictionary of the first chunk follows the name of the package, the counts of its features and properties, its targets, the count of its dictionaries and chunks and the place of the chunk, and names a dictionary that the package holds or none.
+    std::vector<std::uint8_t> index = test::ShaderPackages::index(valid);
+    const std::size_t dictionary = 2 + test::ShaderPackages::small().name.size() + 1 + 2 + 3 + 1 + 4 + 12;
+    ASSERT_EQ(index.at(dictionary), 0U);
+    index[dictionary] = 1;
+    EXPECT_EQ(readError(test::ShaderPackages::withIndex(valid, index)), Problem::Code);
+
     Contents unnamed = test::ShaderPackages::small();
     sprite(unnamed).codes[0].layout = 1;
     EXPECT_THROW(static_cast<void>(test::ShaderPackages::write(unnamed)), std::invalid_argument);
@@ -629,6 +637,52 @@ TEST_F(ShaderTest, TakesThePropertiesOfTheContentsItReloads) {
 }
 
 // Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
+// The chunks of a target compress with its dictionary while the target spans more than one chunk and its sources hold ten times the bytes of the dictionary, and a package that keeps some programs keeps the dictionary while their sources still do.
+TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesHoldEnoughBytes) {
+    Contents contents = test::ShaderPackages::small();
+    const std::vector<std::byte> line = test::ShaderPackages::bytes("frag_color = texture(sampler2D(mask, mask_sampler), uv) * tint;\n");
+    std::vector<std::byte> dictionary;
+    while (dictionary.size() < 16384) {
+        dictionary.insert(dictionary.end(), line.begin(), line.end());
+    }
+
+    // Each program of a stage of its own reads code of 8 KiB, so the sources of all of them hold more than ten times the dictionary and those of the first eighteen less, over two chunks.
+    const graphics::ShaderPackage::Program first = sprite(contents);
+    std::set<std::string, std::less<>> few;
+    for (std::size_t copy = 0; copy < 4 * graphics::ShaderPackageWriter::kChunkSources; ++copy) {
+        std::vector<std::byte> code = test::ShaderPackages::bytes(std::format("// The stage {}.\n", copy));
+        while (code.size() < 8192) {
+            code.insert(code.end(), line.begin(), line.end());
+        }
+
+        contents.sources.push_back({.target = test::ShaderPackages::kGlsl430, .code = std::move(code)});
+        graphics::ShaderPackage::Program program{.name = contents.names.emplace_back(std::format("stage_{}", copy)), .program = first.program};
+        if (copy < 18) {
+            few.emplace(program.name);
+        }
+
+        program.codes.push_back(first.codes.back());
+        program.codes.back().fragment = contents.sources.size() - 1;
+        contents.programs.push_back(std::move(program));
+    }
+
+    contents.dictionaries.emplace(test::ShaderPackages::kGlsl430, dictionary);
+    const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(test::ShaderPackages::write(contents));
+    const std::size_t last = package->getSources().size() - 1;
+    EXPECT_TRUE(std::ranges::equal(package->getSourceDictionary(last), dictionary));
+    EXPECT_TRUE(package->getSourceDictionary(0).empty());
+    EXPECT_TRUE(std::ranges::equal(package->getSource(last).code, contents.sources.back().code));
+
+    const Contents all = graphics::ShaderPackageWriter::keep(*package, [](const graphics::ShaderPackage::Program& program) { return program.name != "sprite"; });
+    const std::shared_ptr<const graphics::ShaderPackage> kept = graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(all));
+    EXPECT_TRUE(std::ranges::equal(kept->getSourceDictionary(kept->getSources().size() - 1), dictionary));
+
+    const Contents some = graphics::ShaderPackageWriter::keep(*package, [&few](const graphics::ShaderPackage::Program& program) { return few.contains(program.name); });
+    const std::shared_ptr<const graphics::ShaderPackage> fewer = graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(some));
+    EXPECT_TRUE(fewer->getSourceDictionary(fewer->getSources().size() - 1).empty());
+    EXPECT_TRUE(std::ranges::equal(fewer->getSource(fewer->getSources().size() - 1).code, package->getSource(19).code));
+}
+
 TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "mesh3d.shader");
     const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);

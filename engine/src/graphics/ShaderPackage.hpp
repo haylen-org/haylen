@@ -20,7 +20,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 15;
+    static constexpr std::uint32_t kVersion = 16;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `dxil`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
@@ -45,8 +45,9 @@ class ShaderPackage final {
     static constexpr std::uint8_t kMaxAccess = 2;
     static constexpr std::uint8_t kMaxImageFormat = 12;
 
-    // The largest index and chunk a package declares, past which the reader refuses it before it allocates their bytes.
+    // The largest index, dictionary and chunk a package declares, past which the reader refuses it before it allocates their bytes.
     static constexpr std::size_t kMaxIndexLength = std::size_t{64} << 20;
+    static constexpr std::size_t kMaxDictionaryLength = std::size_t{8} << 20;
     static constexpr std::size_t kMaxChunkLength = std::size_t{64} << 20;
 
     // A feature of the variants, with the defines it compiles with, or with the boolean constant of a feature of "@constant", which the code of the targets that specialize constants keeps at the id of the place of the feature.
@@ -209,10 +210,17 @@ class ShaderPackage final {
         std::vector<Code> codes{};
     };
 
-    struct Chunk {
+    // Where a compressed part lies after the index, and its size before and after it decompresses.
+    struct Part {
         std::uint32_t offset = 0;
         std::uint32_t size = 0;
         std::uint32_t length = 0;
+    };
+
+    // A chunk of code and the dictionary it compresses with, counted from 1, or 0 for a chunk without one.
+    struct Chunk {
+        Part part{};
+        std::uint8_t dictionary = 0;
     };
 
     struct Source {
@@ -268,6 +276,9 @@ class ShaderPackage final {
     // The number of chunks decoded so far.
     [[nodiscard]] std::size_t getDecodedChunkCount() const;
 
+    // Reads and decodes the dictionary that the chunk of a source compresses with the first time it is asked for, and returns it, empty for a chunk without one. Throws `ShaderPackageError` for a dictionary that does not decompress to the size it declares.
+    [[nodiscard]] std::span<const std::byte> getSourceDictionary(std::size_t index) const;
+
     // The names of the features that a key holds, in the order of the features.
     [[nodiscard]] std::vector<std::string_view> getFeatureNames(std::uint64_t key) const;
 
@@ -308,7 +319,9 @@ class ShaderPackage final {
 
     ShaderPackage() = default;
 
-    [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit);
+    [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit, std::span<const std::byte> dictionary);
+    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> decodeOnce(std::shared_ptr<const std::vector<std::byte>>& slot, const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const;
+    [[nodiscard]] static Part readPart(Cursor& index, std::uint64_t area, std::size_t limit);
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
@@ -328,6 +341,7 @@ class ShaderPackage final {
     std::vector<Feature> features;
     std::vector<Property> properties;
     std::vector<std::uint8_t> targets;
+    std::vector<Part> dictionaries;
     std::vector<Chunk> chunks;
     std::vector<Source> sources;
     std::vector<Layout> layouts;
@@ -335,6 +349,7 @@ class ShaderPackage final {
     std::vector<Program> programs;
 
     mutable std::mutex decoding;
+    mutable std::vector<std::shared_ptr<const std::vector<std::byte>>> decodedDictionaries;
     mutable std::vector<std::shared_ptr<const std::vector<std::byte>>> decoded;
 };
 
