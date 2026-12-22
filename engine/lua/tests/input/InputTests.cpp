@@ -899,6 +899,32 @@ TEST_F(InputTest, ReadsAndRumblesTheDevicesOfPlugins) {
     EXPECT_NE(lua("input.rumbleDevice(" + std::to_string(id) + ")").find("was removed or its owner ended"), std::string::npos);
 }
 
+// A source of an action stands in for the bindings of the action to the controls of its layouts until its owner ends.
+TEST_F(InputTest, ReadsTheSourcesOfActionsInPlaceOfTheirBindings) {
+    const haylen::input::DevicesClient devices(fixture.engine().findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
+    const std::array<HaylenInputDevicesControl, 1> controls{haylen::input::DevicesClient::Control::toC({.name = "brake", .kind = haylen::input::ControlKind::Axis})};
+    Pedals pedals;
+    const HaylenHandle id = devices.add(pedals.getClient(), {.layout = "pedals", .name = "Test Pedals", .controls = controls}, 0);
+    const std::array<HaylenInputDevicesValue, 1> values{haylen::input::DevicesClient::Value::toC({.control = 0, .value = {1.0F, 0.0F, 0.0F, 0.0F}})};
+    devices.write(id, values);
+    lua("input.loadActions({actions = {{name = 'stop', type = 'button', bindings = {'<pedals>/brake'}}}}) holder = {} source = input.addActionSource('stop', {'pedals'}, {owner = holder})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "false");
+
+    lua("input.updateActionSource(source, 1)");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "true");
+
+    lua("input.updateActionSource(source, 0) holder = nil collectgarbage()");
+    fixture.frames(2);
+    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "true");
+    lua("local removed = input.addActionSource('stop', {'pedals'}) input.removeActionSource(removed)");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "true");
+    EXPECT_NE(lua("input.addActionSource('stop', {1})").find("entry 1 is not one"), std::string::npos);
+    devices.remove(id);
+}
+
 TEST(InputBindingTest, ReportsThePointerCapture) {
     test::LuaFixture fixture;
     fixture.runLua("input = require('haylen.input')");

@@ -15,6 +15,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/input/ActionSources.hpp"
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/DeviceState.hpp"
@@ -196,6 +197,14 @@ class Input final {
     [[nodiscard]] bool isControlPressed(std::string_view path) const;
     [[nodiscard]] bool isControlReleased(std::string_view path) const;
 
+    // The actions that systems with bindings of their own read for the app, which every action map reads in place of the bindings that they stand in for.
+    [[nodiscard]] ActionSources& getActionSources() noexcept {
+        return actionSources;
+    }
+    [[nodiscard]] const ActionSources& getActionSources() const noexcept {
+        return actionSources;
+    }
+
     // The filters that take input as it arrives, before this state, the UI and the app read it.
     [[nodiscard]] Filters& getFilters() noexcept {
         return filters;
@@ -269,6 +278,7 @@ class Input final {
     float rotary = 0.0F;
     std::vector<DisplayScroll> displayScrolls;
     std::vector<DeviceState> devices;
+    ActionSources actionSources;
     Filters filters;
     Recognizers recognizers;
     GlyphSets glyphSets;

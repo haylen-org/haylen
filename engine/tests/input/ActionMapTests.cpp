@@ -1,15 +1,18 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/ActionSources.hpp"
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/DeviceState.hpp"
@@ -162,6 +165,60 @@ TEST_F(ActionMapTest, ReadsTheControlsOfPluginsAndShapesBindingsWithModifiers) {
     for (const std::string_view text : invalid) {
         EXPECT_THROW(actions.load(core::Json::parse(text)), std::invalid_argument) << text;
     }
+}
+
+// A source of an action stands in for its bindings to the controls of its layouts and leaves its other bindings alone, until its owner ends.
+TEST_F(ActionMapTest, ReadsASourceOfAnActionInPlaceOfItsBindingsToTheLayoutsOfTheSource) {
+    // clang-format off
+    const core::Json document = core::Json::parse(R"({
+        "actions": [
+            {"name": "horn", "type": "button", "bindings": ["<wheel>/horn", "key:h"]},
+            {"name": "steer", "type": "axis", "positive": ["<wheel>/steer+"], "negative": ["<wheel>/steer-"]},
+            {"name": "look", "type": "vector", "bindings": ["<wheel>/shifter"]}
+        ]
+    })");
+    // clang-format on
+    ActionMap actions;
+    actions.load(document);
+    Input input;
+    VirtualInput virtualInput;
+    DeviceState wheel{.id = 1, .layout = "wheel", .name = "Test Wheel"};
+    wheel.controls = {{.name = "steer", .kind = ControlKind::Axis}, {.name = "horn", .kind = ControlKind::Button}, {.name = "shifter", .kind = ControlKind::Vector2}};
+    input.addDevice(std::move(wheel));
+    const std::array<math::Vec4, 3> values{math::Vec4{0.6F, 0.0F, 0.0F, 0.0F}, math::Vec4{1.0F, 0.0F, 0.0F, 0.0F}, math::Vec4{0.0F, 1.0F, 0.0F, 0.0F}};
+    input.updateDevice(1, values);
+
+    core::LifetimeSource owner;
+    ActionSources& sources = input.getActionSources();
+    const std::uint64_t horn = sources.add("horn", {"wheel"}, owner.getLifetime());
+    const std::uint64_t steer = sources.add("steer", {"wheel"}, owner.getLifetime());
+    const std::uint64_t look = sources.add("look", {"pedals", "wheel"}, owner.getLifetime());
+    actions.update(input, virtualInput, false);
+    EXPECT_FALSE(actions.isDown("horn"));
+    EXPECT_EQ(actions.getValue("steer"), 0.0F);
+    EXPECT_EQ(actions.getVector("look").y, 0.0F);
+
+    sources.update(horn, 1.0F, {});
+    sources.update(steer, -0.4F, {});
+    sources.update(look, 0.0F, {0.5F, 0.0F});
+    actions.update(input, virtualInput, false);
+    EXPECT_TRUE(actions.isPressed("horn"));
+    EXPECT_NEAR(actions.getValue("steer"), -0.4F, 1e-5F);
+    EXPECT_NEAR(actions.getVector("look").x, 0.5F, 1e-5F);
+
+    // The key of the horn still reads while its source rests.
+    sources.update(horn, 0.0F, {});
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::H), makeIdentityViewport());
+    actions.update(input, virtualInput, false);
+    EXPECT_TRUE(actions.isDown("horn"));
+
+    owner.end();
+    EXPECT_EQ(sources.find("steer"), nullptr);
+    actions.update(input, virtualInput, false);
+    EXPECT_NEAR(actions.getValue("steer"), 0.6F, 1e-5F);
+    EXPECT_NEAR(actions.getVector("look").y, 1.0F, 1e-5F);
+    EXPECT_THROW(static_cast<void>(sources.add("", {"wheel"}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(sources.add("horn", {}, {})), std::invalid_argument);
 }
 
 TEST_F(ActionMapTest, PressThresholdDecidesWhenAnActionIsDown) {

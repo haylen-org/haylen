@@ -1251,6 +1251,39 @@ for _, device in ipairs(input.devices()) do
 end
 ```
 
+#### input.addActionSource(action, layouts, options)
+
+Adds a source of an action of the app for a system that keeps bindings of its own, and returns its number. While the source is there, every action map reads the action from it in place of the bindings of the action to the controls of the layouts that the list `layouts` names, as the [input guide](../input/input.md#sources-of-actions) describes. The table `options` takes `owner`, whose end removes the source. A layout that is not a name raises `The layouts of a source of an action are names of layouts of devices, and entry <n> is not one.`.
+
+```lua
+local input = require('haylen.input')
+
+local source = input.addActionSource('jump', {'xrLeftHand', 'xrRightHand'}, {owner = self})
+input.updateActionSource(source, 1)
+```
+
+#### input.updateActionSource(source, value, vector)
+
+Sets what a source of an action reads from the next frame on: `value` for a button or an axis, and the `vector` for a vector action, `(0, 0)` when it is missing. A source that is gone keeps nothing.
+
+```lua
+local input = require('haylen.input')
+
+local source = input.addActionSource('move', {'xrLeftHand'})
+input.updateActionSource(source, 0, {0.5, 0})
+```
+
+#### input.removeActionSource(source)
+
+Removes a source of an action, so the action reads its bindings again.
+
+```lua
+local input = require('haylen.input')
+
+local source = input.addActionSource('jump', {'xrRightHand'})
+input.removeActionSource(source)
+```
+
 ### Text fields of the app
 
 A GUI that the app draws itself, such as one written in Lua over `haylen.graphics2d`, can edit text through the native text input of the platform. It works as the text fields of `haylen.ui` do, and it gets the on-screen keyboard, autocorrection and the input methods that compose Japanese, Chinese or Korean text. The app keeps the text and draws it. The platform reports every edit as a `textEdited` event with the field id `4294967296`, and its actions as a `textAction` event. One field edits at a time, and a text field of `haylen.ui` that takes the focus takes the keyboard over. The [text input guide](../ui/text-input.md) describes what each platform does.
@@ -2672,6 +2705,9 @@ scene.push({
 | `A rumble lasts a positive number of seconds.` | The `seconds` of `input.rumble` or `input.rumbleDevice` are not positive. |
 | `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".` | A path of `input.control`, `input.controlDown`, `input.controlPressed` or `input.controlReleased` is not a layout in angle brackets and a control. |
 | `The device <id> was removed or its owner ended.` | The device of `input.rumbleDevice` left. |
+| `A source of an action needs the name of the action.` | The `action` of `input.addActionSource` is empty. |
+| `A source of an action needs the layouts of the devices that it stands in for.` | The `layouts` of `input.addActionSource` are empty. |
+| `The layouts of a source of an action are names of layouts of devices, and entry <n> is not one.` | An entry of the `layouts` of `input.addActionSource` is not a string. |
 | `A text field needs its "text" as a string.` | The function `input.editText` got no `text` string. |
 | `The selection of a text field must run from 0 to the length of its text, with "selectionStart" not past "selectionEnd".` | The function `input.editText` got a bad selection. |
 | `The option "<option>" of a text field must be <names>.` | The `keyboard`, `returnKey` or `autocapitalize` of `input.editText` names an unknown value. |

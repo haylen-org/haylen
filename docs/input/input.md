@@ -221,6 +221,20 @@ ui.mount(ui.settingsRow{
 })
 ```
 
+### Sources of actions
+
+Some systems keep bindings of their own and let the person move an action to another button in their own screens, such as the action set of OpenXR that an [XR session](../xr/xr.md#sources-of-input) makes from the action map, whose runtime shows the actions of the app by name. Such a system adds a source of the action with `input.addActionSource(action, layouts, {owner})`, which names the layouts of the devices that it stands in for, and sets what it reads in every frame with `input.updateActionSource(source, value, vector)`. While the source is there, every action map reads the action from the source in place of its bindings to the controls of those layouts, so a button that the person moved away no longer presses it, while its other bindings, such as keys, still read. A source ends with its owner or with `input.removeActionSource`, and the action reads its bindings again. In C++, `input::Input::getActionSources()` holds them, `input::ActionSources::add` takes the action, the layouts and a `core::Lifetime` that ends the source with the plugin that added it, and `update` and `remove` take its number.
+
+```lua
+local input = require('haylen.input')
+
+local source = input.addActionSource('brake', {'pedals'}, {owner = self})
+
+function self:update(dt)
+    input.updateActionSource(source, self.system:read('brake'))
+end
+```
+
 ### When actions read as up
 
 Some presses never reach the actions, so a press that meant something else never fires an action by mistake.

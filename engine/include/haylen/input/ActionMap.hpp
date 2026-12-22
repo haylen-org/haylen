@@ -374,7 +374,8 @@ class ActionMap final {
     [[nodiscard]] math::Vec2 getBindingVector(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] math::Vec2 getTilt(const Input& input) const noexcept;
     [[nodiscard]] static math::Vec4 getControl(const Binding& binding, const Input& input) noexcept;
-    [[nodiscard]] float getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const Input& input, const VirtualInput& virtualInput) const noexcept;
+    [[nodiscard]] float getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept;
+    [[nodiscard]] static bool isStoodIn(const Binding& binding, const ActionSources::Source* source) noexcept;
     [[nodiscard]] std::string_view getVirtualName(const Binding& binding) const noexcept;
     [[nodiscard]] const State* find(std::string_view name) const noexcept;
     [[nodiscard]] bool isStickCaptured(std::size_t index, GamepadStick stick) const noexcept;

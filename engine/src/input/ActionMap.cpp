@@ -1053,15 +1053,25 @@ math::Vec2 ActionMap::getTilt(const Input& input) const noexcept {
     return strongest;
 }
 
-float ActionMap::getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const Input& input, const VirtualInput& virtualInput) const noexcept {
+float ActionMap::getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept {
     float result = 0.0F;
     for (std::size_t index = 0; index < list.size(); ++index) {
-        if (shadowed[index] == 0) {
+        if (shadowed[index] == 0 && !isStoodIn(list[index], source)) {
             result = std::max(result, list[index].modify(getBindingValue(list[index], input, virtualInput)));
         }
     }
 
     return result;
+}
+
+// A source of the action stands in for its bindings to the controls of its layouts, such as `<xrRightHand>/trigger`.
+bool ActionMap::isStoodIn(const Binding& binding, const ActionSources::Source* source) noexcept {
+    if (source == nullptr || binding.source != Binding::Source::Control || !binding.name.starts_with('<')) {
+        return false;
+    }
+
+    const std::size_t end = binding.name.find('>');
+    return end != std::string::npos && ActionSources::standsIn(*source, std::string_view(binding.name).substr(1, end - 1));
 }
 
 // The chords read the actions they name in the same frame, so they update after every other action.
@@ -1087,28 +1097,36 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
         next += lists[index]->size();
     }
 
+    // A source of the action reads with the bindings that it does not stand in for.
+    const ActionSources::Source* source = input.getActionSources().find(action.name);
+    const float sourceValue = source != nullptr ? source->value : 0.0F;
+    const math::Vec2 sourceVector = source != nullptr ? source->vector : math::Vec2{};
     const bool wasDown = state.down;
     switch (action.type) {
     case Action::Type::Button:
-        state.value = getStrongest(action.bindings, shadows[0], input, virtualInput);
+        state.value = std::max(getStrongest(action.bindings, shadows[0], source, input, virtualInput), sourceValue);
         state.vector = {};
         break;
-    case Action::Type::Axis:
-        state.value = std::clamp(getStrongest(action.positive, shadows[1], input, virtualInput) - getStrongest(action.negative, shadows[2], input, virtualInput), -1.0F, 1.0F);
+    case Action::Type::Axis: {
+        const float positive = getStrongest(action.positive, shadows[1], source, input, virtualInput);
+        const float negative = getStrongest(action.negative, shadows[2], source, input, virtualInput);
+        state.value = std::clamp(positive - negative + sourceValue, -1.0F, 1.0F);
         state.vector = {};
         break;
+    }
     case Action::Type::Vector: {
         math::Vec2 vector{
-            getStrongest(action.right, shadows[6], input, virtualInput) - getStrongest(action.left, shadows[5], input, virtualInput),
-            getStrongest(action.down, shadows[4], input, virtualInput) - getStrongest(action.up, shadows[3], input, virtualInput),
+            getStrongest(action.right, shadows[6], source, input, virtualInput) - getStrongest(action.left, shadows[5], source, input, virtualInput),
+            getStrongest(action.down, shadows[4], source, input, virtualInput) - getStrongest(action.up, shadows[3], source, input, virtualInput),
         };
 
         for (std::size_t index = 0; index < action.bindings.size(); ++index) {
-            if (shadows[0][index] == 0) {
+            if (shadows[0][index] == 0 && !isStoodIn(action.bindings[index], source)) {
                 vector += action.bindings[index].modify(getBindingVector(action.bindings[index], input, virtualInput));
             }
         }
 
+        vector += sourceVector;
         state.vector = vector.clampedLength(1.0F);
         state.value = state.vector.getLength();
         break;
