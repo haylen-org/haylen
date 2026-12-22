@@ -1,8 +1,16 @@
 import XCTest
 
 #if os(iOS)
-// TXT-019: the fields of a form open the keyboard of what they hold, its return keys walk the form and send it, and the fields keep what the person typed once the form is sent.
+// TXT-019: the fields of a form open the keyboard of what they hold, its return keys walk the form and send it, the fields keep what the person typed once the form is sent, and a password that the Passwords app keeps fills the email and the password of the sign in form.
 class FormTests: TestProjectCase {
+    // The Passwords app of the system, which keeps the saved sign in of the test.
+    static let passwords = XCUIApplication(bundleIdentifier: "com.apple.Passwords")
+
+    // The saved sign in of the test, which it keeps in the Passwords app before the form fills and removes when it ends.
+    static let website = "haylen.dev"
+    static let username = "ilha@haylen.dev"
+    static let password = "mar-de-ilha"
+
     override var code: String {
         "TXT-019"
     }
@@ -23,6 +31,97 @@ class FormTests: TestProjectCase {
         XCTAssertEqual(email.value as? String, "ilha@haylen.dev", "The email field loses its text once the form was sent.")
         XCTAssertEqual(element("Password").value as? String, "\u{2022}\u{2022}\u{2022}", "The password field does not keep one bullet for each of its characters.")
         try saveScreenshot("form-sent")
+    }
+
+    func testASavedPasswordFillsTheSignInForm() throws {
+        guard #available(iOS 18, *) else {
+            throw XCTSkip("The Passwords app, where the test keeps its sign in, comes with iOS 18.")
+        }
+
+        removeSavedPassword()
+        addTeardownBlock { [self] in
+            removeSavedPassword()
+        }
+        savePassword()
+        app.activate()
+
+        // The app has no associated domain, so the keyboard offers every saved password behind its Passwords button, and the person picks the sign in of the test there.
+        let email = waitFor(element("Email"))
+        email.tap()
+        waitFor(app.keyboards.firstMatch)
+        waitFor(app.descendants(matching: .button).matching(NSPredicate(format: "label ==[c] %@", "Passwords")).firstMatch).tap()
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch).tap()
+
+        let password = element("Password")
+        let bullets = String(repeating: "\u{2022}", count: Self.password.count)
+        waitUntil("The sign in form holds \"\(email.value as? String ?? "nothing")\" and \"\(password.value as? String ?? "nothing")\" instead of the saved sign in.") {
+            email.value as? String == Self.username && password.value as? String == bullets
+        }
+        try saveScreenshot("form-autofilled")
+    }
+
+    // Keeps the sign in of the test in the Passwords app, as a person adds a password there by hand.
+    func savePassword() {
+        let passwords = Self.passwords
+        passwords.launch()
+        waitFor(passwords.buttons["Add"]).tap()
+        typeIntoPasswordsField("Website or Label", Self.website)
+        typeIntoPasswordsField("User Name", Self.username)
+        typeIntoPasswordsField("Password", Self.password)
+        waitFor(passwords.buttons["Save"]).tap()
+        waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch)
+    }
+
+    // Removes every password of the website of the test from the Passwords app and from its deleted passwords, so the simulator keeps nothing of the test. It does nothing when the app keeps none.
+    func removeSavedPassword() {
+        let passwords = Self.passwords
+        passwords.launch()
+        openPasswordsCategory("All")
+        while let entry = savedEntry() {
+            entry.tap()
+            waitFor(passwords.buttons["Edit"]).tap()
+            waitFor(passwords.buttons["Delete Password"]).tap()
+            confirmDeletion()
+        }
+
+        openPasswordsCategory("Deleted")
+        while let entry = savedEntry() {
+            entry.tap()
+            waitFor(passwords.buttons["Delete"]).tap()
+            confirmDeletion()
+        }
+        passwords.terminate()
+    }
+
+    // Opens a category of the Passwords app, such as "All" or "Deleted", from its first screen, which the back buttons of its navigation lead to.
+    func openPasswordsCategory(_ name: String) {
+        let passwords = Self.passwords
+        let back = passwords.navigationBars.buttons["BackButton"]
+        while back.exists && back.isHittable {
+            back.tap()
+        }
+        waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch).tap()
+    }
+
+    // The entry of the list that shows whose label names the website of the test, or nil once the list shows none.
+    func savedEntry() -> XCUIElement? {
+        let entry = Self.passwords.cells.matching(NSPredicate(format: "label CONTAINS %@", Self.website)).firstMatch
+        return entry.waitForExistence(timeout: 2) ? entry : nil
+    }
+
+    // Answers the question of the Passwords app that confirms a deletion and waits until the question leaves.
+    func confirmDeletion() {
+        let confirmation = Self.passwords.sheets.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete")).firstMatch
+        waitFor(confirmation).tap()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: HaylenUiTestCase.timeout), "The Passwords app keeps asking to delete the password of the test.")
+    }
+
+    // Types the text into the field of the new password of the Passwords app that the placeholder or the label names.
+    func typeIntoPasswordsField(_ name: String, _ text: String) {
+        let kinds = [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.secureTextField.rawValue]
+        let field = Self.passwords.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@ AND (placeholderValue ==[c] %@ OR label ==[c] %@)", kinds, name, name)).firstMatch
+        waitFor(field).tap()
+        field.typeText(text)
     }
 
     // Taps the return key of the keyboard, which the keyboard names after the return key of the field.
