@@ -18,7 +18,7 @@
 #include "haylen/ui/NavigationTabs.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "ui/ContractNavigationScreen.hpp"
+#include "ui/ContractScreen.hpp"
 #include "ui/GuisService.hpp"
 
 namespace haylen::ui {
@@ -88,7 +88,7 @@ HaylenHandle NavigationService::createStack(const NavigationClient::Stack& optio
     return add(std::weak_ptr<NavigationStack>(stack), owner);
 }
 
-void NavigationService::push(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) {
+void NavigationService::push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) {
     const std::shared_ptr<NavigationStack> found = find<NavigationStack>(stack, "stack");
     const NavigationTransition change = toTransition(transition).value_or(NavigationTransition{});
     refuseInvalid([&] { found->push(toScreen(screen), change); });
@@ -106,7 +106,7 @@ void NavigationService::popToRoot(HaylenHandle stack, const NavigationClient::Tr
     refuseInvalid([&] { found->popToRoot(change); });
 }
 
-void NavigationService::replace(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) {
+void NavigationService::replace(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) {
     const std::shared_ptr<NavigationStack> found = find<NavigationStack>(stack, "stack");
     const NavigationTransition change = toTransition(transition).value_or(NavigationTransition{});
     refuseInvalid([&] { found->replace(toScreen(screen), change); });
@@ -164,7 +164,7 @@ HaylenHandle NavigationService::createSplit(const NavigationClient::Split& optio
     std::shared_ptr<Screen> root = toScreen(options.root);
     NavigationSplit::Factory placeholder;
     if (options.placeholder.isPresent()) {
-        placeholder = [&owner = ui, screen = options.placeholder] { return std::make_shared<ContractNavigationScreen>(owner, screen); };
+        placeholder = [&owner = ui, screen = options.placeholder] { return std::make_shared<ContractScreen>(owner, screen); };
     }
 
     static_cast<void>(convert<NavigationClient::SplitLayout>(options.layout, "split layout"));
@@ -173,7 +173,7 @@ HaylenHandle NavigationService::createSplit(const NavigationClient::Split& optio
     return add(std::weak_ptr<NavigationSplit>(split), owner);
 }
 
-void NavigationService::showDetail(HaylenHandle split, NavigationScreenClient screen, const NavigationClient::Transition& transition) {
+void NavigationService::showDetail(HaylenHandle split, ScreenClient screen, const NavigationClient::Transition& transition) {
     const std::shared_ptr<NavigationSplit> found = find<NavigationSplit>(split, "split");
     const std::optional<NavigationTransition> change = toTransition(transition);
     refuseInvalid([&] { found->showDetail(toScreen(screen), change); });
@@ -294,15 +294,15 @@ Region NavigationService::toRegion(HaylenHandle gui, std::string_view node) cons
     return {.gui = guis.find(gui), .node = std::string(node)};
 }
 
-std::shared_ptr<Screen> NavigationService::toScreen(NavigationScreenClient screen) const {
+std::shared_ptr<Screen> NavigationService::toScreen(ScreenClient screen) const {
     if (!screen.isPresent()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The navigation needs the object of a screen.");
     }
 
-    return std::make_shared<ContractNavigationScreen>(ui, screen);
+    return std::make_shared<ContractScreen>(ui, screen);
 }
 
-std::shared_ptr<Screen> NavigationService::toOptionalScreen(NavigationScreenClient screen) const {
+std::shared_ptr<Screen> NavigationService::toOptionalScreen(ScreenClient screen) const {
     return screen.isPresent() ? toScreen(screen) : nullptr;
 }
 

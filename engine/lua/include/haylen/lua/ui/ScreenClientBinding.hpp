@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `32620d579bf80ebfc95a995cf5f3de770cb3707614206eae2c2f9de8298c2b0c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f49641ecf41ef7af0808b8a244d11cf30cef3fd6471c04bc52780dfb537cd5dc`.
 #pragma once
 
 #include <array>
@@ -9,14 +9,14 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "haylen/ui/NavigationScreenClient.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::lua::ui {
 
-// The client of the interface `haylen.ui.NavigationScreen` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.
-class NavigationScreenClientBinding final {
+// The client of the interface `haylen.ui.Screen` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.
+class ScreenClientBinding final {
   public:
-    static constexpr const char* kMetatable = "haylen.ui.NavigationScreen";
+    static constexpr const char* kMetatable = "haylen.ui.Screen";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
@@ -38,7 +38,7 @@ class NavigationScreenClientBinding final {
     static int build(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.build();
             haylen::lua::VariantConverter::push(L, result);
             return 1;
@@ -49,7 +49,7 @@ class NavigationScreenClientBinding final {
     static int appear(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.appear();
             return 0;
         });
@@ -59,7 +59,7 @@ class NavigationScreenClientBinding final {
     static int appeared(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.appeared();
             return 0;
         });
@@ -69,7 +69,7 @@ class NavigationScreenClientBinding final {
     static int disappear(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.disappear();
             return 0;
         });
@@ -79,7 +79,7 @@ class NavigationScreenClientBinding final {
     static int disappeared(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.disappeared();
             return 0;
         });
@@ -89,7 +89,7 @@ class NavigationScreenClientBinding final {
     static int update(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto deltaSeconds = haylen::lua::Stack::read<float>(L, 2);
             client.update(deltaSeconds);
             return 0;
@@ -100,7 +100,7 @@ class NavigationScreenClientBinding final {
     static int back(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.back();
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -111,7 +111,7 @@ class NavigationScreenClientBinding final {
     static int remove(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::NavigationScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.remove();
             return 0;
         });

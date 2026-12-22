@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b84b04acd11256e5829f081681427428e3cc6a60f545a4a542dfa05c670b8685`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a18c629f66bd6fc03854a275230134b67379fe5b2f95ae100d5b459bc3442b7`.
 #pragma once
 
 #include <array>
@@ -152,8 +152,8 @@
 #include "haylen/lua/ui/LayerClientBinding.hpp"
 #include "haylen/lua/ui/LayersClientBinding.hpp"
 #include "haylen/lua/ui/NavigationClientBinding.hpp"
-#include "haylen/lua/ui/NavigationScreenClientBinding.hpp"
 #include "haylen/lua/ui/PainterClientBinding.hpp"
+#include "haylen/lua/ui/ScreenClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionsClientBinding.hpp"
 #include "haylen/lua/ui/ThemesClientBinding.hpp"
@@ -321,7 +321,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::ComponentKindClientBinding::kMetatable, haylen::lua::ui::ComponentKindClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ComponentChildrenClientBinding::kMetatable, haylen::lua::ui::ComponentChildrenClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ComponentControlClientBinding::kMetatable, haylen::lua::ui::ComponentControlClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::ui::NavigationScreenClientBinding::kMetatable, haylen::lua::ui::NavigationScreenClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::ScreenClientBinding::kMetatable, haylen::lua::ui::ScreenClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LayerClientBinding::kMetatable, haylen::lua::ui::LayerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityElementsClientBinding::kMetatable, haylen::lua::ui::AccessibilityElementsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProviderClientBinding::kMetatable, haylen::lua::ui::AccessibilityProviderClientBinding::getMethods());

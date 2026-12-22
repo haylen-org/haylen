@@ -13,9 +13,9 @@
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/NavigationLink.hpp"
 #include "haylen/ui/NavigationProvider.hpp"
-#include "haylen/ui/NavigationScreenClient.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/Region.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::core {
 class LifetimesService;
@@ -43,17 +43,17 @@ class NavigationService final : public NavigationProvider {
     [[nodiscard]] bool goBack() override;
     void showMessage(const core::Variant& properties) override;
     [[nodiscard]] HaylenHandle createStack(const NavigationClient::Stack& options) override;
-    void push(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) override;
+    void push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) override;
     void pop(HaylenHandle stack, const NavigationClient::Transition& transition) override;
     void popToRoot(HaylenHandle stack, const NavigationClient::Transition& transition) override;
-    void replace(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) override;
+    void replace(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) override;
     void closeStack(HaylenHandle stack) override;
     [[nodiscard]] HaylenHandle createTabs(const NavigationClient::Tabs& options) override;
     void selectTab(HaylenHandle tabs, std::string_view id) override;
     [[nodiscard]] HaylenHandle getTabStack(HaylenHandle tabs, std::string_view id) override;
     void closeTabs(HaylenHandle tabs) override;
     [[nodiscard]] HaylenHandle createSplit(const NavigationClient::Split& options) override;
-    void showDetail(HaylenHandle split, NavigationScreenClient screen, const NavigationClient::Transition& transition) override;
+    void showDetail(HaylenHandle split, ScreenClient screen, const NavigationClient::Transition& transition) override;
     void clearDetail(HaylenHandle split, const NavigationClient::Transition& transition) override;
     void setSplitLayout(HaylenHandle split, NavigationClient::SplitLayout layout) override;
     [[nodiscard]] HaylenHandle getSplitStack(HaylenHandle split) override;
@@ -74,8 +74,8 @@ class NavigationService final : public NavigationProvider {
     template <typename T> [[nodiscard]] std::shared_ptr<T> find(HaylenHandle handle, std::string_view what) const;
 
     [[nodiscard]] Region toRegion(HaylenHandle gui, std::string_view node) const;
-    [[nodiscard]] std::shared_ptr<Screen> toScreen(NavigationScreenClient screen) const;
-    [[nodiscard]] std::shared_ptr<Screen> toOptionalScreen(NavigationScreenClient screen) const;
+    [[nodiscard]] std::shared_ptr<Screen> toScreen(ScreenClient screen) const;
+    [[nodiscard]] std::shared_ptr<Screen> toOptionalScreen(ScreenClient screen) const;
     [[nodiscard]] static std::optional<NavigationTransition> toTransition(const NavigationClient::Transition& value);
     template <typename Action> static auto refuseInvalid(Action&& action);
     template <typename To, typename From> [[nodiscard]] static To convert(From value, std::string_view what);

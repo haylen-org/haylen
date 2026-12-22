@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6464830464556a66ab5b8676b35ee09f06599b31fa8644d68f84ca3b8fffe3bb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `325a95040cf209c6712cd04a01c5719119fdc980395fc6bb7c526a9a27e9224f`.
 #pragma once
 
 #include <array>
@@ -14,9 +14,9 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "haylen/lua/ui/ScriptedNavigationScreenProvider.hpp"
+#include "haylen/lua/ui/ScriptedScreenProvider.hpp"
 #include "haylen/ui/NavigationClient.hpp"
-#include "haylen/ui/NavigationScreenClient.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::lua::ui {
 
@@ -86,7 +86,7 @@ class NavigationClientBinding final {
             const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto stack = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            const auto screen = readUiNavigationScreenObject(L, 3, storage);
+            const auto screen = readUiScreenObject(L, 3, storage);
             const auto transition = readUiNavigationTransition(L, 4, storage);
             client.push(stack, screen, transition);
             return 0;
@@ -126,7 +126,7 @@ class NavigationClientBinding final {
             const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto stack = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            const auto screen = readUiNavigationScreenObject(L, 3, storage);
+            const auto screen = readUiScreenObject(L, 3, storage);
             const auto transition = readUiNavigationTransition(L, 4, storage);
             client.replace(stack, screen, transition);
             return 0;
@@ -215,7 +215,7 @@ class NavigationClientBinding final {
             const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto split = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            const auto screen = readUiNavigationScreenObject(L, 3, storage);
+            const auto screen = readUiScreenObject(L, 3, storage);
             const auto transition = readUiNavigationTransition(L, 4, storage);
             client.showDetail(split, screen, transition);
             return 0;
@@ -333,7 +333,7 @@ class NavigationClientBinding final {
         haylen::ui::NavigationClient::Presentation result;
         lua_getfield(L, table, "screen");
         if (!lua_isnil(L, -1)) {
-            result.screen = readUiNavigationScreenObject(L, -1, storage);
+            result.screen = readUiScreenObject(L, -1, storage);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "style");
@@ -414,22 +414,6 @@ class NavigationClientBinding final {
         return result;
     }
 
-    [[nodiscard]] static haylen::ui::NavigationScreenClient readUiNavigationScreenObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        HaylenObject object{};
-        if (haylen::lua::ContractValues::testObject(L, index, "haylen.ui.NavigationScreen", object)) {
-            return haylen::ui::NavigationScreenClient(object);
-        }
-        if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedNavigationScreenProvider>();
-            provider->bindTable(haylen::lua::Reference(L, index));
-            const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
-            return haylen::ui::NavigationScreenClient(made);
-        }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.NavigationScreen", true);
-        return haylen::ui::NavigationScreenClient();
-    }
-
     [[nodiscard]] static haylen::ui::NavigationClient::Split readUiNavigationSplit(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -456,12 +440,12 @@ class NavigationClientBinding final {
         lua_pop(L, 1);
         lua_getfield(L, table, "root");
         if (!lua_isnil(L, -1)) {
-            result.root = readUiNavigationScreenObject(L, -1, storage);
+            result.root = readUiScreenObject(L, -1, storage);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "placeholder");
         if (!lua_isnil(L, -1)) {
-            result.placeholder = readUiNavigationScreenObject(L, -1, storage);
+            result.placeholder = readUiScreenObject(L, -1, storage);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "layout");
@@ -493,7 +477,7 @@ class NavigationClientBinding final {
         lua_pop(L, 1);
         lua_getfield(L, table, "root");
         if (!lua_isnil(L, -1)) {
-            result.root = readUiNavigationScreenObject(L, -1, storage);
+            result.root = readUiScreenObject(L, -1, storage);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "owner");
@@ -515,7 +499,7 @@ class NavigationClientBinding final {
         lua_pop(L, 1);
         lua_getfield(L, table, "root");
         if (!lua_isnil(L, -1)) {
-            result.root = readUiNavigationScreenObject(L, -1, storage);
+            result.root = readUiScreenObject(L, -1, storage);
         }
         lua_pop(L, 1);
         return result;
@@ -583,6 +567,22 @@ class NavigationClientBinding final {
         }
         lua_pop(L, 1);
         return result;
+    }
+
+    [[nodiscard]] static haylen::ui::ScreenClient readUiScreenObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.ui.Screen", object)) {
+            return haylen::ui::ScreenClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedScreenProvider>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::ui::ScreenClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.Screen", true);
+        return haylen::ui::ScreenClient();
     }
 };
 

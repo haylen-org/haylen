@@ -1,4 +1,4 @@
-#include "ui/ContractNavigationScreen.hpp"
+#include "ui/ContractScreen.hpp"
 
 #include <stdexcept>
 
@@ -10,7 +10,7 @@
 namespace haylen::ui {
 
 // The GUI of the screen shares the focus with the GUIs around it, such as the bars of the app, as the screens of every language do.
-std::shared_ptr<Gui> ContractNavigationScreen::build(core::Engine&, Placement placement) {
+std::shared_ptr<Gui> ContractScreen::build(core::Engine&, Placement placement) {
     core::Json tree;
     try {
         tree = core::VariantJson::toJson(screen.build());
@@ -23,31 +23,31 @@ std::shared_ptr<Gui> ContractNavigationScreen::build(core::Engine&, Placement pl
     return built;
 }
 
-void ContractNavigationScreen::appear(core::Engine&) {
+void ContractScreen::appear(core::Engine&) {
     screen.appear();
 }
 
-void ContractNavigationScreen::appeared(core::Engine&) {
+void ContractScreen::appeared(core::Engine&) {
     screen.appeared();
 }
 
-void ContractNavigationScreen::disappear(core::Engine&) {
+void ContractScreen::disappear(core::Engine&) {
     screen.disappear();
 }
 
-void ContractNavigationScreen::disappeared(core::Engine&) {
+void ContractScreen::disappeared(core::Engine&) {
     screen.disappeared();
 }
 
-void ContractNavigationScreen::update(core::Engine&, float deltaSeconds) {
+void ContractScreen::update(core::Engine&, float deltaSeconds) {
     screen.update(deltaSeconds);
 }
 
-bool ContractNavigationScreen::back(core::Engine&) {
+bool ContractScreen::back(core::Engine&) {
     return screen.back();
 }
 
-void ContractNavigationScreen::remove(core::Engine&) {
+void ContractScreen::remove(core::Engine&) {
     screen.remove();
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c057a51f51530901a40b8667f36b61c7ce799fb0e3c99f3ce1b568c1991bc286`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d49f500cb8cbf08c38210d90f0b179df3058307c2e9c4df1bca515f9980a5154`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/ui/NavigationScreenClient.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::ui {
 
@@ -83,7 +83,7 @@ class NavigationClient final {
     struct Stack {
         HaylenHandle gui{};
         std::string_view node{};
-        NavigationScreenClient root{};
+        ScreenClient root{};
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
@@ -101,7 +101,7 @@ class NavigationClient final {
             Stack result;
             result.gui = value.gui;
             result.node = haylen::core::ContractValues::fromC(value.node);
-            result.root = NavigationScreenClient(value.root);
+            result.root = ScreenClient(value.root);
             result.owner = value.owner;
             result.next = value.header.next;
             return result;
@@ -111,7 +111,7 @@ class NavigationClient final {
     // A tab and the root screen of its stack.
     struct Tab {
         std::string_view id{};
-        NavigationScreenClient root{};
+        ScreenClient root{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiNavigationTab toC(const Tab& value) noexcept {
@@ -125,7 +125,7 @@ class NavigationClient final {
         [[nodiscard]] static Tab fromC(const HaylenUiNavigationTab& value) noexcept {
             Tab result;
             result.id = haylen::core::ContractValues::fromC(value.id);
-            result.root = NavigationScreenClient(value.root);
+            result.root = ScreenClient(value.root);
             result.next = value.header.next;
             return result;
         }
@@ -170,8 +170,8 @@ class NavigationClient final {
         std::string_view primaryNode{};
         HaylenHandle detailGui{};
         std::string_view detailNode{};
-        NavigationScreenClient root{};
-        NavigationScreenClient placeholder{};
+        ScreenClient root{};
+        ScreenClient placeholder{};
         NavigationClient::SplitLayout layout{};
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
@@ -196,8 +196,8 @@ class NavigationClient final {
             result.primaryNode = haylen::core::ContractValues::fromC(value.primaryNode);
             result.detailGui = value.detailGui;
             result.detailNode = haylen::core::ContractValues::fromC(value.detailNode);
-            result.root = NavigationScreenClient(value.root);
-            result.placeholder = NavigationScreenClient(value.placeholder);
+            result.root = ScreenClient(value.root);
+            result.placeholder = ScreenClient(value.placeholder);
             result.layout = static_cast<NavigationClient::SplitLayout>(value.layout);
             result.owner = value.owner;
             result.next = value.header.next;
@@ -230,7 +230,7 @@ class NavigationClient final {
 
     // How a screen shows over every GUI.
     struct Presentation {
-        NavigationScreenClient screen{};
+        ScreenClient screen{};
         NavigationClient::PresentationStyle style{};
         NavigationClient::Transition transition{};
         bool dismissible{};
@@ -273,7 +273,7 @@ class NavigationClient final {
         }
         [[nodiscard]] static Presentation fromC(const HaylenUiNavigationPresentation& value) noexcept {
             Presentation result;
-            result.screen = NavigationScreenClient(value.screen);
+            result.screen = ScreenClient(value.screen);
             result.style = static_cast<NavigationClient::PresentationStyle>(value.style);
             result.transition = NavigationClient::Transition::fromC(value.transition);
             result.dismissible = value.dismissible;
@@ -337,7 +337,7 @@ class NavigationClient final {
         return result;
     }
 
-    void push(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) const {
+    void push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) const {
         const HaylenUiNavigationTransition transitionValue = NavigationClient::Transition::toC(transition);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->push(self, stack, screen.getObject(), &transitionValue, failure.getError());
@@ -358,7 +358,7 @@ class NavigationClient final {
         failure.check(code, kName, "popToRoot");
     }
 
-    void replace(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) const {
+    void replace(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) const {
         const HaylenUiNavigationTransition transitionValue = NavigationClient::Transition::toC(transition);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->replace(self, stack, screen.getObject(), &transitionValue, failure.getError());
@@ -409,7 +409,7 @@ class NavigationClient final {
         return result;
     }
 
-    void showDetail(HaylenHandle split, NavigationScreenClient screen, const NavigationClient::Transition& transition) const {
+    void showDetail(HaylenHandle split, ScreenClient screen, const NavigationClient::Transition& transition) const {
         const HaylenUiNavigationTransition transitionValue = NavigationClient::Transition::toC(transition);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->showDetail(self, split, screen.getObject(), &transitionValue, failure.getError());

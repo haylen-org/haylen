@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `27b0e70f69d7972a72adfe18ddeadf380ffed794acb7092b94a3fd8a31d9b7a2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1c7fe289f58856279bf4ad94d534a64c8d76bbc8f1d80a28d10336ae85e19f42`.
 #pragma once
 
 #include <string_view>
@@ -11,13 +11,13 @@
 
 namespace haylen::ui {
 
-// The client of the interface `haylen.ui.NavigationScreen`, which calls the table of its provider. A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.
-class NavigationScreenClient final {
+// The client of the interface `haylen.ui.Screen`, which calls the table of its provider. A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.
+class ScreenClient final {
   public:
-    static constexpr std::string_view kName = "haylen.ui.NavigationScreen";
+    static constexpr std::string_view kName = "haylen.ui.Screen";
 
-    NavigationScreenClient() = default;
-    explicit NavigationScreenClient(HaylenObject object) noexcept : table(static_cast<const HaylenUiNavigationScreenTable*>(object.table)), self(object.self) {}
+    ScreenClient() = default;
+    explicit ScreenClient(HaylenObject object) noexcept : table(static_cast<const HaylenUiScreenTable*>(object.table)), self(object.self) {}
 
     [[nodiscard]] bool isPresent() const noexcept {
         return table != nullptr;
@@ -63,7 +63,7 @@ class NavigationScreenClient final {
     }
 
   private:
-    const HaylenUiNavigationScreenTable* table = nullptr;
+    const HaylenUiScreenTable* table = nullptr;
     void* self = nullptr;
 };
 

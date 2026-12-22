@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `08dc61452d470c39dd08747055e7102ea8f2d14937a6427c554110d17f55f0ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `cf07b557850d2b1b9c39c0e5aebc59ed3cd42425f74773c9bbef3750232680a0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -444,7 +444,7 @@ typedef struct HaylenUiComponentControlTable {
 } HaylenUiComponentControlTable;
 
 // A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.
-typedef struct HaylenUiNavigationScreenTable {
+typedef struct HaylenUiScreenTable {
     // Returns the tree of nodes of the GUI of the screen, which the navigation builds the first time the screen shows. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it.
     HaylenResult (*build)(void* self, HaylenVariant* result, HaylenError* error);
     // The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again.
@@ -461,7 +461,7 @@ typedef struct HaylenUiNavigationScreenTable {
     bool (*back)(void* self);
     // The screen left its stack or its presentation for good, and its GUI unmounts right after.
     void (*remove)(void* self);
-} HaylenUiNavigationScreenTable;
+} HaylenUiScreenTable;
 
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {

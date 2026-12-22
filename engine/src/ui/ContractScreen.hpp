@@ -2,17 +2,17 @@
 
 #include <memory>
 
-#include "haylen/ui/NavigationScreenClient.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::ui {
 
 class Ui;
 
 // A screen of a plugin that reaches the navigation through `haylen.ui.Navigation`, which builds its GUI from the tree that the plugin returns and hands the plugin each step of its life.
-class ContractNavigationScreen final : public Screen {
+class ContractScreen final : public Screen {
   public:
-    ContractNavigationScreen(Ui& owner, NavigationScreenClient client) noexcept : ui(owner), screen(client) {}
+    ContractScreen(Ui& owner, ScreenClient client) noexcept : ui(owner), screen(client) {}
 
     [[nodiscard]] std::shared_ptr<Gui> build(core::Engine& engine, Placement placement) override;
     void appear(core::Engine& engine) override;
@@ -25,7 +25,7 @@ class ContractNavigationScreen final : public Screen {
 
   private:
     Ui& ui;
-    NavigationScreenClient screen;
+    ScreenClient screen;
 };
 
 } // namespace haylen::ui

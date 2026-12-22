@@ -610,7 +610,7 @@
       ]
     },
     {
-      "name": "NavigationScreen",
+      "name": "Screen",
       "documentation": "A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.",
       "lua": {
         "module": "haylen.plugins"
@@ -1977,7 +1977,7 @@
             },
             {
               "name": "screen",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen."
             },
             {
@@ -2048,7 +2048,7 @@
             },
             {
               "name": "screen",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen."
             },
             {
@@ -2195,7 +2195,7 @@
             },
             {
               "name": "screen",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen."
             },
             {
@@ -2352,7 +2352,7 @@
             },
             {
               "name": "root",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen at the bottom of the stack, or no object for a stack that starts empty."
             },
             {
@@ -2373,7 +2373,7 @@
             },
             {
               "name": "root",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen at the bottom of the stack of the tab, which builds its GUI the first time the tab shows."
             }
           ]
@@ -2435,12 +2435,12 @@
             },
             {
               "name": "root",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen of the list."
             },
             {
               "name": "placeholder",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen that the detail area shows while nothing is picked, or no object to leave the area empty. The split shows the same object each time it shows a placeholder again."
             },
             {
@@ -2477,7 +2477,7 @@
           "fields": [
             {
               "name": "screen",
-              "type": "object<NavigationScreen>",
+              "type": "object<Screen>",
               "documentation": "The screen that the presentation shows."
             },
             {

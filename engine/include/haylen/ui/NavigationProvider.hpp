@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `af93b170ac2a18fd7ea406fcf701a2bd8125fda014cffd876cadcb2d7c7aa30f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `de42e2426da0c105e26dfed4b23e4b27f589bfe1f8e7584a5158c716da559748`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/ui/NavigationClient.hpp"
-#include "haylen/ui/NavigationScreenClient.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::ui {
 
@@ -47,17 +47,17 @@ class NavigationProvider {
     [[nodiscard]] virtual bool goBack() = 0;
     virtual void showMessage(const haylen::core::Variant& properties) = 0;
     [[nodiscard]] virtual HaylenHandle createStack(const NavigationClient::Stack& options) = 0;
-    virtual void push(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) = 0;
+    virtual void push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) = 0;
     virtual void pop(HaylenHandle stack, const NavigationClient::Transition& transition) = 0;
     virtual void popToRoot(HaylenHandle stack, const NavigationClient::Transition& transition) = 0;
-    virtual void replace(HaylenHandle stack, NavigationScreenClient screen, const NavigationClient::Transition& transition) = 0;
+    virtual void replace(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) = 0;
     virtual void closeStack(HaylenHandle stack) = 0;
     [[nodiscard]] virtual HaylenHandle createTabs(const NavigationClient::Tabs& options) = 0;
     virtual void selectTab(HaylenHandle tabs, std::string_view id) = 0;
     [[nodiscard]] virtual HaylenHandle getTabStack(HaylenHandle tabs, std::string_view id) = 0;
     virtual void closeTabs(HaylenHandle tabs) = 0;
     [[nodiscard]] virtual HaylenHandle createSplit(const NavigationClient::Split& options) = 0;
-    virtual void showDetail(HaylenHandle split, NavigationScreenClient screen, const NavigationClient::Transition& transition) = 0;
+    virtual void showDetail(HaylenHandle split, ScreenClient screen, const NavigationClient::Transition& transition) = 0;
     virtual void clearDetail(HaylenHandle split, const NavigationClient::Transition& transition) = 0;
     virtual void setSplitLayout(HaylenHandle split, NavigationClient::SplitLayout layout) = 0;
     [[nodiscard]] virtual HaylenHandle getSplitStack(HaylenHandle split) = 0;
@@ -94,7 +94,7 @@ class NavigationProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "push", {{transition == nullptr ? nullptr : &transition->header, HAYLEN_UI_NAVIGATION_TRANSITION_TYPE, "haylen.ui.Navigation.Transition"}}}, [&] {
             haylen::core::ContractChain::requireKnown(transition->header.next, static_cast<NavigationProvider*>(self)->getKnownChains(), NavigationClient::kName, "push");
-            static_cast<NavigationProvider*>(self)->push(stack, NavigationScreenClient(screen), NavigationClient::Transition::fromC(*transition));
+            static_cast<NavigationProvider*>(self)->push(stack, ScreenClient(screen), NavigationClient::Transition::fromC(*transition));
         });
         // clang-format on
     }
@@ -121,7 +121,7 @@ class NavigationProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "replace", {{transition == nullptr ? nullptr : &transition->header, HAYLEN_UI_NAVIGATION_TRANSITION_TYPE, "haylen.ui.Navigation.Transition"}}}, [&] {
             haylen::core::ContractChain::requireKnown(transition->header.next, static_cast<NavigationProvider*>(self)->getKnownChains(), NavigationClient::kName, "replace");
-            static_cast<NavigationProvider*>(self)->replace(stack, NavigationScreenClient(screen), NavigationClient::Transition::fromC(*transition));
+            static_cast<NavigationProvider*>(self)->replace(stack, ScreenClient(screen), NavigationClient::Transition::fromC(*transition));
         });
         // clang-format on
     }
@@ -164,7 +164,7 @@ class NavigationProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "showDetail", {{transition == nullptr ? nullptr : &transition->header, HAYLEN_UI_NAVIGATION_TRANSITION_TYPE, "haylen.ui.Navigation.Transition"}}}, [&] {
             haylen::core::ContractChain::requireKnown(transition->header.next, static_cast<NavigationProvider*>(self)->getKnownChains(), NavigationClient::kName, "showDetail");
-            static_cast<NavigationProvider*>(self)->showDetail(split, NavigationScreenClient(screen), NavigationClient::Transition::fromC(*transition));
+            static_cast<NavigationProvider*>(self)->showDetail(split, ScreenClient(screen), NavigationClient::Transition::fromC(*transition));
         });
         // clang-format on
     }

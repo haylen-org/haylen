@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1be67c914f6561de721e7cee6eda829e6e031dbe601eeec389a97c312abe28c1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f32e5178d95d29d188061aca298d8ecadd3856ba077d7b8a2c33b404e6a9001b`.
 #pragma once
 
 #include <cstddef>
@@ -14,7 +14,7 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/NavigationProvider.hpp"
-#include "haylen/ui/NavigationScreenClient.hpp"
+#include "haylen/ui/ScreenClient.hpp"
 
 namespace haylen::lua::ui {
 
@@ -72,12 +72,12 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         return result;
     }
 
-    void push(HaylenHandle stack, haylen::ui::NavigationScreenClient screen, const haylen::ui::NavigationClient::Transition& transition) override {
+    void push(HaylenHandle stack, haylen::ui::ScreenClient screen, const haylen::ui::NavigationClient::Transition& transition) override {
         haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("push", [&](lua_State* L) {
             haylen::lua::Stack::push(L, stack);
-            haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.NavigationScreen", &lent);
+            haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.Screen", &lent);
             pushUiNavigationTransition(L, transition);
             callMethod(L, 3, 0);
         });
@@ -104,12 +104,12 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         // clang-format on
     }
 
-    void replace(HaylenHandle stack, haylen::ui::NavigationScreenClient screen, const haylen::ui::NavigationClient::Transition& transition) override {
+    void replace(HaylenHandle stack, haylen::ui::ScreenClient screen, const haylen::ui::NavigationClient::Transition& transition) override {
         haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("replace", [&](lua_State* L) {
             haylen::lua::Stack::push(L, stack);
-            haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.NavigationScreen", &lent);
+            haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.Screen", &lent);
             pushUiNavigationTransition(L, transition);
             callMethod(L, 3, 0);
         });
@@ -181,12 +181,12 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         return result;
     }
 
-    void showDetail(HaylenHandle split, haylen::ui::NavigationScreenClient screen, const haylen::ui::NavigationClient::Transition& transition) override {
+    void showDetail(HaylenHandle split, haylen::ui::ScreenClient screen, const haylen::ui::NavigationClient::Transition& transition) override {
         haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("showDetail", [&](lua_State* L) {
             haylen::lua::Stack::push(L, split);
-            haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.NavigationScreen", &lent);
+            haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.Screen", &lent);
             pushUiNavigationTransition(L, transition);
             callMethod(L, 3, 0);
         });
@@ -274,7 +274,7 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
 
     static void pushUiNavigationPresentation(lua_State* L, const haylen::ui::NavigationClient::Presentation& value) {
         lua_createtable(L, 0, 16);
-        haylen::lua::ContractValues::pushObject(L, value.screen.getObject(), "haylen.ui.NavigationScreen");
+        haylen::lua::ContractValues::pushObject(L, value.screen.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "screen");
         haylen::lua::Stack::push(L, value.style);
         lua_setfield(L, -2, "style");
@@ -318,9 +318,9 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         lua_setfield(L, -2, "detailGui");
         haylen::lua::Stack::push(L, value.detailNode);
         lua_setfield(L, -2, "detailNode");
-        haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.NavigationScreen");
+        haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "root");
-        haylen::lua::ContractValues::pushObject(L, value.placeholder.getObject(), "haylen.ui.NavigationScreen");
+        haylen::lua::ContractValues::pushObject(L, value.placeholder.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "placeholder");
         haylen::lua::Stack::push(L, value.layout);
         lua_setfield(L, -2, "layout");
@@ -334,7 +334,7 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         lua_setfield(L, -2, "gui");
         haylen::lua::Stack::push(L, value.node);
         lua_setfield(L, -2, "node");
-        haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.NavigationScreen");
+        haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "root");
         haylen::lua::ContractValues::pushOwner(L, value.owner);
         lua_setfield(L, -2, "owner");
@@ -344,7 +344,7 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         lua_createtable(L, 0, 2);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
-        haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.NavigationScreen");
+        haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "root");
     }
 

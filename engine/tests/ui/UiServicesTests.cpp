@@ -46,9 +46,9 @@
 #include "haylen/ui/LayerProvider.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
-#include "haylen/ui/NavigationScreenProvider.hpp"
 #include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/PainterClient.hpp"
+#include "haylen/ui/ScreenProvider.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
@@ -190,7 +190,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
     };
 
     // A screen of a plugin that shows a label of its name and records each step of its life.
-    class Page final : public NavigationScreenProvider {
+    class Page final : public ScreenProvider {
       public:
         Page(std::string pageName, std::vector<std::string>& record) : name(std::move(pageName)), log(record) {}
 
