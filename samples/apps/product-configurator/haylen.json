@@ -25,6 +25,6 @@
     },
     "clearColor": "#FFF1EDE6",
     "graphics3d": {
-        "features": ["shadows", "screenEffects"]
+        "features": ["shadows", "screenEffects", "materialTextures"]
     }
 }

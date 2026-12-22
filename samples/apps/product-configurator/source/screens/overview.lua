@@ -1,4 +1,4 @@
--- The options of the chair: its name and price, a row for each part with the choice that the person picked, which opens the choices of that part, the sides that the camera looks from, the notes on the chair and the way back to the chair as it comes.
+-- The options of the chair: its name and price, a row for each part with the choice that the person picked, which opens the choices of that part, the sides that the camera looks from, the notes on the chair, the chair in the room of the person where the device sees it, and the way back to the chair as it comes.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -39,6 +39,9 @@ function Overview:build()
             ui.toggle{id = 'notes', text = 'Notes on the chair', checked = true, onChange = function(event)
                 Shell.showroom:setNotesShown(event.checked)
             end},
+            ui.button{id = 'room', text = 'View in your room', visible = self.roomOffered == true, onClick = function()
+                Shell.openRoom()
+            end},
             ui.row{gap = space.xs, wrap = true,
                 ui.button{id = 'reset', text = 'Start over', onClick = function()
                     Shell.confirmReset()
@@ -70,6 +73,14 @@ end
 function Overview:setNotesShown(shown)
     self.gui:set('notes', {checked = shown})
     Shell.showroom:setNotesShown(shown)
+end
+
+-- Shows the way to the room of the person once the device tells that it shows augmented reality.
+function Overview:offerRoom(offered)
+    self.roomOffered = offered
+    if self.gui then
+        self.gui:set('room', {visible = offered})
+    end
 end
 
 function Overview:openPart(partId)

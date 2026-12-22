@@ -19,8 +19,9 @@ On a wide window the options sit in a card beside the chair, and on a narrow one
 | Notes on the chair | A card for each part that a 3D anchor holds by its point of the chair, with a line down to it, fading while the chair covers that point. |
 | Review | A sheet with each part, its price and the total, which puts the chair in the cart and tells so in a toast. |
 | Start over | An alert that asks before the chair goes back to its choices as it comes. |
+| View in your room | Where the device sees the room around it, such as a phone in a browser with augmented reality or a phone with a plugin that brings its runtime, a session of augmented reality in place of the showroom. A ring lies where a ray from the middle of the view meets the floor, the chair goes there on an anchor that turns it to face the person, with a soft shadow under it, in the light of the room where the runtime estimates it and behind what stands in front of it where the runtime measures the depth of the room. Done or the back button go back to the showroom. The option shows only where a runtime grants augmented reality or asks for it. |
 
-Each choice of a fabric or a finish has a material of its own, so a new choice is a swap of the materials of the parts it covers. The arms in the finish of the legs take the material of the legs, and the armless chair hides its arms.
+The class of the chair builds it in any render world, so the showroom and the room of the person each hold one. Each choice of a fabric or a finish has a material of its own, so a new choice is a swap of the materials of the parts it covers. The arms in the finish of the legs take the material of the legs, and the armless chair hides its arms.
 
 ## Look
 

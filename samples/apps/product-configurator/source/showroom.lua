@@ -1,4 +1,4 @@
--- The showroom: the render world of the chair on a round floor under the soft light of a studio, the camera that the person turns around the chair and the notes that point at its parts. Every choice of a part has a material of its own, so a new fabric or finish is a swap of the materials of the parts it covers, and the arms hide when the person picks the chair without them.
+-- The showroom: the render world of the chair on a round floor under the soft light of a studio, the camera that the person turns around the chair and the notes that point at its parts, which follow the choices that the person picks.
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
@@ -7,6 +7,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
+local Chair = require('chair')
 local Product = require('product')
 
 local Showroom = haylen.class('Showroom')
@@ -32,9 +33,6 @@ Showroom.views = {front = m.vec3(0, 0.35, 1), side = m.vec3(1, 0.35, 0.15), abov
 -- The input of a frame in which the keys and the sticks belong to the controls of the options, so the camera only eases on.
 Showroom.still = {}
 
--- The four legs, under the corners of the seat.
-Showroom.legCorners = {{-0.33, 0.3}, {0.33, 0.3}, {-0.33, -0.3}, {0.33, -0.3}}
-
 -- The notes that point at the parts, each at a point of the chair with its card up and away from it.
 Showroom.notes = {
     {part = 'fabric', at = m.vec3(0.18, 0.78, -0.36), offset = m.vec3(0.32, 0.22, 0)},
@@ -45,12 +43,11 @@ Showroom.notes = {
 -- Builds the render world in the world of the scene `owner`, the camera, and the notes as GUIs that end with `owner`.
 function Showroom:init(owner)
     self.world = graphics3d.renderWorld(scene.world(owner))
-    self.fabrics = Showroom.materials(Product.part('fabric'))
-    self.finishes = Showroom.materials(Product.part('finish'))
     self.notesShown = true
+    self.away = false
     self:light()
     self:addFloor()
-    self:addChair()
+    self.chair = Chair(self.world)
     self:addCamera()
     self:addNotes(owner)
     self:apply()
@@ -58,15 +55,6 @@ function Showroom:init(owner)
     events.on('configurationChanged', function()
         self:apply()
     end, {owner = owner})
-end
-
--- One material for each choice of a part, by the id of the choice.
-function Showroom.materials(part)
-    local materials = {}
-    for _, choice in ipairs(part.choices) do
-        materials[choice.id] = graphics3d.newMaterial({baseColor = m.color(choice.color), roughness = choice.roughness, metallic = choice.metallic or 0})
-    end
-    return materials
 end
 
 function Showroom:light()
@@ -78,41 +66,6 @@ function Showroom:addFloor()
     local disc = graphics3d.primitives.ring({innerRadius = 0, outerRadius = 3, thetaSegments = 96})
     local floor = graphics3d.newMaterial({baseColor = m.color(Showroom.floorColor), roughness = 0.95})
     self.world:add({mesh = graphics3d.newMesh(disc), materials = {floor}, castsShadows = false})
-end
-
--- The chair from rounded boxes and tapered legs, in meters: a seat base on four legs, a seat cushion, a back that leans away with its cushion, and two arms.
-function Showroom:addChair()
-    local primitives = graphics3d.primitives
-    local base = primitives.roundedBox({size = m.vec3(0.82, 0.16, 0.78), radius = 0.05, segments = 6})
-    local seat = primitives.roundedBox({size = m.vec3(0.6, 0.12, 0.62), radius = 0.055, segments = 6})
-    local back = primitives.roundedBox({size = m.vec3(0.82, 0.48, 0.14), radius = 0.06, segments = 6})
-    local cushion = primitives.roundedBox({size = m.vec3(0.58, 0.36, 0.13), radius = 0.055, segments = 6})
-    self.upholstery = {
-        self:place(graphics3d.newMesh(base), m.vec3(0, 0.28, 0)),
-        self:place(graphics3d.newMesh(seat), m.vec3(0, 0.41, 0.06)),
-        self:place(graphics3d.newMesh(back), m.vec3(0, 0.56, -0.33), Showroom.lean(0.12)),
-        self:place(graphics3d.newMesh(cushion), m.vec3(0, 0.62, -0.22), Showroom.lean(0.2)),
-    }
-
-    local arm = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.11, 0.26, 0.74), radius = 0.045, segments = 6}))
-    self.arms = {self:place(arm, m.vec3(-0.355, 0.47, 0)), self:place(arm, m.vec3(0.355, 0.47, 0))}
-
-    local leg = graphics3d.newMesh(primitives.cylinder({topRadius = 0.024, bottomRadius = 0.014, height = 0.2, radialSegments = 24}))
-    self.legs = {}
-    for _, corner in ipairs(Showroom.legCorners) do
-        self.legs[#self.legs + 1] = self:place(leg, m.vec3(corner[1], 0.1, corner[2]))
-    end
-end
-
--- The turn of a part that leans back by the angle in radians, its top away from the front of the chair.
-function Showroom.lean(angle)
-    return m.fromAxisAngle(m.vec3(1, 0, 0), -angle)
-end
-
--- Adds a part of the chair at its place, with the fabric that `apply` replaces by the one the person picked.
-function Showroom:place(mesh, position, rotation)
-    local transform = rotation and m.compose(position, rotation) or m.compose(position)
-    return self.world:add({mesh = mesh, materials = {self.fabrics[Product.defaults.fabric]}, transform = transform})
 end
 
 -- A camera in perspective that looks at the chair from the front right, which an orbit control turns around the chair from above the floor.
@@ -145,25 +98,13 @@ end
 
 -- Gives the chair the materials of the choices that the person picked and the notes their names.
 function Showroom:apply()
-    local fabric = self.fabrics[Product.selection.fabric]
-    local finish = self.finishes[Product.selection.finish]
-    local arms = Product.selection.arms
-    for _, instance in ipairs(self.upholstery) do
-        instance.materials = {fabric}
-    end
-    for _, instance in ipairs(self.legs) do
-        instance.materials = {finish}
-    end
-    for _, instance in ipairs(self.arms) do
-        instance.visible = arms ~= 'none'
-        instance.materials = {arms == 'matching' and finish or fabric}
-    end
+    self.chair:apply()
     self:showNotes()
 end
 
 function Showroom:showNotes()
     for _, view in ipairs(self.noteViews) do
-        local visible = self.notesShown and not (view.part == 'arms' and Product.selection.arms == 'none')
+        local visible = self.notesShown and not self.away and not (view.part == 'arms' and Product.selection.arms == 'none')
         view.gui:set('note', {visible = visible})
         view.gui:set('value', {text = Product.chosen(view.part).name})
     end
@@ -171,6 +112,12 @@ end
 
 function Showroom:setNotesShown(shown)
     self.notesShown = shown
+    self:showNotes()
+end
+
+-- Hides the notes while the room of the person shows the chair in place of the showroom.
+function Showroom:setAway(away)
+    self.away = away
     self:showNotes()
 end
 

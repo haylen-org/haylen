@@ -1,11 +1,14 @@
--- The frame of the app: the chair fills the screen as a play area that the camera turns over, a bar at the top holds the name of the chair, its price and the review of the order, and a card holds the options in a stack of their own, beside the chair on a wide window and under it on a narrow one. The frame mounts once in the scene of the app, so going to the options of a part changes only the inside of the card, and the review of the order opens over everything as a sheet.
+-- The frame of the app: the chair fills the screen as a play area that the camera turns over, a bar at the top holds the name of the chair, its price and the review of the order, and a card holds the options in a stack of their own, beside the chair on a wide window and under it on a narrow one. The frame mounts once in the scene of the app, so going to the options of a part changes only the inside of the card, and the review of the order opens over everything as a sheet. Where the device sees the room around it, the room of the person takes the place of the frame and the showroom until the person leaves it.
 local events = require('haylen.events')
+local haylen = require('haylen')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
+local xr = require('haylen.xr')
 
 local Product = require('product')
+local Room = require('room')
 local Showroom = require('showroom')
 local Style = require('style')
 
@@ -24,7 +27,8 @@ end
 function Shell.scene:enter()
     Shell.showroom = Showroom(self)
     Shell.gui = ui.mount(Shell.frame(), {owner = self, placement = 'screen', sharedFocus = true})
-    Shell.stack = ui.newNavigationStack{gui = Shell.gui, id = 'options', root = require('screens.overview')(), owner = self}
+    Shell.overview = require('screens.overview')()
+    Shell.stack = ui.newNavigationStack{gui = Shell.gui, id = 'options', root = Shell.overview, owner = self}
     Shell.area = {x = 0, y = 0, width = 0, height = 0}
     Shell.adaptFrame()
     -- The toasts keep to the part of the view that the chair shows in, clear of the bar and the options.
@@ -34,9 +38,14 @@ function Shell.scene:enter()
     events.on('configurationChanged', function()
         Shell.showTotal()
     end, {owner = self})
+    Shell.askRoom()
 end
 
 function Shell.scene:update(dt)
+    if Shell.room then
+        Shell.followRoom()
+        return
+    end
     Shell.adaptFrame()
     Shell.frameChair()
     Shell.followWheel()
@@ -44,7 +53,52 @@ function Shell.scene:update(dt)
 end
 
 function Shell.scene:render()
+    if Shell.room then
+        Shell.room:render()
+        return
+    end
     Shell.showroom:render()
+end
+
+-- Offers the room of the person only where a runtime shows augmented reality or asks the person first.
+function Shell.askRoom()
+    haylen.spawn(function()
+        local support = xr.sessionSupportAsync('immersiveAr', {owner = Shell.scene}):await()
+        Shell.overview:offerRoom(support.state == 'granted' or support.state == 'prompt')
+    end, {owner = Shell.scene})
+end
+
+-- Opens a session of augmented reality that needs hit tests to find the floor, and shows the room in place of the frame and the showroom once it runs, or tells why it did not open.
+function Shell.openRoom()
+    if Shell.opening or Shell.room then
+        return
+    end
+    Shell.opening = true
+    haylen.spawn(function()
+        local session, _, failure = xr.requestSessionAsync({mode = 'immersiveAr', space = 'local', required = {'hitTest'}, optional = Room.features, owner = Shell.scene}):await()
+        Shell.opening = false
+        if failure then
+            Shell.notify(failure.message, 'warning')
+            return
+        end
+        Shell.room = Room(session, Shell.scene)
+        Shell.gui:set('frame', {visible = false})
+        Shell.showroom:setAway(true)
+    end, {owner = Shell.scene})
+end
+
+-- Follows the room, and brings the frame and the showroom back once its session ended.
+function Shell.followRoom()
+    local room = Shell.room
+    if not room:isOver() then
+        room:update()
+        return
+    end
+    room:close()
+    Shell.room = nil
+    Shell.gui:set('frame', {visible = true})
+    Shell.gui:command('stage', 'focus')
+    Shell.showroom:setAway(false)
 end
 
 function Shell.frame()
