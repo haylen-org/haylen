@@ -5,6 +5,7 @@
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/EdgeInsets.hpp"
 #include "haylen/platform/Fold.hpp"
@@ -30,6 +31,9 @@ class ContractScreen final {
 
     [[nodiscard]] static DeviceScreenClient::Fold write(const std::optional<Fold>& value) noexcept;
     [[nodiscard]] static std::optional<Fold> read(const DeviceScreenClient::Fold& value) noexcept;
+
+    [[nodiscard]] static DeviceScreenClient::Ambient write(const Ambient& value) noexcept;
+    [[nodiscard]] static Ambient read(const DeviceScreenClient::Ambient& value) noexcept;
 
     // Copies the cutouts, which the contract lends until the next call.
     static void read(const DeviceScreenClient::Cutouts& value, std::vector<math::Rect2D>& cutouts);

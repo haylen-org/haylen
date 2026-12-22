@@ -567,6 +567,29 @@ void Runtime::drawFrame(double now) {
     finishFrame();
 }
 
+// The app draws its ambient look, or its usual one again, in a frame of its own, and only the updates of the system play frames while the mode lasts.
+void Runtime::changeAmbient(const Ambient& value) {
+    parts.activity->setAmbient(value);
+    // clang-format off
+    runOnFrameThread([this, active = value.active] {
+        pacer.setAmbient(active);
+        if (pacer.isAmbientShown()) {
+            drawFrame(getTime());
+        }
+    });
+    // clang-format on
+}
+
+void Runtime::updateAmbient() {
+    // clang-format off
+    runOnFrameThread([this] {
+        if (pacer.isAmbientShown()) {
+            drawFrame(getTime());
+        }
+    });
+    // clang-format on
+}
+
 // Runs the tick of a paused app once it is due, whose suspended app draws nothing, and returns how long the loop may wait for messages.
 int Runtime::tick() {
     const double now = getTime();

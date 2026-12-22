@@ -885,6 +885,37 @@ scene.push({
 
 C++ code reads it with `core::Engine::isScreenRound()`, and the platform reports its own shape through `platform::Window::isRound()`.
 
+### Ambient mode
+
+A watch dims its screen when the person lowers the wrist, and keeps showing the app in its ambient mode, a low power mode of the screen. An app in the ambient mode draws a calm version of itself, such as the time and one number in gray on black, without animations. The engine plays a frame only when the mode begins, ends or changes, and when the system asks for an update, about once a minute, so the app spends almost no battery. The event `ambientChanged` announces every change, and an app that keeps moving things in the ambient mode only sees them in the next update.
+
+| Platform | Where the mode comes from |
+| --- | --- |
+| Android | The ambient lifecycle observer of the library `haylen-wear` of the Android SDK, on a watch whose app links that library. The observer also tells whether the screen shows few colors in the ambient mode and whether it needs protection from burn-in. A watch app without the library hears no ambient mode. |
+| Every other platform | None. The mode is never active there. |
+
+#### window.ambient()
+
+Returns the ambient mode as a table `{active, lowBit, burnInProtection}`. The field `active` is `true` while the screen is in the ambient mode. The field `lowBit` is `true` when the screen shows few colors in the ambient mode, so the app draws with plain colors and no anti-aliasing. The field `burnInProtection` is `true` when the screen needs protection from burn-in, so the app keeps large bright areas off the screen and moves what it shows by a few pixels in each update.
+
+```lua
+local events = require('haylen.events')
+local window = require('haylen.window')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.dimmed = window.ambient().active
+        events.on('ambientChanged', function(event)
+            -- The dial draws only the hours in gray while the watch is dimmed.
+            self.dimmed = event.active
+        end, {owner = self})
+    end,
+})
+```
+
+C++ code reads it with `core::Engine::getAmbient()`, which returns a `platform::Ambient` of `haylen/platform/Ambient.hpp`, and hears the event `core::Engine::AmbientChanged`. The platform reports its own mode through `platform::Window::getAmbient()`.
+
 ### Desktop windows
 
 On Windows, macOS and Linux a window can drop its title bar, float above other windows, stay out of the taskbar, refuse the focus, let clicks pass through and move with the mouse. The [desktop guide](../platform/desktop.md) shows how these fit together and what each system allows.
@@ -1142,6 +1173,7 @@ The window publishes these events on [`haylen.events`](events.md#engine-events),
 | `windowOrientationChanged` | The screen turned between landscape and portrait. |
 | `windowSafeAreaChanged` | The safe area moved, such as when the status bar showed. |
 | `windowFoldChanged` | The fold across the window changed, or a simulation replaced it. |
+| `ambientChanged` | The ambient mode of the screen of a watch began, ended or changed, as [`window.ambient()`](#windowambient) reads it. |
 | `windowCutoutsChanged` | The cutouts of the screen over the window changed, as [`viewport.cutouts()`](viewport.md#viewportcutouts) reports them. |
 | `windowMoved` | The desktop window moved. |
 | `windowDisplayChanged` | The window moved to another display. |

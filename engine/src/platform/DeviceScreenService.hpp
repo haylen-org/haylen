@@ -7,6 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/DeviceScreenProvider.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -28,6 +29,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
         std::function<std::optional<Fold>()> fold;
         std::function<void(std::vector<math::Rect2D>& cutouts)> cutouts;
         std::function<bool()> round;
+        std::function<Ambient()> ambient;
     };
 
     explicit DeviceScreenService(Functions value);
@@ -41,6 +43,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
     [[nodiscard]] DeviceScreenClient::Fold getFold() noexcept override;
     [[nodiscard]] DeviceScreenClient::Cutouts getCutouts() noexcept override;
     [[nodiscard]] bool isRound() noexcept override;
+    [[nodiscard]] DeviceScreenClient::Ambient getAmbient() noexcept override;
 
   private:
     Functions functions;

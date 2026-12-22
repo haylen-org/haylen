@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 164 of the contract.
+The engine follows version 165 of the contract.
 
 ## The context ai
 
@@ -6134,9 +6134,9 @@ The displays of the device.
 
 ### `haylen.platform.DeviceScreen`
 
-A singleton service. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
+A singleton service. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
 
-Without a provider: The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.
+Without a provider: The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.
 
 In Lua: the module `haylen.window` reaches it.
 
@@ -6151,6 +6151,7 @@ In Lua: the module `haylen.window` reaches it.
 | `getFold()` | `struct<Fold>` | `frame` | None | Returns the fold across the window, or a fold that is not present. |
 | `getCutouts()` | `struct<Cutouts>` | `frame` | None | Returns the cutouts of the screen over the window, which stay valid until the next call. |
 | `isRound()` | `bool` | `frame` | None | Returns whether the screen is round, such as the screen of a watch, whose corners show nothing. |
+| `getAmbient()` | `struct<Ambient>` | `frame` | None | Returns the ambient mode of the screen, in which the platform plays a frame of the app only when the mode changes and when the system asks for an update, about once a minute. |
 
 #### The enum `DeviceScreen.Orientation` of platform
 
@@ -6221,6 +6222,16 @@ The parts of the screen over the window that show no content, such as a notch or
 | Field | Type | Description |
 | --- | --- | --- |
 | `areas` | `list<rect>` | Each cutout in framebuffer pixels. |
+
+#### The struct `DeviceScreen.Ambient` of platform
+
+The ambient mode of the screen of a watch, which keeps the app on the screen dimmed and still while the person does not look at it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `active` | `bool` | Whether the screen is in the ambient mode. |
+| `lowBit` | `bool` | Whether the screen shows only a few colors in the ambient mode, so the app draws without gradients and antialiasing. |
+| `burnInProtection` | `bool` | Whether the screen can burn in, so the app keeps large bright areas off the screen and moves what it shows a little now and then. |
 
 ### `haylen.platform.Desktop`
 

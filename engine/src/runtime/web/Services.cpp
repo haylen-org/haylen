@@ -194,7 +194,8 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
         .systemGestures = &Services::setSystemGestures,
         .fold = &Services::getFold,
         .cutouts = &Services::getCutouts,
-        .round = [] { return false; }});
+        .round = [] { return false; },
+        .ambient = [] { return Ambient{}; }});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{
         .write = [page](std::string_view text, std::function<void(SystemAnswer answer)> callback) { page->setClipboard(text, std::move(callback)); },
         .text = &Page::getClipboard,

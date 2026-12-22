@@ -2908,9 +2908,9 @@
     {
       "name": "DeviceScreen",
       "kind": "singleton",
-      "documentation": "What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.",
+      "documentation": "What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them.",
       "lua": {"module": "haylen.window"},
-      "absent": "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.",
+      "absent": "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.",
       "enums": [
         {
           "name": "Orientation",
@@ -2975,6 +2975,15 @@
           "documentation": "The parts of the screen over the window that show no content, such as a notch or the hole of a camera.",
           "fields": [
             {"name": "areas", "type": "list<rect>", "documentation": "Each cutout in framebuffer pixels."}
+          ]
+        },
+        {
+          "name": "Ambient",
+          "documentation": "The ambient mode of the screen of a watch, which keeps the app on the screen dimmed and still while the person does not look at it.",
+          "fields": [
+            {"name": "active", "type": "bool", "documentation": "Whether the screen is in the ambient mode."},
+            {"name": "lowBit", "type": "bool", "documentation": "Whether the screen shows only a few colors in the ambient mode, so the app draws without gradients and antialiasing."},
+            {"name": "burnInProtection", "type": "bool", "documentation": "Whether the screen can burn in, so the app keeps large bright areas off the screen and moves what it shows a little now and then."}
           ]
         }
       ],
@@ -3054,6 +3063,14 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "bool", "documentation": "Whether the screen is round."}
+        },
+        {
+          "name": "getAmbient",
+          "documentation": "Returns the ambient mode of the screen, in which the platform plays a frame of the app only when the mode changes and when the system asks for an update, about once a minute.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Ambient>", "documentation": "The ambient mode."}
         }
       ]
     },

@@ -30,6 +30,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/Display.hpp"
@@ -327,6 +328,7 @@ class Device : public NativeWindow {
     std::optional<Fold> fold;
     std::vector<math::Rect2D> screenCutouts;
     bool screenRound = false;
+    Ambient ambient;
     WindowStyle style;
     math::Rect2D frame;
     Window::Passthrough passthrough = Window::Passthrough::Off;
@@ -432,7 +434,8 @@ class Device : public NativeWindow {
         .systemGestures = [this](Window::SystemGestures value) { systemGestures = value; },
         .fold = [this] { return fold; },
         .cutouts = [this](std::vector<math::Rect2D>& cutouts) { cutouts.assign(screenCutouts.begin(), screenCutouts.end()); },
-        .round = [this] { return screenRound; }}};
+        .round = [this] { return screenRound; },
+        .ambient = [this] { return ambient; }}};
     DesktopService desktop{{
         .style = [this](const WindowStyle& value) { applyStyle(value); },
         .background = [](const math::Color&) {},

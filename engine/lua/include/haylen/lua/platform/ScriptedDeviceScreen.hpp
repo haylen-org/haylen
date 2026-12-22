@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4152a781dd555558c8d649a184485daef128209ccb7ddd5eba80558f7eb3ee81`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1c8e756dcd6a2af900e22190a36436deebd72699e0d0a7553e420b58ff1fa8d`.
 #pragma once
 
 #include <cstddef>
@@ -21,7 +21,7 @@
 
 namespace haylen::lua::platform {
 
-// The provider of the service `haylen.platform.DeviceScreen` that a Lua table gives, calling the method of the table with the name of each function. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
+// The provider of the service `haylen.platform.DeviceScreen` that a Lua table gives, calling the method of the table with the name of each function. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them.
 class ScriptedDeviceScreen final : public haylen::platform::DeviceScreenProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedDeviceScreen() noexcept : ScriptedProvider(kName) {}
@@ -159,6 +159,21 @@ class ScriptedDeviceScreen final : public haylen::platform::DeviceScreenProvider
         return result;
     }
 
+    [[nodiscard]] haylen::platform::DeviceScreenClient::Ambient getAmbient() noexcept override {
+        haylen::platform::DeviceScreenClient::Ambient result{};
+        try {
+            // clang-format off
+            runMethod("getAmbient", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = readPlatformDeviceScreenAmbient(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
   private:
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -229,6 +244,28 @@ class ScriptedDeviceScreen final : public haylen::platform::DeviceScreenProvider
             lua_pop(L, 1);
         }
         return items;
+    }
+
+    [[nodiscard]] static haylen::platform::DeviceScreenClient::Ambient readPlatformDeviceScreenAmbient(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::DeviceScreenClient::Ambient result;
+        lua_getfield(L, table, "active");
+        if (!lua_isnil(L, -1)) {
+            result.active = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "lowBit");
+        if (!lua_isnil(L, -1)) {
+            result.lowBit = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "burnInProtection");
+        if (!lua_isnil(L, -1)) {
+            result.burnInProtection = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
     }
 
     [[nodiscard]] static haylen::platform::DeviceScreenClient::Cutouts readPlatformDeviceScreenCutouts(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

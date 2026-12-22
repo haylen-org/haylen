@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a15f8a15bd368f598ae6aafe9de8327ce227f63650a84df82259b69645359bb8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df2050713cbc613c9321800ebd72c8f6d64a1b0c188d236fd3cc2b3345ba2619`.
 #pragma once
 
 #include <array>
@@ -18,14 +18,14 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.DeviceScreen` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
+// The client of the service `haylen.platform.DeviceScreen` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them.
 class DeviceScreenClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.DeviceScreen";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 10> methods{{
+        static constexpr std::array<luaL_Reg, 11> methods{{
             {"getSafeAreaInsets", &getSafeAreaInsets},
             {"getOrientation", &getOrientation},
             {"lockOrientation", &lockOrientation},
@@ -35,6 +35,7 @@ class DeviceScreenClientBinding final {
             {"getFold", &getFold},
             {"getCutouts", &getCutouts},
             {"isRound", &isRound},
+            {"getAmbient", &getAmbient},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -141,6 +142,17 @@ class DeviceScreenClientBinding final {
         // clang-format on
     }
 
+    static int getAmbient(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::DeviceScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getAmbient();
+            pushPlatformDeviceScreenAmbient(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static void pushCPlatformAnswer(lua_State* L, const void* value) {
         pushPlatformAnswer(L, haylen::platform::Answer::fromC(*static_cast<const HaylenPlatformAnswer*>(value)));
     }
@@ -173,6 +185,16 @@ class DeviceScreenClientBinding final {
             pushPlatformAnswerRequirement(L, haylen::platform::AnswerRequirement::fromC(items[position]));
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    static void pushPlatformDeviceScreenAmbient(lua_State* L, const haylen::platform::DeviceScreenClient::Ambient& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.active);
+        lua_setfield(L, -2, "active");
+        haylen::lua::Stack::push(L, value.lowBit);
+        lua_setfield(L, -2, "lowBit");
+        haylen::lua::Stack::push(L, value.burnInProtection);
+        lua_setfield(L, -2, "burnInProtection");
     }
 
     static void pushPlatformDeviceScreenCutouts(lua_State* L, const haylen::platform::DeviceScreenClient::Cutouts& value) {

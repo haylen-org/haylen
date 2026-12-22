@@ -40,6 +40,7 @@ class EmbeddedWindow final : public Window {
     void getCutouts(std::vector<math::Rect2D>& cutouts) const override;
     [[nodiscard]] math::Insets getSafeAreaInsets() const noexcept override;
     [[nodiscard]] bool isRound() const noexcept override;
+    [[nodiscard]] Ambient getAmbient() const noexcept override;
     [[nodiscard]] float getStatusBarHeight() const noexcept override;
     [[nodiscard]] bool isTakingFrames() const noexcept override;
     [[nodiscard]] SystemGestures getSystemGestures() const noexcept override;

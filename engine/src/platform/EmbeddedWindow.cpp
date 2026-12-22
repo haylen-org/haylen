@@ -66,6 +66,11 @@ bool EmbeddedWindow::isRound() const noexcept {
     return false;
 }
 
+// The host app keeps its view out of the ambient mode of a watch.
+Ambient EmbeddedWindow::getAmbient() const noexcept {
+    return {};
+}
+
 float EmbeddedWindow::getStatusBarHeight() const noexcept {
     return 0.0F;
 }

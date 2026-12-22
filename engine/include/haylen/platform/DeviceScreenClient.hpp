@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6f444afb3031e3412207a32f52a54a9b49abef6dedb1fc79e2899b60bdd4006`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a431ea77d4899c0eba711068433de8e87163ea171966381dec2dc79db731a900`.
 #pragma once
 
 #include <array>
@@ -18,7 +18,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.DeviceScreen`, which calls the table of its provider. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
+// The client of the service `haylen.platform.DeviceScreen`, which calls the table of its provider. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them.
 class DeviceScreenClient final {
   public:
     // The shape of the screen as the person holds the device.
@@ -111,8 +111,34 @@ class DeviceScreenClient final {
         }
     };
 
+    // The ambient mode of the screen of a watch, which keeps the app on the screen dimmed and still while the person does not look at it.
+    struct Ambient {
+        bool active{};
+        bool lowBit{};
+        bool burnInProtection{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformDeviceScreenAmbient toC(const Ambient& value) noexcept {
+            HaylenPlatformDeviceScreenAmbient result{};
+            result.header.type = HAYLEN_PLATFORM_DEVICE_SCREEN_AMBIENT_TYPE;
+            result.header.next = value.next;
+            result.active = value.active;
+            result.lowBit = value.lowBit;
+            result.burnInProtection = value.burnInProtection;
+            return result;
+        }
+        [[nodiscard]] static Ambient fromC(const HaylenPlatformDeviceScreenAmbient& value) noexcept {
+            Ambient result;
+            result.active = value.active;
+            result.lowBit = value.lowBit;
+            result.burnInProtection = value.burnInProtection;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.platform.DeviceScreen";
-    static constexpr std::string_view kAbsent = "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.";
+    static constexpr std::string_view kAbsent = "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.";
 
     DeviceScreenClient() = default;
     explicit DeviceScreenClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformDeviceScreenTable*>(object.table)), self(object.self) {}
@@ -193,6 +219,15 @@ class DeviceScreenClient final {
             return {};
         }
         return table->isRound(self);
+    }
+
+    [[nodiscard]] DeviceScreenClient::Ambient getAmbient() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        HaylenPlatformDeviceScreenAmbient result{};
+        table->getAmbient(self, &result);
+        return DeviceScreenClient::Ambient::fromC(result);
     }
 
   private:

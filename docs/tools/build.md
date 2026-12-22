@@ -350,6 +350,7 @@ The manifest of `haylen` declares only the OpenGL ES 3 requirement, with no perm
 - `haylen-plugin-api` holds the faces of the package `dev.haylen.plugin` that plugins compile against, `HaylenPlugin`, `HaylenPluginContext` and the types they take, with AppCompat and the activity library as APIs, and `haylen` depends on it as an API and implements it. Its Java compiles with the same warnings.
 - `haylen-links` holds only a manifest, which declares the exported `HaylenLinkActivity` of `haylen` for plugins of links and notifications.
 - `haylen-coroutines` holds `HaylenCoroutines` of `dev.haylen.plugin`, with `haylen-plugin-api` and `kotlinx-coroutines-android` as APIs, as the [plugin guide](../platform/plugins.md#engine-libraries) describes.
+- `haylen-wear` holds `HaylenWearAmbient`, which follows the ambient mode of a watch with the `AmbientLifecycleObserver` of `androidx.wear:wear`, and its manifest names it in the meta-data `dev.haylen.ambient`, which `HaylenActivity` reads on a watch. Only the apps for watches take it, so the apps for phones carry none of the libraries of Wear OS.
 
 The library holds no native code, since every app links the engine into its own library, `haylen-app`, through `haylen_add_app`. The native SDK of the engine covers arm64-v8a, armeabi-v7a, for the 32-bit Android TV devices still in use, and x86_64, for emulators, from Android 8.1 (API 27) on. The NDK r30 links the arm64-v8a and x86_64 libraries with 16 KB page alignment, which Android 15 devices with 16 KB pages need, and `ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES` makes it explicit. 32-bit ARM has no 16 KB pages and keeps 4 KB alignment.
 
@@ -360,7 +361,7 @@ The command `haylen sdk build --target android` builds the Android SDK into `bui
 1. It builds the SDK of the engine for every ABI, or for the ones that `--architecture` names, in `build/engine/android-<abi>-<config>`, one ABI after the other with the jobs of `--jobs`. So the compilers stay within those jobs, and the configures never write into the shared CPM sources at the same time.
 2. It installs the CMake package of each ABI into `abis/<abi>/` of the SDK, which the native code of apps links against, with the list `haylen-android.json` of the system libraries that the engine links. The ABIs that the SDK folder holds from the same engine sources and configuration stay, so building one ABI later adds it to the SDK.
 3. It runs Gradle with `-PhaylenVarnSourceDir` for the folder where CPM placed Varn, `-PhaylenMavenDir` for the Maven repository and `-PhaylenBuildDirectory` for the build outputs, which go to `build/engine/android-libraries-<config>`. The tasks `copyVarnTransport` and `copyVarnDataView` copy `VarnHttp.kt` and `VarnDataView.java` of Varn into the module, because the engine links Varn into the library of every app and only the Kotlin HTTP transport and the data views of the Android library of Varn run in the app.
-4. It runs the task `publishReleasePublicationToArtifactsRepository` of every module. That publishes `dev.haylen:haylen-plugin-api`, `dev.haylen:haylen`, `dev.haylen:haylen-links` and `dev.haylen:haylen-coroutines` at the engine version, with their POMs, to `maven/` of the SDK.
+4. It runs the task `publishReleasePublicationToArtifactsRepository` of every module. That publishes `dev.haylen:haylen-plugin-api`, `dev.haylen:haylen`, `dev.haylen:haylen-links`, `dev.haylen:haylen-coroutines` and `dev.haylen:haylen-wear` at the engine version, with their POMs, to `maven/` of the SDK.
 5. It writes `haylen-sdk.json` with one slice per ABI, which names the CMake package and the list of the system libraries of the ABI, and the Maven repository that every slice shares.
 
 The POM of `haylen` lists the dependencies of the library, which Gradle brings into every app:
@@ -370,7 +371,7 @@ The POM of `haylen` lists the dependencies of the library, which Gradle brings i
 - `androidx.appcompat:appcompat` 1.8.0, `androidx.activity:activity` 1.13.0 and `androidx.core:core` 1.19.1, as APIs, which `HaylenActivity` and its plugins build on.
 - `androidx.core:core-splashscreen`, `androidx.customview:customview`, whose `ExploreByTouchHelper` serves the elements of the UI to accessibility services, and `androidx.window:window-java`, the Jetpack WindowManager that reports the fold of foldable devices.
 
-The POMs of the other libraries list `haylen`. The POM of `haylen-coroutines` also lists `kotlinx-coroutines-android`, which apps and plugins with suspending handlers get as an API.
+The POMs of the other libraries list `haylen`. The POM of `haylen-coroutines` also lists `kotlinx-coroutines-android`, which apps and plugins with suspending handlers get as an API, and the POM of `haylen-wear` lists `androidx.wear:wear`.
 
 ### Web and desktop
 

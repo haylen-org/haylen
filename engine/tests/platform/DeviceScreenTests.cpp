@@ -7,6 +7,7 @@
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -20,7 +21,7 @@ namespace haylen::platform {
 
 class DeviceScreenTest : public ::testing::Test {
   protected:
-    // A foldable phone held as a book, whose camera cuts into the top of the screen, which records what the app asks of its screen.
+    // A foldable phone held as a book, whose camera cuts into the top of the screen and whose screen dims in an ambient mode that can burn in, which records what the app asks of its screen.
     struct Phone {
         Orientation locked = Orientation::Any;
         Window::StatusBar statusBar = Window::StatusBar::Hidden;
@@ -37,7 +38,8 @@ class DeviceScreenTest : public ::testing::Test {
                 .systemGestures = [this](Window::SystemGestures value) { gestures = value; },
                 .fold = [] { return std::optional<Fold>(Fold{.bounds = {1080.0F, 0.0F, 0.0F, 2400.0F}, .axis = Fold::Axis::Vertical, .state = Fold::State::HalfOpened, .separating = true}); },
                 .cutouts = [](std::vector<math::Rect2D>& cutouts) { cutouts.assign({{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}); },
-                .round = [] { return false; }};
+                .round = [] { return false; },
+                .ambient = [] { return Ambient{.active = true, .burnInProtection = true}; }};
             // clang-format on
         }
     };
@@ -56,6 +58,7 @@ TEST_F(DeviceScreenTest, HandsWhatTheScreenHoldsThroughTheContract) {
     EXPECT_EQ(client.getStatusBarHeight(), 72.0F);
     EXPECT_EQ(ContractScreen::read(client.getFold()), (Fold{.bounds = {1080.0F, 0.0F, 0.0F, 2400.0F}, .axis = Fold::Axis::Vertical, .state = Fold::State::HalfOpened, .separating = true}));
     EXPECT_EQ(cutouts, (std::vector<math::Rect2D>{{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}));
+    EXPECT_EQ(ContractScreen::read(client.getAmbient()), (Ambient{.active = true, .burnInProtection = true}));
 }
 
 TEST_F(DeviceScreenTest, HandsWhatTheAppAsksOfTheScreenThroughTheContract) {
@@ -75,7 +78,7 @@ TEST_F(DeviceScreenTest, HandsWhatTheAppAsksOfTheScreenThroughTheContract) {
     EXPECT_EQ(answer->state, SystemAnswer::State::Granted);
 }
 
-// A platform without the service has a rectangular landscape screen that is safe everywhere, without a status bar, a fold or cutouts.
+// A platform without the service has a rectangular landscape screen that is safe everywhere, without a status bar, a fold, cutouts or an ambient mode.
 TEST_F(DeviceScreenTest, AnswersForAScreenThatThePlatformLacks) {
     const DeviceScreenClient client;
     std::vector<math::Rect2D> cutouts{{1.0F, 1.0F, 1.0F, 1.0F}};
@@ -89,6 +92,7 @@ TEST_F(DeviceScreenTest, AnswersForAScreenThatThePlatformLacks) {
     EXPECT_FALSE(ContractScreen::read(client.getFold()));
     EXPECT_TRUE(cutouts.empty());
     EXPECT_FALSE(client.isRound());
+    EXPECT_EQ(ContractScreen::read(client.getAmbient()), Ambient{});
 }
 
 } // namespace haylen::platform

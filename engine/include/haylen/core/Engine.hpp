@@ -25,6 +25,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -353,6 +354,17 @@ class Engine final {
 
         static void describe(TypeBuilder<WindowCutoutsChanged>& type) {
             type.name("WindowCutoutsChanged").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The ambient mode of the screen of a watch began, ended or changed, which scripts read as `window.ambient` describes it.
+    struct AmbientChanged {
+        bool active = false;
+        bool lowBit = false;
+        bool burnInProtection = false;
+
+        static void describe(TypeBuilder<AmbientChanged>& type) {
+            type.name("AmbientChanged").category(TypeDescriptor::Category::Event).field<&AmbientChanged::active>("active").field<&AmbientChanged::lowBit>("lowBit").field<&AmbientChanged::burnInProtection>("burnInProtection");
         }
     };
 
@@ -699,6 +711,9 @@ class Engine final {
 
     // Whether the screen is round, as the screen of many watches is, or the screen of the simulated device while a safe area simulation names one. The safe area of a round screen keeps to the largest square inside its circle.
     [[nodiscard]] bool isScreenRound() const noexcept;
+
+    // The ambient mode of the screen of a watch, in which the platform plays a frame only when the mode changes and when the system asks for an update, about once a minute. The event `AmbientChanged` announces every change.
+    [[nodiscard]] platform::Ambient getAmbient() const noexcept;
 
     // The screen edges that native views of plugins reserve, such as a banner ad, as the largest reservation on each edge in framebuffer pixels. The safe area of the viewport grows on each edge to cover them, so UI anchored to the safe area moves out of their way. The engine takes them at the start of every frame.
     [[nodiscard]] const math::Insets& getReservedInsets() const noexcept;

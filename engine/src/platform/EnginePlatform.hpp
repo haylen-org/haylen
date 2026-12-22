@@ -19,6 +19,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/BackgroundAudioClient.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Event.hpp"
@@ -133,6 +134,7 @@ class EnginePlatform final {
 
     // Whether the screen is round, or the screen of the simulated device while a safe area simulation names one.
     [[nodiscard]] bool isRound() const noexcept;
+    [[nodiscard]] Ambient getAmbient() const noexcept;
 
     // The service `haylen.platform.SafeArea` of the engine, which publishes every change of the safe area that a frame finds.
     [[nodiscard]] SafeAreaService& getSafeArea() noexcept;
@@ -198,6 +200,7 @@ class EnginePlatform final {
     SafeAreaService safeArea{[this] { return getSafeAreaInsets(); }};
     std::optional<FoldSimulation> foldSimulation;
     std::optional<Fold> fold;
+    Ambient ambient;
     math::Rect2D keyboardFrame;
 
     // The cutouts of the screen over the window in framebuffer pixels, and the storage that each frame reads them into.

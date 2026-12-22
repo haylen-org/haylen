@@ -90,6 +90,14 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeTelevision(JNIEnv*, 
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Activity>().setTelevision(television == JNI_TRUE); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAmbient_nativeChanged(JNIEnv*, jclass, jboolean active, jboolean lowBit, jboolean burnInProtection) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Runtime>().changeAmbient({.active = active == JNI_TRUE, .lowBit = lowBit == JNI_TRUE, .burnInProtection = burnInProtection == JNI_TRUE}); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAmbient_nativeUpdate(JNIEnv*, jclass) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Runtime>().updateAmbient(); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeScreenRound(JNIEnv*, jclass, jboolean round) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Activity>().setScreenRound(round == JNI_TRUE); });
 }

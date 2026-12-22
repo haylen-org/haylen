@@ -120,6 +120,16 @@ bool Activity::isScreenRound() const noexcept {
     return screenRound.load(std::memory_order_acquire);
 }
 
+void Activity::setAmbient(const Ambient& value) {
+    const std::scoped_lock lock(mutex);
+    ambient = value;
+}
+
+Ambient Activity::getAmbient() {
+    const std::scoped_lock lock(mutex);
+    return ambient;
+}
+
 void Activity::endSplashScreen(float fadeOutSeconds) noexcept {
     splashFadeOut.store(fadeOutSeconds, std::memory_order_relaxed);
     framePresented.store(true, std::memory_order_release);

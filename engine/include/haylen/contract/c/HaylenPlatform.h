@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `40a0e2c588b784b866b69f4327ff6896b9e9b0832d9a82294badf3dab963a63b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4ffddb1b1e1b7d5351d6fb6f1857eeebe9875daf2abf31c7beef935f0b8809e4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -926,6 +926,17 @@ typedef struct HaylenPlatformDeviceScreenCutouts {
 // The id of the type of `HaylenPlatformDeviceScreenCutouts`, the hash of `haylen.platform.DeviceScreen.Cutouts`.
 static const uint64_t HAYLEN_PLATFORM_DEVICE_SCREEN_CUTOUTS_TYPE = 0x45A71E42136B38A8ULL;
 
+// The ambient mode of the screen of a watch, which keeps the app on the screen dimmed and still while the person does not look at it.
+typedef struct HaylenPlatformDeviceScreenAmbient {
+    HaylenStruct header;
+    bool active;
+    bool lowBit;
+    bool burnInProtection;
+} HaylenPlatformDeviceScreenAmbient;
+
+// The id of the type of `HaylenPlatformDeviceScreenAmbient`, the hash of `haylen.platform.DeviceScreen.Ambient`.
+static const uint64_t HAYLEN_PLATFORM_DEVICE_SCREEN_AMBIENT_TYPE = 0xCC35ABFB2D90DC65ULL;
+
 // Where clicks pass through the window to what lies under it.
 enum HaylenPlatformDesktopPassthrough { HAYLEN_PLATFORM_DESKTOP_PASSTHROUGH_OFF = 0, HAYLEN_PLATFORM_DESKTOP_PASSTHROUGH_WHOLE = 1, HAYLEN_PLATFORM_DESKTOP_PASSTHROUGH_REGIONS = 2 };
 
@@ -1730,7 +1741,7 @@ typedef struct HaylenPlatformSystemDisplaysTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDeviceScreenTable`.
 static const char HAYLEN_PLATFORM_DEVICE_SCREEN_SERVICE[] = "haylen.platform.DeviceScreen";
 
-// What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts and a round shape. The runtime of a platform provides it where its screen has any of them.
+// What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them.
 typedef struct HaylenPlatformDeviceScreenTable {
     // Returns the insets of the screen area that the interface of the app must avoid.
     void (*getSafeAreaInsets)(void* self, HaylenPlatformEdgeInsets* result);
@@ -1750,6 +1761,8 @@ typedef struct HaylenPlatformDeviceScreenTable {
     void (*getCutouts)(void* self, HaylenPlatformDeviceScreenCutouts* result);
     // Returns whether the screen is round, such as the screen of a watch, whose corners show nothing.
     bool (*isRound)(void* self);
+    // Returns the ambient mode of the screen, in which the platform plays a frame of the app only when the mode changes and when the system asks for an update, about once a minute.
+    void (*getAmbient)(void* self, HaylenPlatformDeviceScreenAmbient* result);
 } HaylenPlatformDeviceScreenTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDesktopTable`.

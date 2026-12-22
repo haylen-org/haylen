@@ -24,7 +24,7 @@ class AndroidPlatform:
     ENGINE = EngineTarget(target=TARGET, runtime=RUNTIME, graphics_apis=GRAPHICS_APIS, shader_languages=SHADER_LANGUAGES, capabilities=CAPABILITIES)
     RELEASE_PROFILE = "android"
     # The libraries that the Gradle project of the Android libraries publishes as `dev.haylen:<module>`.
-    LIBRARIES = ("haylen-plugin-api", "haylen", "haylen-links", "haylen-coroutines")
+    LIBRARIES = ("haylen-plugin-api", "haylen", "haylen-links", "haylen-coroutines", "haylen-wear")
     # The provider of the `haylen` library that starts the native parts of the plugins when the process starts, which the manifest of an app with such parts declares.
     PLUGIN_PROVIDER = "dev.haylen.HaylenPluginProvider"
     # The names of the files of an Android SDK in its manifest: the CMake package of each ABI, the list of the system libraries that the engine links on each ABI and the local Maven repository of the Android libraries.

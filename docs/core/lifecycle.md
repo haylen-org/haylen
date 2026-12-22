@@ -551,6 +551,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `windowFullscreenChanged` | Never, because the app always fills its window. |
 | `windowOrientationChanged` | The configuration of the activity. |
 | `windowFoldChanged` | Jetpack WindowManager, on foldable and dual-screen devices, as [folds and dual screens](../lua-api/window.md#folds-and-dual-screens) describes. |
+| `ambientChanged` | The ambient lifecycle observer of the library `haylen-wear` on a watch, as [the ambient mode](../lua-api/window.md#ambient-mode) describes. |
 | `windowSafeAreaChanged` | The insets of the cutout, of the status bar while it shows and of the system bars that stay visible, and the native views of plugins. |
 | `windowCutoutsChanged` | The display cutout of the window, such as the hole of a camera. |
 | `windowMoved` | Never, because the window has no desktop. |

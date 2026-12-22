@@ -13,6 +13,7 @@
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "runtime/android/Jni.hpp"
@@ -74,6 +75,10 @@ class Activity final {
     void setScreenRound(bool value) noexcept;
     [[nodiscard]] bool isScreenRound() const noexcept;
 
+    // The ambient mode of the screen of a watch, which the observer of the ambient mode of Wear OS reports.
+    void setAmbient(const Ambient& value);
+    [[nodiscard]] Ambient getAmbient();
+
     // Lets the splash screen of the activity fade out over the seconds once the app has drawn a frame, so nothing black shows between the two.
     void endSplashScreen(float fadeOutSeconds) noexcept;
     [[nodiscard]] float getSplashFadeOut() const noexcept;
@@ -121,6 +126,7 @@ class Activity final {
     math::Insets safeAreaInsets;
     std::optional<Fold> fold;
     std::vector<math::Rect2D> cutouts;
+    Ambient ambient;
     std::atomic<bool> framePresented = false;
     std::atomic<float> splashFadeOut = 0.0F;
     std::atomic<bool> television = false;

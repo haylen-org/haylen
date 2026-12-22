@@ -18,6 +18,7 @@
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -181,6 +182,9 @@ class Window {
 
     // Whether the screen of the window is round, as the screen of many watches is, which Android reports, while the screens of the other platforms are rectangles.
     [[nodiscard]] virtual bool isRound() const noexcept = 0;
+
+    // The ambient mode of the screen of a watch, which Android reports on Wear OS, while the screens of the other platforms have none.
+    [[nodiscard]] virtual Ambient getAmbient() const noexcept = 0;
 
     // The height in pixels of the status bar of a phone or tablet that shows over the top of the window, or 0.
     [[nodiscard]] virtual float getStatusBarHeight() const noexcept = 0;

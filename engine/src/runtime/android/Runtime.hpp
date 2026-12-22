@@ -14,6 +14,7 @@
 #include <thread>
 #include <utility>
 
+#include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "runtime/FrameRateGate.hpp"
 #include "runtime/android/FramePacer.hpp"
@@ -88,6 +89,12 @@ class Runtime final {
 
     // Runs the task on the frame thread in order with the messages of the activity, or at once on this thread while the frame thread does not run, from any thread, and returns the sequence of its message for `waitHandled`, or 0 when it ran at once.
     std::uint64_t runOnFrameThread(std::function<void()> task);
+
+    // Hands the activity the ambient mode of the screen of a watch and plays a frame for its change, from any thread.
+    void changeAmbient(const Ambient& value);
+
+    // Plays a frame of an app in the ambient mode, which the system asks for about once a minute, from any thread.
+    void updateAmbient();
 
     // Hands the frame thread an event of another thread whose position, delta and keyboard frame are in pixels of the window, which it turns into framebuffer pixels at the scale that the window has as the event arrives, from any thread.
     void postWindowEvent(Event event);

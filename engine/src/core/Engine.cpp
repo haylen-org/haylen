@@ -565,6 +565,10 @@ bool Engine::isScreenRound() const noexcept {
     return state->platform->isRound();
 }
 
+platform::Ambient Engine::getAmbient() const noexcept {
+    return state->platform->getAmbient();
+}
+
 void Engine::setFoldSimulation(std::optional<platform::FoldSimulation> value) {
     state->platform->setFoldSimulation(std::move(value));
 }
@@ -946,6 +950,7 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<WindowSafeAreaChanged>();
     types.add<WindowFoldChanged>();
     types.add<WindowCutoutsChanged>();
+    types.add<AmbientChanged>();
     types.add<WindowMoved>();
     types.add<KeyboardShown>();
     types.add<KeyboardHidden>();

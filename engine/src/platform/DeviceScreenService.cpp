@@ -57,4 +57,8 @@ bool DeviceScreenService::isRound() noexcept {
     return functions.round();
 }
 
+DeviceScreenClient::Ambient DeviceScreenService::getAmbient() noexcept {
+    return ContractScreen::write(functions.ambient());
+}
+
 } // namespace haylen::platform

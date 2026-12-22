@@ -74,6 +74,7 @@ void EnginePlatform::readWindow() {
     windowPosition = window.getFrame().getPosition();
     orientation = window.getOrientation();
     fold = getFold();
+    ambient = window.getAmbient();
 }
 
 // Every start applies the window options of haylen.json again, so an app that restarts from its package gets the window it asks for, with the mouse, the cursor and the keyboard as a new window has them. The position only applies when the window opens, so a restart leaves the window where the player moved it.
@@ -174,6 +175,11 @@ void EnginePlatform::publishWindowChanges() {
     if (std::optional<Fold> current = getFold(); current != fold) {
         fold = current;
         events.emit(core::Engine::WindowFoldChanged{.fold = current});
+    }
+
+    if (const Ambient current = window.getAmbient(); current != ambient) {
+        ambient = current;
+        events.emit(core::Engine::AmbientChanged{.active = current.active, .lowBit = current.lowBit, .burnInProtection = current.burnInProtection});
     }
 
     if (safeAreaSimulation) {
@@ -718,6 +724,10 @@ math::Insets EnginePlatform::getSafeAreaInsets() const {
     }
 
     return widen(device, reservedInsets);
+}
+
+Ambient EnginePlatform::getAmbient() const noexcept {
+    return ambient;
 }
 
 bool EnginePlatform::isRound() const noexcept {

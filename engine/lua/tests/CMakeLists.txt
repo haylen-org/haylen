@@ -207,6 +207,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   nodes/ComponentTests.cpp
   nodes/WorldTests.cpp
   platform/AccessibilityTests.cpp
+  platform/AmbientTests.cpp
   platform/AppCoverTests.cpp
   platform/AppPluginTests.cpp
   platform/BridgeTests.cpp

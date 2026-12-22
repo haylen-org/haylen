@@ -346,7 +346,7 @@ math::Rect2D Services::getWindowFrame() {
 }
 #endif
 
-// Only iPhones and iPads turn their screen, show a status bar, take swipes at the edges of the screen and have a fold and cutouts, while the windows of Macs, Mac Catalyst apps, TVs and headsets count as landscape and do not turn. A Mac reports the housing of its camera, and every other Apple device has neither fold nor cutouts. No screen that the engine runs on among Apple devices is round.
+// Only iPhones and iPads turn their screen, show a status bar, take swipes at the edges of the screen and have a fold and cutouts, while the windows of Macs, Mac Catalyst apps, TVs and headsets count as landscape and do not turn. A Mac reports the housing of its camera, and every other Apple device has neither fold nor cutouts. No screen that the engine runs on among Apple devices is round or has an ambient mode that reaches apps.
 DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] RuntimePlugin& runtime) {
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     const auto orientation = std::make_shared<Orientation>();
@@ -369,7 +369,8 @@ DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] Runtime
         .systemGestures = [gestures](Window::SystemGestures value) { gestures->set(value); },
         .fold = [fold] { return fold->get(); },
         .cutouts = [cutouts](std::vector<math::Rect2D>& value) { cutouts->get(value); },
-        .round = [] { return false; }};
+        .round = [] { return false; },
+        .ambient = [] { return platform::Ambient{}; }};
     // clang-format on
 #else
     // clang-format off
@@ -386,7 +387,8 @@ DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] Runtime
 #else
         .cutouts = [](std::vector<math::Rect2D>& value) { value.clear(); },
 #endif
-        .round = [] { return false; }};
+        .round = [] { return false; },
+        .ambient = [] { return platform::Ambient{}; }};
     // clang-format on
 #endif
 }

@@ -120,6 +120,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         television = isTelevision(this);
         nativeTelevision(television);
         nativeScreenRound(getResources().getConfiguration().isScreenRound());
+        HaylenAmbient.start(this);
         nativeDensity(getResources().getDisplayMetrics().density);
         nativeOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
         accessibility.register();

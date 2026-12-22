@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4b0b610185b6beb0536e83b7d3d7712d92371a7d4685f570ecc5fffde48aecc6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2ba81a8cc6e731ff663a0e9454af865345d104adc7a50483488e526e770ef2b6`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,7 @@ class DeviceScreenProvider {
     [[nodiscard]] virtual DeviceScreenClient::Fold getFold() noexcept = 0;
     [[nodiscard]] virtual DeviceScreenClient::Cutouts getCutouts() noexcept = 0;
     [[nodiscard]] virtual bool isRound() noexcept = 0;
+    [[nodiscard]] virtual DeviceScreenClient::Ambient getAmbient() noexcept = 0;
 
   protected:
     DeviceScreenProvider() = default;
@@ -89,8 +90,12 @@ class DeviceScreenProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "isRound", {}}, [&]() noexcept { return static_cast<DeviceScreenProvider*>(self)->isRound(); });
     }
 
+    static void getAmbientEntry(void* self, HaylenPlatformDeviceScreenAmbient* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getAmbient", {}}, [&]() noexcept { *result = DeviceScreenClient::Ambient::toC(static_cast<DeviceScreenProvider*>(self)->getAmbient()); });
+    }
+
     [[nodiscard]] static const HaylenPlatformDeviceScreenTable& getTable() noexcept {
-        static constexpr HaylenPlatformDeviceScreenTable table{.getSafeAreaInsets = &DeviceScreenProvider::getSafeAreaInsetsEntry, .getOrientation = &DeviceScreenProvider::getOrientationEntry, .lockOrientation = &DeviceScreenProvider::lockOrientationEntry, .setStatusBar = &DeviceScreenProvider::setStatusBarEntry, .getStatusBarHeight = &DeviceScreenProvider::getStatusBarHeightEntry, .setSystemGestures = &DeviceScreenProvider::setSystemGesturesEntry, .getFold = &DeviceScreenProvider::getFoldEntry, .getCutouts = &DeviceScreenProvider::getCutoutsEntry, .isRound = &DeviceScreenProvider::isRoundEntry};
+        static constexpr HaylenPlatformDeviceScreenTable table{.getSafeAreaInsets = &DeviceScreenProvider::getSafeAreaInsetsEntry, .getOrientation = &DeviceScreenProvider::getOrientationEntry, .lockOrientation = &DeviceScreenProvider::lockOrientationEntry, .setStatusBar = &DeviceScreenProvider::setStatusBarEntry, .getStatusBarHeight = &DeviceScreenProvider::getStatusBarHeightEntry, .setSystemGestures = &DeviceScreenProvider::setSystemGesturesEntry, .getFold = &DeviceScreenProvider::getFoldEntry, .getCutouts = &DeviceScreenProvider::getCutoutsEntry, .isRound = &DeviceScreenProvider::isRoundEntry, .getAmbient = &DeviceScreenProvider::getAmbientEntry};
         return table;
     }
 };

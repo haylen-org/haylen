@@ -122,6 +122,10 @@ bool ServiceWindow::isRound() const noexcept {
     return deviceScreen.isRound();
 }
 
+Ambient ServiceWindow::getAmbient() const noexcept {
+    return ContractScreen::read(deviceScreen.getAmbient());
+}
+
 float ServiceWindow::getStatusBarHeight() const noexcept {
     return deviceScreen.getStatusBarHeight();
 }
