@@ -85,7 +85,7 @@ class DesktopMsix:
 
     @staticmethod
     def manifest(template: str, app: DesktopApp, origin: str, publisher: str, architecture: str, minimum: str, schemes: tuple[str, ...], file_types: tuple[FileType, ...]) -> str:
-        """Completes the package manifest of the template with the values of the app. Each type of file is an association named by its identifier, which hands the app the path of a file after `--file`."""
+        """Completes the package manifest of the template with the values of the app. Each URL scheme is a protocol that hands the app its link after `--link`, and each type of file an association named by its identifier that hands the app the path of a file after `--file`, as the installer does."""
         names = {"": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP, "uap3": DesktopMsix.UAP3, "rescap": DesktopMsix.RESTRICTED}
         for prefix, uri in names.items():
             ElementTree.register_namespace(prefix, uri)
@@ -109,7 +109,7 @@ class DesktopMsix:
                 extensions = ElementTree.SubElement(application, f"{foundation}Extensions")
             for scheme in schemes:
                 extension = ElementTree.SubElement(extensions, f"{uap}Extension", {"Category": "windows.protocol"})
-                ElementTree.SubElement(extension, f"{uap}Protocol", {"Name": scheme})
+                ElementTree.SubElement(extension, f"{uap}Protocol", {"Name": scheme, "Parameters": '--link "%1"'})
             uap3 = f"{{{DesktopMsix.UAP3}}}"
             # The associations of the third version of the schema take the command line of a desktop app, and their namespace joins the ones that the manifest names as ignorable, as the other namespaces of its extensions do.
             if file_types:

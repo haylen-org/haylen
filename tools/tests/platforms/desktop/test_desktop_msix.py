@@ -68,7 +68,8 @@ class DesktopMsixTest:
         application = root.find("m:Applications/m:Application", names)
         assert application is not None
         assert application.get("Executable") == "notes.exe"
-        assert [protocol.get("Name") for protocol in root.iterfind("m:Applications/m:Application/m:Extensions/uap:Extension/uap:Protocol", names)] == ["notes"]
+        protocols = root.iterfind("m:Applications/m:Application/m:Extensions/uap:Extension/uap:Protocol", names)
+        assert [(protocol.get("Name"), protocol.get("Parameters")) for protocol in protocols] == [("notes", '--link "%1"')]
         assert "uap3" in (root.get("IgnorableNamespaces") or "").split()
         associations = list(root.iterfind("m:Applications/m:Application/m:Extensions/uap3:Extension/uap3:FileTypeAssociation", names | {"uap3": DesktopMsix.UAP3}))
         assert [(association.get("Name"), association.get("Parameters")) for association in associations] == [("com-example-note", '--file "%1"')]
