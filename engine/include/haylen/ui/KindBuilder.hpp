@@ -95,13 +95,22 @@ template <typename Kind> class KindBuilder final {
         return *this;
     }
 
-    // Returns the definition of the type, which the type registry takes once.
+    // Returns the definition of the type, which the type registry takes once, with the values of a new node of the kind as the defaults of its properties.
     [[nodiscard]] core::TypeDescriptor::Definition take() {
         definition.type = &typeid(Kind);
         if constexpr (!std::is_same_v<Kind, Component>) {
             definition.base = &typeid(Component);
             definition.upcast = &upcastTo<Component>;
             definition.constUpcast = &constUpcastTo<Component>;
+        }
+
+        if constexpr (std::is_default_constructible_v<Kind> && !std::is_abstract_v<Kind>) {
+            const Kind fresh{};
+            for (core::TypeDescriptor::Property& property : definition.properties) {
+                if (property.getKind() != core::Variant::Kind::Object) {
+                    property.setDefaultValue(property.read(&fresh));
+                }
+            }
         }
 
         return std::move(definition);
@@ -150,7 +159,7 @@ template <typename Kind> class KindBuilder final {
             range = core::TypeDescriptor::Range{.min = options.minimum, .max = options.maximum};
         }
 
-        definition.properties.emplace_back(std::move(propertyName), access, core::TypeDescriptor::PropertyOptions{.flags = options.flags, .range = range, .unit = options.unit});
+        definition.properties.emplace_back(std::move(propertyName), access, core::TypeDescriptor::PropertyOptions{.flags = options.flags, .range = range, .unit = options.unit, .group = options.group, .hint = options.hint});
     }
 
     template <auto... Path> static void readMember(const KindDescriptor::Property& property, PropertyReader& reader, Component& component) {

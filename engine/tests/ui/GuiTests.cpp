@@ -320,7 +320,7 @@ TEST(ComponentRegistryTest, CreatesRegisteredKinds) {
     EXPECT_THROW(registry.add<Label>(""), std::invalid_argument);
 }
 
-// Every kind registers its C++ type, its events and its properties in the type registry, so tools find them by name.
+// Every kind registers its C++ type, its events and its properties in the type registry, with the values of a new node as their defaults, so tools find them by name.
 TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
     core::TypeRegistry types;
     ComponentRegistry registry(types);
@@ -342,6 +342,10 @@ TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
     const core::TypeDescriptor::Property* value = slider->getType().findProperty("value");
     ASSERT_NE(value, nullptr);
     EXPECT_TRUE(value->getFlags().animate);
+    const core::TypeDescriptor::Property* maximum = slider->getType().findProperty("max");
+    ASSERT_NE(maximum, nullptr);
+    ASSERT_TRUE(maximum->getDefaultValue().has_value());
+    EXPECT_DOUBLE_EQ(maximum->getDefaultValue()->getNumber(), 1.0);
     const core::TypeDescriptor::Property* visible = slider->getType().findProperty("visible");
     ASSERT_NE(visible, nullptr);
     EXPECT_EQ(&visible->getOwner(), &registry.getCommon().getType());

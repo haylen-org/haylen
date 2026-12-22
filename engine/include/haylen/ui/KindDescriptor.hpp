@@ -37,6 +37,10 @@ class KindDescriptor final {
         // The marks of the property in the type registry: `inspect` shows it in the inspector and `animate` lets tweens animate it by name.
         core::TypeDescriptor::Flags flags{};
 
+        // The group that tools show the property in, such as `Layout`, and the sentence they show next to it, which the type registry keeps with the property.
+        std::string group{};
+        std::string hint{};
+
         // Whether the person changes the property by using the node, such as the value of a slider, which a collection cell keeps in the field of its item.
         bool player = false;
     };
