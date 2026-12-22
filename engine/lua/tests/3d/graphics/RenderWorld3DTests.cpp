@@ -63,6 +63,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("return tostring(other.normalTexture == surface) .. ' ' .. tostring(other.metallicRoughnessTexture) .. ' ' .. f(other.normalScale, other.occlusionStrength, other.emissiveColor.g, other.emissiveStrength)"), "true nil 0.50 0.25 0.50 3.00");
     fixture.runLua("material.normalTexture = nil");
     EXPECT_EQ(lua("return tostring(other.normalTexture) .. ' ' .. tostring(other.occlusionTexture == surface)"), "nil true");
+    EXPECT_EQ(lua("local panorama = graphics3d.newMaterial({imageLayout = 'sideBySide'}) local default = material.imageLayout panorama.imageLayout = 'topAndBottom' return default .. ' ' .. panorama.imageLayout"), "mono topAndBottom");
 }
 
 // The layers of a material are properties too, as is whether its volume focuses caustics, the maps of the material are tables that name a layer of its map texture from 1, or nil for no map, and the transforms of its textures are tables of their fields.

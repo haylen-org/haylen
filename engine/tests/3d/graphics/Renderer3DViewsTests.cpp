@@ -526,7 +526,7 @@ TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotComp
 
     xr::Layer::Shape panel = xr::Layer::getDefaultShape(xr::Layer::Kind::Quad, session->getSpace());
     panel.pose.position = {0.0F, 1.6F, -1.0F};
-    panel.layout = xr::Layer::Layout::StereoLeftRight;
+    panel.layout = xr::Layer::Layout::SideBySide;
     panel.pixelWidth = 512;
     panel.pixelHeight = 256;
     const xr::Layer::Shape sky = xr::Layer::getDefaultShape(xr::Layer::Kind::Cube, session->getSpace());

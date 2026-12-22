@@ -4823,7 +4823,7 @@ class HaylenNativeViewsWindow {
 class HaylenPageXr {
     static kModes = { immersiveVr: "immersive-vr", immersiveAr: "immersive-ar" };
     static kTargetKinds = { texture: 1, framebuffer: 2, cube: 3 };
-    static kLayouts = { mono: "mono", stereoLeftRight: "stereo-left-right" };
+    static kLayouts = { mono: "mono", sideBySide: "stereo-left-right", topAndBottom: "stereo-top-bottom" };
     static kColorFormats = { "rgba8unorm": 0, "rgba8unorm-srgb": 1, "bgra8unorm": 2, "rgba16float": 3 };
     static kDepthFormats = { none: 0, depth32Float: 3 };
     static kSpaces = { local: "local", localFloor: "local-floor", stage: "bounded-floor", unbounded: "unbounded", viewer: "viewer" };
@@ -5313,8 +5313,7 @@ class HaylenPageXr {
             return -1;
         }
 
-        const stereo = layout === "stereoLeftRight";
-        const init = { space, layout: HaylenPageXr.kLayouts[layout], viewPixelWidth: stereo ? pixelWidth / 2 : pixelWidth, viewPixelHeight: pixelHeight };
+        const init = { space, layout: HaylenPageXr.kLayouts[layout], viewPixelWidth: layout === "sideBySide" ? pixelWidth / 2 : pixelWidth, viewPixelHeight: layout === "topAndBottom" ? pixelHeight / 2 : pixelHeight };
         if (entry.api === "webGpu") {
             init.colorFormat = entry.colorFormat;
         } else {
@@ -5396,7 +5395,7 @@ class HaylenPageXr {
             return null;
         }
 
-        const eye = item.layout === "stereoLeftRight" ? "left" : "none";
+        const eye = item.layout === "mono" ? "none" : "left";
         const image = entry.binding.getSubImage(item.layer, entry.frame, eye);
         const cube = item.kind === "cube";
         const kind = cube ? HaylenPageXr.kTargetKinds.cube : HaylenPageXr.kTargetKinds.texture;

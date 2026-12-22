@@ -51,12 +51,20 @@ void Camera3D::Background::check() const {
         throw std::invalid_argument("The intensity of the background of a camera must be a finite number of at least 0.");
     }
 
+    if (!std::isfinite(rotation)) {
+        throw std::invalid_argument("The rotation of the background of a camera must be a finite number of radians.");
+    }
+
     if (!isAffine(transform) || !isAffine(depthTransform)) {
         throw std::invalid_argument("The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1.");
     }
 
     if (depth.isValid() && depth.getType() != gpu::Device::TextureType::Flat) {
         throw std::invalid_argument(std::format("The depth of the background of a camera must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(depth.getType())));
+    }
+
+    if (depth.isValid() && projection != BackgroundProjection::Flat) {
+        throw std::invalid_argument("A panorama in the background of a camera takes no depth, which only a flat image of the view takes. Take the depth away, or make the background flat.");
     }
 }
 

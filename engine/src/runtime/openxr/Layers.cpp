@@ -14,7 +14,7 @@ namespace haylen::platform::openxr {
 Layers::Layers(const Instance& owner, const Start& start) : instance(owner), session(start.session), binding(start.binding), format(start.format), maxLayers(start.maxLayers) {}
 
 std::uint32_t Layers::countComposed(const haylen::xr::SessionClient::LayerShape& shape) noexcept {
-    return shape.layout == haylen::xr::SessionClient::LayerLayout::StereoLeftRight ? 2U : 1U;
+    return shape.layout == haylen::xr::SessionClient::LayerLayout::Mono ? 1U : 2U;
 }
 
 void Layers::requireKind(haylen::xr::SessionClient::LayerKind kind) const {
@@ -143,7 +143,7 @@ void Layers::release() {
     }
 }
 
-// A stereo layer shows the left half of its image to the left eye and the right half to the right eye, as two layers of the frame.
+// A stereo layer shows the left or the top half of its image to the left eye and the right or the bottom half to the right eye, as two layers of the frame.
 void Layers::compose(std::vector<const XrCompositionLayerBaseHeader*>& frameLayers) {
     composed.clear();
     composed.reserve(layers.size() * 2);
@@ -160,9 +160,11 @@ void Layers::compose(std::vector<const XrCompositionLayerBaseHeader*>& frameLaye
             continue;
         }
 
-        const std::int32_t half = width / 2;
-        const XrSwapchainSubImage left{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = 0, .y = 0}, .extent = {.width = half, .height = height}}, .imageArrayIndex = 0};
-        const XrSwapchainSubImage right{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = half, .y = 0}, .extent = {.width = width - half, .height = height}}, .imageArrayIndex = 0};
+        const bool across = layer.shape.layout == haylen::xr::SessionClient::LayerLayout::SideBySide;
+        const std::int32_t halfWidth = across ? width / 2 : width;
+        const std::int32_t halfHeight = across ? height : height / 2;
+        const XrSwapchainSubImage left{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = 0, .y = 0}, .extent = {.width = halfWidth, .height = halfHeight}}, .imageArrayIndex = 0};
+        const XrSwapchainSubImage right{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = across ? halfWidth : 0, .y = across ? 0 : halfHeight}, .extent = {.width = across ? width - halfWidth : width, .height = across ? height : height - halfHeight}}, .imageArrayIndex = 0};
         composed.push_back(describe(layer, XR_EYE_VISIBILITY_LEFT, left));
         composed.push_back(describe(layer, XR_EYE_VISIBILITY_RIGHT, right));
     }

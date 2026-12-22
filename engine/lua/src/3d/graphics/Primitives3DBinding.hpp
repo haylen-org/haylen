@@ -21,7 +21,7 @@ class Primitives3DBinding final {
   private:
     static constexpr std::array<std::string_view, 6> kBoxFields{"size", "widthSegments", "heightSegments", "depthSegments", "inward", "tangents"};
     static constexpr std::array<std::string_view, 4> kRoundedBoxFields{"size", "radius", "segments", "tangents"};
-    static constexpr std::array<std::string_view, 4> kSphereFields{"radius", "widthSegments", "heightSegments", "tangents"};
+    static constexpr std::array<std::string_view, 6> kSphereFields{"radius", "widthSegments", "heightSegments", "arc", "inward", "tangents"};
     static constexpr std::array<std::string_view, 3> kIcosphereFields{"radius", "subdivisions", "tangents"};
     static constexpr std::array<std::string_view, 6> kCapsuleFields{"radius", "height", "radialSegments", "capSegments", "heightSegments", "tangents"};
     static constexpr std::array<std::string_view, 7> kCylinderFields{"topRadius", "bottomRadius", "height", "radialSegments", "heightSegments", "capped", "tangents"};

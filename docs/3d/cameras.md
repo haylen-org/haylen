@@ -220,6 +220,41 @@ local depth = graphics.newTexture(2, 2, {format = 'r16Float', levels = {halves}}
 camera.background = {image = picture, fit = 'stretch', depth = depth}
 ```
 
+### Panoramas around the view
+
+A panorama is a picture of every direction around a point, such as a photo of 360 degrees or a video of a concert filmed from the crowd. The `projection` of the background tells how the image lies around the view: `flat`, the default, fits it to the view as the section above shows, `equirect360` wraps an equirectangular image of the whole turn around the camera, and `equirect180` shows one of the half turn in front, with the clear color behind. Each pixel of the view looks along its own direction into the image, so the panorama turns with the camera and takes no fit. The middle of the image lies along negative `z`, its top straight up and its bottom straight down, and the `rotation` of the background turns it around the up axis in radians, counter-clockwise seen from above.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local video = require('haylen.video')
+
+local concert = video.load('videos/concert-360.mp4', {autoplay = true, loop = true})
+local camera = graphics3d.newCamera({clear = 'image'})
+camera.background = {image = concert.texture, projection = 'equirect360', rotation = math.pi / 2}
+```
+
+The image may be any texture: a picture, the texture of a video, of a render target or of the stream of a plugin, which the view reads in every frame it draws, so a video plays around the camera with no copy. The image lights nothing, and the environment of the camera or of its world keeps the light of the surfaces, so a world inside a video panorama still takes the light of its sky.
+
+A stereo panorama holds a picture for each eye, the left one in the left or upper half and the right one in the other, which the `layout` of the background names, `sideBySide` or `topAndBottom`, while `mono` is one picture for both eyes. Each eye reads its own half: the two views of a headset read the halves of their eyes, a stereo camera gives each of its views the half of the eye that the view shows, and a camera without `stereo` reads the half of its `stereoEye`, `left` by default, so an app that draws each eye with a camera of its own sets the eye of the second camera to `right`.
+
+```lua
+-- A video of 180 degrees for the two eyes, the left eye in its upper half.
+camera.background = {image = concert.texture, projection = 'equirect180', layout = 'topAndBottom'}
+
+-- A camera that draws the view of the right eye alone.
+local rightEye = graphics3d.newCamera({clear = 'image', background = camera.background, stereoEye = 'right'})
+```
+
+A panorama may also lie on a mesh, such as the inside of a sphere that the world holds, which then moves, scales and hides behind other surfaces like any mesh. The sphere of [`primitives.sphere`](../lua-api/graphics3d.md#primitives) with `inward` looks into itself and keeps the middle of its texture along negative `z`, as the background does, and its `arc` keeps a part of the turn, such as half of it for a video of 180 degrees. The `imageLayout` of the material gives each eye its half of a stereo image on every texture of the material, after the transform of each texture. An unlit material shows the image as it is.
+
+```lua
+local dome = graphics3d.primitives.sphere({radius = 20, widthSegments = 64, heightSegments = 32, arc = math.pi, inward = true})
+local screen = graphics3d.newMaterial({model = 'unlit', baseColorTexture = concert.texture, imageLayout = 'sideBySide'})
+world:add({mesh = graphics3d.newMesh(dome), materials = {screen}})
+```
+
+The views of an XR session draw a panorama through the background of the camera or a sphere like any view, and a layer of the session, which the runtime of the headset composes by itself at the full sharpness of its display, shows an equirectangular image too, as the [rendering guide of XR](../xr/rendering.md) explains.
+
 ## First-person views
 
 The hands and the tools of a first-person view, a view model, stay in front of the camera and keep their shape however close the camera comes to a wall. A second camera draws them: it stands where the first camera stands, sees only their layer through its `layers`, takes a field of view and near and far planes of its own, and clears only the depth with `clear = 'depth'`. Its view draws after the view of the world, with a higher `order`, so the tool covers the world but never meets its depth and never sinks into a wall, while the field of view of the world camera can change, such as when it zooms, without stretching the tool. Both cameras draw the same world, so the tool takes the lights of the world. A tool that should cast no shadow on the world takes `castsShadows = false`.

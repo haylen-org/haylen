@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `038d6437765d82815e6fd4f5ef9460f532c3b4c5f177ea978b5b0e5f2788465d`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `9b93023cd9a8772e1622af74d5239de27790c5a2dadc93ffa538248aa3b949c5`.
 #pragma once
 
 #include <array>
@@ -82,7 +82,8 @@ class SessionClient final {
     // How the image of a composition layer gives the eyes what they see.
     enum class LayerLayout : std::uint32_t {
         Mono,
-        StereoLeftRight,
+        SideBySide,
+        TopAndBottom,
     };
 
     // The hand that holds a source of input.
@@ -228,7 +229,7 @@ class SessionClient final {
         }
     };
 
-    // One view of a frame, such as an eye of a headset.
+    // One view of a frame, such as an eye of a headset. The views of two or more eyes alternate from the left eye, so each view at an even index belongs to the left eye and each view at an odd index to the right eye.
     struct View {
         SessionClient::Pose pose{};
         haylen::math::Vec4 fov{};
@@ -866,7 +867,7 @@ template <> struct EnumNames<haylen::xr::SessionClient::LayerKind> : EnumTable<h
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::LayerLayout> : EnumTable<haylen::xr::SessionClient::LayerLayout> {
-    static constexpr std::array<Entry, 2> kNames{{{"mono", Value::Mono}, {"stereoLeftRight", Value::StereoLeftRight}}};
+    static constexpr std::array<Entry, 3> kNames{{{"mono", Value::Mono}, {"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}}};
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::Handedness> : EnumTable<haylen::xr::SessionClient::Handedness> {

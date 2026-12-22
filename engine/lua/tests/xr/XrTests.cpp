@@ -76,7 +76,7 @@ TEST_F(XrTest, AddsALayerWhoseImageTheAppDrawsInto) {
     EXPECT_EQ(fixture.lua("return panel.radius .. ' ' .. tostring(panel.position)"), "2.0 Vec3(0.0, 1.6, 0.0)");
     EXPECT_NE(fixture.lua("return sky.target").find("A cube layer has an image for each of its six faces."), std::string::npos);
     EXPECT_NE(fixture.lua("panel.radius = -1").find("A cylinder layer needs a radius above 0 meters"), std::string::npos);
-    EXPECT_NE(fixture.lua("session:addLayer({kind = 'cube', layout = 'stereoLeftRight'})").find("A cube layer takes the layout \"mono\" and square faces."), std::string::npos);
+    EXPECT_NE(fixture.lua("session:addLayer({kind = 'cube', layout = 'sideBySide'})").find("A cube layer takes the layout \"mono\" and square faces."), std::string::npos);
     EXPECT_NE(fixture.lua("session:addLayer({depth = 2})").find("Unknown option \"depth\"."), std::string::npos);
     fixture.runLua("owner = nil collectgarbage()");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.layers") == "1"; }));

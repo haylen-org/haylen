@@ -76,7 +76,7 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
     }
 }
 
-// Each eye looks from the camera moved and turned by the pose of its view, through the angles of its edges, into its viewport of its image.
+// Each eye looks from the camera moved and turned by the pose of its view, through the angles of its edges, into its viewport of its image, and sees for the left eye at an even index and the right eye at an odd one, as the views of a session alternate.
 void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options) {
     const std::span<const xr::Session::View> views = session.getViews();
     const std::span<const xr::Session::Target> targets = session.getTargets();
@@ -90,6 +90,7 @@ void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camer
         eye.rotation = camera.rotation * view.pose.orientation;
         eye.projection = Camera3D::Projection::Frustum;
         eye.edges = {.left = view.fov.x, .right = view.fov.y, .bottom = view.fov.w, .top = view.fov.z};
+        eye.stereoEye = index % 2 == 0 ? Camera3D::Eye::Left : Camera3D::Eye::Right;
         const auto width = static_cast<float>(target.width);
         const auto height = static_cast<float>(target.height);
         eye.viewport = {target.viewport.x / width, target.viewport.y / height, target.viewport.width / width, target.viewport.height / height};
@@ -240,7 +241,6 @@ std::optional<std::size_t> SessionViews3D::drawImage(Renderer3D& renderer, const
     for (std::size_t index = first; index < targets.size(); ++index) {
         if (xr::RuntimeImages::isSameImage(targets[index], image)) {
             drawn[count] = &eyes[index];
-            drawnIndices[count] = index;
             ++count;
         }
     }
@@ -254,7 +254,7 @@ std::optional<std::size_t> SessionViews3D::drawImage(Renderer3D& renderer, const
 
     const std::optional<std::size_t> leader = renderer.addGroup(world, group, subcameras, viewOptions);
     for (std::size_t index = 0; index < count; ++index) {
-        drawLayers(renderer, *drawn[index], drawnIndices[index], options.order);
+        drawLayers(renderer, *drawn[index], options.order);
     }
 
     if (!window) {
@@ -274,7 +274,7 @@ void SessionViews3D::mirror(Renderer3D& renderer, const std::shared_ptr<RenderWo
     mirrored.viewport = camera.viewport;
     mirrored.scissor = camera.scissor;
     renderer.render(world, mirrored, {.order = options.order});
-    drawLayers(renderer, mirrored, 0, options.order);
+    drawLayers(renderer, mirrored, options.order);
 }
 
 // The drawn layers follow the layers that the runtime does not compose in the order of the session, and a layer that left the session leaves the world of the layers.
@@ -322,17 +322,12 @@ void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& ca
     }
 }
 
-// A layer takes one instance for both eyes, one for each eye of a stereo layout, which reads its half of the image, or one for each face of a cube.
+// A layer takes one instance for both eyes, whose material gives each eye its half of the image of a stereo layout, or one for each face of a cube.
 void SessionViews3D::buildLayer(DrawnLayer& entry, const xr::Layer& layer, float far) {
     const xr::Layer::Shape& shape = layer.getShape();
     const bool cube = shape.kind == xr::Layer::Kind::Cube;
-    const bool stereo = shape.layout == xr::Layer::Layout::StereoLeftRight;
-    std::size_t count = 1;
-    if (cube) {
-        count = xr::Layer::kFaces;
-    } else if (stereo) {
-        count = 2;
-    }
+    const std::size_t count = cube ? xr::Layer::kFaces : 1;
+    const ImageLayout3D imageLayout = getImageLayout(shape.layout);
 
     for (std::size_t part = 0; part < count; ++part) {
         const Mesh3D mesh = Mesh3D::create(device, makeMesh(shape, far, part), {.label = "haylen-xr-layer"});
@@ -342,7 +337,7 @@ void SessionViews3D::buildLayer(DrawnLayer& entry, const xr::Layer& layer, float
             continue;
         }
 
-        const Material3D::Options surface{.model = Material3D::Model::Unlit, .baseColorTexture = target.getTexture(), .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true};
+        const Material3D::Options surface{.model = Material3D::Model::Unlit, .baseColorTexture = target.getTexture(), .imageLayout = imageLayout, .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true};
         entry.instances.push_back(layerWorld->add({.mesh = mesh, .materials = {Material3D::create(surface)}, .castsShadows = false}));
     }
 
@@ -363,10 +358,8 @@ void SessionViews3D::placeLayer(const DrawnLayer& entry, std::size_t index, cons
 
     position = isFar(shape) ? head : camera.position + camera.rotation.rotate(position);
     const math::Mat4 transform = math::Mat4::compose(position, camera.rotation * rotation, math::Vec3{1.0F, 1.0F, 1.0F});
-    const bool stereo = shape.layout == xr::Layer::Layout::StereoLeftRight;
-    for (std::size_t part = 0; part < entry.instances.size(); ++part) {
-        const MeshInstance3D instance = entry.instances[part];
-        const std::uint32_t bits = stereo ? getEyeBit(index, part) : getEyeBit(index, 0) | getEyeBit(index, 1);
+    const std::uint32_t bits = getLayerBit(index);
+    for (const MeshInstance3D instance : entry.instances) {
         layerWorld->setTransform(instance, transform);
         if (layerWorld->getLayers(instance) != bits) {
             layerWorld->setLayers(instance, bits);
@@ -375,12 +368,13 @@ void SessionViews3D::placeLayer(const DrawnLayer& entry, std::size_t index, cons
 }
 
 // Each layer draws in a view of its own over what the eye drew, which clears only the depth, in the colors of its image without any tone mapping.
-void SessionViews3D::drawLayers(Renderer3D& renderer, const Camera3D& eye, std::size_t eyeIndex, int order) {
+void SessionViews3D::drawLayers(Renderer3D& renderer, const Camera3D& eye, int order) {
     if (layers.empty()) {
         return;
     }
 
     layerEye.position = eye.position;
+    layerEye.stereoEye = eye.stereoEye;
     layerEye.rotation = eye.rotation;
     layerEye.projection = eye.projection;
     layerEye.fieldOfView = eye.fieldOfView;
@@ -395,7 +389,7 @@ void SessionViews3D::drawLayers(Renderer3D& renderer, const Camera3D& eye, std::
     layerEye.clear = Camera3D::Clear::Depth;
     layerEye.post.toneMapping = "none";
     for (std::size_t index = 0; index < layers.size(); ++index) {
-        layerEye.layers = getEyeBit(index, eyeIndex);
+        layerEye.layers = getLayerBit(index);
         renderer.render(layerWorld, layerEye, {.order = order});
     }
 }
@@ -409,7 +403,7 @@ float SessionViews3D::getFarDistance(const Camera3D& camera) noexcept {
     return std::isfinite(camera.farPlane) ? 0.5F * camera.farPlane : 1000.0F * camera.nearPlane;
 }
 
-// The meshes face the viewer at the middle of their shape: a quad toward positive z, and the inside of a cylinder, of a sphere and of a cube, whose sections center on negative z. The texture coordinates of an eye of a stereo layout read its half of the image.
+// The meshes face the viewer at the middle of their shape: a quad toward positive z, and the inside of a cylinder, of a sphere and of a cube, whose sections center on negative z.
 MeshData3D SessionViews3D::makeMesh(const xr::Layer::Shape& shape, float far, std::size_t part) {
     MeshData3D mesh;
     const Primitives3D::SurfaceOptions grid{.tangents = false};
@@ -454,13 +448,6 @@ MeshData3D SessionViews3D::makeMesh(const xr::Layer::Shape& shape, float far, st
     }
     }
 
-    if (shape.layout == xr::Layer::Layout::StereoLeftRight) {
-        const float offset = static_cast<float>(part) * 0.5F;
-        for (math::Vec2& uv : mesh.uv0) {
-            uv.x = uv.x * 0.5F + offset;
-        }
-    }
-
     return mesh;
 }
 
@@ -480,9 +467,22 @@ bool SessionViews3D::isSameShape(const xr::Layer::Shape& first, const xr::Layer:
     return first.kind == second.kind && first.layout == second.layout && first.width == second.width && first.height == second.height && first.radius == second.radius && first.centralAngle == second.centralAngle && first.aspectRatio == second.aspectRatio && first.centralHorizontalAngle == second.centralHorizontalAngle && first.upperVerticalAngle == second.upperVerticalAngle && first.lowerVerticalAngle == second.lowerVerticalAngle;
 }
 
-// Each layer takes two bits of the layers of the instances, one for the left eye and one for the right, so a view draws one layer for one eye, and the views of a headset with more than two show the eye of their side.
-std::uint32_t SessionViews3D::getEyeBit(std::size_t layer, std::size_t eye) noexcept {
-    return 1U << (2U * static_cast<std::uint32_t>(layer) + static_cast<std::uint32_t>(eye % 2));
+// Each layer takes a bit of the layers of the instances, so a view draws one layer at a time.
+std::uint32_t SessionViews3D::getLayerBit(std::size_t layer) noexcept {
+    return 1U << static_cast<std::uint32_t>(layer);
+}
+
+// The layout of a layer names the halves of its image as the layout of an image of 3D does.
+ImageLayout3D SessionViews3D::getImageLayout(xr::Layer::Layout layout) noexcept {
+    switch (layout) {
+    case xr::Layer::Layout::Mono:
+        return ImageLayout3D::Mono;
+    case xr::Layer::Layout::SideBySide:
+        return ImageLayout3D::SideBySide;
+    case xr::Layer::Layout::TopAndBottom:
+        return ImageLayout3D::TopAndBottom;
+    }
+    return ImageLayout3D::Mono;
 }
 
 } // namespace haylen::graphics3d

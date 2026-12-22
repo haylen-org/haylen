@@ -77,6 +77,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::shadowFaces>(type, "shadowFaces", {.group = "Alpha", .hint = "Which faces cast the shadows of the lights."});
     describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
 
+    describeOption<&Options::imageLayout>(type, "imageLayout", {.group = "Projection", .hint = "Whether each eye reads the whole of every texture or its half of a stereo image, side by side or top and bottom."});
     describeOption<&Options::projection>(type, "projection", {.group = "Projection", .hint = "Whether the textures read the texture coordinates of the mesh or the planes of the world or of the mesh."});
     describeOption<&Options::projectionScale>(type, "projectionScale", {.unit = "repeats per meter", .group = "Projection", .hint = "How often a projected texture repeats."});
     describeOption<&Options::projectionSharpness>(type, "projectionSharpness", {.group = "Projection", .hint = "How sharp the blend between the planes of the projection is, from 1 for a soft blend upward."});

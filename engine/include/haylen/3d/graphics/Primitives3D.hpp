@@ -41,11 +41,15 @@ class Primitives3D final {
         bool tangents = true;
     };
 
-    // A sphere of rings of latitude and segments of longitude, whose texture wraps once around it.
+    // A sphere of rings of latitude and segments of longitude, whose texture wraps once around it, or around the arc of `arc` radians of longitude centered on negative z, such as the half turn in front of a panorama of 180 degrees.
     struct SphereOptions {
         float radius = 0.5F;
         int widthSegments = 32;
         int heightSegments = 16;
+        float arc = math::Math::kTau;
+
+        // Whether the faces look into the sphere, with its texture running the other way around it, so an equirectangular panorama reads right from its middle, with the middle of the image along negative z, as a camera at the middle sees it.
+        bool inward = false;
         bool tangents = true;
     };
 

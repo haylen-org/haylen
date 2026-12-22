@@ -1,4 +1,4 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment through its own matrix and shows its own background image with its own depth.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
 @include haylen/tone3d.glsl
 
 @feature stereo HAYLEN_STEREO
@@ -24,6 +24,24 @@ vec2 sky3d_place(vec4 across, vec4 down, vec2 point) {
 
 bool sky3d_outside(vec2 uv) {
     return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)));
+}
+
+// The coordinates of the half of a stereo image that an eye reads, from coordinates of 0 to 1 over the image of one eye. The settings of the eye: the layout, 0 for one image, 1 side by side and 2 top and bottom, then the eye, 0 for the left eye and 1 for the right. The coordinates stay half a texel inside the half of the eye along the cut, so the filter never mixes in the image of the other eye.
+vec2 sky3d_eye_half(vec4 stereo, vec2 uv, vec2 texels) {
+    if (stereo.x > 1.5) {
+        float inset = 1.0 / texels.y;
+        return vec2(uv.x, (clamp(uv.y, inset, 1.0 - inset) + stereo.y) * 0.5);
+    }
+    if (stereo.x > 0.5) {
+        float inset = 1.0 / texels.x;
+        return vec2((clamp(uv.x, inset, 1.0 - inset) + stereo.y) * 0.5, uv.y);
+    }
+    return uv;
+}
+
+// The scale that the half of an eye gives the slopes of the coordinates of one eye.
+vec2 sky3d_half_scale(vec4 stereo) {
+    return stereo.x > 1.5 ? vec2(1.0, 0.5) : (stereo.x > 0.5 ? vec2(0.5, 1.0) : vec2(1.0));
 }
 @end
 
@@ -76,14 +94,33 @@ void main() {
 }
 @end
 
+@vs sky3d_panorama_vs
+@include_block sky3d_vertex
+
+#ifdef HAYLEN_STEREO
+// The point of the world on the near plane of the eye that each corner of the triangle shows, before the division by its w, and the eye that draws the pixel, which picks the background of its eye.
+out vec4 sky_near;
+flat out int sky_eye;
+#endif
+
+void main() {
+    gl_Position = sky3d_corner();
+#ifdef HAYLEN_STEREO
+    sky_near = eye_to_world[gl_ViewIndex] * vec4(gl_Position.xy, 1.0, 1.0);
+    sky_eye = int(gl_ViewIndex);
+#endif
+}
+@end
+
 @fs sky3d_image_fs
-// The rows of the 2D affine transform that takes a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image, which holds the fit and the transform of the background, the settings and the pixels of `sky3d_light`, whose first two numbers are the size of the view. A view of two eyes takes the rows and the settings of each eye, and the image of the second eye.
+// The rows of the 2D affine transform that takes a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image of one eye, which holds the fit and the transform of the background, the settings and the pixels of `sky3d_light`, whose first two numbers are the size of the view, and the settings of the eye of `sky3d_eye_half`. A view of two eyes takes the rows and the settings of each eye, and the image of the second eye.
 #ifdef HAYLEN_STEREO
 layout(binding=0) uniform sky3d_image_params {
     vec4 eye_across[2];
     vec4 eye_down[2];
     vec4 eye_settings[2];
     vec4 pixels;
+    vec4 eye_stereo[2];
 };
 layout(binding=1) uniform texture2D second_image;
 layout(binding=1) uniform sampler second_sampler;
@@ -94,6 +131,7 @@ layout(binding=0) uniform sky3d_image_params {
     vec4 down;
     vec4 settings;
     vec4 pixels;
+    vec4 stereo;
 };
 #endif
 layout(binding=0) uniform texture2D background_image;
@@ -115,10 +153,12 @@ void main() {
 
     // The image is read before the bars of a contained image discard their pixels, so its lookup keeps the slopes of its texture coordinates in every pixel. Both images of a view of two eyes are read in every pixel for the same reason, and the eye takes its own.
     vec2 uv = sky3d_place(across, down, point);
-    vec4 texel = texture(sampler2D(background_image, background_sampler), uv);
 #ifdef HAYLEN_STEREO
-    vec4 second = texture(sampler2D(second_image, second_sampler), uv);
+    vec4 texel = texture(sampler2D(background_image, background_sampler), sky3d_eye_half(eye_stereo[0], uv, vec2(textureSize(sampler2D(background_image, background_sampler), 0))));
+    vec4 second = texture(sampler2D(second_image, second_sampler), sky3d_eye_half(eye_stereo[1], uv, vec2(textureSize(sampler2D(second_image, second_sampler), 0))));
     texel = sky_eye == 0 ? texel : second;
+#else
+    vec4 texel = texture(sampler2D(background_image, background_sampler), sky3d_eye_half(stereo, uv, vec2(textureSize(sampler2D(background_image, background_sampler), 0))));
 #endif
     if (settings.z > 0.5 && sky3d_outside(uv)) {
         discard;
@@ -129,13 +169,14 @@ void main() {
 @end
 
 @fs sky3d_depth_fs
-// The image of the background as `sky3d_image_fs` takes it, whose third number of the pixels is 1 where the view shows the image and 0 where it keeps its clear color, the rows of the 2D affine transform that takes a point of the view to the texture coordinates of the depth, the terms of the projection that take a distance along the view to the depth of the graphics API, its numbers at the third column and the fourth column of its third and fourth rows, and the place of the depth: the farthest depth, and 1 for a graphics API whose depth runs from -1 to 1, which the depth range of the pass takes from 0 to 1. A view of two eyes takes the rows, the settings and the terms of each eye, and the image and the depth of the second eye.
+// The image of the background as `sky3d_image_fs` takes it, whose third number of the pixels is 1 where the view shows the image and 0 where it keeps its clear color, the rows of the 2D affine transform that takes a point of the view to the texture coordinates of the depth, the terms of the projection that take a distance along the view to the depth of the graphics API, its numbers at the third column and the fourth column of its third and fourth rows, and the place of the depth: the farthest depth, and 1 for a graphics API whose depth runs from -1 to 1, which the depth range of the pass takes from 0 to 1. A view of two eyes takes the rows, the settings and the terms of each eye, and the image and the depth of the second eye. The depth reads the image of the view whole, while the image reads the half of its eye.
 #ifdef HAYLEN_STEREO
 layout(binding=0) uniform sky3d_depth_params {
     vec4 eye_across[2];
     vec4 eye_down[2];
     vec4 eye_settings[2];
     vec4 pixels;
+    vec4 eye_stereo[2];
     vec4 eye_depth_across[2];
     vec4 eye_depth_down[2];
     vec4 eye_depth_terms[2];
@@ -152,6 +193,7 @@ layout(binding=0) uniform sky3d_depth_params {
     vec4 down;
     vec4 settings;
     vec4 pixels;
+    vec4 stereo;
     vec4 depth_across;
     vec4 depth_down;
     vec4 depth_terms;
@@ -180,10 +222,12 @@ void main() {
     vec4 depth_terms = eye_depth_terms[sky_eye];
 #endif
     vec2 uv = sky3d_place(across, down, point);
-    vec4 texel = texture(sampler2D(background_image, background_sampler), uv);
 #ifdef HAYLEN_STEREO
-    vec4 second = texture(sampler2D(second_image, second_sampler), uv);
+    vec4 texel = texture(sampler2D(background_image, background_sampler), sky3d_eye_half(eye_stereo[0], uv, vec2(textureSize(sampler2D(background_image, background_sampler), 0))));
+    vec4 second = texture(sampler2D(second_image, second_sampler), sky3d_eye_half(eye_stereo[1], uv, vec2(textureSize(sampler2D(second_image, second_sampler), 0))));
     texel = sky_eye == 0 ? texel : second;
+#else
+    vec4 texel = texture(sampler2D(background_image, background_sampler), sky3d_eye_half(stereo, uv, vec2(textureSize(sampler2D(background_image, background_sampler), 0))));
 #endif
     bool shown = pixels.z > 0.5 && !(settings.z > 0.5 && sky3d_outside(uv));
     frag_color = shown ? sky3d_light(texel, settings, pixels) : vec4(0.0);
@@ -245,9 +289,101 @@ void main() {
 }
 @end
 
+@fs sky3d_panorama_fs
+// The matrix and the place of `sky3d_environment_fs`, then the image as `sky3d_image_fs` takes it, whose rows hold the transform of the background alone, and the turn of the panorama: the cosine and the sine of its turn around the up axis, and 1 for a panorama of the half turn in front. A view of two eyes takes the image, the settings and the turn of each eye, and the image of the second eye.
+#ifdef HAYLEN_STEREO
+layout(binding=0) uniform sky3d_panorama_params {
+    mat4 to_world;
+    vec4 place;
+    vec4 eye_across[2];
+    vec4 eye_down[2];
+    vec4 eye_settings[2];
+    vec4 pixels;
+    vec4 eye_stereo[2];
+    vec4 eye_turn[2];
+};
+layout(binding=1) uniform texture2D second_image;
+layout(binding=1) uniform sampler second_sampler;
+in vec4 sky_near;
+flat in int sky_eye;
+#else
+layout(binding=0) uniform sky3d_panorama_params {
+    mat4 to_world;
+    vec4 place;
+    vec4 across;
+    vec4 down;
+    vec4 settings;
+    vec4 pixels;
+    vec4 stereo;
+    vec4 turn;
+};
+#endif
+layout(binding=0) uniform texture2D background_image;
+layout(binding=0) uniform sampler background_sampler;
+
+out vec4 frag_color;
+
+const float kPi = 3.14159265358979;
+
+@include_block haylen_gamut3d
+@include_block haylen_srgb
+@include_block sky3d_show
+
+void main() {
+#ifdef HAYLEN_STEREO
+    vec4 near = sky_near;
+    vec4 across = eye_across[sky_eye];
+    vec4 down = eye_down[sky_eye];
+    vec4 settings = eye_settings[sky_eye];
+    vec4 turn = eye_turn[sky_eye];
+#else
+    vec2 point = gl_FragCoord.xy * place.xy + place.zw;
+    vec4 near = to_world * vec4(point, 1.0, 1.0);
+#endif
+    vec3 direction = normalize(near.xyz / near.w);
+    vec3 turned = vec3(turn.x * direction.x + turn.y * direction.z, direction.y, -turn.y * direction.x + turn.x * direction.z);
+
+    // The panorama runs around the up axis from negative z across its width, the whole turn or the half turn in front, and from straight up to straight down along its height.
+    float longitude = atan(turned.x, -turned.z);
+    float span = turn.z > 0.5 ? kPi : 2.0 * kPi;
+    vec2 panorama = vec2(longitude / span + 0.5, acos(clamp(turned.y, -1.0, 1.0)) / kPi);
+    vec2 uv = sky3d_place(across, down, panorama);
+
+    // The longitude jumps by a whole turn behind the camera, so the slopes of the lookup come from the longitude that jumps in front of it wherever that one changes less, which keeps the mip level of the pixels along the seam.
+    vec2 shifted = sky3d_place(across, down, vec2(fract(panorama.x + 0.5), panorama.y));
+    vec2 across_slope = dFdx(uv);
+    vec2 down_slope = dFdy(uv);
+    vec2 shifted_across = dFdx(shifted);
+    vec2 shifted_down = dFdy(shifted);
+    across_slope = dot(shifted_across, shifted_across) < dot(across_slope, across_slope) ? shifted_across : across_slope;
+    down_slope = dot(shifted_down, shifted_down) < dot(down_slope, down_slope) ? shifted_down : down_slope;
+
+    // Both images of a view of two eyes are read in every pixel, so their lookups keep their slopes, and the eye takes its own.
+#ifdef HAYLEN_STEREO
+    vec2 first_scale = sky3d_half_scale(eye_stereo[0]);
+    vec2 second_scale = sky3d_half_scale(eye_stereo[1]);
+    vec4 texel = textureGrad(sampler2D(background_image, background_sampler), sky3d_eye_half(eye_stereo[0], uv, vec2(textureSize(sampler2D(background_image, background_sampler), 0))), across_slope * first_scale, down_slope * first_scale);
+    vec4 second = textureGrad(sampler2D(second_image, second_sampler), sky3d_eye_half(eye_stereo[1], uv, vec2(textureSize(sampler2D(second_image, second_sampler), 0))), across_slope * second_scale, down_slope * second_scale);
+    texel = sky_eye == 0 ? texel : second;
+#else
+    vec2 scale = sky3d_half_scale(stereo);
+    vec4 texel = textureGrad(sampler2D(background_image, background_sampler), sky3d_eye_half(stereo, uv, vec2(textureSize(sampler2D(background_image, background_sampler), 0))), across_slope * scale, down_slope * scale);
+#endif
+
+    // A panorama of the half turn leaves the clear color behind the camera.
+    if (abs(longitude) > span * 0.5) {
+        discard;
+    }
+
+    frag_color = sky3d_light(texel, settings, pixels);
+}
+@end
+
 @program sky3d_image sky3d_vs sky3d_image_fs
+@program sky3d_panorama sky3d_panorama_vs sky3d_panorama_fs
 @program sky3d_environment sky3d_environment_vs sky3d_environment_fs
 @program sky3d_depth sky3d_vs sky3d_depth_fs
 @variants sky3d_image [stereo]
+@variants sky3d_panorama [stereo]
 @variants sky3d_environment [stereo]
 @variants sky3d_depth [stereo]

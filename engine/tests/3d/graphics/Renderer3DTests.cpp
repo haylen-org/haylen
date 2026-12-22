@@ -27,6 +27,7 @@
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -1414,6 +1415,39 @@ TEST_F(Renderer3DTest, DrawsTheDepthOfTheBackgroundBeforeTheSurfaces) {
     camera.obliquePlane = math::Plane3D::fromNormal({0.0F, 0.0F, -1.0F}, 1.0F);
     fixture.frames(1);
     EXPECT_EQ(refusal, "A camera with an oblique plane takes no depth of its background, since the oblique plane bends the depth that the distances of the background turn into. Take the oblique plane or the depth of its background away.");
+}
+
+// A panorama in the background draws in the sky queue in the place of the flat image, while a panorama with a depth, which only a flat image of the view takes, and a rotation that is no number are refused.
+TEST_F(Renderer3DTest, DrawsAPanoramaBackgroundAndRefusesItWithADepth) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    camera.clear = Camera3D::Clear::Image;
+    camera.background.image = graphics.createTexture(4, 2, math::Color::white());
+    camera.background.projection = Camera3D::BackgroundProjection::Equirect360;
+    camera.background.layout = ImageLayout3D::TopAndBottom;
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
+
+    camera.background.rotation = std::numeric_limits<float>::quiet_NaN();
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The rotation of the background of a camera must be a finite number of radians.");
+
+    camera.background.rotation = 0.0F;
+    const std::array<std::uint16_t, 4> meters{math::HalfFloat::fromFloat(2.0F), math::HalfFloat::fromFloat(2.0F), 0, math::HalfFloat::fromFloat(6.0F)};
+    camera.background.depth = graphics.createDynamicDistanceTexture(2, 2, meters);
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "A panorama in the background of a camera takes no depth, which only a flat image of the view takes. Take the depth away, or make the background flat.");
 }
 
 // The pipelines of the surfaces compile in the background on a device that compiles them so, and a view of a frame that skipped a draw whose pipeline still compiled shows nothing, draws the tiles of its shadows again in the next frame and leaves the frame incomplete, until every pipeline it needs is ready.

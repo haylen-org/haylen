@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/audio/Listener.hpp"
@@ -81,6 +82,13 @@ class Camera3D final {
         Stretch,
         Cover,
         Contain,
+    };
+
+    // How the background image lies around the view: a flat image fitted to the view, a panorama around the whole turn of the camera from straight down to straight up, laid out as an equirectangular image whose middle looks along negative z, or a panorama of the half turn in front of the camera, whose sides stand at negative and positive x, with the clear color behind the camera, as a video of 360 or 180 degrees shows.
+    enum class BackgroundProjection : std::uint8_t {
+        Flat,
+        Equirect360,
+        Equirect180,
     };
 
     // The look of the curve of AgX: its base, punchy with more contrast and saturation, or golden with warm highlights and calmer colors.
@@ -194,20 +202,27 @@ class Camera3D final {
         friend bool operator==(const Stereo&, const Stereo&) = default;
     };
 
-    // The image that a view whose camera clears to an image shows behind its surfaces, as light of its colors times the intensity, which the exposure and the tone mapping of the view take as they take the light of an unlit surface.
+    // The image that a view whose camera clears to an image shows behind its surfaces, as light of its colors times the intensity, which the exposure and the tone mapping of the view take as they take the light of an unlit surface. The image may be any texture, such as the texture of a video, of a render target or of the stream of a plugin, which the view reads in every frame it draws, so a panorama of a video plays around the camera.
     struct Background {
         graphics::Texture image{};
         BackgroundFit fit = BackgroundFit::Cover;
         float intensity = 1.0F;
 
-        // The texture transform that takes the texture coordinates of the fitted image, from 0 at its top left to 1 at its bottom right, to those that the image is read at: a 2D affine transform whose last row is 0, 0, 1, such as the turn and the crop of the image of the camera of a phone.
+        // How the image lies around the view, and how it gives each eye its half, which a view of two eyes reads for each eye. A panorama looks along the direction of each pixel, so it turns with the camera and takes no fit.
+        BackgroundProjection projection = BackgroundProjection::Flat;
+        ImageLayout3D layout = ImageLayout3D::Mono;
+
+        // The turn of a panorama around the up axis in radians, counter-clockwise seen from above.
+        float rotation = 0.0F;
+
+        // The texture transform that takes the texture coordinates of the fitted image, or of the panorama, from 0 at its top left to 1 at its bottom right, to those that the image is read at: a 2D affine transform whose last row is 0, 0, 1, such as the turn and the crop of the image of the camera of a phone. The coordinates of a stereo layout run over the image of one eye, whose half the view picks after the transform.
         math::Mat3 transform = math::Mat3::identity();
 
         // The distances in meters along the view of what the image shows, a flat texture whose first channel the view reads at the texture coordinates of the view, from 0 at its top left to 1 at its bottom right, through the depth transform, a 2D affine transform, with 0 where nothing was measured, such as the depth of the room that a runtime of augmented reality measures. The view writes them into its depth before its surfaces draw, whatever it clears to, so the surfaces behind what the image shows hide behind it.
         graphics::Texture depth{};
         math::Mat3 depthTransform = math::Mat3::identity();
 
-        // Throws `std::invalid_argument` for an image or a depth that is no flat texture, an intensity that is not a finite number of at least 0 or a transform that is no 2D affine transform of finite numbers.
+        // Throws `std::invalid_argument` for an image or a depth that is no flat texture, an intensity or a rotation that is not a finite number, an intensity below 0, a transform that is no 2D affine transform of finite numbers or a panorama with a depth, which only a flat image of the view takes.
         void check() const;
 
         // Whether the transform is a 2D affine transform of finite numbers, whose last row is 0, 0, 1.
@@ -256,6 +271,9 @@ class Camera3D final {
     math::Vec3 position{};
     math::Quat rotation = math::Quat::identity();
     Projection projection = Projection::Perspective;
+
+    // The eye that a camera without stereo sees for, which picks the half of a stereo image of its background and of the materials it draws, such as the camera of the right eye of a headset. A stereo camera gives each of its views the eye that the view shows.
+    Eye stereoEye = Eye::Left;
 
     // The angle the view spans along the axis of `fovAxis`, in radians.
     float fieldOfView = math::Math::kPi / 3.0F;
@@ -443,6 +461,10 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> : EnumTable<hayl
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> : EnumTable<haylen::graphics3d::Camera3D::StereoLayout> {
     static constexpr std::array<Entry, 5> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundProjection> : EnumTable<haylen::graphics3d::Camera3D::BackgroundProjection> {
+    static constexpr std::array<Entry, 3> kNames{{{"flat", Value::Flat}, {"equirect360", Value::Equirect360}, {"equirect180", Value::Equirect180}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::AgxLook> : EnumTable<haylen::graphics3d::Camera3D::AgxLook> {

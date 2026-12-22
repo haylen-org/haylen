@@ -2400,6 +2400,87 @@ TEST_P(GpuRenderer3DTest, ShowsTheBackgroundImageBehindItsSurfacesByItsFit) {
     expectColor(contained, kSize / 8, kSize - 4, camera.clearColor);
 }
 
+// A panorama of three columns, red behind on the left, green ahead and blue behind on the right, lies around the camera: the middle of the view shows green ahead, blue to the right and red to the left, a turn of the panorama by a quarter brings the blue column ahead, a panorama of the half turn shows its middle column ahead and the clear color behind, and the eye of the camera reads its half of a stereo image side by side and top and bottom.
+TEST_P(GpuRenderer3DTest, ShowsAPanoramaBackgroundAroundTheCameraWithTheHalfOfItsEye) {
+    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const math::Color white = math::Color::white();
+    const std::array<math::Color, 3> leftEye{red, green, blue};
+    const std::array<math::Color, 3> rightEye{white, blue, red};
+    graphics::Image mono(3, 1);
+    graphics::Image sideBySide(6, 1);
+    graphics::Image topAndBottom(3, 2);
+    for (int x = 0; x < 3; ++x) {
+        const auto column = static_cast<std::size_t>(x);
+        mono.setPixel(x, 0, leftEye[column]);
+        sideBySide.setPixel(x, 0, leftEye[column]);
+        sideBySide.setPixel(x + 3, 0, rightEye[column]);
+        topAndBottom.setPixel(x, 0, leftEye[column]);
+        topAndBottom.setPixel(x, 1, rightEye[column]);
+    }
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Texture::Options sharp{.filter = graphics::Texture::Filter::Nearest, .mipmaps = false};
+    camera.position = {};
+    camera.clear = graphics3d::Camera3D::Clear::Image;
+    camera.clearColor = math::Color::fromHex(0x202020FFU);
+    camera.background.image = graphics.createTexture(mono, sharp);
+    camera.background.projection = graphics3d::Camera3D::BackgroundProjection::Equirect360;
+    expectColor(readScene(), kSize / 2, kSize / 2, green);
+
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), -math::Math::kPi / 2.0F);
+    expectColor(readScene(), kSize / 2, kSize / 2, blue);
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 2.0F);
+    expectColor(readScene(), kSize / 2, kSize / 2, red);
+
+    camera.rotation = math::Quat::identity();
+    camera.background.rotation = math::Math::kPi / 2.0F;
+    expectColor(readScene(), kSize / 2, kSize / 2, blue);
+
+    camera.background.rotation = 0.0F;
+    camera.background.projection = graphics3d::Camera3D::BackgroundProjection::Equirect180;
+    expectColor(readScene(), kSize / 2, kSize / 2, green);
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi);
+    expectColor(readScene(), kSize / 2, kSize / 2, camera.clearColor);
+
+    camera.rotation = math::Quat::identity();
+    camera.background.projection = graphics3d::Camera3D::BackgroundProjection::Equirect360;
+    camera.background.image = graphics.createTexture(sideBySide, sharp);
+    camera.background.layout = graphics3d::ImageLayout3D::SideBySide;
+    expectColor(readScene(), kSize / 2, kSize / 2, green);
+    camera.stereoEye = graphics3d::Camera3D::Eye::Right;
+    expectColor(readScene(), kSize / 2, kSize / 2, blue);
+
+    camera.background.image = graphics.createTexture(topAndBottom, sharp);
+    camera.background.layout = graphics3d::ImageLayout3D::TopAndBottom;
+    expectColor(readScene(), kSize / 2, kSize / 2, blue);
+    camera.stereoEye = graphics3d::Camera3D::Eye::Left;
+    expectColor(readScene(), kSize / 2, kSize / 2, green);
+}
+
+// The inside of a sphere whose faces look in shows a panorama of its material from its middle as the background does, and a material of a stereo image side by side gives the camera of each eye its half.
+TEST_P(GpuRenderer3DTest, ShowsAStereoPanoramaOnTheInsideOfASphereByTheEyeOfTheCamera) {
+    graphics::Image sideBySide(6, 1);
+    const std::array<math::Color, 6> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::white(), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU)};
+    for (int x = 0; x < 6; ++x) {
+        sideBySide.setPixel(x, 0, colors[static_cast<std::size_t>(x)]);
+    }
+
+    const graphics::Texture image = fixture->engine().getGraphics().createTexture(sideBySide, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const graphics3d::Material3D panorama = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = image, .imageLayout = graphics3d::ImageLayout3D::SideBySide});
+    const graphics3d::Mesh3D sphere = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::sphere({.radius = 10.0F, .widthSegments = 48, .heightSegments = 24, .inward = true}));
+    static_cast<void>(world->add({.mesh = sphere, .materials = {panorama}}));
+    camera.position = {};
+    camera.farPlane = 100.0F;
+
+    expectColor(readScene(), kSize / 2, kSize / 2, colors[1]);
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), -math::Math::kPi / 2.0F);
+    expectColor(readScene(), kSize / 2, kSize / 2, colors[2]);
+    camera.stereoEye = graphics3d::Camera3D::Eye::Right;
+    expectColor(readScene(), kSize / 2, kSize / 2, colors[5]);
+}
+
 // A surface of the overlay queue draws over an opaque wall in front of it, and two of them draw from back to front, so the nearer one shows.
 TEST_P(GpuRenderer3DTest, DrawsTheOverlayQueueOverEverySurface) {
     triangle = makeTriangle();

@@ -166,7 +166,7 @@ Adds a composition layer over the views of the session and over its layers, and 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `kind` | `'quad'` | `'quad'`, `'cylinder'`, `'equirect'` or `'cube'`. |
-| `layout` | `'mono'` | `'mono'`, where both eyes see the whole image, or `'stereoLeftRight'`, where the left eye sees its left half and the right eye its right half. A cube takes `'mono'`. |
+| `layout` | `'mono'` | `'mono'`, where both eyes see the whole image, `'sideBySide'`, where the left eye sees its left half and the right eye its right half, or `'topAndBottom'`, where the left eye sees its top half and the right eye its bottom half. A cube takes `'mono'`. |
 | `space` | The space of the session | The space that the pose is in, such as `'viewer'` for a layer that follows the head. |
 | `position` | `Vec3(0, 0, 0)` | The place of the layer in its space in meters, which a cube does not take. |
 | `orientation` | The identity | The turn of the layer, a `Quat`. |
@@ -180,7 +180,7 @@ Adds a composition layer over the views of the session and over its layers, and 
 | `owner` | The default owner | The owner whose end removes the layer. |
 
 ```lua
-local video = session:addLayer({kind = 'equirect', layout = 'stereoLeftRight', pixelWidth = 3840, pixelHeight = 1920, owner = self})
+local video = session:addLayer({kind = 'equirect', layout = 'sideBySide', pixelWidth = 3840, pixelHeight = 1920, owner = self})
 ```
 
 ### session:addAnchor(options)
@@ -245,7 +245,7 @@ A composition layer that `session:addLayer` added. Its place and the sizes of it
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `kind` | string | `'quad'`, `'cylinder'`, `'equirect'` or `'cube'`. |
-| `layout` | string | `'mono'` or `'stereoLeftRight'`. |
+| `layout` | string | `'mono'`, `'sideBySide'` or `'topAndBottom'`. |
 | `space` | string | The space that its pose is in. |
 | `composed` | boolean | `true` when the runtime composes the layer, and `false` when `graphics3d.renderSession` draws it into the views. |
 | `removed` | boolean | `true` once the app removed it, its owner ended or its session ended. |
@@ -414,7 +414,8 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `An equirect layer needs a radius of 0 or more meters and a central horizontal angle above 0 and at most a turn.` | An equirect layer took a shape that cannot show. |
 | `An equirect layer needs a lower vertical angle below its upper one, both from straight down to straight up.` | The vertical angles of an equirect layer cross or pass a pole. |
 | `A cube layer takes the layout "mono" and square faces.` | A cube layer took a stereo layout or faces that are not square. |
-| `The image of an XR layer of the layout "stereoLeftRight" needs an even width, half for each eye.` | A stereo layer took an odd width. |
+| `The image of an XR layer of the layout "sideBySide" needs an even width, half for each eye.` | A layer side by side took an odd width. |
+| `The image of an XR layer of the layout "topAndBottom" needs an even height, half for each eye.` | A layer top and bottom took an odd height. |
 | `The image of an XR layer needs at least one pixel on each side.` | A layer took a pixel size of 0. |
 | `The pose of an XR layer needs a finite position and a normalized orientation.` | A layer took a position that is not finite or an orientation that is not normalized. |
 | `An XR layer keeps its kind, its layout, its space and the size of its image. Add another layer to change them.` | A setter of a layer tried to change what the layer keeps. |

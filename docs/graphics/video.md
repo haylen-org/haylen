@@ -120,6 +120,16 @@ ui.mount(ui.column{gap = 12,
 })
 ```
 
+The texture of a video is a texture like any other, so a material of 3D takes it as its `baseColorTexture` and plays the video on a surface, such as the screen of a room, and the background of a 3D camera takes it as its image, fitted to the view or around it as a panorama. A video of 180 or 360 degrees plays around the camera through the `projection` of the background, and a stereo video gives each eye its half through the `layout` of the background or the `imageLayout` of a material, as the [guide of cameras](../3d/cameras.md#panoramas-around-the-view) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local video = require('haylen.video')
+
+local tour = video.load('videos/museum-360.mp4', {autoplay = true, loop = true})
+local camera = graphics3d.newCamera({clear = 'image', background = {image = tour.texture, projection = 'equirect360'}})
+```
+
 ## Playing, pausing and seeking
 
 The methods [`clip:play`](../lua-api/video.md#clipplay), [`clip:pause`](../lua-api/video.md#clippause) and [`clip:seek`](../lua-api/video.md#clipseekseconds) control the playback, and the properties `loop` and `rate` change it while it plays. A video that still loads starts once it is ready, so code can call `play` right after `load`. A seek shows the frame of the new time as soon as the decoder reaches it.

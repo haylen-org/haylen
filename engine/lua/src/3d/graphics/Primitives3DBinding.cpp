@@ -66,6 +66,8 @@ int Primitives3DBinding::sphere(lua_State* L) {
         fields->read("radius", options.radius);
         fields->read("widthSegments", options.widthSegments);
         fields->read("heightSegments", options.heightSegments);
+        fields->read("arc", options.arc);
+        fields->read("inward", options.inward);
         fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::sphere(options));

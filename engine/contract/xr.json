@@ -178,7 +178,8 @@
           "documentation": "How the image of a composition layer gives the eyes what they see.",
           "values": [
             {"name": "mono", "documentation": "Both eyes see the whole image."},
-            {"name": "stereoLeftRight", "documentation": "The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side."}
+            {"name": "sideBySide", "documentation": "The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side."},
+            {"name": "topAndBottom", "documentation": "The left eye sees the top half of the image and the right eye its bottom half, such as a 3D video top and bottom."}
           ]
         },
         {
@@ -270,7 +271,7 @@
         },
         {
           "name": "View",
-          "documentation": "One view of a frame, such as an eye of a headset.",
+          "documentation": "One view of a frame, such as an eye of a headset. The views of two or more eyes alternate from the left eye, so each view at an even index belongs to the left eye and each view at an odd index to the right eye.",
           "fields": [
             {"name": "pose", "type": "struct<Pose>", "documentation": "The place and the turn of the view in the space of the session, predicted for the moment the frame shows."},
             {"name": "fov", "type": "vec4", "documentation": "The field of view in radians, from the middle to the left, right, top and bottom edges in `x`, `y`, `z` and `w`, where the left and the bottom angles are negative, so a view may look off its middle."},

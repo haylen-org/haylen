@@ -149,6 +149,16 @@ TEST_F(Camera3DTest, ClearsToABackgroundImageAndDrawsADepthPrepassWhenItAsksForT
     EXPECT_NE(lua("camera.background = {picture = image}").find("Unknown option \"picture\"."), std::string::npos);
 }
 
+// A camera shows a panorama of its background around the view, of the whole turn or of the half turn in front, with a stereo layout whose half the eye of the camera reads, turned around the up axis, and refuses a panorama with a depth.
+TEST_F(Camera3DTest, ShowsAPanoramaBackgroundForTheEyeItSeesFor) {
+    fixture.runLua("image = require('haylen.graphics').newTexture(4, 4) camera = graphics3d.newCamera({clear = 'image', background = {image = image, projection = 'equirect360', layout = 'topAndBottom', rotation = 1.5}})");
+    EXPECT_EQ(lua("local b = camera.background return b.projection .. ' ' .. b.layout .. ' ' .. b.rotation .. ' ' .. camera.stereoEye"), "equirect360 topAndBottom 1.5 left");
+    EXPECT_EQ(lua("camera.stereoEye = 'right' camera.background = {image = image} local b = camera.background return b.projection .. ' ' .. b.layout .. ' ' .. b.rotation .. ' ' .. camera.stereoEye"), "flat mono 0.0 right");
+    EXPECT_NE(lua("camera.background = {image = image, projection = 'equirect180', depth = image}").find("A panorama in the background of a camera takes no depth, which only a flat image of the view takes. Take the depth away, or make the background flat."), std::string::npos);
+    EXPECT_NE(lua("camera.background = {rotation = 0 / 0}").find("The rotation of the background of a camera must be a finite number of radians."), std::string::npos);
+    EXPECT_NE(lua("camera.background = {layout = 'overUnder'}").find("unknown value 'overUnder'"), std::string::npos);
+}
+
 // A camera spreads its depth by the logarithm of the distance only when it asks for it.
 TEST_F(Camera3DTest, TakesLogarithmicDepthWhenItAsksForIt) {
     fixture.runLua("camera = graphics3d.newCamera({logarithmicDepth = true, farPlane = 1e7})");

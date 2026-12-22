@@ -360,20 +360,24 @@ MeshData3D Primitives3D::sphere(const SphereOptions& options) {
     checkSize(options.radius, "radius");
     checkSegments(options.widthSegments, 3, "segments around");
     checkSegments(options.heightSegments, 2, "segments from pole to pole");
+    checkSize(options.arc, "arc");
     checkVertices(static_cast<std::size_t>(options.widthSegments + 1) * static_cast<std::size_t>(options.heightSegments + 1), "sphere");
 
-    // The longitude runs east around `+y` from `+z`, and the latitude from the south pole up to the north pole.
+    // The longitude runs east around `+y` over the arc centered on `-z`, from `+z` for a whole sphere, or west from the other end of the arc for a sphere whose faces look in, so its triangles turn around with it, and the latitude runs from the south pole up to the north pole.
+    const float arc = std::min(options.arc, math::Math::kTau);
+    const float start = options.inward ? math::Math::kPi + arc * 0.5F : math::Math::kPi - arc * 0.5F;
+    const float direction = options.inward ? -1.0F : 1.0F;
     MeshData3D mesh;
     // clang-format off
-    Grid(mesh, options.widthSegments, options.heightSegments).build([&options](int column, int row) {
+    Grid(mesh, options.widthSegments, options.heightSegments).build([&options, start, direction](int column, int row) {
         const float u = static_cast<float>(column) / static_cast<float>(options.widthSegments);
         const float v = static_cast<float>(row) / static_cast<float>(options.heightSegments);
-        const float longitude = arcAngle(0.0F, math::Math::kTau, column, options.widthSegments);
+        const float longitude = start + direction * arcAngle(0.0F, options.arc, column, options.widthSegments);
         const float latitude = (v - 0.5F) * math::Math::kPi;
         // The poles take exact points, so the cells around them share them and close without a crack.
         const bool pole = row == 0 || row == options.heightSegments;
-        const math::Vec3 normal = pole ? math::Vec3{0.0F, row == 0 ? -1.0F : 1.0F, 0.0F} : math::Vec3{std::cos(latitude) * std::sin(longitude), std::sin(latitude), std::cos(latitude) * std::cos(longitude)};
-        return Grid::Point{.position = normal * options.radius, .normal = normal, .uv = {u, 1.0F - v}};
+        const math::Vec3 outward = pole ? math::Vec3{0.0F, row == 0 ? -1.0F : 1.0F, 0.0F} : math::Vec3{std::cos(latitude) * std::sin(longitude), std::sin(latitude), std::cos(latitude) * std::cos(longitude)};
+        return Grid::Point{.position = outward * options.radius, .normal = options.inward ? -outward : outward, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
     finish(mesh, options.tangents);

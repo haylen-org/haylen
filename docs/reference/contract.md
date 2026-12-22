@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 216 of the contract.
+The engine follows version 217 of the contract.
 
 ## The context ai
 
@@ -12051,7 +12051,8 @@ How the image of a composition layer gives the eyes what they see.
 | Value | Description |
 | --- | --- |
 | `mono` | Both eyes see the whole image. |
-| `stereoLeftRight` | The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side. |
+| `sideBySide` | The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side. |
+| `topAndBottom` | The left eye sees the top half of the image and the right eye its bottom half, such as a 3D video top and bottom. |
 
 #### The enum `Session.Handedness` of xr
 
@@ -12149,7 +12150,7 @@ The frame of the runtime that the frame of the engine draws.
 
 #### The struct `Session.View` of xr
 
-One view of a frame, such as an eye of a headset.
+One view of a frame, such as an eye of a headset. The views of two or more eyes alternate from the left eye, so each view at an even index belongs to the left eye and each view at an odd index to the right eye.
 
 | Field | Type | Description |
 | --- | --- | --- |

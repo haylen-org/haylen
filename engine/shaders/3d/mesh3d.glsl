@@ -9,7 +9,7 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The material of the surface: the base color in linear light, the settings, of which the second number is 1 when the base color texture holds sRGB values that the sampler does not decode, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, the attenuation color in linear light with the refraction of the volume, `kHaylenRefractionThin`, `kHaylenRefractionSphere` or `kHaylenRefractionPlanar`, the volume: the dispersion, the distance from the camera where the fade starts, 1 over the signed length of the fade and 1 when the surface fades with the distance, and the projection of the textures: 0 along the texture coordinates, 1 along the axes of the world and 2 along the axes of the mesh, the repeats of a texture in each meter, the sharpness of the blend between the planes and 1 for stochastic tiling. Then two rows for each texture of the material, the base color, the metallic and roughness, the normal, the occlusion and the emissive texture: the rows of the turn of the texture coordinates of the texture, with the set of texture coordinates in the fourth number of the second row.
+// The material of the surface: the base color in linear light, the settings, of which the second number is 1 when the base color texture holds sRGB values that the sampler does not decode, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, the attenuation color in linear light with the refraction of the volume, `kHaylenRefractionThin`, `kHaylenRefractionSphere` or `kHaylenRefractionPlanar`, the volume: the dispersion, the distance from the camera where the fade starts, 1 over the signed length of the fade and 1 when the surface fades with the distance, and the projection of the textures: 0 along the texture coordinates, 1 along the axes of the world and 2 along the axes of the mesh, the repeats of a texture in each meter, the sharpness of the blend between the planes and 1 for stochastic tiling. Then two rows for each texture of the material, the base color, the metallic and roughness, the normal, the occlusion and the emissive texture: the rows of the turn of the texture coordinates of the texture, with the layout of a stereo image in the fourth number of the first row, 0 for one image, 1 side by side and 2 top and bottom, and the set of texture coordinates in the fourth number of the second row.
 layout(binding=6) uniform mesh3d_material {
     vec4 base_color;
     vec4 material_settings;
@@ -44,6 +44,18 @@ vec2 mesh_coordinates(vec4 second, HaylenFragment f) {
 
 vec2 transform_coordinates(vec4 first, vec4 second, HaylenFragment f) {
     return turn_coordinates(first, second, mesh_coordinates(second, f));
+}
+
+// The coordinates of the half of a stereo image that the eye of the fragment reads, from coordinates of 0 to 1 over the image of one eye: the left half or the right half side by side, and the top half or the bottom half top and bottom.
+vec2 eye_coordinates(float stereo_layout, vec2 coordinates) {
+    float eye = haylen_draw_eye_index();
+    if (stereo_layout > 1.5) {
+        return vec2(coordinates.x, (coordinates.y + eye) * 0.5);
+    }
+    if (stereo_layout > 0.5) {
+        return vec2((coordinates.x + eye) * 0.5, coordinates.y);
+    }
+    return coordinates;
 }
 
 vec2 texture_coordinates(int texture_index, HaylenFragment f) {
@@ -168,6 +180,9 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
         reads.coordinates[2] = turn_coordinates(first, second, reads.planes.z);
     }
 #endif
+    for (int plane = 0; plane < kMostPlanes; ++plane) {
+        reads.coordinates[plane] = eye_coordinates(first.w, reads.coordinates[plane]);
+    }
 
     // Each place sits at a fixed index of its plane, and every loop runs to a constant bound without leaving early, since HLSL writes the arrays of a structure only at the constant indices of a loop that its compiler unrolls.
     for (int plane = 0; plane < kMostPlanes; ++plane) {

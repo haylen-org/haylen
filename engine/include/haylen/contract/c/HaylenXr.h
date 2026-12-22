@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e26af19b839b0fe2cee6923c52188be004e99db222f1c26407162fe3842a9aa9`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `3d369422bb9abdbb91b09636dc602eaa334c19f59856ea67cc0f6f59bf3294ee`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -78,7 +78,7 @@ enum HaylenXrSessionTargetKind { HAYLEN_XR_SESSION_TARGET_KIND_WINDOW = 0, HAYLE
 enum HaylenXrSessionLayerKind { HAYLEN_XR_SESSION_LAYER_KIND_QUAD = 0, HAYLEN_XR_SESSION_LAYER_KIND_CYLINDER = 1, HAYLEN_XR_SESSION_LAYER_KIND_EQUIRECT = 2, HAYLEN_XR_SESSION_LAYER_KIND_CUBE = 3 };
 
 // How the image of a composition layer gives the eyes what they see.
-enum HaylenXrSessionLayerLayout { HAYLEN_XR_SESSION_LAYER_LAYOUT_MONO = 0, HAYLEN_XR_SESSION_LAYER_LAYOUT_STEREO_LEFT_RIGHT = 1 };
+enum HaylenXrSessionLayerLayout { HAYLEN_XR_SESSION_LAYER_LAYOUT_MONO = 0, HAYLEN_XR_SESSION_LAYER_LAYOUT_SIDE_BY_SIDE = 1, HAYLEN_XR_SESSION_LAYER_LAYOUT_TOP_AND_BOTTOM = 2 };
 
 // The hand that holds a source of input.
 enum HaylenXrSessionHandedness { HAYLEN_XR_SESSION_HANDEDNESS_NONE = 0, HAYLEN_XR_SESSION_HANDEDNESS_LEFT = 1, HAYLEN_XR_SESSION_HANDEDNESS_RIGHT = 2 };
@@ -139,7 +139,7 @@ typedef struct HaylenXrSessionFrame {
 // The id of the type of `HaylenXrSessionFrame`, the hash of `haylen.xr.Session.Frame`.
 static const uint64_t HAYLEN_XR_SESSION_FRAME_TYPE = 0x7D4F8A002A691571ULL;
 
-// One view of a frame, such as an eye of a headset.
+// One view of a frame, such as an eye of a headset. The views of two or more eyes alternate from the left eye, so each view at an even index belongs to the left eye and each view at an odd index to the right eye.
 typedef struct HaylenXrSessionView {
     HaylenStruct header;
     HaylenXrSessionPose pose;

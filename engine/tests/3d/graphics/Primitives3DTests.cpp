@@ -61,6 +61,33 @@ TEST_F(Primitives3DTest, SphereApproachesTheVolumeOfItsRadiusAndFacesOut) {
     EXPECT_TRUE(facesOut(sphere, false));
 }
 
+// A sphere whose faces look in encloses its volume the other way around and keeps the middle of its texture along negative z, with positive x three quarters across it, as an equirectangular panorama lies around a camera at its middle, and an arc keeps the part of the turn around that middle.
+TEST_F(Primitives3DTest, SphereTurnsInwardAroundThePanoramaOfItsTextureAndKeepsItsArc) {
+    const MeshData3D room = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 4, .heightSegments = 2, .inward = true});
+    const MeshData3D half = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 2, .heightSegments = 2, .arc = math::Math::kPi, .inward = true});
+
+    EXPECT_LT(test::MeshChecks3D::getVolume(room), 0.0F);
+    EXPECT_FALSE(facesOut(room, false));
+    for (std::size_t vertex = 0; vertex < room.positions.size(); ++vertex) {
+        const math::Vec3& position = room.positions[vertex];
+        if (std::abs(position.y) > 1e-4F) {
+            continue;
+        }
+        const float u = room.uv0[vertex].x;
+        if (std::abs(u - 0.5F) < 1e-4F) {
+            EXPECT_NEAR(position.z, -1.0F, 1e-4F);
+        }
+        if (std::abs(u - 0.75F) < 1e-4F) {
+            EXPECT_NEAR(position.x, 1.0F, 1e-4F);
+        }
+    }
+
+    for (const math::Vec3& position : half.positions) {
+        EXPECT_LE(position.z, 1e-4F);
+    }
+    EXPECT_EQ(refusalOf([] { return Primitives3D::sphere({.arc = 0.0F}); }), "The arc of a primitive must be a finite number above 0.");
+}
+
 TEST_F(Primitives3DTest, PlatonicSolidsAndTheIcosphereAreClosed) {
     EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::tetrahedron({})));
     EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::octahedron({})));

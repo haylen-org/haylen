@@ -75,8 +75,12 @@ void Layer::check(const Shape& value) {
         throw std::invalid_argument("The image of an XR layer needs at least one pixel on each side.");
     }
 
-    if (value.layout == Layout::StereoLeftRight && value.pixelWidth % 2 != 0) {
-        throw std::invalid_argument("The image of an XR layer of the layout \"stereoLeftRight\" needs an even width, half for each eye.");
+    if (value.layout == Layout::SideBySide && value.pixelWidth % 2 != 0) {
+        throw std::invalid_argument("The image of an XR layer of the layout \"sideBySide\" needs an even width, half for each eye.");
+    }
+
+    if (value.layout == Layout::TopAndBottom && value.pixelHeight % 2 != 0) {
+        throw std::invalid_argument("The image of an XR layer of the layout \"topAndBottom\" needs an even height, half for each eye.");
     }
 
     const float turn = math::Math::kTau;

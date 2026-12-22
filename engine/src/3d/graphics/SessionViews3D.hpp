@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -52,7 +53,7 @@ class SessionViews3D final {
         std::uint64_t revision = 0;
     };
 
-    // A layer that the views draw: the layer, the shape that its meshes were made for, and its instances, one for both eyes or one for each eye of a stereo layout, or one for each face of a cube.
+    // A layer that the views draw: the layer, the shape that its meshes were made for, and its instances, one for both eyes, whose material gives each eye its half of a stereo layout, or one for each face of a cube.
     struct DrawnLayer {
         std::weak_ptr<xr::Layer> layer;
         xr::Layer::Shape shape{};
@@ -72,7 +73,7 @@ class SessionViews3D final {
     void followLayers(const xr::Session& session, const Camera3D& camera);
     void buildLayer(DrawnLayer& entry, const xr::Layer& layer, float far);
     void placeLayer(const DrawnLayer& entry, std::size_t index, const xr::Session& session, const Camera3D& camera);
-    void drawLayers(Renderer3D& renderer, const Camera3D& eye, std::size_t eyeIndex, int order);
+    void drawLayers(Renderer3D& renderer, const Camera3D& eye, int order);
 
     [[nodiscard]] static float getFarDistance(const Camera3D& camera) noexcept;
 
@@ -80,7 +81,8 @@ class SessionViews3D final {
     [[nodiscard]] static bool isLayerPair(const xr::Session::Target& first, const xr::Session::Target& second) noexcept;
     [[nodiscard]] static bool isFar(const xr::Layer::Shape& shape) noexcept;
     [[nodiscard]] static bool isSameShape(const xr::Layer::Shape& first, const xr::Layer::Shape& second) noexcept;
-    [[nodiscard]] static std::uint32_t getEyeBit(std::size_t layer, std::size_t eye) noexcept;
+    [[nodiscard]] static std::uint32_t getLayerBit(std::size_t layer) noexcept;
+    [[nodiscard]] static ImageLayout3D getImageLayout(xr::Layer::Layout layout) noexcept;
 
     graphics::Device& device;
     graphics::FrameComposer& composer;
@@ -89,7 +91,6 @@ class SessionViews3D final {
     std::array<DepthImage, kMaxViews> depthImages{};
     std::vector<std::uint16_t> halves;
     std::array<const Camera3D*, kMaxViews> drawn{};
-    std::array<std::size_t, kMaxViews> drawnIndices{};
     Camera3D group{};
     Camera3D mirrored{};
     Camera3D layerEye{};
