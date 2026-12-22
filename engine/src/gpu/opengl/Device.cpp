@@ -711,7 +711,12 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
     frameBuffers->bindFrame(record.frameImage);
     gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
     debug.label(Gl::kTexture, record.name, desc.label);
-    return {images.add(std::move(record))};
+
+    // The releases of every frame that the device holds fit in the room of the ended frames, so a destroy, which allocates nothing, never grows it.
+    endedFrames.reserve(endedFrames.size() + heldFrames + 1);
+    const Image made{images.add(std::move(record))};
+    ++heldFrames;
+    return made;
 }
 
 Device::Image Device::importPageFrame(const ExternalFrame& desc, const ImageRules::Description& description) {
@@ -914,6 +919,7 @@ void Device::destroy(Image image) noexcept {
     if (record->frameImage != nullptr) {
         frameBuffers->destroyFrame(record->frameImage);
         endedFrames.emplace_back(frameIndex, std::move(record->frameHold));
+        --heldFrames;
     }
 }
 

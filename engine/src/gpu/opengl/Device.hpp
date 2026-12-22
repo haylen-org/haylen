@@ -330,9 +330,10 @@ class Device final : public gpu::Device {
     // The frames of the window that present with its transactions, where the platform hands them, the buffer that the frame draws into, whether the frame asked for one and found none, and whether the frame moves native views.
     std::unique_ptr<WindowFrames> windowFrames;
 
-    // The buffers of the platform that the video frames of producers arrive in, and the releases of the frames that the device let go of with the index of the frame that read them last, which run once the GPU finished that frame.
+    // The buffers of the platform that the video frames of producers arrive in, the releases of the frames that the device let go of with the index of the frame that read them last, which run once the GPU finished that frame, and how many frames of those buffers the images of the device hold.
     std::unique_ptr<HardwareBuffers> frameBuffers;
     std::vector<std::pair<std::size_t, FrameHold>> endedFrames;
+    std::size_t heldFrames = 0;
     std::optional<std::uint32_t> windowFrame;
     bool windowFrameAsked = false;
     bool windowFrameMissing = false;
