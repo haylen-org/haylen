@@ -1,4 +1,4 @@
-#include "modules/Particles3DModule.hpp"
+#include "haylen/lua/modules/Particles3DModule.hpp"
 
 #include "3d/particles/Emitter3DBinding.hpp"
 

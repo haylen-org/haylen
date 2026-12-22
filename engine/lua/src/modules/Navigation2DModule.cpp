@@ -1,4 +1,4 @@
-#include "modules/Navigation2DModule.hpp"
+#include "haylen/lua/modules/Navigation2DModule.hpp"
 
 #include <memory>
 

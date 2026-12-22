@@ -1,4 +1,4 @@
-#include "modules/Particles2DModule.hpp"
+#include "haylen/lua/modules/Particles2DModule.hpp"
 
 #include <memory>
 

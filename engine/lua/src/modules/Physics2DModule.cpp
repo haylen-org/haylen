@@ -1,4 +1,4 @@
-#include "modules/Physics2DModule.hpp"
+#include "haylen/lua/modules/Physics2DModule.hpp"
 
 #include "2d/physics/Physics2DBinding.hpp"
 

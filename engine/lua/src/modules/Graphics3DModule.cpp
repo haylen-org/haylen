@@ -1,4 +1,4 @@
-#include "modules/Graphics3DModule.hpp"
+#include "haylen/lua/modules/Graphics3DModule.hpp"
 
 #include "3d/graphics/Graphics3DBinding.hpp"
 #include "3d/graphics/Model3DBinding.hpp"

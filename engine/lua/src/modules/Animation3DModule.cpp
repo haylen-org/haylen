@@ -1,4 +1,4 @@
-#include "modules/Animation3DModule.hpp"
+#include "haylen/lua/modules/Animation3DModule.hpp"
 
 #include "3d/animation/Animation3DBinding.hpp"
 

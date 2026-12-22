@@ -1,4 +1,4 @@
-#include "modules/GltfModule.hpp"
+#include "haylen/lua/modules/GltfModule.hpp"
 
 #include "3d/gltf/GltfBinding.hpp"
 

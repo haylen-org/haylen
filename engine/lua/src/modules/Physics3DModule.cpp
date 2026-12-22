@@ -1,4 +1,4 @@
-#include "modules/Physics3DModule.hpp"
+#include "haylen/lua/modules/Physics3DModule.hpp"
 
 #include "3d/physics/Physics3DBinding.hpp"
 

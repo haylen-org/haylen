@@ -1,4 +1,4 @@
-#include "modules/Terrain3DModule.hpp"
+#include "haylen/lua/modules/Terrain3DModule.hpp"
 
 #include "3d/terrain/Terrain3DBinding.hpp"
 
