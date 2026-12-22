@@ -43,6 +43,11 @@ int Environment3DBinding::create(lua_State* L) {
         fields.read("ambient", options.ambient);
         fields.read("ambientColor", options.ambientColor);
         fields.read("groundColor", options.groundColor);
+        lua_getfield(L, 1, "ambientHarmonics");
+        if (!lua_isnil(L, -1)) {
+            options.ambientHarmonics = readHarmonics(L, lua_gettop(L));
+        }
+        lua_pop(L, 1);
         fields.read("ambientIntensity", options.ambientIntensity);
         fields.read("reflectionIntensity", options.reflectionIntensity);
         lua_getfield(L, 1, "background");
@@ -129,6 +134,38 @@ std::array<haylen::graphics::Texture, 6> Environment3DBinding::readFaces(lua_Sta
     return faces;
 }
 
+int Environment3DBinding::getAmbientHarmonics(lua_State* L) {
+    const std::array<haylen::math::Vec3, 9>& harmonics = lua::Userdata::check<Environment3D>(L, 1).getOptions().ambientHarmonics;
+    lua_createtable(L, static_cast<int>(harmonics.size()), 0);
+    for (std::size_t index = 0; index < harmonics.size(); ++index) {
+        lua::Stack::push(L, harmonics[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+    return 1;
+}
+
+int Environment3DBinding::setAmbientHarmonics(lua_State* L) {
+    Environment3D& environment = lua::Userdata::check<Environment3D>(L, 1);
+    Environment3D::Options options = environment.getOptions();
+    options.ambientHarmonics = readHarmonics(L, 3);
+    environment.setOptions(options);
+    return 0;
+}
+
+std::array<haylen::math::Vec3, 9> Environment3DBinding::readHarmonics(lua_State* L, int index) {
+    if (!lua_istable(L, index) || lua_rawlen(L, index) != 9) {
+        luaL_error(L, "The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.");
+    }
+
+    std::array<haylen::math::Vec3, 9> harmonics;
+    for (std::size_t harmonic = 0; harmonic < harmonics.size(); ++harmonic) {
+        lua_rawgeti(L, index, static_cast<lua_Integer>(harmonic + 1));
+        harmonics[harmonic] = lua::Stack::read<haylen::math::Vec3>(L, -1);
+        lua_pop(L, 1);
+    }
+    return harmonics;
+}
+
 int Environment3DBinding::getProcedural(lua_State* L) {
     pushProcedural(L, lua::Userdata::check<Environment3D>(L, 1).getOptions().procedural);
     return 1;
@@ -207,7 +244,7 @@ Environment3D::Background Environment3DBinding::readBackground(lua_State* L, int
 }
 
 void Environment3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Environment3D>(L).property("sky", &lua::Binding::native<&getOption<&Environment3D::Options::sky>>, &lua::Binding::native<&setOption<&Environment3D::Options::sky>>).property("color", &lua::Binding::native<&getOption<&Environment3D::Options::color>>, &lua::Binding::native<&setOption<&Environment3D::Options::color>>).property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).property("faces", &lua::Binding::native<&getFaces>, &lua::Binding::native<&setFaces>).property("procedural", &lua::Binding::native<&getProcedural>, &lua::Binding::native<&setProcedural>).property("intensity", &lua::Binding::native<&getOption<&Environment3D::Options::intensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::intensity>>).property("rotation", &lua::Binding::native<&getOption<&Environment3D::Options::rotation>>, &lua::Binding::native<&setOption<&Environment3D::Options::rotation>>).property("ambient", &lua::Binding::native<&getOption<&Environment3D::Options::ambient>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambient>>).property("ambientColor", &lua::Binding::native<&getOption<&Environment3D::Options::ambientColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientColor>>).property("groundColor", &lua::Binding::native<&getOption<&Environment3D::Options::groundColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::groundColor>>).property("ambientIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::ambientIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientIntensity>>).property("reflectionIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::reflectionIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::reflectionIntensity>>).property("background", &lua::Binding::native<&getBackground>, &lua::Binding::native<&setBackground>).property("resolution", &lua::Binding::native<&getOption<&Environment3D::Options::resolution>>, &lua::Binding::native<&setOption<&Environment3D::Options::resolution>>).meta("__eq", &lua::Userdata::equal<Environment3D>).install();
+    lua::ClassBuilder<Environment3D>(L).property("sky", &lua::Binding::native<&getOption<&Environment3D::Options::sky>>, &lua::Binding::native<&setOption<&Environment3D::Options::sky>>).property("color", &lua::Binding::native<&getOption<&Environment3D::Options::color>>, &lua::Binding::native<&setOption<&Environment3D::Options::color>>).property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).property("faces", &lua::Binding::native<&getFaces>, &lua::Binding::native<&setFaces>).property("procedural", &lua::Binding::native<&getProcedural>, &lua::Binding::native<&setProcedural>).property("intensity", &lua::Binding::native<&getOption<&Environment3D::Options::intensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::intensity>>).property("rotation", &lua::Binding::native<&getOption<&Environment3D::Options::rotation>>, &lua::Binding::native<&setOption<&Environment3D::Options::rotation>>).property("ambient", &lua::Binding::native<&getOption<&Environment3D::Options::ambient>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambient>>).property("ambientColor", &lua::Binding::native<&getOption<&Environment3D::Options::ambientColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientColor>>).property("groundColor", &lua::Binding::native<&getOption<&Environment3D::Options::groundColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::groundColor>>).property("ambientHarmonics", &lua::Binding::native<&getAmbientHarmonics>, &lua::Binding::native<&setAmbientHarmonics>).property("ambientIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::ambientIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientIntensity>>).property("reflectionIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::reflectionIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::reflectionIntensity>>).property("background", &lua::Binding::native<&getBackground>, &lua::Binding::native<&setBackground>).property("resolution", &lua::Binding::native<&getOption<&Environment3D::Options::resolution>>, &lua::Binding::native<&setOption<&Environment3D::Options::resolution>>).meta("__eq", &lua::Userdata::equal<Environment3D>).install();
 
     lua::Binding::preload(L, "haylen.lighting3d", &open);
 }

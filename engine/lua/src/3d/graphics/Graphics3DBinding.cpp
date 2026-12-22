@@ -312,8 +312,10 @@ int Graphics3DBinding::renderSession(lua_State* L) {
                 lua::Table::readValue(L, key, options.order);
             } else if (key == "mirror") {
                 lua::Table::readValue(L, key, options.mirror);
-            } else {
+            } else if (key == "cameraImage") {
                 lua::Table::readValue(L, key, options.cameraImage);
+            } else {
+                lua::Table::readValue(L, key, options.lightEstimate);
             }
         });
         // clang-format on

@@ -234,6 +234,51 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld)
     fixture.frames(1);
 }
 
+// The views of a session of augmented reality take the ambient light of the room that its runtime estimates, so a change of the estimate reaches the lights of the views in the next frame, unless the app keeps the ambient light of its environment.
+TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
+    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(xr::Session::Mode::ImmersiveAr);
+    float lux = 400.0F;
+    // clang-format off
+    runtime.track = [&lux](const xr::TrackingClient& tracking) {
+        tracking.setLight({.ambientIntensity = lux, .ambientColor = math::Color::white(), .mainIntensity = 0.0F, .mainColor = math::Color::white(), .mainDirection = math::Vec3{0.0F, -1.0F, 0.0F}}, {});
+    };
+    // clang-format on
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveAr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    Renderer3D::SessionOptions options;
+    // clang-format off
+    drawEachFrame([this, &session, &options](core::Engine&) {
+        getRenderer().renderSession(world, *session, group, options);
+    });
+    // clang-format on
+    fixture.frames(4);
+    ASSERT_TRUE(session->getLight().has_value());
+    const std::size_t still = getRenderer().getStats().uploadedBytes;
+    lux = 800.0F;
+    fixture.frames(1);
+    EXPECT_GE(getRenderer().getStats().uploadedBytes, still + 2 * Renderer3D::kLightsBlockSize);
+
+    options.lightEstimate = false;
+    fixture.frames(4);
+    const std::size_t kept = getRenderer().getStats().uploadedBytes;
+    lux = 200.0F;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, kept);
+    EXPECT_EQ(engine.getError(), nullptr);
+    provided->report(xr::Session::State::Ended);
+    fixture.frames(1);
+}
+
 // A runtime that composes no layers leaves them to the renderer, which draws each layer for each eye in a view of its own after the world, while a runtime that composes them hands out their images, one for a quad and one for each face of a cube, and the views draw only the world.
 TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));

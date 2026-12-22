@@ -32,7 +32,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     if (entry.bakedVersion != environment.getVersion()) {
         const lighting3d::Environment3D::Options& baked = entry.baked;
         const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.procedural != baked.procedural || options.intensity != baked.intensity || options.resolution != baked.resolution;
-        const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor;
+        const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
         if (skyChanged) {
@@ -318,13 +318,24 @@ std::array<std::array<float, 4>, 9> EnvironmentBaker3D::turnIrradiance(const std
     return turned;
 }
 
-// A sky of one color gives every surface the illuminance of pi times its radiance, as an ambient light of one color does, and a sky of two halves gives a surface that faces up by the cosine c of its angle the illuminance pi (1 + c) / 2 of the half above and pi (1 - c) / 2 of the half below, which the constant harmonic and the harmonic along the up axis hold exactly.
+// Ambient harmonics give their illuminance at once, a sky of one color gives every surface the illuminance of pi times its radiance, as an ambient light of one color does, and a sky of two halves gives a surface that faces up by the cosine c of its angle the illuminance pi (1 + c) / 2 of the half above and pi (1 - c) / 2 of the half below, which the constant harmonic and the harmonic along the up axis hold exactly.
 bool EnvironmentBaker3D::workOutIrradiance(Entry& entry) {
     using Ambient = lighting3d::Environment3D::Ambient;
     const lighting3d::Environment3D::Options& options = entry.baked;
     const bool skyColor = options.ambient == Ambient::Sky && options.sky == lighting3d::Environment3D::Sky::Color;
     if (options.ambient == Ambient::Sky && !skyColor) {
         return false;
+    }
+
+    // Harmonics of radiance turn into harmonics of illuminance through the cosine lobe of each band.
+    if (options.ambient == Ambient::Harmonics) {
+        for (std::size_t index = 0; index < entry.irradiance.size(); ++index) {
+            const math::Vec3& radiance = options.ambientHarmonics[index];
+            entry.irradiance[index] = {radiance.x * kIrradianceBands[index], radiance.y * kIrradianceBands[index], radiance.z * kIrradianceBands[index], 0.0F};
+        }
+
+        entry.harmonicsKnown = true;
+        return true;
     }
 
     const std::array<float, 4> above = skyColor ? toLinear(options.color, options.intensity) : toLinear(options.ambientColor, 1.0F);

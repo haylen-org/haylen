@@ -25,11 +25,12 @@ class Environment3D final {
         Debug,
     };
 
-    // Where the ambient light comes from: the sky itself, through its spherical harmonics, one color from every side, or a gradient from the ambient color above to the ground color below.
+    // Where the ambient light comes from: the sky itself, through its spherical harmonics, one color from every side, a gradient from the ambient color above to the ground color below, or the nine spherical harmonics of the ambient harmonics, such as the light of a room that a runtime of augmented reality estimates.
     enum class Ambient : std::uint8_t {
         Sky,
         Color,
         Hemisphere,
+        Harmonics,
     };
 
     // A procedural sky: the direction the light of the sun travels, its angular radius in radians and its light, and the colors of the zenith, the horizon and the ground in sRGB, which blend by the height of each direction.
@@ -53,7 +54,7 @@ class Environment3D final {
         friend bool operator==(const Background&, const Background&) = default;
     };
 
-    // The options of an environment. The color, the texture, the faces and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation turns the sky around the up axis in radians as the views read it. The ambient color and the ground color are sRGB, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
+    // The options of an environment. The color, the texture, the faces and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation turns the sky around the up axis in radians as the views read it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
     struct Options {
         Sky sky = Sky::Color;
         math::Color color = math::Color::fromHex(0x8C9AA8FF);
@@ -65,6 +66,7 @@ class Environment3D final {
         Ambient ambient = Ambient::Sky;
         math::Color ambientColor = math::Color::white();
         math::Color groundColor = math::Color::black();
+        std::array<math::Vec3, 9> ambientHarmonics{};
         float ambientIntensity = 1.0F;
         float reflectionIntensity = 1.0F;
         Background background{};
@@ -76,7 +78,7 @@ class Environment3D final {
     // Throws `std::invalid_argument` with a sentence for options that `setOptions` refuses.
     [[nodiscard]] static Environment3D create(const Options& options);
 
-    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a rotation or a blur that is not a finite number in its range, a sun direction without a length, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
+    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a rotation or a blur that is not a finite number in its range, a sun direction without a length, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
     void setOptions(const Options& value);
     [[nodiscard]] const Options& getOptions() const noexcept;
 
@@ -115,7 +117,7 @@ template <> struct EnumNames<haylen::lighting3d::Environment3D::Sky> : EnumTable
 };
 
 template <> struct EnumNames<haylen::lighting3d::Environment3D::Ambient> : EnumTable<haylen::lighting3d::Environment3D::Ambient> {
-    static constexpr std::array<Entry, 3> kNames{{{"sky", Value::Sky}, {"color", Value::Color}, {"hemisphere", Value::Hemisphere}}};
+    static constexpr std::array<Entry, 4> kNames{{{"sky", Value::Sky}, {"color", Value::Color}, {"hemisphere", Value::Hemisphere}, {"harmonics", Value::Harmonics}}};
 };
 
 } // namespace haylen::core

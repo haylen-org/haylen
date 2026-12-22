@@ -50,9 +50,10 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `procedural` | table | the defaults of its keys | The procedural sky, which reads and writes as one table: `sunDirection`, a `Vec3` of the way the light of the sun travels, `(-0.3, -0.6, -0.74)` by default, `sunRadius`, the angular radius of the sun in radians, `0.0047` by default, `sunIntensity`, the light of the sun, `64` by default, and the sRGB colors `zenithColor`, `'#3A6FB4'`, `horizonColor`, `'#C9DCEB'`, and `groundColor`, `'#5A5148'`. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
 | `rotation` | number | `0` | The turn of the sky around the up axis in radians. |
-| `ambient` | string | `'sky'` | `'sky'`, `'color'` or `'hemisphere'`, where the ambient light comes from, as the [guide](../3d/lighting.md#ambient-light) explains. |
+| `ambient` | string | `'sky'` | `'sky'`, `'color'`, `'hemisphere'` or `'harmonics'`, where the ambient light comes from, as the [guide](../3d/lighting.md#ambient-light) explains. |
 | `ambientColor` | `Color` | white | The sRGB color of a `'color'` ambient light, and the color above of a `'hemisphere'` one. |
 | `groundColor` | `Color` | black | The sRGB color below of a `'hemisphere'` ambient light. |
+| `ambientHarmonics` | list of `Vec3` | nine zero vectors | The nine spherical harmonics of the radiance of a `'harmonics'` ambient light in linear light, in the order of their bands and in the units of the sky. |
 | `ambientIntensity` | number | `1` | The factor of the ambient light, 0 or more. |
 | `reflectionIntensity` | number | `1` | The factor of the reflection of the sky in the surfaces, 0 or more. |
 | `background` | table | `blur` of `0`, `intensity` of `1` and `rotation` of `0` | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, and `rotation`, the turn in radians that it adds to the rotation of the sky. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
@@ -69,6 +70,8 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for `faces` that are not a list of six textures. |
 | `The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.` | Raised for a `texture` or `faces` of a sky in the colors of Display P3. |
 | `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `ambientIntensity`, `reflectionIntensity`, background `intensity` or `sunIntensity` below 0 or not finite. |
+| `The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.` | Raised for `ambientHarmonics` that are not a list of nine `Vec3` values. |
+| `The ambient harmonics of an environment must be nine vectors of finite numbers.` | Raised for `ambientHarmonics` with a number that is not finite. |
 | `The rotations of an environment must be finite numbers of radians.` | Raised for a `rotation` of the sky or of the background that is not finite. |
 | `The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.` | Raised for a background `blur` outside its range. |
 | `The sun direction of an environment must be a finite direction with a length, the way its light travels.` | Raised for a `sunDirection` of no length. |

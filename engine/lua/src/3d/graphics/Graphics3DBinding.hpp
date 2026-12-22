@@ -21,7 +21,7 @@ class Graphics3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kViewFields{"order"};
-    static constexpr std::array<std::string_view, 3> kSessionFields{"order", "mirror", "cameraImage"};
+    static constexpr std::array<std::string_view, 4> kSessionFields{"order", "mirror", "cameraImage", "lightEstimate"};
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
     static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};

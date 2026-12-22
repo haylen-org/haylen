@@ -122,11 +122,12 @@ class Renderer3D final : public graphics::FrameSource {
     void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options);
     void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras);
 
-    // The order of the views of a session among the entries of their images, whether the first view of the session also draws into the destination that the frame sends its entries to, such as the window of a desktop that shows what the person in the headset sees, and whether each view whose runtime publishes the image of its camera, such as a phone in augmented reality, shows that image behind the world in place of what its camera clears to.
+    // The order of the views of a session among the entries of their images, whether the first view of the session also draws into the destination that the frame sends its entries to, such as the window of a desktop that shows what the person in the headset sees, whether each view whose runtime publishes the image of its camera, such as a phone in augmented reality, shows that image behind the world in place of what its camera clears to, and whether the views take the ambient light of the room that the runtime estimates in place of the ambient light of the environment of the camera or the world, which keeps its sky for the reflections and the background.
     struct SessionOptions {
         int order = 0;
         bool mirror = false;
         bool cameraImage = true;
+        bool lightEstimate = true;
     };
 
     // Draws the world through every view of the frame of an XR session into the image of that view, which the runtime owns and shows, with the depth of the views where the runtime takes it for its reprojection. The camera places the space of the session in the world through its position and rotation, so every view looks from the camera turned and moved by the pose of the view, and gives every view its settings, effects and tone mapping, while each view takes the field of view of its eye. The views share one preparation of the world through a group camera that spans every eye, as `renderGroup` does, for each image that they share, and draw nothing in a frame that the person does not see. A mirror draws the first view again into the viewport of the camera in the destination of the frame, with the vertical field of view of that eye. Throws as `renderGroup` does, and `std::invalid_argument` for a session whose images belong to another graphics API than the device, or that the device does not draw into.

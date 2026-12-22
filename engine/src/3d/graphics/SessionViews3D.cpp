@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <numbers>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/gpu/Api.hpp"
@@ -47,6 +49,10 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
 
     // The runtime may reproject the frame by the depth of the eyes, which spans the planes of the camera.
     placeEyes(session, camera, options);
+    if (options.lightEstimate && session.getLight()) {
+        followLight(session, *world, camera);
+    }
+
     placeGroup(camera);
     session.setDepthRange(camera.nearPlane, camera.farPlane);
     followLayers(session, camera);
@@ -103,6 +109,58 @@ void SessionViews3D::showCameraImage(Camera3D& eye, const xr::Session::Camera& i
         .intensity = 1.0F,
         .transform = math::Mat3::fromColumns({image.u.x, image.v.x, 0.0F}, {image.u.y, image.v.y, 0.0F}, {image.u.z, image.v.z, 1.0F}),
     };
+}
+
+// The eyes take an environment of the session, which keeps the sky of the environment of the camera or the world, or a dark sky without reflections where neither has one, with the ambient light of the room, whose harmonics turn from the space of the session into the world by the turn of the camera around the up axis. The environment bakes its sky once, and a change of the light works out its harmonics alone.
+void SessionViews3D::followLight(const xr::Session& session, const RenderWorld3D& world, const Camera3D& camera) {
+    const xr::Session::Light& light = *session.getLight();
+    const std::optional<lighting3d::Environment3D>& base = camera.environment ? camera.environment : world.getEnvironment();
+    lighting3d::Environment3D::Options lit;
+    if (base) {
+        lit = base->getOptions();
+        lit.rotation += camera.environment ? 0.0F : world.getEnvironmentRotation();
+    } else {
+        lit.color = math::Color::black();
+        lit.reflectionIntensity = 0.0F;
+        lit.resolution = lighting3d::Environment3D::kMinResolution;
+    }
+
+    if (light.harmonics) {
+        std::array<std::array<float, 4>, 9> radiance{};
+        for (std::size_t index = 0; index < radiance.size(); ++index) {
+            const math::Vec3& value = (*light.harmonics)[index];
+            radiance[index] = {value.x, value.y, value.z, 0.0F};
+        }
+
+        const std::array<std::array<float, 4>, 9> turned = EnvironmentBaker3D::turnIrradiance(radiance, getYaw(camera.rotation) - lit.rotation);
+        for (std::size_t index = 0; index < turned.size(); ++index) {
+            lit.ambientHarmonics[index] = {turned[index][0], turned[index][1], turned[index][2]};
+        }
+
+        lit.ambient = lighting3d::Environment3D::Ambient::Harmonics;
+        lit.ambientIntensity = 1.0F;
+    } else {
+        // Light of one radiance from every side gives the illuminance of pi times that radiance.
+        lit.ambient = lighting3d::Environment3D::Ambient::Color;
+        lit.ambientColor = light.ambientColor;
+        lit.ambientIntensity = light.ambientIntensity / std::numbers::pi_v<float>;
+    }
+
+    if (!estimate) {
+        estimate = lighting3d::Environment3D::create(lit);
+    } else if (estimate->getOptions() != lit) {
+        estimate->setOptions(lit);
+    }
+
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        eyes[index].environment = estimate;
+    }
+}
+
+// The turn around the up axis that takes the forward direction to the direction the rotation looks along on the ground.
+float SessionViews3D::getYaw(const math::Quat& rotation) noexcept {
+    const math::Vec3 forward = rotation.rotate(math::Vec3::forward());
+    return std::atan2(-forward.x, -forward.z);
 }
 
 // The group camera looks from behind the eyes, as far back as the outer edges of the eyes need to meet its own edges, so its sight holds the sight of every eye from its near plane on.

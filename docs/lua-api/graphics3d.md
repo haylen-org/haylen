@@ -612,6 +612,7 @@ Draws the `RenderWorld3D` through every view of the frame of an [`XrSession`](xr
 | `order` | integer | `0` | The order of the views among the other views of the frame, as in `graphics3d.render`. |
 | `mirror` | boolean | `false` | Whether the first eye also draws into the viewport of the camera in the window, with the vertical field of view of that eye, such as a desktop that shows what the person in the headset sees. |
 | `cameraImage` | boolean | `true` | Whether each view whose runtime publishes the image of its camera, such as a phone in augmented reality, shows that image behind the world in place of what the camera clears to, as the [guide of augmented reality](../xr/augmented-reality.md#the-camera-behind-the-world) explains. |
+| `lightEstimate` | boolean | `true` | Whether the views take the ambient light of the room that the runtime estimates in place of the ambient light of the environment of the camera or the world, which keeps its sky for the reflections and the background, as the [guide of augmented reality](../xr/augmented-reality.md#the-light-around-the-person) explains. |
 
 A camera with `stereo` raises `The camera of an XR session draws the eyes that the runtime gives, so it takes no stereo.`, a frame with more than four views raises `The frame of the XR session has more views than the 3D renderer draws.`, and the images of another graphics API than the one that the app draws through raise `The XR runtime "<runtime>" hands images of the graphics API "<api>", while the app draws through "<api>".`
 

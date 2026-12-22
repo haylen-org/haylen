@@ -83,6 +83,7 @@ The option `ambient` picks where the soft light from every side comes from:
 | `sky` | The sky itself, so a blue sky tints the shadows blue and a sunset warms them. The default. |
 | `color` | The `ambientColor` from every side. |
 | `hemisphere` | A gradient from the `ambientColor` above to the `groundColor` below, as the open sky over a field. |
+| `harmonics` | The nine spherical harmonics of the `ambientHarmonics`, such as the light of a room that a runtime of augmented reality estimates, which the views of its session take by themselves, as the [guide of augmented reality](../xr/augmented-reality.md#the-light-around-the-person) explains. |
 
 The `ambientIntensity` scales the ambient light and the `reflectionIntensity` scales the reflection, apart from each other and from the background, so an artist can dim the reflections of a scene without darkening it. The ambient light of a `color` or `hemisphere` environment does not take the `intensity` of the sky, so the sky and the fill light of a scene are set apart. The occlusion texture of a material and the ambient occlusion of the screen darken this light in creases, as they darken the light of ambient and hemisphere lights.
 

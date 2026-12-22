@@ -49,6 +49,11 @@ TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return environment.reflectionIntensity"), "0.5");
     EXPECT_EQ(lua("return environment.background.blur"), "0.0");
     EXPECT_EQ(lua("return environment.background.rotation"), "1.0");
+
+    // The ambient light of nine harmonics, such as the light of a room that a runtime of augmented reality estimates, holds every harmonic and refuses a list of another length.
+    fixture.runLua("local harmonics = {} for index = 1, 9 do harmonics[index] = m.vec3(index, 0, 0) end environment.ambientHarmonics = harmonics environment.ambient = 'harmonics'");
+    EXPECT_EQ(lua("return environment.ambient .. ' ' .. #environment.ambientHarmonics .. ' ' .. environment.ambientHarmonics[9].x .. ' ' .. lighting3d.newEnvironment().ambientHarmonics[1].x"), "harmonics 9 9.0 0.0");
+    EXPECT_NE(lua("environment.ambientHarmonics = {m.vec3(1, 0, 0)}").find("The ambient harmonics of an environment need a list of nine vectors"), std::string::npos);
 }
 
 TEST_F(Environment3DTest, LightsWorldsAndCameras) {

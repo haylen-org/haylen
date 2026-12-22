@@ -1,5 +1,6 @@
 #include "haylen/3d/lighting/Environment3D.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <bit>
 #include <cmath>
@@ -96,6 +97,10 @@ void Environment3D::check(const Options& options) {
 
     if (!std::isfinite(options.background.blur) || options.background.blur < 0.0F || options.background.blur > 1.0F) {
         throw std::invalid_argument("The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.");
+    }
+
+    if (!std::ranges::all_of(options.ambientHarmonics, [](const math::Vec3& value) { return value.isFinite(); })) {
+        throw std::invalid_argument("The ambient harmonics of an environment must be nine vectors of finite numbers.");
     }
 
     const math::Vec3& sun = options.procedural.sunDirection;

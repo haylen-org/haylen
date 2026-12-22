@@ -5,6 +5,7 @@
 
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec3.hpp"
 
 struct lua_State;
 
@@ -27,7 +28,7 @@ class Environment3DBinding final {
   private:
     static int open(lua_State* L);
 
-    static constexpr std::array<std::string_view, 14> kFields{"sky", "color", "texture", "faces", "procedural", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
+    static constexpr std::array<std::string_view, 15> kFields{"sky", "color", "texture", "faces", "procedural", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
     static constexpr std::array<std::string_view, 6> kProceduralFields{"sunDirection", "sunRadius", "sunIntensity", "zenithColor", "horizonColor", "groundColor"};
     static constexpr std::array<std::string_view, 3> kBackgroundFields{"blur", "intensity", "rotation"};
 
@@ -44,6 +45,11 @@ class Environment3DBinding final {
     // The six textures of a sky of faces, a list in the order +X, -X, +Y, -Y, +Z and -Z, which reads `nil` for an environment without them and takes them away when set to `nil`.
     static int getFaces(lua_State* L);
     static int setFaces(lua_State* L);
+
+    // The nine ambient harmonics, a list of `Vec3` in the order of their bands.
+    static int getAmbientHarmonics(lua_State* L);
+    static int setAmbientHarmonics(lua_State* L);
+    [[nodiscard]] static std::array<haylen::math::Vec3, 9> readHarmonics(lua_State* L, int index);
 
     // The procedural sky and the background read as tables, and a table sets them with the defaults for what it leaves out.
     static int getProcedural(lua_State* L);
