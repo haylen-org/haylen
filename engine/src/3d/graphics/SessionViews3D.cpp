@@ -43,8 +43,10 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
         return;
     }
 
+    // The runtime may reproject the frame by the depth of the eyes, which spans the planes of the camera.
     placeEyes(session, camera);
     placeGroup(camera);
+    session.setDepthRange(camera.nearPlane, camera.farPlane);
     followLayers(session, camera);
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const auto earlier = targets.begin() + static_cast<std::ptrdiff_t>(index);

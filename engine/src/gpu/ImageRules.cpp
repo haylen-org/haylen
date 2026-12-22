@@ -26,6 +26,10 @@ ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& d
         throw ContractError(ContractError::Rule::Image);
     }
 
+    if (desc.foveation != 0 && (!capabilities.foveatedImages || framebuffer)) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
     if (desc.width < 1 || desc.height < 1 || desc.width > capabilities.maxImageSize || desc.height > capabilities.maxImageSize) {
         throw ContractError(ContractError::Rule::Image);
     }
@@ -46,6 +50,18 @@ ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& d
 
     const Device::ImageKind kind = depth ? Device::ImageKind::DepthStencil : Device::ImageKind::RenderTarget;
     return {.width = desc.width, .height = desc.height, .format = desc.format, .kind = kind, .external = true, .framebuffer = framebuffer};
+}
+
+void ImageRules::checkNative(const Device::ExternalImage& desc, const NativeTexture& texture) {
+    if (!texture.sameFormat || texture.layers < desc.layers) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    const bool foveated = desc.foveation != 0;
+    const bool sized = foveated ? texture.screenWidth == desc.width && texture.screenHeight == desc.height && texture.width >= texture.shadedWidth && texture.height >= texture.shadedHeight : texture.width == desc.width && texture.height == desc.height;
+    if (!sized) {
+        throw ContractError(ContractError::Rule::Image);
+    }
 }
 
 void ImageRules::refuseExternal() {

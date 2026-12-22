@@ -24,23 +24,25 @@ void DisplayFrames::remove(HaylenDisplay* display) {
     follow();
 }
 
+void DisplayFrames::setImmersive(bool shown) {
+    immersive = shown;
+    follow();
+}
+
 void DisplayFrames::follow() {
     UIView* view = nil;
     for (HaylenDisplay* display in displays) {
         view = view != nil ? view : display.showingView;
     }
 
-    if (!windowHidden || frame == nil) {
-        view = nil;
-    }
-
-    if (link != nil && view != nil) {
+    const bool shown = windowHidden && frame != nil && (view != nil || immersive);
+    if (link != nil && shown) {
         return;
     }
 
     [link invalidate];
     link = nil;
-    if (view == nil) {
+    if (!shown) {
         return;
     }
 

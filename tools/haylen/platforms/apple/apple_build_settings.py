@@ -10,7 +10,7 @@ from haylen.native.prefix_maps import PrefixMaps
 
 
 class AppleBuildSettings:
-    """Joins the build settings of the app target: the settings of the backend, and the `buildSettings` of the `apple` section of `haylen.json` over them. Every setting is the choice of the app, apart from the settings whose values another owner settles, such as the architectures of the command, the oldest system version or the identity of `haylen.json`. Such a setting takes a value of the app that repeats the value of its owner, and a value that contradicts it stops the preparation with both owners named. The flags of `OTHER_CFLAGS` and `OTHER_LDFLAGS` of the app join the flags of the backend and the SDK, and the settings of every configuration hold in the Release configuration too, whose apps ship without symbols. The settings of the command line of xcodebuild keep the folders of the machine out of every compile."""
+    """Joins the build settings of the app target: the settings of the backend, and the `buildSettings` of the `apple` section of `haylen.json` over them. Every setting is the choice of the app, apart from the settings whose values another owner settles, such as the architectures of the command, the oldest system version or the identity of `haylen.json`. Such a setting takes a value of the app that repeats the value of its owner, and a value that contradicts it stops the preparation with both owners named. The flags of `OTHER_CFLAGS` and `OTHER_LDFLAGS` and the conditions of `SWIFT_ACTIVE_COMPILATION_CONDITIONS` of the app join those of the backend and the SDK, and the settings of every configuration hold in the Release configuration too, whose apps ship without symbols. The settings of the command line of xcodebuild keep the folders of the machine out of every compile."""
 
     @dataclass(frozen=True)
     class Owned:
@@ -21,7 +21,7 @@ class AppleBuildSettings:
         words: bool = False
 
     KEY = "platforms.apple.buildSettings"
-    JOINED = ("OTHER_CFLAGS", "OTHER_LDFLAGS")
+    JOINED = ("OTHER_CFLAGS", "OTHER_LDFLAGS", "SWIFT_ACTIVE_COMPILATION_CONDITIONS")
     # The settings that keep the folders of the machine out of the Swift modules that the dSYM of a release carries for the debugger, which the command line of xcodebuild gives every target, the Swift packages of the plugins included: a module keeps neither the search paths and options of its compile nor the files of the modules that Xcode builds explicitly for it, whose folders no option of the Swift compiler maps.
     SWIFT_MODULES: ClassVar[dict[str, str]] = {"SWIFT_SERIALIZE_DEBUGGING_OPTIONS": "NO", "SWIFT_ENABLE_EXPLICIT_MODULES": "NO"}
     # The settings of the Release configuration: a release ships without symbols, which stay in a dSYM next to the app for crash reports, and strips the app as it builds, so a release that runs is the one that ships.

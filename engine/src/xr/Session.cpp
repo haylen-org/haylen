@@ -139,6 +139,12 @@ void Session::setFoveation(float level) const {
     client.setFoveation(level);
 }
 
+void Session::setDepthRange(float nearPlane, float farPlane) const noexcept {
+    if (client.isPresent()) {
+        client.setDepthRange(nearPlane, farPlane);
+    }
+}
+
 std::vector<std::string> Session::getFeatures() const {
     std::vector<std::string> features;
     if (!client.isPresent()) {

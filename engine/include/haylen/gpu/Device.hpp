@@ -468,6 +468,9 @@ class Device {
         bool externalImages = false;
         bool externalFramebuffers = false;
 
+        // Whether the device draws into images of an owner outside it with the foveation that the owner gives them, which only the device of Metal has.
+        bool foveatedImages = false;
+
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.
         std::size_t maxUniformBlockSize = 0;
 
@@ -540,7 +543,7 @@ class Device {
         std::string_view label{};
     };
 
-    // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, a layer of an array of textures or a face of a cube texture, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. The layer of a cube names its face in the order positive x, negative x, positive y, negative y, positive z and negative z of its six layers. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps.
+    // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, a layer of an array of textures or a face of a cube texture, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. The layer of a cube names its face in the order positive x, negative x, positive y, negative y, positive z and negative z of its six layers. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps. The foveation, 0 for none, is the object of the graphics API by which every pass that draws into the image shades fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` on Metal with `Capabilities::foveatedImages`, whose screen size is the size of the image while its texture holds fewer pixels, so passes draw into it as into an image of its whole size.
     struct ExternalImage {
         enum class Kind : std::uint8_t {
             Texture,
@@ -555,6 +558,7 @@ class Device {
         int layer = 0;
         int layers = 1;
         PixelFormat format = PixelFormat::Rgba8;
+        std::uint64_t foveation = 0;
         std::string_view label{};
     };
 

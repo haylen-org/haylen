@@ -36,6 +36,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.memorylessAttachments = true;
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
+    capabilities.foveatedImages = true;
     for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
         capabilities.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));
     }

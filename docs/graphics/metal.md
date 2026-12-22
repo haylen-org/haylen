@@ -64,6 +64,7 @@ Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers 
 | Views of images | Texture views of the same pixel format, which change the type without a usage of their own, counting the faces of cubes as slices. |
 | Mip generation | `generateMipmapsForTexture:` of a blit encoder of the command buffer of the frame, for every color format that the GPU renders and filters. |
 | Depth resolves | The resolve texture, level and slice of the depth attachment with the filters `Sample0`, `Min` and `Max` of `MTLMultisampleDepthResolveFilter`, on the A9 and later, the family Apple3, and on every Mac, which the row of depth resolves of the feature set tables lists. The A8 and the simulators, which Apple documents as GPUs of the family Apple2, resolve no depth. |
+| Images of other owners | The textures that an owner outside the device hands it, such as the drawables of the compositor of visionOS, with the rasterization rate map of their foveation on every pass that draws into them, where the GPU supports rate maps of one layer. |
 | Transient attachments | Memoryless textures, `MTLStorageModeMemoryless`, which only render, on every Apple GPU, Apple silicon Macs and Mac Catalyst included. Intel Macs and the simulators, which keep depth and multisampled textures in private storage, make private textures. |
 
 ## Debugging

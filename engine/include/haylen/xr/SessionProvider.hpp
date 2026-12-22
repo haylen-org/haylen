@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `232afe305adc89d49b2d7547595121bacd962636d92401e090686e925ad1d127`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `784f395e0028f1bd437a5d712d3af7f4b00f923dd877dfbc426a8758627d4d41`.
 #pragma once
 
 #include <cstdint>
@@ -74,6 +74,7 @@ class SessionProvider {
     virtual void requestViewScale(float scale) = 0;
     [[nodiscard]] virtual float getFoveation() noexcept = 0;
     virtual void setFoveation(float level) = 0;
+    virtual void setDepthRange(float nearPlane, float farPlane) noexcept = 0;
     virtual void close() noexcept = 0;
     virtual void release() noexcept = 0;
 
@@ -224,6 +225,10 @@ class SessionProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "setFoveation", {}}, [&] { static_cast<SessionProvider*>(self)->setFoveation(level); });
     }
 
+    static void setDepthRangeEntry(void* self, float nearPlane, float farPlane) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "setDepthRange", {}}, [&]() noexcept { static_cast<SessionProvider*>(self)->setDepthRange(nearPlane, farPlane); });
+    }
+
     static void closeEntry(void* self) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "close", {}}, [&]() noexcept { static_cast<SessionProvider*>(self)->close(); });
     }
@@ -233,7 +238,7 @@ class SessionProvider {
     }
 
     [[nodiscard]] static const HaylenXrSessionTable& getTable() noexcept {
-        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .getBoundsCount = &SessionProvider::getBoundsCountEntry, .getBoundsPoint = &SessionProvider::getBoundsPointEntry, .getInputCount = &SessionProvider::getInputCountEntry, .getInputSource = &SessionProvider::getInputSourceEntry, .getInputProfile = &SessionProvider::getInputProfileEntry, .pulse = &SessionProvider::pulseEntry, .getFeatureCount = &SessionProvider::getFeatureCountEntry, .getFeature = &SessionProvider::getFeatureEntry, .getBlendModeCount = &SessionProvider::getBlendModeCountEntry, .getOfferedBlendMode = &SessionProvider::getOfferedBlendModeEntry, .getBlendMode = &SessionProvider::getBlendModeEntry, .setBlendMode = &SessionProvider::setBlendModeEntry, .addAnchor = &SessionProvider::addAnchorEntry, .removeAnchor = &SessionProvider::removeAnchorEntry, .getNative = &SessionProvider::getNativeEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
+        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .getBoundsCount = &SessionProvider::getBoundsCountEntry, .getBoundsPoint = &SessionProvider::getBoundsPointEntry, .getInputCount = &SessionProvider::getInputCountEntry, .getInputSource = &SessionProvider::getInputSourceEntry, .getInputProfile = &SessionProvider::getInputProfileEntry, .pulse = &SessionProvider::pulseEntry, .getFeatureCount = &SessionProvider::getFeatureCountEntry, .getFeature = &SessionProvider::getFeatureEntry, .getBlendModeCount = &SessionProvider::getBlendModeCountEntry, .getOfferedBlendMode = &SessionProvider::getOfferedBlendModeEntry, .getBlendMode = &SessionProvider::getBlendModeEntry, .setBlendMode = &SessionProvider::setBlendModeEntry, .addAnchor = &SessionProvider::addAnchorEntry, .removeAnchor = &SessionProvider::removeAnchorEntry, .getNative = &SessionProvider::getNativeEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .setDepthRange = &SessionProvider::setDepthRangeEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
         return table;
     }
 };

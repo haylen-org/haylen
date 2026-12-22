@@ -149,7 +149,7 @@ TEST_F(Renderer3DViewsTest, DrawsTheSubcamerasOfAGroupWithOnePreparationOfTheWor
     EXPECT_EQ(getGpu().getLastFrame().passes.size() + 1, separatePasses);
 }
 
-// The views of an XR session draw side by side into the one image of its runtime with one preparation of the world, which the device takes once and lets go once the session ends, and the mirror draws the first eye again into the window.
+// The views of an XR session draw side by side into the one image of its runtime with one preparation of the world, which the device takes once and lets go once the session ends, the runtime hears the planes of the camera that their depth spans, and the mirror draws the first eye again into the window.
 TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
@@ -174,6 +174,9 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().views, 2U);
     EXPECT_EQ(getGpu().getExternalImageCount(), 2U);
+    ASSERT_TRUE(runtime.depthRange.has_value());
+    EXPECT_FLOAT_EQ(runtime.depthRange->x, group.nearPlane);
+    EXPECT_FLOAT_EQ(runtime.depthRange->y, group.farPlane);
     fixture.frames(3);
     EXPECT_EQ(getGpu().getExternalImageCount(), 2U);
 

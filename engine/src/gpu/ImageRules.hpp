@@ -37,6 +37,18 @@ class ImageRules final {
         }
     };
 
+    // What the graphics API tells of the texture of an owner outside the device: its size, its layers, whether its format is the one of the description, and for a texture with foveation the size of the screen of its rate map and the size of the pixels that the rate map shades.
+    struct NativeTexture {
+        int width = 0;
+        int height = 0;
+        int layers = 0;
+        bool sameFormat = false;
+        int screenWidth = 0;
+        int screenHeight = 0;
+        int shadedWidth = 0;
+        int shadedHeight = 0;
+    };
+
     ImageRules() = delete;
 
     // Throws `ContractError` of the rule `Image` for a description that breaks the contract or reaches past the capabilities, and returns what a device keeps of it.
@@ -44,6 +56,9 @@ class ImageRules final {
 
     // Throws `ContractError` of the rule `Image` for an image of an owner outside the device that the device does not draw into, without a handle, of a size the device does not draw, of a layer outside its layers, of a format the device draws no attachment of, or a framebuffer of a depth format or of layers, and returns what a device keeps of it, a render target or a depth stencil image of one mip level that the device draws into.
     [[nodiscard]] static Description checkExternal(const Device::ExternalImage& desc, const Device::Capabilities& capabilities);
+
+    // Throws `ContractError` of the rule `Image` for a texture of an owner outside the device that differs from its description: of another format, of fewer layers, of another size, or with a foveation whose screen is not the size of the description or that shades more pixels than the texture holds.
+    static void checkNative(const Device::ExternalImage& desc, const NativeTexture& texture);
 
     // Throws `ContractError` of the rule `Image` for an image of an owner outside a device that has no `externalImages`.
     [[noreturn]] static void refuseExternal();

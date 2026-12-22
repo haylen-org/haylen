@@ -1834,6 +1834,10 @@ elseif(APPLE)
     src/runtime/apple/HaylenViews.mm
     src/platform/apple/HaylenVideoStreamOptions.mm
   )
+  # Only visionOS shows apps in immersive spaces, through the compositor of the system and world tracking of ARKit.
+  if(CMAKE_SYSTEM_NAME STREQUAL "visionOS")
+    list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/HaylenImmersiveLayer.mm src/runtime/apple/xr/Runtime.mm src/runtime/apple/xr/Session.mm)
+  endif()
   # Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.
   if(NOT HAYLEN_PLATFORM STREQUAL "tvos")
     list(APPEND HAYLEN_APPLE_SOURCES src/runtime/apple/Pasteboard.mm)

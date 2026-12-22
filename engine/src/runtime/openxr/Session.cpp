@@ -586,6 +586,9 @@ void Session::setFoveation(float level) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The OpenXR runtime of the engine has no foveation, so the views keep their whole resolution.");
 }
 
+// The views hand the runtime no depth, so it reprojects nothing by it.
+void Session::setDepthRange(float, float) noexcept {}
+
 // A session that never began has nothing for the runtime to stop, so it ends at once, and a running one ends once the runtime stopped it.
 void Session::close() noexcept {
     if (state == haylen::xr::SessionClient::State::Ended) {

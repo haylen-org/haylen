@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 161 of the contract.
+The engine follows version 162 of the contract.
 
 ## The context ai
 
@@ -7836,6 +7836,7 @@ In Lua: the module `haylen.xr` reaches it.
 | `requestViewScale(scale: f32)` | Nothing | `frame` | `invalid`, `unsupported` | Asks the runtime to draw the views of the next frames at a share of their recommended size, which the `scale` of each view tells once the runtime took it, so an app that misses frames draws fewer pixels. |
 | `getFoveation()` | `f32` | `frame` | None | Returns how much the edges of the views lose of their resolution, from 0 for none to 1 for the most that the runtime offers. |
 | `setFoveation(level: f32)` | Nothing | `frame` | `invalid`, `unsupported` | Sets how much the edges of the views lose of their resolution, which the lenses of a headset blur anyway, so the GPU draws fewer pixels there, such as the fixed foveation of a headset. |
+| `setDepthRange(nearPlane: f32, farPlane: f32)` | Nothing | `frame` | None | Tells the runtime the distances of the planes that the depth of the views of the frame spans, in reversed depth, 1 on the near plane and 0 on the far plane, which a runtime that reprojects the frame by the depth of its views reads, while one that takes no depth has nothing to do with it. The engine calls it in every frame that it draws, before `endFrame`. |
 | `close()` | Nothing | `frame` | None | Asks the runtime to end the session, which reports `stopping` and then `ended`. |
 | `release()` | Nothing | `frame` | None | Ends the session without reporting anything more and lets the object go. |
 
@@ -8021,6 +8022,7 @@ The image that the engine draws a view of a frame into, which the runtime owns, 
 | `layer` | `u32` | The layer of an array of textures that the view draws into, 0 for a texture without layers. |
 | `layers` | `u32` | The layers of the texture, 1 for a texture without layers. |
 | `viewport` | `rect` | The pixels of the image that the view covers, from its top left. |
+| `foveation` | `u64` | The object of the graphics API by which the passes into the image shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal whose screen size is the size of the image, or 0 for none. |
 
 #### The struct `Session.LayerShape` of xr
 

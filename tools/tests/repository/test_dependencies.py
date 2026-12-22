@@ -28,7 +28,9 @@ class DependenciesTest:
     PUBLIC_THIRD_PARTY = frozenset({"stdbool.h", "stddef.h", "stdint.h", "nlohmann/json.hpp", "varn/dataview/DataView.h"})
     # The headers of the native parts of plugins on Apple platforms also include the frameworks of Apple and the data view of Varn for Objective-C.
     APPLE_HEADERS = "engine/include/haylen/platform/apple/"
-    APPLE_THIRD_PARTY = frozenset({"AppKit/AppKit.h", "CoreVideo/CoreVideo.h", "Foundation/Foundation.h", "TargetConditionals.h", "UIKit/UIKit.h", "VarnDataView.h"})
+    APPLE_THIRD_PARTY = frozenset(
+        {"AppKit/AppKit.h", "CompositorServices/CompositorServices.h", "CoreVideo/CoreVideo.h", "Foundation/Foundation.h", "simd/simd.h", "TargetConditionals.h", "UIKit/UIKit.h", "VarnDataView.h"}
+    )
     DOWNLOADS = re.compile(
         r"\b(?:CPMAddPackage|FetchContent_Declare|ExternalProject_Add|file\s*\(\s*DOWNLOAD)\b|\bimport\b[^;\n]*['\"]https?://|<script[^>]+src=['\"]https?://|\bimportScripts\s*\(\s*['\"]https?://"
     )

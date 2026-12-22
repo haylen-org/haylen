@@ -165,6 +165,10 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             foveation = level;
         }
 
+        void setDepthRange(float nearPlane, float farPlane) noexcept override {
+            runtime.depthRange = {nearPlane, farPlane};
+        }
+
         [[nodiscard]] std::uint64_t addLayer(const xr::SessionClient::LayerShape& shape) override {
             if (!runtime.composesLayers) {
                 throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The test runtime composes no layers.");
@@ -395,6 +399,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     std::uint64_t layerCount = 0;
     bool closed = false;
     Image image;
+
+    // The near and far planes of the depth of the views that the engine drew last.
+    std::optional<math::Vec2> depthRange;
 
     // The sources of input of the sessions in every frame, and the pulses of their motors.
     std::vector<Input> inputs;

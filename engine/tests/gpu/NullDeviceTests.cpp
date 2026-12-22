@@ -134,6 +134,27 @@ TEST_F(NullDeviceTest, RejectsPipelinesWhoseColorsBlendApartWithoutIndependentBl
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = wide, .label = "wide"}); }), gpu::ContractError::Rule::Pipeline);
 }
 
+// The device counts only the images of other owners, and takes the foveation of the owner of a texture only where its capability says so and never for a framebuffer.
+TEST_F(NullDeviceTest, ImportsTheFoveationOfAnOwnerOnlyWhereItHasTheCapability) {
+    NullDevice device;
+    static_cast<void>(makeDynamic(device));
+    EXPECT_EQ(device.getExternalImageCount(), 0U);
+    const Device::ExternalImage foveated{.handle = 1, .width = 64, .height = 64, .format = Device::PixelFormat::Rgba16Float, .foveation = 2, .label = "foveated"};
+    const Device::Image image = device.importImage(foveated);
+    EXPECT_EQ(device.getExternalImageCount(), 1U);
+    device.destroy(image);
+    EXPECT_EQ(device.getExternalImageCount(), 0U);
+
+    const Device::ExternalImage framebuffer{.kind = Device::ExternalImage::Kind::Framebuffer, .handle = 1, .width = 64, .height = 64, .foveation = 2, .label = "framebuffer"};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importImage(framebuffer); }), gpu::ContractError::Rule::Image);
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.foveatedImages = false;
+    NullDevice plain(Language::None, capabilities);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importImage(foveated); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW((void)plain.importImage({.handle = 1, .width = 64, .height = 64, .format = Device::PixelFormat::Rgba16Float, .label = "plain"}));
+}
+
 // Every draw needs a pass and a pipeline, and the record of the last frame says what each pass cleared to and wrote.
 TEST_F(NullDeviceTest, ChecksDrawsAndRecordsTheFramesWithoutAllocatingOnceSteady) {
     NullDevice device;

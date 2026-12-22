@@ -74,6 +74,9 @@ void InlineSession::setFoveation(float) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" draws into the window, which no lens blurs, so it has no foveation.");
 }
 
+// The window shows the view as it is drawn, so the runtime "inline" takes no depth of it.
+void InlineSession::setDepthRange(float, float) noexcept {}
+
 std::uint64_t InlineSession::addLayer(const SessionClient::LayerShape&) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" composes no layers, so the 3D renderer draws them into its view.");
 }

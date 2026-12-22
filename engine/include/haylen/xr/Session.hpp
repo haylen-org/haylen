@@ -170,6 +170,9 @@ class Session final {
     // Sets the foveation of the views, from 0 to 1. Throws `core::ContractError` for a level outside that range or a runtime without foveation, and `std::logic_error` for a session that ended.
     void setFoveation(float level) const;
 
+    // Tells the runtime the distances in meters of the near and far planes that the depth of the views of this frame spans, which a runtime that reprojects the frame by that depth reads. The renderer that draws the views calls it in every frame it draws them.
+    void setDepthRange(float nearPlane, float farPlane) const noexcept;
+
     // The timing of the frames of the session since it began, from the times that the runtime shows them at.
     struct FrameStats {
         std::uint64_t frames = 0;

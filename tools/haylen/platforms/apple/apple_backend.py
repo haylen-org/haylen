@@ -39,6 +39,7 @@ from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_ui_tests import AppleUiTests
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
+from haylen.platforms.apple.immersive_spaces import ImmersiveSpaces
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.platforms.apple.xcode_tools import XcodeTools
@@ -81,6 +82,7 @@ class AppleBackend(PlatformBackend):
 
     def check_app(self, app: AppManifest, target: str) -> None:
         IosDevices.check(app, ApplePlatform.named(target))
+        ImmersiveSpaces.check(app, ApplePlatform.named(target))
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the project, with the protected release and its bootstrap in Release, which the content tool builds every time, since the keys of the app and the release it follows are no inputs of the preparation. An app for a device names its identifier, which Apple registers for the team that signs it."""

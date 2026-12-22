@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a557b54221644109b98caad9397d9a6f73c3c6aa2197922650e95a5b268ac5b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d060b6651ba52c2737d515b92b9c0998f92a0a781d508159526343fae2b74822`.
 #pragma once
 
 #include <exception>
@@ -415,6 +415,20 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         // clang-format on
     }
 
+    void setDepthRange(float nearPlane, float farPlane) noexcept override {
+        try {
+            // clang-format off
+            runMethod("setDepthRange", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, nearPlane);
+                haylen::lua::Stack::push(L, farPlane);
+                callMethod(L, 2, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
     void close() noexcept override {
         try {
             // clang-format off
@@ -665,6 +679,11 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_getfield(L, table, "viewport");
         if (!lua_isnil(L, -1)) {
             result.viewport = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "foveation");
+        if (!lua_isnil(L, -1)) {
+            result.foveation = haylen::lua::Stack::read<std::uint64_t>(L, -1);
         }
         lua_pop(L, 1);
         return result;

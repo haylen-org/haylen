@@ -132,6 +132,10 @@ EM_JS(int, haylen_js_xr_set_foveation, (double id, double level), {
     return Module.haylenRuntime.page.xr.setFoveation(id, level);
 });
 
+EM_JS(void, haylen_js_xr_set_depth_range, (double id, double nearPlane, double farPlane), {
+    Module.haylenRuntime.page.xr.setDepthRange(id, nearPlane, farPlane);
+});
+
 // The page answers the number of the layer, 0 where the browser composes no layers for the session, -1 for a space that the session did not grant and -2 for a layer that the browser refused, whose sentence `haylen_js_xr_layer_failure` then hands out.
 EM_JS(double, haylen_js_xr_add_layer, (double id, const char* kind, const char* layout, const char* space, const float* values, int pixelWidth, int pixelHeight), {
     return Module.haylenRuntime.page.xr.addLayer(id, UTF8ToString(kind), UTF8ToString(layout), UTF8ToString(space), HEAPF32.slice(values >> 2, (values >> 2) + 15), pixelWidth, pixelHeight);
@@ -524,6 +528,10 @@ void Session::setFoveation(float level) {
     if (haylen_js_xr_set_foveation(static_cast<double>(id), level) == 0) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The layer of this session of WebXR has no fixed foveation on this device.");
     }
+}
+
+void Session::setDepthRange(float nearPlane, float farPlane) noexcept {
+    haylen_js_xr_set_depth_range(static_cast<double>(id), nearPlane, farPlane);
 }
 
 // The page writes each source as its number, its hand, its ray, its aim and its grip as a tracked flag and a pose of seven numbers each, the flag of the grip between them, the trigger, the squeeze, the thumbstick, the touchpad and the bits of the buttons and the touches, and whether the source is a hand.

@@ -4675,7 +4675,7 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), nextTracked: 1, tracking: [], labels: [] };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, depthNear: 0, depthFar: 0, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), nextTracked: 1, tracking: [], labels: [] };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
@@ -5513,6 +5513,18 @@ class HaylenPageXr {
 
         layer.fixedFoveation = level;
         return 1;
+    }
+
+    // The browser reprojects the projection layer of WebGPU by the depth that the engine draws, from the planes of the views of the frame, which it takes only when they change.
+    setDepthRange(id, depthNear, depthFar) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.session === null || entry.ended || (entry.depthNear === depthNear && entry.depthFar === depthFar)) {
+            return;
+        }
+
+        entry.depthNear = depthNear;
+        entry.depthFar = depthFar;
+        entry.session.updateRenderState({ depthNear, depthFar });
     }
 
     requestFrameRate(id, rate) {

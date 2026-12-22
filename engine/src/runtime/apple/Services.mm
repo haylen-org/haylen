@@ -74,6 +74,7 @@
 #import "runtime/apple/TurnScreen.hpp"
 #import "runtime/apple/VideoDecoder.hpp"
 #import "runtime/apple/WindowSize.hpp"
+#import "runtime/apple/xr/Runtime.hpp"
 #include "runtime/sdl/Clipboard.hpp"
 #include "runtime/sdl/Layer.hpp"
 #include "runtime/sdl/Runtime.hpp"
@@ -217,6 +218,12 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
 #if TARGET_OS_VISION
     runtime.provide(port::Provision::of(std::make_shared<WindowSize>()));
+    // The runtime of XR hears the compositor layers of the immersive spaces and the spatial events of the person, so the process keeps it, and the engine finds it as the runtime of XR of the platform from visionOS 26, whose scenes host the immersive spaces of the app.
+    if (@available(visionOS 26.0, *)) {
+        const auto xr = std::make_shared<xr::Runtime>();
+        runtime.addCapability(xr);
+        runtime.provide(port::Provision::of(std::make_shared<xr::Runtime::System>(xr)));
+    }
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     // UIKit shows the outputs of iPhones and iPads in the scenes of their external displays, while Mac Catalyst, tvOS and visionOS show an app on the display of its window alone.

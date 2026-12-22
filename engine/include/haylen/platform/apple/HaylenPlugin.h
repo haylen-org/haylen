@@ -10,6 +10,7 @@
 #import <UIKit/UIKit.h>
 #endif
 
+#import "haylen/platform/apple/HaylenImmersiveLayer.h"
 #import "haylen/platform/apple/HaylenOverlayItem.h"
 #import "haylen/platform/apple/HaylenPlacement.h"
 #import "haylen/platform/apple/HaylenPluginContext.h"

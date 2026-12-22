@@ -219,7 +219,7 @@ The engine never generates mip levels on the CPU in the place of the GPU. A form
 | --- | --- | --- |
 | OpenGL, OpenGL ES and WebGL2 | The name of a texture, of an array of textures or of a framebuffer. | Takes textures and framebuffers, and draws them with their first row at the top, as it draws the swapchain. |
 | WebGPU | A `WGPUTexture`, which the device keeps a reference to while the image lives. | Takes textures, such as the images of `XRGPUBinding`. |
-| Metal | An `id<MTLTexture>`. | Refuses them until a runtime of an Apple platform hands the device its images. |
+| Metal | An `id<MTLTexture>`, such as a texture of a drawable of the compositor of visionOS, and in `foveation` the `id<MTLRasterizationRateMap>` of its owner, whose screen size is the size of the image. | Takes textures, and draws every pass into them with the rate map of their foveation, so the pixels away from where the person looks shade at a lower rate. |
 | Vulkan | A `VkImage` that its owner made on the `VkDevice` of the device, such as an image of a swapchain of an OpenXR session, in the layout of a color or a depth attachment, where it rests between the passes that draw into it, since its owner hands it in that layout and takes it back in it. | Takes textures and the faces of cubes. |
 | Direct3D 12 and 11 | An `ID3D12Resource` or an `ID3D11Texture2D`, such as an image of a swapchain of an OpenXR session. On Direct3D 12 it rests in the state of a render target or of depth writes between the passes that draw into it, since its owner hands it in that state. | Takes textures and the faces of cubes. |
 
@@ -448,6 +448,7 @@ The shader compiler compiles each stage that reads storage buffers twice: once w
 | `subgroups` | Whether fragment and compute stages call the subgroup functions of GLSL, the basic, vote, ballot, shuffle and arithmetic ones, which programs that `@requires subgroups` need. Metal has them from the Apple7 and Mac2 families, Vulkan where the GPU reports them for the fragment stage, WebGPU where the adapter has the feature `subgroups`, and Direct3D 11, Direct3D 12, OpenGL and OpenGL ES lack them. |
 | `externalImages` | Whether `importImage` takes the textures of other owners, as the section [images of other owners](#images-of-other-owners) describes. |
 | `externalFramebuffers` | Whether `importImage` takes the framebuffers of other owners, which only OpenGL, OpenGL ES and WebGL2 have. |
+| `foveatedImages` | Whether `importImage` takes the foveation of the owner of a texture in `foveation` of `ExternalImage`, which only Metal has, on a GPU whose rasterization rate maps take one layer. Every other device refuses a foveation with `gpu::ContractError`. |
 | `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need. No device of the engine draws such passes yet, so every device reports `false`. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
@@ -638,7 +639,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |
 | Range of depth | 0 to 1 | 0 to 1 | 0 to 1 | 0 to 1 with `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control`, -1 to 1 without | 0 to 1 with `GL_EXT_clip_control`, -1 to 1 without | 0 to 1 with `EXT_clip_control`, -1 to 1 without | 0 to 1 |
-| Images of other owners | No | No | Textures | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
+| Images of other owners | Textures, with the foveation of their owner | Textures | Textures | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
 | Frame capture | The frame capture of Metal in the Debug runs of `haylen app run` | PIX or RenderDoc on Direct3D 12, RenderDoc on Direct3D 11, when one launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | No | No |
 | Vertical sync off | On macOS and Mac Catalyst | Yes, with tearing where the display allows it | Mailbox or immediate where the surface offers them | Swap interval 0 | Swap interval 0 | The swap interval that SDL hands the page | No, the browser paces the canvas |
 

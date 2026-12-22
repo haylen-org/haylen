@@ -23,14 +23,14 @@ void RuntimeImages::endFrame(std::uint64_t frame) noexcept {
 }
 
 bool RuntimeImages::isSameImage(const SessionClient::Target& first, const SessionClient::Target& second) noexcept {
-    return first.kind == second.kind && first.color == second.color && first.depth == second.depth && first.layer == second.layer && first.width == second.width && first.height == second.height && first.colorFormat == second.colorFormat && first.depthFormat == second.depthFormat;
+    return first.kind == second.kind && first.color == second.color && first.depth == second.depth && first.layer == second.layer && first.width == second.width && first.height == second.height && first.colorFormat == second.colorFormat && first.depthFormat == second.depthFormat && first.foveation == second.foveation;
 }
 
 graphics::RenderTarget::External RuntimeImages::toExternal(const SessionClient::Target& target) {
-    const gpu::Device::ExternalImage color{.kind = toKind(target.kind), .handle = target.color, .width = target.width, .height = target.height, .layer = static_cast<int>(target.layer), .layers = static_cast<int>(target.layers), .format = toPixelFormat(target.colorFormat), .label = "haylen-xr-color"};
+    const gpu::Device::ExternalImage color{.kind = toKind(target.kind), .handle = target.color, .width = target.width, .height = target.height, .layer = static_cast<int>(target.layer), .layers = static_cast<int>(target.layers), .format = toPixelFormat(target.colorFormat), .foveation = target.foveation, .label = "haylen-xr-color"};
     graphics::RenderTarget::External external{.color = color};
     if (const std::optional<gpu::Device::PixelFormat> depth = toPixelFormat(target.depthFormat)) {
-        external.depth = gpu::Device::ExternalImage{.handle = target.depth, .width = target.width, .height = target.height, .layer = static_cast<int>(target.layer), .layers = static_cast<int>(target.layers), .format = *depth, .label = "haylen-xr-depth"};
+        external.depth = gpu::Device::ExternalImage{.handle = target.depth, .width = target.width, .height = target.height, .layer = static_cast<int>(target.layer), .layers = static_cast<int>(target.layers), .format = *depth, .foveation = target.foveation, .label = "haylen-xr-depth"};
     }
 
     return external;

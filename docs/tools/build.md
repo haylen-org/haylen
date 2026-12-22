@@ -305,6 +305,7 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `Network` | Every Apple platform | The state of the network. |
 | `IOKit` | macOS, Mac Catalyst | The battery and the devices of HID that SDL reads. |
 | `UniformTypeIdentifiers` | Every Apple platform | The type of a video file that AVFoundation opens. |
+| `ARKit`, `CompositorServices` | visionOS | The immersive spaces of XR: the compositor layer that their frames draw into, and world tracking, which places the head and keeps the anchors, and which asks the person for nothing. |
 | `shell32`, `shcore`, `shlwapi`, `ole32`, `oleaut32`, `advapi32`, `uuid` | Windows | The shell, the DPI awareness, COM and the registry that the runtime uses. |
 | `dwrite` | Windows | The fonts of the system. |
 | `mfplat`, `mfreadwrite`, `mfuuid` | Windows | The decoding of videos through Media Foundation. |

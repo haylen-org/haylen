@@ -74,11 +74,13 @@ struct Device::Native {
         BufferRules::Description description{};
     };
 
-    // An image or a view, whose texture is a texture view of Metal. An image keeps the ids of its views, which go with it.
+    // An image or a view, whose texture is a texture view of Metal. An image keeps the ids of its views, which go with it. An image of an owner outside the device draws into its slice `layer`, with the rate map of its foveation where its owner gives one.
     struct ImageEntry {
         id<MTLTexture> texture = nil;
         ImageRules::Description description{};
         std::vector<std::uint64_t> views;
+        int layer = 0;
+        id<MTLRasterizationRateMap> rateMap = nil;
     };
 
     struct BlockSlot {
@@ -190,6 +192,7 @@ struct Device::Native {
     [[nodiscard]] std::uint64_t getLastFrame(std::size_t slot) const noexcept;
     [[nodiscard]] std::unique_ptr<Swapchain>& requireAddedSurface(int surface);
     [[nodiscard]] ImageEntry& requireImage(Image image);
+    [[nodiscard]] id<MTLRasterizationRateMap> findRateMap(const PassDesc& desc);
     [[nodiscard]] ProgramEntry& requireProgram(Program program);
     [[nodiscard]] id<MTLBlitCommandEncoder> getTransferBlit();
     [[nodiscard]] id<MTLDepthStencilState> getDepthStencilState(const DepthStencil& desc, bool depth, bool stencil);
@@ -346,6 +349,10 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     // The reductions and scans of SIMD groups that the subgroup functions become run on the GPUs of the families Apple 7 and Mac 2.
     made.subgroups = [metal supportsFamily:MTLGPUFamilyApple7] || [metal supportsFamily:MTLGPUFamilyMac2];
 
+    // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer.
+    made.externalImages = true;
+    made.foveatedImages = [metal supportsRasterizationRateMapWithLayerCount:1];
+
     bool bc = false;
     if (@available(macOS 11.0, iOS 16.4, tvOS 16.4, *)) {
         bc = metal.supportsBCTextureCompression;
@@ -485,6 +492,15 @@ Device::Native::BufferEntry& Device::Native::requireBuffer(Buffer buffer) {
 
 Device::Native::ImageEntry& Device::Native::requireImage(Image image) {
     return images.get(image.id);
+}
+
+// A pass shades at the rates of the foveation of the image it draws into, whose rate map covers every attachment of the pass.
+id<MTLRasterizationRateMap> Device::Native::findRateMap(const PassDesc& desc) {
+    if (!desc.colors.empty()) {
+        return requireImage(desc.colors.front().image).rateMap;
+    }
+
+    return desc.depthStencil ? requireImage(desc.depthStencil->image).rateMap : nil;
 }
 
 Device::Native::ProgramEntry& Device::Native::requireProgram(Program program) {
@@ -933,9 +949,32 @@ void Device::uploadLevels(Image image, std::span<const std::span<const std::byte
     }
 }
 
-// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
-gpu::Device::Image Device::importImage(const ExternalImage&) {
-    ImageRules::refuseExternal();
+// The device keeps a reference to the texture of the owner, which stays the owner's, and draws into its slice. A texture without foveation has the size of the image, and one with foveation the size that its rate map gives for the size of the image.
+gpu::Device::Image Device::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    Native::ImageEntry entry{.texture = (__bridge id<MTLTexture>)reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.handle)), .description = ImageRules::checkExternal(desc, native->capabilities), .views = {}, .layer = desc.layer, .rateMap = nil};
+    const bool cube = desc.kind == ExternalImage::Kind::Cube;
+    ImageRules::NativeTexture owned{.width = static_cast<int>(entry.texture.width), .height = static_cast<int>(entry.texture.height), .layers = static_cast<int>(entry.texture.arrayLength * (cube ? 6U : 1U)), .sameFormat = entry.texture.pixelFormat == Formats::toPixelFormat(desc.format)};
+    if (desc.foveation != 0) {
+        entry.rateMap = (__bridge id<MTLRasterizationRateMap>)reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.foveation));
+        const MTLSize screen = entry.rateMap.screenSize;
+        const MTLSize shaded = [entry.rateMap physicalSizeForLayer:0];
+        owned.screenWidth = static_cast<int>(screen.width);
+        owned.screenHeight = static_cast<int>(screen.height);
+        owned.shadedWidth = static_cast<int>(shaded.width);
+        owned.shadedHeight = static_cast<int>(shaded.height);
+    }
+
+    ImageRules::checkNative(desc, owned);
+
+    if (native->labels && !desc.label.empty() && entry.texture.label == nil) {
+        entry.texture.label = Native::toText(desc.label);
+    }
+
+    return Image{native->images.add(std::move(entry))};
 }
 
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.
@@ -1386,6 +1425,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     color.texture = multisample != nil ? multisample : drawable;
     color.resolveTexture = multisample != nil ? drawable : nil;
     color.level = 0;
+    pass.rasterizationRateMap = nil;
     color.slice = 0;
     color.depthPlane = 0;
     color.resolveLevel = 0;
@@ -1438,7 +1478,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const bool volume = image.description.type == TextureType::Volume;
         color.texture = image.texture;
         color.level = static_cast<NSUInteger>(attachment.mipLevel);
-        color.slice = volume ? 0 : static_cast<NSUInteger>(attachment.layer);
+        color.slice = volume ? 0 : static_cast<NSUInteger>(image.layer + attachment.layer);
         color.depthPlane = volume ? static_cast<NSUInteger>(attachment.layer) : 0;
         color.loadAction = Formats::toLoadAction(attachment.load);
         color.clearColor = Formats::toClearColor(attachment.clear);
@@ -1459,7 +1499,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const DepthStencilAttachment& attachment = *desc.depthStencil;
         const Native::ImageEntry& image = native->requireImage(attachment.image);
         const auto level = static_cast<NSUInteger>(attachment.mipLevel);
-        const auto slice = static_cast<NSUInteger>(attachment.layer);
+        const auto slice = static_cast<NSUInteger>(image.layer + attachment.layer);
         pass.depthAttachment.texture = image.texture;
         pass.depthAttachment.level = level;
         pass.depthAttachment.slice = slice;
@@ -1485,6 +1525,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         }
     }
 
+    pass.rasterizationRateMap = native->findRateMap(desc);
     @autoreleasepool {
         native->encoder.begin([native->commands renderCommandEncoderWithDescriptor:pass], extent.width, extent.height);
     }

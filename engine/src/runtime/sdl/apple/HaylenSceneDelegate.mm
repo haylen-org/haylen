@@ -70,7 +70,7 @@ using haylen::platform::Process;
 }
 #endif
 
-// UIKit asks for the configuration of every scene by its role. The window of the app, the windows of screens and the scenes of external displays connect with the delegates of the engine, and the scenes of the roles that the plugins declare, such as the car display of CarPlay, with the classes of their plugin, so only the scene of the window of the app ever reaches SDL. A role that neither declares connects a scene without a delegate, which the log reports.
+// UIKit asks for the configuration of every scene by its role. The window of the app, the windows of screens and the scenes of external displays connect with the delegates of the engine, and the scenes of the roles that the plugins declare, such as the car display of CarPlay, with the classes of their plugin, so only the scene of the window of the app ever reaches SDL. The immersive spaces of visionOS connect with the SwiftUI scene of the engine that opens them. A role that neither declares connects a scene without a delegate, which the log reports.
 - (UISceneConfiguration*)application:(UIApplication*)application configurationForConnectingSceneSession:(UISceneSession*)connectingSceneSession options:(UISceneConnectionOptions*)options {
     const UISceneSessionRole role = connectingSceneSession.role;
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
@@ -83,6 +83,15 @@ using haylen::platform::Process;
     if ([role isEqualToString:UIWindowSceneSessionRoleApplication]) {
         return [self configurationForWindowOfRole:role options:options];
     }
+#if TARGET_OS_VISION
+    // The immersive spaces of the engine connect with the SwiftUI scene that opens them for the immersive sessions of the app.
+    const Class immersive = NSClassFromString(@"HaylenImmersiveSpace");
+    if ([role isEqualToString:UISceneSessionRoleImmersiveSpaceApplication] && immersive != nil) {
+        UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"HaylenImmersiveSpace" sessionRole:role];
+        configuration.delegateClass = immersive;
+        return configuration;
+    }
+#endif
 
     UISceneConfiguration* declared = BoundaryGuard::run(__func__, nil, [&] { return Process::getCurrent().getCapabilities().get<haylen::platform::apple::Plugins>().getScenes().configure(role); });
     if (declared != nil) {

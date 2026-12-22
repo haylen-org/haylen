@@ -6,12 +6,12 @@ include("${CMAKE_CURRENT_LIST_DIR}/haylen-prefix-maps.cmake")
 
 # The system frameworks that the engine needs on each Apple platform. The runtime links them, and the Apple SDK publishes them in haylen-apple.json, from which the Xcode projects of apps link them.
 # Every Apple platform plays its frames from a display link of QuartzCore, and on macOS miniaudio links CoreAudio and AudioToolbox instead of opening them while it runs.
-# Every Apple platform finds the fonts of the system through CoreText, Mac Catalyst reads the battery of the Mac from the power sources of IOKit, every Apple platform decodes videos with AVFoundation and CoreMedia, and SDL reads the keyboard layouts of macOS through Carbon and its controllers through IOKit, GameController, CoreHaptics and ForceFeedback.
+# Every Apple platform finds the fonts of the system through CoreText, Mac Catalyst reads the battery of the Mac from the power sources of IOKit, every Apple platform decodes videos with AVFoundation and CoreMedia, and SDL reads the keyboard layouts of macOS through Carbon and its controllers through IOKit, GameController, CoreHaptics and ForceFeedback. On visionOS the immersive spaces draw through CompositorServices and place the head through world tracking of ARKit.
 set(HAYLEN_APPLE_FRAMEWORKS_MACOS AppKit Foundation Carbon CoreFoundation CoreGraphics CoreText QuartzCore Metal GameController CoreHaptics ForceFeedback AVFoundation AudioToolbox CoreAudio CoreMedia Network CoreVideo IOKit UniformTypeIdentifiers)
 set(HAYLEN_APPLE_FRAMEWORKS_IOS Foundation UIKit CoreGraphics CoreText QuartzCore Metal GameController AVFoundation AudioToolbox CoreMedia Network CoreVideo UniformTypeIdentifiers)
 set(HAYLEN_APPLE_FRAMEWORKS_MACCATALYST ${HAYLEN_APPLE_FRAMEWORKS_IOS} IOKit)
 set(HAYLEN_APPLE_FRAMEWORKS_TVOS ${HAYLEN_APPLE_FRAMEWORKS_IOS})
-set(HAYLEN_APPLE_FRAMEWORKS_VISIONOS ${HAYLEN_APPLE_FRAMEWORKS_IOS})
+set(HAYLEN_APPLE_FRAMEWORKS_VISIONOS ${HAYLEN_APPLE_FRAMEWORKS_IOS} ARKit CompositorServices)
 
 # The system libraries that the engine needs on Android, which the engine port of the tooling checks against the libraries that the library of each app needs. The native activity, the window and the assets come from `android` and the log from `log`, the context of OpenGL ES comes from EGL, through which the device of OpenGL ES loads its functions, the video streams of plugins read the pixels of bitmaps through `jnigraphics`, the device of Vulkan draws the frames that move native views into the hardware buffers of `nativewindow`, and videos decode through `mediandk`, whose functions of Android 9 the runtime references weakly behind checks of the version, as `__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__` makes the headers of the NDK declare them.
 set(HAYLEN_ANDROID_LIBRARIES android log EGL jnigraphics mediandk nativewindow)
@@ -23,6 +23,8 @@ function(haylen_link_runtime_platform target scope)
       set(frameworks ${HAYLEN_APPLE_FRAMEWORKS_MACOS})
     elseif(CMAKE_CXX_COMPILER_TARGET MATCHES "-macabi$")
       set(frameworks ${HAYLEN_APPLE_FRAMEWORKS_MACCATALYST})
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "visionOS")
+      set(frameworks ${HAYLEN_APPLE_FRAMEWORKS_VISIONOS})
     elseif(HAYLEN_PLATFORM STREQUAL "ios")
       set(frameworks ${HAYLEN_APPLE_FRAMEWORKS_IOS})
     else()

@@ -115,6 +115,7 @@ class Session final : public haylen::xr::SessionProvider {
     }
 
     void setFoveation(float level) override;
+    void setDepthRange(float nearPlane, float farPlane) noexcept override;
     void close() noexcept override;
     void release() noexcept override;
 

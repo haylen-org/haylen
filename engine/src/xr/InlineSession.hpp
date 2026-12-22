@@ -50,6 +50,7 @@ class InlineSession final : public SessionProvider {
     }
 
     void setFoveation(float level) override;
+    void setDepthRange(float nearPlane, float farPlane) noexcept override;
     [[nodiscard]] std::uint64_t addLayer(const SessionClient::LayerShape& shape) override;
     void updateLayer(std::uint64_t layer, const SessionClient::LayerShape& shape) override;
     [[nodiscard]] SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;

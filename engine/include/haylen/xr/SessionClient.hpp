@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `6a17ae852c8ce0f4031135ff302f18db85bb5b641f10e0ba030711ce1de8fa31`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `88a59154f2b0cd8e25b2dc251cf9a5bcffb285c2fabbff7298ea12f2c20aeb95`.
 #pragma once
 
 #include <array>
@@ -233,6 +233,7 @@ class SessionClient final {
         std::uint32_t layer{};
         std::uint32_t layers{};
         haylen::math::Rect2D viewport{};
+        std::uint64_t foveation{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionTarget toC(const Target& value) noexcept {
@@ -250,6 +251,7 @@ class SessionClient final {
             result.layer = value.layer;
             result.layers = value.layers;
             result.viewport = haylen::core::ContractValues::toC(value.viewport);
+            result.foveation = value.foveation;
             return result;
         }
         [[nodiscard]] static Target fromC(const HaylenXrSessionTarget& value) noexcept {
@@ -265,6 +267,7 @@ class SessionClient final {
             result.layer = value.layer;
             result.layers = value.layers;
             result.viewport = haylen::core::ContractValues::fromC(value.viewport);
+            result.foveation = value.foveation;
             result.next = value.header.next;
             return result;
         }
@@ -623,6 +626,10 @@ class SessionClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setFoveation(self, level, failure.getError());
         failure.check(code, kName, "setFoveation");
+    }
+
+    void setDepthRange(float nearPlane, float farPlane) const noexcept {
+        table->setDepthRange(self, nearPlane, farPlane);
     }
 
     void close() const noexcept {

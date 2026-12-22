@@ -71,6 +71,7 @@ class Session final : public haylen::xr::SessionProvider {
     void requestViewScale(float scale) override;
     [[nodiscard]] float getFoveation() noexcept override;
     void setFoveation(float level) override;
+    void setDepthRange(float nearPlane, float farPlane) noexcept override;
     [[nodiscard]] std::uint64_t addLayer(const haylen::xr::SessionClient::LayerShape& shape) override;
     void updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) override;
     [[nodiscard]] haylen::xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;

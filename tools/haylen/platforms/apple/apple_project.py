@@ -29,6 +29,7 @@ from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
 from haylen.platforms.apple.apple_product_files import AppleProductFiles
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
+from haylen.platforms.apple.immersive_spaces import ImmersiveSpaces
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest
@@ -291,6 +292,9 @@ class AppleProject:
             settings["DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER"] = "NO"
         if target.folder == "macos":
             settings["ENABLE_HARDENED_RUNTIME"] = "YES"
+        spaces = ImmersiveSpaces.conditions(self.product.app, target)
+        if spaces:
+            settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = ["$(inherited)", *spaces]
         if self.product.app.cpp is not None:
             settings["HEADER_SEARCH_PATHS"] = ["$(inherited)", *(AppleProject.listed_path(path) for path in self.product.app.cpp.include_directories)]
         if native.linked:

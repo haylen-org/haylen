@@ -72,6 +72,9 @@ void SimulatorSession::setFoveation(float) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"simulator\" draws into the window, which no lens blurs, so it has no foveation.");
 }
 
+// The simulator shows the views in the window as they are drawn, so it takes no depth of them.
+void SimulatorSession::setDepthRange(float, float) noexcept {}
+
 std::uint64_t SimulatorSession::addLayer(const SessionClient::LayerShape&) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"simulator\" composes no layers, so the 3D renderer draws them into its views.");
 }

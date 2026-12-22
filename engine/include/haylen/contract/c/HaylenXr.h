@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `42c3e2b0e2c1d309f168b0cf8758a81735431979b712890edb8088e98515aad0`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `156b649bdcf4e74341eb89f2dd77925ddc4f347386d77b8db6a13b5f41a8f922`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -133,6 +133,7 @@ typedef struct HaylenXrSessionTarget {
     uint32_t layer;
     uint32_t layers;
     HaylenRect viewport;
+    uint64_t foveation;
 } HaylenXrSessionTarget;
 
 // The id of the type of `HaylenXrSessionTarget`, the hash of `haylen.xr.Session.Target`.
@@ -336,6 +337,8 @@ typedef struct HaylenXrSessionTable {
     float (*getFoveation)(void* self);
     // Sets how much the edges of the views lose of their resolution, which the lenses of a headset blur anyway, so the GPU draws fewer pixels there, such as the fixed foveation of a headset.
     HaylenResult (*setFoveation)(void* self, float level, HaylenError* error);
+    // Tells the runtime the distances of the planes that the depth of the views of the frame spans, in reversed depth, 1 on the near plane and 0 on the far plane, which a runtime that reprojects the frame by the depth of its views reads, while one that takes no depth has nothing to do with it. The engine calls it in every frame that it draws, before `endFrame`.
+    void (*setDepthRange)(void* self, float nearPlane, float farPlane);
     // Asks the runtime to end the session, which reports `stopping` and then `ended`.
     void (*close)(void* self);
     // Ends the session without reporting anything more and lets the object go.
