@@ -96,6 +96,9 @@ class Binding final {
     // Registers a module of the engine that owns the state, so `require(name)` returns the table built by `opener`. Throws `std::runtime_error` when a module of Varn or an earlier registration already has the name.
     static void preload(lua_State* L, const char* name, lua_CFunction opener);
 
+    // Puts `opener` in place of the module of the engine of the name, for a module that replaces it, and drops the value that scripts required, so the next `require(name)` builds the replacement. Throws `std::runtime_error` when no module of the engine has the name.
+    static void replace(lua_State* L, const char* name, lua_CFunction opener);
+
     // Creates a module table and fills it with the given functions.
     static void newModule(lua_State* L, const luaL_Reg* functions);
 

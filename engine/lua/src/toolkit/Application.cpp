@@ -14,6 +14,7 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "runtime/Autoloads.hpp"
+#include "runtime/AutoloadsService.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/Environment.hpp"
 #include "runtime/ScriptedPlugin.hpp"
@@ -47,6 +48,7 @@ void Application::start(haylen::core::Engine& engine) {
         return;
     }
 
+    script.getAddedAutoloads().begin(script.getState());
     for (const std::string& module : script.getConfig().autoloads) {
         script.getAutoloads().add(script.getState(), Autoloads::getName(module), module);
     }
@@ -55,7 +57,9 @@ void Application::start(haylen::core::Engine& engine) {
 }
 
 void Application::stop(haylen::core::Engine& engine) {
-    engine.getService<ScriptPlugin>().getAutoloads().stop(engine);
+    ScriptPlugin& script = engine.getService<ScriptPlugin>();
+    script.getAddedAutoloads().end();
+    script.getAutoloads().stop(engine);
 }
 
 } // namespace haylen::lua

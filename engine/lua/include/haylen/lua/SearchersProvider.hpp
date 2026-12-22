@@ -1,0 +1,63 @@
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `9e3c3b1d2e7e2f8fbed8fea9b62bb8cad265899bfdb5241c98409391d52d0e6e`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/lua/SearcherClient.hpp"
+#include "haylen/lua/SearchersClient.hpp"
+
+namespace haylen::lua {
+
+// The base of an implementation of `haylen.lua.Searchers`, whose object fills the table of the contract with the functions of the class.
+class SearchersProvider {
+  public:
+    virtual ~SearchersProvider() = default;
+
+    SearchersProvider(const SearchersProvider&) = delete;
+    SearchersProvider& operator=(const SearchersProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SearchersClient getClient() noexcept {
+        return SearchersClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SearchersProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SearchersProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(SearcherClient searcher, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle searcher) = 0;
+
+  protected:
+    SearchersProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject searcher, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SearchersClient::kName, "add", {}}, [&] { *result = static_cast<SearchersProvider*>(self)->add(SearcherClient(searcher), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle searcher, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SearchersClient::kName, "remove", {}}, [&] { static_cast<SearchersProvider*>(self)->remove(searcher); });
+    }
+
+    [[nodiscard]] static const HaylenLuaSearchersTable& getTable() noexcept {
+        static constexpr HaylenLuaSearchersTable table{.add = &SearchersProvider::addEntry, .remove = &SearchersProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::lua

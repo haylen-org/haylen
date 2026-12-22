@@ -461,7 +461,7 @@ void Environment::install(haylen::core::Engine& engine, lua_State* L) {
     lua_pushlightuserdata(L, &engine);
     lua_setfield(L, LUA_REGISTRYINDEX, Runtime::kEngineKey);
 
-    // Only preloaded native modules and package modules can be required, so an app behaves the same from a folder, a zip or the browser.
+    // Only preloaded native modules and package modules can be required, besides the modules that the searchers of plugins find once the script plugin adds its searcher, so an app behaves the same from a folder, a zip or the browser.
     lua_getglobal(L, "package");
     lua_createtable(L, 2, 0);
     lua_getfield(L, -2, "searchers");

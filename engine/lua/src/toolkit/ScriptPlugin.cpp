@@ -21,18 +21,22 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/AppModules.hpp"
+#include "haylen/lua/AutoloadsClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ModulesClient.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/SearchersClient.hpp"
 #include "haylen/lua/ServicesClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
+#include "runtime/AutoloadsService.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/Environment.hpp"
 #include "runtime/Jobs.hpp"
 #include "runtime/ModulesService.hpp"
 #include "runtime/PublishedServices.hpp"
+#include "runtime/SearchersService.hpp"
 #include "runtime/Warnings.hpp"
 #include "storage/StorageBinding.hpp"
 #include "varn/runtime/Runtime.h"
@@ -44,6 +48,8 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setName("Lua");
     definition.provide(*this);
     definition.provide(ModulesClient::kName, addedModules->getObject());
+    definition.provide(SearchersClient::kName, searchers->getObject());
+    definition.provide(AutoloadsClient::kName, addedAutoloads->getObject());
     definition.provide(ServicesClient::kName, publishedServices->getObject());
     definition.require(haylen::core::PluginsClient::kName, pluginsObject);
     definition.require(haylen::core::LifetimesClient::kName, lifetimesObject);
@@ -57,13 +63,14 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.hook<&ScriptPlugin::overlay>(haylen::core::Stages::kOverlay, {.before = {"haylen.content", "haylen.platform.return-hold", "haylen.debug"}, .after = {}});
 }
 
-ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), publishedServices(std::make_unique<PublishedServices>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
+ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), searchers(std::make_unique<SearchersService>()), publishedServices(std::make_unique<PublishedServices>()), autoloads(std::make_unique<Autoloads>()), addedAutoloads(std::make_unique<AutoloadsService>(*autoloads)), jobs(std::make_unique<Jobs>()) {
     lua::modules::BuiltInModules::registerAll(modules, AppModules::getEntries());
 }
 
 // The engine lets go of its plugins once every service released the Lua values it held, so the Lua state closes here, after the modules, and the execution budget of development counts the memory that the state frees as it closes.
 ScriptPlugin::~ScriptPlugin() {
     jobs.reset();
+    addedAutoloads.reset();
     autoloads.reset();
     modules.clear();
     addedModules->detach();
@@ -105,6 +112,9 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
 
     addedModules->start(haylen::core::LifetimesClient(lifetimesObject));
     addedModules->attach(L);
+    searchers->start(haylen::core::LifetimesClient(lifetimesObject));
+    searchers->attach(L);
+    addedAutoloads->start(haylen::core::LifetimesClient(lifetimesObject), engine);
     publishedServices->start(haylen::core::LifetimesClient(lifetimesObject));
 
     // An embedded app runs with a budget whether or not it runs in development, so a loop that never ends or a leak stops that app alone.
@@ -124,7 +134,12 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
 
 void ScriptPlugin::install(Module& module) {
     lua_State* L = runtime->luaState();
+    // A replacement whose plugin the app leaves out keeps the module of the engine.
     if (!holdsPlugin(module.getPlugin())) {
+        if (module.isReplacement()) {
+            return;
+        }
+
         const std::string name(module.getName());
         Binding::preload(L, name.c_str(), &Binding::native<&ScriptPlugin::refuseModule>);
         return;
@@ -172,7 +187,7 @@ int ScriptPlugin::refuseModule(lua_State* L) {
     const Modules& added = Runtime::getEngine(L).getService<ScriptPlugin>().modules;
     std::string plugin(AppModules::findPlugin(name));
     for (std::size_t index = 0; index < added.size(); ++index) {
-        if (added[index].getName() == name) {
+        if (added[index].getName() == name && !added[index].isReplacement()) {
             plugin = std::string(added[index].getPlugin());
         }
     }
@@ -285,6 +300,10 @@ varn::runtime::Runtime& ScriptPlugin::getRuntime() noexcept {
 
 const Config& ScriptPlugin::getConfig() const noexcept {
     return *config;
+}
+
+AutoloadsService& ScriptPlugin::getAddedAutoloads() noexcept {
+    return *addedAutoloads;
 }
 
 Autoloads& ScriptPlugin::getAutoloads() noexcept {

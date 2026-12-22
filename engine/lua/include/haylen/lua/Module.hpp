@@ -21,6 +21,9 @@ class Module {
     // The id of the plugin whose subsystem the module gives to scripts, such as `haylen.ui`, or `haylen.lua` for a module that needs no plugin besides the Lua layer. The script plugin installs the module only when the plugin set of the engine holds that plugin, and otherwise `require` of the module raises an error that names the plugin.
     [[nodiscard]] virtual std::string_view getPlugin() const noexcept = 0;
 
+    // Whether the module takes the place of the module of the engine of the same name, such as a `haylen.ui` of a plugin that gives scripts a UI of its own. Such a module is added after the module it replaces and installs with `Binding::replace`.
+    [[nodiscard]] virtual bool isReplacement() const noexcept;
+
     // Installs the module into the Lua state once the plugins of the engine started, usually with `Binding::preload`, so `require` builds it the first time a script asks for it.
     virtual void install(haylen::core::Engine& engine, lua_State* L) = 0;
 

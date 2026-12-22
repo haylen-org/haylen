@@ -96,6 +96,39 @@ class AppPluginTest : public ::testing::Test {
         std::vector<std::string>& order;
     };
 
+    // A module of a plugin that replaces the module `game.counter`, whose `updates` answers a fixed count.
+    class CounterReplacement final : public lua::Module {
+      public:
+        explicit CounterReplacement(std::string pluginId) : plugin(std::move(pluginId)) {}
+
+        [[nodiscard]] std::string_view getName() const noexcept override {
+            return "game.counter";
+        }
+        [[nodiscard]] std::string_view getPlugin() const noexcept override {
+            return plugin;
+        }
+        [[nodiscard]] bool isReplacement() const noexcept override {
+            return true;
+        }
+        void install(haylen::core::Engine&, lua_State* L) override {
+            lua::Binding::replace(L, "game.counter", &open);
+        }
+
+      private:
+        static int getUpdates(lua_State* L) {
+            lua_pushinteger(L, 42);
+            return 1;
+        }
+
+        static int open(lua_State* L) {
+            const luaL_Reg functions[] = {{"updates", &getUpdates}, {nullptr, nullptr}};
+            lua::Binding::newModule(L, functions);
+            return 1;
+        }
+
+        std::string plugin;
+    };
+
     // Adds the plugin to the set of the engine and its module before the Lua of the app runs, the way a C++ app keeps a Lua application. The script plugin runs already, so the module installs at once.
     class PluginApplication final : public haylen::core::Application {
       public:
@@ -149,6 +182,28 @@ TEST_F(AppPluginTest, LeavesOutTheModulesOfThePluginsThatTheSetLacks) {
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'haylen.video') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "haylen.video" needs the plugin "haylen.video", which this app leaves out. Take "haylen.video" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'game.absent') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "game.absent" needs the plugin "game.missing", which this app leaves out. Take "game.missing" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
+    EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "0");
+}
+
+// A module that declares that it replaces another takes its place, while a script keeps the module it required before, and a module that takes a name already added or that another replaces already is refused.
+TEST_F(AppPluginTest, AReplacementTakesThePlaceOfTheModuleOfItsName) {
+    std::vector<std::string> installed;
+    test::LuaFixture fixture({}, std::make_unique<PluginApplication>());
+    lua::ScriptPlugin& script = fixture.engine().getService<lua::ScriptPlugin>();
+    fixture.frames(1);
+    fixture.runLua("first = require('game.counter')");
+
+    script.addModule(std::make_unique<CounterReplacement>("game.counter"));
+    EXPECT_EQ(fixture.lua("return require('game.counter').updates() .. ' ' .. first.updates()"), "42 1");
+
+    EXPECT_THROW(script.addModule(std::make_unique<CounterReplacement>("game.counter")), std::invalid_argument);
+    EXPECT_THROW(script.addModule(std::make_unique<OrderModule>("game.counter", "game.counter", installed)), std::invalid_argument);
+}
+
+// A replacement whose plugin the set lacks keeps the module that it would replace.
+TEST_F(AppPluginTest, AReplacementWithoutItsPluginKeepsTheModuleOfItsName) {
+    test::LuaFixture fixture({}, std::make_unique<PluginApplication>());
+    fixture.engine().getService<lua::ScriptPlugin>().addModule(std::make_unique<CounterReplacement>("game.missing"));
     EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "0");
 }
 

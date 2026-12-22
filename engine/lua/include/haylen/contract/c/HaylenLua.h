@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `1bd60cd027ad815b6457e071ad757de395bc9f380bf85ba07479c34cc5ddf5a7`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `3d9f4e0ad09e71f3d158045aa8649e851460f947fd3bde0eaf66bb8fd25eb693`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -36,6 +36,18 @@ typedef struct HaylenLuaServiceTable {
     HaylenInstance (*getInstance)(void* self);
 } HaylenLuaServiceTable;
 
+// A searcher of Lua modules of a plugin, which the Lua layer asks for a name that no other module takes.
+typedef struct HaylenLuaSearcherTable {
+    // Returns the Lua source of the module of a name, which returns the value of the module as a file of `source/` does, or an empty text when the searcher has no module of the name.
+    HaylenString (*find)(void* self, HaylenString name);
+} HaylenLuaSearcherTable;
+
+// An autoload of a plugin.
+typedef struct HaylenLuaAutoloadTable {
+    // Returns the name of the Lua module of the autoload, which `require` loads and which returns the table of the autoload, such as `analytics` of a plugin.
+    HaylenString (*getModule)(void* self);
+} HaylenLuaAutoloadTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenLuaModulesTable`.
 static const char HAYLEN_LUA_MODULES_SERVICE[] = "haylen.lua.Modules";
 
@@ -43,6 +55,8 @@ static const char HAYLEN_LUA_MODULES_SERVICE[] = "haylen.lua.Modules";
 typedef struct HaylenLuaModulesTable {
     // Adds a module under its name, which `require` takes, under an owner whose end removes it, so a later `require` of the name fails while a script keeps what it already required.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.
+    HaylenResult (*replace)(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a module.
     HaylenResult (*remove)(void* self, HaylenHandle module, HaylenError* error);
 } HaylenLuaModulesTable;
@@ -57,6 +71,28 @@ typedef struct HaylenLuaServicesTable {
     // Removes a service, so its name answers with the one published before it, if any.
     HaylenResult (*remove)(void* self, HaylenHandle service, HaylenError* error);
 } HaylenLuaServicesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenLuaSearchersTable`.
+static const char HAYLEN_LUA_SEARCHERS_SERVICE[] = "haylen.lua.Searchers";
+
+// The searchers that find the Lua modules that scripts require by a name that no module of the engine, of the package or of `haylen.lua.Modules` takes, such as the modules of a plugin that keeps its scripts in a store of its own. The Lua layer asks the searchers in the order they were added after the modules of the package, and the first that knows the name gives the source of the module.
+typedef struct HaylenLuaSearchersTable {
+    // Adds a searcher after the searchers added before it, under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenObject searcher, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a searcher, so `require` no longer asks it.
+    HaylenResult (*remove)(void* self, HaylenHandle searcher, HaylenError* error);
+} HaylenLuaSearchersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenLuaAutoloadsTable`.
+static const char HAYLEN_LUA_AUTOLOADS_SERVICE[] = "haylen.lua.Autoloads";
+
+// The autoloads that plugins add to an app that runs Lua, app-wide modules that live as long as the app and receive its lifecycle callbacks, as the autoloads of `lua.autoloads` of `haylen.json` do. An autoload that a plugin adds before the app starts loads before the autoloads of the app, and one that it adds while the app runs loads at once. Each autoload takes the name that `haylen.autoload` gives its module, such as `playerData` for `state.player-data`.
+typedef struct HaylenLuaAutoloadsTable {
+    // Adds an autoload under an owner whose end stops it, calling the `stop` of its table, and takes it out of `haylen.autoloads`.
+    HaylenResult (*add)(void* self, HaylenObject autoload, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Stops an autoload and takes it out of `haylen.autoloads`.
+    HaylenResult (*remove)(void* self, HaylenHandle autoload, HaylenError* error);
+} HaylenLuaAutoloadsTable;
 
 #ifdef __cplusplus
 }

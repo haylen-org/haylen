@@ -100,8 +100,9 @@ Split an app into modules: one Lua file per scene, system or kind of object. The
 `require` looks for a module in this order:
 
 1. A module that is already loaded. Varn's modules are loaded from the start.
-2. A module of `package.preload`. These are the engine modules, such as `haylen.graphics`, and the modules that the plugins of a C++ project add.
+2. A module of `package.preload`. These are the engine modules, such as `haylen.graphics`, the modules that the plugins of a C++ project add and the modules that plugins add or replace through the contract.
 3. A module of the app, in the `source/` folder. The name `scenes.main-menu` loads `source/scenes/main-menu.lua`, and when that file is missing, `source/scenes/main-menu/init.lua`.
+4. A module that a [searcher of a plugin](#searchers-of-modules) finds.
 
 A module whose first part is the id of a plugin in `haylen.json` comes from the `source/` folder of that plugin instead. So `require('ads')` loads `plugins/ads/source/init.lua`, and `require('ads.consent')` loads `plugins/ads/source/consent.lua`. A module of the app named after a plugin is therefore an error when the app starts, as the [plugin guide](../platform/plugins.md#modules) explains.
 
@@ -1067,6 +1068,8 @@ A plugin of any language, C, C++ or another language that calls C, adds a Lua mo
 
 A name is taken once: no module of the engine, of Varn or of another plugin may share it, and the prefix `haylen.` belongs to the engine. A module that leaves takes its name out of the Lua state, so a later `require` of it fails, while a script keeps the value that it already required.
 
+A plugin that gives scripts its own version of a module of the engine, such as a `haylen.ui` of a UI of its own, says so with `replace` instead of `add`. The name must be the name of a module of the engine, and one plugin replaces a module at a time. A script that required the module of the engine before keeps it, the next `require` of the name gets the module of the plugin, and the end of the owner of the replacement brings the module of the engine back. A module of C++ replaces a module of the engine the same way: its `isReplacement` returns `true`, it takes the name of the module it replaces, and its `install` calls `lua::Binding::replace` instead of `lua::Binding::preload`. A replacement whose plugin the app leaves out keeps the module of the engine.
+
 ```cpp
 class MapsModule final : public haylen::lua::ModuleProvider {
   public:
@@ -1082,6 +1085,41 @@ class MapsModule final : public haylen::lua::ModuleProvider {
 };
 
 modules.add("maps", mapsModule.getClient(), owner);
+```
+
+### Searchers of modules
+
+A plugin that keeps Lua modules of its own somewhere else, such as scripts that it downloads or a store of levels, finds them through the registry `haylen.lua.Searchers` of the plugin contract. The searcher is an object that implements the interface `Searcher`, whose `find` returns the Lua source of the module of a name, or an empty text when the searcher has no module of that name. The Lua layer asks the searchers after the modules of the engine, of the package and of `haylen.lua.Modules`, in the order they were added, and the first source compiles as text and runs as a file of `source/` runs. A name that no searcher knows adds the line `no searcher of a plugin has the module` to the error of `require`, and the end of the owner of a searcher removes it.
+
+```cpp
+class LevelSearcher final : public haylen::lua::SearcherProvider {
+  public:
+    std::string_view find(std::string_view name) noexcept override {
+        return name == "levels.forest" ? std::string_view("return {trees = 40}") : std::string_view();
+    }
+};
+
+searchers.add(levelSearcher.getClient(), owner);
+```
+
+```lua
+local forest = require('levels.forest')
+print(forest.trees)
+```
+
+### Autoloads of plugins
+
+A plugin adds an autoload, an app-wide module that lives as long as the app and receives the lifecycle callbacks, through the registry `haylen.lua.Autoloads` of the plugin contract. The autoload is an object that implements the interface `Autoload`, whose `getModule` returns the name of the Lua module that `require` loads, such as a module of the plugin. An autoload that a plugin adds before the app starts loads before the autoloads of `lua.autoloads` of `haylen.json`, and one that it adds while the app runs loads at once. It takes the name that [`haylen.autoload`](../lua-api/haylen.md#haylenautoloadname-module) gives its module, so `analytics-hub` is `haylen.autoloads.analyticsHub`. The end of its owner calls the `stop` of its table and takes it out of `haylen.autoloads`.
+
+```cpp
+class AnalyticsAutoload final : public haylen::lua::AutoloadProvider {
+  public:
+    std::string_view getModule() noexcept override {
+        return "analytics-hub";
+    }
+};
+
+autoloads.add(analyticsAutoload.getClient(), owner);
 ```
 
 ### Objects of registered types

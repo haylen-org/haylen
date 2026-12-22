@@ -13,9 +13,9 @@ namespace haylen::lua {
 // Owns the Lua modules of an app in the order they install, which puts every module after the modules it builds on, and finds them by type.
 class Modules final {
   public:
-    // Throws `std::invalid_argument` when a module of the same name is already registered.
+    // Throws `std::invalid_argument` when a module of the same name is already registered, unless the module replaces that one, and for a replacement of a module that is not registered or that another module replaces already.
     template <typename T> T& add(std::unique_ptr<T> module) {
-        checkName(module->getName());
+        checkName(module->getName(), module->isReplacement());
         T& reference = *module;
         entries.push_back({std::type_index(typeid(reference)), std::move(module)});
         return reference;
@@ -57,7 +57,7 @@ class Modules final {
         std::unique_ptr<Module> module;
     };
 
-    void checkName(std::string_view name) const;
+    void checkName(std::string_view name, bool replacement) const;
     [[noreturn]] static void throwMissing();
 
     std::vector<Entry> entries;

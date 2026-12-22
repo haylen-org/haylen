@@ -43,6 +43,36 @@
           }
         },
         {
+          "name": "replace",
+          "documentation": "Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the module of the engine that the module replaces, such as `haylen.ui`, which no other plugin replaces."
+            },
+            {
+              "name": "module",
+              "type": "object<Module>",
+              "documentation": "The module."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the module, or 0 for a module that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Module>",
+            "documentation": "The handle of the module, which `remove` takes."
+          }
+        },
+        {
           "name": "remove",
           "documentation": "Removes a module.",
           "thread": "frame",
@@ -107,6 +137,101 @@
               "name": "service",
               "type": "handle<Service>",
               "documentation": "The handle of the service."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Searchers",
+      "kind": "registry",
+      "documentation": "The searchers that find the Lua modules that scripts require by a name that no module of the engine, of the package or of `haylen.lua.Modules` takes, such as the modules of a plugin that keeps its scripts in a store of its own. The Lua layer asks the searchers in the order they were added after the modules of the package, and the first that knows the name gives the source of the module.",
+      "lua": {"reason": "Scripts load the modules that the searchers find with `require`, so no module of the engine binds the registry itself."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a searcher after the searchers added before it, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "searcher",
+              "type": "object<Searcher>",
+              "documentation": "The searcher."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the searcher, or 0 for a searcher that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Searcher>",
+            "documentation": "The handle of the searcher, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a searcher, so `require` no longer asks it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "searcher",
+              "type": "handle<Searcher>",
+              "documentation": "The handle of the searcher."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Autoloads",
+      "kind": "registry",
+      "documentation": "The autoloads that plugins add to an app that runs Lua, app-wide modules that live as long as the app and receive its lifecycle callbacks, as the autoloads of `lua.autoloads` of `haylen.json` do. An autoload that a plugin adds before the app starts loads before the autoloads of the app, and one that it adds while the app runs loads at once. Each autoload takes the name that `haylen.autoload` gives its module, such as `playerData` for `state.player-data`.",
+      "lua": {"reason": "Scripts add autoloads with `haylen.autoload`, which the module `haylen` binds."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an autoload under an owner whose end stops it, calling the `stop` of its table, and takes it out of `haylen.autoloads`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "autoload",
+              "type": "object<Autoload>",
+              "documentation": "The autoload."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the autoload, or 0 for an autoload that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Autoload>",
+            "documentation": "The handle of the autoload, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Stops an autoload and takes it out of `haylen.autoloads`.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "autoload",
+              "type": "handle<Autoload>",
+              "documentation": "The handle of the autoload."
             }
           ]
         }
@@ -194,6 +319,48 @@
           "returns": {
             "type": "instance",
             "documentation": "The object."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Searcher",
+      "documentation": "A searcher of Lua modules of a plugin, which the Lua layer asks for a name that no other module takes.",
+      "lua": {"reason": "Scripts load the modules that the searchers find with `require`, so no module of the engine binds the registry itself."},
+      "functions": [
+        {
+          "name": "find",
+          "documentation": "Returns the Lua source of the module of a name, which returns the value of the module as a file of `source/` does, or an empty text when the searcher has no module of the name.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the script requires, such as `levels.forest`."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The source, which stays valid until the next call."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autoload",
+      "documentation": "An autoload of a plugin.",
+      "lua": {"reason": "Scripts add autoloads with `haylen.autoload`, which the module `haylen` binds."},
+      "functions": [
+        {
+          "name": "getModule",
+          "documentation": "Returns the name of the Lua module of the autoload, which `require` loads and which returns the table of the autoload, such as `analytics` of a plugin.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "string",
+            "documentation": "The name of the module, which stays valid until the next call."
           }
         }
       ]

@@ -61,18 +61,24 @@ class Autoloads final {
     void ui();
     void overlay();
 
+    // Calls `stop` on the autoload of the name and takes it out of `haylen.autoloads`, such as the autoload of a plugin whose owner ended. A name of no autoload does nothing, since the app stops every autoload as it stops.
+    void remove(haylen::core::Engine& engine, std::string_view name);
+
     // Calls `stop` on every autoload, the last one first, and lets go of them.
     void stop(haylen::core::Engine& engine);
 
   private:
+    // An autoload that stopped while the callbacks of a stage visit the autoloads by index stays until the next stage, so no other autoload misses its callback.
     struct Entry {
         std::string name;
         std::string module;
         Reference table;
+        bool stopped = false;
     };
 
     static constexpr const char* kTable = "haylen.autoloads";
 
+    void compact();
     [[nodiscard]] static bool canProcess(haylen::core::Engine& engine, const Entry& entry);
     static void call(const Entry& entry, const char* method, int arguments = 0, const std::function<void(lua_State*)>& pushArguments = {});
 

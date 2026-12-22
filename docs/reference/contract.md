@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 174 of the contract.
+The engine follows version 175 of the contract.
 
 ## The context ai
 
@@ -3183,6 +3183,26 @@ In Lua: the module `haylen.plugins` reaches it.
 | --- | --- | --- | --- | --- |
 | `getInstance()` | `instance` | `frame` | None | Returns the object that scripts reach, of a registered type whose accessors tell when it stops being usable. |
 
+### `haylen.lua.Searcher`
+
+An interface. A searcher of Lua modules of a plugin, which the Lua layer asks for a name that no other module takes. The C++ layer calls it through `lua::SearcherClient` and implements it through `lua::SearcherProvider`.
+
+In Lua: Scripts load the modules that the searchers find with `require`, so no module of the engine binds the registry itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `find(name: string)` | `string` | `frame` | None | Returns the Lua source of the module of a name, which returns the value of the module as a file of `source/` does, or an empty text when the searcher has no module of the name. |
+
+### `haylen.lua.Autoload`
+
+An interface. An autoload of a plugin. The C++ layer calls it through `lua::AutoloadClient` and implements it through `lua::AutoloadProvider`.
+
+In Lua: Scripts add autoloads with `haylen.autoload`, which the module `haylen` binds.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getModule()` | `string` | `frame` | None | Returns the name of the Lua module of the autoload, which `require` loads and which returns the table of the autoload, such as `analytics` of a plugin. |
+
 ### `haylen.lua.Modules`
 
 A registry service. The Lua modules that scripts require by name besides the modules of the engine, such as `maps` of a plugin: a module of Lua source runs the first time a script requires it, and a module of objects is a table of named objects of registered types, whose properties and methods scripts reach with no binding of their own. The C++ layer calls it through `lua::ModulesClient` and implements it through `lua::ModulesProvider`.
@@ -3192,6 +3212,7 @@ In Lua: Scripts load each module of the registry by its name with `require`, so 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under its name, which `require` takes, under an owner whose end removes it, so a later `require` of the name fails while a script keeps what it already required. |
+| `replace(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin. |
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module. |
 
 ### `haylen.lua.Services`
@@ -3204,6 +3225,28 @@ In Lua: the module `haylen.plugins` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, service: object<Service>, owner: owner)` | `handle<Service>` | `frame` | `invalid`, `stale` | Publishes a service for scripts under a name, under an owner whose end removes it. |
 | `remove(service: handle<Service>)` | Nothing | `frame` | `stale` | Removes a service, so its name answers with the one published before it, if any. |
+
+### `haylen.lua.Searchers`
+
+A registry service. The searchers that find the Lua modules that scripts require by a name that no module of the engine, of the package or of `haylen.lua.Modules` takes, such as the modules of a plugin that keeps its scripts in a store of its own. The Lua layer asks the searchers in the order they were added after the modules of the package, and the first that knows the name gives the source of the module. The C++ layer calls it through `lua::SearchersClient` and implements it through `lua::SearchersProvider`.
+
+In Lua: Scripts load the modules that the searchers find with `require`, so no module of the engine binds the registry itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(searcher: object<Searcher>, owner: owner)` | `handle<Searcher>` | `frame` | `stale` | Adds a searcher after the searchers added before it, under an owner whose end removes it. |
+| `remove(searcher: handle<Searcher>)` | Nothing | `frame` | `stale` | Removes a searcher, so `require` no longer asks it. |
+
+### `haylen.lua.Autoloads`
+
+A registry service. The autoloads that plugins add to an app that runs Lua, app-wide modules that live as long as the app and receive its lifecycle callbacks, as the autoloads of `lua.autoloads` of `haylen.json` do. An autoload that a plugin adds before the app starts loads before the autoloads of the app, and one that it adds while the app runs loads at once. Each autoload takes the name that `haylen.autoload` gives its module, such as `playerData` for `state.player-data`. The C++ layer calls it through `lua::AutoloadsClient` and implements it through `lua::AutoloadsProvider`.
+
+In Lua: Scripts add autoloads with `haylen.autoload`, which the module `haylen` binds.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(autoload: object<Autoload>, owner: owner)` | `handle<Autoload>` | `frame` | `invalid`, `stale` | Adds an autoload under an owner whose end stops it, calling the `stop` of its table, and takes it out of `haylen.autoloads`. |
+| `remove(autoload: handle<Autoload>)` | Nothing | `frame` | `stale` | Stops an autoload and takes it out of `haylen.autoloads`. |
 
 ## The context net
 

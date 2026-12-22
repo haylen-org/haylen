@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `f60c720d059b8b71f9dcb163caed810337f7550283dcde73275f0254b4cd2b81`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `6990a2079a37161ad189c264e1c378f51726c72c1477cb3fc469f50d9126937e`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,7 @@ class ModulesProvider {
     }
 
     [[nodiscard]] virtual HaylenHandle add(std::string_view name, ModuleClient module, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual HaylenHandle replace(std::string_view name, ModuleClient module, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle module) = 0;
 
   protected:
@@ -52,12 +53,16 @@ class ModulesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "add", {}}, [&] { *result = static_cast<ModulesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ModuleClient(module), owner); });
     }
 
+    static HaylenResult replaceEntry(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "replace", {}}, [&] { *result = static_cast<ModulesProvider*>(self)->replace(haylen::core::ContractValues::fromC(name), ModuleClient(module), owner); });
+    }
+
     static HaylenResult removeEntry(void* self, HaylenHandle module, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "remove", {}}, [&] { static_cast<ModulesProvider*>(self)->remove(module); });
     }
 
     [[nodiscard]] static const HaylenLuaModulesTable& getTable() noexcept {
-        static constexpr HaylenLuaModulesTable table{.add = &ModulesProvider::addEntry, .remove = &ModulesProvider::removeEntry};
+        static constexpr HaylenLuaModulesTable table{.add = &ModulesProvider::addEntry, .replace = &ModulesProvider::replaceEntry, .remove = &ModulesProvider::removeEntry};
         return table;
     }
 };

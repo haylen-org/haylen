@@ -378,7 +378,7 @@ events.on('networkOffline', function() show('offline') end)
 
 #### haylen.autoloads
 
-A table that maps the name of every autoload to its table. It is empty when the app has no autoloads. [`haylen.autoload`](#haylenautoloadname-module) adds to it.
+A table that maps the name of every autoload to its table. It is empty when the app has no autoloads. [`haylen.autoload`](#haylenautoloadname-module) adds to it, and so do the plugins that add autoloads, as the [Lua guide](../core/lua.md#autoloads-of-plugins) describes.
 
 ```lua
 local haylen = require('haylen')

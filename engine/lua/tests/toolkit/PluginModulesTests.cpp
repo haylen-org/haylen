@@ -2,9 +2,12 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -14,16 +17,20 @@
 #include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/lua/AutoloadProvider.hpp"
+#include "haylen/lua/AutoloadsClient.hpp"
 #include "haylen/lua/ModuleClient.hpp"
 #include "haylen/lua/ModuleProvider.hpp"
 #include "haylen/lua/ModulesClient.hpp"
+#include "haylen/lua/SearcherProvider.hpp"
+#include "haylen/lua/SearchersClient.hpp"
 #include "haylen/lua/ServiceProvider.hpp"
 #include "haylen/lua/ServicesClient.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua {
 
-// A plugin of any language adds Lua modules through `haylen.lua.Modules`, a module of source that runs once a script requires it and a module of the objects of a type that it registered through the contract, whose properties and methods scripts reach with no binding of their own, and publishes such objects for scripts through `haylen.lua.Services`.
+// A plugin of any language adds Lua modules through `haylen.lua.Modules`, a module of source that runs once a script requires it and a module of the objects of a type that it registered through the contract, whose properties and methods scripts reach with no binding of their own, replaces a module of the engine there, finds modules through `haylen.lua.Searchers`, adds autoloads through `haylen.lua.Autoloads` and publishes such objects for scripts through `haylen.lua.Services`.
 class PluginModulesTest : public ::testing::Test {
   protected:
     struct MapView {
@@ -86,12 +93,46 @@ class PluginModulesTest : public ::testing::Test {
         HaylenInstance instance;
     };
 
+    // A searcher that knows the modules of a map of names to sources.
+    class PluginSearcher final : public SearcherProvider {
+      public:
+        explicit PluginSearcher(std::map<std::string, std::string, std::less<>> known) : sources(std::move(known)) {}
+
+        std::string_view find(std::string_view name) noexcept override {
+            const auto found = sources.find(name);
+            return found == sources.end() ? std::string_view() : std::string_view(found->second);
+        }
+
+      private:
+        std::map<std::string, std::string, std::less<>> sources;
+    };
+
+    class PluginAutoload final : public AutoloadProvider {
+      public:
+        explicit PluginAutoload(std::string_view name) : module(name) {}
+
+        std::string_view getModule() noexcept override {
+            return module;
+        }
+
+      private:
+        std::string_view module;
+    };
+
     [[nodiscard]] static ServicesClient getServices(haylen::core::Engine& engine) {
         return ServicesClient(engine.findObject(haylen::core::Names::intern(ServicesClient::kName)));
     }
 
     [[nodiscard]] static ModulesClient getModules(haylen::core::Engine& engine) {
         return ModulesClient(engine.findObject(haylen::core::Names::intern(ModulesClient::kName)));
+    }
+
+    [[nodiscard]] static SearchersClient getSearchers(haylen::core::Engine& engine) {
+        return SearchersClient(engine.findObject(haylen::core::Names::intern(SearchersClient::kName)));
+    }
+
+    [[nodiscard]] static AutoloadsClient getAutoloads(haylen::core::Engine& engine) {
+        return AutoloadsClient(engine.findObject(haylen::core::Names::intern(AutoloadsClient::kName)));
     }
 
     [[nodiscard]] static std::uint32_t addMapView(haylen::core::Engine& engine, MapViewAccessors& accessors) {
@@ -141,6 +182,57 @@ TEST_F(PluginModulesTest, AModuleOfSourceRunsOnceAScriptRequiresIt) {
     EXPECT_THROW(static_cast<void>(getModules(engine).add("haylen.greeter", greeter.getClient(), 0)), haylen::core::ContractError);
     EXPECT_THROW(static_cast<void>(getModules(engine).add("dataview", greeter.getClient(), 0)), haylen::core::ContractError);
     getModules(engine).remove(handle);
+}
+
+TEST_F(PluginModulesTest, AModuleOfAPluginReplacesAModuleOfTheEngineUntilItLeaves) {
+    test::LuaFixture fixture;
+    haylen::core::Engine& engine = fixture.engine();
+    PluginModule log("return {replaced = true}", {});
+    fixture.runLua("engineLog = require('haylen.log')");
+    const HaylenHandle handle = getModules(engine).replace("haylen.log", log.getClient(), 0);
+
+    // A script that required the module of the engine keeps it, and the next `require` gets the module of the plugin.
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. tostring(engineLog.replaced)"), "true nil");
+    EXPECT_THROW(static_cast<void>(getModules(engine).replace("haylen.log", log.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(static_cast<void>(getModules(engine).replace("maps", log.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(static_cast<void>(getModules(engine).replace("haylen.nothing", log.getClient(), 0)), haylen::core::ContractError);
+
+    getModules(engine).remove(handle);
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. type(require('haylen.log').info)"), "nil function");
+}
+
+TEST_F(PluginModulesTest, ASearcherOfAPluginFindsTheModulesThatNoOtherModuleTakes) {
+    test::LuaFixture fixture;
+    haylen::core::Engine& engine = fixture.engine();
+    PluginSearcher levels({{"levels.forest", "local name = ... return {name = name}"}, {"levels.broken", "return {"}});
+    const HaylenHandle handle = getSearchers(engine).add(levels.getClient(), 0);
+
+    EXPECT_EQ(fixture.lua("return require('levels.forest').name"), "levels.forest");
+    EXPECT_NE(fixture.lua("return require('levels.desert')").find("no searcher of a plugin has the module"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('levels.broken')").find("The source of the Lua module \"levels.broken\" that a searcher of a plugin found does not compile"), std::string::npos);
+
+    // A searcher that leaves finds nothing more, while a module that a script already required stays.
+    getSearchers(engine).remove(handle);
+    EXPECT_EQ(fixture.lua("return require('levels.forest').name"), "levels.forest");
+    EXPECT_NE(fixture.lua("return require('levels.cave')").find("module 'levels.cave' not found"), std::string::npos);
+}
+
+TEST_F(PluginModulesTest, AnAutoloadOfAPluginLoadsWhileTheAppRunsAndStopsWhenItLeaves) {
+    test::LuaFixture fixture;
+    haylen::core::Engine& engine = fixture.engine();
+    PluginModule analytics("return {start = function() started = (started or 0) + 1 end, stop = function() stopped = true end}", {});
+    const HaylenHandle module = getModules(engine).add("plugin.analytics-hub", analytics.getClient(), 0);
+    PluginAutoload autoload("plugin.analytics-hub");
+    const HaylenHandle handle = getAutoloads(engine).add(autoload.getClient(), 0);
+
+    EXPECT_EQ(fixture.lua("return started .. ' ' .. tostring(require('haylen').autoloads.analyticsHub ~= nil)"), "1 true");
+
+    getAutoloads(engine).remove(handle);
+    EXPECT_EQ(fixture.lua("return tostring(stopped) .. ' ' .. tostring(require('haylen').autoloads.analyticsHub)"), "true nil");
+
+    PluginAutoload missing("plugin.missing");
+    EXPECT_THROW(static_cast<void>(getAutoloads(engine).add(missing.getClient(), 0)), haylen::core::ContractError);
+    getModules(engine).remove(module);
 }
 
 // The name of a service answers with the one published last, and one that leaves hands the name back to the one before it.

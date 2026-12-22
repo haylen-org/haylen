@@ -251,6 +251,7 @@ set(HAYLEN_LUA_SOURCES
   src/platform/SystemBinding.cpp
   src/platform/WindowBinding.cpp
   src/runtime/Autoloads.cpp
+  src/runtime/AutoloadsService.cpp
   src/runtime/Config.cpp
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
@@ -260,6 +261,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/PropertySlots.cpp
   src/runtime/PublishedServices.cpp
   src/runtime/ScriptedPlugin.cpp
+  src/runtime/SearchersService.cpp
   src/runtime/Task.cpp
   src/runtime/Warnings.cpp
   src/storage/PreferencesBinding.cpp

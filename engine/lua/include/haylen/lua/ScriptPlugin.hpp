@@ -27,13 +27,15 @@ class ExecutionBudget;
 namespace haylen::lua {
 
 class Autoloads;
+class AutoloadsService;
 class Jobs;
 class ModulesService;
 class PublishedServices;
+class SearchersService;
 class Warnings;
 struct Config;
 
-// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine, which reads the `lua` section of `haylen.json` and which provides `haylen.lua.Modules` and `haylen.lua.Services`, where plugins of every language add their Lua modules and publish the services that scripts reach. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
+// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine, which reads the `lua` section of `haylen.json` and which provides `haylen.lua.Modules`, `haylen.lua.Searchers`, `haylen.lua.Autoloads` and `haylen.lua.Services`, where plugins of every language add, replace and find Lua modules, add autoloads and publish the services that scripts reach. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
 class ScriptPlugin final : public haylen::core::Plugin {
   public:
     ScriptPlugin();
@@ -57,7 +59,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
 
-    // Adds a Lua module after the modules of the engine, such as the module of a plugin of a project that extends the engine, and installs it at once when the Lua state already runs. Throws `std::invalid_argument` when a module of the same name is already added.
+    // Adds a Lua module after the modules of the engine, such as the module of a plugin of a project that extends the engine, or a module that replaces a module of the engine, and installs it at once when the Lua state already runs. Throws `std::invalid_argument` when a module of the same name is already added and the module replaces none.
     template <typename T> T& addModule(std::unique_ptr<T> module) {
         T& added = modules.add(std::move(module));
         if (owner != nullptr) {
@@ -77,6 +79,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     [[nodiscard]] varn::runtime::Runtime& getRuntime() noexcept;
     [[nodiscard]] const Config& getConfig() const noexcept;
     [[nodiscard]] Autoloads& getAutoloads() noexcept;
+
+    // The autoloads that plugins add through the contract, which load as the app starts.
+    [[nodiscard]] AutoloadsService& getAddedAutoloads() noexcept;
     [[nodiscard]] Jobs& getJobs() noexcept;
 
     // The services that plugins publish for scripts, which `haylen.plugins.service` returns by name.
@@ -95,7 +100,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // Whether jobs wait for the next frame to go on.
     [[nodiscard]] bool isMoving() const;
 
-    // Installs a module whose plugin the plugin set holds, and otherwise leaves a loader that raises an error naming the plugin.
+    // Installs a module whose plugin the plugin set holds, and otherwise leaves a loader that raises an error naming the plugin, or the module of the engine that a replacement would replace.
     void install(Module& module);
     [[nodiscard]] bool holdsPlugin(std::string_view id) const;
     void refuseUnlinked(lua_State* L);
@@ -120,11 +125,13 @@ class ScriptPlugin final : public haylen::core::Plugin {
 
     // The modules that plugins add through the contract, whose loaders live in the Lua state while it runs.
     std::unique_ptr<ModulesService> addedModules;
+    std::unique_ptr<SearchersService> searchers;
     std::unique_ptr<PublishedServices> publishedServices;
 
     // The modules that installed, in order, which stop in reverse.
     std::vector<Module*> installed;
     std::unique_ptr<Autoloads> autoloads;
+    std::unique_ptr<AutoloadsService> addedAutoloads;
     std::unique_ptr<Jobs> jobs;
 };
 

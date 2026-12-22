@@ -37,9 +37,12 @@ std::string Autoloads::getName(std::string_view module) {
 
 void Autoloads::pushList(lua_State* L) const {
     lua_createtable(L, static_cast<int>(entries.size()), 0);
-    for (std::size_t index = 0; index < entries.size(); ++index) {
-        entries[index].table.push(L);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    lua_Integer position = 0;
+    for (const Entry& entry : entries) {
+        if (!entry.stopped) {
+            entry.table.push(L);
+            lua_rawseti(L, -2, ++position);
+        }
     }
 }
 
@@ -61,6 +64,10 @@ void Autoloads::add(lua_State* L, const std::string& name, const std::string& mo
 
     // Adding the same module under the same name again keeps the autoload, so a module that adds one at its top level can run again when it reloads.
     for (const Entry& entry : entries) {
+        if (entry.stopped) {
+            continue;
+        }
+
         if (entry.name == name && entry.module == module) {
             return;
         }
@@ -84,6 +91,10 @@ void Autoloads::add(lua_State* L, const std::string& name, const std::string& mo
 
     // One table under two names would receive every callback twice.
     for (const Entry& entry : entries) {
+        if (entry.stopped) {
+            continue;
+        }
+
         entry.table.push(main);
         const bool same = lua_rawequal(main, -1, -2) != 0;
         lua_pop(main, 1);
@@ -116,7 +127,7 @@ void Autoloads::registerEvents(haylen::core::TypeRegistry& types) {
 }
 
 bool Autoloads::hasModule(std::string_view module) const noexcept {
-    return std::ranges::any_of(entries, [module](const Entry& entry) { return entry.module == module; });
+    return std::ranges::any_of(entries, [module](const Entry& entry) { return !entry.stopped && entry.module == module; });
 }
 
 void Autoloads::call(const Entry& entry, const char* method, int arguments, const std::function<void(lua_State*)>& pushArguments) {
@@ -152,53 +163,89 @@ bool Autoloads::canProcess(haylen::core::Engine& engine, const Entry& entry) {
     return engine.getClock().canProcess(mode);
 }
 
-// Autoloads are visited by index, since a callback may add another autoload, and an entry is only read before its callback runs.
+// Autoloads are visited by index, since a callback may add another autoload, and an entry is only read before its callback runs. A callback may stop an autoload too, which stays in the list as stopped until the next stage.
 void Autoloads::fixedUpdate(haylen::core::Engine& engine, float stepSeconds) {
+    compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        if (canProcess(engine, entries[index])) {
+        if (!entries[index].stopped && canProcess(engine, entries[index])) {
             call(entries[index], "fixedUpdate", 1, [stepSeconds](lua_State* L) { lua_pushnumber(L, stepSeconds); });
         }
     }
 }
 
 void Autoloads::update(haylen::core::Engine& engine, float deltaSeconds) {
+    compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        if (canProcess(engine, entries[index])) {
+        if (!entries[index].stopped && canProcess(engine, entries[index])) {
             call(entries[index], "update", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
         }
     }
 }
 
 void Autoloads::lateUpdate(haylen::core::Engine& engine, float deltaSeconds) {
+    compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        if (canProcess(engine, entries[index])) {
+        if (!entries[index].stopped && canProcess(engine, entries[index])) {
             call(entries[index], "lateUpdate", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
         }
     }
 }
 
 void Autoloads::render() {
+    compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        call(entries[index], "render");
+        if (!entries[index].stopped) {
+            call(entries[index], "render");
+        }
     }
 }
 
 void Autoloads::ui() {
+    compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        call(entries[index], "ui");
+        if (!entries[index].stopped) {
+            call(entries[index], "ui");
+        }
     }
 }
 
 void Autoloads::overlay() {
+    compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        call(entries[index], "overlay");
+        if (!entries[index].stopped) {
+            call(entries[index], "overlay");
+        }
     }
+}
+
+void Autoloads::compact() {
+    std::erase_if(entries, [](const Entry& entry) { return entry.stopped; });
+}
+
+void Autoloads::remove(haylen::core::Engine& engine, std::string_view name) {
+    const auto found = std::ranges::find_if(entries, [name](const Entry& entry) { return !entry.stopped && entry.name == name; });
+    if (found == entries.end()) {
+        return;
+    }
+
+    found->stopped = true;
+    const std::string removed = found->name;
+    lua_State* L = found->table.getState();
+    pushTable(L);
+    lua_pushnil(L);
+    lua_setfield(L, -2, removed.c_str());
+    lua_pop(L, 1);
+
+    const haylen::core::Engine::PhaseScope scope(engine, haylen::core::Engine::Phase::Lifecycle);
+    call(*found, "stop");
+    engine.getEvents().emit(AutoloadStopped{.name = removed});
 }
 
 // Every autoload stops even when an earlier one fails, and the first failure is raised again at the end.
 void Autoloads::stop(haylen::core::Engine& engine) {
     const haylen::core::Engine::PhaseScope scope(engine, haylen::core::Engine::Phase::Lifecycle);
     std::vector<Entry> stopping = std::exchange(entries, {});
+    std::erase_if(stopping, [](const Entry& entry) { return entry.stopped; });
     std::exception_ptr failure;
     // clang-format off
     const auto attempt = [&failure](const auto& step) {
