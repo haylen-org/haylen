@@ -98,6 +98,7 @@ The core names these types. It reads `minimumSystemVersion` itself on every plat
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
 | `minimumSystemVersion` | `version` | `accumulate` | The oldest version of the system of its platforms that the plugin runs on, which raises the minimum of the app only where the app allows it. |
+| `toolchainRequirement` | `tool`, `version` | `accumulate` | The oldest version of a tool of the build that the plugin needs, which the preparation checks, as [Toolchain requirements](#toolchain-requirements) lists. |
 | `urlScheme` | `scheme` | `unique` by `scheme` | The scheme of the links that open the app, such as `camera-scanner`, or a string parameter that holds one, such as `${scheme}`. |
 
 ```json
@@ -106,6 +107,27 @@ The core names these types. It reads `minimumSystemVersion` itself on every plat
 
 ```json
 {"type": "urlScheme", "platforms": ["ios", "android", "windows", "linux"], "scheme": "${scheme}"}
+```
+
+### Toolchain requirements
+
+A `toolchainRequirement` names a tool of the build and the oldest version of it that the plugin builds with, such as the SDK of a vendor that needs a newer Xcode. The backend of each platform names the tools it checks. A tool that the tooling pins builds every app at its pin, so a plugin that needs a newer one stops the preparation and asks for a version of the plugin that builds with the pin, or a newer Haylen. A tool of the machine stops the preparation, or on Windows and Linux the build once CMake chose the compiler, with what to install.
+
+| Platform | Tool | Version it checks |
+| --- | --- | --- |
+| Apple platforms | `xcode` | The Xcode of the Mac, which `xcodebuild -version` reports. |
+| Android | `androidGradlePlugin` | The pinned Android Gradle plugin of the generated project. |
+| Android | `compileSdk` | The pinned API level that the app compiles against, with its minor level, such as `37.2`. |
+| Android | `gradle` | The pinned Gradle of the generated project. |
+| Android | `java` | The JDK of `JAVA_HOME`, or else the one on the path. |
+| Android | `kotlin` | The pinned Kotlin of the generated project. |
+| Android | `ndk` | The pinned NDK. |
+| Linux | `clang` | The Clang that compiles the app. |
+| Web | `emscripten` | The pinned Emscripten. |
+| Windows | `msvc` | The version of the MSVC toolset that compiles the app, such as `14.44`. |
+
+```json
+{"type": "toolchainRequirement", "platforms": ["ios", "macos"], "tool": "xcode", "version": "27.0"}
 ```
 
 ### Product contributions

@@ -1,10 +1,14 @@
+from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar
 
+from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.toolchain_identity import ToolchainIdentity
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
 
 
 class DesktopContributions:
@@ -39,7 +43,17 @@ class DesktopContributions:
         platforms = frozenset(DesktopContributions.PLATFORMS)
         scheme = CoreContributions.url_scheme(platforms, "the installer of Windows and the desktop entry of Linux register")
         product = CoreContributions.product_types(platforms, "Windows places beside the executable of the app and Linux in the folder of the app, a library in its folder lib")
-        return MappingProxyType({scheme.name: scheme, **product})
+        requirement = CoreContributions.toolchain_requirement(platforms, {"clang": "Clang, which builds the apps of Linux", "msvc": "the MSVC toolset, which builds the apps of Windows"})
+        return MappingProxyType({scheme.name: scheme, requirement.name: requirement, **product})
+
+    @staticmethod
+    def toolchain(system: str, tree: Path) -> dict[str, ToolchainRequirements.Tool]:
+        """The tools of the build that plugins name in their `toolchainRequirement`: the compiler that configured the build tree of the app, Clang on Linux and the MSVC toolset on Windows."""
+        identity = ToolchainIdentity.load(tree / CMakeTree.TOOLCHAIN)
+        reported = next((version for version in identity.compilers.values() if version), None) if identity is not None else None
+        if system == "windows":
+            return {"msvc": ToolchainRequirements.Tool("the MSVC toolset", lambda: reported, False, "Update the C++ build tools with the Visual Studio Installer.")}
+        return {"clang": ToolchainRequirements.Tool("Clang", lambda: reported, False, "Install a newer Clang with the package manager of this distribution.")}
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

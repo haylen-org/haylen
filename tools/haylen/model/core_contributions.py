@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from types import MappingProxyType
 from typing import ClassVar
 
@@ -6,7 +7,7 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, which each backend that declares it registers with its system, and the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, which each backend that declares it registers with its system, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, and the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
@@ -15,7 +16,8 @@ class CoreContributions:
     HELPER_EXECUTABLE = "helperExecutable"
     LAUNCHER = "launcher"
     LICENSE = "license"
-    NAMES = frozenset({MINIMUM_SYSTEM_VERSION, URL_SCHEME, PRODUCT_LIBRARY, PRODUCT_FILE, HELPER_EXECUTABLE, LAUNCHER, LICENSE})
+    TOOLCHAIN_REQUIREMENT = "toolchainRequirement"
+    NAMES = frozenset({MINIMUM_SYSTEM_VERSION, URL_SCHEME, PRODUCT_LIBRARY, PRODUCT_FILE, HELPER_EXECUTABLE, LAUNCHER, LICENSE, TOOLCHAIN_REQUIREMENT})
     # A path inside the plugin folder or the product, which never leads outside it.
     RELATIVE: ClassVar[dict[str, object]] = {"type": "string", "minLength": 1, "not": {"pattern": "^/|^[A-Za-z]:|\\\\|(^|/)\\.\\.(/|$)"}}
     NAME: ClassVar[dict[str, object]] = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"}
@@ -53,6 +55,28 @@ class CoreContributions:
             identity=("scheme",),
             merge=MergeMode.UNIQUE,
             description=f"A URL scheme whose links open the app, which {registration}.",
+        )
+
+    @staticmethod
+    def toolchain_requirement(platforms: frozenset[str], tools: Mapping[str, str]) -> ContributionType:
+        """The oldest version of a tool of the build that a plugin needs, where `tools` names each tool that the backend checks with what it is."""
+        listed = ", ".join(f'"{name}" for {title}' for name, title in sorted(tools.items()))
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["tool", "version"],
+            "properties": {
+                "tool": {"enum": sorted(tools), "description": f"The tool: {listed}."},
+                "version": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$", "description": 'The oldest version of the tool that the plugin builds with, such as "27.0".'},
+            },
+        }
+        return ContributionType(
+            name=CoreContributions.TOOLCHAIN_REQUIREMENT,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.ACCUMULATE,
+            description="The oldest version of a tool of the build that the plugin needs, which the preparation checks against the tool that builds the app.",
         )
 
     @staticmethod

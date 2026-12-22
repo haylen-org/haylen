@@ -9,6 +9,8 @@ from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
 from haylen.platforms.web.web_platform import WebPlatform
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
+from haylen.toolchains.emscripten import Emscripten
 
 
 class WebContributions:
@@ -127,7 +129,13 @@ class WebContributions:
         # A page starts the app itself, so the web takes no helper executable and no launcher.
         product = CoreContributions.product_types(WebContributions.PLATFORMS, "the runtime of the page links in")
         types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
+        types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(WebContributions.PLATFORMS, {"emscripten": "Emscripten"})
         return MappingProxyType(types)
+
+    @staticmethod
+    def toolchain() -> dict[str, ToolchainRequirements.Tool]:
+        """The tools of the build that plugins name in their `toolchainRequirement`: the Emscripten that the tooling pins."""
+        return {"emscripten": ToolchainRequirements.Tool("Emscripten", lambda: Emscripten.VERSION, True, "")}
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

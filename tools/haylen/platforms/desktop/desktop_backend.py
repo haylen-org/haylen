@@ -48,6 +48,7 @@ from haylen.platforms.desktop.desktop_project import DesktopProject
 from haylen.platforms.desktop.desktop_steam import DesktopSteam
 from haylen.platforms.desktop.desktop_ui_tests import DesktopUiTests
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
@@ -162,6 +163,7 @@ class DesktopBackend(PlatformBackend):
                     *LinuxToolchain.cmake_options(compilers),
                 ]
             )
+        ToolchainRequirements.check(prepared.product.primary, DesktopContributions.toolchain(prepared.product.platform, tree.folder))
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
         Folders.remove(folders.products)
         self.context.process.run(["cmake", "--install", tree.folder, "--config", configuration, "--prefix", folders.products])

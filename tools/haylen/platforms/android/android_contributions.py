@@ -1,12 +1,18 @@
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import ClassVar
 
+from haylen.core.tooling_context import ToolingContext
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
 from haylen.platforms.android.android_platform import AndroidPlatform
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
+from haylen.toolchains.android_ndk import AndroidNdk
+from haylen.toolchains.gradle import Gradle
+from haylen.toolchains.java import Java
 
 
 class AndroidContributions:
@@ -22,6 +28,17 @@ class AndroidContributions:
     COMPILE_SDK = 37
     COMPILE_SDK_MINOR = 2
     TARGET_SDK = 37
+    # The Android Gradle plugin and the Kotlin that every generated project builds with.
+    ANDROID_GRADLE_PLUGIN = "9.5.1"
+    KOTLIN = "2.4.21"
+    TOOLS: ClassVar[dict[str, str]] = {
+        "androidGradlePlugin": "the Android Gradle plugin",
+        "compileSdk": "the compile SDK",
+        "gradle": "Gradle",
+        "java": "the JDK",
+        "kotlin": "Kotlin",
+        "ndk": "the NDK",
+    }
     PLATFORMS = frozenset({AndroidPlatform.PLATFORM})
 
     @staticmethod
@@ -87,10 +104,26 @@ class AndroidContributions:
             for name, fields, required, identity, merge, description in entries
         }
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(AndroidContributions.PLATFORMS, "joins the intent filters of the link activity of the app")
+        types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(AndroidContributions.PLATFORMS, AndroidContributions.TOOLS)
         # Android starts an app through its activity alone, so it takes no helper executable and no launcher.
         product = CoreContributions.product_types(AndroidContributions.PLATFORMS, "Android places in the jniLibs folder of its ABI")
         types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
         return types
+
+    @staticmethod
+    def toolchain(context: ToolingContext) -> dict[str, ToolchainRequirements.Tool]:
+        """The tools of the build that plugins name in their `toolchainRequirement`: the JDK of this machine and the tools that the generated project pins."""
+        pins = {
+            "androidGradlePlugin": AndroidContributions.ANDROID_GRADLE_PLUGIN,
+            "compileSdk": f"{AndroidContributions.COMPILE_SDK}.{AndroidContributions.COMPILE_SDK_MINOR}",
+            "gradle": Gradle.VERSION,
+            "kotlin": AndroidContributions.KOTLIN,
+            "ndk": AndroidNdk.VERSION,
+        }
+        tools = {name: ToolchainRequirements.Tool(AndroidContributions.TOOLS[name], lambda pin=pin: pin, True, "") for name, pin in pins.items()}
+        java = Java(context.environment)
+        tools["java"] = ToolchainRequirements.Tool("the JDK", lambda: java.version(context.process), False, 'Install a newer JDK and set "JAVA_HOME" to its folder.')
+        return tools
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

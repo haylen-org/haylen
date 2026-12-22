@@ -33,6 +33,7 @@ class AndroidBackendTest:
             "license",
             "productFile",
             "productLibrary",
+            "toolchainRequirement",
             "urlScheme",
         ]
         assert registry.plugin_parts() == {"android": frozenset({"android"}), "engine": frozenset({"android"})}

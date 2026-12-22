@@ -4,11 +4,15 @@ from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
+from haylen.core.process import Process
 from haylen.model.tool_status import ToolStatus
 
 
 class Java:
     """The JDK that Gradle and the Android tools use: the one of `JAVA_HOME`, or else the one on the path."""
+
+    # The JDK answers its version in under a second, so the bound only tells a command that hangs from one that a busy machine starts slowly.
+    ANSWER_SECONDS = 60
 
     def __init__(self, environment: Mapping[str, str]) -> None:
         self.environment = environment
@@ -26,6 +30,15 @@ class Java:
         if found is None:
             raise MissingToolchainError(f'The command "{name}" of the JDK was not found. Install JDK 17 or newer and set "JAVA_HOME" to its folder.')
         return found
+
+    def version(self, process: Process) -> str | None:
+        """The first line that the JDK writes about its version, such as `openjdk version "21.0.2"`, or nothing without a JDK."""
+        found = self.find("java")
+        if found is None:
+            return None
+        answer = process.attempt([found, "-version"], seconds=Java.ANSWER_SECONDS)
+        lines = answer.error_text.strip().splitlines() or answer.text.strip().splitlines()
+        return lines[0] if answer.code == 0 and lines else None
 
     def status(self) -> ToolStatus:
         found = self.find("java")

@@ -7,13 +7,13 @@ buildscript {
 {{REPOSITORIES}}
     }
     dependencies {
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:{{KOTLIN}}")
 {{GRADLE_PLUGINS}}
     }
 }
 
 plugins {
-    id("com.android.application") version "9.5.1" apply false
-    id("com.android.library") version "9.5.1" apply false
-    id("com.android.asset-pack") version "9.5.1" apply false
+    id("com.android.application") version "{{ANDROID_GRADLE_PLUGIN}}" apply false
+    id("com.android.library") version "{{ANDROID_GRADLE_PLUGIN}}" apply false
+    id("com.android.asset-pack") version "{{ANDROID_GRADLE_PLUGIN}}" apply false
 }

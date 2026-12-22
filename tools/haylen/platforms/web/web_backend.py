@@ -35,6 +35,7 @@ from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
 from haylen.platforms.web.web_verifier import WebVerifier
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.build_tools import BuildTools
 
 
@@ -78,6 +79,7 @@ class WebBackend(PlatformBackend):
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the site project, after the staged package in Debug, or the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
+        ToolchainRequirements.check(product.primary, WebContributions.toolchain())
         preparation = Preparation(self.context, product, folders, WebBackend.NAME, WebBackend.VERSION, WebProject.TEMPLATE)
         release = product.configuration is Configuration.RELEASE
         content = None

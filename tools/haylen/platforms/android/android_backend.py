@@ -48,6 +48,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.android_ui_tests import AndroidUiTests
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.android.bundletool import Bundletool
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -110,6 +111,7 @@ class AndroidBackend(PlatformBackend):
         return EnvironmentReport(tools=tools, problems=())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
+        ToolchainRequirements.check(product.primary, AndroidContributions.toolchain(self.context))
         preparation = Preparation(self.context, product, folders, AndroidBackend.NAME, AndroidBackend.VERSION, AndroidTemplate.FOLDER)
         sdk = AndroidSdk(self.context.environment).folder
         cmake = BuildTools.CMAKE.require().parent.parent

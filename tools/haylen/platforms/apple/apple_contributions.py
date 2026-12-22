@@ -3,12 +3,15 @@ from types import MappingProxyType
 from typing import ClassVar
 
 from haylen.core.frozen import Frozen
+from haylen.core.tooling_context import ToolingContext
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
 from haylen.platforms.apple.ios_devices import IosDevices
+from haylen.platforms.apple.xcode_tools import XcodeTools
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
 
 
 class AppleContributions:
@@ -131,12 +134,19 @@ class AppleContributions:
             description="A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(platforms, "joins the URL types of the Info.plist")
+        types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(platforms, {"xcode": "Xcode"})
         # The system starts the executable of the bundle, so Apple apps take no launcher, and only a Mac app runs helper executables of its own.
         product = CoreContributions.product_types(platforms, "the app embeds and signs when it is dynamic and links when it is static")
         types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
         helpers = CoreContributions.product_types(frozenset({"macos"}), "the app keeps in its folder Contents/Helpers, signed with its hardened runtime")
         types[CoreContributions.HELPER_EXECUTABLE] = helpers[CoreContributions.HELPER_EXECUTABLE]
         return MappingProxyType(types)
+
+    @staticmethod
+    def toolchain(context: ToolingContext) -> dict[str, ToolchainRequirements.Tool]:
+        """The tools of the build that plugins name in their `toolchainRequirement`: the Xcode of this Mac."""
+        advice = f"Install a newer Xcode. {XcodeTools.XCODE_HINT}"
+        return {"xcode": ToolchainRequirements.Tool("Xcode", lambda: XcodeTools.xcode(context.process).version, False, advice)}
 
     @staticmethod
     def parts() -> Mapping[str, frozenset[str]]:

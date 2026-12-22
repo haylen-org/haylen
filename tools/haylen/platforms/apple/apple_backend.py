@@ -42,6 +42,7 @@ from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.platforms.apple.xcode_tools import XcodeTools
+from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.apple_devices import AppleDevices
 
 
@@ -86,6 +87,7 @@ class AppleBackend(PlatformBackend):
         target = ApplePlatform.named(product.target_name)
         if target.device:
             product.app.require_identifier(f'Signing an app for a device of "{target.name}" needs an identifier that Apple registers for your team')
+        ToolchainRequirements.check(product.primary, AppleContributions.toolchain(self.context))
         project = AppleProject(self.context, product, target, folders)
         preparation = Preparation(self.context, product, folders, AppleBackend.NAME, AppleBackend.VERSION, AppleProject.TEMPLATE)
         current = product.configuration is Configuration.DEBUG and preparation.is_current()

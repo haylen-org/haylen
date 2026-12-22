@@ -203,6 +203,8 @@ class AndroidProject:
             "MODULES": included,
             "GRADLE_PLUGINS": "\n".join(f"        classpath({kotlin(f'{identifier}:{identifier}.gradle.plugin:{version}')})" for identifier, version in self.plugins.gradle_plugins),
             "GRADLE_VERSION": Gradle.VERSION,
+            "ANDROID_GRADLE_PLUGIN": AndroidContributions.ANDROID_GRADLE_PLUGIN,
+            "KOTLIN": AndroidContributions.KOTLIN,
             "GRADLE_SHA256": Gradle.SHA256,
             "NAMESPACE": kotlin(app.identifier),
             "NDK_VERSION": kotlin(AndroidNdk.VERSION),
