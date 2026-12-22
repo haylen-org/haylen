@@ -140,6 +140,7 @@ void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
     }
 
     adapterName = direct3d::Adapter::getName(*adapter.Get());
+    adapterLuid = direct3d::Adapter::getLuid(*adapter.Get());
 }
 
 void Device::readCapabilities() {
@@ -233,7 +234,7 @@ const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
 }
 
 NativeHandles Device::getNativeHandles() const noexcept {
-    return {.api = Api::Direct3D11, .device = reinterpret_cast<std::uintptr_t>(device.Get())};
+    return {.api = Api::Direct3D11, .device = reinterpret_cast<std::uintptr_t>(device.Get()), .adapter = adapterLuid};
 }
 
 std::string Device::getAdapterName() const {

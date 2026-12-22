@@ -88,7 +88,8 @@
         {"name": "config", "type": "u64", "documentation": "The `GLXFBConfig` of GLX or the `EGLConfig` of EGL."},
         {"name": "context", "type": "u64", "documentation": "The `HGLRC` of WGL, the `GLXContext` of GLX or the `EGLContext` of EGL."},
         {"name": "drawable", "type": "u64", "documentation": "The `GLXDrawable` of GLX."},
-        {"name": "visual", "type": "u64", "documentation": "The id of the visual of X11 of GLX."}
+        {"name": "visual", "type": "u64", "documentation": "The id of the visual of X11 of GLX."},
+        {"name": "adapter", "type": "u64", "documentation": "The GPU of the device, on which a producer makes the buffers of the frames that the device imports: the LUID of the adapter of Windows of Direct3D and Vulkan, its `LowPart` in the low 32 bits and its `HighPart` in the high 32 bits, and the major number of the DRM render node of Vulkan on Linux in the high 32 bits with its minor number in the low 32 bits, or 0 where the device names none."}
       ]
     }
   ],

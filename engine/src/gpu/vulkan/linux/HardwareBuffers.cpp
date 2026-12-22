@@ -6,7 +6,9 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
+#include <vector>
 
 #include "gpu/vulkan/Context.hpp"
 
@@ -35,6 +37,32 @@ std::uint8_t HardwareBuffers::getFrameFormats() noexcept {
 // The producers of Linux hand their DMA-BUFs from outside Vulkan in a layout that keeps their contents, which Vulkan names the general layout.
 HardwareBuffers::Acquire HardwareBuffers::getAcquire() noexcept {
     return {.queueFamily = VK_QUEUE_FAMILY_FOREIGN_EXT, .layout = VK_IMAGE_LAYOUT_GENERAL};
+}
+
+// Vulkan names the DRM render node of a GPU through `VK_EXT_physical_device_drm`, which a GPU without it lacks.
+std::uint64_t HardwareBuffers::getAdapter(const Context& context) {
+    const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
+    std::uint32_t count = 0;
+    Context::check(vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr), "list the extensions of the GPU");
+    std::vector<VkExtensionProperties> extensions(count);
+    Context::check(vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, extensions.data()), "list the extensions of the GPU");
+    const bool named = std::ranges::any_of(extensions, [](const VkExtensionProperties& extension) { return std::strcmp(extension.extensionName, VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME) == 0; });
+    if (!named) {
+        return 0;
+    }
+
+    VkPhysicalDeviceDrmPropertiesEXT drm{};
+    drm.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT;
+    VkPhysicalDeviceProperties2 properties{};
+    properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+    properties.pNext = &drm;
+    vkGetPhysicalDeviceProperties2(physicalDevice, &properties);
+    if (drm.hasRender != VK_TRUE) {
+        return 0;
+    }
+
+    const auto major = static_cast<std::uint64_t>(drm.renderMajor);
+    return (major << 32U) | static_cast<std::uint32_t>(drm.renderMinor);
 }
 
 // The frames of Linux present through the swapchain, so the device draws into no buffer of the platform.

@@ -125,6 +125,7 @@ void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
     enableDebugLayers(validation);
     HResult::check(D3D12CreateDevice(adapter.Get(), oldest, IID_PPV_ARGS(device.GetAddressOf())), "start Direct3D 12 at the feature level that it needs");
     adapterName = direct3d::Adapter::getName(*adapter.Get());
+    adapterLuid = direct3d::Adapter::getLuid(*adapter.Get());
 
     D3D12_FEATURE_DATA_ROOT_SIGNATURE signature{.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_1};
     if (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_ROOT_SIGNATURE, &signature, sizeof(signature))) || signature.HighestVersion < D3D_ROOT_SIGNATURE_VERSION_1_1) {
@@ -265,7 +266,7 @@ const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
 }
 
 NativeHandles Device::getNativeHandles() const noexcept {
-    return {.api = Api::Direct3D12, .device = reinterpret_cast<std::uintptr_t>(device.Get()), .queue = reinterpret_cast<std::uintptr_t>(queue.Get())};
+    return {.api = Api::Direct3D12, .device = reinterpret_cast<std::uintptr_t>(device.Get()), .queue = reinterpret_cast<std::uintptr_t>(queue.Get()), .adapter = adapterLuid};
 }
 
 std::string Device::getAdapterName() const {

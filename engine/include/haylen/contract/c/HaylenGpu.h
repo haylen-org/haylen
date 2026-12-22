@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `03d977c67078b070c60021d6521bcb9df897dd401e0e8bd89f1b3020532f8970`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `d181ed6fcb0cb42c168a40a4d70c7f25874f4c2302b3dc17e344834df3056600`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -41,6 +41,7 @@ typedef struct HaylenGpuNativeHandles {
     uint64_t context;
     uint64_t drawable;
     uint64_t visual;
+    uint64_t adapter;
 } HaylenGpuNativeHandles;
 
 // The id of the type of `HaylenGpuNativeHandles`, the hash of `haylen.gpu.NativeHandles`.

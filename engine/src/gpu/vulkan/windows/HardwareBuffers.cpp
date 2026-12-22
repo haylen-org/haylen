@@ -3,6 +3,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <cstring>
 
 #include "gpu/vulkan/Context.hpp"
 
@@ -31,6 +32,26 @@ std::uint8_t HardwareBuffers::getFrameFormats() noexcept {
 // Direct3D hands its textures from outside Vulkan in a layout that keeps their contents, which Vulkan names the general layout.
 HardwareBuffers::Acquire HardwareBuffers::getAcquire() noexcept {
     return {.queueFamily = VK_QUEUE_FAMILY_EXTERNAL, .layout = VK_IMAGE_LAYOUT_GENERAL};
+}
+
+// Vulkan names the adapter of Windows of a GPU by its LUID.
+std::uint64_t HardwareBuffers::getAdapter(const Context& context) {
+    VkPhysicalDeviceIDProperties identity{};
+    identity.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
+    VkPhysicalDeviceProperties2 properties{};
+    properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+    properties.pNext = &identity;
+    vkGetPhysicalDeviceProperties2(context.getPhysicalDevice(), &properties);
+    if (identity.deviceLUIDValid != VK_TRUE) {
+        return 0;
+    }
+
+    // The bytes of the LUID are the `LowPart` and then the `HighPart` of the `LUID` of Windows.
+    std::uint32_t low = 0;
+    std::uint32_t high = 0;
+    std::memcpy(&low, identity.deviceLUID, sizeof(low));
+    std::memcpy(&high, identity.deviceLUID + sizeof(low), sizeof(high));
+    return (static_cast<std::uint64_t>(high) << 32U) | low;
 }
 
 // The frames of Windows present through the swapchain, so the device draws into no buffer of the platform.

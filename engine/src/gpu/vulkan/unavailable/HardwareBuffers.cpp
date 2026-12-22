@@ -23,6 +23,10 @@ HardwareBuffers::Acquire HardwareBuffers::getAcquire() noexcept {
     return {};
 }
 
+std::uint64_t HardwareBuffers::getAdapter(const Context&) {
+    return 0;
+}
+
 std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context&, VkExtent2D, VkFormat) {
     return std::nullopt;
 }

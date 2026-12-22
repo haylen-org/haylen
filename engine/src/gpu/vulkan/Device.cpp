@@ -59,6 +59,7 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
         labels = instance->hasDebugUtils() && vkCmdBeginDebugUtilsLabelEXT != nullptr;
         createFrames();
         fillCapabilities();
+        adapter = HardwareBuffers::getAdapter(*context);
         readDriverIssues();
         swapchainTarget.depth = context->getDepthStencilFormat();
         extendedRange = settings.extendedRange;
@@ -357,7 +358,7 @@ const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
 }
 
 NativeHandles Device::getNativeHandles() const noexcept {
-    return {.api = Api::Vulkan, .instance = Context::toHandle(context->getInstance()), .physicalDevice = Context::toHandle(context->getPhysicalDevice()), .device = Context::toHandle(context->getDevice()), .queue = Context::toHandle(context->getQueue()), .queueFamily = context->getQueueFamily(), .queueIndex = 0};
+    return {.api = Api::Vulkan, .instance = Context::toHandle(context->getInstance()), .physicalDevice = Context::toHandle(context->getPhysicalDevice()), .device = Context::toHandle(context->getDevice()), .queue = Context::toHandle(context->getQueue()), .queueFamily = context->getQueueFamily(), .queueIndex = 0, .adapter = adapter};
 }
 
 std::string Device::getAdapterName() const {

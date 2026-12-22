@@ -47,6 +47,9 @@ class HardwareBuffers final {
     [[nodiscard]] static std::uint8_t getFrameFormats() noexcept;
     [[nodiscard]] static Acquire getAcquire() noexcept;
 
+    // The GPU of the device as `gpu::NativeHandles::adapter` names it for producers, or 0 where the system names none.
+    [[nodiscard]] static std::uint64_t getAdapter(const Context& context);
+
     // Makes an image that the passes draw into in a buffer of the size and the color format, or nothing for a format that no buffer of the platform holds. Throws `std::runtime_error` when the platform or Vulkan refuses the buffer.
     [[nodiscard]] static std::optional<Image> make(const Context& context, VkExtent2D extent, VkFormat format);
 

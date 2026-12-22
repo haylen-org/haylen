@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 179 of the contract.
+The engine follows version 180 of the contract.
 
 ## The context ai
 
@@ -2028,6 +2028,7 @@ The objects of the graphics API that a GPU device draws with, as the API of the 
 | `context` | `u64` | The `HGLRC` of WGL, the `GLXContext` of GLX or the `EGLContext` of EGL. |
 | `drawable` | `u64` | The `GLXDrawable` of GLX. |
 | `visual` | `u64` | The id of the visual of X11 of GLX. |
+| `adapter` | `u64` | The GPU of the device, on which a producer makes the buffers of the frames that the device imports: the LUID of the adapter of Windows of Direct3D and Vulkan, its `LowPart` in the low 32 bits and its `HighPart` in the high 32 bits, and the major number of the DRM render node of Vulkan on Linux in the high 32 bits with its minor number in the low 32 bits, or 0 where the device names none. |
 
 ### `haylen.gpu.Device`
 

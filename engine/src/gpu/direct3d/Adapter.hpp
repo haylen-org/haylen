@@ -4,6 +4,7 @@
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,9 @@ class Adapter final {
     [[nodiscard]] static Microsoft::WRL::ComPtr<IDXGIAdapter1> getSoftware(IDXGIFactory6& factory);
 
     [[nodiscard]] static std::string getName(IDXGIAdapter1& adapter);
+
+    // The LUID of the adapter, its `LowPart` in the low 32 bits and its `HighPart` in the high 32 bits, as `gpu::NativeHandles::adapter` holds it.
+    [[nodiscard]] static std::uint64_t getLuid(IDXGIAdapter1& adapter);
 
     // Whether the display shows frames as soon as they are presented without waiting for its refresh, which a swapchain without vertical sync uses.
     [[nodiscard]] static bool canTear(IDXGIFactory6& factory) noexcept;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b799351cd0a92f1cbc9ee1b75f5dbf00dc29650fde3b76cd3d283ce829805741`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c53b23b4bac18ebb27cc4aeb2caced10cdcead9bf509874102042ade1c0a14a7`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,7 @@ struct NativeHandles {
     std::uint64_t context{};
     std::uint64_t drawable{};
     std::uint64_t visual{};
+    std::uint64_t adapter{};
     const HaylenStruct* next = nullptr;
 
     [[nodiscard]] static HaylenGpuNativeHandles toC(const NativeHandles& value) noexcept {
@@ -44,6 +45,7 @@ struct NativeHandles {
         result.context = value.context;
         result.drawable = value.drawable;
         result.visual = value.visual;
+        result.adapter = value.adapter;
         return result;
     }
     [[nodiscard]] static NativeHandles fromC(const HaylenGpuNativeHandles& value) noexcept {
@@ -61,6 +63,7 @@ struct NativeHandles {
         result.context = value.context;
         result.drawable = value.drawable;
         result.visual = value.visual;
+        result.adapter = value.adapter;
         result.next = value.header.next;
         return result;
     }

@@ -100,6 +100,13 @@ std::string Adapter::getName(IDXGIAdapter1& adapter) {
     return core::WideText::toUtf8(desc.Description);
 }
 
+std::uint64_t Adapter::getLuid(IDXGIAdapter1& adapter) {
+    DXGI_ADAPTER_DESC1 desc{};
+    adapter.GetDesc1(&desc);
+    const auto high = static_cast<std::uint64_t>(static_cast<std::uint32_t>(desc.AdapterLuid.HighPart));
+    return (high << 32U) | desc.AdapterLuid.LowPart;
+}
+
 bool Adapter::canTear(IDXGIFactory6& factory) noexcept {
     BOOL allowed = FALSE;
     return SUCCEEDED(factory.CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed, sizeof(allowed))) && allowed == TRUE;

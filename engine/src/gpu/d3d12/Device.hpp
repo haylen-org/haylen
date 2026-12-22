@@ -420,6 +420,7 @@ class Device final : public gpu::Device {
     std::unique_ptr<direct3d::DebugMessages> messages;
     std::unique_ptr<direct3d::ShaderCompiler> compiler;
     std::string adapterName;
+    std::uint64_t adapterLuid = 0;
     Capabilities capabilities;
     bool dred = false;
     // Whether the options asked for extended range, and whether the swapchains hold it, which the device settles when it is made from what the driver shows, with the format that their pipelines draw into.

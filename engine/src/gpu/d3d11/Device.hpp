@@ -377,6 +377,7 @@ class Device final : public gpu::Device {
     std::unique_ptr<direct3d::DebugMessages> messages;
     std::unique_ptr<direct3d::ShaderCompiler> compiler;
     std::string adapterName;
+    std::uint64_t adapterLuid = 0;
     Capabilities capabilities;
     bool lost = false;
 
