@@ -52,6 +52,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, ior = 1.33, thickness = 0.1, attenuationColor = {r = 0.5, g = 1, b = 1, a = 1}, attenuationDistance = 2}) glass.thickness = 0.2 return f(glass.transmission, glass.ior) .. ' ' .. f(glass.thickness, glass.attenuationDistance) .. ' ' .. f(glass.attenuationColor.r) .. ' ' .. tostring(graphics3d.newMaterial().attenuationDistance == math.huge)"), "1.00 1.33 0.20 2.00 0.50 true");
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, refraction = 'sphere'}) local default = graphics3d.newMaterial().refraction glass.refraction = 'planar' return default .. ' ' .. glass.refraction"), "thin planar");
     EXPECT_NE(lua("graphics3d.newMaterial({refraction = 'cube'})").find("cube"), std::string::npos);
+    EXPECT_EQ(lua("local studio = require('haylen.lighting3d').newEnvironment({sky = 'studio'}) local paint = graphics3d.newMaterial({reflectionEnvironment = studio}) local shared = tostring(paint.reflectionEnvironment == studio) paint.reflectionEnvironment = nil return tostring(material.reflectionEnvironment) .. ' ' .. shared .. ' ' .. tostring(paint.reflectionEnvironment)"), "nil true nil");
 
     EXPECT_EQ(lua("return material.model .. ' ' .. f(material.metallic, material.roughness)"), "lit 0.00 0.50");
     fixture.runLua("material.model = 'unlit' material.metallic = 1 material.roughness = 0.2");

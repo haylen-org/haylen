@@ -56,6 +56,7 @@
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
@@ -891,6 +892,22 @@ TEST_P(GpuRenderer3DTest, ReflectsTheAmbientAndHemisphereLightsAsASkyOfTheirColo
     const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
     EXPECT_NEAR(seen.r, 0.216F, kLightTolerance);
     EXPECT_NEAR(seen.b, 0.0F, kLightTolerance);
+}
+
+// A smooth metal reflects the environment of its material in place of the environment of its world, so a gray metal facing the eye reflects the 0.216 of the blue sky of radiance 1 of its material and nothing of the red sky of its world.
+TEST_P(GpuRenderer3DTest, ReflectsTheEnvironmentOfItsMaterialInPlaceOfTheEnvironmentOfItsWorld) {
+    const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+    if (!halves.render || !halves.filter || !halves.mipmaps) {
+        GTEST_SKIP() << "The device draws, filters or makes the mip levels of no images of half floats, so it bakes no environments.";
+    }
+
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .resolution = 16}));
+    const lighting3d::Environment3D blue = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .resolution = 16});
+    const graphics3d::Material3D metal = graphics3d::Material3D::create({.baseColor = kGray, .metallic = 1.0F, .roughness = 0.0F, .reflectionEnvironment = blue});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {metal}}));
+    const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(seen.b, 0.216F, kLightTolerance);
+    EXPECT_NEAR(seen.r, 0.0F, kLightTolerance);
 }
 
 // A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, a spot light straight above and a point light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.

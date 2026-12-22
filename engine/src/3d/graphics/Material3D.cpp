@@ -318,6 +318,10 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("An unlit material lets no light through, so its transmission must be 0. Make it lit, or set its transmission to 0.");
     }
 
+    if (options.reflectionEnvironment && options.model == Model::Unlit) {
+        throw std::invalid_argument("An unlit material reflects nothing, so it takes no reflection environment. Make it lit, or leave out its reflection environment.");
+    }
+
     if (options.transmission > 0.0F && (options.alphaMode == AlphaMode::Mask || options.alphaMode == AlphaMode::Hashed)) {
         throw std::invalid_argument("A material with transmission takes the alpha mode \"opaque\" or \"blend\", since light passes through all of it.");
     }

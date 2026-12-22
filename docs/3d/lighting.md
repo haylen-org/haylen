@@ -90,6 +90,24 @@ The `ambientIntensity` scales the ambient light and the `reflectionIntensity` sc
 
 A surface mirrors the sky around it by its roughness. A mirror shows the sky sharp, and a rough surface shows it blurred, since its microscopic facets spread the light that reaches it. The share of the sky that a surface sends to the eye grows at grazing angles, as the edge of a lake mirrors more of the sky than the water under your feet. The renderer reads that share from a table of the reflection of GGX that the engine embeds, by the roughness and the angle of the view, and the clear coat of a material mirrors the sky once more at the roughness of its coat.
 
+### The reflection environment of a material
+
+A material can mirror an environment of its own instead of the environment of its view. Its `reflectionEnvironment` takes the place of the environment of the view for the reflections of the surface and for the sky that shows through a transmissive surface, while the ambient light stays that of the view. A car in a showroom mirrors the soft lights of the studio while the sun of the scene lights it, and a gem mirrors a bright studio that the scene around it does not show. The renderer bakes the environment of a material once, as it bakes the environment of a world, and every material that names the same environment shares that bake. Only a lit material reflects, so an unlit material with a reflection environment raises an error.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+
+local studio = lighting3d.newEnvironment({sky = 'studio', reflectionIntensity = 1.5})
+local paint = graphics3d.newMaterial({
+    baseColor = '#B3261E',
+    metallic = 0.6,
+    roughness = 0.2,
+    clearcoat = 1,
+    reflectionEnvironment = studio,
+})
+```
+
 ## Backgrounds
 
 The `background` of an environment is what a view that clears to `'environment'` shows behind its surfaces. It takes its own `blur`, from 0, sharp, to 1, as blurred as the roughest reflection, its own `intensity` and its own `rotation`, which adds to the rotation of the sky. A product shot keeps a sharp studio in the reflections of a watch and a soft blur behind it, so the eye stays on the watch.

@@ -417,6 +417,16 @@ struct Renderer3D::State {
         std::uint32_t count = 0;
     };
 
+    // An environment that the materials of the draws of a view reflect in place of the environment of the view, with its bake of the frame and the lights block of the view with the reflection of that environment, in a buffer of its own that the lit draws of those materials bind, and whether a draw of the frame lists it.
+    struct ReflectionEnvironment {
+        lighting3d::Environment3D environment;
+        std::optional<EnvironmentBaker3D::Bake> bake;
+        bool listed = false;
+        LightsBlock lights;
+        graphics::Buffer buffer;
+        std::optional<LightsBlock> written;
+    };
+
     // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
     struct View {
         std::shared_ptr<RenderWorld3D> world;
@@ -504,6 +514,7 @@ struct Renderer3D::State {
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         float environmentRotation = 0.0F;
+        std::vector<ReflectionEnvironment> reflectionEnvironments;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
         graphics::Buffer lightsBuffer;
@@ -1208,6 +1219,10 @@ struct Renderer3D::State {
     void cull(View& view) const;
     void takePasses(View& view) const;
     static void listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
+    static void takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment);
+    void prepareReflectionEnvironments(View& view);
+    [[nodiscard]] bool writeReflectionEnvironments(View& view);
+    [[nodiscard]] static const ReflectionEnvironment* findReflectionEnvironment(const View& view, const Material3D& material) noexcept;
     void follow(View& view, const View& leader) const;
     [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
     [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
@@ -3060,6 +3075,87 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const Mesh3D& mes
     view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
     view.readsTime = view.readsTime || readsTime(material);
     view.softDraws += isSoft(material) ? 1U : 0U;
+    if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
+        takeReflectionEnvironment(view, *environment);
+    }
+}
+
+// A view lists each environment that its draws reflect once a frame, and folds its number and version into its digest, so a change of the environment keeps the view from holding still.
+void Renderer3D::State::takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment) {
+    auto found = std::ranges::find(view.reflectionEnvironments, environment, &ReflectionEnvironment::environment);
+    if (found == view.reflectionEnvironments.end()) {
+        view.reflectionEnvironments.push_back({.environment = environment});
+        found = std::prev(view.reflectionEnvironments.end());
+    }
+
+    if (found->listed) {
+        return;
+    }
+
+    found->listed = true;
+    view.digest = fold(fold(view.digest, environment.getId()), environment.getVersion());
+}
+
+// A view of a group camera reflects what the draws of its leader reflect. The environments that no draw of the frame lists leave the view, and the others take their bakes of the frame, which a device that bakes no environments leaves empty, so their draws reflect the environment of the view.
+void Renderer3D::State::prepareReflectionEnvironments(View& view) {
+    const View& leader = views[view.leader];
+    if (&leader != &view) {
+        for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+            reflection.listed = false;
+        }
+
+        for (const ReflectionEnvironment& reflection : leader.reflectionEnvironments) {
+            if (reflection.listed) {
+                takeReflectionEnvironment(view, reflection.environment);
+            }
+        }
+    }
+
+    std::erase_if(view.reflectionEnvironments, [](const ReflectionEnvironment& reflection) { return !reflection.listed; });
+    for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+        reflection.bake = environments.request(reflection.environment, frame);
+    }
+}
+
+// Each environment that a view reflects takes the lights block of the view with the reflection intensity, the mip levels and the turn of its own sky, while the ambient light stays that of the view, and the block goes with the upload when it changed. Returns whether every block stayed as it was.
+bool Renderer3D::State::writeReflectionEnvironments(View& view) {
+    bool kept = true;
+    for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+        if (!reflection.bake) {
+            continue;
+        }
+
+        const float rotation = reflection.environment.getOptions().rotation;
+        reflection.lights = view.lights;
+        reflection.lights.environment[0] = reflection.bake->reflectionIntensity;
+        reflection.lights.environment[1] = static_cast<float>(reflection.bake->levels - 1);
+        reflection.lights.environmentTurn = {std::cos(rotation), std::sin(rotation), 0.0F, 0.0F};
+        if (reflection.written == reflection.lights) {
+            continue;
+        }
+
+        if (!reflection.buffer.isValid()) {
+            reflection.buffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-reflection"});
+        }
+
+        device.writeBuffer(reflection.buffer, 0, std::as_bytes(std::span(&reflection.lights, 1)));
+        reflection.written = reflection.lights;
+        stats.uploadedBytes += sizeof(LightsBlock);
+        kept = false;
+    }
+
+    return kept;
+}
+
+// The environment that a material reflects in place of the environment of the view, once its bake of the frame is there.
+const Renderer3D::State::ReflectionEnvironment* Renderer3D::State::findReflectionEnvironment(const View& view, const Material3D& material) noexcept {
+    const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment;
+    if (!environment) {
+        return nullptr;
+    }
+
+    const auto found = std::ranges::find(view.reflectionEnvironments, *environment, &ReflectionEnvironment::environment);
+    return found != view.reflectionEnvironments.end() && found->bake ? &*found : nullptr;
 }
 
 // Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
@@ -3073,6 +3169,10 @@ void Renderer3D::State::cull(View& view) const {
     const math::Vec3 forward = sight.getForward();
     view.draws.clear();
     view.instances = 0;
+    for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+        reflection.listed = false;
+    }
+
     view.culled = 0;
     view.distanceCulled = 0;
     view.occlusionCulled = 0;
@@ -5646,7 +5746,8 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
+    bindings.uniformBuffers[kLightsBlock] = {.buffer = (reflection != nullptr ? reflection->buffer : view.lightsBuffer).getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if ((bits & kLitBit) != 0 && tier == Tier3D::Modern) {
         bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
@@ -5659,7 +5760,11 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 
     if ((bits & kLitBit) != 0) {
         bindings.samplers[kLinearSamplerSlot] = linearSampler;
-        bindings.textures[kEnvironmentSlot] = view.environment ? view.environment->cube : device.getWhiteTexture(gpu::Device::TextureType::Cube).getResource()->getImage();
+        if (reflection != nullptr) {
+            bindings.textures[kEnvironmentSlot] = reflection->bake->cube;
+        } else {
+            bindings.textures[kEnvironmentSlot] = view.environment ? view.environment->cube : device.getWhiteTexture(gpu::Device::TextureType::Cube).getResource()->getImage();
+        }
     }
 
     const Material3D::Options& options = material.getOptions();
@@ -7372,6 +7477,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.collectOutlines(current.views[index]);
         current.collectPostMasks(current.views[index]);
         current.prepareDebug(current.views[index]);
+        current.prepareReflectionEnvironments(current.views[index]);
         current.prepareSurfaces(current.views[index]);
         current.prepareOutlines(current.views[index]);
         current.preparePostMasks(current.views[index]);
@@ -7442,7 +7548,8 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
-        const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged;
+        const bool reflectionsKept = current.writeReflectionEnvironments(view);
+        const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged && reflectionsKept;
         const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
         const bool drawsKept = view.digest == view.previousDigest && !view.readsTargets;
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();

@@ -892,6 +892,33 @@ TEST_F(Renderer3DTest, BakesTheEnvironmentOnceAndDrawsItsBackground) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The materials that reflect one environment of their own share one bake of it, in passes before the views of the frame, while the world keeps none, and a change of the reflection intensity of that environment bakes nothing and sends the view only the lights block of the reflection.
+TEST_F(Renderer3DTest, BakesTheReflectionEnvironmentOfMaterialsOnceForAllOfThem) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    fixture.frames(2);
+    const std::size_t plain = getGpu().getLastFrame().passes.size();
+
+    // A sky of one color of 16 pixels draws its six faces and filters the two levels of its reflection cube once for both materials.
+    lighting3d::Environment3D studio = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16});
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.reflectionEnvironment = studio})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.reflectionEnvironment = studio})));
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain + 6U + 12U);
+
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain);
+    const int stillWrites = getGpu().getLastFrame().bufferWrites;
+
+    lighting3d::Environment3D::Options options = studio.getOptions();
+    options.reflectionIntensity = 0.5F;
+    studio.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain);
+    EXPECT_EQ(getGpu().getLastFrame().bufferWrites, stillWrites + 1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The depth prepass draws the opaque surfaces of a view before the view lights them, and surfaces of the overlay queue stay out of the G-buffer of the effects and out of the shadows.
 TEST_F(Renderer3DTest, DrawsTheDepthOfOpaqueSurfacesFirstAndKeepsOverlaysOutOfTheGBuffer) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));

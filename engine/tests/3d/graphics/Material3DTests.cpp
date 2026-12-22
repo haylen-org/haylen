@@ -8,6 +8,7 @@
 
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -129,6 +130,15 @@ TEST_F(Material3DTest, TakesTransmissionOnlyForALitSurfaceThatItPassesThroughWho
     EXPECT_THROW(static_cast<void>(Material3D::create({.attenuationColor = {.g = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.model = Material3D::Model::Unlit, .transmission = 0.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed, .transmission = 0.5F})), std::invalid_argument);
+}
+
+// A lit material reflects an environment of its own, which every handle of the environment shares, and an unlit one reflects nothing.
+TEST_F(Material3DTest, TakesAReflectionEnvironmentOnlyForALitSurface) {
+    const lighting3d::Environment3D studio = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio});
+    Material3D material = Material3D::create({.reflectionEnvironment = studio});
+    EXPECT_EQ(material.getOption<&Material3D::Options::reflectionEnvironment>(), studio);
+    EXPECT_THROW(material.setOption<&Material3D::Options::model>(Material3D::Model::Unlit), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.model = Material3D::Model::Unlit, .reflectionEnvironment = studio})), std::invalid_argument);
 }
 
 // A surface fades with the distance either way between two distances of 0 or more, only as the standard surface of a hashed or blended material.
