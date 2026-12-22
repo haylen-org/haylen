@@ -1,4 +1,4 @@
-// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. The app takes landscape and focuses its first field on its own as its sheet opens. A phone held in portrait shows the turn screen, under which no text field of the page takes the focus, and once it turns, the field that the app focused waits for a tap before its text field takes the focus, also a field that the app focuses right after the person tapped a button, so no keyboard of a phone opens for a field that the person did not tap, while a desktop window gives that text field the focus at once. Each field must take the keys typed after its press, also the second text field while the first one edits through the same text field of the page and the secret field while the second one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
+// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. The app takes landscape and focuses its first field on its own as its sheet opens. A phone held in portrait shows the turn screen, under which no text field of the page takes the focus, and once it turns, the field that the app focused waits for a tap before its text field takes the focus, also a field that the app focuses right after the person tapped a button, so no keyboard of a phone opens for a field that the person did not tap, while a desktop window gives that text field the focus at once. Each field must take the keys typed after its press, also the second text field while the first one edits through the same text field of the page and the secret field while the second one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The text area, whose paragraph is taller than its rows, must start editing at a tap or a click and keep editing and taking the keys after a finger drags it or the wheel turns over it, which scrolls its paragraph. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
 // Run it with Node: `node text-input-check.mjs <debugging port> <page address> <touch|mouse>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -11,6 +11,9 @@ class TextInputCheck {
 
     // Whether a text field of the page has the focus, whether the engine edits a field through the page and whether the turn screen shows.
     static kFocus = '(() => { const field = document.activeElement; const turn = document.getElementById("turn"); return { field: field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement, editing: (Module.haylenPage?.textFields?.field ?? null) !== null, turn: turn !== null && !turn.hidden }; })()';
+
+    // The moves of a finger that drags the text area.
+    static kDragSteps = 12;
 
     constructor(session, touch) {
         this.session = session;
@@ -25,7 +28,7 @@ class TextInputCheck {
         while (Date.now() < deadline) {
             fields = (await this.session.evaluate(TextInputCheck.kFields)) ?? [];
             const shown = JSON.stringify(fields);
-            if (fields.length === 3 && shown === previous) {
+            if (fields.length === 4 && shown === previous) {
                 return fields;
             }
 
@@ -85,6 +88,26 @@ class TextInputCheck {
         this.session.step(name, state.editing === true && state.turn === turn && state.field === field);
     }
 
+    // A finger that drags the text area upward from near its bottom, or the wheel turned down over it, either of which scrolls its paragraph.
+    async scroll(area) {
+        const session = this.session;
+        const x = area.x;
+        if (!this.touch) {
+            await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y: area.y, deltaX: 0, deltaY: 120 });
+            return;
+        }
+
+        const from = area.bottom - (area.bottom - area.top) / 5;
+        const to = area.top + (area.bottom - area.top) / 5;
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
+        for (let step = 1; step <= TextInputCheck.kDragSteps; step += 1) {
+            await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * step) / TextInputCheck.kDragSteps }] });
+            await DevtoolsSession.pause(16);
+        }
+
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+
     async typeInto(name, field, rest, text, held) {
         const since = this.session.log.length;
         await this.press(field, rest);
@@ -127,12 +150,25 @@ class TextInputCheck {
                 }
             }
 
-            if (fields.length === 3) {
-                const rest = { x: fields[0].x, y: (fields[0].bottom + fields[1].top) / 2 };
-                await check.typeInto("the first field took the keys", fields[0], rest, "ana", 'The fields hold "ana", "" and "".');
-                await check.typeInto("the second text field took the keys", fields[1], rest, "isle", 'The fields hold "ana", "isle" and "".');
-                await check.typeInto("the secret field took the keys", fields[2], rest, "pw", 'The fields hold "ana", "isle" and "pw".');
+            if (fields.length === 4) {
+                // The text area is the tallest field, and the others keep their order.
+                const area = fields.reduce((tallest, field) => (field.bottom - field.top > tallest.bottom - tallest.top ? field : tallest));
+                const [name, place, secret] = fields.filter((field) => field !== area);
+                const rest = { x: name.x, y: (name.bottom + place.top) / 2 };
+                await check.typeInto("the first field took the keys", name, rest, "ana", 'The fields hold "ana", "" and "".');
+                await check.typeInto("the second text field took the keys", place, rest, "isle", 'The fields hold "ana", "isle" and "".');
+                await check.typeInto("the secret field took the keys", secret, rest, "pw", 'The fields hold "ana", "isle" and "pw".');
                 session.step("the field of the page selects its text", (await session.evaluate(TextInputCheck.kSelection)) === true);
+
+                const started = /The text area starts with (\d+) characters/.exec(session.log.join("\n"));
+                const length = started === null ? 0 : Number(started[1]);
+                await check.typeInto("the text area took a tap and the keys", area, rest, "sal", `The text area holds ${length + 3} characters.`);
+                await check.scroll(area);
+                await DevtoolsSession.pause(500);
+                await check.focusState("the text area keeps editing after it scrolled", true, false);
+                const since = session.log.length;
+                await check.type("mar");
+                await session.stepOnLine("the text area took the keys after it scrolled", `The text area holds ${length + 6} characters.`, { since });
             }
         }
 

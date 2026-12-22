@@ -83,7 +83,7 @@ class WebChecks:
         "worker": "runs the app in the Worker mode",
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
-    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen, without a tap or right after a tap on a button, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also a text field while another one edits through the same text field of the page and the secret field while a text field edits.
+    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen, without a tap or right after a tap on a button, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also a text field while another one edits through the same text field of the page and the secret field while a text field edits, and a text area that keeps editing and taking the keys after a finger or the wheel scrolled it.
     TEXT_INPUT_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": [
             "ready",
@@ -96,6 +96,9 @@ class WebChecks:
             "the second text field took the keys",
             "the secret field took the keys",
             "the field of the page selects its text",
+            "the text area took a tap and the keys",
+            "the text area keeps editing after it scrolled",
+            "the text area took the keys after it scrolled",
         ],
         "mouse": [
             "ready",
@@ -105,6 +108,9 @@ class WebChecks:
             "the second text field took the keys",
             "the secret field took the keys",
             "the field of the page selects its text",
+            "the text area took a tap and the keys",
+            "the text area keeps editing after it scrolled",
+            "the text area took the keys after it scrolled",
         ],
     }
     TEXT_INPUT_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
@@ -517,7 +523,7 @@ class WebChecks:
                     report = self.drive("text-input-check.mjs", (), "the text input check of the web", served.page(query), mode)
                     WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS[mode], f"The page of the text input check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen, before a tap or right after a tap on a button, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited through the same text field of the page or another one, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
+            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen, before a tap or right after a tap on a button, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited through the same text field of the page or another one, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, and a text area kept editing and taking the keys after a finger or the wheel scrolled it, on the page and in the Worker mode."
         )
 
     def gestures(self, api: str | None) -> None:

@@ -8,5 +8,16 @@
 
     <application>
         <meta-data android:name="haylenUiApp" android:value="${haylenUiApp}" />
+
+        <!-- The password manager of the UI tests, which a test of autofill makes the autofill service of the device while it runs. Only the system binds to it, through the permission of autofill services. -->
+        <service
+            android:name="com.haylen.app.uitests.TestAutofillService"
+            android:exported="true"
+            android:label="Haylen UI tests"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
