@@ -14824,7 +14824,7 @@ Faz parte do [KB-365](#kb-365). O `haylen.platform.NativeHandles` entrega a jane
 - **Complexity:** 8
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-526](#kb-526)
-- **Progress:** A parte 1 está no `main`: plugins de arquivos zip por `https` ou caminho local, com a chave `archive` no `haylen.json`, as entradas `{archive, sha256}` do `haylen.lock`, o SHA-256 conferido, o `plugin add`, `update` e `list` para arquivos e o Release que recusa um arquivo sem fixar. Faltam as contribuições de produto do núcleo (`productLibrary`, `productFile`, `helperExecutable`, `launcher`, `license` e `toolchainRequirement`), as verificações dos binários e a assinatura das versões.
+- **Progress:** No `main`: plugins de arquivos zip fixados pelo SHA-256 no `haylen.lock`, as contribuições de produto do núcleo (`productLibrary`, `helperExecutable`, `productFile`, `launcher` e `license`) colocadas no Windows, no Linux, no Android e na web, a assinatura dos binários sem assinatura válida no Release do Windows e a verificação de cada biblioteca e auxiliar pré-compilados: formato do sistema, arquitetura, sem bitcode nem código intermediário, sistema mais antigo do Mach-O e alinhamento de 16 KB no Android. Faltam a Apple, onde o `productLibrary` substitui o `apple.binaryFramework` e os plugins irmãos passam a usá-lo, e o `toolchainRequirement`.
 
 #### Description
 
