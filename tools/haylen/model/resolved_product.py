@@ -21,6 +21,8 @@ class ResolvedProduct:
     projects: tuple[ResolvedProject, ...]
     # The content tool of this machine, which writes the shader packages of 3D of the product and the protected release of a Release product. The pipeline locates it once the resolution succeeded, and a product that only the resolver made holds none.
     content_tool: Path | None
+    # The model tool of this machine, which converts the OpenEXR images of the product into textures, located with the content tool.
+    model_tool: Path | None
 
     @property
     def app(self) -> AppManifest:

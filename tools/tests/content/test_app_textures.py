@@ -4,7 +4,7 @@ import sys
 import pytest
 
 from haylen.content.app_textures import AppTextures
-from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.model.package_layout import PackageLayout
@@ -30,10 +30,10 @@ class AppTexturesTest:
     @staticmethod
     def textures(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> AppTextures:
         monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
-        executable = fixture.folder / "haylen-content"
+        executable = fixture.folder / "haylen-model"
         executable.write_text(f"#!{sys.executable}\n{AppTexturesTest.TOOL}", encoding="utf-8")
         executable.chmod(0o755)
-        return AppTextures(fixture.context, ContentTool(fixture.context, executable))
+        return AppTextures(fixture.context, ModelTool(fixture.context, executable))
 
     def test_images_convert_into_the_import_cache_until_their_textures_are_current(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)

@@ -1,4 +1,4 @@
-Builds the Zstandard codec of OpenEXR files on the Zstandard library that the engine links, with its own functions, instead of the copy of Zstandard that TinyEXR bundles under its own names, so the content tool holds one Zstandard.
+Builds the Zstandard codec of OpenEXR files on the Zstandard library that the engine links, with its own functions, instead of the copy of Zstandard that TinyEXR bundles under its own names, so the model tool holds one Zstandard.
 
 --- a/src/exr_zstd.c
 +++ b/src/exr_zstd.c

@@ -11,7 +11,7 @@ class EngineTestsTest:
 
     PROGRAMS = ("engine/tests/", "engine/lua/tests/")
     LUA_PROGRAM = "engine/lua/tests/"
-    CODE = ("engine/src/", "engine/include/haylen/", "engine/lua/src/", "engine/lua/include/haylen/lua/", "engine/test/include/haylen/")
+    CODE = ("engine/src/", "engine/include/haylen/", "engine/lua/src/", "engine/lua/include/haylen/lua/", "engine/test/include/haylen/", "engine/tools/")
     # The folders of a test program that hold no tests of a folder of the code: its helpers, data, fuzzers, native test library, consumer project, the runners of the UI tests on devices and the hosts of the GPU tests on each platform.
     SUPPORT = ("support/", "data/", "fuzz/", "native/", "consumer/", "devices/", "gpu/android/", "gpu/apple/", "gpu/web/", "gpu/support/")
     # The readers of formats that are 2D or 3D by nature keep their names, as their namespaces do.

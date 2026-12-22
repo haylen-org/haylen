@@ -7,6 +7,7 @@ from pathlib import Path
 from haylen.content.app_textures import AppTextures
 from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -40,6 +41,7 @@ from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
 from haylen.resolution.project_resolver import ProjectResolver
+from haylen.sdk.host_tools import HostTools
 from haylen.sdk.sdk_builder import SdkBuilder
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
@@ -54,17 +56,17 @@ class AppPipeline:
     SDK_BUILD_NOTE = "No installed SDK holds the engine of these sources for the target, so the command builds it once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
 
     # What the step of the SDK of this machine that a Release build builds tells the developer.
-    HOST_TOOLS_NOTE = "No installed SDK of these sources holds the content tool of this machine, which writes the shader packages of 3D of every build and the protected release of a Release build, so the command builds the SDK that carries it once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
+    HOST_TOOLS_NOTE = "No installed SDK of these sources holds the content tool and the model tool of this machine, which write the shader packages of 3D and the textures of every build and the protected release of a Release build, so the command builds the SDK that carries them once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
 
     context: ToolingContext
     registry: BackendRegistry
 
     def resolve(self, request: ProductRequest, *, build_sdk: bool) -> ResolvedProduct:
-        """Resolves the product of a request, its target, plugins and contributions, before anything builds, so a project with a problem fails at once. When only the SDK stops the resolution, a command that builds the app builds the SDK of the architectures that no installed SDK of the current engine sources holds, through the engine port, as `haylen sdk build` does, and resolves again, while a command that only reads the product, such as `project inspect`, stops at the missing SDK. A command that builds also builds the SDK of this machine that carries the content tool when no installed SDK of the current engine sources holds it, since every build writes its shader packages of 3D with it."""
+        """Resolves the product of a request, its target, plugins and contributions, before anything builds, so a project with a problem fails at once. When only the SDK stops the resolution, a command that builds the app builds the SDK of the architectures that no installed SDK of the current engine sources holds, through the engine port, as `haylen sdk build` does, and resolves again, while a command that only reads the product, such as `project inspect`, stops at the missing SDK. A command that builds also builds the SDK of this machine that carries the content tool and the model tool when no installed SDK of the current engine sources holds them, since every build writes its shader packages of 3D and its textures with them."""
         product = self.resolve_with_sdk(request, build_sdk)
         if build_sdk:
             self.build_host_tools(request)
-        return dataclasses.replace(product, content_tool=self.content_tool().executable)
+        return dataclasses.replace(product, content_tool=self.content_tool().executable, model_tool=self.model_tool().executable)
 
     def resolve_with_sdk(self, request: ProductRequest, build_sdk: bool) -> ResolvedProduct:
         app = AppManifest.load(request.app_folder, request.profile)
@@ -81,12 +83,13 @@ class AppPipeline:
         return self.resolver(app).resolve(request)
 
     def build_host_tools(self, request: ProductRequest) -> None:
-        """Builds the SDK of this machine whose engine port carries the content tool, in the configuration of the engine, when no installed SDK of the current engine sources holds the tool, and fails with the sentence of the tool when no installed port carries it."""
+        """Builds the SDK of this machine whose engine port carries the content tool and the model tool, in the configuration of the engine, when no installed SDK of the current engine sources holds them, and fails with the sentence of a tool when no installed port carries it."""
         try:
             self.content_tool()
+            self.model_tool()
             return
         except IncompatibleSdkError:
-            hosts = ContentTool.host_targets(self.registry)
+            hosts = HostTools.host_targets(self.registry, ContentTool.TOOL.name)
             if not hosts:
                 raise
 
@@ -135,7 +138,7 @@ class AppPipeline:
         self.check_environment(product)
         features = self.content_tool().shader_features(product.app.folder)
         AppShaders(self.context, features, product.primary.sdk).update(product.package)
-        AppTextures(self.context, self.content_tool()).update(product.package)
+        AppTextures(self.context, self.model_tool()).update(product.package)
         AssetIds.update(product.package)
         ToolAssets(self.context, product).update(product.package)
         self.shader_packages().write(product)
@@ -149,6 +152,10 @@ class AppPipeline:
     def content_tool(self) -> ContentTool:
         """The content tool of an installed SDK of this machine, or fails with the command that builds that SDK."""
         return ContentTool.locate(self.context, self.registry)
+
+    def model_tool(self) -> ModelTool:
+        """The model tool of an installed SDK of this machine, or fails with the command that builds that SDK."""
+        return ModelTool.locate(self.context, self.registry)
 
     def release_package(self, app_folder: Path, target_name: str) -> ReleasePackage:
         """The package that `content build` makes the protected release of for a target: the product of the app for the target in Release, with the shader packages of 3D that the content tool writes from the SDK of the target first, as a Release build does. It never builds an SDK and stops with the command that builds a missing one."""

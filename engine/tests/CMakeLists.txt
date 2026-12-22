@@ -368,6 +368,9 @@ set(HAYLEN_TEST_SOURCES
   math/Vec3Tests.cpp
   math/Voronoi2DTests.cpp
   math/VectorTests.cpp
+  model/CollisionBakerTests.cpp
+  model/ExrConverterTests.cpp
+  model/FractureBakerTests.cpp
   net/CommandHistoryTests.cpp
   net/ConnectTokenTests.cpp
   net/ContractSocketTests.cpp
@@ -680,7 +683,7 @@ if(WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
 endif()
 # The objects of the headless runtime reach only the programs that link it themselves, and the tests add every optional plugin of the build to their engines.
-target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::test haylen-built-in-plugins haylen::headless haylen-system-readers haylen-cldr)
+target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::test haylen-built-in-plugins haylen::headless haylen-system-readers haylen-cldr haylen-model-tool)
 # The tests of the dedicated server run where the server builds, on the desktops.
 if(TARGET haylen-server-runtime)
   target_sources(haylen-tests PRIVATE runtime/server/MetricsTests.cpp runtime/server/OptionsTests.cpp)

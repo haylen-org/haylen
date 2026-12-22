@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from haylen.content.model_tool import ModelTool
 from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
@@ -22,7 +23,7 @@ class ContentFixture:
         base = self.tooling.context
         self.context = ToolingContext(base.terminal, base.process, base.clock, 1, environment)
         self.tool = RecordingContentTool(self.context)
-        self.releases = ReleaseTool(self.context, self.tool)
+        self.releases = ReleaseTool(self.context, self.tool, ModelTool(self.context, Path("haylen-model")))
 
     @property
     def output(self) -> str:

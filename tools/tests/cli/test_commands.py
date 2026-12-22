@@ -14,6 +14,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.doctor import DoctorCommand
 from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
@@ -46,7 +47,8 @@ from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.resolution.plugin_lock import PluginLock
-from tests.content.test_content_tool import ContentToolTest
+from haylen.toolchains.blender import Blender
+from tests.sdk.test_host_tools import HostToolsTest
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_port import FakePort
 from tests.support.tooling_fixture import ToolingFixture
@@ -132,7 +134,7 @@ class CommandsTest:
             return replace(description, targets=(*description.targets, host))
 
     class HostPort(FakePort):
-        """An engine port of this machine whose SDK carries the content tool, which records the SDKs it builds."""
+        """An engine port of this machine whose SDK carries the content tool and the model tool, which records the SDKs it builds."""
 
         def __init__(self, context: ToolingContext, folder: Path, requests: list[SdkRequest]) -> None:
             super().__init__(context)
@@ -142,11 +144,13 @@ class CommandsTest:
         def describe(self) -> PortDescription:
             target = Target(name="fake-host-port", system=Host.system(), environment=TargetEnvironment.HOST, architectures=CommandsTest.host_abis(), toolchain="fakecc", minimum_system_version="1.0")
             engine = EngineTarget(target=target, runtime="libfake", graphics_apis=(), shader_languages=(), xr_runtimes=(), capabilities=self.CAPABILITIES)
-            return PortDescription(name="fake-host", contract=Contract.ENGINE_PORT, version="1.0.0", targets=(engine,), tools=(), host_tools=(ContentTool.NAME,), operations=frozenset())
+            return PortDescription(
+                name="fake-host", contract=Contract.ENGINE_PORT, version="1.0.0", targets=(engine,), tools=(), host_tools=(ContentTool.TOOL.name, ModelTool.TOOL.name), operations=frozenset()
+            )
 
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
-            return ContentToolTest.sdk(self.folder / "sdk" / "host")
+            return HostToolsTest.sdk(self.folder / "sdk" / "host")
 
     class ShaderTool(ContentTool):
         """A content tool that records its commands and answers the command of the shader packages of 3D with the report of two packages, one of which the app leaves out, writing the kept one into the folder of `--output`."""
@@ -182,6 +186,7 @@ class CommandsTest:
         monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
         tool = CommandsTest.ShaderTool(fixture.context)
         monkeypatch.setattr(AppPipeline, "content_tool", lambda pipeline: tool)
+        monkeypatch.setattr(AppPipeline, "model_tool", lambda pipeline: ModelTool(fixture.context, Path("haylen-model")))
         return tool
 
     @staticmethod
@@ -203,6 +208,7 @@ class CommandsTest:
         session = CommandSession(fixture.context, structured)
         session.registry = fixture.registry()
         monkeypatch.setattr(AppPipeline, "resolve", functools.partialmethod(CommandsTest.resolve, fixture))
+        monkeypatch.setattr(Blender, "find", staticmethod(lambda environment: None))
         return session
 
     @staticmethod
@@ -395,6 +401,16 @@ class CommandsTest:
         assert lines[7] == "Problems  2"
         assert lines[8].startswith('  \u2717 No installed engine port builds the engine for "fake"')
 
+    def test_the_doctor_lists_blender_as_an_optional_tool_with_how_to_install_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["doctor"])
+        lines = fixture.output.getvalue().splitlines()
+        start = lines.index("Optional tools  1")
+
+        assert lines[start + 2].split() == ["\u25cb", "Blender", "\u2014", *DoctorCommand.BLENDER_USE.split(), "\u2014"]
+        assert lines[start + 3] == f"  \u25cb No Blender was found, which converts models of other formats than glTF. {Blender.INSTALL.replace('`', '')}"
+
     def test_the_json_of_the_doctor_keeps_its_fields(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
@@ -402,7 +418,8 @@ class CommandsTest:
         described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["doctor", "--target", "fake"])
 
         target = described["targets"][0]
-        assert list(described) == ["host", "problems", "targets"]
+        assert list(described) == ["host", "problems", "targets", "optionalTools"]
+        assert [(tool["name"], tool["path"], tool["use"]) for tool in described["optionalTools"]] == [("Blender", None, DoctorCommand.BLENDER_USE)]
         assert list(target) == ["target", "backend", "operations", "port", "sdk", "tools", "problems", "ready"]
         assert target["port"].startswith('No installed engine port builds the engine for "fake"')
         assert target["sdk"].endswith("(Release)")
@@ -516,7 +533,7 @@ class CommandsTest:
     def test_an_app_build_builds_the_sdk_that_no_installed_sdk_of_the_sources_holds_while_an_inspection_never_builds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
-        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
+        HostToolsTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk(revision="b" * 64)
         requests: list[SdkRequest] = []
@@ -549,7 +566,7 @@ class CommandsTest:
     def test_a_build_never_stops_on_or_names_an_sdk_of_other_targets_that_this_tooling_cannot_use(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
-        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
+        HostToolsTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("other-older", system="otheros")
         fixture.unusable_sdk("other-damaged", system="otheros", damaged=True)
@@ -566,7 +583,7 @@ class CommandsTest:
     def test_an_sdk_of_the_target_that_an_older_haylen_built_is_built_again_and_an_inspection_says_how(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
-        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
+        HostToolsTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("fake-release")
         requests: list[SdkRequest] = []
@@ -623,11 +640,11 @@ class CommandsTest:
         assert listed["sdks"] == []
         assert [(entry["folder"], entry["readable"]) for entry in listed["unusable"]] == [(str(older.resolve()), True), (str(damaged.resolve()), False)]
 
-    def test_a_build_builds_the_sdk_of_this_machine_that_carries_the_content_tool_when_none_holds_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_a_build_builds_the_sdk_of_this_machine_that_carries_the_host_tools_when_none_holds_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk()
-        ContentToolTest.sdk(tmp_path / "sdk" / "stale", revision="b" * 64)
+        HostToolsTest.sdk(tmp_path / "sdk" / "stale", revision="b" * 64)
         requests: list[SdkRequest] = []
         port = functools.partial(CommandsTest.HostPort, folder=tmp_path, requests=requests)
         session = CommandSession(fixture.context, False)
@@ -644,7 +661,8 @@ class CommandsTest:
         session.pipeline.resolve(release, build_sdk=True)
         assert [(built.targets, built.architectures, built.configuration) for built in requests] == [(("fake-host-port",), None, Configuration.RELEASE)]
         assert AppPipeline.HOST_TOOLS_NOTE in fixture.output.getvalue()
-        assert ContentTool.locate(fixture.context, session.registry).executable == tmp_path / "sdk" / "host" / "bin" / Host.executable(ContentTool.NAME)
+        assert ContentTool.locate(fixture.context, session.registry).executable == tmp_path / "sdk" / "host" / "bin" / Host.executable(ContentTool.TOOL.name)
+        assert ModelTool.locate(fixture.context, session.registry).executable == tmp_path / "sdk" / "host" / "bin" / Host.executable(ModelTool.TOOL.name)
 
     def test_sdks_join_only_with_one_port_sources_and_configuration_whose_port_declares_joining(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

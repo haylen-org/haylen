@@ -10,6 +10,7 @@ from unittest import mock
 
 import pytest
 
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.shader_error import ShaderError
 from haylen.core.repository import Repository
 from haylen.development.debug_relay import DebugRelay
@@ -90,7 +91,14 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         FakeExtension.add(fixture, app, "models", {"kinds": ["importer"], "files": [".obj"]}, DevelopmentServerTest.MODEL_IMPORTER)
         product = fixture.resolve(app)
         layout = product.package
-        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context), assets=ToolAssets(fixture.context, product))
+        server = DevelopmentServer(
+            fixture.context,
+            layout,
+            DevelopmentServer.hash_files(layout.files()),
+            RecordingContentTool(fixture.context),
+            ModelTool(fixture.context, Path("haylen-model")),
+            assets=ToolAssets(fixture.context, product),
+        )
         sent: list[str] = []
         monkeypatch.setattr(server, "broadcast", lambda changed, removed: sent.extend(changed))
         # The files change only once the watcher took the digests of the package and scanned it, so it sees them change.
@@ -126,7 +134,7 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         fixture.sdk()
         app = fixture.app({})
         layout = fixture.resolve(app).package
-        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context))
+        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model")))
         sent: list[dict] = []
         monkeypatch.setattr(server, "send_all", lambda message: sent.append(json.loads(message)) or 1)
         shader = app / "content" / "shaders" / "glow.glsl"

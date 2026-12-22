@@ -112,14 +112,11 @@ set(HAYLEN_LUA_TEST_SOURCES
   content/BytecodeCompilerTests.cpp
   content/CatalogTests.cpp
   content/ChannelPublisherTests.cpp
-  content/CollisionBakerTests.cpp
   content/ContentManagerTests.cpp
   content/ContentPackTests.cpp
   content/ContentStartTests.cpp
   content/ContentTests.cpp
   content/ContentToolTests.cpp
-  content/ExrConverterTests.cpp
-  content/FractureBakerTests.cpp
   content/HostileInputTests.cpp
   content/HpakPackageTests.cpp
   content/KeyStoreTests.cpp

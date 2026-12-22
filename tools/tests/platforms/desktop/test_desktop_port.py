@@ -68,14 +68,14 @@ class DesktopPortTest:
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
 
-    def test_the_desktop_sdk_holds_the_desktop_player_the_headless_player_the_dedicated_server_and_the_content_tool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_the_desktop_sdk_holds_the_players_the_dedicated_server_the_content_tool_and_the_model_tool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(EngineSdkTree, "is_current", lambda tree: True)
         monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "opengl" if name == "HAYLEN_GRAPHICS_APIS" else None)
         monkeypatch.setattr(LinuxToolchain, "compilers", staticmethod(lambda: (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))))
         recorded = RecordedCommands(tmp_path)
         recorded.context.process.run = lambda command, **options: DesktopPortTest.install(recorded, [str(part) for part in command])
-        programs = ("haylen", "haylen-headless", "haylen-server", "haylen-content")
+        programs = ("haylen", "haylen-headless", "haylen-server", "haylen-content", "haylen-model")
         tree = tmp_path / "engine" / "desktop-release" / "bin"
         tree.mkdir(parents=True)
         for name in programs:

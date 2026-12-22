@@ -16,7 +16,7 @@ namespace haylen::tools::model {
 // Bakes the pieces that a node of a glTF file of an app breaks into, the Voronoi cells of the convex hull of its mesh, and writes them into the file: each piece becomes a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own, named after the node, whose `extras` name the node in `fracture.node`, so nothing that shows the scenes of the file shows the pieces, and `physics3d::Fracture3D::piecesFromGltf` finds them. A GLB file keeps its binary chunk and a `.gltf` file its buffers. Throws `std::invalid_argument` with a sentence that names the file and the node for a node that the file lacks, a node without a mesh, a mesh too thin to split and a file that already holds pieces of the node, and the errors of the glTF reader for a file it refuses.
 class FractureBaker final {
   public:
-    // The pieces to split the node into, the seed of the points of their cells, and the thinnest piece in millimeters, since the options of the content tool are whole numbers. The type `FractureBake` of the type registry describes them.
+    // The pieces to split the node into, the seed of the points of their cells, and the thinnest piece in millimeters, since the options of the model tool are whole numbers. The type `FractureBake` of the type registry describes them.
     struct Options {
         std::size_t pieces = 12;
         std::uint64_t seed = 1;

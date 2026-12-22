@@ -6,7 +6,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
 from haylen.content.collision_bake import CollisionBake
-from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 
 
 class AppBakeCollisionCommand(Command):
@@ -23,6 +23,6 @@ class AppBakeCollisionCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
-        baker = CollisionBake(ContentTool.locate(session.context, session.registry))
+        baker = CollisionBake(ModelTool.locate(session.context, session.registry))
         report = baker.bake(folder, arguments.model, arguments.output, arguments.max_hulls, arguments.resolution, arguments.max_vertices)
         return {"model": arguments.model, "output": arguments.output or arguments.model, "report": ContentArguments.report(session, report)}

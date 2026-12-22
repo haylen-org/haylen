@@ -1,4 +1,4 @@
-# The library of the model tool holds what prepares the models and textures of apps on the machine that builds them, with the format library of the engine: the writers of glTF and KTX2 files, the conversion of OpenEXR images into KTX2 textures and the bakers of the convex hulls of the colliders and of the pieces of the breakable nodes of glTF files, and the tests link it to check it.
+# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it converts OpenEXR images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -28,8 +28,14 @@ add_library(haylen-model-tool STATIC
   FractureBaker.cpp
   GltfFileWriter.cpp
   KtxFileWriter.cpp
+  ModelTool.cpp
 )
 target_include_directories(haylen-model-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src")
-target_link_libraries(haylen-model-tool PUBLIC haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr libzstd_static)
+target_link_libraries(haylen-model-tool PUBLIC haylen-tool-common haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr libzstd_static)
 haylen_enable_warnings(haylen-model-tool)
 haylen_enable_coverage(haylen-model-tool)
+
+add_executable(haylen-model ModelToolMain.cpp)
+target_link_libraries(haylen-model PRIVATE haylen-model-tool)
+set_target_properties(haylen-model PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+haylen_enable_warnings(haylen-model)

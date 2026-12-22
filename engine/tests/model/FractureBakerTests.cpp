@@ -8,14 +8,14 @@
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
-#include "content/ContentTool.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/Fracture3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::tools::model {
 
 // Bakes the pieces of a node whose mesh is a box of two by one by one meters with a material.
 class FractureBakerTest : public ::testing::Test {
@@ -41,7 +41,7 @@ class FractureBakerTest : public ::testing::Test {
     int run(const std::vector<std::string>& arguments) {
         output.str("");
         errors.str("");
-        return tools::content::ContentTool(output, errors).run(arguments);
+        return ModelTool(output, errors).run(arguments);
     }
 
     static constexpr std::array<std::uint16_t, 36> kBoxTriangles{0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5};
@@ -89,4 +89,4 @@ TEST_F(FractureBakerTest, RefusesNodesItCannotSplitAndFilesThatHoldTheirPieces) 
     EXPECT_EQ(errors.str(), "Error: The glTF file \"models/slab.glb\" already holds the pieces of the node \"Slab\". Bake the file as it was before its pieces.\n");
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::tools::model

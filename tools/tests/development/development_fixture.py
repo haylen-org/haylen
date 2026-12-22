@@ -9,6 +9,7 @@ from types import MappingProxyType
 
 import pytest
 
+from haylen.content.model_tool import ModelTool
 from haylen.core.clock import Clock
 from haylen.core.process import Process
 from haylen.core.repository import Repository
@@ -67,7 +68,7 @@ class DevelopmentFixture:
         self.tooling.plugin(self.folder, "kit", {"contributions": [{"type": "developmentEnvironment", "platforms": ["fake"], **variables}]})
 
     def server(self) -> DevelopmentServer:
-        return DevelopmentServer(self.context, self.layout, self.manifest, RecordingContentTool(self.context))
+        return DevelopmentServer(self.context, self.layout, self.manifest, RecordingContentTool(self.context), ModelTool(self.context, Path("haylen-model")))
 
     def product(self, configuration: str = "Debug") -> BuildProduct:
         """A built product of the app for the fake backend, as `app run` hands it to a backend."""

@@ -1,7 +1,6 @@
 #include "content/ContentTool.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -12,6 +11,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "common/CommandLine.hpp"
 #include "content/BootstrapWriter.hpp"
 #include "content/BytecodeCompiler.hpp"
 #include "content/ChannelPublisher.hpp"
@@ -23,169 +23,52 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/JsonValidator.hpp"
-#include "haylen/core/TypeDescriptor.hpp"
-#include "haylen/core/TypeRegistry.hpp"
-#include "haylen/core/Variant.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
-#include "model/CollisionBaker.hpp"
-#include "model/ExrConverter.hpp"
-#include "model/FractureBaker.hpp"
 
 namespace haylen::tools::content {
-
-ContentTool::Arguments::Arguments(std::span<const std::string> words) {
-    for (std::size_t index = 0; index < words.size(); ++index) {
-        const std::string& word = words[index];
-        if (!word.starts_with("--")) {
-            positionals.push_back(word);
-            continue;
-        }
-
-        const std::string name = word.substr(2);
-        if (index + 1 < words.size() && !words[index + 1].starts_with("--")) {
-            if (!options.try_emplace(name, words[++index]).second) {
-                throw std::invalid_argument("The option \"--" + name + "\" is given twice.");
-            }
-
-            continue;
-        }
-
-        flags.push_back(name);
-    }
-}
-
-std::string ContentTool::Arguments::takePositional(std::string_view name) {
-    if (positionals.empty()) {
-        throw std::invalid_argument("The command needs the " + std::string(name) + ".");
-    }
-
-    std::string value = std::move(positionals.front());
-    positionals.erase(positionals.begin());
-    return value;
-}
-
-std::optional<std::string> ContentTool::Arguments::takeOptional(std::string_view name) {
-    const auto found = options.find(name);
-    if (found == options.end()) {
-        return std::nullopt;
-    }
-
-    std::string value = std::move(found->second);
-    options.erase(found);
-    return value;
-}
-
-std::string ContentTool::Arguments::takeOption(std::string_view name) {
-    std::optional<std::string> value = takeOptional(name);
-    if (!value) {
-        throw std::invalid_argument("The command needs the option \"--" + std::string(name) + "\".");
-    }
-
-    return std::move(*value);
-}
-
-std::optional<std::uint64_t> ContentTool::Arguments::takeOptionalNumber(std::string_view name) {
-    const std::optional<std::string> text = takeOptional(name);
-    if (!text) {
-        return std::nullopt;
-    }
-
-    std::uint64_t value = 0;
-    const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), value);
-    if (error != std::errc() || end != text->data() + text->size()) {
-        throw std::invalid_argument("The option \"--" + std::string(name) + "\" takes a whole number, not \"" + *text + "\".");
-    }
-
-    return value;
-}
-
-std::uint64_t ContentTool::Arguments::takeNumber(std::string_view name) {
-    const std::optional<std::uint64_t> value = takeOptionalNumber(name);
-    if (!value) {
-        throw std::invalid_argument("The command needs the option \"--" + std::string(name) + "\".");
-    }
-
-    return *value;
-}
-
-bool ContentTool::Arguments::takeFlag(std::string_view name) {
-    const auto found = std::ranges::find(flags, name);
-    if (found == flags.end()) {
-        return false;
-    }
-
-    flags.erase(found);
-    return true;
-}
-
-void ContentTool::Arguments::finish() const {
-    if (!positionals.empty()) {
-        throw std::invalid_argument("The command takes no argument \"" + positionals.front() + "\".");
-    }
-
-    if (!options.empty()) {
-        throw std::invalid_argument("The command takes no option \"--" + options.begin()->first + "\".");
-    }
-
-    if (!flags.empty()) {
-        throw std::invalid_argument("The command takes no option \"--" + flags.front() + "\", or it needs a value.");
-    }
-}
 
 ContentTool::ContentTool(std::ostream& standardOutput, std::ostream& errorOutput) : output(standardOutput), errors(errorOutput) {}
 
 int ContentTool::run(std::span<const std::string> arguments) {
-    try {
-        if (arguments.empty()) {
-            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\", \"features\" or \"texture\".");
-        }
+    return common::CommandLine::run(errors, [&] { dispatch(arguments); });
+}
 
-        const std::string& command = arguments.front();
-        Arguments rest(arguments.subspan(1));
-        if (command == "keys") {
-            runKeys(rest);
-        } else if (command == "build") {
-            runBuild(rest);
-        } else if (command == "verify") {
-            runVerify(rest);
-        } else if (command == "stage") {
-            runStage(rest);
-        } else if (command == "inspect") {
-            runInspect(rest);
-        } else if (command == "diff") {
-            runDiff(rest);
-        } else if (command == "publish") {
-            runPublish(rest);
-        } else if (command == "compact") {
-            runCompact(rest);
-        } else if (command == "bootstrap") {
-            runBootstrap(rest);
-        } else if (command == "collision") {
-            runCollision(rest);
-        } else if (command == "fracture") {
-            runFracture(rest);
-        } else if (command == "shaders") {
-            runShaders(rest);
-        } else if (command == "features") {
-            runFeatures(rest);
-        } else if (command == "texture") {
-            runTexture(rest);
-        } else {
-            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\", \"features\" and \"texture\".");
-        }
+void ContentTool::dispatch(std::span<const std::string> arguments) {
+    if (arguments.empty()) {
+        throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\" or \"features\".");
+    }
 
-        return 0;
-    } catch (const std::filesystem::filesystem_error& error) {
-        errors << "Error: " << describeFileSystem(error) << '\n';
-        return 1;
-    } catch (const std::exception& error) {
-        errors << "Error: " << error.what() << '\n';
-        return 1;
+    const std::string& command = arguments.front();
+    common::CommandLine rest(arguments.subspan(1));
+    if (command == "keys") {
+        runKeys(rest);
+    } else if (command == "build") {
+        runBuild(rest);
+    } else if (command == "verify") {
+        runVerify(rest);
+    } else if (command == "stage") {
+        runStage(rest);
+    } else if (command == "inspect") {
+        runInspect(rest);
+    } else if (command == "diff") {
+        runDiff(rest);
+    } else if (command == "publish") {
+        runPublish(rest);
+    } else if (command == "compact") {
+        runCompact(rest);
+    } else if (command == "bootstrap") {
+        runBootstrap(rest);
+    } else if (command == "shaders") {
+        runShaders(rest);
+    } else if (command == "features") {
+        runFeatures(rest);
+    } else {
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\" and \"features\".");
     }
 }
 
-void ContentTool::runKeys(Arguments& arguments) {
+void ContentTool::runKeys(common::CommandLine& arguments) {
     const std::string action = arguments.takePositional("action, \"create\", \"rotate\" or \"show\"");
     const std::filesystem::path folder = arguments.takePositional("key folder");
     if (action == "create") {
@@ -225,7 +108,7 @@ void ContentTool::printKeys(const KeyStore& store) {
     output << "Signing key \"" << verifying.getId().toHex() << "\" with the public key \"" << haylen::content::Digest(verifying.getBytes()).toHex() << "\".\n";
 }
 
-void ContentTool::runBuild(Arguments& arguments) {
+void ContentTool::runBuild(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takePositional("app folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     haylen::content::ReleaseBuilder::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build")};
@@ -278,7 +161,7 @@ core::AppConfig::Content ContentTool::readDeliveryRules(const std::filesystem::p
     return rules;
 }
 
-void ContentTool::runVerify(Arguments& arguments) {
+void ContentTool::runVerify(common::CommandLine& arguments) {
     const std::filesystem::path folder = arguments.takePositional("release folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     arguments.finish();
@@ -286,7 +169,7 @@ void ContentTool::runVerify(Arguments& arguments) {
     output << std::format("Verified the release \"{}\": 2 manifests, {} shards and {} files of {} bytes, with every chunk authenticated.\n", folder.generic_string(), verification.shards, verification.files, verification.bytes);
 }
 
-void ContentTool::runStage(Arguments& arguments) {
+void ContentTool::runStage(common::CommandLine& arguments) {
     const std::filesystem::path folder = arguments.takePositional("release folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     const std::filesystem::path shipped = arguments.takeOption("output");
@@ -303,7 +186,7 @@ void ContentTool::runStage(Arguments& arguments) {
     output << std::format("Staged the release \"{}\": {} files ship with the app in \"{}\", {} shards stay for the server and {} packs go to their stores.\n", folder.generic_string(), layout.shipped.size(), shipped.generic_string(), layout.deferred.size(), layout.packs.size());
 }
 
-void ContentTool::runInspect(Arguments& arguments) {
+void ContentTool::runInspect(common::CommandLine& arguments) {
     const std::filesystem::path folder = arguments.takePositional("release folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     const bool chunks = arguments.takeFlag("chunks");
@@ -357,7 +240,7 @@ void ContentTool::printDomain(const ReleaseInspector::Domain& domain, bool chunk
     output << std::format("  The {} files hold {} bytes in {} distinct chunks of {} bytes, stored in {} bytes, so deduplication saves {} bytes.\n", domain.files.size(), files, domain.chunks.size(), distinct, ReleaseInspector::getStoredBytes(domain), files - distinct);
 }
 
-void ContentTool::runDiff(Arguments& arguments) {
+void ContentTool::runDiff(common::CommandLine& arguments) {
     const std::filesystem::path before = arguments.takePositional("earlier release folder");
     const std::filesystem::path after = arguments.takePositional("later release folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
@@ -387,7 +270,7 @@ void ContentTool::runDiff(Arguments& arguments) {
     output << std::format("An app that holds the earlier release downloads about {} bytes to reach the later one.\n", download);
 }
 
-void ContentTool::runPublish(Arguments& arguments) {
+void ContentTool::runPublish(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takePositional("app folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     ChannelPublisher::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build"), .channel = arguments.takeOption("channel")};
@@ -412,7 +295,7 @@ void ContentTool::runPublish(Arguments& arguments) {
     printStatistics(haylen::content::Manifest::Domain::Content, publication.statistics);
 }
 
-void ContentTool::runCompact(Arguments& arguments) {
+void ContentTool::runCompact(common::CommandLine& arguments) {
     const std::filesystem::path tree = arguments.takePositional("publication tree");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     const std::uint64_t keep = arguments.takeOptionalNumber("keep").value_or(kDefaultKeep);
@@ -424,72 +307,8 @@ void ContentTool::runCompact(Arguments& arguments) {
 }
 
 // Bakes the convex hulls of the colliders of a glTF file of the app, in place or into another file of its content.
-void ContentTool::runCollision(Arguments& arguments) {
-    const std::filesystem::path app = arguments.takeOption("app");
-    const std::string model = arguments.takeOption("model");
-    const std::string target = arguments.takeOptional("output").value_or(model);
-    const auto options = readBake<model::CollisionBaker::Options>(arguments);
-    arguments.finish();
-
-    for (const model::CollisionBaker::Split& split : model::CollisionBaker::bake(app, model, target, options)) {
-        output << std::format("Split the collider of the node {} into {} convex hulls.\n", split.node, split.hulls);
-    }
-
-    output << std::format("Wrote the hulls into \"{}\".\n", target);
-}
-
 // Bakes the pieces of a node of a glTF file of the app, in place or into another file of its content.
-void ContentTool::runFracture(Arguments& arguments) {
-    const std::filesystem::path app = arguments.takeOption("app");
-    const std::string model = arguments.takeOption("model");
-    const std::string node = arguments.takeOption("node");
-    const std::string target = arguments.takeOptional("output").value_or(model);
-    const auto options = readBake<model::FractureBaker::Options>(arguments);
-    arguments.finish();
-    const model::FractureBaker::Result result = model::FractureBaker::bake(app, model, target, node, options);
-    output << std::format("Split the node {} into {} pieces.\n", result.node, result.pieces);
-    output << std::format("Wrote the pieces into \"{}\".\n", target);
-}
-
-template <typename Options> Options ContentTool::readBake(Arguments& arguments) {
-    core::TypeRegistry types;
-    const core::TypeDescriptor& type = types.add<Options>();
-    Options options;
-    for (const core::TypeDescriptor::Property& property : type.getProperties()) {
-        const std::string name = toOptionName(property.getName());
-        const std::optional<std::uint64_t> given = arguments.takeOptionalNumber(name);
-        if (!given) {
-            continue;
-        }
-
-        const std::optional<core::TypeDescriptor::Range>& range = property.getRange();
-        const auto value = static_cast<double>(*given);
-        if (range && (value < range->min || value > range->max)) {
-            throw std::invalid_argument(std::format("The option \"--{}\" takes {} to {}, not {}.", name, range->min, range->max, *given));
-        }
-
-        type.write(&options, property, core::Variant::of(*given));
-    }
-
-    return options;
-}
-
 // Each capital letter of the name of a property starts a word of the option, such as `minPieceMillimeters`, which is `min-piece-millimeters`.
-std::string ContentTool::toOptionName(std::string_view property) {
-    std::string name;
-    for (const char letter : property) {
-        if (letter >= 'A' && letter <= 'Z') {
-            name += '-';
-            name += static_cast<char>(letter - 'A' + 'a');
-            continue;
-        }
-
-        name += letter;
-    }
-
-    return name;
-}
-
 // The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.
 graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& app) {
     const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
@@ -500,7 +319,7 @@ graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& ap
 }
 
 // Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without "--output", and prints each package with the variants and the bytes it keeps, as JSON with "--json".
-void ContentTool::runShaders(Arguments& arguments) {
+void ContentTool::runShaders(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::filesystem::path sdk = arguments.takeOption("sdk");
     const std::optional<std::filesystem::path> target = arguments.takeOptional("output");
@@ -531,7 +350,7 @@ void ContentTool::runShaders(Arguments& arguments) {
 }
 
 // Prints whether an app draws in 3D and the features of the shaders of 3D that the features of its `haylen.json` leave out, which the compiler of its surface and raw shaders takes, as JSON with "--json".
-void ContentTool::runFeatures(Arguments& arguments) {
+void ContentTool::runFeatures(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const bool json = arguments.takeFlag("json");
     arguments.finish();
@@ -557,16 +376,7 @@ void ContentTool::runFeatures(Arguments& arguments) {
 }
 
 // Converts an OpenEXR image into the KTX2 texture of its light, which the devices of the app read.
-void ContentTool::runTexture(Arguments& arguments) {
-    const std::filesystem::path input = arguments.takeOption("input");
-    const std::filesystem::path target = arguments.takeOption("output");
-    arguments.finish();
-
-    const model::ExrConverter::Result result = model::ExrConverter::convert(input, target);
-    output << std::format("Wrote the texture of {} by {} pixels with {} levels into \"{}\".\n", result.width, result.height, result.levels, target.generic_string());
-}
-
-void ContentTool::runBootstrap(Arguments& arguments) {
+void ContentTool::runBootstrap(common::CommandLine& arguments) {
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     const std::string profile = arguments.takeOption("profile");
     const std::uint64_t build = arguments.takeNumber("build");
@@ -587,15 +397,6 @@ void ContentTool::runBootstrap(Arguments& arguments) {
     }
 
     output << "Wrote the bootstrap of \"" << store.getIdentifier() << "\" for the profile \"" << profile << "\" into \"" << file.generic_string() << "\".\n";
-}
-
-std::string ContentTool::describeFileSystem(const std::filesystem::filesystem_error& error) {
-    const std::string reason = error.code().message();
-    if (error.path1().empty()) {
-        return "The file system refused the command: " + reason + ".";
-    }
-
-    return "The file system refused to work with \"" + error.path1().generic_string() + "\": " + reason + ".";
 }
 
 // The suffixes are a list joined by commas, such as ".tinyc,.wasm", of a dot followed by letters and digits, and never ".lua", whose modules turn into bytecode.

@@ -1080,7 +1080,7 @@ The tooling has its own tests, written for pytest, which uv runs with the locked
 | `tools/tests/native/` | The maps of the folders of the machine in the compiles of apps and the check that shipped code names none. |
 | `tools/tests/shaders/` | The shaders of apps. |
 | `tools/tests/resolution/` | The resolution of an app into the project of a target, the static linking of targets, and the plugins of an app as `plugin add`, `plugin update`, `plugin remove` and `plugin list` change and show them, and as builds find them: copies and folders, and git repositories that the tests commit to, with the pins of `haylen.lock`, the refusal of a Release build without a pin and of a `path` that leads outside its repository. |
-| `tools/tests/content/` | Protected releases, key folders, release inspections, Steam depots and the bakes of collision hulls and fractures, with a content tool that records its calls. |
+| `tools/tests/content/` | Protected releases, key folders, release inspections, Steam depots, the textures of OpenEXR images, the bakes of collision hulls and fractures and the import and export of models, with tools that record their calls. |
 | `tools/tests/pipeline/` | The scripts that change a generated project after its preparation, the folders of the UI tests of apps, the runs of UI tests and the runs on Device Farm. |
 | `tools/tests/development/` | The development server, the package server, the debug relay, the console line, the keys of a run, the runs of apps, the WebSocket connection and the site server. |
 | `tools/tests/platforms/` | The symbols of the builds of every backend and the declarations of Debug and Release builds, which every backend makes the same. |

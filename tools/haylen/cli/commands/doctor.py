@@ -12,12 +12,14 @@ from haylen.core.terminal import Terminal
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.app_target import AppTarget
 from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.tool_status import ToolStatus
 from haylen.sdk.sdk_catalog import SdkCatalog
+from haylen.toolchains.blender import Blender
 
 
 class DoctorCommand(Command):
     PATH = ("doctor",)
-    HELP = 'Show what this machine has and lacks for every target, or for the one that "--target" names: its backend, its engine port, its SDKs, the tools it needs with their versions and the operations of its backend. It downloads nothing and accepts no license.'
+    HELP = 'Show what this machine has and lacks for every target, or for the one that "--target" names: its backend, its engine port, its SDKs, the tools it needs with their versions and the operations of its backend, and the optional tools, such as Blender, which imports models of other formats. It downloads nothing and accepts no license.'
 
     @dataclass(frozen=True)
     class Examination:
@@ -48,6 +50,14 @@ class DoctorCommand(Command):
         Terminal.Column("SDK", shrink=2),
         Terminal.Column("State"),
     )
+    OPTIONAL_COLUMNS = (
+        Terminal.Column("Tool"),
+        Terminal.Column("Version", shrink=2),
+        Terminal.Column("Used for", shrink=1),
+        Terminal.Column("Path", shrink=3, cut=True, stacks=True),
+    )
+    # What each optional tool does, which the doctor shows beside it.
+    BLENDER_USE = "Imports and exports models of other formats than glTF"
     TOOL_COLUMNS = (
         Terminal.Column("Tool"),
         Terminal.Column("Version", shrink=3),
@@ -68,11 +78,24 @@ class DoctorCommand(Command):
         survey = session.sdks.survey()
         revision = Repository.engine_revision()
         examinations = [DoctorCommand.examine(registry.entry(target.name), target, registry, survey, revision) for target in targets]
+        blender = Blender.status(session.context.process, session.context.environment)
         if not session.structured:
             problems = [*registry.problems, *(unusable.sentence(registry.targets_named_by(unusable.slices)) for unusable in survey.unusable)]
             DoctorCommand.show(session.terminal, examinations, problems, bool(arguments.target))
+            DoctorCommand.show_optional(session.terminal, blender)
         targets_described = [DoctorCommand.describe(examination) for examination in examinations]
-        return {"host": {"system": Host.system(), "architecture": Host.architecture()}, "problems": list(registry.problems), "targets": targets_described}
+        optional = [{**blender.describe(), "use": DoctorCommand.BLENDER_USE}]
+        return {"host": {"system": Host.system(), "architecture": Host.architecture()}, "problems": list(registry.problems), "targets": targets_described, "optionalTools": optional}
+
+    @staticmethod
+    def show_optional(terminal: Terminal, blender: ToolStatus) -> None:
+        """Prints the optional tools, which no target needs, with what each one is for, and how to install the ones that this machine lacks, which is no problem of the machine."""
+        sign = Terminal.Sign.READY if blender.ready else Terminal.Sign.IDLE
+        version = blender.version or ""
+        terminal.group("Optional tools", 1)
+        terminal.table(DoctorCommand.OPTIONAL_COLUMNS, [(Terminal.Cell(blender.name, sign), version, DoctorCommand.BLENDER_USE, str(blender.path or ""))])
+        if blender.problem:
+            terminal.item(Terminal.Sign.IDLE, blender.problem)
 
     @staticmethod
     def show(terminal: Terminal, examinations: list[DoctorCommand.Examination], machine_problems: list[str], single: bool) -> None:

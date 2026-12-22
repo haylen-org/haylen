@@ -542,7 +542,7 @@ if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
   )
 endif()
 
-# V-HACD splits a concave mesh into convex hulls, which the content tool writes into glTF files for the bodies that move. Only the content tool of the desktop SDK compiles it, so no app carries it.
+# V-HACD splits a concave mesh into convex hulls, which the model tool writes into glTF files for the bodies that move. Only the model tool of the desktop SDK compiles it, so no app carries it.
 if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
   CPMAddPackage(
     NAME vhacd
@@ -552,7 +552,7 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
   )
 endif()
 
-# TinyEXR reads OpenEXR images, which the content tool of the desktop SDK converts into KTX2 textures of half floats while it builds an app, so no app carries it and no device decodes an OpenEXR file. A patch builds its Zstandard codec on the Zstandard of the engine.
+# TinyEXR reads OpenEXR images, which the model tool of the desktop SDK converts into KTX2 textures of half floats while it builds an app, so no app carries it and no device decodes an OpenEXR file. A patch builds its Zstandard codec on the Zstandard of the engine.
 if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
   set(tinyexr_patches "${CMAKE_CURRENT_LIST_DIR}/patches/tinyexr-engine-zstd.patch")
   set(tinyexr_hash 7dc6d615b00e67dd044d9c4c167d6e2ea95e56db6ba41dbd46d2b9ff0bcfb0ab)

@@ -46,7 +46,7 @@ One unit is one meter in physics, audio, XR and light. A character one and a hal
 | Angle | Radians | Every rotation, field of view and cone, as the next section describes. |
 | Lens and sensor | Millimeters | The focal length and the sensor size of a physical camera, the units of photography. |
 
-glTF files measure in meters too, so the engine reads them without a scale, and the import tool brings every other format to meters. The 2D side keeps its own units, pixels on the screen and the pixels per meter that 2D physics converts with.
+glTF files measure in meters too, so the engine reads them without a scale, and the command `haylen app import` brings every other format to meters. The 2D side keeps its own units, pixels on the screen and the pixels per meter that 2D physics converts with.
 
 ```lua
 local m = require('haylen.math')

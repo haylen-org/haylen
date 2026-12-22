@@ -1,9 +1,11 @@
 import functools
 import http.client
 import threading
+from pathlib import Path
 
 import pytest
 
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
@@ -30,7 +32,9 @@ class PackageServerTest:
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         archive = tmp_path / "app.zip"
         fixture.layout.zip(archive)
-        development = DevelopmentServer(fixture.context, fixture.layout, DevelopmentServer.archive_manifest(archive), RecordingContentTool(fixture.context))
+        development = DevelopmentServer(
+            fixture.context, fixture.layout, DevelopmentServer.archive_manifest(archive), RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model"))
+        )
         handler = functools.partial(PackageHandler, development=development, archive=archive, development_address=PackageServerTest.ADDRESS)
         server = LocalServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -55,4 +59,4 @@ class PackageServerTest:
         (cpp / "src").mkdir()
 
         with pytest.raises(DevelopmentError, match=r"is a C\+\+ app, which has no package to serve"):
-            PackageServer(fixture.context, cpp, None, "127.0.0.1", 0, RecordingContentTool(fixture.context)).serve()
+            PackageServer(fixture.context, cpp, None, "127.0.0.1", 0, RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model"))).serve()

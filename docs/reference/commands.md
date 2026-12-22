@@ -12,6 +12,7 @@ haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
 haylen app bake collision|fracture
+haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
 haylen engine configure|build|test|bench|fuzz|coverage|format|contract|commits|clean|tools|consumers
@@ -213,9 +214,9 @@ Result: `output`, the path of the zip, and `files`, the number of files it holds
 haylen app bake collision [app] --model <file> [--output <file>] [--max-hulls <count>] [--resolution <voxels>] [--max-vertices <count>]
 ```
 
-Splits the triangle mesh of every collider of a body that moves by itself in a glTF file of the content of the app, such as `models/robot.glb`, into convex hulls, which a dynamic body takes and a triangle mesh is not, and writes the hulls into the file through `KHR_physics_rigid_bodies`, as the [3D physics guide](../3d/physics.md#baking-convex-hulls) describes. It writes the model itself unless `--output` names another file of the content of the same form. The content tool of the SDK of this machine bakes the hulls with V-HACD, which `--max-hulls`, 64 by default, `--resolution`, 400000 voxels by default, and `--max-vertices`, 64 points by default, steer. A model outside the content, one that is no glTF file or one without such a collider fails with a sentence that says what to change.
+Splits the triangle mesh of every collider of a body that moves by itself in a glTF file of the content of the app, such as `models/robot.glb`, into convex hulls, which a dynamic body takes and a triangle mesh is not, and writes the hulls into the file through `KHR_physics_rigid_bodies`, as the [3D physics guide](../3d/physics.md#baking-convex-hulls) describes. It writes the model itself unless `--output` names another file of the content of the same form. The model tool `haylen-model` of the SDK of this machine bakes the hulls with V-HACD, which `--max-hulls`, 64 by default, `--resolution`, 400000 voxels by default, and `--max-vertices`, 64 points by default, steer. A model outside the content, one that is no glTF file or one without such a collider fails with a sentence that says what to change.
 
-Result: `model`, `output`, the file it wrote, and `report`, the lines of the content tool, one for each collider it split.
+Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool, one for each collider it split.
 
 ### app bake fracture
 
@@ -223,9 +224,29 @@ Result: `model`, `output`, the file it wrote, and `report`, the lines of the con
 haylen app bake fracture [app] --model <file> --node <name> [--output <file>] [--pieces <count>] [--seed <number>] [--min-piece-millimeters <millimeters>]
 ```
 
-Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-millimeters`, 50 by default, leaves out the cells thinner than it. A node that the file lacks, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change. The content tool reads the options of both bakes through the types `CollisionBake` and `FractureBake` of its [type registry](../core/types.md), which give each option its default, its unit, its hint and its range, so a value outside the range, such as 300 pieces, fails with a sentence that names the option and its range.
+Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-millimeters`, 50 by default, leaves out the cells thinner than it. A node that the file lacks, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change. The model tool reads the options of both bakes through the types `CollisionBake` and `FractureBake` of its [type registry](../core/types.md), which give each option its default, its unit, its hint and its range, so a value outside the range, such as 300 pieces, fails with a sentence that names the option and its range.
 
-Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of the content tool.
+Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of the model tool.
+
+### app import
+
+```sh
+haylen app import [app] --model <file> [--output <file>] [--scale <meters>]
+```
+
+Converts a model of another format than glTF into a GLB file of the content of the app through Blender, which the command runs without a window, so the app builds and runs without Blender. It reads FBX, OBJ, STL, PLY, USD, USDZ, Alembic, Blender files and BVH, and writes a GLB file in meters with `+Y` up, the conventions of the [3D coordinates](../3d/coordinates.md). The option `--scale` gives the meters of one unit of the model for the formats without a unit, such as `0.01` for an OBJ file in centimeters, and is 1 by default. A GLB file that needs no change is copied as it is, and a glTF file that uses an extension that only Blender still reads, such as `KHR_materials_pbrSpecularGlossiness`, goes through Blender too. The file goes to the path of the model in the content with the suffix `.glb`, or to `models/<name>.glb` for a model outside the content, unless `--output` names a GLB file of the content, such as `models/ship.glb`. The command `haylen doctor` shows the Blender that it finds, Blender 4.2 or later, where `HAYLEN_BLENDER` names its program or where each system installs it, and a machine without one fails with the sentence that says how to install it.
+
+Result: `source`, the model it read, and `output`, the GLB file it wrote, as a path of the content.
+
+### app export
+
+```sh
+haylen app export [app] --model <file> --format usdz|usd|obj|stl|ply|fbx --output <file>
+```
+
+Writes a GLB or glTF file in another format through Blender run without a window, such as USDZ for the previews of augmented reality or OBJ, STL and PLY for 3D printing. The model is a file of the content of the app, such as `models/ship.glb`, or the path of a file, and the output ends with the suffix of its format.
+
+Result: `source`, `format` and `output`, the file it wrote.
 
 ### app serve
 
@@ -395,7 +416,7 @@ haylen doctor [--target <name>]
 
 Shows, for every target or for one, its backend, the engine port that builds its engine, its installed SDKs and every tool it needs with its version and path, and what is missing with how to get it. It downloads nothing and accepts no license.
 
-The group `Targets` holds a table of the targets with their state: ready, without an SDK yet, which the first app build builds, with an SDK built by an older Haylen or unreadable, which a new build replaces, with problems, or of another host. The group `Tools` lists each tool once, with the targets that need it, and the group `Problems` lists every problem once. With `--target`, the description of the target and the operations of its backend follow its row.
+The group `Targets` holds a table of the targets with their state: ready, without an SDK yet, which the first app build builds, with an SDK built by an older Haylen or unreadable, which a new build replaces, with problems, or of another host. The group `Tools` lists each tool once, with the targets that need it, and the group `Problems` lists every problem once. With `--target`, the description of the target and the operations of its backend follow its row. The group `Optional tools` lists the tools that no target needs and that some commands run, Blender for `haylen app import` and `app export`, with what each one is for, and a hollow dot with how to install the ones that this machine lacks, which is no problem of the machine.
 
 ```text
 Haylen 0.0.1 on macos arm64
@@ -421,9 +442,13 @@ Tools  16
 Problems  2
   ✗ The target "windows" builds only on windows, and this machine runs "macos".
   ✗ The target "linux" builds only on linux, and this machine runs "macos".
+
+Optional tools  1
+  Tool       Version  Used for                                                Path
+  ● Blender  4.5.3    Imports and exports models of other formats than glTF  /Applications/Blender.app/Contents/MacOS/Blender
 ```
 
-Result: `host` (`system`, `architecture`), `problems` (the backends and engine ports that did not load) and `targets`, each with `target`, `backend`, `operations`, `port`, `sdk`, `tools` (each with `name`, `role`, `version`, `path`, `problem` and `package`, the package of the installer of its SDK that installs it, such as `ndk;30.0.16248370` of the SDK Manager of Android, or null), `problems` and `ready`.
+Result: `host` (`system`, `architecture`), `problems` (the backends and engine ports that did not load) and `targets`, each with `target`, `backend`, `operations`, `port`, `sdk`, `tools` (each with `name`, `role`, `version`, `path`, `problem` and `package`, the package of the installer of its SDK that installs it, such as `ndk;30.0.16248370` of the SDK Manager of Android, or null), `problems` and `ready`, and `optionalTools`, each with the fields of a tool and `use`, what it is for.
 
 ### devices
 

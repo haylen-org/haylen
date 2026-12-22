@@ -9,15 +9,15 @@
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
-#include "content/ContentTool.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/io/Package.hpp"
+#include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::tools::model {
 
 // Bakes a model whose one collider is the triangle mesh of three boxes of one meter apart, in a body that moves, which the physics only takes as convex hulls.
 class CollisionBakerTest : public ::testing::Test {
@@ -61,7 +61,7 @@ class CollisionBakerTest : public ::testing::Test {
     int run(const std::vector<std::string>& arguments) {
         output.str("");
         errors.str("");
-        return tools::content::ContentTool(output, errors).run(arguments);
+        return ModelTool(output, errors).run(arguments);
     }
 
     // The edge of a voxel of 100000 voxels in the box of 4 by 1 by 1 meters around the three boxes, about 3.4 centimeters, within which the faces of the hulls lie.
@@ -113,4 +113,4 @@ TEST_F(CollisionBakerTest, RefusesAFileWithoutAColliderToBakeAndKeepsIt) {
     EXPECT_EQ(package->readAsset("models/still.glb"), before);
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::tools::model

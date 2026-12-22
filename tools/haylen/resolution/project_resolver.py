@@ -140,7 +140,7 @@ class ProjectResolver:
 
         for project in projects:
             ProductContributions.check(project)
-        return ResolvedProduct(request, entry.description.name, identity, tuple(projects), None)
+        return ResolvedProduct(request, entry.description.name, identity, tuple(projects), None, None)
 
     @staticmethod
     def architectures(description: AppTarget, request: ProductRequest, app: AppManifest) -> tuple[str, ...]:

@@ -5,6 +5,8 @@ from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
 from haylen.cli.commands.app_check import AppCheckCommand
+from haylen.cli.commands.app_export import AppExportCommand
+from haylen.cli.commands.app_import import AppImportCommand
 from haylen.cli.commands.app_new import AppNewCommand
 from haylen.cli.commands.app_package import AppPackageCommand
 from haylen.cli.commands.app_prepare import AppPrepareCommand
@@ -54,7 +56,7 @@ class CommandTree:
     """The commands of the command line, by the words that name them, and the help of the groups that hold them. A command that only some targets serve, such as packaging, asks the backend of its target through the pipeline, so a new platform adds no command."""
 
     GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
-        ("app",): "Create an app, and prepare, build, verify, run, test and package it for a target.",
+        ("app",): "Create an app, and prepare, build, verify, run, test and package it for a target, and import and export its models through Blender.",
         ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models and the pieces that they break into.",
         (
             "engine",
@@ -92,6 +94,8 @@ class CommandTree:
         AppZipCommand,
         AppBakeCollisionCommand,
         AppBakeFractureCommand,
+        AppImportCommand,
+        AppExportCommand,
         AppServeCommand,
         AppCaptureCommand,
         ServeCommand,

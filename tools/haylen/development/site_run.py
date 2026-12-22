@@ -2,6 +2,7 @@ import webbrowser
 from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -44,7 +45,14 @@ class SiteRun:
         resolved = self.product.prepared.product
         environment = resolved.primary.development_environment()
         development = DevelopmentServer(
-            self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk, ToolAssets(self.context, resolved), environment
+            self.context,
+            resolved.package,
+            manifest,
+            ContentTool(self.context, resolved.content_tool),
+            ModelTool(self.context, resolved.model_tool),
+            resolved.primary.sdk,
+            ToolAssets(self.context, resolved),
+            environment,
         )
         server = SiteServer(self.site, self.launch.host, self.launch.port, development=development)
         try:

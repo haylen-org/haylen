@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.core.child import Child
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.tooling_context import ToolingContext
@@ -54,6 +55,7 @@ class RunningApp:
             resolved.package,
             DevelopmentServer.folder_manifest(self.shipped),
             ContentTool(self.context, resolved.content_tool),
+            ModelTool(self.context, resolved.model_tool),
             resolved.primary.sdk,
             ToolAssets(self.context, resolved),
             resolved.primary.development_environment(),

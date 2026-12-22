@@ -12,15 +12,15 @@
 #include <string>
 #include <vector>
 
-#include "content/ContentTool.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "math/HalfFloat.hpp"
 #include "model/ExrConverter.hpp"
+#include "model/ModelTool.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::tools::model {
 
 // Writes OpenEXR images of float channels without compression, one scanline in each block, and reads back the half floats of the KTX2 textures that the content tool converts them into.
 class ExrConverterTest : public ::testing::Test {
@@ -113,12 +113,12 @@ class ExrConverterTest : public ::testing::Test {
     int run(const std::vector<std::string>& arguments) {
         output.str("");
         errors.str("");
-        return tools::content::ContentTool(output, errors).run(arguments);
+        return ModelTool(output, errors).run(arguments);
     }
 
     static std::string refusal(const std::vector<std::uint8_t>& image, int maxSide = 16384) {
         try {
-            (void)tools::model::ExrConverter::decode(image, maxSide, "skies/sky.exr");
+            (void)ExrConverter::decode(image, maxSide, "skies/sky.exr");
         } catch (const std::runtime_error& error) {
             return error.what();
         }
@@ -195,4 +195,4 @@ TEST_F(ExrConverterTest, RefusesImagesThatItCannotConvert) {
     EXPECT_EQ(errors.str(), "Error: The OpenEXR image \"" + missing + "\" could not be read.\n");
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::tools::model

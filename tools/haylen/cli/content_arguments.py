@@ -28,7 +28,7 @@ class ContentArguments:
 
     @staticmethod
     def releases(session: CommandSession) -> ReleaseTool:
-        return ReleaseTool(session.context, session.pipeline.content_tool())
+        return ReleaseTool(session.context, session.pipeline.content_tool(), session.pipeline.model_tool())
 
     @staticmethod
     def report(session: CommandSession, text: str) -> list[str]:

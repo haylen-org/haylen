@@ -7,6 +7,7 @@ from haylen.content.asset_ids import AssetIds
 from haylen.content.content_profile import ContentProfile
 from haylen.content.content_tool import ContentTool
 from haylen.content.key_folder import KeyFolder
+from haylen.content.model_tool import ModelTool
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
@@ -30,14 +31,15 @@ class ReleaseTool:
     # Why the keys of an app need the identifier that `haylen.json` names.
     KEYS_IDENTIFIER = "The content keys of an app are kept per identifier, so no two apps share them"
 
-    def __init__(self, context: ToolingContext, tool: ContentTool) -> None:
+    def __init__(self, context: ToolingContext, tool: ContentTool, model_tool: ModelTool) -> None:
         self.context = context
         self.tool = tool
+        self.model_tool = model_tool
 
     @staticmethod
     def of(context: ToolingContext, product: ResolvedProduct) -> ReleaseTool:
-        """The protected releases of a product with the content tool that the pipeline located for it."""
-        return ReleaseTool(context, ContentTool(context, product.content_tool))
+        """The protected releases of a product with the content tool and the model tool that the pipeline located for it."""
+        return ReleaseTool(context, ContentTool(context, product.content_tool), ModelTool(context, product.model_tool))
 
     @staticmethod
     def root(app: AppManifest) -> Path:
@@ -76,7 +78,7 @@ class ReleaseTool:
         app = source.app
         name = profile if source.variant is None else f"{profile}-{source.variant}"
         AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
-        AppTextures(self.context, self.tool).update(source.package)
+        AppTextures(self.context, self.model_tool).update(source.package)
         AssetIds.update(source.package)
         key_folder = self.key_folder(app)
         keys = key_folder.ensure(self.tool)
@@ -183,7 +185,7 @@ class ReleaseTool:
         """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed."""
         app = source.app
         AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
-        AppTextures(self.context, self.tool).update(source.package)
+        AppTextures(self.context, self.model_tool).update(source.package)
         AssetIds.update(source.package)
         root = ReleaseTool.root(app)
         package = source.package.stage(root / f"{profile}.package")

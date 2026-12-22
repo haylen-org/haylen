@@ -1,14 +1,14 @@
 from pathlib import Path, PurePosixPath
 
 from haylen.content.collision_bake import CollisionBake
-from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 
 
 class FractureBake:
-    """Bakes the pieces of a node of a glTF file of an app with the content tool of the desktop SDK, which splits the convex hull of the mesh of the node into Voronoi cells and writes each one as a mesh and a root node of a scene of its own, which `physics3d.piecesFromGltf` reads."""
+    """Bakes the pieces of a node of a glTF file of an app with the model tool of the desktop SDK, which splits the convex hull of the mesh of the node into Voronoi cells and writes each one as a mesh and a root node of a scene of its own, which `physics3d.piecesFromGltf` reads."""
 
-    def __init__(self, tool: ContentTool) -> None:
+    def __init__(self, tool: ModelTool) -> None:
         self.tool = tool
 
     def bake(self, app: Path, model: str, node: str, output: str | None, pieces: int | None, seed: int | None, min_piece_millimeters: int | None) -> str:

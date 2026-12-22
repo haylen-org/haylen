@@ -22,7 +22,7 @@ from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
 class DesktopPort(EnginePort):
-    """The engine port of the desktops, which compiles the engine of this machine in one build tree into the SDK of its system and architecture: the CMake package that `find_package(haylen)` imports, with the Lua player object that defines the app of Lua apps, the desktop player that runs any package in development, the headless player `haylen-headless` that runs a package without a window in automatic runs, the dedicated server `haylen-server` that plays a package at a fixed tick rate, and the content tool `haylen-content`, all host tools of this machine. It builds only for the machine it runs on, so the SDK of Windows builds on Windows and the SDK of Linux on Linux, and its slice serves the targets `windows`, `linux` and `player`, whatever their names, by their system, environment, binary interface and toolchain."""
+    """The engine port of the desktops, which compiles the engine of this machine in one build tree into the SDK of its system and architecture: the CMake package that `find_package(haylen)` imports, with the Lua player object that defines the app of Lua apps, the desktop player that runs any package in development, the headless player `haylen-headless` that runs a package without a window in automatic runs, the dedicated server `haylen-server` that plays a package at a fixed tick rate, the content tool `haylen-content` and the model tool `haylen-model`, all host tools of this machine. It builds only for the machine it runs on, so the SDK of Windows builds on Windows and the SDK of Linux on Linux, and its slice serves the targets `windows`, `linux` and `player`, whatever their names, by their system, environment, binary interface and toolchain."""
 
     NAME = "desktop"
     VERSION = Repository.engine_version()
@@ -30,6 +30,7 @@ class DesktopPort(EnginePort):
     HEADLESS = "haylen-headless"
     SERVER = "haylen-server"
     CONTENT_TOOL = "haylen-content"
+    MODEL_TOOL = "haylen-model"
     TOOLS = ("cmake", "ninja", "haylen-shaderc")
 
     def describe(self) -> PortDescription:
@@ -40,7 +41,7 @@ class DesktopPort(EnginePort):
             version=DesktopPort.VERSION,
             targets=targets,
             tools=DesktopPort.TOOLS,
-            host_tools=(DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.SERVER, DesktopPort.CONTENT_TOOL),
+            host_tools=(DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.SERVER, DesktopPort.CONTENT_TOOL, DesktopPort.MODEL_TOOL),
             operations=frozenset(),
         )
 
@@ -77,14 +78,14 @@ class DesktopPort(EnginePort):
         configuration = request.configuration.value
         tree = EngineSdkTree(self.context, f"desktop-{configuration.lower()}")
         self.configure(tree, configuration)
-        tree.tree.build([DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.SERVER, DesktopPort.CONTENT_TOOL, "haylen-sdk"], configuration)
+        tree.tree.build([DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.SERVER, DesktopPort.CONTENT_TOOL, DesktopPort.MODEL_TOOL, "haylen-sdk"], configuration)
 
         folder = SdkFolder(request.folder, DesktopPort.NAME, DesktopPort.VERSION, request.revision, request.configuration)
         folder.begin()
         name = f"{system.name}-{Host.architecture()}"
         installed = folder.slice_folder(name)
         tree.tree.install("haylen-sdk", installed, configuration)
-        programs = {name: installed / "bin" / Host.executable(name) for name in (DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.SERVER, DesktopPort.CONTENT_TOOL)}
+        programs = {name: installed / "bin" / Host.executable(name) for name in (DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.SERVER, DesktopPort.CONTENT_TOOL, DesktopPort.MODEL_TOOL)}
         (installed / "bin").mkdir(parents=True, exist_ok=True)
         for name, program in programs.items():
             shutil.copy2(tree.folder / "bin" / Host.executable(name), program)
@@ -92,6 +93,7 @@ class DesktopPort(EnginePort):
         headless = programs[DesktopPort.HEADLESS]
         server = programs[DesktopPort.SERVER]
         content_tool = programs[DesktopPort.CONTENT_TOOL]
+        model_tool = programs[DesktopPort.MODEL_TOOL]
 
         files = {
             "cmake": EngineSdkTree.package_folder(installed).relative_to(request.folder).as_posix(),
@@ -105,6 +107,7 @@ class DesktopPort(EnginePort):
         added = SdkSlice.of(built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder, desktop=True), files, SdkSlice.Linkage.STATIC)
         tools = (
             HostTool(name=DesktopPort.CONTENT_TOOL, system=system.name, architecture=Host.architecture(), path=content_tool.relative_to(request.folder).as_posix()),
+            HostTool(name=DesktopPort.MODEL_TOOL, system=system.name, architecture=Host.architecture(), path=model_tool.relative_to(request.folder).as_posix()),
             HostTool(name=DesktopPort.PLAYER, system=system.name, architecture=Host.architecture(), path=player.relative_to(request.folder).as_posix()),
             HostTool(name=DesktopPort.HEADLESS, system=system.name, architecture=Host.architecture(), path=headless.relative_to(request.folder).as_posix()),
             HostTool(name=DesktopPort.SERVER, system=system.name, architecture=Host.architecture(), path=server.relative_to(request.folder).as_posix()),

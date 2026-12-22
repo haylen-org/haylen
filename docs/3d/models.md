@@ -48,6 +48,18 @@ return Showroom
 
 A file that a model cannot draw fails its load with a sentence that names the file and what to change in the tool that made it, such as a texture without an image that Haylen reads, a texture that reads texture coordinates past the second set, or a material that both masks its alpha and lets light through.
 
+## Models of other formats
+
+The engine reads glTF alone, so a model of another format joins an app as a GLB file that the command `haylen app import` writes into its content once, through Blender run without a window. It reads FBX, OBJ, STL, PLY, USD, USDZ, Alembic, Blender files and BVH, and writes meters with `+Y` up, so the app builds and runs on every machine without Blender.
+
+```sh
+haylen app import --model art/ship.fbx --output models/ship.glb
+haylen app import --model art/rock.obj --scale 0.01
+haylen app export --model models/ship.glb --format usdz --output exports/ship.usdz
+```
+
+The option `--scale` gives the meters of one unit for a format without a unit, such as `0.01` for an OBJ file in centimeters. The command `haylen app export` writes a model of the app in the formats of Blender, such as USDZ for the previews of augmented reality and STL for 3D printing. The [command reference](../reference/commands.md#app-import) lists their options, and `haylen doctor` shows the Blender that they run.
+
 ## Placing a model in a tree
 
 The function `model:instantiate(parent, properties)` builds the nodes of a model under a node, or at the root of a tree when `parent` is the tree, and returns the root node of the model. The root takes the properties of [`tree:add`](../lua-api/nodes3d.md#treeaddproperties), such as its name, place, turn and scale, and its name is the file name of the model by default. The nodes of the scene of the file sit under the root with the names, transforms, hierarchy and `extras` of the file, each node with a mesh holds a `mesh3d` component with the materials of each submesh of its mesh, and the cameras and lights of the file become components of their nodes, as [cameras and lights of a file](#cameras-and-lights-of-a-file) explains.

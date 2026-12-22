@@ -23,4 +23,4 @@ class AppServeCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
-        return PackageServer(session.context, folder, arguments.profile, arguments.host, arguments.port, session.pipeline.content_tool()).serve()
+        return PackageServer(session.context, folder, arguments.profile, arguments.host, arguments.port, session.pipeline.content_tool(), session.pipeline.model_tool()).serve()

@@ -15,6 +15,7 @@ from typing import BinaryIO
 from haylen.content.app_textures import AppTextures
 from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
+from haylen.content.model_tool import ModelTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.shader_error import ShaderError
@@ -52,6 +53,7 @@ class DevelopmentServer:
         layout: PackageLayout,
         manifest: Mapping[str, str],
         content_tool: ContentTool,
+        model_tool: ModelTool,
         sdk: SelectedSdk | None = None,
         assets: ToolAssets | None = None,
         environment: Mapping[str, str] | None = None,
@@ -63,6 +65,8 @@ class DevelopmentServer:
         self.assets = assets
         # The content tool of this machine, which reads the features of 3D of the app that its shaders of 3D follow.
         self.content_tool = content_tool
+        # The model tool of this machine, which converts the OpenEXR images that the developer saves into textures.
+        self.model_tool = model_tool
         # The SDK of the target of the app, whose shader tool of a port the shaders that the server compiles take, or none for a player that downloads the package.
         self.sdk = sdk
         self.terminal = context.terminal
@@ -352,7 +356,7 @@ class DevelopmentServer:
 
     def convert_images(self) -> None:
         try:
-            AppTextures(self.context, self.content_tool).update(self.layout)
+            AppTextures(self.context, self.model_tool).update(self.layout)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
 

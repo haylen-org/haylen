@@ -5,8 +5,8 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
-from haylen.content.content_tool import ContentTool
 from haylen.content.fracture_bake import FractureBake
+from haylen.content.model_tool import ModelTool
 
 
 class AppBakeFractureCommand(Command):
@@ -24,6 +24,6 @@ class AppBakeFractureCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
-        baker = FractureBake(ContentTool.locate(session.context, session.registry))
+        baker = FractureBake(ModelTool.locate(session.context, session.registry))
         report = baker.bake(folder, arguments.model, arguments.node, arguments.output, arguments.pieces, arguments.seed, arguments.min_piece_millimeters)
         return {"model": arguments.model, "node": arguments.node, "output": arguments.output or arguments.model, "report": ContentArguments.report(session, report)}
