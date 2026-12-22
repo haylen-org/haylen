@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -17,6 +18,8 @@
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -224,6 +227,33 @@ TEST_F(Model3DTest, SpreadsTheUploadsOfAModelOverFrames) {
     EXPECT_EQ(loading.get().getTextures().size(), 3U);
     ASSERT_EQ(loading.get().getMeshes().size(), 1U);
     EXPECT_TRUE(loading.get().getMeshMaterials(0)[0] == loading.get().getMaterials()[0]);
+}
+
+// A file that hot reload reads again changes the model in place, so every handle of it and the meshes of every copy of it take the new file, while a material that the app gave a mesh stays.
+TEST_F(Model3DTest, ChangesInPlaceWhenItsFileReloads) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    app.package().setFile("content/shape.glb", test::GltfFiles::glb(file));
+    const Model3D model = load("shape.glb");
+    const Mesh3D before = model.getMeshes()[0];
+    static_cast<void>(graphics().instantiate(model, *tree, {}, {}));
+    const nodes3d::Node3D painted = graphics().instantiate(model, *tree, {}, {});
+    const Material3D own = Material3D::create();
+    graphics().setMesh(painted.getChildren()[0].findComponent(graphics().getMeshType()), before, {own});
+    app.frames(1);
+
+    file.document["materials"] = core::Json::array({core::Json{{"pbrMetallicRoughness", {{"baseColorFactor", {1.0, 0.0, 0.0, 1.0}}}}}});
+    file.document["meshes"][0]["primitives"][0]["material"] = 0;
+    app.package().setFile("content/shape.glb", test::GltfFiles::glb(file));
+    EXPECT_EQ(app.engine().getAssets().reload("shape.glb"), (assets::Manager::Reload{.inPlace = 1}));
+    ASSERT_EQ(model.getMaterials().size(), 1U);
+    EXPECT_FALSE(model.getMeshes()[0] == before);
+
+    app.frames(1);
+    const RenderWorld3D::Instances instances = renderWorld->getInstances();
+    ASSERT_EQ(instances.meshes.size(), 2U);
+    EXPECT_EQ(std::ranges::count(instances.meshes, model.getMeshes()[0]), 2);
+    EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{model.getMaterials()[0]}), 1);
+    EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{own}), 1);
 }
 
 // A character becomes a root with an animator of its skeleton and clip, and its skinned body is a node under the root that draws once a frame runs.

@@ -54,6 +54,23 @@ class NodesPlugin final : public core::Plugin {
     // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
     [[nodiscard]] std::shared_ptr<World> createWorld();
 
+    // Visits every tree of the worlds that live, and only those of the worlds that are not paused when `running` asks for it, such as a plugin that carries a changed asset into the components of every tree. The visit holds the tree, so a component that destroys its world finishes its run.
+    template <typename Visit> void forEachTree(bool running, Visit visit) {
+        // clang-format off
+        worlds.forEach([running, &visit](World& world) {
+            if (running && world.isPaused()) {
+                return;
+            }
+
+            for (const Dimension dimension : World::kDimensions) {
+                if (const std::shared_ptr<NodeTree> tree = world.findTree(dimension)) {
+                    visit(*tree);
+                }
+            }
+        });
+        // clang-format on
+    }
+
   private:
     friend class World;
 
@@ -95,23 +112,6 @@ class NodesPlugin final : public core::Plugin {
 
     // Makes an empty tree of the dimension for a world.
     [[nodiscard]] std::shared_ptr<NodeTree> createTree(Dimension dimension) const;
-
-    // Visits every tree of the worlds that live, and only those of the worlds that are not paused when `running` asks for it. The visit holds the tree, so a component that destroys its world finishes its run.
-    template <typename Visit> void forEachTree(bool running, Visit visit) {
-        // clang-format off
-        worlds.forEach([running, &visit](World& world) {
-            if (running && world.isPaused()) {
-                return;
-            }
-
-            for (const Dimension dimension : World::kDimensions) {
-                if (const std::shared_ptr<NodeTree> tree = world.findTree(dimension)) {
-                    visit(*tree);
-                }
-            }
-        });
-        // clang-format on
-    }
 
     // Whether a component of a tree of the world that runs moves by itself.
     [[nodiscard]] bool isAnimating(const World& world) const;

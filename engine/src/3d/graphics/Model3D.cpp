@@ -112,8 +112,14 @@ Model3D Model3D::Upload::finish() {
 }
 
 Model3D Model3D::share(std::shared_ptr<const Model3D> owner) noexcept {
-    const State* shared = owner->state.get();
-    return Model3D(std::shared_ptr<const State>(std::move(owner), shared));
+    State* shared = owner->state.get();
+    return Model3D(std::shared_ptr<State>(std::move(owner), shared));
+}
+
+Model3D Model3D::take(Model3D fresh) {
+    Model3D previous(std::make_shared<State>(std::move(*state)));
+    *state = std::move(*fresh.state);
+    return previous;
 }
 
 const std::string& Model3D::getFile() const {

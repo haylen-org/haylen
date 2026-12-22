@@ -64,6 +64,24 @@ local sword = hero:find('Sword')
 
 The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through its `mesh3d` component.
 
+## Changing a model while the app runs
+
+In development, a saved `.glb` or `.gltf` file changes its model in place. Every value of the model that the app holds shows the new file, and every copy of it in a tree takes the new meshes, materials and skins, while a material that the app gave a mesh stays. An animator that holds the skeleton or the clips of the model takes the new skeleton and the new clips of the same names. The nodes keep their transforms, cameras and lights, which the app may have changed, so a file whose nodes changed shows its new nodes once the app places the model again, and the log says so.
+
+```lua
+local assets = require('haylen.assets')
+
+local Garage = {}
+
+-- Saving "cars/kart.glb" in the modeling tool repaints this kart on the next frame, and its wheels keep turning.
+function Garage.show(tree)
+    local kart = assets.load('cars/kart.glb')
+    return kart:instantiate(tree)
+end
+
+return Garage
+```
+
 ## Showing a model in a GUI
 
 A screen of an app often shows one model on its own, such as a product, a character to pick or a file in a browser. The UI kind [`modelView3d`](../lua-api/ui.md#uimodelview3dproperties) does that without a scene: it loads the model into a world of its own with a sky, a ground light and a sun, frames it whole and lets the person turn and zoom it. A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) uses the same view for every `.glb` and `.gltf` file.

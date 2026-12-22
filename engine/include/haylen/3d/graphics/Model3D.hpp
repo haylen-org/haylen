@@ -21,7 +21,7 @@ class Device;
 
 namespace haylen::graphics3d {
 
-// Shared handle to a model, the asset `model3d` of a glTF file: its meshes, materials and textures on the GPU, which every instance of the model shares, the nodes of the scene of the file, and the skeleton, skins and clips that move them. A model never changes once it is made, and `Graphics3DPlugin::instantiate` places it in a tree of 3D nodes as often as the app asks.
+// Shared handle to a model, the asset `model3d` of a glTF file: its meshes, materials and textures on the GPU, which every instance of the model shares, the nodes of the scene of the file, and the skeleton, skins and clips that move them. A model changes only when hot reload reads its file again, which every handle of it then shows, and `Graphics3DPlugin::instantiate` places it in a tree of 3D nodes as often as the app asks.
 class Model3D final {
     struct State;
 
@@ -91,11 +91,16 @@ class Model3D final {
     }
 
   private:
-    explicit Model3D(std::shared_ptr<const State> value) noexcept : state(std::move(value)) {}
+    friend class ModelReload3D;
+
+    explicit Model3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     [[nodiscard]] const State& getState() const;
 
-    std::shared_ptr<const State> state;
+    // Puts the content of `fresh` into the state that every handle of the model shares, and returns a model of the content it had.
+    [[nodiscard]] Model3D take(Model3D fresh);
+
+    std::shared_ptr<State> state;
 };
 
 } // namespace haylen::graphics3d
