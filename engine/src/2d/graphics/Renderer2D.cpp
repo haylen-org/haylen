@@ -82,17 +82,17 @@ std::vector<std::uint8_t> Renderer2D::metaballKernel(int size) {
     return pixels;
 }
 
-// The images that a canvas composites hold its high dynamic range, so a canvas keeps it only when it composites, and only on a device whose half floats its images can be.
+// The images that a canvas composites hold its high dynamic range and take its tone mapping, so a canvas keeps them only when it composites, and keeps high dynamic range only on a device whose half floats its images can be.
 void Renderer2D::validateRange(const CanvasOptions& options) const {
-    if (!options.highDynamicRange) {
-        return;
+    if (!(options.exposure > 0.0F && std::isfinite(options.exposure) && options.whitePoint > 0.0F && std::isfinite(options.whitePoint))) {
+        throw std::invalid_argument("The exposure and the white point of a canvas must be positive.");
     }
 
-    if (!options.ambientLight && !options.postProcess) {
-        throw std::invalid_argument("A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it.");
+    if ((options.highDynamicRange || options.mapsTones()) && !options.ambientLight && !options.postProcess) {
+        throw std::invalid_argument("A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them.");
     }
 
-    if (!isHdrLighting()) {
+    if (options.highDynamicRange && !isHdrLighting()) {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.", state->device.getApiName()));
     }
 }
@@ -249,8 +249,8 @@ void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) 
 
 void Renderer2D::beginScreen(const CanvasOptions& options) {
     requireRunning();
-    if (options.ambientLight || options.postProcess || options.highDynamicRange) {
-        throw std::invalid_argument("Screen canvases do not support lighting, post-processing or high dynamic range.");
+    if (options.ambientLight || options.postProcess || options.highDynamicRange || options.mapsTones()) {
+        throw std::invalid_argument("Screen canvases do not support lighting, post-processing, high dynamic range or tone mapping.");
     }
 
     if (options.clear) {

@@ -314,17 +314,18 @@ TEST_F(Graphics2DTest, ReadsTheKindAndOptionsOfTheOpenCanvas) {
         target = graphics.newRenderTarget(16, 16)
         graphics2d.beginTarget(target, graphics2d.newCamera(), {sort = 'y', order = 2, visibilityMask = 5, clear = '#FF0000'})
         local options = graphics2d.canvasOptions()
-        first = string.format('%s %s %d %d %.1f %s %s %s', graphics2d.canvasKind(), options.sort, options.order, options.visibilityMask, options.clear.r, tostring(options.ambientLight), tostring(options.postProcess), tostring(options.highDynamicRange))
-        graphics2d.beginWorld(graphics2d.newCamera(), {debugDrawings = false, highDynamicRange = true, postProcess = {saturation = 0.5, colorVision = 'protanopia'}})
+        first = string.format('%s %s %d %d %.1f %s %s %s %s', graphics2d.canvasKind(), options.sort, options.order, options.visibilityMask, options.clear.r, tostring(options.ambientLight), tostring(options.postProcess), tostring(options.highDynamicRange), options.toneMapping)
+        graphics2d.beginWorld(graphics2d.newCamera(), {debugDrawings = false, highDynamicRange = true, toneMapping = 'aces', exposure = 1.5, postProcess = {saturation = 0.5, colorVision = 'protanopia'}})
         local world = graphics2d.canvasOptions()
-        second = string.format('%s %s %s %.1f %s %d %s', graphics2d.canvasKind(), tostring(world.debugDrawings), tostring(world.highDynamicRange), world.postProcess.saturation, world.postProcess.colorVision, #world.postProcess.materials, tostring(world.postProcess.colorLut))
+        second = string.format('%s %s %s %s %.1f %.1f %.1f %s %d %s', graphics2d.canvasKind(), tostring(world.debugDrawings), tostring(world.highDynamicRange), world.toneMapping, world.exposure, world.whitePoint, world.postProcess.saturation, world.postProcess.colorVision, #world.postProcess.materials, tostring(world.postProcess.colorLut))
     )";
     // clang-format on
     EXPECT_EQ(render(body), "nil");
-    EXPECT_EQ(lua("return first"), "target y 2 5 1.0 nil nil false");
-    EXPECT_EQ(lua("return second"), "world false true 0.5 protanopia 0 nil");
-    EXPECT_NE(render("graphics2d.beginScreen({highDynamicRange = true})").find("Screen canvases do not support lighting, post-processing or high dynamic range."), std::string::npos);
-    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {highDynamicRange = true})").find("A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it."), std::string::npos);
+    EXPECT_EQ(lua("return first"), "target y 2 5 1.0 nil nil false none");
+    EXPECT_EQ(lua("return second"), "world false true aces 1.5 4.0 0.5 protanopia 0 nil");
+    EXPECT_NE(render("graphics2d.beginScreen({highDynamicRange = true})").find("Screen canvases do not support lighting, post-processing, high dynamic range or tone mapping."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {highDynamicRange = true})").find("A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {postProcess = {}, toneMapping = 'filmic'})").find("unknown value 'filmic'"), std::string::npos);
     EXPECT_NE(lua("local ok, message = pcall(graphics2d.canvasKind) return message").find("No canvas is active"), std::string::npos);
 }
 

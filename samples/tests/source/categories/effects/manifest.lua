@@ -15,6 +15,6 @@ return {
         {code = 'EFX-009', dimension = '2d', title = 'Effects of your own', description = 'Two shaders of the project on glass, a mosaic of privacy glass and a lens that magnifies, which read what lies behind them.', module = 'own-effects'},
         {code = 'EFX-010', dimension = '2d', title = 'Behind the trees', description = 'Four ways to show a character who walks behind trees: the tree fades, turns to a dither, opens a round hole, or the hidden part draws as a silhouette.', module = 'behind-trees'},
         {code = 'EFX-011', dimension = '2d', title = 'Distance field', description = 'Turning crates, a pillar and an orb at the cursor measured into one field every frame, which draws their soft shadows from a lamp, their glow, outline and fill, and which falling water bounces off.', module = 'distance-field'},
-        {code = 'EFX-012', dimension = '2d', title = 'High dynamic range', description = 'Neon signs that glow with an emission of 1, 3 and 8, a sun of an HDR image and a lamp at the cursor that bloom by how bright they are in a canvas of half floats, with a switch to the same canvas in 8 bits.', module = 'high-dynamic-range'},
+        {code = 'EFX-012', dimension = '2d', title = 'High dynamic range', description = 'Neon signs that glow with an emission of 1, 3 and 8, a sun of an HDR image and a lamp at the cursor that bloom by how bright they are in a canvas of half floats, with a switch to the same canvas in 8 bits and the tone mappings of 3D with an exposure.', module = 'high-dynamic-range'},
     },
 }

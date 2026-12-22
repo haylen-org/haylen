@@ -125,6 +125,7 @@ class FrameSubmitter final {
         Vector visionGreen{};
         Vector visionBlue{};
         Vector grain{};
+        Vector tone{};
     };
 
     struct FilterParams {
@@ -203,11 +204,12 @@ class FrameSubmitter final {
         GradeParams grade{};
     };
 
-    // The parts of the composite of a canvas: everything in one pass, the image before bloom and blur, or what comes after them.
+    // The passes of a composite: the whole image, the image before bloom and blur, the rest of it, and the tones of an image that its materials finished.
     enum class Stage : std::uint8_t {
         Whole,
         First,
         Finish,
+        Tones,
     };
 
     // The composite of a lit canvas without post-processing grades nothing.
@@ -277,6 +279,7 @@ class FrameSubmitter final {
     void beginLitPass(const LitTargets& targets, math::Color clear);
     void endPass();
     void composite(const Canvas& canvas, PassTarget2D pass, Stage stage);
+    [[nodiscard]] const graphics::RenderTarget& getCompositeImage(const Canvas& canvas, Stage stage) const;
 
     // Draws the source into the target with the filter program, which shrinks it to half its size, keeping what passes the threshold when it is not negative, or blurs it along the step in texels of the source, writing only the pixels of the region of the target when it has one, around which the target loads as `load` says.
     void filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);

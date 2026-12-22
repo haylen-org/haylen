@@ -104,6 +104,16 @@ class Renderer2D final : public graphics::FrameSource {
         Y,
     };
 
+    // The curves that take the colors of a canvas, which knows no top, to the colors of its destination, by the names and the curves of the tone mappings of 3D: `Agx` rolls bright light off toward white and keeps the hues of dim light, `Aces` gives more contrast and warmer highlights, `Reinhard` compresses each channel so the white point reaches white, `Cineon` gives deep shadows and soft highlights, `Neutral` keeps colors up to 0.76 and compresses only what lies above, and `None` keeps the colors, which the destination clips at 1.
+    enum class ToneMapping : std::uint8_t {
+        None,
+        Agx,
+        Aces,
+        Reinhard,
+        Cineon,
+        Neutral,
+    };
+
     struct CanvasOptions {
         SortMode sort = SortMode::Layer;
 
@@ -117,8 +127,17 @@ class Renderer2D final : public graphics::FrameSource {
         // Keeps the scene of a lit or post-processed canvas, its emission, its groups, the images behind its glass and the images of its post-processing in half floats, so light above 1, such as the texels of a texture of high dynamic range, bright emission and the light of the light map, reaches the bloom and the post-processing with its range before the canvas reaches its destination, which keeps what it holds. It needs lighting or post-processing and a device that renders, blends and filters `Rgba16Float`, as `isHdrLighting` tells.
         bool highDynamicRange = false;
 
+        // The last step of a lit or post-processed canvas, after its post-processing and its materials: its colors, decoded into linear light and multiplied by the exposure, go through the curve of the tone mapping, with the white point for `Reinhard`, and back into colors of the destination.
+        ToneMapping toneMapping = ToneMapping::None;
+        float exposure = 1.0F;
+        float whitePoint = 4.0F;
+
         // Shows the debug drawings of `haylen.debug` over the canvas when it finishes. A canvas of an interface, such as the one the UI draws in, turns them off, since its units are not the units of the worlds and sprites they outline.
         bool debugDrawings = true;
+
+        [[nodiscard]] bool mapsTones() const noexcept {
+            return toneMapping != ToneMapping::None || exposure != 1.0F;
+        }
     };
 
     // Whether the content of a mask draws inside its shape or outside it.
@@ -464,6 +483,10 @@ template <> struct EnumNames<haylen::graphics2d::Renderer2D::MaskMode> : EnumTab
 
 template <> struct EnumNames<haylen::graphics2d::Renderer2D::CanvasKind> : EnumTable<haylen::graphics2d::Renderer2D::CanvasKind> {
     static constexpr std::array<Entry, 3> kNames{{{"world", Value::World}, {"screen", Value::Screen}, {"target", Value::Target}}};
+};
+
+template <> struct EnumNames<graphics2d::Renderer2D::ToneMapping> : EnumTable<graphics2d::Renderer2D::ToneMapping> {
+    static constexpr std::array<Entry, 6> kNames{{{"none", Value::None}, {"agx", Value::Agx}, {"aces", Value::Aces}, {"reinhard", Value::Reinhard}, {"cineon", Value::Cineon}, {"neutral", Value::Neutral}}};
 };
 
 template <> struct EnumNames<graphics2d::Renderer2D::SortMode> : EnumTable<graphics2d::Renderer2D::SortMode> {

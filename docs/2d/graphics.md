@@ -1206,8 +1206,11 @@ A world or render target canvas with `postProcess` renders offscreen like a lit 
 9. The `colorVision`, which shows or corrects a deficiency of color vision.
 10. The vignette, which darkens by `vignetteStrength` from `vignetteRadius` over `vignetteSoftness`.
 11. The `fade`, which mixes toward its color by its alpha, so it covers the canvas with that color as if it were opaque.
-12. The `grain`, noise of interleaved gradients that moves every frame, and the `dither`, the same noise of one step of 8 bits. The dither spreads the rounding of smooth gradients, so they show no bands.
-13. The `materials`, in order. The composite writes into a post target. Every material but the last draws the image before it into the other post target, and the last draws into the destination of the canvas. Each one is one quad of the sprite program of the material.
+12. The `toneMapping` of the [canvas options](../lua-api/graphics2d.md#canvas-options), which decodes the colors into linear light, multiplies them by the `exposure` and takes them through its curve, as [high dynamic range](#high-dynamic-range) describes.
+13. The `grain`, noise of interleaved gradients that moves every frame, and the `dither`, the same noise of one step of 8 bits. The dither spreads the rounding of smooth gradients, so they show no bands.
+14. The `materials`, in order. The composite writes into a post target. Every material but the last draws the image before it into the other post target, and the last draws into the destination of the canvas. Each one is one quad of the sprite program of the material.
+
+A canvas with `materials` and a tone mapping maps its tones after the materials instead, so they read its light before the curve takes it. Its last material then draws into a post target too, and a pass of its own maps the tones of that image and adds the grain and the dither into the destination.
 
 Without bloom and blur, the composite is one pass. Bloom and blur split it into two stages:
 
@@ -1218,7 +1221,7 @@ Without bloom and blur, the composite is one pass. Bloom and blur split it into 
 
 So bloom and blur each cost a full-size pass, three half-size passes and two smaller passes for every size the radius needs, and the other adjustments cost nothing beyond the composite. Distances are in units of the destination: design units for world canvases and pixels for render target canvases. The [canvas options reference](../lua-api/graphics2d.md#post-process-options) lists every option with its default.
 
-Colors stay premultiplied by their alpha through the composite. The composite keeps the alpha of the scene, raises it where emission glows and toward 1 with the fade, and never lets a color pass its alpha. A canvas over an opaque clear color looks the same either way, and a [transparent window](../platform/desktop.md#transparency) composes correctly with the desktop. A window that is not transparent at the moment clears alpha to 1 in its screen pass, and draws with pipelines that never write alpha. So nothing an app draws lets the desktop through an opaque window. Screen canvases raise an error when they are given lighting, post-processing or high dynamic range.
+Colors stay premultiplied by their alpha through the composite. The composite keeps the alpha of the scene, raises it where emission glows and toward 1 with the fade, and never lets a color pass its alpha. A canvas over an opaque clear color looks the same either way, and a [transparent window](../platform/desktop.md#transparency) composes correctly with the desktop. A window that is not transparent at the moment clears alpha to 1 in its screen pass, and draws with pipelines that never write alpha. So nothing an app draws lets the desktop through an opaque window. Screen canvases raise an error when they are given lighting, post-processing, high dynamic range or tone mapping.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1237,9 +1240,11 @@ scene.push({
 
 ### High dynamic range
 
-The images of a canvas hold 8 bits for each channel by default, so every color stops at 1 before the composite reads it: a texture of high dynamic range, an `emission` of 4 and a light map that brightens a sprite past its unlit colors all reach bloom as plain white. A canvas with `ambientLight` or `postProcess` that sets `highDynamicRange` keeps its scene, its emission, the images of its groups, the images behind its glass, its bloom and blur and the images of its post-processing in half floats (`rgba16Float`) instead. So a color of 6 passes a `bloomThreshold` of 1 and glows six times as strongly as a color of 1, the light of an HDR texture, such as a Radiance `.hdr` file or a KTX2 file of half floats, keeps its range on screen, and the `materials` of the post-processing read the colors above 1, such as a material that maps the tones of the light into the colors of the screen. The surface and info images of lit draws, the distortion map and the destination keep 8 bits, and the destination still clips each color at 1.
+The images of a canvas hold 8 bits for each channel by default, so every color stops at 1 before the composite reads it: a texture of high dynamic range, an `emission` of 4 and a light map that brightens a sprite past its unlit colors all reach bloom as plain white. A canvas with `ambientLight` or `postProcess` that sets `highDynamicRange` keeps its scene, its emission, the images of its groups, the images behind its glass, its bloom and blur and the images of its post-processing in half floats (`rgba16Float`) instead. So a color of 6 passes a `bloomThreshold` of 1 and glows six times as strongly as a color of 1, the light of an HDR texture, such as a Radiance `.hdr` file or a KTX2 file of half floats, keeps its range on screen, and the `materials` of the post-processing read the colors above 1. The surface and info images of lit draws, the distortion map and the destination keep 8 bits, and the destination clips each color at 1 unless the canvas maps its tones.
 
 The option needs a device that renders, blends and filters half floats, which `graphics2d.hdrLighting()` tells, and it doubles the memory and the bandwidth of the images it changes. The default keeps every canvas as it was, so an app asks for it where it draws light above 1.
+
+The `toneMapping` of a canvas takes that light to the colors of its destination as its last step, with the curves of the [tone mappings of 3D](../3d/rendering.md#tone-mapping) by the same names, `agx`, `aces`, `reinhard`, `cineon` and `neutral`, from one source in the shader library of graphics that both renderers read. It decodes each color into linear light, multiplies it by the `exposure` and takes it through the curve, so a sun of 6 rolls off into a bright white with its hue instead of clipping into a flat disc. The curves take the light up to the white of standard range, which the destination of a canvas holds. The default `none` keeps every color as it is. The tone mapping runs after the `materials` of the post-processing, which read the light above 1, and the `colorLut` grades the colors before it, so the lookup texture reads them from 0 to 1. A canvas without `highDynamicRange` maps its tones too, which brightens or darkens it by its `exposure` and softens its brightest colors.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1251,7 +1256,8 @@ local sun = assets.texture('sky/sun.hdr', {filter = 'linear'})
 
 scene.push({
     render = function(self)
-        graphics2d.beginWorld(camera, {postProcess = {bloomStrength = 0.4, bloomThreshold = 1}, highDynamicRange = graphics2d.hdrLighting()})
+        local hdr = graphics2d.hdrLighting()
+        graphics2d.beginWorld(camera, {postProcess = {bloomStrength = 0.4, bloomThreshold = 1}, highDynamicRange = hdr, toneMapping = 'agx', exposure = 1.2})
         graphics2d.draw(sun, -64, -64, {width = 128, height = 128})
     end,
 })

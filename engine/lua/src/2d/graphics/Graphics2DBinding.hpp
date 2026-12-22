@@ -71,7 +71,7 @@ class Graphics2DBinding final {
     };
 
     static constexpr std::array<std::string_view, 1> kPickFields{"pick"};
-    static constexpr std::array<std::string_view, 8> kCanvasFields{"sort", "order", "visibilityMask", "ambientLight", "clear", "highDynamicRange", "postProcess", "debugDrawings"};
+    static constexpr std::array<std::string_view, 11> kCanvasFields{"sort", "order", "visibilityMask", "ambientLight", "clear", "highDynamicRange", "toneMapping", "exposure", "whitePoint", "postProcess", "debugDrawings"};
     static constexpr std::array<std::string_view, 5> kFadeFields{"length", "left", "top", "right", "bottom"};
     static constexpr std::array<std::string_view, 8> kImageBlendFields{"pattern", "progress", "center", "cellSize", "blockSize", "color", "reversed", "angle"};
     static constexpr std::array<std::string_view, 22> kPostProcessFields{"tint", "saturation", "brightness", "contrast", "vignetteStrength", "vignetteRadius", "vignetteSoftness", "fade", "distortion", "chromaticAberration", "pixelate", "blur", "bloomStrength", "bloomThreshold", "bloomRadius", "colorLut", "colorLutStrength", "colorVision", "correctColorVision", "grain", "dither", "materials"};

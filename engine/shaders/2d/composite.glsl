@@ -2,6 +2,7 @@
 @feature lighting HAYLEN_COMPOSITE_LIGHTING
 @feature effects HAYLEN_COMPOSITE_EFFECTS
 @include haylen/screen.glsl
+@include haylen/tone.glsl
 
 @fs composite_fs
 layout(binding=0) uniform composite_fs_params {
@@ -9,7 +10,7 @@ layout(binding=0) uniform composite_fs_params {
     vec4 fade;
     vec4 grading;
     vec4 vignette;
-    // Flags: x enables the light map and the emission, y picks the stage, 0 for everything, 1 for the image before bloom and blur and 2 for the rest, and z enables the distortion map.
+    // Flags: x enables the light map and the emission, y picks the stage, 0 for everything, 1 for the image before bloom and blur and 2 for the rest, z enables the distortion map, and w keeps the light above 1 of an image that materials read.
     vec4 flags;
     vec4 view;
     vec4 shape;
@@ -17,6 +18,8 @@ layout(binding=0) uniform composite_fs_params {
     vec4 vision_green;
     vec4 vision_blue;
     vec4 grain;
+    // Tone: x is the curve, 0 for none, 1 for AgX, 2 for ACES, 3 for Reinhard, 4 for Cineon and 5 for the neutral curve, y the exposure, z the white point of Reinhard, and w is 1 for a pass that only maps the tones of an image that already holds every other step and adds the grain and the dither.
+    vec4 tone;
 };
 layout(binding=0) uniform texture2D scene_texture;
 layout(binding=1) uniform texture2D light_texture;
@@ -70,9 +73,55 @@ vec4 first_stage() {
     return lit_scene(point);
 }
 
+@include_block haylen_srgb
+@include_block haylen_encode
+@include_block haylen_tone
+
+// Maps the tones of a color premultiplied by its coverage: the color decodes into linear light, takes the exposure and the curve on a display of standard range, and encodes again.
+vec3 mapped_tones(vec3 color, float alpha) {
+    if (alpha <= 0.0) {
+        return color;
+    }
+
+    vec3 light = haylen_decode_srgb(max(color / alpha, vec3(0.0))) * tone.y;
+    int curve = int(tone.x + 0.5);
+    if (curve == 1) {
+        light = haylen_agx(light, vec4(1.0), vec4(1.0, 1.0, 1.0, 0.0), 1.0);
+    } else if (curve == 2) {
+        light = haylen_aces(light, 1.0);
+    } else if (curve == 3) {
+        light = haylen_reinhard(light, tone.z, 1.0);
+    } else if (curve == 4) {
+        light = haylen_cineon(light, 1.0);
+    } else if (curve == 5) {
+        light = haylen_neutral(light, 1.0);
+    }
+    return haylen_encode_srgb(max(light, vec3(0.0))) * alpha;
+}
+
 // Interleaved gradient noise from 0 to 1, which neighboring pixels spread evenly.
 float pixel_noise(vec2 pixel) {
     return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
+// Ends the pass: the tones map where the pass maps them, the grain and the dither follow, and the colors stay within their coverage, unless the image keeps light above 1 for the materials that read it.
+vec4 finished(vec3 color, float alpha) {
+    if (tone.x > 0.5 || tone.y != 1.0) {
+        color = mapped_tones(color, alpha);
+    }
+
+    // Grain: x is the strength of the grain, which `grain.z` moves every frame, and y turns on the dither of one step of 8 bits.
+    if (grain.x > 0.0) {
+        color += (pixel_noise(gl_FragCoord.xy + grain.z * 5.588238) - 0.5) * grain.x * alpha;
+    }
+    if (grain.y > 0.5) {
+        color += (pixel_noise(gl_FragCoord.xy) - 0.5) / 255.0 * alpha;
+    }
+
+    if (flags.w > 0.5) {
+        return vec4(max(color, vec3(0.0)), alpha);
+    }
+    return vec4(clamp(color, vec3(0.0), vec3(alpha)), alpha);
 }
 
 #ifdef HAYLEN_COMPOSITE_EFFECTS
@@ -91,6 +140,12 @@ vec3 graded(vec3 color) {
 #endif
 
 void main() {
+    if (tone.w > 0.5) {
+        vec4 drawn = texture(sampler2D(scene_texture, composite_sampler), uv);
+        frag_color = finished(drawn.rgb, drawn.a);
+        return;
+    }
+
 #ifdef HAYLEN_COMPOSITE_EFFECTS
     vec4 image = flags.y > 1.5 ? texture(sampler2D(scene_texture, composite_sampler), uv) : first_stage();
     if (flags.y > 0.5 && flags.y < 1.5) {
@@ -104,11 +159,11 @@ void main() {
     float alpha = image.a;
 
 #ifdef HAYLEN_COMPOSITE_EFFECTS
-    // Bloom adds the bright parts of the image, blurred, by `vignette.w`.
+    // Bloom adds the bright parts of the image, blurred, by `vignette.w`, and covers the pixel as far as it glows.
     if (vignette.w > 0.0) {
         vec3 glow = texture(sampler2D(bloom_texture, composite_sampler), uv).rgb * vignette.w;
         color += glow;
-        alpha = max(alpha, max(glow.r, max(glow.g, glow.b)));
+        alpha = max(alpha, min(max(glow.r, max(glow.g, glow.b)), 1.0));
     }
 #endif
 
@@ -136,14 +191,7 @@ void main() {
     color = mix(color, fade.rgb, fade.a);
     alpha = min(mix(alpha, 1.0, fade.a), 1.0);
 
-    // Grain: x is the strength of the grain, which `grain.z` moves every frame, and y turns on the dither of one step of 8 bits.
-    if (grain.x > 0.0) {
-        color += (pixel_noise(gl_FragCoord.xy + grain.z * 5.588238) - 0.5) * grain.x * alpha;
-    }
-    if (grain.y > 0.5) {
-        color += (pixel_noise(gl_FragCoord.xy) - 0.5) / 255.0 * alpha;
-    }
-    frag_color = vec4(clamp(color, vec3(0.0), vec3(alpha)), alpha);
+    frag_color = finished(color, alpha);
 }
 @end
 

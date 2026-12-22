@@ -89,6 +89,12 @@ haylen::graphics2d::Renderer2D::CanvasOptions Graphics2DBinding::readCanvasOptio
             lua::Table::readValue(L, key, options.clear);
         } else if (key == "highDynamicRange") {
             lua::Table::readValue(L, key, options.highDynamicRange);
+        } else if (key == "toneMapping") {
+            lua::Table::readValue(L, key, options.toneMapping);
+        } else if (key == "exposure") {
+            lua::Table::readValue(L, key, options.exposure);
+        } else if (key == "whitePoint") {
+            lua::Table::readValue(L, key, options.whitePoint);
         } else if (key == "debugDrawings") {
             lua::Table::readValue(L, key, options.debugDrawings);
         } else {
@@ -986,6 +992,12 @@ int Graphics2DBinding::canvasOptions(lua_State* L) {
     lua_setfield(L, -2, "clear");
     lua::Stack::push(L, options.highDynamicRange);
     lua_setfield(L, -2, "highDynamicRange");
+    lua::Stack::push(L, options.toneMapping);
+    lua_setfield(L, -2, "toneMapping");
+    lua::Stack::push(L, options.exposure);
+    lua_setfield(L, -2, "exposure");
+    lua::Stack::push(L, options.whitePoint);
+    lua_setfield(L, -2, "whitePoint");
     lua::Stack::push(L, options.debugDrawings);
     lua_setfield(L, -2, "debugDrawings");
 

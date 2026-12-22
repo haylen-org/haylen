@@ -242,6 +242,9 @@ scene.push({
 | `clear` | Color | see the meaning | The background of offscreen canvases. Render target canvases are transparent by default. World canvases with `ambientLight` or `postProcess` take the `clearColor` of `haylen.json` by default. Screen canvases and other world canvases draw straight onto the screen, so they raise an error when given a clear color. |
 | `postProcess` | table | none | Adjustments of the whole image, applied when the canvas reaches its destination, with the [post-process options](#post-process-options). |
 | `highDynamicRange` | boolean | `false` | Keeps the scene, the emission, the groups, the bloom, the blur, the images behind glass and the images of the post-processing of a canvas with `ambientLight` or `postProcess` in half floats, so colors above 1, such as the texels of an [HDR texture](assets.md#asset-types), bright `emission` and strong lights, keep their brightness until the canvas reaches its destination. Bloom then grows with the brightness of what glows instead of stopping at white, and the destination keeps colors from 0 to 1. It needs a device where `graphics2d.hdrLighting()` is `true` and costs twice the memory and bandwidth of the images it changes. |
+| `toneMapping` | string | `'none'` | The curve that takes the colors of a canvas with `ambientLight` or `postProcess` to the colors of its destination, as the last step after its `materials`, with the names and the curves of the [tone mappings of 3D](../3d/rendering.md#tone-mapping): `'agx'` rolls bright light off toward white and keeps the hues of dim light, `'aces'` gives more contrast and warmer highlights, `'reinhard'` compresses each channel so `whitePoint` reaches white, `'cineon'` gives deep shadows and soft highlights, `'neutral'` keeps colors up to 0.76 and compresses only what lies above, and `'none'` keeps the colors, which the destination clips at 1. It suits a canvas with `highDynamicRange`, whose colors pass 1. |
+| `exposure` | number | `1` | Multiplies the light of the canvas, decoded into linear values, before `toneMapping` takes it. A value other than `1` needs `ambientLight` or `postProcess`. |
+| `whitePoint` | number | `4` | The light that the curve `'reinhard'` takes to white. |
 | `debugDrawings` | boolean | `true` | Shows the [drawings of `haylen.debug`](debug.md#drawings) over the canvas, such as the physics shapes. A canvas of an interface in units of its own, such as a heads-up display, turns them off. |
 
 #### Post-process options
@@ -284,7 +287,7 @@ Units are design units for world canvases and pixels for render target canvases.
 
 #### graphics2d.beginScreen(options)
 
-Opens a screen canvas that draws in design coordinates, the space of `viewport.visibleRect()`. Use it for HUDs, menus and anything that does not move with the camera. The table `options` takes `sort`, `order` and `visibilityMask` of the [canvas options](#canvas-options). A screen canvas draws on top of what earlier canvases drew, so `ambientLight`, `postProcess` or `highDynamicRange` raises `Screen canvases do not support lighting, post-processing or high dynamic range.`, and `clear` raises `Screen canvases do not support a clear color.`.
+Opens a screen canvas that draws in design coordinates, the space of `viewport.visibleRect()`. Use it for HUDs, menus and anything that does not move with the camera. The table `options` takes `sort`, `order` and `visibilityMask` of the [canvas options](#canvas-options). A screen canvas draws on top of what earlier canvases drew, so `ambientLight`, `postProcess`, `highDynamicRange`, `toneMapping` or `exposure` raises `Screen canvases do not support lighting, post-processing, high dynamic range or tone mapping.`, and `clear` raises `Screen canvases do not support a clear color.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -403,7 +406,7 @@ end
 
 #### graphics2d.canvasOptions()
 
-Returns a new table with the options the open canvas began with: `sort`, `order`, `visibilityMask` and `debugDrawings` always, `ambientLight` and `clear` when the canvas set them, and `postProcess` with every field of its effects when the canvas has them, where `colorLut` is present only when the effects name one. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
+Returns a new table with the options the open canvas began with: `sort`, `order`, `visibilityMask`, `highDynamicRange`, `toneMapping`, `exposure`, `whitePoint` and `debugDrawings` always, `ambientLight` and `clear` when the canvas set them, and `postProcess` with every field of its effects when the canvas has them, where `colorLut` is present only when the effects name one. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4818,8 +4821,9 @@ These messages come from the functions and methods of the module, besides the er
 | `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` | The option `pick` of a draw holds another type while a pick runs. |
 | `A camera viewport needs a positive width and height.` | The viewport of the camera of a canvas is empty. |
 | `World canvases only support a clear color with lighting or post-processing.` | A world canvas without `ambientLight` or `postProcess` got a `clear` color. |
-| `Screen canvases do not support lighting, post-processing or high dynamic range.` | A screen canvas got `ambientLight`, `postProcess` or `highDynamicRange`. |
-| `A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it.` | A canvas without `ambientLight` or `postProcess` got `highDynamicRange`. |
+| `Screen canvases do not support lighting, post-processing, high dynamic range or tone mapping.` | A screen canvas got `ambientLight`, `postProcess`, `highDynamicRange`, a `toneMapping` or an `exposure`. |
+| `A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them.` | A canvas without `ambientLight` or `postProcess` got `highDynamicRange`, a `toneMapping` or an `exposure`. |
+| `The exposure and the white point of a canvas must be positive.` | A canvas got an `exposure` or a `whitePoint` that is 0, negative or not a finite number. |
 | `The graphics API "<api>" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.` | A canvas got `highDynamicRange` where `graphics2d.hdrLighting()` is `false`. |
 | `Screen canvases do not support a clear color.` | A screen canvas got a `clear` color. |
 | `A render target canvas needs a valid render target.` | The target of `graphics2d.beginTarget` is not valid. |

@@ -539,7 +539,7 @@ The `toneMapping` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a 
 - `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
 - `'none'` keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it. It clips the light at 1, unless the view writes `linear` colors, which keep the light above 1 for a render target of floats.
 
-The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The canvases of 2D and the UI never go through a curve, so they keep their exact colors over and under the views.
+The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The UI and the canvases of 2D keep their exact colors over and under the views, unless a canvas of 2D asks for a curve of its own with its [`toneMapping`](../2d/graphics.md#high-dynamic-range), which takes the same curves from the shader library of graphics.
 
 ### Displays of high dynamic range
 

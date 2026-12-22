@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <span>
@@ -27,6 +28,7 @@
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -47,6 +49,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/MaterialShaders.hpp"
 #include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
 
@@ -470,6 +473,54 @@ TEST(Renderer2DTest, KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt) {
     EXPECT_EQ(halfFloatPasses(false).first, 1);
 }
 
+// A canvas maps its tones in its composite, or in a pass of its own after its materials, whose composite keeps its colors above 1 for them, and hands the shader the curve, the exposure, the white point and the grain only where the tones map.
+TEST(Renderer2DTest, MapsTheTonesOfACanvasLastAfterItsMaterials) {
+    const std::string compiled(test::MaterialShaders::tint().begin(), test::MaterialShaders::tint().end());
+    test::EngineFixture fixture({{"content/shaders/tint.shader", compiled}});
+    const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/tint.shader");
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
+    gpu::NullDevice& gpu = fixture.device().getGpu();
+    gpu.setRecordingDraws(true);
+    // clang-format off
+    const auto render = [&](std::vector<Material> materials) {
+        (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(Camera{}, {.postProcess = PostProcess{.dither = true, .materials = std::move(materials)}, .highDynamicRange = true, .toneMapping = Renderer2D::ToneMapping::Aces, .exposure = 2.0F, .whitePoint = 6.0F});
+            renderer.draw({.texture = texture});
+        });
+    };
+    // The block of every composite holds twelve vectors: its fifth holds whether the image keeps its light above 1, its eleventh the grain and its last the tone, with the curve, the exposure, the white point and whether the pass maps the tones alone.
+    constexpr std::size_t kVector = 4 * sizeof(float);
+    const auto tones = [&] {
+        std::vector<std::array<float, 6>> found;
+        for (const gpu::NullDevice::DrawRecord& draw : gpu.getLastDraws()) {
+            for (const auto& [slot, block] : draw.uniforms) {
+                if (slot != 0 || block.size() != 12 * kVector) {
+                    continue;
+                }
+
+                std::array<float, 4> flags{};
+                std::array<float, 4> grain{};
+                std::array<float, 4> tone{};
+                std::memcpy(flags.data(), block.data() + 4 * kVector, kVector);
+                std::memcpy(grain.data(), block.data() + 10 * kVector, kVector);
+                std::memcpy(tone.data(), block.data() + 11 * kVector, kVector);
+                found.push_back({flags[3], grain[1], tone[0], tone[1], tone[2], tone[3]});
+            }
+        }
+        return found;
+    };
+    // clang-format on
+
+    render({});
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(tones(), (std::vector<std::array<float, 6>>{{0.0F, 1.0F, 2.0F, 2.0F, 6.0F, 0.0F}}));
+
+    render({Material(shader)});
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(tones(), (std::vector<std::array<float, 6>>{{1.0F, 0.0F, 0.0F, 1.0F, 6.0F, 0.0F}, {0.0F, 1.0F, 2.0F, 2.0F, 6.0F, 1.0F}}));
+}
+
 // High dynamic range lives in the images that a canvas composites, so a screen canvas, a canvas without lighting or post-processing and a device whose half floats a canvas cannot draw into refuse it.
 TEST(Renderer2DTest, RefusesHighDynamicRangeWhereNoImageHoldsIt) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
@@ -487,10 +538,13 @@ TEST(Renderer2DTest, RefusesHighDynamicRangeWhereNoImageHoldsIt) {
     };
     // clang-format on
 
-    EXPECT_EQ(refusal([&] { renderer.beginScreen({.highDynamicRange = true}); }), "Screen canvases do not support lighting, post-processing or high dynamic range.");
-    EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.highDynamicRange = true}); }), "A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it.");
+    EXPECT_EQ(refusal([&] { renderer.beginScreen({.highDynamicRange = true}); }), "Screen canvases do not support lighting, post-processing, high dynamic range or tone mapping.");
+    EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.highDynamicRange = true}); }), "A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them.");
     EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.ambientLight = math::Color::white(), .highDynamicRange = true}); }), "The graphics API \"metal\" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.");
     EXPECT_FALSE(renderer.isHdrLighting());
+    EXPECT_EQ(refusal([&] { renderer.beginScreen({.toneMapping = Renderer2D::ToneMapping::Agx}); }), "Screen canvases do not support lighting, post-processing, high dynamic range or tone mapping.");
+    EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.exposure = 2.0F}); }), "A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them.");
+    EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.postProcess = PostProcess{}, .exposure = 0.0F}); }), "The exposure and the white point of a canvas must be positive.");
 
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

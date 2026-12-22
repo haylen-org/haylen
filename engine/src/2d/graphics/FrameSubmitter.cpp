@@ -22,7 +22,7 @@ namespace haylen::graphics2d {
 const PostProcess FrameSubmitter::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter::applyBlock(int slot, const Block& block) {
-    static_assert(sizeof(VertexParams) == RendererState::kVertexBlockSize && sizeof(DrawParams) == RendererState::kDrawBlockSize && sizeof(LitParams) == RendererState::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 176 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
+    static_assert(sizeof(VertexParams) == RendererState::kVertexBlockSize && sizeof(DrawParams) == RendererState::kDrawBlockSize && sizeof(LitParams) == RendererState::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
     static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
@@ -677,8 +677,10 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
         endPass();
     }
 
+    // The tones of a canvas map after its last material, which then draws into a post target as well.
     const std::size_t count = canvas.options.postProcess->materials.size();
-    for (std::size_t index = 0; index + 1 < count; ++index) {
+    const std::size_t intoTargets = canvas.options.mapsTones() ? count : count - 1;
+    for (std::size_t index = 0; index < intoTargets; ++index) {
         beginOffscreenPass(targets.post[1 - current], math::Color::transparent());
         drawPostMaterial(canvas.postShade + index, targets.post[current].getTexture(), PassTarget2D::Offscreen);
         endPass();
@@ -712,6 +714,11 @@ void FrameSubmitter::composite(std::size_t entry, const graphics::FramePass& pas
 void FrameSubmitter::drawFinal(const Canvas& canvas, PassTarget2D pass) {
     if (!canvas.hasPostMaterials()) {
         composite(canvas, pass, canvas.isStaged() ? Stage::Finish : Stage::Whole);
+        return;
+    }
+
+    if (canvas.options.mapsTones()) {
+        composite(canvas, pass, Stage::Tones);
         return;
     }
 
@@ -769,19 +776,35 @@ void FrameSubmitter::endPass() {
     composer.endPass();
 }
 
+// The first stage and the whole composite read the scene, the rest reads the blurred image or the image of the first stage, and the tones read what the last material drew.
+const graphics::RenderTarget& FrameSubmitter::getCompositeImage(const Canvas& canvas, Stage stage) const {
+    const LitTargets& targets = state.litTargets[canvas.litIndex];
+    if (stage == Stage::Tones) {
+        return targets.post[canvas.postImage];
+    }
+
+    if (stage != Stage::Finish) {
+        return targets.scene;
+    }
+
+    return canvas.hasBlur() ? targets.blur.front()[0] : targets.post[0];
+}
+
 // The first stage reads the scene, the light, the emission and the distortion map, and the finish reads the image of the first stage, or its blur, and the bloom. The textures a stage leaves out bind the scene, which the shader never reads.
 void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage stage) {
     const LitTargets& targets = state.litTargets[canvas.litIndex];
     const PostProcess& post = canvas.options.postProcess ? *canvas.options.postProcess : kNoPostProcess;
-    const bool lit = canvas.isLit() && stage != Stage::Finish;
-    const bool distorts = canvas.distortEnd > canvas.distortBegin && stage != Stage::Finish;
-    const bool blooms = canvas.hasBloom() && stage != Stage::First;
-    const bool grades = post.colorLut.isValid() && stage != Stage::First;
-    const graphics::RenderTarget& image = stage != Stage::Finish ? targets.scene : (canvas.hasBlur() ? targets.blur.front()[0] : targets.post[0]);
+    const bool before = stage == Stage::Whole || stage == Stage::First;
+    const bool after = stage == Stage::Whole || stage == Stage::Finish;
+    const bool lit = canvas.isLit() && before;
+    const bool distorts = canvas.distortEnd > canvas.distortBegin && before;
+    const bool blooms = canvas.hasBloom() && after;
+    const bool grades = post.colorLut.isValid() && after;
+    const graphics::RenderTarget& image = getCompositeImage(canvas, stage);
     const auto viewOf = [](const graphics::RenderTarget& used) { return used.getTexture().getResource()->getImage(); };
 
     // A canvas without distortion, chromatic aberration, bloom, blur or a lookup texture takes the program without those steps, and one without lighting also the program without the light map.
-    const bool effects = distorts || blooms || grades || stage != Stage::Whole || post.chromaticAberration > 0.0F;
+    const bool effects = distorts || blooms || grades || (stage != Stage::Whole && stage != Stage::Tones) || post.chromaticAberration > 0.0F;
     const Program program = effects ? Program::Composite : (lit ? Program::LitComposite : Program::PlainComposite);
     state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout));
     gpu::Device::Bindings bindings;
@@ -794,20 +817,26 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
     bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
     state.getGpu().applyBindings(bindings);
 
-    const float stageFlag = stage == Stage::Whole ? 0.0F : (stage == Stage::First ? 1.0F : 2.0F);
+    const float stageFlag = stage == Stage::First ? 1.0F : (stage == Stage::Finish ? 2.0F : 0.0F);
+    // The pass that writes the destination maps the tones and adds the grain, and a composite that materials read keeps the light above 1 of a canvas of high dynamic range.
+    const bool tones = stage == Stage::Tones || (stage != Stage::First && !canvas.hasPostMaterials());
+    const bool grains = stage == Stage::Tones || !(canvas.options.mapsTones() && canvas.hasPostMaterials());
+    const bool keepsRange = canvas.options.highDynamicRange && stage != Stage::Tones && canvas.hasPostMaterials();
+    const Renderer2D::CanvasOptions& options = canvas.options;
     const std::array<std::array<float, 3>, 3> vision = post.getColorVisionMatrix();
     const CompositeParams params{
         .tint = {post.tint.r, post.tint.g, post.tint.b, post.tint.a},
         .fade = {post.fade.r, post.fade.g, post.fade.b, post.fade.a},
         .grading = {post.saturation, post.brightness, post.contrast, grades ? post.colorLutStrength : 0.0F},
         .vignette = {post.vignetteStrength, post.vignetteRadius, post.vignetteSoftness, blooms ? post.bloomStrength : 0.0F},
-        .flags = {lit ? 1.0F : 0.0F, stageFlag, distorts ? 1.0F : 0.0F, 0.0F},
+        .flags = {lit ? 1.0F : 0.0F, stageFlag, distorts ? 1.0F : 0.0F, keepsRange ? 1.0F : 0.0F},
         .view = {canvas.viewSize.x, canvas.viewSize.y, post.distortion, post.chromaticAberration},
         .shape = {post.pixelate, grades ? post.colorLut.getSize().y : 0.0F, distorts ? post.distortion * kBendDeviation : 0.0F, 0.0F},
         .visionRed = {vision[0][0], vision[0][1], vision[0][2], 0.0F},
         .visionGreen = {vision[1][0], vision[1][1], vision[1][2], 0.0F},
         .visionBlue = {vision[2][0], vision[2][1], vision[2][2], 0.0F},
-        .grain = {post.grain, post.dither ? 1.0F : 0.0F, static_cast<float>(state.epoch % kGrainFrames), 0.0F},
+        .grain = grains ? Vector{post.grain, post.dither ? 1.0F : 0.0F, static_cast<float>(state.epoch % kGrainFrames), 0.0F} : Vector{},
+        .tone = {tones ? static_cast<float>(options.toneMapping) : 0.0F, tones ? options.exposure : 1.0F, options.whitePoint, stage == Stage::Tones ? 1.0F : 0.0F},
     };
     applyTurn();
     applyBlock(0, params);

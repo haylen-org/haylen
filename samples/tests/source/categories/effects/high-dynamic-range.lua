@@ -1,4 +1,4 @@
--- High dynamic range: a world canvas with lighting and bloom whose `highDynamicRange` keeps its images in half floats, so three neon signs that glow with an emission of 1, 3 and 8, a sun of a Radiance `.hdr` image whose core is 16 times white and a lamp at the cursor bloom by how bright they are, while the same canvas in 8 bits blooms them all alike.
+-- High dynamic range: a world canvas with lighting and bloom whose `highDynamicRange` keeps its images in half floats, so three neon signs that glow with an emission of 1, 3 and 8, a sun of a Radiance `.hdr` image whose core is 16 times white and a lamp at the cursor bloom by how bright they are, while the same canvas in 8 bits blooms them all alike, and whose `toneMapping` and `exposure` take that light to the screen through the curves of 3D.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -12,12 +12,20 @@ local HighDynamicRange = haylen.class('HighDynamicRange', ParticleTest)
 HighDynamicRange.code = [[
 local sun = assets.texture('effects/hdr-sun.hdr', {filter = 'linear'})  -- Linear light up to 16.
 graphics2d.beginWorld(camera, {ambientLight = '#FF181C2C', highDynamicRange = graphics2d.hdrLighting(),
-    postProcess = {bloomStrength = 0.6, bloomThreshold = 1, bloomRadius = 28}})
+    toneMapping = 'agx', exposure = 1, postProcess = {bloomStrength = 0.6, bloomThreshold = 1, bloomRadius = 28}})
 graphics2d.drawShape({320, -40, 240, 80}, {radius = 40, color = '#00000000', borderWidth = 10, borderColor = '#FFFF4FA8', emission = 8})
 graphics2d.draw(sun, 600, -330, {width = 320, height = 320, unshaded = true})]]
 
 HighDynamicRange.ambientLight = '#FF181C2C'
 HighDynamicRange.floor = 300
+HighDynamicRange.toneMappings = {
+    {id = 'none', text = 'None, clipped at 1'},
+    {id = 'agx', text = 'AgX'},
+    {id = 'aces', text = 'ACES'},
+    {id = 'reinhard', text = 'Reinhard'},
+    {id = 'cineon', text = 'Cineon'},
+    {id = 'neutral', text = 'Neutral'},
+}
 HighDynamicRange.signs = {
     {x = -560, emission = 1, color = '#FF4FD8FF', text = 'Emission 1'},
     {x = -120, emission = 3, color = '#FF9CFF6A', text = 'Emission 3'},
@@ -30,11 +38,13 @@ function HighDynamicRange:init(entry)
     self.supported = graphics2d.hdrLighting()
     self.highDynamicRange = self.supported
     self.post = {bloomStrength = 0.6, bloomThreshold = 1, bloomRadius = 28}
+    self.toneMapping = 'agx'
+    self.exposure = 1
     self.lamp = lighting2d.newLight({radius = 320, color = '#FFFFD8A0', intensity = 3})
 end
 
 function HighDynamicRange:enter()
-    local hint = 'The lamp follows the cursor. Switch the half floats off to see every bright color bloom like white.'
+    local hint = 'The lamp follows the cursor. Switch the half floats off to see every bright color bloom like white, and pick a tone mapping to roll the sun off into white.'
     if not self.supported then
         hint = 'This graphics API does not render, blend and filter half floats, so the canvas keeps 8 bits and every bright color blooms like white.'
     end
@@ -44,6 +54,8 @@ function HighDynamicRange:enter()
         cursor = true,
         controls = {
             ui.toggle{id = 'range', text = 'Half floats in the canvas', checked = self.highDynamicRange, enabled = self.supported, onChange = function(event) self.highDynamicRange = event.checked end},
+            ui.formField{label = 'Tone mapping', ui.combo{id = 'toneMapping', items = HighDynamicRange.toneMappings, selected = self.toneMapping, onChange = function(event) self.toneMapping = event.value end}},
+            ui.formField{label = 'Exposure', ui.slider{id = 'exposure', min = 0.25, max = 4, value = self.exposure, showValue = true, onChange = function(event) self.exposure = event.value end}},
             ui.formField{label = 'Bloom strength', ui.slider{id = 'strength', min = 0, max = 1.5, value = self.post.bloomStrength, showValue = true, onChange = function(event) self.post.bloomStrength = event.value end}},
             ui.formField{label = 'Bloom threshold', ui.slider{id = 'threshold', min = 0.5, max = 4, value = self.post.bloomThreshold, showValue = true, onChange = function(event) self.post.bloomThreshold = event.value end}},
             ui.formField{label = 'Lamp intensity', ui.slider{id = 'intensity', min = 0, max = 8, value = self.lamp.intensity, showValue = true, onChange = function(event) self.lamp.intensity = event.value end}},
@@ -55,14 +67,14 @@ function HighDynamicRange:update(dt)
     HighDynamicRange.super.update(self, dt)
     self.lamp.x, self.lamp.y = self.cursorX, self.cursorY
     local range = self.highDynamicRange and 'half floats, so the brightest sign blooms eight times as strongly as the first' or '8 bits, so every color stops at 1 before the bloom'
-    self:report('The canvas keeps its images in %s.', range)
+    self:report('The canvas keeps its images in %s, and the tone mapping %s takes its light to the screen.', range, self.toneMapping)
 end
 
 function HighDynamicRange:render()
     if not self.area then
         return
     end
-    graphics2d.beginWorld(self.camera, {ambientLight = HighDynamicRange.ambientLight, postProcess = self.post, highDynamicRange = self.highDynamicRange})
+    graphics2d.beginWorld(self.camera, {ambientLight = HighDynamicRange.ambientLight, postProcess = self.post, highDynamicRange = self.highDynamicRange, toneMapping = self.toneMapping, exposure = self.exposure})
     self:draw(self.area)
 end
 
