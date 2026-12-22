@@ -73,6 +73,10 @@ template <typename Options> auto& MaterialTrack3D::findTransform(Options& option
         return options.diffuseTransmissionMap.transform;
     case Texture::DiffuseTransmissionColor:
         return options.diffuseTransmissionColorMap.transform;
+    case Texture::ScatterStrength:
+        return options.transmissionScatterMap.transform;
+    case Texture::MultiscatterColor:
+        return options.transmissionScatterColorMap.transform;
     case Texture::Transmission:
         return options.transmissionMap.transform;
     case Texture::Thickness:
@@ -155,6 +159,12 @@ math::Vec4 MaterialTrack3D::read(const Material3D::Options& options, const gltf:
         return scalar(options.diffuseTransmission);
     case Property::DiffuseTransmissionColorFactor:
         return linear(options.diffuseTransmissionColor);
+    case Property::ScatterStrengthFactor:
+        return scalar(options.transmissionScatter);
+    case Property::MultiscatterColorFactor:
+        return linear(options.transmissionScatterColor);
+    case Property::ScatterAnisotropy:
+        return scalar(options.transmissionScatterAnisotropy);
     case Property::RetroreflectionFactor:
         return scalar(options.retroreflection);
     case Property::TextureOffset: {
@@ -262,6 +272,15 @@ void MaterialTrack3D::write(Material3D::Options& options, const gltf::AnimationP
         return;
     case Property::DiffuseTransmissionColorFactor:
         options.diffuseTransmissionColor = color;
+        return;
+    case Property::ScatterStrengthFactor:
+        options.transmissionScatter = value.x;
+        return;
+    case Property::MultiscatterColorFactor:
+        options.transmissionScatterColor = color;
+        return;
+    case Property::ScatterAnisotropy:
+        options.transmissionScatterAnisotropy = value.x;
         return;
     case Property::RetroreflectionFactor:
         options.retroreflection = value.x;

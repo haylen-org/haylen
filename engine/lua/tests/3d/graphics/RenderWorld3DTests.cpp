@@ -93,6 +93,8 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPrope
 
     EXPECT_EQ(lua("local skin = graphics3d.newMaterial({subsurface = 1, subsurfaceRadius = 0.004, subsurfaceAnisotropy = 0.5, subsurfaceMap = {layer = 1}, mapTexture = layers}) skin.subsurfaceColor = {r = 1, g = 0.5, b = 0.4, a = 1} return f(skin.subsurface, skin.subsurfaceRadius * 1000, skin.subsurfaceAnisotropy, skin.subsurfaceColor.g, skin.subsurfaceRadiusScale.b) .. ' ' .. skin.subsurfaceMap.layer"), "1.00 4.00 0.50 0.50 0.25 1");
     EXPECT_NE(lua("graphics3d.newMaterial({subsurfaceAnisotropy = -1})").find("The subsurface anisotropy of a material must lie between -1 and 1, without either end."), std::string::npos);
+    EXPECT_EQ(lua("local frosted = graphics3d.newMaterial({transmission = 1, transmissionScatter = 0.5, transmissionScatterMap = {layer = 1}, mapTexture = layers}) frosted.transmissionScatterAnisotropy = -0.25 frosted.transmissionScatterColor = {r = 1, g = 0.5, b = 0.4, a = 1} return f(frosted.transmissionScatter, frosted.transmissionScatterAnisotropy, frosted.transmissionScatterColor.g) .. ' ' .. frosted.transmissionScatterMap.layer"), "0.50 -0.25 0.50 1");
+    EXPECT_NE(lua("graphics3d.newMaterial({transmissionScatterAnisotropy = 1})").find("The transmission scatter anisotropy of a material must lie between -1 and 1, without either end."), std::string::npos);
 
     EXPECT_EQ(lua("local grass = graphics3d.newMaterial({alphaMode = 'hashed', fadeStart = 30, fadeEnd = 40}) grass.fadeStart = 50 return grass.fadeStart .. ' ' .. grass.fadeEnd"), "50.0 40.0");
     EXPECT_NE(lua("graphics3d.newMaterial({fadeStart = 1, fadeEnd = 2})").find("A material that fades with the distance takes the alpha mode \"hashed\" or \"blend\""), std::string::npos);

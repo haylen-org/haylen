@@ -124,6 +124,9 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::anisotropyRotation>(type, "anisotropyRotation", {.unit = "radians", .group = "Anisotropy", .hint = "The turn of the direction of the stretch."});
     describeOption<&Options::diffuseTransmission>(type, "diffuseTransmission", {.range = share, .group = "Diffuse transmission", .hint = "The share of the light on the back of a thin surface that glows through it, as a leaf or paper shows."});
     describeOption<&Options::diffuseTransmissionColor>(type, "diffuseTransmissionColor", {.group = "Diffuse transmission", .hint = "The color of the light that glows through."});
+    describeOption<&Options::transmissionScatter>(type, "transmissionScatter", {.range = share, .group = "Transmission scatter", .hint = "The share of the transmission that scatters into diffuse light, as frosted glass and paper show."});
+    describeOption<&Options::transmissionScatterColor>(type, "transmissionScatterColor", {.group = "Transmission scatter", .hint = "The color of the scattered light."});
+    describeOption<&Options::transmissionScatterAnisotropy>(type, "transmissionScatterAnisotropy", {.group = "Transmission scatter", .hint = "Between -1 for light that scatters back and 1 for light that scatters through, without either end."});
     describeOption<&Options::flakes>(type, "flakes", {.range = share, .group = "Flakes", .hint = "The share of the flecks of metal in the base, as metallic paint has."});
     describeOption<&Options::flakeDensity>(type, "flakeDensity", {.unit = "cells per unit of the texture coordinates", .group = "Flakes", .hint = "How close the flecks sit."});
     describeOption<&Options::flakeTilt>(type, "flakeTilt", {.range = share, .group = "Flakes", .hint = "How far the flecks tilt."});
@@ -202,7 +205,7 @@ bool Material3D::hasExtensions() const noexcept {
     }
 
     const bool shades = options.model == Model::Toon || options.model == Model::Hair || options.model == Model::ShadowOnly;
-    return shades || reflects || objectNormals || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
+    return shades || reflects || objectNormals || options.diffuseTransmission > 0.0F || options.transmissionScatter > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
 }
 
 bool Material3D::hasExtendedAlpha() const noexcept {
@@ -215,8 +218,8 @@ bool Material3D::isDisplaced() const noexcept {
     return !options.shader.isValid() && options.displacementMap.layer >= 0 && (options.displacementScale != 0.0F || options.displacementBias != 0.0F);
 }
 
-std::array<const Material3D::Map*, 25> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap, &options.toonRampMap};
+std::array<const Material3D::Map*, 27> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap, &options.toonRampMap, &options.transmissionScatterMap, &options.transmissionScatterColorMap};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
@@ -533,12 +536,13 @@ void Material3D::checkExtensions(const Options& options) {
     checkShare(options.iridescence, "thin film");
     checkShare(options.anisotropy, "anisotropy");
     checkShare(options.diffuseTransmission, "diffuse transmission");
+    checkShare(options.transmissionScatter, "transmission scatter");
     checkShare(options.flakes, "share of flakes");
     checkShare(options.flakeTilt, "flake tilt");
     checkShare(options.flakeRoughness, "flake roughness");
     checkShare(options.subsurface, "subsurface");
     checkShare(options.retroreflection, "retroreflection");
-    const std::array<math::Color, 6> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.flakeColor, options.subsurfaceColor, options.subsurfaceRadiusScale};
+    const std::array<math::Color, 7> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.transmissionScatterColor, options.flakeColor, options.subsurfaceColor, options.subsurfaceRadiusScale};
     const bool finite = std::isfinite(options.clearcoatNormalScale) && std::isfinite(options.anisotropyRotation) && std::ranges::all_of(colors, &Material3D::isFinite);
     if (!finite) {
         throw std::invalid_argument("The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.");
@@ -596,6 +600,10 @@ void Material3D::checkExtensions(const Options& options) {
 
     if (!(options.subsurfaceAnisotropy > -1.0F && options.subsurfaceAnisotropy < 1.0F)) {
         throw std::invalid_argument("The subsurface anisotropy of a material must lie between -1 and 1, without either end.");
+    }
+
+    if (!(options.transmissionScatterAnisotropy > -1.0F && options.transmissionScatterAnisotropy < 1.0F)) {
+        throw std::invalid_argument("The transmission scatter anisotropy of a material must lie between -1 and 1, without either end.");
     }
 
     for (const TextureTransform* transform : getTransforms(options)) {

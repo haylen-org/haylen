@@ -109,6 +109,7 @@ Accessor::Type AnimationPointer::getType() const noexcept {
     case Property::SpecularColorFactor:
     case Property::SheenColorFactor:
     case Property::DiffuseTransmissionColorFactor:
+    case Property::MultiscatterColorFactor:
         return Accessor::Type::Vec3;
     case Property::Rotation:
     case Property::BaseColorFactor:

@@ -163,6 +163,15 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         options.diffuseTransmissionColorMap = readMap(source.diffuseTransmission->colorTexture, images, owner);
     }
 
+    // The scatter lights a volume as it lights a thin wall, as its draft lets a renderer without the paths of light through a volume do.
+    if (source.scatter) {
+        options.transmissionScatter = source.scatter->strengthFactor;
+        options.transmissionScatterColor = readColor(source.scatter->multiscatterColorFactor);
+        options.transmissionScatterAnisotropy = source.scatter->anisotropy;
+        options.transmissionScatterMap = readMap(source.scatter->strengthTexture, images, owner);
+        options.transmissionScatterColorMap = readMap(source.scatter->multiscatterColorTexture, images, owner);
+    }
+
     if (source.retroreflection) {
         options.retroreflection = source.retroreflection->factor;
         options.retroreflectionMap = readMap(source.retroreflection->texture, images, owner);

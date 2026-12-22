@@ -225,6 +225,22 @@ TEST_F(Material3DTest, TakesSubsurfaceScatteringWithARadiusAndAnAnisotropyBetwee
     }
 }
 
+// The scatter of the transmission draws through the variants of the extensions, with a share from 0 to 1 and an anisotropy between its ends.
+TEST_F(Material3DTest, TakesATransmissionScatterWithAnAnisotropyBetweenItsEnds) {
+    const Material3D frosted = Material3D::create({.transmission = 1.0F, .transmissionScatter = 1.0F, .transmissionScatterColor = {.r = 0.9F, .g = 0.95F, .b = 1.0F}, .transmissionScatterAnisotropy = 0.6F});
+    EXPECT_TRUE(frosted.hasExtensions());
+    EXPECT_FALSE(Material3D::create({.transmission = 1.0F, .transmissionScatterAnisotropy = 0.6F}).hasExtensions());
+
+    EXPECT_THROW(static_cast<void>(Material3D::create({.transmissionScatter = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.transmissionScatterColor = {.b = std::numeric_limits<float>::quiet_NaN()}})), std::invalid_argument);
+    try {
+        static_cast<void>(Material3D::create({.transmissionScatterAnisotropy = -1.0F}));
+        ADD_FAILURE() << "The material took a transmission scatter anisotropy of -1.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The transmission scatter anisotropy of a material must lie between -1 and 1, without either end.");
+    }
+}
+
 // Every map of the material names a layer of one texture array of values, the first or second texture coordinates and a wrap without a border.
 TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
     test::EngineFixture fixture;

@@ -402,6 +402,9 @@ struct HaylenSurface {
     vec3 anisotropy_direction;
     float diffuse_transmission;
     vec3 diffuse_transmission_color;
+    float transmission_scatter;
+    vec3 transmission_scatter_color;
+    float transmission_scatter_anisotropy;
     float subsurface;
     vec3 subsurface_color;
     vec3 subsurface_radius;
@@ -519,6 +522,9 @@ HaylenSurface haylen_default_surface(HaylenFragment f) {
     s.anisotropy_direction = vec3(0.0);
     s.diffuse_transmission = 0.0;
     s.diffuse_transmission_color = vec3(1.0);
+    s.transmission_scatter = 0.0;
+    s.transmission_scatter_color = vec3(1.0);
+    s.transmission_scatter_anisotropy = 0.0;
     s.subsurface = 0.0;
     s.subsurface_color = vec3(1.0);
     s.subsurface_radius = vec3(0.01, 0.005, 0.0025);
@@ -724,14 +730,16 @@ void main() {
     curvature = length(fwidth(f.face_normal)) / max(length(fwidth(f.world_position)), 1e-6);
     thickness = s.thickness * haylen_model_scale;
 #endif
-    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness, s.shading, s.toon_bands, s.toon_softness, s.hair_shift, s.retroreflection);
+    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.transmission_scatter, s.transmission_scatter_color, s.transmission_scatter_anisotropy, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness, s.shading, s.toon_bands, s.toon_softness, s.hair_shift, s.retroreflection);
 #ifdef HAYLEN_LIGHTING
     haylen_lighting_fragment = f;
     haylen_lighting_surface = s;
 #endif
     result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
-    result.rgb += haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, s.transmission, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);
+    // The scatter of the transmission takes its share of the light that passes straight, which the lobes of the surface scatter instead.
+    float straight = s.transmission * (1.0 - s.transmission_scatter);
+    result.rgb += haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, straight, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);
 #endif
 #ifdef HAYLEN_LAYERS
     if (s.shading == kHaylenShadingShadowOnly) {
@@ -770,12 +778,15 @@ void main() {
 #elif defined(HAYLEN_MOMENTS)
     haylen_frag_moments = haylen_caster_moments(f.world_position, depth_written);
 #elif defined(HAYLEN_TRANSMITTANCE)
-    // A transparent caster lets through the share of the light that its alpha leaves uncovered, with the additive share of its light, which covers nothing, and of the share it covers, which scatters the light as an opaque surface does, its transmission through the faces that its volume reflects a share of, tinted by its base color and absorbed along its thickness. The map multiplies the light of every caster that a texel sees and keeps the depth of the nearest one in its alpha.
+    // A transparent caster lets through the share of the light that its alpha leaves uncovered, with the additive share of its light, which covers nothing, and of the share it covers, which scatters the light as an opaque surface does, its transmission through the faces that its volume reflects a share of, tinted by its base color and absorbed along its thickness, with the share of the scatter of its transmission that goes through tinted by its color. The map multiplies the light of every caster that a texel sees and keeps the depth of the nearest one in its alpha.
     float coverage = haylen_draw_settings.z > 0.5 ? clamp(s.alpha * (1.0 - clamp(s.additive, 0.0, 1.0)), 0.0, 1.0) : 1.0;
     vec3 passed = vec3(0.0);
     if (s.transmission > 0.0) {
         float reflectance = (s.ior - 1.0) / (s.ior + 1.0);
-        passed = s.base_color * (clamp(s.transmission, 0.0, 1.0) * (1.0 - s.metallic) * (1.0 - reflectance * reflectance));
+        float transmission = clamp(s.transmission, 0.0, 1.0);
+        float scatter = clamp(s.transmission_scatter, 0.0, 1.0);
+        float through = (1.0 + s.transmission_scatter_anisotropy) * 0.5;
+        passed = (s.base_color * (1.0 - scatter) + s.transmission_scatter_color * (scatter * through)) * (transmission * (1.0 - s.metallic) * (1.0 - reflectance * reflectance));
         if (s.refraction != kHaylenRefractionThin && s.attenuation > 0.0) {
             passed *= pow(max(s.attenuation_color, vec3(1e-4)), vec3(s.thickness * haylen_model_scale * s.attenuation));
         }

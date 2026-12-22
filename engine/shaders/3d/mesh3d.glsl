@@ -14,7 +14,7 @@ vec2 turn_coordinates(vec4 first, vec4 second, vec2 coordinates) {
 @end
 
 @block mesh3d_maps
-// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map, the range of the light map and the height in meters of the bump map from black to white, and the displacement: the height in meters of the displacement map from black to white, the height of its black, and 1 when the normal texture holds normals in the space of the mesh, and the shading: the number of bands of a toon surface, the share of a band that its edges soften over and how far the highlights of hair shift along the normal. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
+// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map, the range of the light map and the height in meters of the bump map from black to white, and the displacement: the height in meters of the displacement map from black to white, the height of its black, and 1 when the normal texture holds normals in the space of the mesh, and the shading: the number of bands of a toon surface, the share of a band that its edges soften over, how far the highlights of hair shift along the normal and the anisotropy of the scatter of the transmission, and the color of that scatter in linear light with its share. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
 layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_clearcoat;
     vec4 layer_sheen;
@@ -29,7 +29,8 @@ layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_relief;
     vec4 layer_displacement;
     vec4 layer_shading;
-    vec4 map_rows[50];
+    vec4 layer_transmission_scatter;
+    vec4 map_rows[54];
 };
 
 const int kLayerClearcoat = 0;
@@ -57,6 +58,8 @@ const int kLayerRetroreflection = 21;
 const int kLayerBump = 22;
 const int kLayerDisplacement = 23;
 const int kLayerToonRamp = 24;
+const int kLayerTransmissionScatter = 25;
+const int kLayerTransmissionScatterColor = 26;
 
 float wrap_map(float coordinate, float mode, float half_texel) {
     if (mode > 1.5) {
@@ -692,6 +695,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.transmission *= read_map(kLayerTransmission, f, vec4(1.0)).r;
     s.thickness *= read_map(kLayerThickness, f, vec4(1.0)).g;
     s.retroreflection = layer_clearcoat.w * read_map(kLayerRetroreflection, f, vec4(1.0)).r;
+    s.transmission_scatter = layer_transmission_scatter.w * read_map(kLayerTransmissionScatter, f, vec4(1.0)).a;
+    s.transmission_scatter_color = layer_transmission_scatter.rgb * haylen_decode_srgb(read_map(kLayerTransmissionScatterColor, f, vec4(1.0)).rgb);
+    s.transmission_scatter_anisotropy = layer_shading.w;
     if (layer_flakes.x > 0.0) {
         layer_add_flakes(f, s);
     }

@@ -910,6 +910,16 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
         lua_setfield(L, -2, "diffuseTransmission");
     }
 
+    if (material.scatter) {
+        lua_createtable(L, 0, 5);
+        set(L, "strengthFactor", material.scatter->strengthFactor);
+        setTextureInfo(L, graph, "strengthTexture", material.scatter->strengthTexture);
+        set(L, "multiscatterColorFactor", material.scatter->multiscatterColorFactor);
+        setTextureInfo(L, graph, "multiscatterColorTexture", material.scatter->multiscatterColorTexture);
+        set(L, "anisotropy", material.scatter->anisotropy);
+        lua_setfield(L, -2, "scatter");
+    }
+
     if (material.retroreflection) {
         lua_createtable(L, 0, 2);
         set(L, "factor", material.retroreflection->factor);

@@ -93,6 +93,15 @@ struct Material {
         std::optional<TextureInfo> colorTexture;
     };
 
+    // The scatter of `KHR_materials_scatter` in its draft, which turns a share of the transmission of the surface into diffuse light: its strength in the alpha channel of its texture, the linear multi-scatter color in the colors of its color texture, which is sRGB, and its anisotropy between -1 and 1 without either end, which sends the scattered light back toward the light at -1 and through the surface at 1.
+    struct Scatter {
+        float strengthFactor = 0.0F;
+        std::optional<TextureInfo> strengthTexture;
+        math::Vec3 multiscatterColorFactor{1.0F, 1.0F, 1.0F};
+        std::optional<TextureInfo> multiscatterColorTexture;
+        float anisotropy = 0.0F;
+    };
+
     // The retroreflection of `KHR_materials_retroreflection`, which sends the reflection of the base back toward the eye, as road signs and safety vests do: its share from the reflection of a mirror at 0 to the reflection back at 1, in the red channel of its texture.
     struct Retroreflection {
         float factor = 0.0F;
@@ -142,6 +151,7 @@ struct Material {
     std::optional<Iridescence> iridescence;
     std::optional<Anisotropy> anisotropy;
     std::optional<DiffuseTransmission> diffuseTransmission;
+    std::optional<Scatter> scatter;
     std::optional<Retroreflection> retroreflection;
     std::optional<float> dispersion;
 

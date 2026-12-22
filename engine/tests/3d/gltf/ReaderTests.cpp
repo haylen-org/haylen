@@ -307,6 +307,39 @@ TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb")), ReadError);
 }
 
+// The scatter of a material reads with the defaults of its draft, and an anisotropy at either end or a material that also takes the diffuse transmission or no light fails.
+TEST_F(ReaderTest, ReadsTheScatterOfMaterials) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"KHR_materials_scatter", "KHR_materials_transmission"};
+    file.document["textures"] = {core::Json::object()};
+    const core::Json scatter = {{"scatterStrengthFactor", 0.75}, {"multiscatterColorTexture", {{"index", 0}}}, {"scatterAnisotropy", -0.5}};
+    file.document["materials"] = {{{"extensions", {{"KHR_materials_scatter", scatter}, {"KHR_materials_transmission", {{"transmissionFactor", 1.0}}}}}}, {{"extensions", {{"KHR_materials_scatter", core::Json::object()}}}}};
+    const Document document = Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+
+    const std::optional<Material::Scatter>& frosted = document.materials.at(0).scatter;
+    ASSERT_TRUE(frosted.has_value());
+    EXPECT_EQ(frosted->strengthFactor, 0.75F);
+    EXPECT_EQ(frosted->anisotropy, -0.5F);
+    EXPECT_EQ(frosted->multiscatterColorFactor, (math::Vec3{1.0F, 1.0F, 1.0F}));
+    ASSERT_TRUE(frosted->multiscatterColorTexture.has_value());
+    EXPECT_EQ(frosted->multiscatterColorTexture->index, 0U);
+    EXPECT_FALSE(frosted->strengthTexture.has_value());
+    const std::optional<Material::Scatter>& plain = document.materials.at(1).scatter;
+    ASSERT_TRUE(plain.has_value());
+    EXPECT_EQ(plain->strengthFactor, 0.0F);
+    EXPECT_EQ(plain->anisotropy, 0.0F);
+
+    test::GltfFiles::File forward = file;
+    forward.document["materials"][1]["extensions"]["KHR_materials_scatter"]["scatterAnisotropy"] = 1.0;
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(forward), "models/triangle.glb")), ReadError);
+    test::GltfFiles::File diffuse = file;
+    diffuse.document["materials"][1]["extensions"]["KHR_materials_diffuse_transmission"] = core::Json::object();
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(diffuse), "models/triangle.glb")), ReadError);
+    test::GltfFiles::File unlit = file;
+    unlit.document["materials"][1]["extensions"]["KHR_materials_unlit"] = core::Json::object();
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(unlit), "models/triangle.glb")), ReadError);
+}
+
 // The variants of the materials of a file read with the mappings of each primitive, whose material stands for the variants that no mapping names, and a primitive that maps a variant twice or a variant that the file lacks fails.
 TEST_F(ReaderTest, ReadsTheVariantsOfMaterials) {
     const Document document = read("material-variants.glb");

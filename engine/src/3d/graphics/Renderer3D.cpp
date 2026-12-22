@@ -843,7 +843,8 @@ struct Renderer3D::State {
         std::array<float, 4> relief{};
         std::array<float, 4> displacement{};
         std::array<float, 4> shading{};
-        std::array<std::array<float, 4>, 50> maps{};
+        std::array<float, 4> transmissionScatter{};
+        std::array<std::array<float, 4>, 54> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -2740,6 +2741,7 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
     const math::Color diffuse = options.diffuseTransmissionColor.getLinear();
     const math::Color flake = options.flakeColor.getLinear();
     const math::Color subsurface = options.subsurfaceColor.getLinear();
+    const math::Color scatter = options.transmissionScatterColor.getLinear();
     const math::Color& radiusScale = options.subsurfaceRadiusScale;
     const float radius = options.subsurfaceRadius;
     ExtensionsBlock block{
@@ -2755,10 +2757,11 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
         .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
         .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, options.bumpScale},
         .displacement = {options.displacementScale, options.displacementBias, options.normalSpace == Material3D::NormalSpace::Object && options.normalTexture.isValid() ? 1.0F : 0.0F, 0.0F},
-        .shading = {options.toonBands, options.toonSoftness, options.hairShift, 0.0F},
+        .shading = {options.toonBands, options.toonSoftness, options.hairShift, options.transmissionScatterAnisotropy},
+        .transmissionScatter = {scatter.r, scatter.g, scatter.b, options.transmissionScatter},
     };
 
-    const std::array<const Material3D::Map*, 25> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 27> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
         TransformRows rows = makeTransformRows(map.transform);

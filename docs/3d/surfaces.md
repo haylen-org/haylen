@@ -123,6 +123,7 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `iridescence`, `iridescence_ior`, `iridescence_thickness` | `float` | `0`, `1.3`, `400` | The share of the thin film over the surface, its index of refraction and its thickness in nanometers. |
 | `anisotropy`, `anisotropy_direction` | `float`, `vec3` | `0`, zero | How far the highlight stretches and the direction in the world that it stretches along. |
 | `diffuse_transmission`, `diffuse_transmission_color` | `float`, `vec3` | `0`, white | The share of the diffuse light that passes through a thin surface from its back, such as a leaf, and the color it takes. |
+| `transmission_scatter`, `transmission_scatter_color`, `transmission_scatter_anisotropy` | `float`, `vec3`, `float` | `0`, white, `0` | The share of the transmission that scatters into diffuse light, its color in linear light and where it goes, from -1 back toward the light to 1 through the surface. |
 | `shading` | `int` | `kHaylenShadingStandard` | The shading model that the lights reflect with, `kHaylenShadingStandard`, `kHaylenShadingToon`, `kHaylenShadingHair` or `kHaylenShadingShadowOnly`, as [Shading models](#shading-models) describe. |
 | `toon_bands`, `toon_softness` | `float` | `3`, `0.05` | The number of flat bands of light of a toon surface and the share of a band that the edge between two bands softens over. |
 | `hair_shift` | `float` | `0.1` | How far the two highlights of hair move along the strand, toward the normal and away from it. |

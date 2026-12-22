@@ -79,6 +79,9 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("anisotropyRotation", options.anisotropyRotation);
     file.readInto("diffuseTransmission", options.diffuseTransmission);
     file.readInto("diffuseTransmissionColor", options.diffuseTransmissionColor);
+    file.readInto("transmissionScatter", options.transmissionScatter);
+    file.readInto("transmissionScatterColor", options.transmissionScatterColor);
+    file.readInto("transmissionScatterAnisotropy", options.transmissionScatterAnisotropy);
     file.readInto("flakes", options.flakes);
     file.readInto("flakeDensity", options.flakeDensity);
     file.readInto("flakeTilt", options.flakeTilt);
@@ -138,6 +141,8 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     readMap(file, "transmissionMap", options.transmissionMap);
     readMap(file, "thicknessMap", options.thicknessMap);
     readMap(file, "retroreflectionMap", options.retroreflectionMap);
+    readMap(file, "transmissionScatterMap", options.transmissionScatterMap);
+    readMap(file, "transmissionScatterColorMap", options.transmissionScatterColorMap);
     readMap(file, "bumpMap", options.bumpMap);
     readMap(file, "displacementMap", options.displacementMap);
     readMap(file, "toonRampMap", options.toonRampMap);

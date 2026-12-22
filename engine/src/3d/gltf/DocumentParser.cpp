@@ -826,6 +826,21 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         material.diffuseTransmission = transmission;
     }
 
+    if (const core::Json* object = findObject(extensions, "KHR_materials_scatter", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_scatter", owner);
+        Material::Scatter scatter;
+        scatter.strengthFactor = readShare(*object, "scatterStrengthFactor", layerOwner, 0.0F);
+        scatter.strengthTexture = readTextureInfo(*object, "scatterStrengthTexture", layerOwner);
+        scatter.multiscatterColorFactor = readColor(*object, "multiscatterColorFactor", layerOwner, {1.0F, 1.0F, 1.0F}, true);
+        scatter.multiscatterColorTexture = readTextureInfo(*object, "multiscatterColorTexture", layerOwner);
+        scatter.anisotropy = readOptionalFloat(*object, "scatterAnisotropy", layerOwner).value_or(0.0F);
+        if (!(scatter.anisotropy > -1.0F && scatter.anisotropy < 1.0F)) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("scatterAnisotropy", layerOwner) + " holds " + core::Json(scatter.anisotropy).dump() + ", outside the range from -1 to 1 without either end");
+        }
+
+        material.scatter = scatter;
+    }
+
     if (const core::Json* object = findObject(extensions, "KHR_materials_retroreflection", owner)) {
         const std::string layerOwner = Diagnostics::key("KHR_materials_retroreflection", owner);
         Material::Retroreflection retroreflection;
@@ -882,6 +897,12 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
     }
 
     material.unlit = findObject(extensions, "KHR_materials_unlit", owner) != nullptr;
+
+    // The scatter takes the place of the diffuse transmission and changes the light of a lit surface, so a material uses neither beside it.
+    if (material.scatter && (material.diffuseTransmission || material.unlit)) {
+        const std::string_view other = material.unlit ? "KHR_materials_unlit" : "KHR_materials_diffuse_transmission";
+        diagnostics.invalid(Problem::InvalidValue, owner + " uses \"KHR_materials_scatter\" together with \"" + std::string(other) + "\", which it excludes");
+    }
 }
 
 float DocumentParser::readShare(const core::Json& object, std::string_view key, const std::string& owner, float fallback) const {

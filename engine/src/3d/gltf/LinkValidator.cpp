@@ -661,6 +661,10 @@ bool LinkValidator::hasMaterialProperty(const Material& material, const Animatio
     case Property::DiffuseTransmissionFactor:
     case Property::DiffuseTransmissionColorFactor:
         return material.diffuseTransmission.has_value();
+    case Property::ScatterStrengthFactor:
+    case Property::MultiscatterColorFactor:
+    case Property::ScatterAnisotropy:
+        return material.scatter.has_value();
     case Property::RetroreflectionFactor:
         return material.retroreflection.has_value();
     default:
@@ -705,6 +709,10 @@ const std::optional<Material::TextureInfo>* LinkValidator::findTexture(const Mat
         return material.diffuseTransmission ? &material.diffuseTransmission->texture : nullptr;
     case Texture::DiffuseTransmissionColor:
         return material.diffuseTransmission ? &material.diffuseTransmission->colorTexture : nullptr;
+    case Texture::ScatterStrength:
+        return material.scatter ? &material.scatter->strengthTexture : nullptr;
+    case Texture::MultiscatterColor:
+        return material.scatter ? &material.scatter->multiscatterColorTexture : nullptr;
     case Texture::Transmission:
         return material.transmission ? &material.transmission->texture : nullptr;
     case Texture::Thickness:
