@@ -48,10 +48,10 @@ class VideoView final : public Component {
     struct Sought {
         static constexpr std::string_view kName = "seek";
 
-        double position = 0.0;
+        double time = 0.0;
 
         static void describe(core::TypeBuilder<Sought>& type) {
-            type.name("VideoViewSought").category(core::TypeDescriptor::Category::Event).field<&Sought::position>("position");
+            type.name("VideoViewSought").category(core::TypeDescriptor::Category::Event).field<&Sought::time>("time");
         }
     };
 
@@ -115,7 +115,7 @@ class VideoView final : public Component {
     std::string video;
     std::string bus = "music";
     bool playing = false;
-    double position = 0.0;
+    double time = 0.0;
     bool loop = false;
     bool muted = false;
     double volume = 1.0;

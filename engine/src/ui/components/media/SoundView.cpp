@@ -30,7 +30,7 @@ void SoundView::describe(KindBuilder<SoundView>& builder) {
     builder.property<&SoundView::sound>("sound", {.invalidation = shown, .flags = inspected});
     builder.property<&SoundView::bus>("bus", {.flags = inspected});
     builder.property<&SoundView::playing>("playing", {.invalidation = shown, .flags = inspected, .player = true});
-    builder.property<&SoundView::position>("position", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
+    builder.property<&SoundView::time>("time", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
     builder.property<&SoundView::loop>("loop", {.flags = inspected});
     builder.property<&SoundView::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
@@ -40,7 +40,7 @@ math::Vec2 SoundView::measureContent(LayoutContext& layout, const Constraints& c
     return {std::min(constraints.getAvailableWidth(), 360.0F), context.getMetric(Theme::Metric::ControlHeight) * kHeightInControls};
 }
 
-// A sound that changes stops the voice of the one before it, and the new sound plays from the position while the view plays. A file that does not load or measure stops the app with its reason, as a sound of a theme does.
+// A sound that changes stops the voice of the one before it, and the new sound plays from the time of the view while the view plays. A file that does not load or measure stops the app with its reason, as a sound of a theme does.
 void SoundView::render(Context& context, const math::Rect2D& bounds) {
     if (sound != played) {
         stopVoice(context);
@@ -78,7 +78,7 @@ void SoundView::render(Context& context, const math::Rect2D& bounds) {
 
     const bool seeking = followSeek(context, parts);
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
-        seekTo(context, position + duration * kKeyShare * static_cast<double>(Widgets::getStep(context, *direction)));
+        seekTo(context, time + duration * kKeyShare * static_cast<double>(Widgets::getStep(context, *direction)));
     }
 
     if (takeFocusRequest()) {
@@ -99,7 +99,7 @@ SoundView::Parts SoundView::getParts(const Context& context, const math::Rect2D&
 }
 
 double SoundView::getShare() const noexcept {
-    return duration > 0.0 ? std::clamp(position / duration, 0.0, 1.0) : 0.0;
+    return duration > 0.0 ? std::clamp(time / duration, 0.0, 1.0) : 0.0;
 }
 
 // A press on the waveform moves the playhead under the pointer and holds the pointer while it drags, as the track of a slider does.
@@ -117,13 +117,13 @@ bool SoundView::followSeek(Context& context, const Parts& parts) {
 
 void SoundView::seekTo(Context& context, double value) {
     const double clamped = std::clamp(value, 0.0, duration);
-    if (clamped == position) {
+    if (clamped == time) {
         return;
     }
 
-    position = clamped;
+    time = clamped;
     invalidateHighlight();
-    context.emit(*this, Sought{.position = position});
+    context.emit(*this, Sought{.time = time});
 }
 
 // A voice that played to its end leaves the view stopped at the start, and a place that the person or the app gave the playhead moves the voice there. The voice takes a start and a move on the audio thread, so the playhead follows the voice only from the next frame, and never while the person holds it.
@@ -133,14 +133,14 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
         voice = 0;
         if (playing) {
             playing = false;
-            position = 0.0;
+            time = 0.0;
             heard = 0.0;
             invalidateHighlight();
             context.emit(*this, Toggled{.playing = false});
         }
     }
 
-    position = std::clamp(position, 0.0, duration);
+    time = std::clamp(time, 0.0, duration);
     const bool started = playing && voice == 0;
     if (started) {
         const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, bus);
@@ -150,18 +150,18 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
 
         audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(*found);
         options.loop = loop;
-        options.startAt = static_cast<float>(position);
+        options.startAt = static_cast<float>(time);
         voice = context.playVoice(file, options, getLifetime());
-        heard = position;
+        heard = time;
     }
 
     if (voice == 0) {
         return;
     }
 
-    const bool moved = position != heard;
+    const bool moved = time != heard;
     if (moved) {
-        mixer.setCursor(voice, static_cast<float>(position));
+        mixer.setCursor(voice, static_cast<float>(time));
     }
 
     const bool paused = mixer.isPaused(voice);
@@ -174,19 +174,19 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
     }
 
     if (!playing) {
-        heard = position;
+        heard = time;
         return;
     }
 
     if (!started && !moved && !seeking) {
         const auto cursor = static_cast<double>(mixer.getCursor(voice));
-        if (cursor != position) {
-            position = cursor;
+        if (cursor != time) {
+            time = cursor;
             invalidateHighlight();
         }
     }
 
-    heard = position;
+    heard = time;
     context.requestFrame();
 }
 
@@ -209,7 +209,7 @@ void SoundView::drawingStopped(Context& context) {
 bool SoundView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
     element.label.assign(context.getText(text));
-    MediaControls::appendProgress(element.value, position, duration);
+    MediaControls::appendProgress(element.value, time, duration);
     element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;
 }

@@ -40,10 +40,10 @@ class SoundView final : public Component {
     struct Sought {
         static constexpr std::string_view kName = "seek";
 
-        double position = 0.0;
+        double time = 0.0;
 
         static void describe(core::TypeBuilder<Sought>& type) {
-            type.name("SoundViewSought").category(core::TypeDescriptor::Category::Event).field<&Sought::position>("position");
+            type.name("SoundViewSought").category(core::TypeDescriptor::Category::Event).field<&Sought::time>("time");
         }
     };
 
@@ -92,7 +92,7 @@ class SoundView final : public Component {
     std::string sound;
     std::string bus = "ui";
     bool playing = false;
-    double position = 0.0;
+    double time = 0.0;
     bool loop = false;
     TextValue text;
 

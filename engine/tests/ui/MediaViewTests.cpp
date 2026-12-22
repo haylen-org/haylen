@@ -89,10 +89,10 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
         return preview == nullptr || preview->getChildren().empty() ? std::string() : std::string(preview->getChildren().front()->getKind());
     }
 
-    [[nodiscard]] static double getPosition(const Gui& gui) {
+    [[nodiscard]] static double getTime(const Gui& gui) {
         const std::optional<core::Json> properties = gui.getProperties("view");
         EXPECT_TRUE(properties.has_value());
-        return properties ? properties->at("position").get<double>() : -1.0;
+        return properties ? properties->at("time").get<double>() : -1.0;
     }
 
     std::shared_ptr<test::FakeVideoDecoder::Log> videoLog = std::make_shared<test::FakeVideoDecoder::Log>();
@@ -225,16 +225,16 @@ TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
     click({view.x + side * 0.5F, view.getCenter().y});
     EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
     frames(12);
-    EXPECT_GT(getPosition(*gui), 0.05);
+    EXPECT_GT(getTime(*gui), 0.05);
 
     click({wave.x + wave.width * 0.75F, wave.getCenter().y});
-    EXPECT_NEAR(findLastEvent("seek").value.at("position").get<double>(), 0.75, 0.01);
+    EXPECT_NEAR(findLastEvent("seek").value.at("time").get<double>(), 0.75, 0.01);
     frames(3);
-    EXPECT_GT(getPosition(*gui), 0.75);
+    EXPECT_GT(getTime(*gui), 0.75);
 
     frames(30);
     EXPECT_FALSE(findLastEvent("play").value.at("playing").get<bool>());
-    EXPECT_EQ(getPosition(*gui), 0.0);
+    EXPECT_EQ(getTime(*gui), 0.0);
     EXPECT_EQ(getEngine().getService<audio::Audio>().getMixer().getVoiceCount(), 0U);
 }
 
@@ -251,17 +251,17 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
 
     click({view.getCenter().x, view.y + 40.0F});
     EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
-    EXPECT_TRUE(getFixture().frameUntil([&gui] { return getPosition(*gui) > 0.1; }));
+    EXPECT_TRUE(getFixture().frameUntil([&gui] { return getTime(*gui) > 0.1; }));
 
     const float spacing = getMetric(Theme::Metric::ItemSpacing);
     const float bar = getMetric(Theme::Metric::ControlHeight);
     const float trackStart = view.x + spacing * 0.5F + (bar - spacing) + spacing;
     const float trackWidth = view.getRight() - spacing - trackStart;
     click({trackStart + trackWidth * 0.75F, view.getBottom() - bar * 0.5F});
-    EXPECT_NEAR(findLastEvent("seek").value.at("position").get<double>(), 0.75, 0.01);
+    EXPECT_NEAR(findLastEvent("seek").value.at("time").get<double>(), 0.75, 0.01);
 
     ASSERT_TRUE(getFixture().frameUntil([this] { return !findLastEvent("play").value.at("playing").get<bool>(); }));
-    EXPECT_NEAR(getPosition(*gui), 1.0, 0.01);
+    EXPECT_NEAR(getTime(*gui), 1.0, 0.01);
 
     gui->set("view", {{"video", "videos/broken.mp4"}});
     ASSERT_TRUE(getFixture().frameUntil([this] { return std::ranges::count(getEventNames(), "fail") > 0; }));

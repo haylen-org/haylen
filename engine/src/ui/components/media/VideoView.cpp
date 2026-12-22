@@ -30,7 +30,7 @@ void VideoView::describe(KindBuilder<VideoView>& builder) {
     builder.property<&VideoView::video>("video", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
     builder.property<&VideoView::bus>("bus", {.flags = inspected});
     builder.property<&VideoView::playing>("playing", {.invalidation = shown, .flags = inspected, .player = true});
-    builder.property<&VideoView::position>("position", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
+    builder.property<&VideoView::time>("time", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
     builder.property<&VideoView::loop>("loop", {.flags = inspected});
     builder.property<&VideoView::muted>("muted", {.flags = inspected});
     builder.property<&VideoView::volume>("volume", {.minimum = 0.0, .flags = {.animate = true, .inspect = true}});
@@ -90,7 +90,7 @@ void VideoView::render(Context& context, const math::Rect2D& bounds) {
 
     const bool seeking = controls && followSeek(context, parts);
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
-        seekTo(context, position + duration * kKeyShare * static_cast<double>(Widgets::getStep(context, *direction)));
+        seekTo(context, time + duration * kKeyShare * static_cast<double>(Widgets::getStep(context, *direction)));
     }
 
     if (takeFocusRequest()) {
@@ -158,7 +158,7 @@ VideoView::Parts VideoView::getParts(const Context& context, const math::Rect2D&
 }
 
 double VideoView::getShare() const noexcept {
-    return duration > 0.0 ? std::clamp(position / duration, 0.0, 1.0) : 0.0;
+    return duration > 0.0 ? std::clamp(time / duration, 0.0, 1.0) : 0.0;
 }
 
 // A press on the track moves the playhead under it and holds the pointer while it drags, as the track of a slider does.
@@ -176,13 +176,13 @@ bool VideoView::followSeek(Context& context, const Parts& parts) {
 
 void VideoView::seekTo(Context& context, double value) {
     const double clamped = std::clamp(value, 0.0, duration);
-    if (clamped == position) {
+    if (clamped == time) {
         return;
     }
 
-    position = clamped;
+    time = clamped;
     invalidateHighlight();
-    context.emit(*this, Sought{.position = position});
+    context.emit(*this, Sought{.time = time});
 }
 
 void VideoView::toggle(Context& context) {
@@ -204,16 +204,16 @@ void VideoView::followVideo(Context& context, bool seeking) {
 
     if (playing && playback->isEnded() && !loop) {
         playing = false;
-        position = playback->getTime();
-        heard = position;
+        time = playback->getTime();
+        heard = time;
         invalidateHighlight();
         context.emit(*this, Toggled{.playing = false});
     }
 
-    position = std::clamp(position, 0.0, duration);
-    const bool moved = position != heard;
+    time = std::clamp(time, 0.0, duration);
+    const bool moved = time != heard;
     if (moved) {
-        playback->seek(position);
+        playback->seek(time);
     }
 
     if (playing != playback->isPlaying()) {
@@ -237,9 +237,9 @@ void VideoView::followVideo(Context& context, bool seeking) {
     }
 
     if (playing && !moved && !seeking) {
-        const double time = playback->getTime();
-        if (time != position) {
-            position = time;
+        const double played = playback->getTime();
+        if (played != time) {
+            time = played;
             invalidateHighlight();
         }
     }
@@ -248,7 +248,7 @@ void VideoView::followVideo(Context& context, bool seeking) {
         context.requestFrame();
     }
 
-    heard = position;
+    heard = time;
 }
 
 // A view that no longer draws pauses its video where it was, so a hidden view never plays on.
@@ -263,7 +263,7 @@ void VideoView::drawingStopped(Context& context) {
 bool VideoView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
     element.label.assign(context.getText(text));
-    MediaControls::appendProgress(element.value, position, duration);
+    MediaControls::appendProgress(element.value, time, duration);
     element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;
 }

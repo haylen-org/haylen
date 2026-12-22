@@ -53,7 +53,7 @@ function MediaPreviews:report(event)
     if event.name == 'play' then
         self:status(event.playing and 'The preview plays.' or 'The preview paused.')
     elseif event.name == 'seek' then
-        self:status(string.format('The playhead moved to %.1f seconds.', event.position))
+        self:status(string.format('The playhead moved to %.1f seconds.', event.time))
     elseif event.name == 'zoom' then
         self:status(string.format('The picture shows %.1f times its size.', event.zoom))
     elseif event.name == 'fail' then

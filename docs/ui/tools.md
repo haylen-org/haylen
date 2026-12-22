@@ -317,7 +317,7 @@ A [`soundView`](../lua-api/ui.md#uisoundviewproperties) shows a sound file of th
 local ui = require('haylen.ui')
 
 ui.mount(ui.soundView{sound = 'audio/rain.ogg', bus = 'ambience', loop = true, onSeek = function(event)
-    print('The playhead moved to ' .. event.position .. ' seconds.')
+    print('The playhead moved to ' .. event.time .. ' seconds.')
 end})
 ```
 

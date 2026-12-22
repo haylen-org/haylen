@@ -526,11 +526,11 @@ TEST_F(ComponentTest, TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-// A sound view takes its sound, bus, loop, position and text from Lua, and a play through a bus that does not exist stops the app with the name of the bus.
+// A sound view takes its sound, bus, loop, time and text from Lua, and a play through a bus that does not exist stops the app with the name of the bus.
 TEST_F(ComponentTest, TakesTheSoundBusAndPositionOfASoundViewFromLua) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.soundView{id = 'clip', sound = 'audio/tone.wav', bus = 'music', loop = true, position = 0.05, text = 'Clip'}}, {placement = 'screen'})");
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.soundView{id = 'clip', sound = 'audio/tone.wav', bus = 'music', loop = true, time = 0.05, text = 'Clip'}}, {placement = 'screen'})");
     frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local clip = gui:get('clip') return table.concat({clip.sound, clip.bus, tostring(clip.loop), clip.position, tostring(clip.playing), clip.text}, ' ')"), "audio/tone.wav music true 0.05 false Clip");
+    EXPECT_EQ(getLuaFixture().lua("local clip = gui:get('clip') return table.concat({clip.sound, clip.bus, tostring(clip.loop), clip.time, tostring(clip.playing), clip.text}, ' ')"), "audio/tone.wav music true 0.05 false Clip");
     EXPECT_NE(getLuaFixture().lua("gui:set('clip', {position = -1})").find("\"position\""), std::string::npos);
 
     getLuaFixture().runLua("gui:set('clip', {bus = 'nowhere', playing = true})");

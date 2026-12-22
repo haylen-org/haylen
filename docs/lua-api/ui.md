@@ -2325,21 +2325,21 @@ gui = ui.mount(ui.column{
 
 A sound view shows a sound file of the package with its waveform and plays it, such as a file that a tool previews or a recording that the person checks. A round button at its start plays and pauses the sound, the bars of the waveform after it show how loud each moment is, and the playhead moves along them as the sound plays, with the part that played in the accent color. A press on the waveform moves the playhead under it and follows the pointer while it drags, as the track of a slider does. The sound loads in the background, and its waveform measures on worker threads with [`sound:waveformAsync`](audio.md#soundwaveformasynccolumns-options), so a flat line shows until it arrives. The view is as tall as one and a half controls, and as wide as the room it gets up to 360 units.
 
-The view takes the focus as a whole. Accept plays and pauses it, and left and right move the playhead by a twentieth of the sound. The voice plays through the audio bus that `bus` names until the person pauses it, the sound ends, the view stops drawing or its node goes, so a view that goes never leaves its sound playing. A sound that played to its end leaves the view paused at the start, unless `loop` repeats it. A change of `sound` stops the voice of the sound before it, and the new sound plays from `position` while `playing` stays `true`, while `bus` and `loop` apply from the next play. A file that does not load, and a bus that does not exist when the sound plays, stop the app with a sentence that names them. Screen readers read the view as a slider, with its `text` as the label and the playhead and the length as the value, such as `0:12 / 3:20`.
+The view takes the focus as a whole. Accept plays and pauses it, and left and right move the playhead by a twentieth of the sound. The voice plays through the audio bus that `bus` names until the person pauses it, the sound ends, the view stops drawing or its node goes, so a view that goes never leaves its sound playing. A sound that played to its end leaves the view paused at the start, unless `loop` repeats it. A change of `sound` stops the voice of the sound before it, and the new sound plays from `time` while `playing` stays `true`, while `bus` and `loop` apply from the next play. A file that does not load, and a bus that does not exist when the sound plays, stop the app with a sentence that names them. Screen readers read the view as a slider, with its `text` as the label and the playhead and the length as the value, such as `0:12 / 3:20`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `sound` | string | `''` | The sound file, a path of the package `content/` folder. |
 | `bus` | string | `'ui'` | The audio bus that the sound plays through, as [`audio.play`](audio.md#audioplaysound-options) names it. |
 | `playing` | boolean | `false` | Whether the sound plays. The person changes it with the button, and the end of the sound sets it to `false`. |
-| `position` | number from 0 | `0` | The playhead in seconds. The view moves it as the sound plays, and the person moves it on the waveform. |
+| `time` | number from 0 | `0` | The playhead in seconds. The view moves it as the sound plays, and the person moves it on the waveform. |
 | `loop` | boolean | `false` | Whether the sound repeats from its start when it ends. |
 | `text` | text | none | What the sound is, which screen readers read. |
 
 | Event | Fields | When |
 | --- | --- | --- |
 | `play` | `playing` | The person pressed the button, the sound played to its end or the view stopped drawing. |
-| `seek` | `position` | The person moved the playhead, in seconds. |
+| `seek` | `time` | The person moved the playhead, in seconds. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -2364,7 +2364,7 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 | `video` | string | `''` | The video file, a path of the package `content/` folder. |
 | `bus` | string | `'music'` | The audio bus that the sound of the video plays through, which applies when the video opens. |
 | `playing` | boolean | `false` | Whether the video plays. The person changes it with the button or the picture, and the end of the video sets it to `false`. |
-| `position` | number from 0 | `0` | The playhead in seconds. The view moves it as the video plays, and the person moves it on the track. |
+| `time` | number from 0 | `0` | The playhead in seconds. The view moves it as the video plays, and the person moves it on the track. |
 | `loop` | boolean | `false` | Whether the video repeats from its start when it ends. |
 | `muted` | boolean | `false` | Whether the sound of the video is silent. |
 | `volume` | number from 0 | `1` | The volume of the sound of the video, which tweens animate. |
@@ -2375,7 +2375,7 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 | Event | Fields | When |
 | --- | --- | --- |
 | `play` | `playing` | The person pressed the button or the picture, the video played to its end or the view stopped drawing. |
-| `seek` | `position` | The person moved the playhead, in seconds. |
+| `seek` | `time` | The person moved the playhead, in seconds. |
 | `fail` | `message`, `unsupported` | The video could not play, with the sentence of the reason, and `unsupported` set when the platform has no decoder of video files, as on Linux. |
 
 ```lua
