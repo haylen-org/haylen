@@ -19861,7 +19861,7 @@ Hoje o player troca um dispositivo de GPU perdido por um novo e reinicia o app n
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** [KB-506](#kb-506)
-- **Progress:** Na `main`: a acessibilidade e as views nativas das superfícies da UI no núcleo, e os hosts das árvores de acessibilidade das saídas no macOS, no Windows, no Linux por AT-SPI, na web pelo documento do popup e no Android pela view da Presentation. No iOS o UIKit mostra uma saída numa janela do papel `windowExternalDisplayNonInteractive`, que o VoiceOver e o Switch Control não alcançam, documentado com as fontes da Apple, e o espelho dos elementos da saída na árvore da janela principal espera a decisão do dono. Falta a parte 3: views nativas nas superfícies das saídas e quadros de views nativas nas superfícies de textura.
+- **Progress:** Na `main`: a acessibilidade e as views nativas das superfícies da UI no núcleo, e os hosts das árvores de acessibilidade das saídas no macOS, no Windows, no Linux por AT-SPI, na web pelo documento do popup e no Android pela view da Presentation. No iOS o UIKit mostra uma saída numa janela do papel `windowExternalDisplayNonInteractive`, que o VoiceOver e o Switch Control não alcançam, documentado com as fontes da Apple, e o dono decidiu em 2026-12-22 que a árvore do VoiceOver da janela principal espelha os elementos de cada saída num grupo "Na tela externa", ligado por padrão, que o app desliga no `haylen.json`. Faltam esse espelho no iOS e a parte 3: views nativas nas superfícies das saídas e quadros de views nativas nas superfícies de textura.
 
 #### Description
 
