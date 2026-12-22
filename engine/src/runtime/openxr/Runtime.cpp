@@ -43,12 +43,16 @@ Instance* Runtime::reach() {
     attempted = true;
     const core::AppConfig& config = Player::getOpeningConfig();
     std::vector<const char*> graphics;
+    std::vector<const char*> graphicsOptional;
     for (const auto& [api, binding] : bindings) {
         graphics.push_back(binding->getExtension());
+        if (const char* foveation = binding->getFoveationExtension(); foveation != nullptr) {
+            graphicsOptional.push_back(foveation);
+        }
     }
 
     try {
-        instance = std::make_unique<Instance>(platform, Instance::App{.name = config.name, .build = config.build, .extensions = config.xr.openXrExtensions}, graphics);
+        instance = std::make_unique<Instance>(platform, Instance::App{.name = config.name, .build = config.build, .extensions = config.xr.openXrExtensions}, graphics, graphicsOptional);
         core::Log::info("The app reaches the OpenXR runtime \"{}\".", instance->getRuntimeName());
     } catch (const std::exception& error) {
         failure = error.what();
@@ -150,7 +154,7 @@ haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request
     }
 
     const gpu::Device& device = *Player::getGpuDevice();
-    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles(), .panel = startsAsPanel()};
+    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles(), .panel = startsAsPanel(), .foveatedImages = device.getCapabilities().foveatedImages};
     session = std::make_unique<Session>(*this, start, request, std::move(callback), tracking);
     listen();
     return session->getClient();

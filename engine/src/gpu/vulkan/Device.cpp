@@ -176,6 +176,9 @@ void Device::fillCapabilities() {
     capabilities.maxWorkgroupCount = static_cast<int>(std::min({limits.maxComputeWorkGroupCount[0], limits.maxComputeWorkGroupCount[1], limits.maxComputeWorkGroupCount[2], static_cast<std::uint32_t>(std::numeric_limits<int>::max())}));
     capabilities.subgroups = context->hasSubgroups();
     capabilities.multiview = context->hasMultiview();
+
+    // The foveation of an image of another owner is the map of density that shades every pass into the image, such as the map that an XR runtime keeps for the image of an eye.
+    capabilities.foveatedImages = context->hasDensityMaps();
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
         const auto format = static_cast<PixelFormat>(index);
         const VkFormat vulkanFormat = resolveFormat(format);
@@ -252,10 +255,14 @@ void Device::shutdown() noexcept {
     const VmaAllocator allocator = context->getAllocator();
     buffers.forEach([&](const BufferRecord& record) { vmaDestroyBuffer(allocator, record.buffer, record.allocation); });
 
-    // The views of every image go before the images, and a record of a view holds no image.
+    // The views of every image go before the images, a record of a view holds no image, and the images of other owners stay theirs.
     // clang-format off
     images.forEach([&](const ImageRecord& record) {
         for (const AttachmentView& view : record.attachmentViews) {
+            vk.vkDestroyImageView(device, view.view, nullptr);
+        }
+
+        for (const AttachmentView& view : record.densityViews) {
             vk.vkDestroyImageView(device, view.view, nullptr);
         }
 
@@ -264,13 +271,18 @@ void Device::shutdown() noexcept {
         }
     });
     images.forEach([&](const ImageRecord& record) {
-        if (!record.description.isView()) {
+        if (!record.description.isView() && !record.description.external) {
             vmaDestroyImage(allocator, record.image, record.allocation);
         }
     });
     // clang-format on
     samplers.forEach([&](const SamplerRecord& record) { vk.vkDestroySampler(device, record.sampler, nullptr); });
-    pipelines.forEach([&](const PipelineRecord& record) { vk.vkDestroyPipeline(device, record.pipeline, nullptr); });
+    // clang-format off
+    pipelines.forEach([&](const PipelineRecord& record) {
+        vk.vkDestroyPipeline(device, record.pipeline, nullptr);
+        vk.vkDestroyPipeline(device, record.foveated, nullptr);
+    });
+    // clang-format on
     // clang-format off
     programs.forEach([&](const ProgramRecord& record) {
         vk.vkDestroyShaderModule(device, record.vertex, nullptr);
@@ -1225,7 +1237,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 }
 
-// An image of another owner is a `VkImage` that this device made through the runtime of an XR session, which hands it in the layout of an attachment and takes it back in that layout, so the image rests there between the passes that draw into it. A face of a cube is its own record, whose passes draw into the layer of that face.
+// An image of another owner is a `VkImage` that this device made through the runtime of an XR session, which hands it in the layout of an attachment and takes it back in that layout, so the image rests there between the passes that draw into it. A face of a cube is its own record, whose passes draw into the layer of that face. Its foveation is the `VkImage` of a map of density, which its owner hands in the layout of maps and moves itself, so the passes read it in that layout and leave it there, as the samples of the XR runtimes do.
 gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
         return {};
@@ -1236,6 +1248,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     const VkFormat format = resolveFormat(desc.format);
     ImageRecord record{.image = std::bit_cast<VkImage>(desc.handle), .format = format, .aspects = Conversions::getAspects(format), .description = description, .layer = desc.layer};
     record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    record.densityMap = std::bit_cast<VkImage>(desc.foveation);
     context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
     return {images.add(std::move(record))};
 }
@@ -1542,8 +1555,9 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     // A program that its destroy keeps for the pipelines made from it takes no new pipeline.
     ProgramRecord* found = programs.find(desc.program.id);
     ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
+    // A pipeline keeps its description to make itself again for a swapchain of other formats, or to make its twin for passes that a map of density shades.
     PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::check(desc, program.slots, capabilities), .generation = swapchainTarget.generation};
-    if (desc.swapchain) {
+    if (desc.swapchain || capabilities.foveatedImages) {
         record.stored = storePipeline(desc);
     }
 
@@ -1606,8 +1620,8 @@ std::unique_ptr<Device::StoredPipeline> Device::storePipeline(const PipelineDesc
     return stored;
 }
 
-// A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name.
-VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& program) {
+// A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name. The twin of a pipeline for passes that a map of density shades says so to dynamic rendering, and takes a render pass with a map of density otherwise, which Vulkan counts as incompatible with one without it.
+VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, bool foveated) {
     const std::array<VkPipelineShaderStageCreateInfo, 2> stages{{
         {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = program.vertex, .pName = program.vertexEntry.c_str(), .pSpecializationInfo = nullptr},
         {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = program.fragment, .pName = program.fragmentEntry.c_str(), .pSpecializationInfo = nullptr},
@@ -1666,7 +1680,7 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
     const VkPipelineRenderingCreateInfo rendering{.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .pNext = nullptr, .viewMask = viewMask, .colorAttachmentCount = colorCount, .pColorAttachmentFormats = colorFormats.data(), .depthAttachmentFormat = depthFormat, .stencilAttachmentFormat = Conversions::hasStencil(depthFormat) ? depthFormat : VK_FORMAT_UNDEFINED};
     VkRenderPass compatible = VK_NULL_HANDLE;
     if (!dynamicRendering) {
-        RenderPassCache::PassKey key{.colorCount = colorCount, .viewMask = viewMask};
+        RenderPassCache::PassKey key{.colorCount = colorCount, .viewMask = viewMask, .densityMap = foveated};
         for (std::uint32_t index = 0; index < colorCount; ++index) {
             key.colors[index] = {.format = colorFormats[index], .samples = samples};
         }
@@ -1681,7 +1695,7 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
     const VkGraphicsPipelineCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
         .pNext = dynamicRendering ? &rendering : nullptr,
-        .flags = 0,
+        .flags = dynamicRendering && foveated ? VkPipelineCreateFlags{VK_PIPELINE_CREATE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_BIT_EXT} : VkPipelineCreateFlags{0},
         .stageCount = static_cast<std::uint32_t>(stages.size()),
         .pStages = stages.data(),
         .pVertexInputState = &vertexInput,
@@ -1703,6 +1717,17 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
     Context::check(vk.vkCreateGraphicsPipelines(context->getDevice(), pipelineCache, 1, &info, nullptr, &pipeline), std::format("make the pipeline \"{}\"", desc.label));
     context->setName(VK_OBJECT_TYPE_PIPELINE, pipeline, desc.label);
     return pipeline;
+}
+
+// The twin is made from the description that the pipeline keeps, the first time a pass that a map of density shades applies the pipeline.
+VkPipeline Device::getFoveatedPipeline(PipelineRecord& record) {
+    if (record.foveated == VK_NULL_HANDLE) {
+        Retired::Queue::Hold room = releases.hold();
+        record.foveated = buildPipeline(record.stored->desc, *programs.find(record.program), true);
+        room.keep();
+    }
+
+    return record.foveated;
 }
 
 // The frames in flight may still draw with the old pipeline, which waits for them.
@@ -1756,6 +1781,11 @@ void Device::destroy(Image image) noexcept {
 
 void Device::releaseImage(ImageRecord& record, std::uint64_t serial) {
     for (const AttachmentView& view : record.attachmentViews) {
+        renderPasses.forgetView(view.view, serial);
+        releases.retire(Retired::ImageView{.view = view.view}, serial);
+    }
+
+    for (const AttachmentView& view : record.densityViews) {
         renderPasses.forgetView(view.view, serial);
         releases.retire(Retired::ImageView{.view = view.view}, serial);
     }
@@ -1841,6 +1871,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 
     const std::optional<PipelineRecord> record = pipelines.remove(pipeline.id);
     releases.retire(Retired::Pipeline{.pipeline = record->pipeline}, nextSerial);
+    if (record->foveated != VK_NULL_HANDLE) {
+        releases.retire(Retired::Pipeline{.pipeline = record->foveated}, nextSerial);
+    }
+
     forgetProgramUse(record->program, nextSerial);
 }
 
@@ -2055,6 +2089,7 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     pass.skipped = false;
     pass.labeled = false;
     pass.transitionCount = 0;
+    pass.foveated = false;
     if (!ensureFrame()) {
         pass.skipped = true;
         return;
@@ -2146,7 +2181,8 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     const int views = extent.views;
-    PassTarget target{.colorCount = static_cast<std::uint32_t>(desc.colors.size()), .extent = {static_cast<std::uint32_t>(extent.width), static_cast<std::uint32_t>(extent.height)}, .viewMask = getViewMask(views)};
+    PassTarget target{.colorCount = static_cast<std::uint32_t>(desc.colors.size()), .extent = {static_cast<std::uint32_t>(extent.width), static_cast<std::uint32_t>(extent.height)}, .viewMask = getViewMask(views), .densityMap = findDensityView(desc, views)};
+    pass.foveated = target.densityMap != VK_NULL_HANDLE;
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& attachment = desc.colors[index];
         ImageRecord& record = images.get(attachment.image.id);
@@ -2231,14 +2267,40 @@ VkImageView Device::getAttachmentView(ImageRecord& record, int mipLevel, int lay
         return found->view;
     }
 
-    const VkImageViewType type = views == 1 ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = record.image, .viewType = type, .format = record.format, .components = {}, .subresourceRange = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer + record.layer), .layerCount = static_cast<std::uint32_t>(views)}};
-    VkImageView view = VK_NULL_HANDLE;
     record.attachmentViews.reserve(record.attachmentViews.size() + 1);
+    const VkImageView view = makeLayerView(record.image, record.format, record.aspects, mipLevel, layer + record.layer, views);
+    record.attachmentViews.push_back({.mipLevel = mipLevel, .layer = layer, .views = views, .view = view});
+    return view;
+}
+
+// A pass is shaded by the map of density of the image it draws into, its first color attachment or else its depth, whose map covers every attachment of the pass. The map holds a layer for each layer of its image, and the view of the map takes the layers that the views of the pass draw.
+VkImageView Device::findDensityView(const PassDesc& desc, int views) {
+    const ColorAttachment* color = desc.colors.empty() ? nullptr : &desc.colors.front();
+    const Image image = color != nullptr ? color->image : desc.depthStencil->image;
+    const int layer = color != nullptr ? color->layer : desc.depthStencil->layer;
+    ImageRecord& record = images.get(image.id);
+    if (record.densityMap == VK_NULL_HANDLE) {
+        return VK_NULL_HANDLE;
+    }
+
+    const auto found = std::ranges::find_if(record.densityViews, [layer, views](const AttachmentView& view) { return view.layer == layer && view.views == views; });
+    if (found != record.densityViews.end()) {
+        return found->view;
+    }
+
+    record.densityViews.reserve(record.densityViews.size() + 1);
+    const VkImageView view = makeLayerView(record.densityMap, RenderPassCache::kDensityFormat, VK_IMAGE_ASPECT_COLOR_BIT, 0, layer + record.layer, views);
+    record.densityViews.push_back({.mipLevel = 0, .layer = layer, .views = views, .view = view});
+    return view;
+}
+
+VkImageView Device::makeLayerView(VkImage image, VkFormat format, VkImageAspectFlags aspects, int mipLevel, int layer, int views) {
+    const VkImageViewType type = views == 1 ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = image, .viewType = type, .format = format, .components = {}, .subresourceRange = {.aspectMask = aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer), .layerCount = static_cast<std::uint32_t>(views)}};
+    VkImageView view = VK_NULL_HANDLE;
     Retired::Queue::Hold room = releases.hold();
     Context::check(vk.vkCreateImageView(context->getDevice(), &info, nullptr, &view), "make the view of an attachment");
     room.keep();
-    record.attachmentViews.push_back({.mipLevel = mipLevel, .layer = layer, .views = views, .view = view});
     return view;
 }
 
@@ -2264,13 +2326,14 @@ void Device::beginRendering(const PassTarget& target) {
         const VkRenderingAttachmentInfo depthInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .pNext = nullptr, .imageView = depth.view, .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, .resolveMode = depth.resolveMode, .resolveImageView = depth.resolveView, .resolveImageLayout = depthResolveLayout, .loadOp = depth.load, .storeOp = depth.store, .clearValue = depth.clear};
         const VkRenderingAttachmentInfo stencilInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .pNext = nullptr, .imageView = depth.view, .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, .resolveMode = VK_RESOLVE_MODE_NONE, .resolveImageView = VK_NULL_HANDLE, .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED, .loadOp = depth.stencilLoad, .storeOp = depth.stencilStore, .clearValue = depth.clear};
         const bool stencil = target.hasDepth && Conversions::hasStencil(depth.format);
-        const VkRenderingInfo info{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .pNext = nullptr, .flags = 0, .renderArea = area, .layerCount = 1, .viewMask = target.viewMask, .colorAttachmentCount = target.colorCount, .pColorAttachments = colors.data(), .pDepthAttachment = target.hasDepth ? &depthInfo : nullptr, .pStencilAttachment = stencil ? &stencilInfo : nullptr};
+        const VkRenderingFragmentDensityMapAttachmentInfoEXT densityInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_INFO_EXT, .pNext = nullptr, .imageView = target.densityMap, .imageLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT};
+        const VkRenderingInfo info{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .pNext = target.densityMap != VK_NULL_HANDLE ? &densityInfo : nullptr, .flags = 0, .renderArea = area, .layerCount = 1, .viewMask = target.viewMask, .colorAttachmentCount = target.colorCount, .pColorAttachments = colors.data(), .pDepthAttachment = target.hasDepth ? &depthInfo : nullptr, .pStencilAttachment = stencil ? &stencilInfo : nullptr};
         beginRenderingCommand(commands, &info);
         return;
     }
 
-    // The attachments of a render pass come in the order of its creation: the colors, the images that resolve them, the depth and stencil image and the image that resolves its depth.
-    RenderPassCache::PassKey key{.colorCount = target.colorCount, .viewMask = target.viewMask};
+    // The attachments of a render pass come in the order of its creation: the colors, the images that resolve them, the depth and stencil image, the image that resolves its depth and the map of density.
+    RenderPassCache::PassKey key{.colorCount = target.colorCount, .viewMask = target.viewMask, .densityMap = target.densityMap != VK_NULL_HANDLE};
     std::array<VkImageView, RenderPassCache::kMaxViews> views{};
     std::array<VkClearValue, RenderPassCache::kMaxViews> clears{};
     std::uint32_t count = 0;
@@ -2299,6 +2362,11 @@ void Device::beginRendering(const PassTarget& target) {
             key.depthResolveMode = depth.resolveMode;
             views[count++] = depth.resolveView;
         }
+    }
+
+    if (key.densityMap) {
+        views[count] = target.densityMap;
+        clears[count++] = {};
     }
 
     const VkRenderPass renderPass = renderPasses.getRenderPass(key);
@@ -2416,16 +2484,17 @@ void Device::applyPipeline(Pipeline pipeline) {
         return;
     }
 
-    if (record->stored && record->generation != swapchainTarget.generation) {
+    if (record->stored && record->stored->desc.swapchain && record->generation != swapchainTarget.generation) {
         rebuildPipeline(*record);
     }
 
-    if (bound.pipeline == record && bound.boundPipeline == record->pipeline) {
+    const VkPipeline chosen = pass.foveated ? getFoveatedPipeline(*record) : record->pipeline;
+    if (bound.pipeline == record && bound.boundPipeline == chosen) {
         return;
     }
 
     ProgramRecord* program = programs.find(record->program);
-    vk.vkCmdBindPipeline(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, record->pipeline);
+    vk.vkCmdBindPipeline(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, chosen);
 
     if (bound.program == nullptr || bound.program->layout != program->layout) {
         bound.resourcesDirty = true;
@@ -2441,7 +2510,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     bound.indexDirty = true;
     bound.pipeline = record;
     bound.program = program;
-    bound.boundPipeline = record->pipeline;
+    bound.boundPipeline = chosen;
 }
 
 void Device::applyBindings(const Bindings& bindings) {

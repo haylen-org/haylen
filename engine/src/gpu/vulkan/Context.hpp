@@ -89,6 +89,11 @@ class Context final {
         return multiview;
     }
 
+    // Whether passes shade the regions of their attachments at the densities of a map, through `VK_EXT_fragment_density_map`, with attachments that are no subsampled images among them.
+    [[nodiscard]] bool hasDensityMaps() const noexcept {
+        return densityMaps;
+    }
+
     [[nodiscard]] bool hasSwapchain() const noexcept {
         return swapchain;
     }
@@ -177,6 +182,7 @@ class Context final {
     bool astcHdr = false;
     bool subgroups = false;
     bool multiview = false;
+    bool densityMaps = false;
     bool swapchain = false;
     bool presentWait = false;
     bool displayTiming = false;

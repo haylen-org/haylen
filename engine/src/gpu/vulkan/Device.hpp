@@ -44,7 +44,7 @@ class Context;
 class Instance;
 class PreparedModules;
 
-// The device of Vulkan 1.1 on Windows, Linux and Android. It records each frame into a command buffer of uploads and one of passes, with dynamic rendering where the GPU has it and render passes otherwise, and keeps a fixed number of frames in flight behind fences, releasing what `destroy` lets go of once those frames finished. Uniform blocks take dynamic offsets into a ring that stays mapped or into the uniform buffers of the bindings, stream buffers rotate through a copy for each frame in flight, the writes into dynamic buffers and the copies between buffers are copies among the passes of the frame, the mip levels of images generate through chains of linear blits among those passes, views of ranges of mip levels and layers are image views that bindings take like images, multisampled depth resolves through the resolves of depth of Vulkan 1.2 or their extension, transient images take memory that the GPU allocates only as its tiles need it where it has such memory, and the descriptor sets of textures and samplers are made once for each choice of them. Its viewport flips the vertical axis, so clip space and the rows of render targets match Metal and Direct3D.
+// The device of Vulkan 1.1 on Windows, Linux and Android. It records each frame into a command buffer of uploads and one of passes, with dynamic rendering where the GPU has it and render passes otherwise, and keeps a fixed number of frames in flight behind fences, releasing what `destroy` lets go of once those frames finished. Uniform blocks take dynamic offsets into a ring that stays mapped or into the uniform buffers of the bindings, stream buffers rotate through a copy for each frame in flight, the writes into dynamic buffers and the copies between buffers are copies among the passes of the frame, the mip levels of images generate through chains of linear blits among those passes, views of ranges of mip levels and layers are image views that bindings take like images, multisampled depth resolves through the resolves of depth of Vulkan 1.2 or their extension, transient images take memory that the GPU allocates only as its tiles need it where it has such memory, images of other owners with foveation shade their passes by their maps of density, and the descriptor sets of textures and samplers are made once for each choice of them. Its viewport flips the vertical axis, so clip space and the rows of render targets match Metal and Direct3D.
 class Device final : public gpu::Device {
   public:
     static constexpr std::size_t kFramesInFlight = 2;
@@ -241,6 +241,10 @@ class Device final : public gpu::Device {
 
         // The layer of an image of another owner that the record draws into as its first layer, such as one face of a cube.
         int layer = 0;
+
+        // The map of density of an image of another owner with foveation, which shades every pass that draws into the image, with its views of the layers that those passes draw.
+        VkImage densityMap = VK_NULL_HANDLE;
+        std::vector<AttachmentView> densityViews{};
     };
 
     // Staged pixels that a copy moves into a part of an image.
@@ -294,8 +298,10 @@ class Device final : public gpu::Device {
         PipelineDesc desc;
     };
 
+    // A pipeline, with the twin of it that passes shaded by a map of density draw with, made the first time such a pass applies the pipeline.
     struct PipelineRecord {
         VkPipeline pipeline = VK_NULL_HANDLE;
+        VkPipeline foveated = VK_NULL_HANDLE;
         std::uint64_t program = 0;
         VkPipelineLayout layout = VK_NULL_HANDLE;
         PipelineRules::Description description{};
@@ -351,7 +357,7 @@ class Device final : public gpu::Device {
         VkResolveModeFlagBits resolveMode = VK_RESOLVE_MODE_NONE;
     };
 
-    // The attachments of a pass as both ways of recording passes take them, with the mask of its views, none for a pass of one view.
+    // The attachments of a pass as both ways of recording passes take them, with the mask of its views, none for a pass of one view, and the view of the map of density that shades it, none for a pass that draws every pixel.
     struct PassTarget {
         std::array<AttachmentTarget, kMaxColorTargets> colors{};
         std::uint32_t colorCount = 0;
@@ -359,6 +365,7 @@ class Device final : public gpu::Device {
         bool hasDepth = false;
         VkExtent2D extent{};
         std::uint32_t viewMask = 0;
+        VkImageView densityMap = VK_NULL_HANDLE;
     };
 
     // A part of an image that a pass moves out of its resting layout, and back once the pass ends, with the stages and the accesses that the pass uses it in.
@@ -382,6 +389,8 @@ class Device final : public gpu::Device {
         VkExtent2D window{};
         std::array<Transition, RenderPassCache::kMaxViews> transitions{};
         std::size_t transitionCount = 0;
+        // Whether a map of density shades the pass, whose pipelines are then the twins that such passes take.
+        bool foveated = false;
     };
 
     // What the draws of a pass bound so far, so a draw sends only what changed. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a chunk of the uniform arena or a uniform buffer of the bindings.
@@ -445,6 +454,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] VkImageView makeSampleView(const ImageRecord& image, const ViewDesc& range);
     [[nodiscard]] VkImageView getAttachmentView(ImageRecord& record, int mipLevel, int layer, int views);
+    [[nodiscard]] VkImageView findDensityView(const PassDesc& desc, int views);
+    [[nodiscard]] VkImageView makeLayerView(VkImage image, VkFormat format, VkImageAspectFlags aspects, int mipLevel, int layer, int views);
     [[nodiscard]] math::Rect2D getPassPixels(const math::Rect2D& window) const noexcept;
     void uploadLevels(const ImageRecord& record, std::span<const std::span<const std::byte>> levels);
     void clearImage(const ImageRecord& record);
@@ -455,7 +466,8 @@ class Device final : public gpu::Device {
     void releaseProgram(ProgramRecord& record, std::uint64_t serial);
     void forgetProgramUse(std::uint64_t program, std::uint64_t serial) noexcept;
 
-    [[nodiscard]] VkPipeline buildPipeline(const PipelineDesc& desc, const ProgramRecord& program);
+    [[nodiscard]] VkPipeline buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, bool foveated = false);
+    [[nodiscard]] VkPipeline getFoveatedPipeline(PipelineRecord& record);
     [[nodiscard]] static std::unique_ptr<StoredPipeline> storePipeline(const PipelineDesc& desc);
     void rebuildPipeline(PipelineRecord& record);
 

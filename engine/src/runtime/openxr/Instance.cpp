@@ -11,7 +11,7 @@
 
 namespace haylen::platform::openxr {
 
-Instance::Instance(const Platform& platform, const App& app, std::span<const char* const> graphics) {
+Instance::Instance(const Platform& platform, const App& app, std::span<const char* const> graphics, std::span<const char* const> graphicsOptional) {
     if (platform.initializeLoader) {
         platform.initializeLoader();
     }
@@ -40,6 +40,12 @@ Instance::Instance(const Platform& platform, const App& app, std::span<const cha
     for (const std::string_view extension : kOptional) {
         if (isOffered(extension)) {
             enabled.push_back(extension.data());
+        }
+    }
+
+    for (const char* extension : graphicsOptional) {
+        if (isOffered(extension)) {
+            enabled.push_back(extension);
         }
     }
 

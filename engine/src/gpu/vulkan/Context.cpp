@@ -216,11 +216,15 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     // A present that carries an id lets the device wait until the display shows it, which both extensions bring together.
     const bool presentWaitExtensions = swapchain && has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
 
+    // The maps of the density of fragments shade the images of the eyes that an XR runtime foveates, whose maps are images of two channels of eight bits.
+    const bool densityMapExtension = has(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME) && hasFormatFeatures(VK_FORMAT_R8G8_UNORM, VK_FORMAT_FEATURE_FRAGMENT_DENSITY_MAP_BIT_EXT);
+
     VkPhysicalDeviceTextureCompressionASTCHDRFeatures astcHdrFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_HDR_FEATURES, .pNext = nullptr, .textureCompressionASTC_HDR = VK_FALSE};
     VkPhysicalDevicePresentWaitFeaturesKHR presentWaitFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .pNext = nullptr, .presentWait = VK_FALSE};
     VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &presentWaitFeatures, .presentId = VK_FALSE};
     VkPhysicalDeviceDynamicRenderingFeatures renderingFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_FALSE};
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_FALSE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
+    VkPhysicalDeviceFragmentDensityMapFeaturesEXT densityMapFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT, .pNext = nullptr, .fragmentDensityMap = VK_FALSE, .fragmentDensityMapDynamic = VK_FALSE, .fragmentDensityMapNonSubsampledImages = VK_FALSE};
     VkPhysicalDeviceFeatures2 supported{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &multiviewFeatures, .features = {}};
     const bool canRender = apiVersion >= VK_API_VERSION_1_3 || renderingExtension;
     void** supportedTail = &multiviewFeatures.pNext;
@@ -232,6 +236,11 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     if (canAstcHdr) {
         *supportedTail = &astcHdrFeatures;
         supportedTail = &astcHdrFeatures.pNext;
+    }
+
+    if (densityMapExtension) {
+        *supportedTail = &densityMapFeatures;
+        supportedTail = &densityMapFeatures.pNext;
     }
 
     if (presentWaitExtensions) {
@@ -246,6 +255,12 @@ void Context::createDevice(const DeviceRequirements* requirements) {
 
     // The passes of several views of Vulkan 1.1 draw every view of a draw at once where the GPU has them.
     multiview = multiviewFeatures.multiview == VK_TRUE;
+
+    // A pass that a map shades draws into the images of the runtime and into the images of the device, which are no subsampled images, so the device takes the maps only with those.
+    densityMaps = densityMapExtension && densityMapFeatures.fragmentDensityMap == VK_TRUE && densityMapFeatures.fragmentDensityMapNonSubsampledImages == VK_TRUE;
+    if (densityMaps) {
+        extensions.push_back(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME);
+    }
     astcHdr = canAstcHdr && astcHdrFeatures.textureCompressionASTC_HDR == VK_TRUE;
     if (astcHdr && astcHdrExtension) {
         extensions.push_back(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME);
@@ -269,6 +284,7 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     VkPhysicalDevicePresentIdFeaturesKHR enabledPresentId{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &enabledPresentWait, .presentId = VK_TRUE};
     VkPhysicalDeviceDynamicRenderingFeatures enabledRendering{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_TRUE};
     VkPhysicalDeviceMultiviewFeatures enabledMultiview{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_TRUE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
+    VkPhysicalDeviceFragmentDensityMapFeaturesEXT enabledDensityMaps{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT, .pNext = nullptr, .fragmentDensityMap = VK_TRUE, .fragmentDensityMapDynamic = VK_FALSE, .fragmentDensityMapNonSubsampledImages = VK_TRUE};
     VkPhysicalDeviceFeatures2 enabled{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = nullptr, .features = enabledFeatures};
     void** enabledTail = &enabled.pNext;
     if (multiview) {
@@ -279,6 +295,11 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     if (dynamicRendering) {
         *enabledTail = &enabledRendering;
         enabledTail = &enabledRendering.pNext;
+    }
+
+    if (densityMaps) {
+        *enabledTail = &enabledDensityMaps;
+        enabledTail = &enabledDensityMaps.pNext;
     }
 
     if (astcHdr) {

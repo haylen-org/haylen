@@ -253,7 +253,7 @@
             {"name": "layer", "type": "u32", "documentation": "The layer of an array of textures that the view draws into, 0 for a texture without layers."},
             {"name": "layers", "type": "u32", "documentation": "The layers of the texture, 1 for a texture without layers."},
             {"name": "viewport", "type": "rect", "documentation": "The pixels of the image that the view covers, from its top left."},
-            {"name": "foveation", "type": "u64", "documentation": "The object of the graphics API by which the passes into the image shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal whose screen size is the size of the image, or 0 for none."}
+            {"name": "foveation", "type": "u64", "documentation": "The object of the graphics API by which the passes into the image shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal whose screen size is the size of the image or the `VkImage` of the map of density of a Vulkan image, or 0 for none."}
           ]
         },
         {

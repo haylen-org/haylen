@@ -17,7 +17,7 @@ namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The render passes and framebuffers of a device whose GPU lacks dynamic rendering. A render pass is made once for each choice of formats, sample counts, load and store actions, resolves and views, and a framebuffer once for each render pass, set of image views and size. The attachments keep their layouts through a pass, since the device moves them in and out of those layouts with barriers of its own. A pass that resolves its depth is made through the second version of render passes, which a GPU that resolves depth has, and every other pass through the first.
+// The render passes and framebuffers of a device whose GPU lacks dynamic rendering. A render pass is made once for each choice of formats, sample counts, load and store actions, resolves, views and map of density, and a framebuffer once for each render pass, set of image views and size. The attachments keep their layouts through a pass, since the device moves them in and out of those layouts with barriers of its own, while the map of density of an image of another owner rests in the layout of maps, where its owner hands it and takes it back. A pass that resolves its depth is made through the second version of render passes, which a GPU that resolves depth has, and every other pass through the first.
 class RenderPassCache final {
   public:
     struct Attachment {
@@ -31,7 +31,7 @@ class RenderPassCache final {
         friend bool operator==(const Attachment&, const Attachment&) = default;
     };
 
-    // The color attachments, the formats of the images that resolve them or `VK_FORMAT_UNDEFINED` for none, the mask of the views that the pass draws, none for one view, the depth and stencil attachment, whose format is undefined when the pass has none, and the format of the image that resolves its depth by its mode, undefined for none.
+    // The color attachments, the formats of the images that resolve them or `VK_FORMAT_UNDEFINED` for none, the mask of the views that the pass draws, none for one view, the depth and stencil attachment, whose format is undefined when the pass has none, the format of the image that resolves its depth by its mode, undefined for none, and whether a map of density shades the pass.
     struct PassKey {
         std::array<Attachment, Device::kMaxColorTargets> colors{};
         std::array<VkFormat, Device::kMaxColorTargets> resolves{};
@@ -40,12 +40,16 @@ class RenderPassCache final {
         Attachment depth{};
         VkFormat depthResolve = VK_FORMAT_UNDEFINED;
         VkResolveModeFlagBits depthResolveMode = VK_RESOLVE_MODE_NONE;
+        bool densityMap = false;
 
         friend bool operator==(const PassKey&, const PassKey&) = default;
     };
 
-    // The views of a framebuffer in the order of the attachments of its render pass: the colors, the images that resolve them, the depth and stencil image and the image that resolves its depth.
-    static constexpr std::size_t kMaxViews = Device::kMaxColorTargets * 2 + 2;
+    // The views of a framebuffer in the order of the attachments of its render pass: the colors, the images that resolve them, the depth and stencil image, the image that resolves its depth and the map of density.
+    static constexpr std::size_t kMaxViews = Device::kMaxColorTargets * 2 + 3;
+
+    // The format of every map of density, two channels of eight bits for the density across and down.
+    static constexpr VkFormat kDensityFormat = VK_FORMAT_R8G8_UNORM;
 
     RenderPassCache(const Context& owner, Retired::Queue& releases) noexcept : context(owner), releaseQueue(releases) {}
     ~RenderPassCache();
@@ -74,6 +78,7 @@ class RenderPassCache final {
     };
 
     [[nodiscard]] VkRenderPass makeRenderPass(const PassKey& key) const;
+    [[nodiscard]] static VkAttachmentDescription describeDensityMap() noexcept;
     [[nodiscard]] VkRenderPass makeDepthResolvePass(const PassKey& key, std::span<const VkAttachmentDescription> described, const VkSubpassDescription& subpass) const;
     [[nodiscard]] static VkAttachmentDescription2 toVersion2(const VkAttachmentDescription& attachment) noexcept;
     [[nodiscard]] static VkAttachmentReference2 toVersion2(const VkAttachmentReference& reference, VkImageAspectFlags aspects) noexcept;

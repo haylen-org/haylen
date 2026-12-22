@@ -92,9 +92,21 @@ VkRenderPass RenderPassCache::makeRenderPass(const PassKey& key) const {
         return makeDepthResolvePass(key, std::span(attachments.data(), count), subpass);
     }
 
-    // A pass of several views draws each of them into the layer of its index in every attachment.
-    const VkRenderPassMultiviewCreateInfo multiview{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_MULTIVIEW_CREATE_INFO, .pNext = nullptr, .subpassCount = 1, .pViewMasks = &key.viewMask, .dependencyCount = 0, .pViewOffsets = nullptr, .correlationMaskCount = 0, .pCorrelationMasks = nullptr};
-    const VkRenderPassCreateInfo info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO, .pNext = key.viewMask != 0 ? &multiview : nullptr, .flags = 0, .attachmentCount = count, .pAttachments = attachments.data(), .subpassCount = 1, .pSubpasses = &subpass, .dependencyCount = 0, .pDependencies = nullptr};
+    // The map of density comes after every other attachment, and a pass of several views draws each of them into the layer of its index in every attachment.
+    VkRenderPassFragmentDensityMapCreateInfoEXT densityMap{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_FRAGMENT_DENSITY_MAP_CREATE_INFO_EXT, .pNext = nullptr, .fragmentDensityMapAttachment = {.attachment = count, .layout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT}};
+    VkRenderPassMultiviewCreateInfo multiview{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_MULTIVIEW_CREATE_INFO, .pNext = nullptr, .subpassCount = 1, .pViewMasks = &key.viewMask, .dependencyCount = 0, .pViewOffsets = nullptr, .correlationMaskCount = 0, .pCorrelationMasks = nullptr};
+    const void* next = nullptr;
+    if (key.densityMap) {
+        attachments[count++] = describeDensityMap();
+        next = &densityMap;
+    }
+
+    if (key.viewMask != 0) {
+        multiview.pNext = next;
+        next = &multiview;
+    }
+
+    const VkRenderPassCreateInfo info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO, .pNext = next, .flags = 0, .attachmentCount = count, .pAttachments = attachments.data(), .subpassCount = 1, .pSubpasses = &subpass, .dependencyCount = 0, .pDependencies = nullptr};
     VkRenderPass pass = VK_NULL_HANDLE;
     Context::check(context.getFunctions().vkCreateRenderPass(context.getDevice(), &info, nullptr, &pass), "make a render pass");
     return pass;
@@ -138,7 +150,14 @@ VkRenderPass RenderPassCache::makeDepthResolvePass(const PassKey& key, std::span
         .preserveAttachmentCount = 0,
         .pPreserveAttachments = nullptr,
     };
-    const VkRenderPassCreateInfo2 info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO_2, .pNext = nullptr, .flags = 0, .attachmentCount = resolveIndex + 1, .pAttachments = attachments.data(), .subpassCount = 1, .pSubpasses = &resolving, .dependencyCount = 0, .pDependencies = nullptr, .correlatedViewMaskCount = 0, .pCorrelatedViewMasks = nullptr};
+    // The map of density comes after the image that the depth resolves into.
+    std::uint32_t count = resolveIndex + 1;
+    const VkRenderPassFragmentDensityMapCreateInfoEXT densityMap{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_FRAGMENT_DENSITY_MAP_CREATE_INFO_EXT, .pNext = nullptr, .fragmentDensityMapAttachment = {.attachment = count, .layout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT}};
+    if (key.densityMap) {
+        attachments[count++] = toVersion2(describeDensityMap());
+    }
+
+    const VkRenderPassCreateInfo2 info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO_2, .pNext = key.densityMap ? &densityMap : nullptr, .flags = 0, .attachmentCount = count, .pAttachments = attachments.data(), .subpassCount = 1, .pSubpasses = &resolving, .dependencyCount = 0, .pDependencies = nullptr, .correlatedViewMaskCount = 0, .pCorrelatedViewMasks = nullptr};
 
     // The second version is part of Vulkan 1.2, and before it the extension that the context turns on with the resolves of depth.
     const VolkDeviceTable& vk = context.getFunctions();
@@ -146,6 +165,12 @@ VkRenderPass RenderPassCache::makeDepthResolvePass(const PassKey& key, std::span
     VkRenderPass pass = VK_NULL_HANDLE;
     Context::check(create(context.getDevice(), &info, nullptr, &pass), "make a render pass that resolves depth");
     return pass;
+}
+
+// The map of density rests in the layout of maps before, through and after the pass, and the pass reads it without writing it.
+VkAttachmentDescription RenderPassCache::describeDensityMap() noexcept {
+    const VkImageLayout layout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
+    return {.flags = 0, .format = kDensityFormat, .samples = VK_SAMPLE_COUNT_1_BIT, .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, .initialLayout = layout, .finalLayout = layout};
 }
 
 VkAttachmentDescription2 RenderPassCache::toVersion2(const VkAttachmentDescription& attachment) noexcept {

@@ -6,9 +6,22 @@
 
 namespace haylen::platform::openxr {
 
-bool Foveation::isOffered(const Instance& instance, gpu::Api api) noexcept {
+bool Foveation::isOffered(const Instance& instance, const gpu::openxr::Binding& binding, bool foveatedImages) noexcept {
     const bool extensions = instance.hasExtension(XR_FB_FOVEATION_EXTENSION_NAME) && instance.hasExtension(XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME) && instance.hasExtension(XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME);
-    return extensions && api == gpu::Api::OpenGlEs;
+    if (!extensions) {
+        return false;
+    }
+
+    if (binding.getApi() == gpu::Api::OpenGlEs) {
+        return true;
+    }
+
+    const char* maps = binding.getFoveationExtension();
+    return maps != nullptr && foveatedImages && instance.hasExtension(maps);
+}
+
+bool Foveation::hasMaps(const gpu::openxr::Binding& binding) noexcept {
+    return binding.getFoveationExtension() != nullptr;
 }
 
 Foveation::Foveation(const Instance& instance, XrSession owner) : session(owner) {

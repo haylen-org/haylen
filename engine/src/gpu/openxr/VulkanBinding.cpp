@@ -103,4 +103,28 @@ std::vector<std::uint64_t> VulkanBinding::readImages(XrSwapchain swapchain) {
     return handles;
 }
 
+const char* VulkanBinding::getFoveationExtension() const noexcept {
+    return XR_FB_FOVEATION_VULKAN_EXTENSION_NAME;
+}
+
+// Each image of the swapchain chains the struct that receives its map of density.
+std::vector<std::uint64_t> VulkanBinding::readFoveation(XrSwapchain swapchain) {
+    std::uint32_t count = 0;
+    Results::check(xrEnumerateSwapchainImages(swapchain, 0, &count, nullptr), "count the images of a swapchain");
+    std::vector<XrSwapchainImageFoveationVulkanFB> maps(count, XrSwapchainImageFoveationVulkanFB{.type = XR_TYPE_SWAPCHAIN_IMAGE_FOVEATION_VULKAN_FB, .next = nullptr, .image = VK_NULL_HANDLE, .width = 0, .height = 0});
+    std::vector<XrSwapchainImageVulkan2KHR> images(count, XrSwapchainImageVulkan2KHR{.type = XR_TYPE_SWAPCHAIN_IMAGE_VULKAN2_KHR, .next = nullptr, .image = VK_NULL_HANDLE});
+    for (std::uint32_t index = 0; index < count; ++index) {
+        images[index].next = &maps[index];
+    }
+
+    Results::check(xrEnumerateSwapchainImages(swapchain, count, &count, reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data())), "list the maps of the foveation of a swapchain");
+    std::vector<std::uint64_t> handles;
+    handles.reserve(maps.size());
+    for (const XrSwapchainImageFoveationVulkanFB& map : maps) {
+        handles.push_back(std::bit_cast<std::uint64_t>(map.image));
+    }
+
+    return handles;
+}
+
 } // namespace haylen::gpu::openxr

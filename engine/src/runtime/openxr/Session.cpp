@@ -27,7 +27,8 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
     readSpaces();
     grantFeatures(request);
     readBlendModes(request.mode);
-    makeSwapchains();
+    const bool foveated = Foveation::isOffered(instance, binding, start.foveatedImages);
+    makeSwapchains(foveated && Foveation::hasMaps(binding));
     readFrameRates();
     actions = std::make_unique<Actions>(instance, session.get());
     if (std::ranges::find(features, kHandTracking) != features.end()) {
@@ -36,7 +37,7 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
 
     layers = std::make_unique<Layers>(instance, Layers::Start{.session = session.get(), .binding = binding, .format = format, .maxLayers = readMaxLayers()});
     anchors = Anchors::make(instance, system, session.get());
-    if (Foveation::isOffered(instance, binding.getApi())) {
+    if (foveated) {
         foveation = std::make_unique<Foveation>(instance, session.get());
     }
 
@@ -124,7 +125,8 @@ void Session::readBlendModes(haylen::xr::RuntimeClient::Mode value) {
 }
 
 // Each eye takes a swapchain of the size that the runtime recommends, in the first format of the engine that the runtime offers, which the device draws into as a color target.
-void Session::makeSwapchains() {
+// The swapchains of a graphics API whose foveation comes as maps of density ask for those maps, which the images of the eyes then draw by.
+void Session::makeSwapchains(bool densityMaps) {
     std::uint32_t count = 0;
     gpu::openxr::Results::check(xrEnumerateViewConfigurationViews(instance.get(), system, kViews, 0, &count, nullptr), "list the views of its headset");
     std::vector<XrViewConfigurationView> configurations(count, XrViewConfigurationView{.type = XR_TYPE_VIEW_CONFIGURATION_VIEW, .next = nullptr, .recommendedImageRectWidth = 0, .maxImageRectWidth = 0, .recommendedImageRectHeight = 0, .maxImageRectHeight = 0, .recommendedSwapchainSampleCount = 0, .maxSwapchainSampleCount = 0});
@@ -146,9 +148,10 @@ void Session::makeSwapchains() {
     projected.assign(configurations.size(), XrCompositionLayerProjectionView{.type = XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW, .next = nullptr, .pose = Conversions::kIdentity, .fov = {}, .subImage = {}});
     for (std::size_t index = 0; index < configurations.size(); ++index) {
         const XrViewConfigurationView& configuration = configurations[index];
+        const XrSwapchainCreateInfoFoveationFB foveated{.type = XR_TYPE_SWAPCHAIN_CREATE_INFO_FOVEATION_FB, .next = nullptr, .flags = XR_SWAPCHAIN_CREATE_FOVEATION_FRAGMENT_DENSITY_MAP_BIT_FB};
         const XrSwapchainCreateInfo info{
             .type = XR_TYPE_SWAPCHAIN_CREATE_INFO,
-            .next = nullptr,
+            .next = densityMaps ? &foveated : nullptr,
             .createFlags = 0,
             .usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT,
             .format = binding.toFormat(format),
@@ -164,6 +167,9 @@ void Session::makeSwapchains() {
         Eye& eye = eyes[index];
         eye.swapchain = Handle<XrSwapchain, &xrDestroySwapchain>(made);
         eye.images = binding.readImages(made);
+        if (densityMaps) {
+            eye.foveations = binding.readFoveation(made);
+        }
         eye.width = info.width;
         eye.height = info.height;
     }
@@ -535,6 +541,7 @@ haylen::xr::SessionClient::Target Session::getTarget(std::uint32_t index) {
         .layer = 0,
         .layers = 1,
         .viewport = viewport,
+        .foveation = eye.foveations.empty() ? 0 : eye.foveations[eye.acquired],
     };
 }
 

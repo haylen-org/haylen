@@ -42,6 +42,16 @@ class Binding {
     // The images of a swapchain as the handles that `Device::importImage` takes.
     [[nodiscard]] virtual std::vector<std::uint64_t> readImages(XrSwapchain swapchain) = 0;
 
+    // The name of the extension of OpenXR through which the runtime hands the maps of the foveation of the swapchains of the graphics API, which the device draws by, or none for an API whose swapchains the runtime foveates by itself or not at all.
+    [[nodiscard]] virtual const char* getFoveationExtension() const noexcept {
+        return nullptr;
+    }
+
+    // The maps of the foveation of the images of a swapchain that the runtime made with them, in the order of the images, as the handles that `foveation` of `Device::ExternalImage` takes, or none for a binding without an extension of foveation.
+    [[nodiscard]] virtual std::vector<std::uint64_t> readFoveation(XrSwapchain) {
+        return {};
+    }
+
   protected:
     template <typename T> [[nodiscard]] static T load(XrInstance instance, const char* name) {
         PFN_xrVoidFunction function = nullptr;

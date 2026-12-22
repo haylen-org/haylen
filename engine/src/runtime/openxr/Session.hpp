@@ -41,6 +41,8 @@ class Session final : public haylen::xr::SessionProvider {
         gpu::openxr::Binding& binding;
         gpu::NativeHandles handles;
         bool panel = false;
+        // Whether the device draws into images with the foveation that the runtime gives them.
+        bool foveatedImages = false;
     };
 
     // The features that a session of OpenXR may grant besides the spaces, whose names are features too.
@@ -146,6 +148,8 @@ class Session final : public haylen::xr::SessionProvider {
     struct Eye {
         Handle<XrSwapchain, &xrDestroySwapchain> swapchain;
         std::vector<std::uint64_t> images;
+        // The maps of density of the images, where the swapchain is foveated through them.
+        std::vector<std::uint64_t> foveations;
         std::uint32_t width = 0;
         std::uint32_t height = 0;
         std::uint32_t acquired = 0;
@@ -164,7 +168,7 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] bool grants(std::string_view name) const;
     [[nodiscard]] bool tracksHands() const;
     void readBlendModes(haylen::xr::RuntimeClient::Mode mode);
-    void makeSwapchains();
+    void makeSwapchains(bool densityMaps);
     void readFrameRates();
     [[nodiscard]] XrSpace findSpace(haylen::xr::SessionClient::Space value);
     void begin();

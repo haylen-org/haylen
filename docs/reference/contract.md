@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 169 of the contract.
+The engine follows version 170 of the contract.
 
 ## The context ai
 
@@ -8258,7 +8258,7 @@ The image that the engine draws a view of a frame into, which the runtime owns, 
 | `layer` | `u32` | The layer of an array of textures that the view draws into, 0 for a texture without layers. |
 | `layers` | `u32` | The layers of the texture, 1 for a texture without layers. |
 | `viewport` | `rect` | The pixels of the image that the view covers, from its top left. |
-| `foveation` | `u64` | The object of the graphics API by which the passes into the image shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal whose screen size is the size of the image, or 0 for none. |
+| `foveation` | `u64` | The object of the graphics API by which the passes into the image shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal whose screen size is the size of the image or the `VkImage` of the map of density of a Vulkan image, or 0 for none. |
 
 #### The struct `Session.LayerShape` of xr
 

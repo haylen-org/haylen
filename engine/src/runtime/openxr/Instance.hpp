@@ -39,8 +39,8 @@ class Instance final {
         XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_EQUIRECT2_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CUBE_EXTENSION_NAME, XR_EXT_FUTURE_EXTENSION_NAME, XR_EXT_SPATIAL_ENTITY_EXTENSION_NAME, XR_EXT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_MSFT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME, XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME, XR_EXT_SPATIAL_CONTAINER_EXTENSION_NAME, XR_EXT_SPATIAL_CONTAINER_SELF_RENDERING_EXTENSION_NAME,
     };
 
-    // Makes the instance with the extensions of the graphics APIs that the runtime offers. Throws `std::runtime_error` with a sentence for a machine without an active runtime, a runtime that offers none of the graphics extensions or a runtime that refuses the instance.
-    Instance(const Platform& platform, const App& app, std::span<const char* const> graphics);
+    // Makes the instance with the extensions of the graphics APIs that the runtime offers, and those that the bindings of the graphics APIs read where the runtime offers them, such as the foveation of the swapchains of one API. Throws `std::runtime_error` with a sentence for a machine without an active runtime, a runtime that offers none of the graphics extensions or a runtime that refuses the instance.
+    Instance(const Platform& platform, const App& app, std::span<const char* const> graphics, std::span<const char* const> graphicsOptional);
 
     [[nodiscard]] XrInstance get() const noexcept {
         return instance.get();

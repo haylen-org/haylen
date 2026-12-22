@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -10,13 +11,20 @@
 #include <string>
 #include <vector>
 
+#include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "gpu/support/ReadableSurface.hpp"
 #include "gpu/support/SecondSurface.hpp"
+#include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Device.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
+#include "graphics/ResourceGraveyard.hpp"
+#include "graphics/ShaderResource.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
 #include "support/ContractRule.hpp"
 
@@ -32,7 +40,7 @@ class VulkanDeviceTest : public ::testing::Test {
         errors = std::make_unique<test::LoggedErrors>();
 
         try {
-            device = std::make_unique<Device>(std::nullopt, Device::Settings{.validation = true, .dynamicRendering = false});
+            device = std::make_unique<Device>(std::nullopt, validated(false));
         } catch (const std::runtime_error& error) {
             GTEST_SKIP() << "The Vulkan device cannot start on this machine: " << error.what();
         }
@@ -44,6 +52,11 @@ class VulkanDeviceTest : public ::testing::Test {
         if (!IsSkipped()) {
             errors->reportAsFailures();
         }
+    }
+
+    // The settings of a device under validation that records passes through dynamic rendering, where the GPU has it, or through render passes.
+    [[nodiscard]] static Device::Settings validated(bool dynamicRendering) {
+        return {.validation = true, .adapter = DeviceOptions::Adapter::HighPerformance, .extendedRange = false, .displayP3 = false, .requirements = nullptr, .dynamicRendering = dynamicRendering};
     }
 
     [[nodiscard]] std::vector<std::uint8_t> read(gpu::Device::Image image) {
@@ -71,8 +84,128 @@ class VulkanDeviceTest : public ::testing::Test {
         device->endPass();
     }
 
+    // Draws the plane in green over red into an image that the test makes as an XR runtime makes the image of an eye, with a map of density of the whole density in the layout of maps, and returns the color of its middle, which the test copies out itself, since the device reads back no image of another owner.
+    [[nodiscard]] math::Color drawFoveated(Device& target) {
+        const Context& context = *target.context;
+        const VolkDeviceTable& vk = context.getFunctions();
+        const VkImageCreateInfo colorInfo{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {kSize, kSize, 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+        VkImageCreateInfo mapInfo = colorInfo;
+        mapInfo.format = VK_FORMAT_R8G8_UNORM;
+        mapInfo.usage = VK_IMAGE_USAGE_FRAGMENT_DENSITY_MAP_BIT_EXT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        const VmaAllocationCreateInfo onGpu{.flags = 0, .usage = VMA_MEMORY_USAGE_AUTO, .requiredFlags = 0, .preferredFlags = 0, .memoryTypeBits = 0, .pool = VK_NULL_HANDLE, .pUserData = nullptr, .priority = 0.0F, .minAlignment = 0};
+        OwnedImage color;
+        OwnedImage map;
+        Context::check(vmaCreateImage(context.getAllocator(), &colorInfo, &onGpu, &color.image, &color.allocation, nullptr), "make the image of an eye");
+        Context::check(vmaCreateImage(context.getAllocator(), &mapInfo, &onGpu, &map.image, &map.allocation, nullptr), "make the map of density of an eye");
+
+        // The runtime hands the image in the layout of attachments and the map, every texel at the whole density, in the layout of maps.
+        const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+        const VkClearColorValue whole{.float32 = {1.0F, 1.0F, 0.0F, 0.0F}};
+        // clang-format off
+        submit(target, [&](VkCommandBuffer commands) {
+            barrier(vk, commands, color.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+            barrier(vk, commands, map.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+            vk.vkCmdClearColorImage(commands, map.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &whole, 1, &range);
+            barrier(vk, commands, map.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT, VK_PIPELINE_STAGE_FRAGMENT_DENSITY_PROCESS_BIT_EXT, VK_ACCESS_FRAGMENT_DENSITY_MAP_READ_BIT_EXT);
+        });
+        // clang-format on
+
+        const gpu::Device::Image imported = target.importImage({.handle = std::bit_cast<std::uint64_t>(color.image), .width = kSize, .height = kSize, .foveation = std::bit_cast<std::uint64_t>(map.image), .label = "haylen-test-eye"});
+        auto graveyard = std::make_shared<graphics::ResourceGraveyard>();
+        graphics::Shader shaders = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
+        shaders.getResource()->graveyard = graveyard;
+        const gpu::Device::Program program = shaders.getResource()->getProgram(target, preparations, "plane").program.get();
+        const gpu::Device::ColorTarget colorTarget{.format = gpu::Device::PixelFormat::Rgba8};
+        const gpu::Device::Pipeline pipeline = target.makePipeline({.program = program, .colors = std::span(&colorTarget, 1), .label = "haylen-test-foveated-plane"});
+
+        const gpu::Device::ColorAttachment attachment{.image = imported, .clear = math::Color{1.0F, 0.0F, 0.0F, 1.0F}};
+        const std::array<float, 8> params{0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F};
+        target.beginPass({.colors = std::span(&attachment, 1), .label = "haylen-test-foveated"});
+        target.applyPipeline(pipeline);
+        target.applyBindings({});
+        target.applyUniforms(0, std::as_bytes(std::span(params)));
+        target.draw(0, 3, 1);
+        target.endPass();
+        target.commit();
+        vk.vkQueueWaitIdle(context.getQueue());
+
+        const math::Color middle = readMiddle(target, color.image);
+        target.destroy(pipeline);
+        target.destroy(imported);
+        shaders = {};
+        graveyard->collect(target);
+        target.commit();
+        vk.vkDeviceWaitIdle(context.getDevice());
+        vmaDestroyImage(context.getAllocator(), color.image, color.allocation);
+        vmaDestroyImage(context.getAllocator(), map.image, map.allocation);
+        return middle;
+    }
+
     std::unique_ptr<test::LoggedErrors> errors;
     std::unique_ptr<Device> device;
+
+  private:
+    struct OwnedImage {
+        VkImage image = VK_NULL_HANDLE;
+        VmaAllocation allocation = VK_NULL_HANDLE;
+    };
+
+    static void barrier(const VolkDeviceTable& vk, VkCommandBuffer commands, VkImage image, VkImageLayout from, VkImageLayout to, VkPipelineStageFlags stage, VkAccessFlags access) {
+        const VkImageMemoryBarrier moved{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = access, .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = image, .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}};
+        vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, stage, 0, 0, nullptr, 0, nullptr, 1, &moved);
+    }
+
+    // Records commands of the test into a command buffer of its own, which the queue of the device runs before the call returns.
+    template <typename Record> static void submit(Device& target, const Record& record) {
+        const Context& context = *target.context;
+        const VolkDeviceTable& vk = context.getFunctions();
+        const VkCommandPoolCreateInfo poolInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .pNext = nullptr, .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, .queueFamilyIndex = context.getQueueFamily()};
+        VkCommandPool pool = VK_NULL_HANDLE;
+        Context::check(vk.vkCreateCommandPool(context.getDevice(), &poolInfo, nullptr, &pool), "make the command pool of a test");
+        const VkCommandBufferAllocateInfo allocateInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .pNext = nullptr, .commandPool = pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
+        VkCommandBuffer commands = VK_NULL_HANDLE;
+        Context::check(vk.vkAllocateCommandBuffers(context.getDevice(), &allocateInfo, &commands), "make the command buffer of a test");
+        const VkCommandBufferBeginInfo beginInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .pNext = nullptr, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, .pInheritanceInfo = nullptr};
+        vk.vkBeginCommandBuffer(commands, &beginInfo);
+        record(commands);
+        vk.vkEndCommandBuffer(commands);
+
+        const VkSubmitInfo submitInfo{.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = nullptr, .waitSemaphoreCount = 0, .pWaitSemaphores = nullptr, .pWaitDstStageMask = nullptr, .commandBufferCount = 1, .pCommandBuffers = &commands, .signalSemaphoreCount = 0, .pSignalSemaphores = nullptr};
+        Context::check(vk.vkQueueSubmit(context.getQueue(), 1, &submitInfo, VK_NULL_HANDLE), "run the commands of a test");
+        vk.vkQueueWaitIdle(context.getQueue());
+        vk.vkDestroyCommandPool(context.getDevice(), pool, nullptr);
+    }
+
+    // Copies the image, which rests in the layout of attachments, into a buffer that the CPU reads, and back into that layout.
+    [[nodiscard]] static math::Color readMiddle(Device& target, VkImage image) {
+        const Context& context = *target.context;
+        const VolkDeviceTable& vk = context.getFunctions();
+        const VkBufferCreateInfo bufferInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = nullptr, .flags = 0, .size = VkDeviceSize{kSize} * kSize * 4, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr};
+        const VmaAllocationCreateInfo readable{.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT, .usage = VMA_MEMORY_USAGE_AUTO, .requiredFlags = 0, .preferredFlags = 0, .memoryTypeBits = 0, .pool = VK_NULL_HANDLE, .pUserData = nullptr, .priority = 0.0F, .minAlignment = 0};
+        VkBuffer buffer = VK_NULL_HANDLE;
+        VmaAllocation allocation = VK_NULL_HANDLE;
+        VmaAllocationInfo mapped{};
+        Context::check(vmaCreateBuffer(context.getAllocator(), &bufferInfo, &readable, &buffer, &allocation, &mapped), "make the buffer that a test reads");
+
+        const VkBufferImageCopy region{.bufferOffset = 0, .bufferRowLength = 0, .bufferImageHeight = 0, .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1}, .imageOffset = {}, .imageExtent = {kSize, kSize, 1}};
+        // clang-format off
+        submit(target, [&](VkCommandBuffer commands) {
+            barrier(vk, commands, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+            vk.vkCmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &region);
+            barrier(vk, commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+        });
+        // clang-format on
+
+        vmaInvalidateAllocation(context.getAllocator(), allocation, 0, VK_WHOLE_SIZE);
+        const auto* pixels = static_cast<const std::uint8_t*>(mapped.pMappedData);
+        const std::size_t middle = ((kSize / 2) * kSize + kSize / 2) * 4;
+        const math::Color color{static_cast<float>(pixels[middle]) / 255.0F, static_cast<float>(pixels[middle + 1]) / 255.0F, static_cast<float>(pixels[middle + 2]) / 255.0F, static_cast<float>(pixels[middle + 3]) / 255.0F};
+        vmaDestroyBuffer(context.getAllocator(), buffer, allocation);
+        return color;
+    }
+
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::SerialQueue preparations{jobs, core::JobSystem::Pool::Task};
 };
 
 TEST_F(VulkanDeviceTest, ResolvesAndKeepsAttachmentsThroughRenderPasses) {
@@ -156,7 +289,7 @@ TEST_F(VulkanDeviceTest, LetsGoOfTheSurfacesOfAFrameThatALossAbandoned) {
         GTEST_SKIP() << error.what();
     }
 
-    auto windowed = std::make_unique<Device>(window->getSurface(), Device::Settings{.validation = true});
+    auto windowed = std::make_unique<Device>(window->getSurface(), validated(true));
     const int number = windowed->addSurface(output->getSurface());
     try {
         for (const int surface : {0, number}) {
@@ -215,6 +348,21 @@ TEST_F(VulkanDeviceTest, ClearsANativeSurfaceOfAPluginWithoutAWindow) {
     EXPECT_TRUE(test::GpuFixture::isNear(*middle, green));
     device->removeSurface(number);
     device->commit();
+}
+
+// The image of an eye that an XR runtime foveates comes with its map of density, which every pass into the image reads in the layout where its owner keeps it, through render passes and, where the GPU has it, through dynamic rendering, under validation.
+TEST_F(VulkanDeviceTest, DrawsIntoAnImageOfAnotherOwnerByTheMapOfItsFoveation) {
+    if (!device->getCapabilities().foveatedImages) {
+        GTEST_SKIP() << "The GPU of this machine has no maps of the density of fragments with images that are not subsampled, which \"VK_EXT_fragment_density_map\" brings.";
+    }
+
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    EXPECT_TRUE(test::GpuFixture::isNear(drawFoveated(*device), green));
+
+    Device dynamic(std::nullopt, validated(true));
+    if (dynamic.isRenderingDynamically()) {
+        EXPECT_TRUE(test::GpuFixture::isNear(drawFoveated(dynamic), green));
+    }
 }
 
 // A swapchain takes the color format that the other swapchains of the device take where its surface offers it, so every surface draws through the same pipelines, and eight bits a channel otherwise. A swapchain of extended range takes half floats in extended sRGB where the surface offers them, and the standard format otherwise.
