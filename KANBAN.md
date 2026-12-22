@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (225 tasks) | DOING (26 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (422 tasks, 30 days) |
+| TODO (224 tasks) | DOING (26 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (422 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-741 · O device de Vulkan compila sem aviso no armv7 do Android](#kb-741)**<br>🟠 high · `bug` · 1/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-735 · As versões do Android Gradle Plugin e do Kotlin vêm de um lugar só](#kb-735)**<br>🟡 medium · `refactor` · 2/10 |
@@ -220,15 +220,15 @@
 | **[KB-701 · O solve da árvore articulada leva também as linhas macias, os motores de posição e as juntas de caminho, engrenagem e polia do corpo que a carrega](#kb-701)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-067 · Buffers e imagens de storage no compilador](#kb-067)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-739 · Instanciamento de vistas do Direct3D 12 pelo DXIL](#kb-739)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-066 · Estágio de compute no haylen-shaderc](#kb-066)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-740 · O renderer 3D desenha os olhos do XR e os cubos em passadas de duas vistas](#kb-740)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-042 · Mouse relativo para câmeras em primeira pessoa e de voo, sobre o window.setMouseMode('locked') e o input.mouseDelta()…](#kb-042)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-742 · Pacotes de comandos nativos no Metal por argument buffers](#kb-742)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-041 · Seções novas do haylen.json, validadas pelo esquema com erros claros e lidas antes de qualquer Lua](#kb-041)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-039 · A API Lua do 3D como uma API só, com as palavras do 2D e de docs/tools/api-policy.md](#kb-039)**<br>🟡 medium · `feature` · 8/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-038 · Dados em lote entre Lua e C++ sem chamada por objeto](#kb-038)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-682 · A CI toca o projeto de testes num dispositivo de GPU de verdade no Metal](#kb-682)**<br>🟠 high · `test` · 5/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-661 · A página de um check da web às vezes não chega ao passo ready e deixa o log vazio](#kb-661)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-658 · O emulador Android da CI trava a interface do sistema nos testes de UI](#kb-658)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-651 · Mapa de transmitância nas sombras de objetos transparentes](#kb-651)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-631 · Vidro do G3D-021 sem refração e com sombra totalmente escura, e lupa deslocada do G3D-019](#kb-631)**<br>🟠 high · `bug` · 6/10 |
-| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-630 · Refazer os testes de audio-3d e hybrid no palco 3D e no estilo de arte](#kb-630)**<br>🟠 high · `improvement` · 6/10 |
+| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-041 · Seções novas do haylen.json, validadas pelo esquema com erros claros e lidas antes de qualquer Lua](#kb-041)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-039 · A API Lua do 3D como uma API só, com as palavras do 2D e de docs/tools/api-policy.md](#kb-039)**<br>🟡 medium · `feature` · 8/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-038 · Dados em lote entre Lua e C++ sem chamada por objeto](#kb-038)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-682 · A CI toca o projeto de testes num dispositivo de GPU de verdade no Metal](#kb-682)**<br>🟠 high · `test` · 5/10 |
+| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-661 · A página de um check da web às vezes não chega ao passo ready e deixa o log vazio](#kb-661)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-658 · O emulador Android da CI trava a interface do sistema nos testes de UI](#kb-658)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-651 · Mapa de transmitância nas sombras de objetos transparentes](#kb-651)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-631 · Vidro do G3D-021 sem refração e com sombra totalmente escura, e lupa deslocada do G3D-019](#kb-631)**<br>🟠 high · `bug` · 6/10 |
+| — | — | — | — | — | **[KB-630 · Refazer os testes de audio-3d e hybrid no palco 3D e no estilo de arte](#kb-630)**<br>🟠 high · `improvement` · 6/10 |
 | — | — | — | — | — | **[KB-616 · O P3D-017 mostra barcos e água bem feitos que boiam firmes ao arrastar](#kb-616)**<br>🔴 critical · `bug` · 7/10 |
 | — | — | — | — | — | **[KB-615 · Correntes de juntas que não explodem ao puxar e carros 3D que não capotam à toa](#kb-615)**<br>🔴 critical · `bug` · 7/10 |
 | — | — | — | — | — | **[KB-614 · Os testes de nós 3D mostram o conceito de cada um na tela e o N3D-004 não para com erro](#kb-614)**<br>🔴 critical · `bug` · 7/10 |
@@ -19919,27 +19919,6 @@ O commit `da43536f0` ("refactor: write the uploads of metal, direct3d 12 and vul
 
 #### Attachments
 
-### KB-742
-
-- **Title:** Pacotes de comandos nativos no Metal por argument buffers
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 8
-- **Parent:** [KB-050](#kb-050)
-
-#### Description
-
-Os pacotes de comandos gravados rodam nativos no WebGPU, no Direct3D 12 e no Vulkan, e o Metal repete os comandos gravados, porque os indirect command buffers do Metal só trocam texturas por argument buffers, que os shaders Metal da engine ainda não usam. O compilador de shaders passa a escrever o MSL com argument buffers (com um pin novo), o device de Metal liga os recursos por eles onde a família do aparelho permite, e os pacotes viram indirect command buffers, com o mesmo resultado da repetição.
-
-#### Acceptance criteria
-
-- [ ] O compilador escreve MSL com argument buffers, e o device de Metal os usa onde a família permite.
-- [ ] Um pacote gravado vira um indirect command buffer no Metal, com teste de GPU igual ao da repetição.
-- [ ] `docs/graphics/rhi.md` e `docs/graphics/metal.md`.
-
-#### Attachments
-
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -20659,3 +20638,28 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Attachments
 
 - None
+
+### KB-742
+
+- **Title:** Pacotes de comandos nativos no Metal por argument buffers
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+- **Archived:** 2026-12-22
+- **Closed as:** canceled
+- **Parent:** [KB-050](#kb-050)
+
+#### Description
+
+Os pacotes de comandos gravados rodam nativos no WebGPU, no Direct3D 12 e no Vulkan, e o Metal repete os comandos gravados, porque os indirect command buffers do Metal só trocam texturas por argument buffers, que os shaders Metal da engine ainda não usam. O compilador de shaders passa a escrever o MSL com argument buffers (com um pin novo), o device de Metal liga os recursos por eles onde a família do aparelho permite, e os pacotes viram indirect command buffers, com o mesmo resultado da repetição.
+
+Motivo da retirada: os pacotes de comandos ficam nativos só no WebGPU, onde cada chamada passa pelo JavaScript, e repetidos nos outros devices, como as engines de referência fazem, que economizam o trabalho das partes estáticas com dados persistentes na GPU e draws indiretos em vez de pacotes da API.
+
+#### Acceptance criteria
+
+- [ ] O compilador escreve MSL com argument buffers, e o device de Metal os usa onde a família permite.
+- [ ] Um pacote gravado vira um indirect command buffer no Metal, com teste de GPU igual ao da repetição.
+- [ ] `docs/graphics/rhi.md` e `docs/graphics/metal.md`.
+
+#### Attachments
