@@ -2061,7 +2061,7 @@ The engine part adds a maker of the interface `haylen.platform.NativeViewMaker` 
 
 | Function | Meaning |
 | --- | --- |
-| `getWindow` | The child window of a view of the `layered` mode, an `HWND` that the plugin made as a child of `parent` on Windows, which the platform places, clips and fades with its node, or 0 in the `stream` mode. |
+| `getWindow` | The child window of a view of the `layered` mode, an `HWND` that the plugin made as a child of `parent` on Windows, which the platform places, clips, fades and stacks with its node, or 0 in the `stream` mode. |
 | `setParams` | Takes the parameters that the node holds now. |
 | `setVisible` | Hears that the view hides or shows again. |
 | `pointer`, `key`, `text` | In the `stream` mode, take the input that the node takes over the picture of the view. |

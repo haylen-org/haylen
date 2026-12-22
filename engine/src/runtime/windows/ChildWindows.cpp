@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/windows/CompositionOverlay.hpp"
 
@@ -39,6 +41,8 @@ void ChildWindows::place(std::uint64_t window, const NativeViewClient::Frame& fr
     next.alpha = static_cast<int>(std::lround(std::clamp(frame.opacity, 0.0F, 1.0F) * 255.0F));
     next.visible = frame.visible && next.alpha > 0;
     next.enabled = interaction != NativeViewsClient::Interaction::None;
+    child.layer = frame.layer;
+    child.frame = currentFrame;
     child.pending = !child.placed || next != child.applied;
 }
 
@@ -51,15 +55,57 @@ NativeOverlayClient ChildWindows::openOverlay() {
         startComposition();
     }
 
-    auto* overlay = new CompositionOverlay(*this, composition, root);
+    auto* overlay = new CompositionOverlay(*this, composition);
     return overlay->getClient();
+}
+
+// The window of an overlay holds no surface of its own, so only its visual shows, and it answers every test of the pointer as transparent, so the pointer reaches the child of the view under it, which belongs to the same thread, or the window of the app through the holes of the region. The class registers once for the process.
+HWND ChildWindows::makeOverlayWindow() {
+    const HINSTANCE instance = GetModuleHandleW(nullptr);
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.lpfnWndProc = &overlayProcedure;
+    windowClass.hInstance = instance;
+    windowClass.lpszClassName = kOverlayClass;
+    if (RegisterClassExW(&windowClass) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("Windows refused the class of the overlays of native views. The system says: error {}.", GetLastError()));
+    }
+
+    const HWND parent = static_cast<HWND>(NativeWindow::getHandle());
+    const HWND window = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, kOverlayClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0, parent, nullptr, instance, nullptr);
+    if (window == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("Windows refused the window of an overlay of a native view. The system says: error {}.", GetLastError()));
+    }
+
+    return window;
+}
+
+// The overlay takes the region of the child, so it covers exactly what shows of the view, and the window of the app shows the content of the GUIs through the holes where the GUI takes the pointer, as it does through the holes of the child.
+std::optional<std::array<int, 2>> ChildWindows::placeOverlay(HWND window, std::uint32_t layer, bool visible) {
+    const auto view = std::ranges::find_if(children, [&](const auto& entry) { return !entry.second.overlay && entry.second.layer == layer && entry.second.frame == currentFrame; });
+    Child& overlay = children[reinterpret_cast<std::uint64_t>(window)];
+    overlay.overlay = true;
+    overlay.layer = layer;
+    overlay.frame = currentFrame;
+    if (view == children.end()) {
+        overlay.next.visible = false;
+        overlay.pending = !overlay.placed || overlay.next != overlay.applied;
+        return std::nullopt;
+    }
+
+    const Child& child = view->second;
+    overlay.next = child.next;
+    overlay.next.alpha = 255;
+    overlay.next.enabled = true;
+    overlay.next.visible = visible && child.next.visible;
+    overlay.pending = !overlay.placed || overlay.next != overlay.applied;
+    return std::array<int, 2>{child.next.bounds[0], child.next.bounds[1]};
 }
 
 void ChildWindows::markComposed() noexcept {
     composed = true;
 }
 
-// The target lies over the children of the window, so what the overlays hold covers the child windows.
 void ChildWindows::startComposition() {
     compositionLibrary.reset(LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
     if (compositionLibrary == nullptr) {
@@ -71,15 +117,9 @@ void ChildWindows::startComposition() {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The overlays of native views need DirectComposition, and \"dcomp.dll\" has no function \"DCompositionCreateDevice2\".");
     }
 
-    const HWND window = static_cast<HWND>(NativeWindow::getHandle());
-    HRESULT made = create(nullptr, IID_PPV_ARGS(composition.GetAddressOf()));
-    made = SUCCEEDED(made) ? composition->CreateTargetForHwnd(window, TRUE, target.GetAddressOf()) : made;
-    made = SUCCEEDED(made) ? composition->CreateVisual(root.GetAddressOf()) : made;
-    made = SUCCEEDED(made) ? target->SetRoot(root.Get()) : made;
+    const HRESULT made = create(nullptr, IID_PPV_ARGS(composition.GetAddressOf()));
     if (FAILED(made)) {
         composition.Reset();
-        target.Reset();
-        root.Reset();
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("DirectComposition could not compose the overlays of the native views of the window (0x{:08X}).", static_cast<unsigned long>(made)));
     }
 }
@@ -88,7 +128,7 @@ void ChildWindows::blur() {
     SetFocus(static_cast<HWND>(NativeWindow::getHandle()));
 }
 
-// The bounds of every child that moved apply in one batch, and then the regions, the opacities and the input of the children that changed, and the overlays that changed join the composition.
+// The overlays that changed join the composition, the bounds and the order of every window that moved apply in one batch, and then the regions, the opacities and the input of the windows that changed. A change of the order restacks every window, each one right under the window above it.
 void ChildWindows::commit() {
     if (composed) {
         composed = false;
@@ -98,35 +138,50 @@ void ChildWindows::commit() {
         }
     }
 
-    const auto moved = std::ranges::count_if(children, [](const auto& entry) { return entry.second.pending; });
+    ++currentFrame;
+    const std::vector<HWND> stacking = getStacking();
+    const bool restacked = stacking != stacked;
+    const auto moved = restacked ? static_cast<std::ptrdiff_t>(children.size()) : std::ranges::count_if(children, [](const auto& entry) { return entry.second.pending; });
     if (moved == 0) {
         return;
     }
 
     HDWP batch = BeginDeferWindowPos(static_cast<int>(moved));
-    for (auto& [window, child] : children) {
-        if (!child.pending || batch == nullptr) {
-            continue;
+    HWND above = HWND_TOP;
+    for (const HWND window : stacking) {
+        const Child& child = children.at(reinterpret_cast<std::uint64_t>(window));
+        if (batch != nullptr && (restacked || child.pending)) {
+            const Placed& next = child.next;
+            const UINT shown = next.visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
+            const UINT order = restacked ? 0U : static_cast<UINT>(SWP_NOZORDER);
+            batch = DeferWindowPos(batch, window, above, next.bounds[0], next.bounds[1], next.bounds[2], next.bounds[3], SWP_NOACTIVATE | SWP_NOOWNERZORDER | order | shown);
         }
 
-        const Placed& next = child.next;
-        const UINT shown = next.visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
-        batch = DeferWindowPos(batch, reinterpret_cast<HWND>(window), nullptr, next.bounds[0], next.bounds[1], next.bounds[2], next.bounds[3], SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | shown);
+        above = window;
     }
 
     if (batch == nullptr || EndDeferWindowPos(batch) == FALSE) {
         core::Log::error("Windows could not move the child windows of the native views of plugins. The system says: error {}.", GetLastError());
     }
 
+    stacked = stacking;
     for (auto& [window, child] : children) {
         if (!child.pending) {
             continue;
         }
 
         const HWND handle = reinterpret_cast<HWND>(window);
-        applyRegion(window, child.next);
-        applyAlpha(window, child);
-        if (!child.placed || child.next.enabled != child.applied.enabled) {
+        applyRegion(handle, child.next);
+        if (!child.overlay) {
+            applyAlpha(handle, child);
+        }
+
+        // A child that overlaps a sibling draws only what lies outside the siblings above it, so the order of the stack holds for what the plugin paints too.
+        if (!child.placed && !child.overlay) {
+            SetWindowLongPtrW(handle, GWL_STYLE, GetWindowLongPtrW(handle, GWL_STYLE) | WS_CLIPSIBLINGS);
+        }
+
+        if (!child.overlay && (!child.placed || child.next.enabled != child.applied.enabled)) {
             EnableWindow(handle, child.next.enabled ? TRUE : FALSE);
         }
 
@@ -136,8 +191,29 @@ void ChildWindows::commit() {
     }
 }
 
-// The region of a child is its clip, with each rounded corner cut to its ellipse and the regions of the GUI taken out, and the window owns the region once it takes it.
-void ChildWindows::applyRegion(std::uint64_t window, const Placed& placed) {
+std::vector<HWND> ChildWindows::getStacking() const {
+    std::vector<HWND> stacking;
+    stacking.reserve(children.size());
+    for (const auto& entry : children) {
+        stacking.push_back(reinterpret_cast<HWND>(entry.first));
+    }
+
+    // clang-format off
+    std::ranges::stable_sort(stacking, [this](HWND first, HWND second) {
+        const Child& upper = children.at(reinterpret_cast<std::uint64_t>(first));
+        const Child& lower = children.at(reinterpret_cast<std::uint64_t>(second));
+        if (upper.layer != lower.layer) {
+            return upper.layer > lower.layer;
+        }
+
+        return upper.overlay && !lower.overlay;
+    });
+    // clang-format on
+    return stacking;
+}
+
+// The region of a window is its clip, with each rounded corner cut to its ellipse and the regions of the GUI taken out, and the window owns the region once it takes it.
+void ChildWindows::applyRegion(HWND window, const Placed& placed) {
     const int width = placed.bounds[2];
     const int height = placed.bounds[3];
     HRGN region = CreateRectRgn(0, 0, width, height);
@@ -171,27 +247,42 @@ void ChildWindows::applyRegion(std::uint64_t window, const Placed& placed) {
         DeleteObject(taken);
     }
 
-    if (SetWindowRgn(reinterpret_cast<HWND>(window), region, TRUE) == 0) {
+    if (SetWindowRgn(window, region, TRUE) == 0) {
         DeleteObject(region);
     }
 }
 
-// Windows fades a child window only as a layered window, which it allows for the children of apps whose manifest declares Windows 8 or later, as the manifest of the template of apps does.
-void ChildWindows::applyAlpha(std::uint64_t window, Child& child) {
+// Windows fades a child window only as a layered window, which it allows for the children of apps whose manifest declares Windows 8 or later, as the manifest of the engine that every app embeds does.
+void ChildWindows::applyAlpha(HWND window, Child& child) {
     if (child.next.alpha == 255 && !child.layered) {
         return;
     }
 
-    const HWND handle = reinterpret_cast<HWND>(window);
     if (!child.layered) {
-        SetWindowLongPtrW(handle, GWL_EXSTYLE, GetWindowLongPtrW(handle, GWL_EXSTYLE) | WS_EX_LAYERED);
+        SetWindowLongPtrW(window, GWL_EXSTYLE, GetWindowLongPtrW(window, GWL_EXSTYLE) | WS_EX_LAYERED);
         child.layered = true;
     }
 
-    if (SetLayeredWindowAttributes(handle, 0, static_cast<BYTE>(child.next.alpha), LWA_ALPHA) == FALSE && !warnedFade) {
+    if (SetLayeredWindowAttributes(window, 0, static_cast<BYTE>(child.next.alpha), LWA_ALPHA) == FALSE && !warnedFade) {
         warnedFade = true;
-        core::Log::warning("Windows does not fade the child window of a native view of a plugin, which it allows only in an app whose manifest declares Windows 8 or later. The system says: error {}.", GetLastError());
+        core::Log::error("Windows could not fade the child window of a native view of a plugin. The system says: error {}.", GetLastError());
     }
+}
+
+LRESULT CALLBACK ChildWindows::overlayProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    // clang-format off
+    return BoundaryGuard::run(__func__, 0, [&]() -> LRESULT {
+        if (message == WM_NCHITTEST) {
+            return HTTRANSPARENT;
+        }
+
+        if (message == WM_MOUSEACTIVATE) {
+            return MA_NOACTIVATE;
+        }
+
+        return DefWindowProcW(window, message, wParam, lParam);
+    });
+    // clang-format on
 }
 
 } // namespace haylen::platform::windows

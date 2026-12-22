@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <type_traits>
 #include <vector>
 
@@ -17,7 +18,7 @@
 
 namespace haylen::platform::windows {
 
-// The child windows of the native views of the engine parts of plugins, which lie in the window of the app over its swapchain. Each frame of a view gives its child the translation and the scale of the transform of its node in whole pixels, a region of the window cut to the clip, the rounded corners and the regions that the GUI takes the pointer in, and the opacity of a layered window. The places of a frame apply together once the frame of the engine ended, in one batch of `DeferWindowPos`, and a child whose place did not change crosses nothing. With Direct3D the GUIs over a child draw into overlays, visuals of a DirectComposition target that lies over the children of the window, which the same end of the frame commits. It lives on the frame thread.
+// The child windows of the native views of the engine parts of plugins, which lie in the window of the app over its swapchain. Each frame of a view gives its child the translation and the scale of the transform of its node in whole pixels, a region of the window cut to the clip, the rounded corners and the regions that the GUI takes the pointer in, and the opacity of a layered window. With Direct3D the GUIs over a child draw into an overlay, a child window of its own with a visual of DirectComposition, which lies right over the child of its layer with the same region and lets every pointer through. The children and the overlays stack in the order in which the GUIs drew their views, the first at the bottom. The places of a frame apply together once the frame of the engine ended, in one batch of `DeferWindowPos`, and a window whose place and order did not change crosses nothing. It lives on the frame thread.
 class ChildWindows final {
   public:
     [[nodiscard]] static std::uint64_t getParent();
@@ -30,11 +31,17 @@ class ChildWindows final {
     // Opens an overlay over the children, which starts the composition of the window the first time.
     [[nodiscard]] NativeOverlayClient openOverlay();
 
+    // Makes the window of an overlay, which shows only its visual of DirectComposition and lets every pointer through to the window under it.
+    [[nodiscard]] static HWND makeOverlayWindow();
+
+    // Places the window of an overlay right over the child of its layer in this frame, with the region of that child, and returns the top left of the child in pixels of the client area, or nothing when no child of the layer took a place in this frame.
+    [[nodiscard]] std::optional<std::array<int, 2>> placeOverlay(HWND window, std::uint32_t layer, bool visible);
+
     // Tells that an overlay changed, so the end of the frame commits the composition.
     void markComposed() noexcept;
 
   private:
-    // Where a child lies in the pixels of the client area of the window, with the parts of its region relative to its top left.
+    // Where a window lies in the pixels of the client area of the window of the app, with the parts of its region relative to its top left.
     struct Placed {
         std::array<int, 4> bounds{};
         std::array<int, 4> clip{};
@@ -47,16 +54,26 @@ class ChildWindows final {
         friend bool operator==(const Placed&, const Placed&) = default;
     };
 
+    // A child window of a view or the window of an overlay, with the layer of the view it lies over and the frame that placed it last.
     struct Child {
         Placed applied;
         Placed next;
+        std::uint32_t layer = 0;
+        std::uint64_t frame = 0;
+        bool overlay = false;
         bool placed = false;
         bool layered = false;
         bool pending = false;
     };
 
-    static void applyRegion(std::uint64_t window, const Placed& placed);
-    void applyAlpha(std::uint64_t window, Child& child);
+    static constexpr const wchar_t* kOverlayClass = L"HaylenNativeOverlay";
+
+    // The windows from the top down: the views that the GUIs drew later over the ones they drew before, and the overlay of each view over it.
+    [[nodiscard]] std::vector<HWND> getStacking() const;
+
+    static void applyRegion(HWND window, const Placed& placed);
+    void applyAlpha(HWND window, Child& child);
+    static LRESULT CALLBACK overlayProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
     // The function of `dcomp.dll` that makes a device, which the runtime loads only for the windows whose views have overlays.
     using CreateComposition = HRESULT(WINAPI*)(IUnknown* renderingDevice, REFIID iid, void** device);
@@ -64,10 +81,10 @@ class ChildWindows final {
     void startComposition();
 
     std::map<std::uint64_t, Child> children;
+    std::vector<HWND> stacked;
+    std::uint64_t currentFrame = 1;
     std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&FreeLibrary)> compositionLibrary{nullptr, &FreeLibrary};
     Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> composition;
-    Microsoft::WRL::ComPtr<IDCompositionTarget> target;
-    Microsoft::WRL::ComPtr<IDCompositionVisual2> root;
     bool composed = false;
     bool warnedFade = false;
 };
