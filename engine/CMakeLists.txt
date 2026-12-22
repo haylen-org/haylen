@@ -1591,7 +1591,15 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
     src/3d/navigation/Backend3D.cpp
     src/3d/navigation/BackendRegistry3D.cpp
+    src/3d/navigation/Backends3DService.cpp
+    src/3d/navigation/ContractBackend3D.cpp
+    src/3d/navigation/ContractCrowd3D.cpp
+    src/3d/navigation/ContractNavMesh3D.cpp
+    src/3d/navigation/ContractTypes3D.cpp
     src/3d/navigation/Crowd3D.cpp
+    src/3d/navigation/LentBackend3D.cpp
+    src/3d/navigation/LentCrowd3D.cpp
+    src/3d/navigation/LentNavMesh3D.cpp
     src/3d/navigation/NavMesh3D.cpp
     src/3d/navigation/NavMeshSettings3D.cpp
     src/3d/navigation/NavQueryFilter3D.cpp

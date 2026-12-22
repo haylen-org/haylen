@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 198 of the contract.
+The engine follows version 199 of the contract.
 
 ## The context ai
 
@@ -3528,6 +3528,460 @@ In Lua: Scripts add autoloads with `haylen.autoload`, which the module `haylen` 
 | --- | --- | --- | --- | --- |
 | `add(autoload: object<Autoload>, owner: owner)` | `handle<Autoload>` | `frame` | `invalid`, `stale` | Adds an autoload under an owner whose end stops it, calling the `stop` of its table, and takes it out of `haylen.autoloads`. |
 | `remove(autoload: handle<Autoload>)` | Nothing | `frame` | `stale` | Stops an autoload and takes it out of `haylen.autoloads`. |
+
+## The context navigation3d
+
+The 3D navigation of the engine, which the built-in plugin `haylen.navigation3d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.navigation3d`.
+
+#### The enum `LinkKind3D` of navigation3d
+
+How an agent crosses a link.
+
+| Value | Description |
+| --- | --- |
+| `jump` | On an arc from its start to its end. |
+| `ladder` | Climbing from its start to its end. |
+| `teleport` | At once from its start to its end. |
+
+#### The enum `Partition3D` of navigation3d
+
+How a bake splits the walkable cells of a tile into regions.
+
+| Value | Description |
+| --- | --- |
+| `watershed` | Into regions that grow from the middle of open ground, which gives the best polygons and bakes slowest. |
+| `monotone` | Into strips, which bakes fastest and gives long thin polygons. |
+| `layers` | Into layers that never overlap, which suits tiles with many floors. |
+
+#### The struct `AreaCosts3D` of navigation3d
+
+The cost of walking each of the 64 areas of a mesh and the areas that a search never enters.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `costs` | `list<f32>` | The 64 costs, one for each area, which multiply the length of a step through it. |
+| `excludedAreas` | `u64` | The areas that a search never enters, one bit for each area. |
+
+#### The struct `Link3D` of navigation3d
+
+A link between two points of a mesh that an agent crosses by its kind, such as a jump over a gap.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `start` | `vec3` | Where the link starts, in meters. |
+| `end` | `vec3` | Where the link ends, in meters. |
+| `radius` | `f32` | How far from its ends the link reaches the polygons of the mesh, in meters. |
+| `bidirectional` | `bool` | Whether agents cross the link in both directions. |
+| `kind` | `enum<LinkKind3D>` | How an agent crosses the link. |
+| `area` | `string` | The name of the area of the link. |
+
+#### The struct `Volume3D` of navigation3d
+
+A volume of the geometry of a bake that marks the walkable cells inside it with an area.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outline` | `list<f32>` | The corners of the outline seen from above, three numbers each, in meters. |
+| `bottom` | `f32` | The bottom of the volume, in meters. |
+| `top` | `f32` | The top of the volume, in meters. |
+| `area` | `u32` | The area that the volume marks. |
+
+#### The struct `Geometry3D` of navigation3d
+
+The geometry that a mesh bakes from, which the engine checked: triangles with the area of each, the volumes that mark areas and the links.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `areas` | `list<string>` | The names of the areas from area 1 on, `ground` first, while area 0 is `none`, which is never walked. |
+| `vertices` | `list<f32>` | The vertices, three numbers each, in meters. |
+| `triangles` | `list<u32>` | The vertices of the triangles, three for each triangle, whose corners run counter-clockwise seen from above. |
+| `triangleAreas` | `list<u32>` | The area of each triangle. |
+| `volumes` | `list<struct<Volume3D>>` | The volumes. |
+| `links` | `list<struct<Link3D>>` | The links. |
+
+#### The struct `BakeSettings3D` of navigation3d
+
+How a mesh bakes, which the engine checked, in meters and radians.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `cellSize` | `f32` | The width of a cell of the grid that the geometry turns into. |
+| `cellHeight` | `f32` | The height of a cell. |
+| `agentHeight` | `f32` | The height that an agent needs above the ground. |
+| `agentRadius` | `f32` | The distance that an agent keeps from walls. |
+| `agentMaxClimb` | `f32` | The highest step that an agent climbs. |
+| `agentMaxSlope` | `f32` | The steepest slope that an agent walks. |
+| `regionMinArea` | `f32` | The fewest cells that a region keeps, in cells. |
+| `regionMergeArea` | `f32` | The cells under which a region merges into a larger one, in cells. |
+| `edgeMaxLength` | `f32` | The longest edge of the outline of a polygon. |
+| `edgeMaxError` | `f32` | How far the outline of a polygon strays from the outline of its cells. |
+| `polygonMaxVertices` | `u32` | The most corners of a polygon, from 3 to 6. |
+| `detailSampleDistance` | `f32` | The distance between the samples of the height of the surface. |
+| `detailSampleMaxError` | `f32` | How far the surface strays from the samples. |
+| `partition` | `enum<Partition3D>` | How the walkable cells split into regions. |
+| `tileSize` | `f32` | The width of a tile, in cells. |
+| `filterLowObstacles` | `bool` | Whether low obstacles that an agent climbs are walkable. |
+| `filterLedges` | `bool` | Whether the edges of drops higher than a climb are cut off. |
+| `filterLowCeilings` | `bool` | Whether cells under ceilings lower than an agent are cut off. |
+| `obstacles` | `bool` | Whether the mesh takes obstacles that carve it while it runs. |
+| `maxObstacles` | `u32` | The most obstacles at once. |
+| `hasBounds` | `bool` | Whether `bounds` limits the mesh, while the bounds of the geometry do otherwise. |
+| `bounds` | `box3d` | The box that the mesh covers, in meters. |
+
+### `haylen.navigation3d.Crowd3D`
+
+An interface. The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range. The C++ layer calls it through `navigation3d::Crowd3DClient` and implements it through `navigation3d::Crowd3DProvider`.
+
+In Lua: Scripts reach the part of a crowd through the methods of the `Crowd3D` that `haylen.navigation3d` makes, which checks every value before it reaches the backend.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `addFilter(filter: struct<AreaCosts3D>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds a filter after the default filter 0 and returns its index. |
+| `setFilter(index: u32, filter: struct<AreaCosts3D>)` | Nothing | `frame` | `invalid`, `unsupported` | Replaces a filter. |
+| `addAgent(agent: struct<Agent>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds an agent at the point of the mesh closest to its position to a crowd that has room for it. |
+| `removeAgent(agent: u32)` | `bool` | `frame` | `invalid` | Removes an agent and returns whether the crowd held it. |
+| `hasAgent(agent: u32)` | `bool` | `frame` | None | Returns whether the crowd holds an agent. |
+| `readAgents(agents: sink<AgentMotion>)` | Nothing | `frame` | None | Writes every agent with its position and velocity into the sink, in an order that changes only when an agent is added or removed. |
+| `setTarget(agent: u32, target: vec3)` | `bool` | `frame` | `invalid` | Sends an agent to the point of the mesh near a target and returns whether a polygon is near it. |
+| `setVelocity(agent: u32, velocity: vec3)` | Nothing | `frame` | `invalid` | Moves an agent at a velocity instead of toward its target. |
+| `clearTarget(agent: u32)` | Nothing | `frame` | `invalid` | Stops an agent. |
+| `setPosition(agent: u32, position: vec3)` | `bool` | `frame` | `invalid` | Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it. |
+| `completeLink(agent: u32)` | `bool` | `frame` | `invalid` | Lets an agent that waits at the start of a link go on from its end and returns whether it waited there. |
+| `step(deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `failed` | Moves every agent over a step of time, through the jobs of `haylen.core.Jobs` where the crowd spreads its work. |
+| `getAgent(agent: u32)` | `struct<AgentFacts>` | `frame` | `invalid` | Returns where an agent is and what it does. |
+| `readLinkEntries(entries: sink<LinkEntry>)` | Nothing | `frame` | None | Writes the agents that reached a link in the last step into the sink. |
+| `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | None | Draws the agents, their paths and their targets through a debug drawing. |
+| `release()` | Nothing | `frame` | None | Lets go of the crowd, which its holder calls once. |
+
+#### The enum `Crowd3D.AgentState` of navigation3d
+
+What an agent of a crowd does.
+
+| Value | Description |
+| --- | --- |
+| `walking` | It walks on the mesh. |
+| `onLink` | It crosses a link. |
+| `invalid` | It is not on the mesh. |
+
+#### The enum `Crowd3D.Avoidance` of navigation3d
+
+How carefully an agent picks a velocity that avoids the others.
+
+| Value | Description |
+| --- | --- |
+| `none` | It walks straight at them. |
+| `low` | It samples few velocities. |
+| `medium` | It samples more velocities. |
+| `high` | It samples the most velocities. |
+
+#### The enum `Crowd3D.LinkTraversal` of navigation3d
+
+How an agent crosses a link.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | By the kind of the link, at once for a teleport, on an arc of `jumpHeight` for a jump and at `climbSpeed` for a ladder. |
+| `manual` | It stops at the start of the link until `completeLink`. |
+
+#### The struct `Crowd3D.Options` of navigation3d
+
+The size of a crowd, which the engine checked.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxAgents` | `u32` | The most agents at once. |
+| `maxAgentRadius` | `f32` | The largest radius of an agent, in meters. |
+| `pathBudget` | `u32` | The most search steps that the path requests of all agents take in each step. |
+
+#### The struct `Crowd3D.Agent` of navigation3d
+
+An agent that the engine checked, in meters and seconds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | Where the agent starts. |
+| `radius` | `f32` | The radius. |
+| `height` | `f32` | The height. |
+| `maxSpeed` | `f32` | The top speed, in meters per second. |
+| `maxAcceleration` | `f32` | The acceleration, in meters per second squared. |
+| `collisionRange` | `f32` | How far the agent looks for walls and agents, which is 12 times the radius for zero. |
+| `pathOptimizationRange` | `f32` | How far ahead the agent shortens its corridor, which is 30 times the radius for zero. |
+| `separationWeight` | `f32` | How strongly the agent keeps apart from the others while `separation` is set. |
+| `avoidance` | `enum<Avoidance>` | How carefully the agent avoids the others. |
+| `anticipateTurns` | `bool` | Whether the agent slows before turns. |
+| `optimizeVisibility` | `bool` | Whether the agent skips corners that it sees past. |
+| `optimizeTopology` | `bool` | Whether the agent shortens its corridor through the polygons around it. |
+| `separation` | `bool` | Whether the agent keeps apart from the others. |
+| `filter` | `u32` | The filter that `addFilter` added, 0 for the default one. |
+| `linkTraversal` | `enum<LinkTraversal>` | How the agent crosses links. |
+| `jumpHeight` | `f32` | The height of the arc of a jump. |
+| `climbSpeed` | `f32` | The speed on a ladder, in meters per second. |
+
+#### The struct `Crowd3D.AgentFacts` of navigation3d
+
+Where an agent is and what it does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position, in meters. |
+| `velocity` | `vec3` | The velocity, in meters per second. |
+| `state` | `enum<AgentState>` | What the agent does. |
+| `partial` | `bool` | Whether the path to the target ends short of it. |
+| `hasTarget` | `bool` | Whether the agent has a target. |
+| `target` | `vec3` | The target, in meters. |
+
+#### The struct `Crowd3D.AgentMotion` of navigation3d
+
+An agent with its position and velocity.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `agent` | `u32` | The agent. |
+| `position` | `vec3` | The position, in meters. |
+| `velocity` | `vec3` | The velocity, in meters per second. |
+
+#### The struct `Crowd3D.LinkEntry` of navigation3d
+
+An agent that reached a link in the last step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `agent` | `u32` | The agent. |
+| `link` | `u32` | The link. |
+| `kind` | `enum<LinkKind3D>` | How the agent crosses it. |
+| `start` | `vec3` | Where the link starts, in meters. |
+| `end` | `vec3` | Where the link ends, in meters. |
+
+### `haylen.navigation3d.NavMesh3D`
+
+An interface. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. The C++ layer calls it through `navigation3d::NavMesh3DClient` and implements it through `navigation3d::NavMesh3DProvider`.
+
+In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh3D` that `haylen.navigation3d` makes, which checks every value before it reaches the backend.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `encode(pieces: sink<Piece>)` | Nothing | `any` | `failed` | Writes the file of the mesh into the sink, in one piece or more, which `decode` of the backend reads. |
+| `getFacts()` | `struct<Facts>` | `any` | None | Returns what the mesh keeps from its bake on. |
+| `readAreas(areas: sink<Area>)` | Nothing | `any` | None | Writes the names of the areas of the mesh into the sink from area 1 on. |
+| `getCounts()` | `struct<Counts>` | `frame` | None | Returns how much the mesh holds now. |
+| `findNearest(point: vec3, query: struct<Query>)` | `struct<Location>` | `frame` | `invalid`, `unsupported` | Returns the point of the mesh closest to a point within the search extents. |
+| `findPath(start: vec3, goal: vec3, query: struct<Query>, points: sink<PathPoint>)` | `struct<PathFacts>` | `frame` | `invalid`, `unsupported` | Writes the straight path from the start to the goal into the sink, turning only at corners, and returns how it reaches the goal. |
+| `raycast(start: vec3, end: vec3, query: struct<Query>)` | `struct<Hit>` | `frame` | `invalid`, `unsupported` | Casts a ray along the surface from the start toward the end seen from above, which hits at the start when the start is not within the search extents. |
+| `moveAlongSurface(start: vec3, end: vec3, query: struct<Query>)` | `struct<Location>` | `frame` | `invalid`, `unsupported` | Moves from the start toward the end along the surface, sliding along the walls that it meets, and returns where it stopped, or no point when the start is off the mesh. |
+| `findDistanceToWall(point: vec3, radius: f32, query: struct<Query>)` | `struct<WallHit>` | `frame` | `invalid`, `unsupported` | Returns the closest wall within a radius of a point. |
+| `findRandomPoint(seed: u64, query: struct<Query>)` | `struct<Location>` | `frame` | `invalid`, `unsupported` | Returns a point of the mesh where every square meter is as likely as any other, or no point for a mesh without polygons that the filter passes. |
+| `findRandomPointAround(center: vec3, radius: f32, seed: u64, query: struct<Query>)` | `struct<Location>` | `frame` | `invalid`, `unsupported` | Returns a point within a radius of a center that the center reaches, where every square meter is as likely as any other. |
+| `addObstacle(obstacle: struct<Obstacle>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds an obstacle to a mesh baked with `obstacles` that has room for it and returns its id, while its tiles rebuild in the next `update`. |
+| `setObstacle(id: u32, obstacle: struct<Obstacle>)` | Nothing | `frame` | `invalid`, `unsupported` | Moves or changes an obstacle that the mesh holds. |
+| `removeObstacle(id: u32)` | `bool` | `frame` | `invalid` | Removes an obstacle and returns whether the mesh held it. |
+| `getObstacle(id: u32)` | `struct<FoundObstacle>` | `frame` | `invalid` | Returns an obstacle. |
+| `addLink(link: struct<Link3D>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order. |
+| `removeLink(id: u32)` | `bool` | `frame` | `invalid` | Removes a link and returns whether the mesh held it. |
+| `getLink(id: u32)` | `struct<FoundLink>` | `frame` | `invalid` | Returns a link. |
+| `rebuild(geometry: struct<Geometry3D>, area: box3d)` | Nothing | `frame` | `invalid`, `unsupported` | Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`. |
+| `update()` | Nothing | `frame` | `failed` | Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished. |
+| `whenUpToDate(done: callback<Settled>)` | Nothing | `frame` | None | Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed. |
+| `readTriangles(triangles: sink<Triangle>)` | Nothing | `frame` | None | Writes the triangles of the surface of the mesh into the sink, such as to draw the mesh. |
+| `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | None | Draws the polygons, links and obstacles through a debug drawing. |
+| `createCrowd(options: struct<Crowd3D.Options>)` | `object<Crowd3D>` | `frame` | `invalid`, `unsupported` | Makes the part of a crowd that walks the mesh. |
+| `release()` | Nothing | `frame` | None | Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. |
+
+#### The enum `NavMesh3D.PathStatus` of navigation3d
+
+How a path reaches its goal.
+
+| Value | Description |
+| --- | --- |
+| `complete` | It ends at the goal. |
+| `partial` | It ends at the point closest to the goal that the start reaches. |
+| `outside` | It has no points, because the start or the goal is not within the search extents of the mesh. |
+
+#### The enum `NavMesh3D.ObstacleShape` of navigation3d
+
+The shape of an obstacle.
+
+| Value | Description |
+| --- | --- |
+| `cylinder` | An upright cylinder of `radius` and `height` that stands on `position`. |
+| `box` | A box of `halfExtents` around `position`, turned by `yaw` around the vertical axis. |
+
+#### The struct `NavMesh3D.Query` of navigation3d
+
+How a query searches the mesh, which the engine checked.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filter` | `struct<AreaCosts3D>` | The costs of the areas and the areas that the query never enters. |
+| `searchExtents` | `vec3` | How far from a point the query looks for the mesh along each axis, in meters. |
+| `maxNodes` | `u32` | The most polygons that a search visits. |
+| `maxPolygons` | `u32` | The most polygons of a corridor. |
+| `maxPoints` | `u32` | The most points of a path. |
+
+#### The struct `NavMesh3D.Location` of navigation3d
+
+A point on the mesh, or no point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the query found a point. |
+| `position` | `vec3` | The point, in meters. |
+| `polygon` | `u64` | The polygon of the point. |
+| `area` | `u32` | The area of the polygon. |
+
+#### The struct `NavMesh3D.PathPoint` of navigation3d
+
+A point of a path.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The point, in meters. |
+| `link` | `u32` | The link that starts at the point, or 0. |
+
+#### The struct `NavMesh3D.PathFacts` of navigation3d
+
+How a path reaches its goal.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `enum<PathStatus>` | How the path reaches its goal. |
+| `length` | `f32` | The length of the path, in meters. |
+
+#### The struct `NavMesh3D.Hit` of navigation3d
+
+Where a ray along the surface stopped, or no hit when it reached its end.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hit` | `bool` | Whether the ray stopped before its end. |
+| `point` | `vec3` | Where it stopped, in meters. |
+| `normal` | `vec3` | The normal of the wall that it hit. |
+| `distance` | `f32` | The distance from the start, in meters. |
+| `fraction` | `f32` | The share of the way from the start to the end. |
+| `polygon` | `u64` | The last polygon that the ray crossed. |
+
+#### The struct `NavMesh3D.WallHit` of navigation3d
+
+The closest wall within a radius of a point, or no wall.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether a wall is within the radius. |
+| `distance` | `f32` | The distance to the wall, in meters. |
+| `position` | `vec3` | The closest point of the wall, in meters. |
+| `normal` | `vec3` | The direction from the wall toward the point. |
+
+#### The struct `NavMesh3D.Obstacle` of navigation3d
+
+An obstacle that carves the mesh, which the engine checked, in meters and radians.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `enum<ObstacleShape>` | The shape. |
+| `position` | `vec3` | The base of a cylinder or the center of a box. |
+| `radius` | `f32` | The radius of a cylinder. |
+| `height` | `f32` | The height of a cylinder. |
+| `halfExtents` | `vec3` | The half extents of a box. |
+| `yaw` | `f32` | The turn of a box around the vertical axis. |
+
+#### The struct `NavMesh3D.FoundObstacle` of navigation3d
+
+An obstacle, or no obstacle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the mesh holds the obstacle. |
+| `obstacle` | `struct<Obstacle>` | The obstacle. |
+
+#### The struct `NavMesh3D.FoundLink` of navigation3d
+
+A link, or no link.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the mesh holds the link. |
+| `link` | `struct<Link3D>` | The link. |
+
+#### The struct `NavMesh3D.Counts` of navigation3d
+
+How much the mesh holds now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `polygons` | `u32` | The polygons. |
+| `obstacles` | `u32` | The obstacles. |
+| `links` | `u32` | The links. |
+| `pendingTiles` | `u32` | The tiles that wait to rebuild. |
+
+#### The struct `NavMesh3D.Facts` of navigation3d
+
+What a mesh keeps from its bake on.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `settings` | `struct<BakeSettings3D>` | The settings that it baked with. |
+| `bounds` | `box3d` | The box that it covers, in meters. |
+| `tiles` | `u32` | The tiles. |
+
+#### The struct `NavMesh3D.Area` of navigation3d
+
+The name of an area.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
+
+#### The struct `NavMesh3D.Piece` of navigation3d
+
+A piece of the bytes of a file.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | The bytes. |
+
+#### The struct `NavMesh3D.Triangle` of navigation3d
+
+A triangle of the surface of a mesh.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `a` | `vec3` | The first corner, in meters. |
+| `b` | `vec3` | The second corner, in meters. |
+| `c` | `vec3` | The third corner, in meters. |
+| `area` | `u32` | The area of the triangle. |
+
+#### The struct `NavMesh3D.Settled` of navigation3d
+
+How the rebuilds of a mesh ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `failure` | `string` | The sentence of the rebuild that failed, or empty when every tile rebuilt. |
+
+### `haylen.navigation3d.Backend3D`
+
+An interface. A backend of 3D navigation by name, such as the built-in `recast`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend. The C++ layer calls it through `navigation3d::Backend3DClient` and implements it through `navigation3d::Backend3DProvider`.
+
+In Lua: Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.bake` and `navigation3d.bakeAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getName()` | `string` | `any` | None | Returns the name that apps choose the backend by, such as `recast`. |
+| `bake(geometry: struct<Geometry3D>, settings: struct<BakeSettings3D>)` | `object<NavMesh3D>` | `any` | `invalid`, `unsupported` | Bakes a mesh from geometry that holds triangles, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake. |
+| `decode(bytes: bytes, file: string)` | `object<NavMesh3D>` | `any` | `invalid` | Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote. |
+
+### `haylen.navigation3d.Backends3D`
+
+A registry service. The backends that bake the 3D navigation meshes of an app, by name, with the built-in `recast` among them. The key `navigation3d.backend` of `haylen.json` chooses the backend of new meshes, which is the first one added without it, and a mesh that a backend made stays usable after the backend leaves. The C++ layer calls it through `navigation3d::Backends3DClient` and implements it through `navigation3d::Backends3DProvider`.
+
+In Lua: Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.bake` and `navigation3d.bakeAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(backend: object<Backend3D>, owner: owner)` | `handle<Backend>` | `frame` | `invalid`, `stale` | Adds a backend under the owner, failing with `invalid` for a name that another backend holds. |
+| `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend. |
+| `find(name: string)` | `object<Backend3D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `recast` that a backend of a plugin wraps, which stays valid while the backend is added. |
 
 ## The context net
 

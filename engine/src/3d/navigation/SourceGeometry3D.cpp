@@ -1,5 +1,6 @@
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -300,6 +301,59 @@ void SourceGeometry3D::addLink(const NavLink3D& link) {
     requireLink(link);
     requireArea(link.area);
     links.push_back(link);
+}
+
+SourceGeometry3D SourceGeometry3D::fromLists(const Lists& lists) {
+    SourceGeometry3D geometry;
+    for (const std::string& area : lists.areas) {
+        geometry.requireArea(area);
+    }
+    if (!std::ranges::equal(geometry.areas, lists.areas)) {
+        throw std::invalid_argument("The areas of the geometry of a navigation mesh list each name once, with \"ground\" first and without \"none\".");
+    }
+
+    if (lists.vertices.size() % 3 != 0) {
+        throw std::invalid_argument("The vertices of the geometry of a navigation mesh need three numbers each.");
+    }
+    if (lists.triangles.size() % 3 != 0 || lists.triangleAreas.size() * 3 != lists.triangles.size()) {
+        throw std::invalid_argument("The geometry of a navigation mesh needs three vertices and one area for each triangle.");
+    }
+
+    const std::size_t vertexCount = lists.vertices.size() / 3;
+    geometry.reserve(vertexCount, lists.triangleAreas.size());
+    for (std::size_t vertex = 0; vertex < vertexCount; ++vertex) {
+        const math::Vec3 point{lists.vertices[vertex * 3], lists.vertices[vertex * 3 + 1], lists.vertices[vertex * 3 + 2]};
+        geometry.addVertex(requireFinite(point, "vertex"));
+    }
+
+    for (std::size_t triangle = 0; triangle < lists.triangleAreas.size(); ++triangle) {
+        const std::span<const std::uint32_t> corners = lists.triangles.subspan(triangle * 3, 3);
+        for (const std::uint32_t corner : corners) {
+            if (corner >= vertexCount) {
+                throw std::invalid_argument("Triangle " + std::to_string(triangle + 1) + " of the geometry of a navigation mesh names vertex " + std::to_string(corner + 1) + ", but the vertex count of the geometry is " + std::to_string(vertexCount) + ".");
+            }
+        }
+
+        const std::uint32_t area = lists.triangleAreas[triangle];
+        if (area > geometry.areas.size()) {
+            throw std::invalid_argument("Triangle " + std::to_string(triangle + 1) + " of the geometry of a navigation mesh names area " + std::to_string(area) + ", but the geometry holds " + std::to_string(geometry.areas.size()) + " areas besides \"none\".");
+        }
+
+        geometry.addTriangle(static_cast<std::int32_t>(corners[0]), static_cast<std::int32_t>(corners[1]), static_cast<std::int32_t>(corners[2]), static_cast<std::uint8_t>(area));
+    }
+
+    // A volume or a link that names an area that the lists lack would add it, so the areas must stay as they came.
+    for (const Volume& volume : lists.volumes) {
+        geometry.addVolume(volume);
+    }
+    for (const NavLink3D& link : lists.links) {
+        geometry.addLink(link);
+    }
+    if (geometry.areas.size() != lists.areas.size()) {
+        throw std::invalid_argument("A volume or a link of the geometry of a navigation mesh names an area that the areas of the geometry do not list.");
+    }
+
+    return geometry;
 }
 
 } // namespace haylen::navigation3d

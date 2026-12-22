@@ -293,6 +293,42 @@ void TownNavigationPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
+A plugin of any language that calls C brings a backend through the registry `haylen.navigation3d.Backends3D` of the [plugin contract](../tools/contract.md), whose interfaces `Backend3D`, `NavMesh3D` and `Crowd3D` are the same three parts as tables of functions, so a plugin shipped as a prebuilt binary bakes and walks the meshes of an app too. The registry adds the backend under an owner, whose end removes it, and `find` lends the built-in `recast` to a backend that wraps it, such as one that counts its bakes. A part of the engine that a plugin calls checks every value as the scripts do and answers `invalid` with the sentence of the mistake, and the reference of every function is in [the contract reference](../reference/contract.md):
+
+```cpp
+#include "haylen/3d/navigation/Backend3DProvider.hpp"
+#include "haylen/3d/navigation/Backends3DClient.hpp"
+
+class CountingBackend final : public haylen::navigation3d::Backend3DProvider {
+  public:
+    explicit CountingBackend(haylen::navigation3d::Backend3DClient inner) noexcept : recast(inner) {}
+
+    std::string_view getName() noexcept override {
+        return "counting";
+    }
+
+    haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::Geometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
+        ++bakes;
+        return recast.bake(geometry, settings);
+    }
+
+    haylen::navigation3d::NavMesh3DClient decode(std::span<const std::byte> bytes, std::string_view file) override {
+        return recast.decode(bytes, file);
+    }
+
+    int bakes = 0;
+
+  private:
+    haylen::navigation3d::Backend3DClient recast;
+};
+
+void CountingPlugin::start(haylen::core::Engine&) {
+    const haylen::navigation3d::Backends3DClient backends(backendsObject);
+    backend = std::make_unique<CountingBackend>(backends.find("recast"));
+    backends.add(backend->getClient(), owner);
+}
+```
+
 ## Costs
 
 The command `haylen engine bench --suite algorithms` times the parts of 3D navigation on a yard of 200 by 200 meters with 300 boxes of crates and walls, baked with an agent of 0.4 meters and the other settings at their defaults. These are the times of a Release build on an x86-64 cloud machine with 16 threads:

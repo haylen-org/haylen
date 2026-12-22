@@ -19,13 +19,21 @@
 
 namespace haylen::navigation3d {
 
-// Holds the backends of 3D navigation, to which the built-in plugin `haylen.navigation3d.recast` adds `recast`, the selected one unless a plugin selects another or the key `backend` of the `navigation3d` section of `haylen.json` chooses one by its name. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. Registers the `navMesh3d` asset type for `.navmesh` files, which the selected backend checks and assembles on a worker thread. It follows the navigation meshes and crowds that the app holds, starts the rebuilds of the tiles of the meshes at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits, and draws the meshes, the volumes and the agents of the crowds for the `navigation3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+class Backends3DService;
+
+// Holds the backends of 3D navigation, to which the built-in plugin `haylen.navigation3d.recast` adds `recast`, the selected one unless a plugin selects another or the key `backend` of the `navigation3d` section of `haylen.json` chooses one by its name. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there, or through the registry `haylen.navigation3d.Backends3D` of the plugin contract, which lends the backends of the engine to the plugins that wrap them. Registers the `navMesh3d` asset type for `.navmesh` files, which the selected backend checks and assembles on a worker thread. It follows the navigation meshes and crowds that the app holds, starts the rebuilds of the tiles of the meshes at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits, and draws the meshes, the volumes and the agents of the crowds for the `navigation3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
 class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kService = "haylen.navigation3d.Navigation3D";
     static constexpr std::string_view kDrawing = "navigation3d";
     static constexpr std::string_view kSection = "navigation3d";
     static constexpr std::array<std::string_view, 1> kSectionKeys{"backend"};
+
+    Navigation3DPlugin();
+    ~Navigation3DPlugin() override;
+
+    Navigation3DPlugin(const Navigation3DPlugin&) = delete;
+    Navigation3DPlugin& operator=(const Navigation3DPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -55,6 +63,7 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     void readSection(const core::AppConfig& config);
 
     BackendRegistry3D backends;
+    std::unique_ptr<Backends3DService> backendsService;
     core::LiveObjects<NavMesh3D> meshes;
     core::LiveObjects<const NavVolume3D> volumes;
     core::LiveObjects<Crowd3D> crowds;

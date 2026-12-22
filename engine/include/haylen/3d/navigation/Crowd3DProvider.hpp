@@ -1,0 +1,152 @@
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `225f500c3db0bfc0912eb4d7cc0c9d5ec7e099af7f79f9abc9c578086ec8ab19`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/3d/navigation/AreaCosts3D.hpp"
+#include "haylen/3d/navigation/Crowd3DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::navigation3d {
+
+// The base of an implementation of `haylen.navigation3d.Crowd3D`, whose object fills the table of the contract with the functions of the class.
+class Crowd3DProvider {
+  public:
+    virtual ~Crowd3DProvider() = default;
+
+    Crowd3DProvider(const Crowd3DProvider&) = delete;
+    Crowd3DProvider& operator=(const Crowd3DProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] Crowd3DClient getClient() noexcept {
+        return Crowd3DClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static Crowd3DProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<Crowd3DProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual std::uint32_t addFilter(const AreaCosts3D& filter) = 0;
+    virtual void setFilter(std::uint32_t index, const AreaCosts3D& filter) = 0;
+    [[nodiscard]] virtual std::uint32_t addAgent(const Crowd3DClient::Agent& agent) = 0;
+    [[nodiscard]] virtual bool removeAgent(std::uint32_t agent) = 0;
+    [[nodiscard]] virtual bool hasAgent(std::uint32_t agent) noexcept = 0;
+    virtual void readAgents(HaylenSink agents) noexcept = 0;
+    [[nodiscard]] virtual bool setTarget(std::uint32_t agent, haylen::math::Vec3 target) = 0;
+    virtual void setVelocity(std::uint32_t agent, haylen::math::Vec3 velocity) = 0;
+    virtual void clearTarget(std::uint32_t agent) = 0;
+    [[nodiscard]] virtual bool setPosition(std::uint32_t agent, haylen::math::Vec3 position) = 0;
+    [[nodiscard]] virtual bool completeLink(std::uint32_t agent) = 0;
+    virtual void step(float deltaSeconds) = 0;
+    [[nodiscard]] virtual Crowd3DClient::AgentFacts getAgent(std::uint32_t agent) = 0;
+    virtual void readLinkEntries(HaylenSink entries) noexcept = 0;
+    virtual void drawDebug(haylen::debug::DebugDrawClient target) noexcept = 0;
+    virtual void release() noexcept = 0;
+
+  protected:
+    Crowd3DProvider() = default;
+
+  private:
+    static HaylenResult addFilterEntry(void* self, const HaylenNavigation3DAreaCosts3D* filter, uint32_t* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "addFilter", {{filter == nullptr ? nullptr : &filter->header, HAYLEN_NAVIGATION3D_AREA_COSTS3D_TYPE, "haylen.navigation3d.AreaCosts3D"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Crowd3DProvider*>(self)->getKnownChains(), Crowd3DClient::kName, "addFilter");
+            *result = static_cast<Crowd3DProvider*>(self)->addFilter(AreaCosts3D::fromC(*filter));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setFilterEntry(void* self, uint32_t index, const HaylenNavigation3DAreaCosts3D* filter, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "setFilter", {{filter == nullptr ? nullptr : &filter->header, HAYLEN_NAVIGATION3D_AREA_COSTS3D_TYPE, "haylen.navigation3d.AreaCosts3D"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Crowd3DProvider*>(self)->getKnownChains(), Crowd3DClient::kName, "setFilter");
+            static_cast<Crowd3DProvider*>(self)->setFilter(index, AreaCosts3D::fromC(*filter));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult addAgentEntry(void* self, const HaylenNavigation3DCrowd3DAgent* agent, uint32_t* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "addAgent", {{agent == nullptr ? nullptr : &agent->header, HAYLEN_NAVIGATION3D_CROWD3D_AGENT_TYPE, "haylen.navigation3d.Crowd3D.Agent"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(agent->header.next, static_cast<Crowd3DProvider*>(self)->getKnownChains(), Crowd3DClient::kName, "addAgent");
+            *result = static_cast<Crowd3DProvider*>(self)->addAgent(Crowd3DClient::Agent::fromC(*agent));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeAgentEntry(void* self, uint32_t agent, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "removeAgent", {}}, [&] { *result = static_cast<Crowd3DProvider*>(self)->removeAgent(agent); });
+    }
+
+    static bool hasAgentEntry(void* self, uint32_t agent) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "hasAgent", {}}, [&]() noexcept { return static_cast<Crowd3DProvider*>(self)->hasAgent(agent); });
+    }
+
+    static void readAgentsEntry(void* self, HaylenSink agents) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "readAgents", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->readAgents(agents); });
+    }
+
+    static HaylenResult setTargetEntry(void* self, uint32_t agent, HaylenVec3 target, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "setTarget", {}}, [&] { *result = static_cast<Crowd3DProvider*>(self)->setTarget(agent, haylen::core::ContractValues::fromC(target)); });
+    }
+
+    static HaylenResult setVelocityEntry(void* self, uint32_t agent, HaylenVec3 velocity, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "setVelocity", {}}, [&] { static_cast<Crowd3DProvider*>(self)->setVelocity(agent, haylen::core::ContractValues::fromC(velocity)); });
+    }
+
+    static HaylenResult clearTargetEntry(void* self, uint32_t agent, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "clearTarget", {}}, [&] { static_cast<Crowd3DProvider*>(self)->clearTarget(agent); });
+    }
+
+    static HaylenResult setPositionEntry(void* self, uint32_t agent, HaylenVec3 position, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "setPosition", {}}, [&] { *result = static_cast<Crowd3DProvider*>(self)->setPosition(agent, haylen::core::ContractValues::fromC(position)); });
+    }
+
+    static HaylenResult completeLinkEntry(void* self, uint32_t agent, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "completeLink", {}}, [&] { *result = static_cast<Crowd3DProvider*>(self)->completeLink(agent); });
+    }
+
+    static HaylenResult stepEntry(void* self, float deltaSeconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "step", {}}, [&] { static_cast<Crowd3DProvider*>(self)->step(deltaSeconds); });
+    }
+
+    static HaylenResult getAgentEntry(void* self, uint32_t agent, HaylenNavigation3DCrowd3DAgentFacts* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "getAgent", {}}, [&] { *result = Crowd3DClient::AgentFacts::toC(static_cast<Crowd3DProvider*>(self)->getAgent(agent)); });
+    }
+
+    static void readLinkEntriesEntry(void* self, HaylenSink entries) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "readLinkEntries", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->readLinkEntries(entries); });
+    }
+
+    static void drawDebugEntry(void* self, HaylenObject target) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "drawDebug", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target)); });
+    }
+
+    static void releaseEntry(void* self) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "release", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->release(); });
+    }
+
+    [[nodiscard]] static const HaylenNavigation3DCrowd3DTable& getTable() noexcept {
+        static constexpr HaylenNavigation3DCrowd3DTable table{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .drawDebug = &Crowd3DProvider::drawDebugEntry, .release = &Crowd3DProvider::releaseEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::navigation3d

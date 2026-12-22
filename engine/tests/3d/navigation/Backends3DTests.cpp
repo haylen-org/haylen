@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <map>
 #include <memory>
@@ -11,12 +13,23 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/navigation/Backend3D.hpp"
+#include "3d/navigation/ContractTypes3D.hpp"
+#include "haylen/3d/navigation/Backend3DClient.hpp"
+#include "haylen/3d/navigation/Backend3DProvider.hpp"
+#include "haylen/3d/navigation/Backends3DClient.hpp"
+#include "haylen/3d/navigation/BakeSettings3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/Crowd3DClient.hpp"
+#include "haylen/3d/navigation/Geometry3D.hpp"
+#include "haylen/3d/navigation/NavLink3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
-#include "haylen/3d/navigation/NavMeshBackend3D.hpp"
+#include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -26,50 +39,66 @@
 
 namespace haylen::navigation3d {
 
-// A plugin adds a backend of 3D navigation of its own, which the app picks in `haylen.json`: every bake, every `.navmesh` file and every crowd of the app goes through it, and it answers as the built-in backend does.
+// A plugin adds a backend of 3D navigation of its own through the registry of the contract, which the app picks in `haylen.json`: every bake, every `.navmesh` file and every crowd of the app goes through it, and it answers as the built-in backend does.
 class Backends3DTest : public ::testing::Test {
   protected:
-    // A backend that hands every bake and every file to the built-in backend and counts them, with the default bake of the task pool.
-    class RelayBackend final : public Backend3D {
+    // A backend of a plugin that hands every bake and every file to the built-in backend through the tables of the contract and counts them, so every call of a mesh and a crowd crosses the contract to the plugin and back to the engine.
+    class RelayBackend final : public Backend3DProvider {
       public:
-        explicit RelayBackend(std::shared_ptr<Backend3D> inner) noexcept : recast(std::move(inner)) {}
+        explicit RelayBackend(Backend3DClient inner) noexcept : recast(inner) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
+        [[nodiscard]] std::string_view getName() noexcept override {
             return "relay";
         }
 
-        [[nodiscard]] std::unique_ptr<NavMeshBackend3D> bake(const SourceGeometry3D& source, const NavMeshSettings3D& settings) const override {
+        [[nodiscard]] NavMesh3DClient bake(const Geometry3D& geometry, const BakeSettings3D& settings) override {
             ++bakes;
-            return recast->bake(source, settings);
+            return recast.bake(geometry, settings);
         }
 
-        [[nodiscard]] std::unique_ptr<NavMeshBackend3D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const override {
+        [[nodiscard]] NavMesh3DClient decode(std::span<const std::byte> bytes, std::string_view file) override {
             ++decodes;
-            return recast->decode(bytes, file);
+            return recast.decode(bytes, file);
         }
 
-        mutable int bakes = 0;
-        mutable int decodes = 0;
+        int bakes = 0;
+        int decodes = 0;
 
       private:
-        std::shared_ptr<Backend3D> recast;
+        Backend3DClient recast;
     };
 
-    // The plugin of the backend, which adds it in its `start`, after the plugin of the built-in backend.
+    // The plugin of the backend, which adds it through the registry of the contract under an owner that ends when the plugin stops or when the test ends it.
     class RelayPlugin final : public core::Plugin {
       public:
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.relay");
             definition.setName("Relay");
+            definition.require(Backends3DClient::kName, backendsObject);
+            definition.require(core::LifetimesClient::kName, lifetimesObject);
         }
 
-        void start(core::Engine& engine) override {
-            BackendRegistry3D& backends = engine.getService<Navigation3DPlugin>().getBackends();
-            backend = std::make_shared<RelayBackend>(backends.get("recast"));
-            backends.add(backend);
+        void start(core::Engine&) override {
+            const Backends3DClient backends(backendsObject);
+            owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
+            backend = std::make_unique<RelayBackend>(backends.find("recast"));
+            (void)backends.add(backend->getClient(), owner);
         }
 
-        std::shared_ptr<RelayBackend> backend;
+        void stop(core::Engine&) override {
+            leave();
+        }
+
+        void leave() const noexcept {
+            core::LifetimesClient(lifetimesObject).end(owner);
+        }
+
+        std::unique_ptr<RelayBackend> backend;
+
+      private:
+        HaylenObject backendsObject{};
+        HaylenObject lifetimesObject{};
+        HaylenOwner owner = 0;
     };
 
     // A floor of 30 meters split by a wall across x = 0 with a door of 2 meters around z = 0.
@@ -123,20 +152,32 @@ TEST_F(Backends3DTest, TheBackendOfAPluginThatTheAppPicksBakesReadsAndWalksAsThe
     EXPECT_EQ(navigation().getBackends().getNames(), (std::vector<std::string>{"recast", "relay"}));
 
     const SourceGeometry3D room = splitRoom();
-    const NavMesh3D relayed = NavMesh3D::build(*navigation().getBackends().getSelected(), room, settings());
-    const NavMesh3D direct = NavMesh3D::build(*navigation().getBackends().get("recast"), room, settings());
+    NavMesh3D relayed = NavMesh3D::build(*navigation().getBackends().getSelected(), room, settings());
+    NavMesh3D direct = NavMesh3D::build(*navigation().getBackends().get("recast"), room, settings());
     EXPECT_EQ(relay->backend->bakes, 1);
     EXPECT_EQ(relayed.encode(), direct.encode());
+    EXPECT_EQ(relayed.getSettings(), direct.getSettings());
+    EXPECT_EQ(relayed.getAreas(), direct.getAreas());
+    EXPECT_EQ(relayed.getPolygonCount(), direct.getPolygonCount());
+    EXPECT_EQ(relayed.getTriangles().corners, direct.getTriangles().corners);
     EXPECT_EQ(walk(relayed), walk(direct));
     EXPECT_GT(walk(direct).size(), 2U);
 
+    const NavLink3D jump{.start = {-10.0F, 0.0F, 10.0F}, .end = {10.0F, 0.0F, 10.0F}, .radius = 0.5F, .bidirectional = false, .kind = NavLink3D::Kind::Jump, .area = "ground"};
+    const std::uint32_t link = relayed.addLink(jump);
+    EXPECT_EQ(relayed.getLink(link), jump);
+    EXPECT_EQ(relayed.getLinkCount(), 1U);
+
     Crowd3D crowd(relayed, {.maxAgents = 4});
     const Crowd3D::AgentId agent = crowd.addAgent({.position = {-10.0F, 0.0F, -10.0F}});
+    EXPECT_EQ(crowd.getAgents(), (std::vector<Crowd3D::AgentId>{agent}));
     EXPECT_TRUE(crowd.setTarget(agent, {10.0F, 0.0F, 10.0F}));
+    EXPECT_TRUE(crowd.getTarget(agent).has_value());
     for (int step = 0; step < 60; ++step) {
         crowd.step(1.0F / 30.0F);
     }
     EXPECT_GT(crowd.getPosition(agent).x, -10.0F);
+    EXPECT_EQ(crowd.getState(agent), Crowd3D::AgentState::Walking);
 }
 
 TEST_F(Backends3DTest, TheBackendOfAPluginBakesOnTheTaskPoolAndReadsTheNavMeshFilesOfTheApp) {
@@ -159,8 +200,8 @@ TEST_F(Backends3DTest, AMeshOutlivesTheBackendThatBakedIt) {
     start("relay");
     ASSERT_NE(relay, nullptr);
     const NavMesh3D mesh = NavMesh3D::build(*navigation().getBackends().getSelected(), splitRoom(), settings());
-    navigation().getBackends().remove("relay");
-    relay->backend.reset();
+    relay->leave();
+    EXPECT_FALSE(navigation().getBackends().contains("relay"));
 
     EXPECT_GT(walk(mesh).size(), 2U);
     try {
@@ -169,6 +210,60 @@ TEST_F(Backends3DTest, AMeshOutlivesTheBackendThatBakedIt) {
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The 3D navigation backend \"relay\" that new navigation meshes take is not registered. The registered backends are \"recast\".");
     }
+}
+
+TEST_F(Backends3DTest, FindsOnlyTheBackendsThatAreRegistered) {
+    start("relay");
+    const Backends3DClient backends = fixture->engine().getClient<Backends3DClient>();
+    EXPECT_EQ(backends.find("recast").getName(), "recast");
+    EXPECT_EQ(backends.find("relay").getName(), "relay");
+    try {
+        (void)backends.find("town");
+        FAIL() << "An unknown backend was found.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_NOT_FOUND);
+    }
+
+    RelayBackend twin(backends.find("recast"));
+    const core::LifetimesClient lifetimes = fixture->engine().getClient<core::LifetimesClient>();
+    try {
+        (void)backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        FAIL() << "A second backend of one name was added.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
+    }
+}
+
+// The built-in backend checks what a plugin hands it as it checks what a script hands it.
+TEST_F(Backends3DTest, TheBuiltInBackendRefusesWhatAPluginGetsWrong) {
+    start("relay");
+    const Backend3DClient recast = fixture->engine().getClient<Backends3DClient>().find("recast");
+    const std::vector<HaylenString> areas{core::ContractValues::toC(std::string_view("ground"))};
+    const std::vector<float> vertices{-5.0F, 0.0F, -5.0F, -5.0F, 0.0F, 5.0F, 5.0F, 0.0F, 5.0F, 5.0F, 0.0F, -5.0F};
+    const std::vector<std::uint32_t> wrongTriangles{0, 1, 7};
+    const std::vector<std::uint32_t> triangles{0, 1, 2, 0, 2, 3};
+    const std::vector<std::uint32_t> triangleAreas{1, 1};
+    const BakeSettings3D baking = ContractTypes3D::toContract(settings());
+    try {
+        (void)recast.bake({.areas = areas, .vertices = vertices, .triangles = wrongTriangles, .triangleAreas = std::span(triangleAreas).first(1)}, baking);
+        FAIL() << "A triangle that names a missing vertex was baked.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(refusal.what(), "Triangle 1 of the geometry of a navigation mesh names vertex 8, but the vertex count of the geometry is 4.");
+    }
+
+    const NavMesh3DClient mesh = recast.bake({.areas = areas, .vertices = vertices, .triangles = triangles, .triangleAreas = triangleAreas}, baking);
+    EXPECT_GT(mesh.getCounts().polygons, 0U);
+    const Crowd3DClient crowd = mesh.createCrowd({.maxAgents = 2, .maxAgentRadius = 0.6F, .pathBudget = 100});
+    try {
+        (void)crowd.getAgent(7);
+        FAIL() << "A crowd answered for an agent that it does not hold.";
+    } catch (const core::ContractError& refusal) {
+        EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(refusal.what(), "The crowd has no agent 7.");
+    }
+    crowd.release();
+    mesh.release();
 }
 
 TEST_F(Backends3DTest, AnAppThatNamesABackendThatNoPluginAddsBakesNoMesh) {

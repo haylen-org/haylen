@@ -110,6 +110,19 @@ class SourceGeometry3D final {
         return links;
     }
 
+    // The geometry as its getters list it, with the volumes before they are marked, such as the geometry that a backend of a plugin receives.
+    struct Lists {
+        std::span<const std::string> areas;
+        std::span<const float> vertices;
+        std::span<const std::uint32_t> triangles;
+        std::span<const std::uint32_t> triangleAreas;
+        std::span<const Volume> volumes;
+        std::span<const NavLink3D> links;
+    };
+
+    // Throws `std::invalid_argument` for lists that do not fit together, such as a triangle that names a vertex or an area that the lists do not hold.
+    [[nodiscard]] static SourceGeometry3D fromLists(const Lists& lists);
+
   private:
     static math::Vec3 requireFinite(math::Vec3 point, std::string_view what);
     void reserve(std::size_t vertexCount, std::size_t triangleCount);

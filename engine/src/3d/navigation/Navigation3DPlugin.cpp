@@ -5,19 +5,27 @@
 #include <string>
 #include <utility>
 
+#include "3d/navigation/Backends3DService.hpp"
+#include "haylen/3d/navigation/Backends3DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::navigation3d {
 
+Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)) {}
+
+Navigation3DPlugin::~Navigation3DPlugin() = default;
+
 void Navigation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.navigation3d");
     definition.setName("3D navigation");
     definition.provide(*this);
+    definition.provide(Backends3DClient::kName, backendsService->getObject());
     definition.readSection(kSection);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Navigation3DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -26,6 +34,7 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation3DPlugin::start(core::Engine& engine) {
     readSection(engine.getConfig());
+    backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
 
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh3D>, std::shared_ptr<NavMesh3D>, NavMesh3D>({
@@ -77,6 +86,7 @@ void Navigation3DPlugin::stop(core::Engine&) {
     meshes.clear();
     volumes.clear();
     crowds.clear();
+    backendsService->stop();
 }
 
 void Navigation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

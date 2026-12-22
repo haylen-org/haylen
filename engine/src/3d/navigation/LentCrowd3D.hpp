@@ -1,0 +1,46 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <utility>
+
+#include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/Crowd3DProvider.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::navigation3d {
+
+// A crowd of the engine lent through `haylen.navigation3d.Crowd3D`, such as a crowd of the built-in backend that a backend of a plugin wraps, which checks every value of the plugin as the crowds of scripts do and steps on the job system of the engine until its holder releases it.
+class LentCrowd3D final : public Crowd3DProvider {
+  public:
+    // Lends the crowd and returns the object that its holder releases once.
+    [[nodiscard]] static Crowd3DClient lend(std::unique_ptr<Crowd3D> crowd, core::JobSystem* jobs);
+
+    [[nodiscard]] std::uint32_t addFilter(const AreaCosts3D& filter) override;
+    void setFilter(std::uint32_t index, const AreaCosts3D& filter) override;
+    [[nodiscard]] std::uint32_t addAgent(const Crowd3DClient::Agent& agent) override;
+    [[nodiscard]] bool removeAgent(std::uint32_t agent) override;
+    [[nodiscard]] bool hasAgent(std::uint32_t agent) noexcept override;
+    void readAgents(HaylenSink agents) noexcept override;
+    [[nodiscard]] bool setTarget(std::uint32_t agent, math::Vec3 target) override;
+    void setVelocity(std::uint32_t agent, math::Vec3 velocity) override;
+    void clearTarget(std::uint32_t agent) override;
+    [[nodiscard]] bool setPosition(std::uint32_t agent, math::Vec3 position) override;
+    [[nodiscard]] bool completeLink(std::uint32_t agent) override;
+    void step(float deltaSeconds) override;
+    [[nodiscard]] Crowd3DClient::AgentFacts getAgent(std::uint32_t agent) override;
+    void readLinkEntries(HaylenSink entries) noexcept override;
+    void drawDebug(debug::DebugDrawClient target) noexcept override;
+    void release() noexcept override;
+
+  private:
+    LentCrowd3D(std::unique_ptr<Crowd3D> lent, core::JobSystem* jobSystem) noexcept : crowd(std::move(lent)), jobs(jobSystem) {}
+
+    std::unique_ptr<Crowd3D> crowd;
+    core::JobSystem* jobs;
+};
+
+} // namespace haylen::navigation3d
