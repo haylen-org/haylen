@@ -57,7 +57,7 @@ class Animator3D final {
         std::vector<std::string> layers{};
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the place of the player of its clip, the clip that it crossfades from by name with the place of its player and the fade, the weight, the fade and the place of the player of each layer, in their order, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade, the weight, the fade and the place of the player of each layer, in their order, and the parameter of its blend.
     struct State {
         struct Layer {
             std::string name{};
@@ -70,6 +70,8 @@ class Animator3D final {
         std::string clip{};
         ClipPlayer3D::Options options{};
         std::optional<ClipPlayer3D::State> player{};
+        float speedTarget = 1.0F;
+        float speedRate = 0.0F;
         std::string fading{};
         std::optional<ClipPlayer3D::State> fadingPlayer{};
         float fade = 0.0F;
@@ -116,6 +118,9 @@ class Animator3D final {
     [[nodiscard]] float getElapsed() const;
     [[nodiscard]] float getSpeed() const;
     void setSpeed(float value);
+
+    // Moves the speed to `speed` evenly over `seconds` of updates, or at once for zero seconds, so a walk slows to a stop or turns to play backward without a jump, across the clips that start while it changes. Setting the speed ends the change. While no clip plays, or the animator is paused, the speed holds. Throws `std::invalid_argument` for a speed that is not finite and seconds that are not finite or below zero.
+    void fadeSpeed(float speed, float seconds = 0.0F);
     [[nodiscard]] bool isPaused() const;
     void setPaused(bool value);
     [[nodiscard]] animation::Loop getLoop() const;

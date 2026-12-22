@@ -205,6 +205,23 @@ void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
+void Animator3D::fadeSpeed(float speed, float seconds) {
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (!std::isfinite(speed)) {
+        throw std::invalid_argument(std::format("The speed of the animator of \"{}\" is a finite number, while it was given {}.", animator.node.getPath(), speed));
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0F) {
+        throw std::invalid_argument(std::format("The speed of the animator of \"{}\" changes over a finite number of seconds from zero, while it was given {}.", animator.node.getPath(), seconds));
+    }
+    if (seconds == 0.0F) {
+        animator.setSpeed(speed);
+        return;
+    }
+
+    animator.speedTarget = speed;
+    animator.speedRate = std::abs(speed - animator.getSpeed()) / seconds;
+}
+
 const std::optional<Animator3D::Blend>& Animator3D::getBlend() const {
     return AnimatorComponent3D::find(component).animator.blend;
 }
@@ -231,6 +248,8 @@ void Animator3D::save(State& state) const {
     state.clip = animator.clip;
     state.options = animator.options;
     state.player = animator.player ? std::optional(animator.player->save()) : std::nullopt;
+    state.speedTarget = animator.speedTarget;
+    state.speedRate = animator.speedRate;
     if (animator.fading) {
         state.fading = animator.fading->getClip().getName();
         state.fadingPlayer = animator.fading->save();
@@ -283,6 +302,8 @@ void Animator3D::restore(const State& state) {
     if (state.player) {
         animator.player->restore(*state.player);
     }
+    animator.speedTarget = state.speedTarget;
+    animator.speedRate = state.speedRate;
     animator.restoreFade(state);
 
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
@@ -316,6 +337,8 @@ std::uint64_t Animator3D::computeStateHash() const {
     if (animator.player) {
         animator.player->save().mix(hash);
     }
+    hash.mix(std::bit_cast<std::uint32_t>(animator.speedTarget));
+    hash.mix(std::bit_cast<std::uint32_t>(animator.speedRate));
 
     hash.mix(animator.fading ? 1U : 0U);
     if (animator.fading) {

@@ -98,6 +98,8 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
         animator->options = {.loop = source.player->getLoop(), .speed = source.player->getSpeed(), .paused = source.player->isPaused(), .time = source.player->getTime()};
     }
 
+    animator->speedTarget = source.speedTarget;
+    animator->speedRate = source.speedRate;
     animator->skeleton = source.skeleton;
     animator->pose = source.pose;
     animators.push_back(std::move(animator));
@@ -125,6 +127,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         if (animator.player) {
+            animator.advanceSpeed(batch.deltaSeconds);
             animator.player->update(batch.deltaSeconds);
         }
 
@@ -143,7 +146,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     }
 }
 
-// A layer that fades moves the pose while its weight changes, even with its clip at rest.
+// A layer that fades moves the pose while its weight changes, even with its clip at rest, as a clip does while its speed changes from a stop.
 bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
     for (std::size_t index = 0; index < animators.size(); ++index) {
         const Animator& animator = *animators[index];
@@ -156,7 +159,7 @@ bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active
         if (animator.isHeld()) {
             continue;
         }
-        if (animator.fading) {
+        if (animator.fading || (animator.player && animator.speedRate != 0.0F && animator.player->getSpeed() != animator.speedTarget)) {
             return true;
         }
 
@@ -208,13 +211,14 @@ float AnimatorComponent3D::Animator::getSpeed() const noexcept {
 void AnimatorComponent3D::Animator::setSpeed(float value) {
     if (player) {
         player->setSpeed(value);
-        return;
-    }
-    if (!std::isfinite(value)) {
+    } else if (!std::isfinite(value)) {
         throw std::invalid_argument("The speed of an animator is a finite number.");
+    } else {
+        options.speed = value;
     }
 
-    options.speed = value;
+    speedTarget = value;
+    speedRate = 0.0F;
 }
 
 animation::Loop AnimatorComponent3D::Animator::getLoop() const noexcept {
@@ -422,6 +426,17 @@ void AnimatorComponent3D::Animator::bindLayer(Layer& layer) const {
 
 bool AnimatorComponent3D::Animator::isHeld() const noexcept {
     return player ? player->isPaused() : options.paused;
+}
+
+void AnimatorComponent3D::Animator::advanceSpeed(float deltaSeconds) {
+    const float speed = player->getSpeed();
+    if (speedRate == 0.0F || isHeld() || speed == speedTarget) {
+        return;
+    }
+
+    const float step = speedRate * deltaSeconds;
+    const float moved = speed < speedTarget ? std::min(speedTarget, speed + step) : std::max(speedTarget, speed - step);
+    player->setSpeed(moved);
 }
 
 void AnimatorComponent3D::Animator::advanceLayers(float deltaSeconds) {

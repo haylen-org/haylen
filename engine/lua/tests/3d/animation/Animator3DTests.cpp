@@ -127,6 +127,15 @@ TEST_F(Animator3DTest, PutsLayersOverItsClip) {
     EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', volume = 1})").find("Unknown option \"volume\"."), std::string::npos);
 }
 
+// The speed of an animator moves evenly to the speed of a change over its seconds, or at once without them.
+TEST_F(Animator3DTest, ChangesItsSpeedOverSeconds) {
+    fixture.runLua("animator.loop = 'loop' animator:addClip(walk) animator.clip = 'walk' animator:fadeSpeed(-1, 0.5)");
+    fixture.frames(15);
+    EXPECT_EQ(lua("return string.format('%.2f', animator.speed)"), "0.00");
+    EXPECT_EQ(lua("animator:fadeSpeed(2) return string.format('%.1f', animator.speed)"), "2.0");
+    EXPECT_NE(lua("animator:fadeSpeed(1, -1)").find("changes over a finite number of seconds from zero"), std::string::npos);
+}
+
 // A script node blends layers by the weights that its function returns once in every frame, as a list or as the share of the second of two inputs, until its owner ends.
 TEST_F(Animator3DTest, BlendsLayersByTheWeightsOfScriptNodes) {
     // clang-format off

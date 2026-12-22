@@ -362,7 +362,7 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | `clip` | string or nil | read and write | The name of the clip that plays, or that waits until a clip of that name joins the animator, or nil for none. Setting it plays that clip from its start, nil stops, and a name of no clip of the animator raises `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.`. |
 | `playing` | boolean | read | Whether a clip plays, which needs the clip that `clip` names. |
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
-| `speed` | number | read and write | How fast it plays, negative to play backward. |
+| `speed` | number | read and write | How fast it plays, negative to play backward. Setting it ends a change that [`animator:fadeSpeed`](#animatorfadespeedspeed-seconds) started. |
 | `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of the "animator3d" component takes the name of one of its values.` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
@@ -394,6 +394,14 @@ Adds a clip by its name, and starts it when the animator names it and plays noth
 ### animator:removeClip(name)
 
 Removes the clip of the name, and does nothing without one. The animator stops when it plays that clip, and keeps the name in `clip`, so the clip plays again once a clip of the name joins it.
+
+### animator:fadeSpeed(speed, seconds)
+
+Moves the `speed` to `speed` evenly over `seconds` of updates, or at once without `seconds`, so a walk slows to a stop or turns to play backward without a jump. The clips that start while the speed changes take it on, and a paused animator or one that plays no clip holds it. A speed that is not finite raises `The speed of the animator of "<path>" is a finite number, while it was given <speed>.`, and seconds below zero raise `The speed of the animator of "<path>" changes over a finite number of seconds from zero, while it was given <seconds>.`.
+
+```lua
+animator:fadeSpeed(0, 0.4)
+```
 
 ### animator:addLayer(name, options)
 

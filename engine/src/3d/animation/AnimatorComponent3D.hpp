@@ -106,6 +106,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::string clip{};
         ClipPlayer3D::Options options{};
         std::unique_ptr<ClipPlayer3D> player{};
+
+        // The speed that a change of speed moves to, at a rate of speed per second, which is zero while the speed holds.
+        float speedTarget = 1.0F;
+        float speedRate = 0.0F;
         std::shared_ptr<const Skeleton3D> skeleton{};
         std::optional<Pose3D> pose{};
         std::vector<BoneTrack> boneTracks{};
@@ -192,6 +196,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         // Whether the time of the animator stands still, for its clip and the clips of its layers.
         [[nodiscard]] bool isHeld() const noexcept;
+
+        // Moves the speed of the playing clip toward the speed of a change by the time.
+        void advanceSpeed(float deltaSeconds);
 
         // Moves the clips of the layers and their fades by the time.
         void advanceLayers(float deltaSeconds);

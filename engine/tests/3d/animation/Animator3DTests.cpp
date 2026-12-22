@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -320,6 +321,39 @@ TEST_F(Animator3DTest, PutsItsLayersOverItsClipByWeightAndMask) {
     EXPECT_NEAR(animator.getPose()->getLocalTransforms()[1].position.z, 0.0F, 1e-6F);
 }
 
+TEST_F(Animator3DTest, ChangesItsSpeedEvenlyAcrossItsClips) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    animator.addClip(hold("lift", {0.0F, 1.0F, 0.0F}));
+    animator.setClip("reach");
+
+    // The speed moves evenly toward the speed of the change, and a paused animator holds it.
+    animator.fadeSpeed(0.0F, 0.5F);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getSpeed(), 0.5F, 1e-3F);
+    animator.setPaused(true);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getSpeed(), 0.5F, 1e-3F);
+    animator.setPaused(false);
+
+    // A clip that starts while the speed changes takes the speed on, and the change ends at its speed.
+    animator.setClip("lift");
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_EQ(animator.getSpeed(), 0.0F);
+    const float time = animator.getTime();
+    app.frames(10, 1.0 / 60.0);
+    EXPECT_EQ(animator.getTime(), time);
+
+    // Setting the speed ends a change.
+    animator.fadeSpeed(2.0F, 1.0F);
+    animator.setSpeed(1.0F);
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_EQ(animator.getSpeed(), 1.0F);
+}
+
 TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});
@@ -359,6 +393,7 @@ TEST_F(Animator3DTest, RollsBackItsClipLayersAndFadesThroughAPartOfTheSnapshots)
             part.save(step);
             if (step == 5) {
                 animator.fadeLayer("lift", 1.0F, 0.25F);
+                animator.fadeSpeed(-1.0F, 0.2F);
             }
             if (step == 12) {
                 animator.setClip("lift");
@@ -559,6 +594,8 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
     animator.setClip("open");
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
+    EXPECT_THROW(animator.fadeSpeed(std::numeric_limits<float>::infinity(), 1.0F), std::invalid_argument);
+    EXPECT_THROW(animator.fadeSpeed(0.5F, -1.0F), std::invalid_argument);
 
     const nodes3d::Node3D wheel = tree->add({.name = "Wheel"});
     EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>(app.engine().getTypes()))), std::invalid_argument);

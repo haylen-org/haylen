@@ -260,6 +260,7 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 
 - The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
 - The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts.
+- `animator:fadeSpeed(speed, seconds)` moves the speed evenly over the seconds, so a walk slows to a stop or turns to play backward without a jump, and the clips that start while it changes take it on.
 - The [layers](#layers-of-an-animator) of the animator go over its clip with their weights and masks.
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
 - An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins and [bone attachments](#nodes-that-follow-a-bone) read. Many animators share one skeleton.
@@ -351,7 +352,7 @@ animator.blendParameter = m.vec2(speed / 6, 0)
 
 ## Rolling an animator back
 
-A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip, the clip that a state graph crossfades from with its time and the fade, and the weight, the fade and the time of each layer, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state.
+A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip, a change of its speed, the clip that a state graph crossfades from with its time and the fade, and the weight, the fade and the time of each layer, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state.
 
 ```lua
 local snapshots = require('haylen.snapshots')
