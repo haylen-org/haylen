@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `28b5774cb1b89e9d05eca030ded992aa6dce7be2fe17240f7839d97721a07705`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f8d10b125826e9f7cbde29c8d64f5bb9e1a04dff1725412ee5bd0d21bbb6e170`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,7 @@ class VideoStreamProvider {
     }
 
     virtual void push(const VideoStreamClient::Frame& frame) = 0;
+    virtual void pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) = 0;
 
   protected:
     VideoStreamProvider() = default;
@@ -54,8 +55,17 @@ class VideoStreamProvider {
         // clang-format on
     }
 
+    static HaylenResult pushGpuFrameEntry(void* self, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, VideoStreamClient::kName, "pushGpuFrame", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_PLATFORM_VIDEO_STREAM_GPU_FRAME_TYPE, "haylen.platform.VideoStream.GpuFrame"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<VideoStreamProvider*>(self)->getKnownChains(), VideoStreamClient::kName, "pushGpuFrame");
+            static_cast<VideoStreamProvider*>(self)->pushGpuFrame(VideoStreamClient::GpuFrame::fromC(*frame), released);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenPlatformVideoStreamTable& getTable() noexcept {
-        static constexpr HaylenPlatformVideoStreamTable table{.push = &VideoStreamProvider::pushEntry};
+        static constexpr HaylenPlatformVideoStreamTable table{.push = &VideoStreamProvider::pushEntry, .pushGpuFrame = &VideoStreamProvider::pushGpuFrameEntry};
         return table;
     }
 };

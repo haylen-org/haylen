@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/platform/ScreenOpenersClient.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/StreamsClient.hpp"
+#include "haylen/platform/VideoStreamClient.hpp"
 #include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
@@ -61,6 +63,11 @@ class NativePartServicesTest : public ::testing::Test {
         std::vector<std::uint64_t> opened;
         std::vector<std::uint64_t> cancelled;
     };
+
+    // A callback of `pushGpuFrame` that keeps the time of every frame whose buffer the engine let go of.
+    [[nodiscard]] static HaylenCallback hearReleases(std::vector<double>& released) {
+        return core::ContractCallback::make<VideoStreamClient::Released>([&released](const VideoStreamClient::Released& frame) { released.push_back(frame.timestamp); });
+    }
 
     [[nodiscard]] static NativeRepliesClient getReplies(test::EngineFixture& fixture) {
         return fixture.engine().getClient<NativeRepliesClient>();
@@ -157,6 +164,33 @@ TEST_F(NativePartServicesTest, PushesTheFramesAndSamplesOfAPluginIntoItsStreams)
     EXPECT_THROW(video.push({.pixels = pixels, .width = 2, .height = 2, .stride = 8}), core::ContractError);
     EXPECT_THROW((void)audio.push(std::as_bytes(std::span(samples).first(3))), core::ContractError);
     EXPECT_THROW((void)streams.openVideo({.plugin = "camera", .name = "preview", .format = StreamsClient::PixelFormat::Bgra8}), core::ContractError);
+}
+
+// A plugin hears through its callback that the engine let go of the buffer of a frame that a newer one replaced, and of a frame that the stream refuses before the error reaches it.
+TEST_F(NativePartServicesTest, HandsTheBuffersOfGpuFramesBackToThePlugin) {
+    std::vector<double> released;
+    test::EngineFixture fixture;
+    const VideoStreamClient video = fixture.engine().getClient<StreamsClient>().openVideo({.plugin = "camera", .name = "buffers", .format = StreamsClient::PixelFormat::Bgra8});
+    VideoStreamClient::GpuFrame frame{.kind = VideoStreamClient::BufferKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = VideoStreamClient::BufferFormat::Rgba8, .fence = -1, .timestamp = 1.0};
+    video.pushGpuFrame(frame, hearReleases(released));
+    frame.timestamp = 2.0;
+    video.pushGpuFrame(frame, hearReleases(released));
+    EXPECT_EQ(released, std::vector<double>{1.0});
+
+    frame.width = 0;
+    frame.timestamp = 3.0;
+    try {
+        video.pushGpuFrame(frame, hearReleases(released));
+        ADD_FAILURE() << "The stream takes a frame without a width.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+    }
+
+    frame.width = 4;
+    frame.kind = static_cast<VideoStreamClient::BufferKind>(9);
+    frame.timestamp = 4.0;
+    EXPECT_THROW(video.pushGpuFrame(frame, hearReleases(released)), core::ContractError);
+    EXPECT_EQ(released, (std::vector<double>{1.0, 3.0, 4.0}));
 }
 
 TEST_F(NativePartServicesTest, HaltsTheAppWhileACoverLasts) {

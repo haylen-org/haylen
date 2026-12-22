@@ -105,6 +105,10 @@ Device::Image EmbeddedDevice::importImage(const ExternalImage& desc) {
     return host.importImage(desc);
 }
 
+Device::Image EmbeddedDevice::importFrame(ExternalFrame&& desc) {
+    return host.importFrame(std::move(desc));
+}
+
 void EmbeddedDevice::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
     host.prepareProgram(desc, preparations);
 }

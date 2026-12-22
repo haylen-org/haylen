@@ -243,6 +243,32 @@ The engine never generates mip levels on the CPU in the place of the GPU. A form
 
 `graphics::Device::importRenderTarget(RenderTarget::External)` gives the renderers a render target over a color image and an optional depth image of the same size, which a [capture of the frame](rendering.md#frame-composition) draws into like any render target. A device without `Capabilities::externalImages`, or without `externalFramebuffers` for a framebuffer, refuses the import with `gpu::ContractError`, and the renderers check the capability first and name the graphics API in their sentence.
 
+### Frames of buffers of the platform
+
+`importFrame(ExternalFrame)` makes a texture over a frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a video decoder or the renderer of a plugin, so the device samples its pixels without a copy. A frame is one plane of `Rgba8` or `Bgra8` pixels, of a size up to `maxImageSize`, which programs sample as any flat texture of one mip level. Nothing draws into it, views it or reads it back. The producer keeps the buffer as it is until the device runs the `release` of the frame, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails. So a producer that recycles its buffers, such as the pool of a camera, takes a buffer back only then. The `fence` of a frame is what the GPU waits for before it reads the buffer, -1 for a frame that its producer finished, and the producer keeps it open until the release too. `Capabilities::frameImports` holds the kinds of buffers that the device imports, which `hasFrameImport(kind)` reads, and a device refuses a kind outside them with `gpu::ContractError`:
+
+| Kind | Handle | Fence | Devices that import it |
+| --- | --- | --- | --- |
+| `PixelBuffer` | A `CVPixelBufferRef` over an IOSurface in `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`. | None, since Core Video hands finished buffers. | Metal, through a `CVMetalTextureCache`. |
+| `HardwareBuffer` | An `AHardwareBuffer*` of Android. | A sync file descriptor. | None yet. |
+| `VideoFrame` | The id of a `VideoFrame` of the page. | None, since the browser hands finished frames. | None yet. |
+| `SharedHandle` | The NT handle of a shared texture of Direct3D 11. | The NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done. | None yet. |
+| `DmaBuf` | The file descriptor of a DMA-BUF of one plane, with its `stride`, `offset` and format `modifier`. | A sync file descriptor. | None yet. |
+
+`graphics::Device::replaceTexture(texture, frame)` shows a frame in a flat dynamic texture of the renderers, whose handles stay the same, and a later image of pixels replaces the frame in the same texture. A kind that the device does not import fails with a sentence that names the kind and the graphics API, after the release of the frame ran. The [video streams of plugins](../platform/plugins.md#streams) hand their frames of buffers to the external texture of the stream, which shows the newest one at the start of a frame.
+
+```cpp
+haylen::gpu::Device::ExternalFrame frame{
+    .kind = haylen::gpu::Device::ExternalFrame::Kind::PixelBuffer,
+    .handle = reinterpret_cast<std::uintptr_t>(CVPixelBufferRetain(pixelBuffer)),
+    .width = width,
+    .height = height,
+    .format = haylen::gpu::Device::PixelFormat::Bgra8,
+    .release = [pixelBuffer]() { CVPixelBufferRelease(pixelBuffer); },
+};
+device.replaceTexture(texture, std::move(frame));
+```
+
 ### Runtimes that draw with the device
 
 A runtime that composes what the device draws on the same GPU, such as the [OpenXR runtime](../xr/openxr.md) of the system, needs two things of the device. Before the device exists, it names what the device must meet in the `requirements` of `gpu::DeviceOptions`, a `gpu::DeviceRequirements`: the name of the runtime for the sentences of the errors, the oldest version of the graphics API that it takes, the adapter of DXGI that Direct3D draws on, and on Vulkan the calls that make the instance and the device of Vulkan, so the runtime adds the extensions that it composes with. A device that cannot meet them throws `std::runtime_error` with a sentence that names the runtime, so the player tries the next graphics API of the app. Once the device exists, `getNativeHandles()` returns its objects as a `gpu::NativeHandles`, which the service `haylen.gpu.Device` of the plugin contract hands plugins of every language too: the instance, the physical device, the device and the queue of Vulkan, the device and the queue of Direct3D, and the display, the configuration and the context of OpenGL with the window system that `gpu::Windowing` names. A field that the graphics API does not have is 0.
@@ -518,6 +544,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `subgroups` | Whether fragment and compute stages call the subgroup functions of GLSL, the basic, vote, ballot, shuffle and arithmetic ones, which programs that `@requires subgroups` need. Metal has them from the Apple7 and Mac2 families, Vulkan where the GPU reports them for the fragment stage, WebGPU where the adapter has the feature `subgroups`, and Direct3D 11, Direct3D 12, OpenGL and OpenGL ES lack them. |
 | `externalImages` | Whether `importImage` takes the textures of other owners, as the section [images of other owners](#images-of-other-owners) describes. |
 | `externalFramebuffers` | Whether `importImage` takes the framebuffers of other owners, which only OpenGL, OpenGL ES and WebGL2 have. |
+| `frameImports` | The bits of the kinds of `ExternalFrame::Kind` whose buffers `importFrame` takes, which `hasFrameImport(kind)` reads, as the section [frames of buffers of the platform](#frames-of-buffers-of-the-platform) lists for each device. |
 | `foveatedImages` | Whether `importImage` takes the foveation of the owner of a texture in `foveation` of `ExternalImage`, which only Metal has, on a GPU whose rasterization rate maps take one layer. Every other device refuses a foveation with `gpu::ContractError`. |
 | `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need, as the section [passes of two views](#passes-of-two-views) describes. Vulkan has it with the feature `multiview`, Metal on the Apple5 and Mac2 families, OpenGL and OpenGL ES with `GL_OVR_multiview2`, WebGL2 with `OVR_multiview2`, and Direct3D 11, Direct3D 12 and WebGPU lack it. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |

@@ -16,6 +16,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/support/CompressedBlocks.hpp"
 #include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/PlatformBuffer.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "support/ContractRule.hpp"
 
@@ -971,6 +972,33 @@ TEST_P(GpuTextureTest, SamplesTheLevelAboveTheLevelThatAPassDrawsInto) {
     device().endPass();
     device().destroy(pipeline);
     EXPECT_TRUE(isNear(sample("textured", chain, sampler, {1.0F, 0.0F, 0.0F, 1.0F}).at(0, 0), color));
+}
+
+// Every kind of buffer of the platform that the device imports reads back the color of its pixels without a copy, and the device lets go of the buffer once the GPU no longer reads it.
+TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
+    if (capabilities().frameImports == 0) {
+        GTEST_SKIP() << "The graphics API of this device imports no buffer of the platform.";
+    }
+
+    constexpr std::array<Device::ExternalFrame::Kind, 5> kinds{Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Kind::HardwareBuffer, Device::ExternalFrame::Kind::VideoFrame, Device::ExternalFrame::Kind::SharedHandle, Device::ExternalFrame::Kind::DmaBuf};
+    const Device::Sampler sampler = makeSampler(kNearest);
+    for (const Device::ExternalFrame::Kind kind : kinds) {
+        if (!capabilities().hasFrameImport(kind)) {
+            continue;
+        }
+
+        test::PlatformBuffer buffer(kind, 4, 4, kColor);
+        const Device::Image image = device().importFrame(buffer.makeFrame());
+        const Pixels pixels = sample("textured", image, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
+        EXPECT_TRUE(isNear(pixels.at(0, 0), kColor, 3)) << static_cast<int>(kind);
+        EXPECT_EQ(buffer.getReleases(), 0) << "The device holds the buffer while the image lives.";
+
+        // The first read finishes the frame that ended the image on the GPU, and the next frame runs its release.
+        device().destroy(image);
+        (void)clearAndRead(math::Color::black(), 1, 1);
+        (void)clearAndRead(math::Color::black(), 1, 1);
+        EXPECT_EQ(buffer.getReleases(), 1) << static_cast<int>(kind);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuTextureTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

@@ -16,6 +16,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -33,6 +34,9 @@ namespace haylen::gpu {
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
+
+    // The bits of every kind of `ExternalFrame::Kind`, which the null device imports.
+    static constexpr std::uint8_t kFrameImports = 0x1F;
     static constexpr int kMaxArrayLayers = 2048;
     static constexpr int kMaxVolumeSize = 2048;
 
@@ -106,7 +110,7 @@ class NullDevice final : public Device {
     // A device that runs a shader language asks every program for code in it, which tests use to see what a package lacks, the capabilities say what the engine may use, and the API is the one it reports, such as the API of a port that runs the engine on it before its own device draws. A device with a capture tool records when captures begin and end, and returns the path a capture would have with the extension `.capture`, without writing it.
     explicit NullDevice(Language runs = Language::None, const Capabilities& capabilities = getDefaultCapabilities(), Api reported = Api::None, CaptureTool tool = CaptureTool::None);
 
-    // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images, has storage and indirect buffers and runs compute programs, but blends every color of a pipeline alike, as OpenGL ES does.
+    // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images, has storage and indirect buffers and runs compute programs, but blends every color of a pipeline alike, as OpenGL ES does, and imports frames of every kind of buffer, since it never reads them.
     [[nodiscard]] static Capabilities getDefaultCapabilities() noexcept;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -138,6 +142,7 @@ class NullDevice final : public Device {
     [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
+    [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
@@ -209,6 +214,11 @@ class NullDevice final : public Device {
     // How many of those images belong to another owner, such as the runtime of an XR session, which `importImage` hands the device.
     [[nodiscard]] std::size_t getExternalImageCount() const noexcept {
         return externalImages;
+    }
+
+    // How many of those images are frames of buffers of the platform, which `importFrame` hands the device and whose releases have not run.
+    [[nodiscard]] std::size_t getFrameImageCount() const noexcept {
+        return frameImages;
     }
 
     void resizeSurface(const Surface::Size& size) override;
@@ -373,6 +383,7 @@ class NullDevice final : public Device {
     struct ImageState {
         ImageRules::Description description{};
         std::vector<std::uint64_t> views;
+        FrameHold hold{};
     };
 
     // A copy that finishes the second time it is mapped, as if the GPU took a frame, with bytes of zero.
@@ -428,6 +439,7 @@ class NullDevice final : public Device {
 
     // The images of other owners that exist now.
     std::size_t externalImages = 0;
+    std::size_t frameImages = 0;
 
     // The frames of each capture, and the captures of the tool that a test names.
     std::vector<std::uint64_t> capturedFrames;

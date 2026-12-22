@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -44,6 +45,11 @@ class VideoStreamTest : public ::testing::Test {
         const std::vector<gpu::NullDevice::WrittenRegion>& writes = fixture.device().getGpu().getLastWrites();
         const auto found = std::ranges::find(writes, texture.getResource()->getImage(), &gpu::NullDevice::WrittenRegion::image);
         return found != writes.end() ? &*found : nullptr;
+    }
+
+    // A frame of a buffer of the platform of the size, whose release counts in `releases`.
+    [[nodiscard]] static gpu::Device::ExternalFrame makeBuffer(int width, int height, std::atomic<int>& releases) {
+        return {.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = 1, .width = width, .height = height, .release = [&releases]() { ++releases; }};
     }
 
     [[nodiscard]] static std::size_t getStride(int width) {
@@ -145,6 +151,61 @@ TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {
     const test::AllocationTracker tracker;
     fixture.frames(5);
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A frame of a buffer of the platform that a thread of the producer pushes shows at the start of the next frame without an upload, and the device lets go of it once a later frame replaced it.
+TEST_F(VideoStreamTest, ShowsABufferFrameOfAnotherThreadAtTheNextFrame) {
+    std::atomic<int> releases = 0;
+    test::EngineFixture fixture;
+    const std::shared_ptr<VideoStream> stream = fixture.engine().getService<haylen::platform::PlatformPlugin>().getStreams().openVideo("stream-tests", "buffers", VideoStream::Format::Rgba8, 0, 0);
+    fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), stream);
+    const haylen::graphics::Texture texture = stream->getExternalTexture()->getTexture(fixture.engine().getGraphics());
+    fixture.frames(1);
+
+    // clang-format off
+    std::thread producer([&stream, &releases] {
+        for (int frame = 1; frame <= 3; ++frame) {
+            stream->push(makeBuffer(640, 480, releases), static_cast<double>(frame));
+        }
+    });
+    // clang-format on
+    producer.join();
+    EXPECT_EQ(releases.load(), 2) << "The frames that the newest one replaced before the engine took it go back to the producer.";
+
+    fixture.frames(1);
+    EXPECT_EQ(stream->getExternalTexture()->getTimestamp(), 3.0);
+    EXPECT_EQ(texture.getSize(), haylen::math::Vec2(640.0F, 480.0F));
+    EXPECT_TRUE(texture.getResource()->isFrame());
+    EXPECT_EQ(fixture.device().getGpu().getFrameImageCount(), 1U);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0) << "A frame of a buffer reaches the texture without an upload.";
+
+    const std::vector<std::byte> pixels = makeFrame(2, 2, 1);
+    stream->push(pixels.data(), 2, 2, getStride(2), 4.0);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.device().getGpu().getFrameImageCount(), 0U);
+    EXPECT_EQ(releases.load(), 3);
+}
+
+// A stream that shows a new frame of a buffer every frame allocates nothing once it warmed up.
+TEST_F(VideoStreamTest, ShowsBufferFramesWithoutAllocating) {
+    std::atomic<int> releases = 0;
+    test::EngineFixture fixture;
+    const std::shared_ptr<VideoStream> stream = fixture.engine().getService<haylen::platform::PlatformPlugin>().getStreams().openVideo("stream-tests", "buffer-allocations", VideoStream::Format::Rgba8, 0, 0);
+    fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), stream);
+    // clang-format off
+    const auto play = [&fixture, &stream, &releases](int count) {
+        for (int frame = 0; frame < count; ++frame) {
+            stream->push(makeBuffer(1920, 1080, releases), static_cast<double>(frame));
+            fixture.frames(1);
+        }
+    };
+    // clang-format on
+    play(5);
+
+    const test::AllocationTracker tracker;
+    play(10);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_GE(releases.load(), 10);
 }
 
 TEST(PluginStreamsTest, OpensEachStreamOnceByPluginAndName) {

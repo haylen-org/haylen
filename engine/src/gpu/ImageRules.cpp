@@ -68,8 +68,37 @@ void ImageRules::refuseExternal() {
     throw ContractError(ContractError::Rule::Image);
 }
 
+void ImageRules::refuseFrame() {
+    throw ContractError(ContractError::Rule::Image);
+}
+
+ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& frame, const Device::Capabilities& capabilities) {
+    if (!capabilities.hasFrameImport(frame.kind) || frame.handle == 0) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    if (frame.width < 1 || frame.height < 1 || frame.width > capabilities.maxImageSize || frame.height > capabilities.maxImageSize) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    if (frame.format != Device::PixelFormat::Rgba8 && frame.format != Device::PixelFormat::Bgra8) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    const bool fenced = frame.kind == Device::ExternalFrame::Kind::HardwareBuffer || frame.kind == Device::ExternalFrame::Kind::SharedHandle || frame.kind == Device::ExternalFrame::Kind::DmaBuf;
+    if (frame.fence < -1 || (!fenced && frame.fence != -1)) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    if (frame.kind == Device::ExternalFrame::Kind::DmaBuf && frame.stride < static_cast<std::uint32_t>(frame.width) * 4U) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    return {.width = frame.width, .height = frame.height, .format = frame.format, .kind = Device::ImageKind::Texture, .frame = true};
+}
+
 ImageRules::Description ImageRules::checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities) {
-    if (!capabilities.imageViews || image.isView() || image.sampleCount != 1 || image.transient || image.external) {
+    if (!capabilities.imageViews || image.isView() || image.sampleCount != 1 || image.transient || image.external || image.frame) {
         throw ContractError(ContractError::Rule::View);
     }
 

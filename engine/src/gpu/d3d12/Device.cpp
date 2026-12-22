@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/WideText.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -768,6 +769,12 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     const Image made{images.add(std::move(record))};
     room.keep();
     return made;
+}
+
+// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
+    const FrameHold hold(std::move(desc.release));
+    ImageRules::refuseFrame();
 }
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.

@@ -22,6 +22,11 @@ class NullDeviceTest : public ::testing::Test {
         return device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::Dynamic, .label = "dynamic"});
     }
 
+    // A frame of 8 by 4 pixels of a buffer of the kind with the fence, whose release counts in `releases`.
+    [[nodiscard]] static Device::ExternalFrame makeFrame(Device::ExternalFrame::Kind kind, std::int64_t fence, int& releases) {
+        return {.kind = kind, .handle = 1, .width = 8, .height = 4, .format = Device::PixelFormat::Bgra8, .fence = fence, .release = [&releases]() { ++releases; }};
+    }
+
     // Draws one pass into the swapchain with a pipeline that writes the color channels.
     static void drawFrame(NullDevice& device, Device::Pipeline pipeline) {
         device.beginPass({.load = Device::Load::Clear, .clear = math::Color::white()});
@@ -153,6 +158,29 @@ TEST_F(NullDeviceTest, ImportsTheFoveationOfAnOwnerOnlyWhereItHasTheCapability) 
     NullDevice plain(Language::None, capabilities);
     EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importImage(foveated); }), gpu::ContractError::Rule::Image);
     EXPECT_NO_THROW((void)plain.importImage({.handle = 1, .width = 64, .height = 64, .format = Device::PixelFormat::Rgba16Float, .label = "plain"}));
+}
+
+// A frame of a buffer of the platform becomes a texture that the device lets go of when it ends, and a frame that breaks the contract runs its release before the device refuses it.
+TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
+    NullDevice device;
+    int releases = 0;
+    const Device::Image image = device.importFrame(makeFrame(Device::ExternalFrame::Kind::HardwareBuffer, 3, releases));
+    EXPECT_EQ(device.getFrameImageCount(), 1U);
+    EXPECT_EQ(releases, 0);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView({.image = image, .label = "frame"}); }), gpu::ContractError::Rule::View);
+    device.destroy(image);
+    EXPECT_EQ(device.getFrameImageCount(), 0U);
+    EXPECT_EQ(releases, 1);
+
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::PixelBuffer, 3, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::DmaBuf, -1, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(releases, 3);
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.frameImports = 0;
+    NullDevice plain(Language::None, capabilities);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importFrame(makeFrame(Device::ExternalFrame::Kind::VideoFrame, -1, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(releases, 4);
 }
 
 // Every draw needs a pass and a pipeline, and the record of the last frame says what each pass cleared to and wrote.

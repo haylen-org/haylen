@@ -94,6 +94,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
+    [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     [[nodiscard]] bool isPipelineCompiling(Pipeline) const override {

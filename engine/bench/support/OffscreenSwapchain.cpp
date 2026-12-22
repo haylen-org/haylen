@@ -124,6 +124,10 @@ gpu::Device::Image OffscreenSwapchain::importImage(const ExternalImage& desc) {
     return device->importImage(desc);
 }
 
+gpu::Device::Image OffscreenSwapchain::importFrame(ExternalFrame&& desc) {
+    return device->importFrame(std::move(desc));
+}
+
 void OffscreenSwapchain::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
     device->copyBuffer(source, sourceOffset, destination, destinationOffset, size);
 }

@@ -52,4 +52,8 @@ void VideoStream::push(const std::byte* pixels, int width, int height, std::size
     spare = std::move(frame);
 }
 
+void VideoStream::push(gpu::Device::ExternalFrame&& frame, double timestamp) {
+    picture->push(graphics::ExternalTexture::BufferFrame{.frame = std::move(frame), .timestamp = timestamp});
+}
+
 } // namespace haylen::platform

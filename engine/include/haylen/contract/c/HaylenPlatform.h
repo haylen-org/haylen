@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4ffddb1b1e1b7d5351d6fb6f1857eeebe9875daf2abf31c7beef935f0b8809e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `91a60bdaf43da986e3fddc901c734ae45c4aa1b63563146e0455621f51f5904b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -219,6 +219,40 @@ typedef struct HaylenPlatformVideoDecoderAudio {
 
 // The id of the type of `HaylenPlatformVideoDecoderAudio`, the hash of `haylen.platform.VideoDecoder.Audio`.
 static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263EBB0ULL;
+
+// The buffers of the platforms that hold frames on the GPU.
+enum HaylenPlatformVideoStreamBufferKind { HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_PIXEL_BUFFER = 0, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_HARDWARE_BUFFER = 1, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_VIDEO_FRAME = 2, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_SHARED_HANDLE = 3, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_DMA_BUF = 4 };
+
+// The pixel formats of the buffers of frames on the GPU, four bytes per pixel in one plane.
+enum HaylenPlatformVideoStreamBufferFormat { HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_RGBA8 = 0, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_BGRA8 = 1 };
+
+// A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
+typedef struct HaylenPlatformVideoStreamGpuFrame {
+    HaylenStruct header;
+    uint32_t kind;
+    uint64_t handle;
+    uint32_t width;
+    uint32_t height;
+    uint32_t format;
+    uint32_t stride;
+    uint32_t offset;
+    uint64_t modifier;
+    int64_t fence;
+    uint64_t fenceValue;
+    double timestamp;
+} HaylenPlatformVideoStreamGpuFrame;
+
+// The id of the type of `HaylenPlatformVideoStreamGpuFrame`, the hash of `haylen.platform.VideoStream.GpuFrame`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_STREAM_GPU_FRAME_TYPE = 0x334C20EF0F1AAB79ULL;
+
+// A frame of a buffer that the engine let go of, which `pushGpuFrame` reports.
+typedef struct HaylenPlatformVideoStreamReleased {
+    HaylenStruct header;
+    double timestamp;
+} HaylenPlatformVideoStreamReleased;
+
+// The id of the type of `HaylenPlatformVideoStreamReleased`, the hash of `haylen.platform.VideoStream.Released`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_STREAM_RELEASED_TYPE = 0x3B8C7CA2E6851769ULL;
 
 // A frame of the stream in the pixel format of the stream.
 typedef struct HaylenPlatformVideoStreamFrame {
@@ -1292,6 +1326,8 @@ typedef struct HaylenPlatformScreenOpenerTable {
 typedef struct HaylenPlatformVideoStreamTable {
     // Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row.
     HaylenResult (*push)(void* self, const HaylenPlatformVideoStreamFrame* frame, HaylenError* error);
+    // Hands the stream a frame in a buffer of the platform, which the app shows from its next frame without copying its pixels. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the engine no longer reads the buffer, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API.
+    HaylenResult (*pushGpuFrame)(void* self, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error);
 } HaylenPlatformVideoStreamTable;
 
 // An audio stream of a plugin, which the app plays through `audioStream` of the handle of the plugin from a ring of samples. It lives as long as the process, so the plugin keeps it for good.

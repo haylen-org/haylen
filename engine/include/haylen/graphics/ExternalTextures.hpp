@@ -28,7 +28,7 @@ class ExternalTextures final {
 
     [[nodiscard]] bool hasNewFrame() const;
 
-    // Uploads the newest frame of every texture that holds a new one. The listeners of a frame may add more textures, which wait for the next frame.
+    // Uploads the newest frame of every texture that holds a new one. The listeners of a frame may add more textures, which wait for the next frame. Throws the first failure of a texture once every other texture updated.
     void update(Device& device);
 
     // Lets go of the GPU textures and the listeners of every texture when the engine stops, and keeps no entry.

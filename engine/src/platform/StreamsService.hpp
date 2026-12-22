@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -7,6 +8,8 @@
 #include <span>
 #include <utility>
 
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/AudioStream.hpp"
 #include "haylen/platform/AudioStreamProvider.hpp"
 #include "haylen/platform/PluginStreams.hpp"
@@ -30,8 +33,15 @@ class StreamsService final : public StreamsProvider {
         explicit Video(std::shared_ptr<VideoStream> value) noexcept : stream(std::move(value)) {}
 
         void push(const VideoStreamClient::Frame& frame) override;
+        void pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) override;
 
       private:
+        // Tells the plugin that the engine let go of the buffer of a frame.
+        static void release(const core::ContractCallback& callback, double timestamp) noexcept;
+
+        // The kinds of the buffers of the graphics device, in the order of `VideoStreamClient::BufferKind`.
+        static constexpr std::array<gpu::Device::ExternalFrame::Kind, 5> kBufferKinds{gpu::Device::ExternalFrame::Kind::PixelBuffer, gpu::Device::ExternalFrame::Kind::HardwareBuffer, gpu::Device::ExternalFrame::Kind::VideoFrame, gpu::Device::ExternalFrame::Kind::SharedHandle, gpu::Device::ExternalFrame::Kind::DmaBuf};
+
         std::shared_ptr<VideoStream> stream;
     };
 

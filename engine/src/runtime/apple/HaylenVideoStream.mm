@@ -1,6 +1,7 @@
 #import "runtime/apple/HaylenVideoStream+Runtime.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -9,6 +10,8 @@
 using haylen::core::Log;
 using haylen::platform::BoundaryGuard;
 using haylen::platform::VideoStream;
+using ExternalFrame = haylen::gpu::Device::ExternalFrame;
+using PixelFormat = haylen::gpu::Device::PixelFormat;
 
 @implementation HaylenVideoStream {
     std::shared_ptr<VideoStream> stream;
@@ -41,19 +44,19 @@ using haylen::platform::VideoStream;
 - (BOOL)pushPixelBuffer:(CVPixelBufferRef)pixelBuffer timestamp:(NSTimeInterval)timestamp {
     // clang-format off
     return BoundaryGuard::run(__func__, NO, [&]() -> BOOL {
-        const bool rgba = stream->getFormat() == VideoStream::Format::Rgba8;
-        if (CVPixelBufferGetPixelFormatType(pixelBuffer) != (rgba ? kCVPixelFormatType_32RGBA : kCVPixelFormatType_32BGRA)) {
-            Log::error("A video stream of \"{}\" pixels takes pixel buffers of \"{}\", so a frame of another pixel format was dropped.", rgba ? "RGBA8" : "BGRA8", rgba ? "kCVPixelFormatType_32RGBA" : "kCVPixelFormatType_32BGRA");
+        const OSType type = CVPixelBufferGetPixelFormatType(pixelBuffer);
+        const std::size_t width = CVPixelBufferGetWidth(pixelBuffer);
+        const std::size_t height = CVPixelBufferGetHeight(pixelBuffer);
+        const bool format = type == kCVPixelFormatType_32BGRA || type == kCVPixelFormatType_32RGBA;
+        if (CVPixelBufferGetIOSurface(pixelBuffer) == nullptr || !format || !std::in_range<int>(width) || !std::in_range<int>(height)) {
+            Log::error("A video stream shows a pixel buffer without a copy only over an IOSurface in the 32-bit BGRA or RGBA pixel format, so the frame was dropped. Make the buffer in a pool of pixel buffers with the properties of an IOSurface, as the camera does, or push its pixels with \"push(_:width:height:stride:timestamp:)\".");
             return NO;
         }
 
-        CVPixelBufferLockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
-        const auto width = static_cast<NSInteger>(CVPixelBufferGetWidth(pixelBuffer));
-        const auto height = static_cast<NSInteger>(CVPixelBufferGetHeight(pixelBuffer));
-        const auto stride = static_cast<NSInteger>(CVPixelBufferGetBytesPerRow(pixelBuffer));
-        const BOOL pushed = [self pushPixels:CVPixelBufferGetBaseAddress(pixelBuffer) width:width height:height stride:stride timestamp:timestamp];
-        CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
-        return pushed;
+        CVPixelBufferRetain(pixelBuffer);
+        ExternalFrame frame{.kind = ExternalFrame::Kind::PixelBuffer, .handle = reinterpret_cast<std::uintptr_t>(pixelBuffer), .width = static_cast<int>(width), .height = static_cast<int>(height), .format = type == kCVPixelFormatType_32BGRA ? PixelFormat::Bgra8 : PixelFormat::Rgba8, .release = [pixelBuffer]() { CVPixelBufferRelease(pixelBuffer); }};
+        stream->push(std::move(frame), timestamp);
+        return YES;
     });
     // clang-format on
 }

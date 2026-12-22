@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "gpu/DriverIssues.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -1237,6 +1238,12 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
     return {images.add(std::move(record))};
+}
+
+// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
+    const FrameHold hold(std::move(desc.release));
+    ImageRules::refuseFrame();
 }
 
 // A view samples its range of the image as an image of its own type. Array views of the faces of cubes need nothing of their image, and cube views of the cubes of a cube array need the cube compatible image that `makeImage` makes of every cube array.

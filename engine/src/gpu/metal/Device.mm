@@ -1,5 +1,6 @@
 #include "gpu/metal/Device.hpp"
 
+#import <CoreVideo/CoreVideo.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CABase.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -24,6 +25,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -38,6 +40,7 @@
 #include "gpu/metal/Capturer.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
+#import "gpu/metal/HaylenFrameHold.h"
 #include "gpu/metal/LibraryCache.hpp"
 #include "gpu/metal/Staging.hpp"
 #include "gpu/metal/Swapchain.hpp"
@@ -94,6 +97,7 @@ struct Device::Native {
         id<MTLRasterizationRateMap> rateMap = nil;
         NSArray<id<MTLTexture>>* levels = nil;
         std::vector<LayeredView> layered;
+        HaylenFrameHold* frame = nil;
     };
 
     struct BlockSlot {
@@ -234,6 +238,7 @@ struct Device::Native {
     void landPipelines();
 
     void releaseRetired(std::uint64_t completed);
+    [[nodiscard]] CVMetalTextureCacheRef getTextureCache();
     static void copyLevel(id<MTLBlitCommandEncoder> blit, id<MTLBuffer> source, NSUInteger offset, const ImageEntry& image, int level);
 
     id<MTLDevice> device = nil;
@@ -249,6 +254,9 @@ struct Device::Native {
     // The Metal objects that the device let go of, which wait for the frames that may use them, since the command buffers of the device do not retain what they reference.
     RetireQueue<id> retired;
     Swapchain swapchain;
+
+    // The cache of Core Video that makes the textures over the pixel buffers of the frames of plugins, made at the first frame and flushed as the retired objects go.
+    id textureCache = nil;
 
     // The swapchains of the surfaces beyond the window, at their numbers less one, with an empty place for a surface that went away.
     std::vector<std::unique_ptr<Swapchain>> surfaces;
@@ -394,8 +402,9 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     // The views of a pass draw as instances that write the layer of their view, which needs layered rendering, of the families Apple 5 and Mac 2.
     made.multiview = [metal supportsFamily:MTLGPUFamilyApple5] || [metal supportsFamily:MTLGPUFamilyMac2];
 
-    // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer.
+    // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer, and the frames of plugins come in pixel buffers over IOSurfaces.
     made.externalImages = true;
+    made.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::PixelBuffer));
     made.foveatedImages = [metal supportsRasterizationRateMapWithLayerCount:1];
 
     bool bc = false;
@@ -732,6 +741,22 @@ MTLTextureDescriptor* Device::Native::describeImage(const ImageDesc& desc) const
 // Dropping the last reference releases a Metal object.
 void Device::Native::releaseRetired(std::uint64_t completed) {
     retired.release(completed, [](__strong id& object) { object = nil; });
+    if (textureCache != nil) {
+        CVMetalTextureCacheFlush((__bridge CVMetalTextureCacheRef)textureCache, 0);
+    }
+}
+
+CVMetalTextureCacheRef Device::Native::getTextureCache() {
+    if (textureCache == nil) {
+        CVMetalTextureCacheRef made = nullptr;
+        if (CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, device, nil, &made) != kCVReturnSuccess || made == nullptr) {
+            throw std::runtime_error("Core Video could not make the cache that shows pixel buffers as textures of Metal.");
+        }
+
+        textureCache = (__bridge_transfer id)made;
+    }
+
+    return (__bridge CVMetalTextureCacheRef)textureCache;
 }
 
 void Device::Native::releaseLibraries(const ProgramEntry& entry) {
@@ -1132,6 +1157,41 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return Image{native->images.add(std::move(entry))};
 }
 
+// Core Video makes a texture over the IOSurface of the pixel buffer, which holds the buffer while the device keeps the texture, so the GPU samples the pixels of the producer without a copy.
+gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
+    FrameHold hold(std::move(desc.release));
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkFrame(desc, native->capabilities);
+    auto* buffer = static_cast<CVPixelBufferRef>(reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.handle)));
+    const bool sized = std::cmp_equal(CVPixelBufferGetWidth(buffer), desc.width) && std::cmp_equal(CVPixelBufferGetHeight(buffer), desc.height);
+    const OSType expected = desc.format == PixelFormat::Bgra8 ? kCVPixelFormatType_32BGRA : kCVPixelFormatType_32RGBA;
+    if (CVPixelBufferGetIOSurface(buffer) == nullptr || !sized || CVPixelBufferGetPixelFormatType(buffer) != expected) {
+        ImageRules::refuseFrame();
+    }
+
+    CVMetalTextureCacheRef cache = native->getTextureCache();
+    CVMetalTextureRef made = nullptr;
+    const CVReturn result = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, buffer, nil, Formats::toPixelFormat(desc.format), static_cast<std::size_t>(desc.width), static_cast<std::size_t>(desc.height), 0, &made);
+    if (result != kCVReturnSuccess || made == nullptr) {
+        throw std::runtime_error(std::format("Metal could not show a pixel buffer of {} by {} pixels as a texture, and Core Video answered {}.", desc.width, desc.height, result));
+    }
+
+    const id texture = (__bridge_transfer id)made;
+    Native::ImageEntry entry{.texture = CVMetalTextureGetTexture(made), .description = description, .views = {}};
+    entry.frame = [[HaylenFrameHold alloc] initWithTexture:texture hold:std::move(hold)];
+    if (native->labels && !desc.label.empty()) {
+        entry.texture.label = Native::toText(desc.label);
+    }
+
+    RetireQueue<id>::Hold room = native->retired.hold(2);
+    const std::uint64_t image = native->images.add(std::move(entry));
+    room.keep();
+    return {image};
+}
+
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
@@ -1409,6 +1469,10 @@ void Device::destroy(Image image) noexcept {
     native->retired.retire(entry->texture, native->frameNumber);
     if (entry->levels != nil) {
         native->retired.retire(entry->levels, native->frameNumber);
+    }
+
+    if (entry->frame != nil) {
+        native->retired.retire(entry->frame, native->frameNumber);
     }
 
     if (entry->description.isView()) {

@@ -1,15 +1,21 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
+#include "gpu/NullDevice.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics {
@@ -19,6 +25,11 @@ class ExternalTextureTest : public ::testing::Test {
     // A frame of `width` by `height` opaque pixels whose bytes are all the seed.
     [[nodiscard]] static ExternalTexture::Frame makeFrame(int width, int height, std::uint8_t seed, double timestamp) {
         return {.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U, seed), .width = width, .height = height, .timestamp = timestamp};
+    }
+
+    // A frame of a buffer of the platform of `width` by 2 pixels, whose release counts in `releases`.
+    [[nodiscard]] static ExternalTexture::BufferFrame makeBuffer(gpu::Device::ExternalFrame::Kind kind, int width, std::atomic<int>& releases, double timestamp) {
+        return {.frame = {.kind = kind, .handle = 1, .width = width, .height = 2, .release = [&releases]() { ++releases; }}, .timestamp = timestamp};
     }
 
     test::EngineFixture fixture;
@@ -83,6 +94,84 @@ TEST_F(ExternalTextureTest, UploadsEveryTextureOnceAFrameWhileAnOwnerHoldsIt) {
     fixture.frames(1);
     EXPECT_EQ(picture->getFrameCount(), 2U);
     EXPECT_EQ(textures.size(), 0U);
+}
+
+// The device holds the buffer of the frame that the texture shows until a later frame replaces it, a frame that the app never received goes back to its producer at once, and pixels replace a buffer as they replace pixels.
+TEST_F(ExternalTextureTest, HoldsTheBufferOfTheShownFrameUntilAnotherReplacesIt) {
+    std::atomic<int> releases = 0;
+    ExternalTextures& textures = fixture.engine().getService<ExternalTextures>();
+    const auto picture = std::make_shared<ExternalTexture>(0, 0);
+    core::LifetimeSource scene;
+    const core::Connection held = textures.add(picture, scene.getLifetime());
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
+    const Texture& texture = picture->getTexture(fixture.engine().getGraphics());
+
+    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 0.5));
+    fixture.frames(1);
+    EXPECT_TRUE(texture.getResource()->isFrame());
+    EXPECT_EQ(texture.getWidth(), 4);
+    EXPECT_EQ(picture->getTimestamp(), 0.5);
+    EXPECT_EQ(gpu.getFrameImageCount(), 1U);
+    EXPECT_EQ(releases.load(), 0) << "The device holds the buffer while the texture shows it.";
+
+    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 6, releases, 1.0));
+    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 8, releases, 1.5));
+    EXPECT_EQ(releases.load(), 1) << "The frame that the app never received goes back to its producer at the push that replaces it.";
+    fixture.frames(2);
+    EXPECT_EQ(texture.getWidth(), 8);
+    EXPECT_EQ(picture->getFrameCount(), 2U);
+    EXPECT_EQ(gpu.getFrameImageCount(), 1U);
+    EXPECT_EQ(releases.load(), 2) << "The device lets go of the buffer of the replaced frame once the GPU took the frame.";
+
+    ExternalTexture::Frame pixels = makeFrame(2, 2, 7, 2.0);
+    picture->push(pixels);
+    fixture.frames(2);
+    EXPECT_FALSE(texture.getResource()->isFrame());
+    EXPECT_EQ(texture.getWidth(), 2);
+    EXPECT_EQ(gpu.getFrameImageCount(), 0U);
+    EXPECT_EQ(releases.load(), 3);
+
+    {
+        ExternalTexture pending(0, 0);
+        pending.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 3.0));
+    }
+
+    EXPECT_EQ(releases.load(), 4) << "A texture that ends lets go of the buffer that no update received.";
+}
+
+// A buffer of a kind that the graphics API does not import fails its update with a sentence that names the kind and the API, and once an engine drew the texture its push fails at once, with the release of the frame run each time.
+TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport) {
+    std::atomic<int> releases = 0;
+    gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Kind::PixelBuffer));
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Vulkan), jobs);
+    ExternalTexture picture(0, 0);
+    const std::string refusal = "The graphics API \"vulkan\" of this device does not import the hardware buffers of Android, so it cannot show the frame without a copy. Push the pixels of the frame instead.";
+
+    picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 0.0));
+    try {
+        (void)picture.update(device);
+        ADD_FAILURE() << "The update shows a buffer that the device does not import.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(error.what(), refusal);
+    }
+
+    EXPECT_EQ(releases.load(), 1);
+
+    try {
+        picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 1.0));
+        ADD_FAILURE() << "The push takes a buffer that the device of the last update does not import.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(error.what(), refusal);
+    }
+
+    EXPECT_EQ(releases.load(), 2);
+
+    picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::PixelBuffer, 4, releases, 2.0));
+    EXPECT_TRUE(picture.update(device));
+    EXPECT_TRUE(picture.getTexture(device).getResource()->isFrame());
+    EXPECT_EQ(releases.load(), 2);
 }
 
 } // namespace haylen::graphics

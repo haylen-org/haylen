@@ -715,7 +715,52 @@
       "name": "VideoStream",
       "documentation": "A video stream of a plugin, which the app draws through `videoStream` of the handle of the plugin and which keeps only the newest frame. It lives as long as the process, so the plugin keeps it for good.",
       "lua": {"module": "haylen.bridge"},
+      "enums": [
+        {
+          "name": "BufferKind",
+          "documentation": "The buffers of the platforms that hold frames on the GPU.",
+          "values": [
+            {"name": "pixelBuffer", "documentation": "A `CVPixelBufferRef` over an IOSurface of an Apple platform."},
+            {"name": "hardwareBuffer", "documentation": "An `AHardwareBuffer*` of Android."},
+            {"name": "videoFrame", "documentation": "The id of a `VideoFrame` of a web page that the web runtime of the engine holds."},
+            {"name": "sharedHandle", "documentation": "The NT handle of a shared texture of Direct3D 11 on Windows."},
+            {"name": "dmaBuf", "documentation": "The file descriptor of a DMA-BUF of one plane on Linux."}
+          ]
+        },
+        {
+          "name": "BufferFormat",
+          "documentation": "The pixel formats of the buffers of frames on the GPU, four bytes per pixel in one plane.",
+          "values": [
+            {"name": "rgba8", "documentation": "Red, green, blue and alpha, one byte each."},
+            {"name": "bgra8", "documentation": "Blue, green, red and alpha, one byte each."}
+          ]
+        }
+      ],
       "structs": [
+        {
+          "name": "GpuFrame",
+          "documentation": "A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.",
+          "fields": [
+            {"name": "kind", "type": "enum<BufferKind>", "documentation": "The kind of the buffer."},
+            {"name": "handle", "type": "u64", "documentation": "The buffer, as its kind says."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "format", "type": "enum<BufferFormat>", "documentation": "The pixel format of the buffer, whatever the format of the stream."},
+            {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row of a DMA-BUF to the start of the next, and 0 for the other kinds."},
+            {"name": "offset", "type": "u32", "documentation": "The bytes before the first pixel of a DMA-BUF, and 0 for the other kinds."},
+            {"name": "modifier", "type": "u64", "documentation": "The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds."},
+            {"name": "fence", "type": "i64", "documentation": "What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the callback of `pushGpuFrame` runs."},
+            {"name": "fenceValue", "type": "u64", "documentation": "The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences."},
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the frame in seconds, on a clock of the plugin's choice."}
+          ]
+        },
+        {
+          "name": "Released",
+          "documentation": "A frame of a buffer that the engine let go of, which `pushGpuFrame` reports.",
+          "fields": [
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the frame that the engine let go of."}
+          ]
+        },
         {
           "name": "Frame",
           "documentation": "A frame of the stream in the pixel format of the stream.",
@@ -736,6 +781,16 @@
           "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "frame", "type": "struct<Frame>", "documentation": "The frame."}
+          ]
+        },
+        {
+          "name": "pushGpuFrame",
+          "documentation": "Hands the stream a frame in a buffer of the platform, which the app shows from its next frame without copying its pixels. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the engine no longer reads the buffer, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "frame", "type": "struct<GpuFrame>", "documentation": "The frame."},
+            {"name": "released", "type": "callback<Released>", "documentation": "The callback that hears when the engine lets go of the buffer."}
           ]
         }
       ]

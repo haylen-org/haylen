@@ -11,7 +11,7 @@ namespace haylen::gpu {
 // The checks of images and their views against the contract and the capabilities of a device, which every device runs: the type, size, layers, mip levels, samples, format and kind of an image with the pixels of every level of a texture, the images of owners outside the device, the ranges of views, the writes into mip levels and layers of dynamic images, the images that generate their mip levels, and the parts of an image that a draw samples. A description that passes fits the device, so only a device that has no room for the image refuses it after.
 class ImageRules final {
   public:
-    // What a device keeps of an image or a view to check how it is used: its type, the size of its first mip level, its layers, mip levels, samples, format and kind, whether it is transient, whether an owner outside the device keeps it and whether it is the framebuffer of such an owner, and for a view the image it views with the first mip level and layer of its range there.
+    // What a device keeps of an image or a view to check how it is used: its type, the size of its first mip level, its layers, mip levels, samples, format and kind, whether it is transient, whether an owner outside the device keeps it to draw into, whether it is the framebuffer of such an owner, whether it is a frame of a buffer of the platform that draws sample, and for a view the image it views with the first mip level and layer of its range there.
     struct Description {
         Device::TextureType type = Device::TextureType::Flat;
         int width = 0;
@@ -24,6 +24,7 @@ class ImageRules final {
         bool transient = false;
         bool external = false;
         bool framebuffer = false;
+        bool frame = false;
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;
@@ -63,7 +64,13 @@ class ImageRules final {
     // Throws `ContractError` of the rule `Image` for an image of an owner outside a device that has no `externalImages`.
     [[noreturn]] static void refuseExternal();
 
-    // Throws `ContractError` of the rule `View` for a view that the device lacks, of an image that is a view, is multisampled, is transient or belongs to an owner outside the device, of another type than its image allows or of a range that the image does not hold, and returns what a device keeps of the view.
+    // Throws `ContractError` of the rule `Image` for a frame of a buffer of the platform on a device that imports none.
+    [[noreturn]] static void refuseFrame();
+
+    // Throws `ContractError` of the rule `Image` for a frame of a kind that the device does not import, without a handle, of a size the device does not sample, of a format other than `Rgba8` and `Bgra8`, with a fence where its kind has none, or a DMA-BUF whose rows are shorter than its width, and returns what a device keeps of it, a texture of one mip level that draws sample and that nothing views, writes or draws into.
+    [[nodiscard]] static Description checkFrame(const Device::ExternalFrame& frame, const Device::Capabilities& capabilities);
+
+    // Throws `ContractError` of the rule `View` for a view that the device lacks, of an image that is a view, is multisampled, is transient, belongs to an owner outside the device or is a frame of a buffer of the platform, of another type than its image allows or of a range that the image does not hold, and returns what a device keeps of the view.
     [[nodiscard]] static Description checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `ImageWrite` for a write into an image that is not dynamic, at a mip level or a layer it lacks, of a region outside that level or without a pixel, or with pixels of another size than the region.

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/InplaceFunction.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/CaptureTool.hpp"
 #include "haylen/gpu/Language.hpp"
@@ -417,6 +418,30 @@ class Device {
         std::uint8_t sampledCounts = 0;
     };
 
+    // A frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a decoder or a renderer of a plugin, which the device samples as a texture without copying its pixels. The handle is a `CVPixelBufferRef` with an IOSurface for `PixelBuffer`, an `AHardwareBuffer*` for `HardwareBuffer`, the id of a `VideoFrame` of the page for `VideoFrame`, the NT handle of a shared Direct3D 11 texture for `SharedHandle` and the file descriptor of a DMA-BUF of one plane for `DmaBuf`, with its `stride`, `offset` and format `modifier`. The pixels are `PixelFormat::Rgba8` or `PixelFormat::Bgra8` in one plane. The `fence` is what the device waits for before it samples the frame, -1 for a frame that its producer finished: a sync file descriptor on Android and Linux or the NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done, and the device duplicates what it hands its graphics API. The producer keeps the buffer as it is, and the fence open, until the device runs `release`, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then.
+    struct ExternalFrame {
+        enum class Kind : std::uint8_t {
+            PixelBuffer,
+            HardwareBuffer,
+            VideoFrame,
+            SharedHandle,
+            DmaBuf,
+        };
+
+        Kind kind = Kind::PixelBuffer;
+        std::uint64_t handle = 0;
+        int width = 0;
+        int height = 0;
+        PixelFormat format = PixelFormat::Rgba8;
+        std::uint32_t stride = 0;
+        std::uint32_t offset = 0;
+        std::uint64_t modifier = 0;
+        std::int64_t fence = -1;
+        std::uint64_t fenceValue = 0;
+        core::InplaceFunction<void()> release{};
+        std::string_view label{};
+    };
+
     // What the device and its graphics API can do, which the renderers read instead of the API. A capability that a device lacks is never used by the engine.
     struct Capabilities {
         // The largest side of a flat image and of the layers of an array, the most layers of an array and of a cube array, the largest side and the most slices of a volume, and the largest side of the faces of a cube and of a cube array, in pixels.
@@ -494,6 +519,9 @@ class Device {
         bool externalImages = false;
         bool externalFramebuffers = false;
 
+        // The kinds of the frames that `importFrame` takes, as bits whose values are 1 shifted left by the value of each `ExternalFrame::Kind`, 0 on a device that imports none.
+        std::uint8_t frameImports = 0;
+
         // Whether the device draws into images of an owner outside it with the foveation that the owner gives them, which only the device of Metal has.
         bool foveatedImages = false;
 
@@ -508,6 +536,9 @@ class Device {
         }
         [[nodiscard]] constexpr bool hasStorageBuffers() const noexcept {
             return maxVertexStorageBuffers > 0 && maxFragmentStorageBuffers > 0;
+        }
+        [[nodiscard]] constexpr bool hasFrameImport(ExternalFrame::Kind kind) const noexcept {
+            return (frameImports & (1U << static_cast<unsigned>(kind))) != 0;
         }
         [[nodiscard]] constexpr bool hasDepthResolve(DepthResolve mode) const noexcept {
             return (depthResolves & (1U << static_cast<unsigned>(mode))) != 0;
@@ -948,6 +979,9 @@ class Device {
 
     // Makes an image over an image of the graphics API that something outside the device owns, which the device draws into without owning it, so destroying it leaves the image of its owner as it was. The image stays valid only while its owner keeps it, such as one frame of an XR session. Needs `Capabilities::externalImages`, and a framebuffer `Capabilities::externalFramebuffers`.
     [[nodiscard]] virtual Image importImage(const ExternalImage& desc) = 0;
+
+    // Makes a texture of one mip level over a frame of a buffer of the platform, which draws sample without a copy and which a pass never draws into. The device takes the frame with its fence and its release. Needs the kind of the frame in `Capabilities::frameImports`.
+    [[nodiscard]] virtual Image importFrame(ExternalFrame&& desc) = 0;
 
     // Starts compiling the stages of a program where the API compiles them when the program is made, so making it later waits less. A device that compiles on a worker does it on the queue of preparations, which runs one preparation at a time on the workers of the task pool, so however many programs a shader holds, a few threads that live as long as the engine call the driver to prepare them. The engine calls it on the frame thread, and it copies what it needs from the description.
     virtual void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) = 0;

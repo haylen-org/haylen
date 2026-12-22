@@ -39,6 +39,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.foveatedImages = true;
     capabilities.multiview = true;
     capabilities.compute = true;
+    capabilities.frameImports = kFrameImports;
     capabilities.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageImages = static_cast<int>(kMaxStorageImages);
     capabilities.readableStorageImages = true;
@@ -147,6 +148,19 @@ Device::Image NullDevice::importImage(const ExternalImage& desc) {
     return {images.add(ImageState{.description = description, .views = {}})};
 }
 
+// A frame is a handle that the null device only checks, keeping its release until the image goes, since it never reads the buffer.
+Device::Image NullDevice::importFrame(ExternalFrame&& desc) {
+    FrameHold hold(std::move(desc.release));
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkFrame(desc, features);
+    requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
+    ++frameImages;
+    return {images.add(ImageState{.description = description, .views = {}, .hold = std::move(hold)})};
+}
+
 // The image keeps the id of the view, and holds room for it before the view exists, so a view that the table holds always joins its image.
 Device::Image NullDevice::makeView(const ViewDesc& desc) {
     if (isLost()) {
@@ -242,6 +256,11 @@ void NullDevice::destroy(Image image) noexcept {
     const ImageRules::Description& desc = removed->description;
     if (desc.external) {
         --externalImages;
+        return;
+    }
+
+    if (desc.frame) {
+        --frameImages;
         return;
     }
 

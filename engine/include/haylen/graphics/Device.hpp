@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -136,6 +137,12 @@ class Device final {
     // Replaces the image of a texture with one prepared for it, such as an asset that reloads. Throws `std::invalid_argument` as `replaceTexture` does, and for half floats in place of a dynamic texture.
     void replaceTexture(const Texture& texture, const TextureImage& image);
 
+    // Shows a frame of a buffer of the platform, such as a frame of a camera that a plugin pushes, in a flat dynamic texture in place of its image, without copying its pixels, until an image of pixels replaces it. The texture takes the size and the format of the frame and no memory of the engine. Throws `std::invalid_argument` for a texture that is no flat dynamic texture, a frame larger than the textures of the device or of a kind of buffer that the graphics API of the device does not import, whose message names the kind and the API, and runs the release of the frame before it throws.
+    void replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame);
+
+    // The sentence that refuses a frame of a kind of buffer that a graphics API does not import, which names the kind and the API.
+    [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind);
+
     // Creates a texture whose pixels change in place with `updateTexture`, such as an image an app paints each frame. Its pixels reach the GPU with the next upload.
     [[nodiscard]] Texture createDynamicTexture(const Image& image, Texture::Options options = {});
     [[nodiscard]] Texture createDynamicTexture(int width, int height, math::Color fill, Texture::Options options = {});
@@ -267,6 +274,12 @@ class Device final {
     void validateAttachments(const RenderTarget::Options& attachments) const;
     void validateSamples(gpu::Device::PixelFormat format, int samples) const;
     [[nodiscard]] static std::string_view getDepthResolveName(gpu::Device::DepthResolve mode) noexcept;
+
+    // Runs the release of a frame that the device refuses, which the frame then no longer holds, and throws `std::invalid_argument` with the message.
+    [[noreturn]] static void refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message);
+
+    // The words for each kind of buffer of `gpu::Device::ExternalFrame::Kind`, in its order, which the refusals of frames name.
+    static constexpr std::array<std::string_view, 5> kFrameKindPhrases{"the pixel buffers of Apple platforms", "the hardware buffers of Android", "the video frames of a web page", "the shared textures of Direct3D", "the DMA-BUFs of Linux"};
 
     std::unique_ptr<DeviceState> state;
 };

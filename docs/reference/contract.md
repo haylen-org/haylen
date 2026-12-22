@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 167 of the contract.
+The engine follows version 168 of the contract.
 
 ## The context ai
 
@@ -4909,6 +4909,54 @@ In Lua: the module `haylen.bridge` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `push(frame: struct<Frame>)` | Nothing | `any` | `invalid`, `unsupported` | Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row. |
+| `pushGpuFrame(frame: struct<GpuFrame>, released: callback<Released>)` | Nothing | `any` | `invalid`, `unsupported` | Hands the stream a frame in a buffer of the platform, which the app shows from its next frame without copying its pixels. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the engine no longer reads the buffer, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API. |
+
+#### The enum `VideoStream.BufferKind` of platform
+
+The buffers of the platforms that hold frames on the GPU.
+
+| Value | Description |
+| --- | --- |
+| `pixelBuffer` | A `CVPixelBufferRef` over an IOSurface of an Apple platform. |
+| `hardwareBuffer` | An `AHardwareBuffer*` of Android. |
+| `videoFrame` | The id of a `VideoFrame` of a web page that the web runtime of the engine holds. |
+| `sharedHandle` | The NT handle of a shared texture of Direct3D 11 on Windows. |
+| `dmaBuf` | The file descriptor of a DMA-BUF of one plane on Linux. |
+
+#### The enum `VideoStream.BufferFormat` of platform
+
+The pixel formats of the buffers of frames on the GPU, four bytes per pixel in one plane.
+
+| Value | Description |
+| --- | --- |
+| `rgba8` | Red, green, blue and alpha, one byte each. |
+| `bgra8` | Blue, green, red and alpha, one byte each. |
+
+#### The struct `VideoStream.GpuFrame` of platform
+
+A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<BufferKind>` | The kind of the buffer. |
+| `handle` | `u64` | The buffer, as its kind says. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `format` | `enum<BufferFormat>` | The pixel format of the buffer, whatever the format of the stream. |
+| `stride` | `u32` | The bytes from the start of one row of a DMA-BUF to the start of the next, and 0 for the other kinds. |
+| `offset` | `u32` | The bytes before the first pixel of a DMA-BUF, and 0 for the other kinds. |
+| `modifier` | `u64` | The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds. |
+| `fence` | `i64` | What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the callback of `pushGpuFrame` runs. |
+| `fenceValue` | `u64` | The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences. |
+| `timestamp` | `f64` | The time of the frame in seconds, on a clock of the plugin's choice. |
+
+#### The struct `VideoStream.Released` of platform
+
+A frame of a buffer that the engine let go of, which `pushGpuFrame` reports.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `timestamp` | `f64` | The time of the frame that the engine let go of. |
 
 #### The struct `VideoStream.Frame` of platform
 

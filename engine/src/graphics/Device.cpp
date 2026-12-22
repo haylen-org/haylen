@@ -717,6 +717,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     const TextureData shape{.width = image.getWidth(), .height = image.getHeight()};
     const gpu::Device::Image created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options.hasMipmaps(), bytes, mipLevels);
     resource->image = state->own(created);
+    resource->frame = false;
     resource->format = gpu::Device::PixelFormat::Rgba8;
     resource->width = image.getWidth();
     resource->height = image.getHeight();
@@ -729,6 +730,49 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
         TextureUploads::discard(*resource, 0);
         state->uploads.stage(resource, 0, image.getPixels(), {0, 0, image.getWidth(), image.getHeight()});
     }
+}
+
+// The frame takes no memory of the engine, and the pixels that waited for an upload belong to the image it replaces, so they go with it.
+void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame) {
+    const std::shared_ptr<TextureResource>& resource = texture.getResource();
+    gpu::Device& gpu = *state->gpu;
+    if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr || !resource->dynamic) {
+        refuseFrame(frame, "Only a flat dynamic texture that is no view shows a frame of a buffer of the platform.");
+    }
+
+    if (frame.width <= 0 || frame.height <= 0 || frame.width > getMaxTextureSize() || frame.height > getMaxTextureSize()) {
+        refuseFrame(frame, std::format("A frame of a buffer of the platform must be from 1 to {} pixels on each side, the largest texture of this device.", getMaxTextureSize()));
+    }
+
+    if (!gpu.getCapabilities().hasFrameImport(frame.kind)) {
+        refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.kind));
+    }
+
+    const gpu::Device::PixelFormat format = frame.format;
+    const int width = frame.width;
+    const int height = frame.height;
+    resource->image = state->own(gpu.importFrame(std::move(frame)));
+    TextureUploads::discard(*resource, 0);
+    resource->format = format;
+    resource->width = width;
+    resource->height = height;
+    resource->mipLevels = 1;
+    resource->frame = true;
+    resource->tracked.setBytes(0);
+    ++resource->revision;
+}
+
+std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind) {
+    return std::format("The graphics API \"{}\" of this device does not import {}, so it cannot show the frame without a copy. Push the pixels of the frame instead.", core::EnumNames<gpu::Api>::name(api), kFrameKindPhrases[static_cast<std::size_t>(kind)]);
+}
+
+void Device::refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message) {
+    if (!frame.release.isEmpty()) {
+        frame.release();
+        frame.release.reset();
+    }
+
+    throw std::invalid_argument(message);
 }
 
 // A prepared image of bytes replaces the pixels as an image does, and one of half floats takes the place of the image of a texture that keeps its pixels.
@@ -844,6 +888,10 @@ void Device::updateTexture(const Texture& texture, int layer, std::span<const st
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     if (!resource || !resource->dynamic) {
         throw std::logic_error("Only a dynamic texture changes its pixels in place.");
+    }
+
+    if (resource->frame) {
+        throw std::logic_error("A texture that shows a frame of a buffer of the platform takes pixels only through an image that replaces the frame.");
     }
 
     if (layer < 0 || layer >= resource->layers) {

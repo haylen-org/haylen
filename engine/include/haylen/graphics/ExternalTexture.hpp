@@ -1,17 +1,20 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <vector>
 
 #include "haylen/core/Signal.hpp"
+#include "haylen/gpu/Api.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics {
 
 class Device;
 
-// A texture that a producer outside the renderer fills while the app runs, such as a video, a native stream of a plugin or the camera of XR. The producer pushes its newest frame from any thread, the texture keeps only the newest one, and the external textures of the engine upload it at the start of a frame when it is new, so the texture changes once per frame at most. A frame of another size resizes the texture in place, so every handle to it stays current. Everything but `push` and `hasNewFrame` runs on the frame thread.
+// A texture that a producer outside the renderer fills while the app runs, such as a video, a native stream of a plugin or the camera of XR. The producer pushes its newest frame from any thread, as pixels or as a buffer of the platform on the GPU, the texture keeps only the newest one, and the external textures of the engine upload the pixels, or show the buffer without a copy, at the start of a frame when it is new, so the texture changes once per frame at most. A frame of another size resizes the texture in place, so every handle to it stays current. Everything but `push` and `hasNewFrame` runs on the frame thread.
 class ExternalTexture final {
   public:
     // A picture as RGBA8 rows without padding, with its time in seconds.
@@ -22,19 +25,31 @@ class ExternalTexture final {
         double timestamp = 0.0;
     };
 
+    // A frame of a buffer of the platform on the GPU with its time in seconds, which the graphics device samples without a copy.
+    struct BufferFrame {
+        gpu::Device::ExternalFrame frame{};
+        double timestamp = 0.0;
+    };
+
     // A texture opened with a size of 0 by 0 takes the size of its first frame. Throws `std::invalid_argument` for a negative size.
     ExternalTexture(int width, int height);
 
     ExternalTexture(const ExternalTexture&) = delete;
     ExternalTexture& operator=(const ExternalTexture&) = delete;
 
+    // Runs the release of a buffer that no update received.
+    ~ExternalTexture();
+
     // Takes the frame from any thread and hands back in `frame` the storage of an older one, so a producer that fills the frame it got back allocates nothing once the sizes settle. A newer frame replaces one that the app has not received yet. Throws `std::invalid_argument` for a size that is not positive or pixels that do not fill it.
     void push(Frame& frame);
+
+    // Takes the frame of a buffer from any thread. A newer frame replaces one that the app has not received yet, whose release runs on the thread of the push. Throws `std::invalid_argument` for a size that is not positive, or once an engine drew the texture, for a kind of buffer that its graphics API does not import, whose message names the kind and the API, and runs the release of the frame before it throws.
+    void push(BufferFrame&& frame);
 
     // Whether a frame arrived that the next update uploads.
     [[nodiscard]] bool hasNewFrame();
 
-    // Uploads the newest frame into the texture when it is new, emits `frameReceived` and returns `true`, and returns `false` when no frame arrived since the last update.
+    // Uploads the newest frame into the texture, or shows its buffer, when it is new, emits `frameReceived` and returns `true`, and returns `false` when no frame arrived since the last update. Throws `std::invalid_argument` for a buffer that the graphics API of the device does not import, as `Device::replaceTexture` does.
     bool update(Device& device);
 
     // Returns the texture, created on the device the first time. Until the first frame it holds transparent pixels of the size the texture opened with, or a single one.
@@ -66,11 +81,29 @@ class ExternalTexture final {
     // Pictures look best filtered, so the texture samples linearly.
     static const Texture::Options kTextureOptions;
 
+    // What waits for the next update: nothing, the pixels of `latest` or the buffer of `latestBuffer`.
+    enum class Arrival : std::uint8_t {
+        None,
+        Pixels,
+        Buffer,
+    };
+
+    // The bit of `imports` that tells that an engine drew the texture, after which the bits of the kinds of buffers that its graphics API imports are known.
+    static constexpr std::uint16_t kImportsKnown = 0x100;
+
     void createTexture(Device& device);
+    void learnImports(Device& device);
+    void showBuffer(Device& device, BufferFrame&& arriving);
+    static void release(gpu::Device::ExternalFrame& frame) noexcept;
 
     std::mutex mutex;
     Frame latest;
-    bool fresh = false;
+    BufferFrame latestBuffer;
+    Arrival fresh = Arrival::None;
+
+    // The kinds of buffers that the graphics API of the last engine that drew the texture imports, with `kImportsKnown`, and that API, which a push of a buffer reads on its own thread.
+    std::atomic<std::uint16_t> imports = 0;
+    std::atomic<gpu::Api> api = gpu::Api::None;
 
     Frame shown;
     Texture texture;

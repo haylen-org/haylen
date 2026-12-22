@@ -69,6 +69,11 @@ class TextureResource final {
     [[nodiscard]] bool isDynamic() const noexcept {
         return dynamic;
     }
+
+    // Whether the image of the texture is a frame of a buffer of the platform that a producer outside the engine fills, such as a camera, which the GPU samples without a copy until an image of pixels replaces it.
+    [[nodiscard]] bool isFrame() const noexcept {
+        return frame;
+    }
     [[nodiscard]] bool isStorage() const noexcept {
         return viewed != nullptr ? viewed->storage : storage;
     }
@@ -138,6 +143,7 @@ class TextureResource final {
 
     // A dynamic texture changes in place, and keeps the pixels that changed in each layer since the last upload until the device sends them. The staging memory stays while the texture changes every frame, such as a video, and goes after a frame without a change. A texture whose image the GPU fills with its smaller mip levels generates them after each upload of its first level, and a texture of layers made from pixels goes through the same upload once.
     bool dynamic = false;
+    bool frame = false;
     bool generatesMipmaps = false;
     bool pending = false;
     std::uint64_t uploadedAt = 0;

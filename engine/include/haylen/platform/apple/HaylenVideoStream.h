@@ -11,7 +11,7 @@ typedef NS_ENUM(NSInteger, HaylenVideoStreamFormat) {
     HaylenVideoStreamFormatBGRA8,
 } NS_SWIFT_NAME(HaylenVideoStream.Format);
 
-// A video stream of a plugin, such as a camera or a video decoder, which the app draws through `handle:videoStream(name)`. Native code pushes frames from any thread, the stream keeps only the newest one, and the engine uploads it into the texture of the stream at the start of a frame, so the texture changes once per frame at most. A frame of another size resizes the texture. Streams belong to the process, so a stream stays valid for good and the app that starts after a restart receives its newest frame.
+// A video stream of a plugin, such as a camera or a video decoder, which the app draws through `handle:videoStream(name)`. Native code pushes frames from any thread, as pixels or as pixel buffers that the GPU samples without a copy, the stream keeps only the newest one, and the engine shows it in the texture of the stream at the start of a frame, so the texture changes once per frame at most. A frame of another size resizes the texture. Streams belong to the process, so a stream stays valid for good and the app that starts after a restart receives its newest frame.
 @interface HaylenVideoStream : NSObject
 
 @property(nonatomic, readonly) HaylenVideoStreamFormat format;
@@ -22,7 +22,7 @@ typedef NS_ENUM(NSInteger, HaylenVideoStreamFormat) {
 // Copies a frame of width by height pixels in the format of the stream, whose rows start stride bytes apart, with its timestamp in seconds. Returns `NO` and logs why for a size that is not positive or a stride shorter than a row.
 - (BOOL)pushPixels:(const void*)pixels width:(NSInteger)width height:(NSInteger)height stride:(NSInteger)stride timestamp:(NSTimeInterval)timestamp NS_SWIFT_NAME(push(_:width:height:stride:timestamp:));
 
-// Copies the frame of a pixel buffer, such as a frame of the camera or of a video decoder, whose pixel format is `kCVPixelFormatType_32BGRA` for a `BGRA8` stream and `kCVPixelFormatType_32RGBA` for an `RGBA8` stream. Returns `NO` and logs why for a pixel buffer of another format.
+// Shows the frame of a pixel buffer over an IOSurface without copying its pixels, such as a frame of the camera, of a video decoder or of a renderer of the plugin, in the pixel format `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA` whatever the format of the stream. The GPU samples the buffer itself, and the stream holds it until the GPU read it last, so a pool of pixel buffers hands it out again only then. Returns `NO` and logs why for a buffer without an IOSurface or of another pixel format, and the engine reports an error for a buffer that the graphics API of the app does not import.
 - (BOOL)pushPixelBuffer:(CVPixelBufferRef)pixelBuffer timestamp:(NSTimeInterval)timestamp NS_SWIFT_NAME(push(_:timestamp:));
 
 @end

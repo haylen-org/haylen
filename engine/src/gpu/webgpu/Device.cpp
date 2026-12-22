@@ -7,7 +7,9 @@
 #include <format>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
+#include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -1072,6 +1074,12 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     ImageRecord record{.texture = texture, .description = description};
     record.attachments.emplace_back(0U, wgpuTextureCreateView(texture, &descriptor));
     return {images.add(std::move(record))};
+}
+
+// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
+    const FrameHold hold(std::move(desc.release));
+    ImageRules::refuseFrame();
 }
 
 // The view of an attachment covers one mip level and one layer, and a volume is drawn into through a view of its level with the slice the pass names.

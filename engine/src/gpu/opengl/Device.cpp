@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "gpu/DriverIssues.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -658,6 +659,12 @@ Device::Image Device::importImage(const ExternalImage& desc) {
 
     ImageRecord record{.name = static_cast<Gl::Uint>(desc.handle), .target = target, .pixel = Conversions::getPixel(desc.format, gl.isDesktop()), .description = description, .layer = desc.layer};
     return {images.add(std::move(record))};
+}
+
+// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+Device::Image Device::importFrame(ExternalFrame&& desc) {
+    const FrameHold hold(std::move(desc.release));
+    ImageRules::refuseFrame();
 }
 
 // A view is a texture of its own that shares the immutable storage of its image over the range of the view, in the format the image is stored in. The layers of a view of a volume are its one layer of slices, and those of a cube or a cube array count faces.

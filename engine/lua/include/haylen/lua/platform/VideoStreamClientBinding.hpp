@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `60fbfe421a5a649ef500f6f23e119f8743d607bd32db0679f9e5a2a268e88abc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d726e4ae15f7ef88128475b55a573329d4bcd88ecdbc41760138a841b22e30b8`.
 #pragma once
 
 #include <array>
@@ -18,8 +18,9 @@ class VideoStreamClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 2> methods{{
+        static constexpr std::array<luaL_Reg, 3> methods{{
             {"push", &push},
+            {"pushGpuFrame", &pushGpuFrame},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -36,6 +37,28 @@ class VideoStreamClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    static int pushGpuFrame(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::VideoStreamClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto frame = readPlatformVideoStreamGpuFrame(L, 2);
+            const auto released = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformVideoStreamReleased);
+            client.pushGpuFrame(frame, released);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static void pushCPlatformVideoStreamReleased(lua_State* L, const void* value) {
+        pushPlatformVideoStreamReleased(L, haylen::platform::VideoStreamClient::Released::fromC(*static_cast<const HaylenPlatformVideoStreamReleased*>(value)));
+    }
+
+    static void pushPlatformVideoStreamReleased(lua_State* L, const haylen::platform::VideoStreamClient::Released& value) {
+        lua_createtable(L, 0, 1);
+        haylen::lua::Stack::push(L, value.timestamp);
+        lua_setfield(L, -2, "timestamp");
     }
 
     [[nodiscard]] static haylen::platform::VideoStreamClient::Frame readPlatformVideoStreamFrame(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
@@ -60,6 +83,68 @@ class VideoStreamClientBinding final {
         lua_getfield(L, table, "stride");
         if (!lua_isnil(L, -1)) {
             result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "timestamp");
+        if (!lua_isnil(L, -1)) {
+            result.timestamp = haylen::lua::Stack::read<double>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::platform::VideoStreamClient::GpuFrame readPlatformVideoStreamGpuFrame(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::VideoStreamClient::GpuFrame result;
+        lua_getfield(L, table, "kind");
+        if (!lua_isnil(L, -1)) {
+            result.kind = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferKind>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "handle");
+        if (!lua_isnil(L, -1)) {
+            result.handle = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "width");
+        if (!lua_isnil(L, -1)) {
+            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "height");
+        if (!lua_isnil(L, -1)) {
+            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "format");
+        if (!lua_isnil(L, -1)) {
+            result.format = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferFormat>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "stride");
+        if (!lua_isnil(L, -1)) {
+            result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "offset");
+        if (!lua_isnil(L, -1)) {
+            result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "modifier");
+        if (!lua_isnil(L, -1)) {
+            result.modifier = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "fence");
+        if (!lua_isnil(L, -1)) {
+            result.fence = haylen::lua::Stack::read<std::int64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "fenceValue");
+        if (!lua_isnil(L, -1)) {
+            result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "timestamp");

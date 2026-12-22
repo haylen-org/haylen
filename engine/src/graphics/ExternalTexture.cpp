@@ -6,6 +6,7 @@
 
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics {
@@ -21,6 +22,10 @@ ExternalTexture::ExternalTexture(int width, int height) {
     shown.height = height;
 }
 
+ExternalTexture::~ExternalTexture() {
+    release(latestBuffer.frame);
+}
+
 // The producer fills its frame outside the lock, so the frame thread only ever waits for the swap of two frames.
 void ExternalTexture::push(Frame& frame) {
     if (frame.width <= 0 || frame.height <= 0) {
@@ -31,32 +36,79 @@ void ExternalTexture::push(Frame& frame) {
         throw std::invalid_argument("The pixels of a frame of an external texture must be its width by its height in RGBA8.");
     }
 
-    const std::scoped_lock lock(mutex);
-    std::swap(latest, frame);
-    fresh = true;
+    BufferFrame dropped;
+    {
+        const std::scoped_lock lock(mutex);
+        std::swap(latest, frame);
+        if (fresh == Arrival::Buffer) {
+            dropped = std::move(latestBuffer);
+        }
+
+        fresh = Arrival::Pixels;
+    }
+
+    release(dropped.frame);
+}
+
+// The check of the kind runs once an engine told which kinds its graphics API imports, and a frame that replaces one the app never received hands that one back to its producer at once.
+void ExternalTexture::push(BufferFrame&& frame) {
+    if (frame.frame.width <= 0 || frame.frame.height <= 0) {
+        release(frame.frame);
+        throw std::invalid_argument("A frame of an external texture needs a positive width and height.");
+    }
+
+    const std::uint16_t known = imports.load();
+    const auto bit = static_cast<std::uint16_t>(1U << static_cast<unsigned>(frame.frame.kind));
+    if ((known & kImportsKnown) != 0 && (known & bit) == 0) {
+        release(frame.frame);
+        throw std::invalid_argument(Device::getFrameRefusal(api.load(), frame.frame.kind));
+    }
+
+    BufferFrame dropped;
+    {
+        const std::scoped_lock lock(mutex);
+        if (fresh == Arrival::Buffer) {
+            dropped = std::move(latestBuffer);
+        }
+
+        latestBuffer = std::move(frame);
+        fresh = Arrival::Buffer;
+    }
+
+    release(dropped.frame);
 }
 
 bool ExternalTexture::hasNewFrame() {
     const std::scoped_lock lock(mutex);
-    return fresh;
+    return fresh != Arrival::None;
 }
 
 bool ExternalTexture::update(Device& device) {
+    learnImports(device);
+
+    BufferFrame arriving;
+    Arrival arrival = Arrival::None;
     {
         const std::scoped_lock lock(mutex);
-        if (!fresh) {
-            return false;
+        arrival = std::exchange(fresh, Arrival::None);
+        if (arrival == Arrival::Pixels) {
+            std::swap(shown, latest);
+        } else if (arrival == Arrival::Buffer) {
+            arriving = std::move(latestBuffer);
         }
+    }
 
-        std::swap(shown, latest);
-        fresh = false;
+    if (arrival == Arrival::None) {
+        return false;
     }
 
     ++frameCount;
 
-    if (!texture.isValid()) {
+    if (arrival == Arrival::Buffer) {
+        showBuffer(device, std::move(arriving));
+    } else if (!texture.isValid()) {
         createTexture(device);
-    } else if (texture.getWidth() != shown.width || texture.getHeight() != shown.height) {
+    } else if (texture.getResource()->isFrame() || texture.getWidth() != shown.width || texture.getHeight() != shown.height) {
         device.replaceTexture(texture, Image(shown.width, shown.height, shown.pixels));
     } else {
         device.updateTexture(texture, shown.pixels);
@@ -66,7 +118,35 @@ bool ExternalTexture::update(Device& device) {
     return true;
 }
 
+// The texture exists before the frame shows in it, so the handles that draw it stay the same whatever the producer pushes.
+void ExternalTexture::showBuffer(Device& device, BufferFrame&& arriving) {
+    if (!texture.isValid()) {
+        texture = device.createDynamicTexture(std::max(shown.width, 1), std::max(shown.height, 1), math::Color::transparent(), kTextureOptions);
+    }
+
+    shown.width = arriving.frame.width;
+    shown.height = arriving.frame.height;
+    shown.timestamp = arriving.timestamp;
+    device.replaceTexture(texture, std::move(arriving.frame));
+}
+
+void ExternalTexture::learnImports(Device& device) {
+    const gpu::Device& gpu = device.getGpu();
+    api.store(gpu.getApi());
+    imports.store(static_cast<std::uint16_t>(gpu.getCapabilities().frameImports | kImportsKnown));
+}
+
+void ExternalTexture::release(gpu::Device::ExternalFrame& frame) noexcept {
+    if (frame.release.isEmpty()) {
+        return;
+    }
+
+    core::InplaceFunction<void()> ending = std::move(frame.release);
+    ending();
+}
+
 const Texture& ExternalTexture::getTexture(Device& device) {
+    learnImports(device);
     if (!texture.isValid()) {
         createTexture(device);
     }
@@ -84,6 +164,7 @@ void ExternalTexture::createTexture(Device& device) {
 }
 
 void ExternalTexture::detach() {
+    imports.store(0);
     texture = {};
     frameReceived.clear();
 }
