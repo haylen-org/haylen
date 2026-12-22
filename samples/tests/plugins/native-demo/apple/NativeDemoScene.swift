@@ -2,6 +2,8 @@ import CoreGraphics
 
 // The picture of the demo, a small island with a palm and its coconuts under the sun and two clouds, in a sea with waves, in fractions of the width and the height of the context, the same on every platform. Every shape has the outline of the art, the sun a soft halo, the sand and the leaves a lighter highlight and the island a shadow on the water. The video moves the waves and floats the sun with the time in seconds.
 enum NativeDemoScene {
+    // The name of the picture that screen readers and the UI tests read.
+    static let accessibilityLabel = "The island of the demo"
     private static let ink: UInt32 = 0x1E1B33
     private static let skyTop: UInt32 = 0x6CC6F5
     private static let skyLow: UInt32 = 0xCFF1FF

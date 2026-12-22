@@ -1,4 +1,4 @@
--- Views of "native-demo" inside a GUI through "nativeView" nodes of the stream mode, each a picture that its card draws with round corners, a shadow and a filter inside a list that scrolls, and a view that the plugin never adds, whose node shows its placeholder with the reason. A platform that shows no native views inside a GUI yet shows every placeholder with the sentence that says so.
+-- Views of "native-demo" inside a GUI through "nativeView" nodes of the stream mode, each a picture that its card draws with round corners, a shadow and a filter inside a list that scrolls, and a view that the plugin never adds, whose node shows its placeholder with the reason. A platform without native views shows every placeholder with the sentence that says so.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 

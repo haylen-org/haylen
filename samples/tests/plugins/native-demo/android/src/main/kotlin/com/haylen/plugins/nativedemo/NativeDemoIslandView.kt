@@ -43,8 +43,10 @@ class NativeDemoIslandView private constructor(private val request: HaylenViewRe
         private var started = 0L
         private var running = false
 
+        // A screen reader reaches the island inside the element of its node by its name.
         init {
             isClickable = true
+            contentDescription = "The island of the demo"
         }
 
         fun setRunning(value: Boolean) {

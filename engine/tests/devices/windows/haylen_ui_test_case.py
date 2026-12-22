@@ -32,6 +32,9 @@ class HaylenUiTestCase:
     KEYEVENTF_KEYUP = 0x0002
     MOUSEEVENTF_LEFTDOWN = 0x0002
     MOUSEEVENTF_LEFTUP = 0x0004
+    MOUSEEVENTF_WHEEL = 0x0800
+    # The turn of one notch of a mouse wheel, in the units of Windows.
+    WHEEL_DELTA = 120
     CF_UNICODETEXT = 13
     GMEM_MOVEABLE = 0x0002
     WM_INPUTLANGCHANGEREQUEST = 0x0050
@@ -172,6 +175,29 @@ class HaylenUiTestCase:
             assert self.process.poll() is None, f'The app ended with the status {self.process.returncode} while the test waited for "{name}".'
             assert time.monotonic() < deadline, f'The app shows no "{name}" after {timeout:g} seconds. It shows {self.describe()}.'
             time.sleep(HaylenUiTestCase.POLL)
+
+    def wait_for_start(self, prefix: str, timeout: float = TIMEOUT) -> str:
+        """Waits until the window of the app shows an element whose name starts with the text, such as the line of a check that ends with a value the test does not know, and returns its name."""
+        found: list[str] = []
+        self.wait_until(f'The app shows nothing that starts with "{prefix}". It shows {self.describe()}.', lambda: self.collect_start(prefix, found), timeout)
+        return found[0]
+
+    def collect_start(self, prefix: str, found: list[str]) -> bool:
+        """Whether an element of the window has a name that starts with the text, which joins the list."""
+        elements = self.window.FindAll(self.uia.TreeScope_Descendants, self.automation.CreateTrueCondition())
+        for index in range(elements.Length):
+            name = elements.GetElement(index).CurrentName
+            if name and name.startswith(prefix):
+                found.append(name)
+                return True
+        return False
+
+    def wheel(self, name: str, notches: int) -> None:
+        """Turns the mouse wheel over the middle of the element with the name by notches, where positive notches scroll the content up, as the wheel of a person does."""
+        bounds = self.wait_for(name).CurrentBoundingRectangle
+        self.user32.SetCursorPos((bounds.left + bounds.right) // 2, (bounds.top + bounds.bottom) // 2)
+        turn = (notches * HaylenUiTestCase.WHEEL_DELTA) & 0xFFFFFFFF
+        self.send(HaylenUiTestCase.INPUT_MOUSE, HaylenUiTestCase.MouseInput(mouseData=turn, dwFlags=HaylenUiTestCase.MOUSEEVENTF_WHEEL))
 
     def describe(self) -> str:
         """The names of the elements of the window, so a wait that fails tells what the app showed."""

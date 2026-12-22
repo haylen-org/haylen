@@ -99,7 +99,7 @@ NativeDemoIslandWindow::NativeDemoIslandWindow(std::uint64_t parent, Listener va
         throw std::runtime_error("Windows refused the class of the window of the island view of Native Demo.");
     }
 
-    native->window = CreateWindowExW(0, Native::kClass, L"Island", WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, 0, 0, 1, 1, reinterpret_cast<HWND>(static_cast<std::uintptr_t>(parent)), nullptr, instance, nullptr);
+    native->window = CreateWindowExW(0, Native::kClass, L"The island of the demo", WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, 0, 0, 1, 1, reinterpret_cast<HWND>(static_cast<std::uintptr_t>(parent)), nullptr, instance, nullptr);
     if (native->window == nullptr) {
         throw std::runtime_error("Windows refused the window of the island view of Native Demo.");
     }

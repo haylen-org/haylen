@@ -1,4 +1,4 @@
--- Views of "native-demo" in "nativeView" nodes of the layered mode inside a list that scrolls: the moving island drawn into a canvas, with a button of the GUI over its corner that takes the pointer there, and a web page of the plugin, whose taps and keys stay with the page. A platform that shows no native views inside a GUI yet shows every placeholder with the sentence that says so.
+-- Views of "native-demo" in "nativeView" nodes of the layered mode inside a list that scrolls: the moving island drawn into a canvas, with a button of the GUI over its corner that takes the pointer there, and a web page of the plugin, whose taps and keys stay with the page. A platform without native views shows every placeholder with the sentence that says so.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 

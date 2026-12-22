@@ -13,6 +13,18 @@ final class NativeDemoIslandCanvas: NSView {
 
     var tapped: (() -> Void)?
 
+    // A screen reader reaches the canvas inside the element of its node as a picture with its name.
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        setAccessibilityLabel(NativeDemoScene.accessibilityLabel)
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
     // The scene draws with the origin of a bitmap, at the bottom left, as an unflipped view does.
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else {
@@ -37,6 +49,18 @@ final class NativeDemoIslandCanvas: UIView {
     }
 
     var tapped: (() -> Void)?
+
+    // A screen reader reaches the canvas inside the element of its node as a picture with its name.
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityTraits = .image
+        accessibilityLabel = NativeDemoScene.accessibilityLabel
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
 
     // UIKit draws a view from its top left, so the context turns back to the origin of a bitmap, at the bottom left, which the scene draws from.
     override func draw(_ rect: CGRect) {
