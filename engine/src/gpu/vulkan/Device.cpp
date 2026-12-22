@@ -14,6 +14,7 @@
 #include <string_view>
 #include <utility>
 
+#include "gpu/BindingAccesses.hpp"
 #include "gpu/DriverIssues.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -1214,6 +1215,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     } else if (desc.kind == ImageKind::Storage) {
         record.restLayout = VK_IMAGE_LAYOUT_GENERAL;
+        record.levels.resize(static_cast<std::size_t>(desc.mipLevels));
     }
 
     const VmaMemoryUsage placement = desc.transient && capabilities.memorylessAttachments ? VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED : VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -1940,7 +1942,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
-    rules.writeBuffer(record.description.update);
+    rules.writeBuffer(buffer, record.description.update);
     if (data.empty() || !ensureFrame()) {
         return;
     }
@@ -1952,7 +1954,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
 
     const UploadMemory::Arena::Allocation source = staging.allocate(data.size(), 16);
     std::memcpy(source.data, data.data(), data.size());
-    recordBufferCopy(source.memory->buffer, source.offset, record.buffer, offset, data.size());
+    recordBufferCopy(source.memory->buffer, source.offset, record, offset, data.size(), {});
 }
 
 // The first write of a frame moves a stream buffer to its next copy, which the GPU finished reading once the frame waited for the fence of the frame before the last, since a frame in flight reads every other copy at most.
@@ -1973,30 +1975,26 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     }
 
     rules.requireNoPass(ContractError::Rule::BufferWrite);
-    const BufferRecord& from = buffers.get(source.id);
-    const BufferRecord& to = buffers.get(destination.id);
+    BufferRecord& from = buffers.get(source.id);
+    BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
-    rules.copyBuffer();
+    rules.copyBuffer(destination);
     if (!ensureFrame()) {
         return;
     }
 
-    recordBufferCopy(from.buffer, sourceOffset, to.buffer, destinationOffset, size);
+    recordBufferCopy(from.buffer, sourceOffset, to, destinationOffset, size, from.access.read(Accesses::of(Accesses::Kind::CopyRead)));
 }
 
-// A copy into a buffer runs outside rendering, so it ends the rendering that a swapchain pass left open. It waits for the commands before it that read or write the range it writes, and the commands after it read what it wrote.
-void Device::recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, VkBuffer destination, VkDeviceSize destinationOffset, VkDeviceSize size) {
+// A copy into a buffer runs outside rendering, so it ends the rendering that a swapchain pass left open. It waits for what the states of its source and its destination ask, and makes its write visible to every read that the usages of the destination allow, since a pass that reads it may follow.
+void Device::recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, BufferRecord& destination, VkDeviceSize destinationOffset, VkDeviceSize size, AccessState::Barrier sourceBarrier) {
     endSwapchainRendering();
-    const VkCommandBuffer commands = frames[frameIndex].graphics;
-    VkBufferMemoryBarrier barrier{.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .buffer = destination, .offset = destinationOffset, .size = size};
-    vk.vkCmdPipelineBarrier(commands, kBufferStages, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 1, &barrier, 0, nullptr);
+    sourceBarrier.merge(destination.access.write(Accesses::of(Accesses::Kind::CopyWrite)));
+    recordBarrier(sourceBarrier);
 
     const VkBufferCopy region{.srcOffset = sourceOffset, .dstOffset = destinationOffset, .size = size};
-    vk.vkCmdCopyBuffer(commands, source, destination, 1, &region);
-
-    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier.dstAccessMask = kBufferAccesses;
-    vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, kBufferStages, 0, 0, nullptr, 1, &barrier, 0, nullptr);
+    vk.vkCmdCopyBuffer(frames[frameIndex].graphics, source, destination.buffer, 1, &region);
+    recordBarrier(destination.access.publish(Accesses::readsOf(destination.description.usage)));
 }
 
 // The pixels of every write go into the staging arena first, and the copies wait for the frames in flight that sample the images. A write keeps the pixels outside its region, so the mip level and the layer it reaches leave their resting layout with their contents, and the writes into slices of one mip level of a volume share the barrier of that level.
@@ -2856,17 +2854,15 @@ void Device::beginComputePass(std::string_view label) {
         return;
     }
 
-    rules.beginComputePass(capabilities);
+    rules.beginComputePass(label, capabilities);
     computePipeline = nullptr;
     computeProgram = nullptr;
-    dispatched = false;
     computeLabeled = false;
     if (!ensureFrame()) {
         return;
     }
 
     endSwapchainRendering();
-    recordMemoryBarrier(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT, kComputeStages, kComputeAccesses);
     if (labels && !label.empty()) {
         labelText.assign(label);
         const VkDebugUtilsLabelEXT named{.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT, .pNext = nullptr, .pLabelName = labelText.c_str(), .color = {}};
@@ -2894,6 +2890,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
     }
 
     rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    computeBindings = bindings;
     const ProgramRecord& program = *computeProgram;
     const VkCommandBuffer commands = frames[frameIndex].graphics;
     if (program.uniformLayout != VK_NULL_HANDLE) {
@@ -2926,7 +2923,7 @@ void Device::dispatch(int x, int y, int z) {
     }
 
     rules.dispatch(x, y, z, capabilities);
-    prepareDispatch();
+    prepareDispatch({});
     vk.vkCmdDispatch(frames[frameIndex].graphics, static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y), static_cast<std::uint32_t>(z));
 }
 
@@ -2935,20 +2932,55 @@ void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
         return;
     }
 
-    const BufferRecord& record = buffers.get(buffer.id);
+    BufferRecord& record = buffers.get(buffer.id);
     rules.dispatchIndirect(buffer, record.description, offset);
-    prepareDispatch();
+    prepareDispatch(record.access.read(Accesses::of(Accesses::Kind::Indirect)));
     vk.vkCmdDispatchIndirect(frames[frameIndex].graphics, record.buffer, record.stride * record.current + offset);
 }
 
-// A dispatch after another one of the pass waits for its writes, so each dispatch sees what the ones before it wrote.
-void Device::prepareDispatch() {
-    if (std::exchange(dispatched, true)) {
-        recordMemoryBarrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, kComputeStages, kComputeAccesses);
+// A dispatch waits, in one barrier, for the writes before it of what it reads or writes and for the reads before it of what it writes, as the states of its buffers and of the mip levels of its storage images ask, so a dispatch that touches nothing that an earlier one wrote runs beside it. It keeps what it writes for the end of the pass.
+void Device::prepareDispatch(AccessState::Barrier barrier) {
+    const ProgramSlots::Description& program = computePipeline->description.program;
+    // clang-format off
+    BindingAccesses::forDispatch(computeBindings, program,
+        [this, &barrier](Buffer buffer, Accesses access) {
+            BufferRecord& record = buffers.get(buffer.id);
+            if (record.description.update == BufferUpdate::Stream) {
+                return;
+            }
+
+            barrier.merge(access.hasWrites() ? record.access.write(access) : record.access.read(access));
+            if (access.hasWrites() && std::ranges::find(computeBuffers, buffer.id) == computeBuffers.end()) {
+                computeBuffers.push_back(buffer.id);
+            }
+        },
+        [this, &barrier](Image image, int mipLevel, Accesses access) { useImage(image, mipLevel, access, barrier); });
+    // clang-format on
+    recordBarrier(barrier);
+}
+
+// A view reaches the mip levels of its image from the first one of its range, and only the levels of storage images keep a state. A level that a dispatch writes waits for the end of the pass to become visible to what reads it after.
+void Device::useImage(Image image, int mipLevel, Accesses access, AccessState::Barrier& barrier) {
+    const ImageRules::Description& description = images.get(image.id).description;
+    const std::uint64_t id = description.isView() ? description.viewed.id : image.id;
+    ImageRecord& record = images.get(id);
+    if (record.levels.empty()) {
+        return;
+    }
+
+    const int first = mipLevel >= 0 ? mipLevel : description.baseMipLevel;
+    const int count = mipLevel >= 0 ? 1 : description.mipLevels;
+    for (int level = first; level < first + count; ++level) {
+        AccessState& state = record.levels[static_cast<std::size_t>(level)];
+        barrier.merge(access.hasWrites() ? state.write(access) : state.read(access));
+        const bool kept = std::ranges::any_of(computeLevels, [id, level](const StoredLevel& stored) { return stored.image == id && stored.mipLevel == level; });
+        if (access.hasWrites() && !kept) {
+            computeLevels.push_back({.image = id, .mipLevel = level});
+        }
     }
 }
 
-// Every command after the pass waits for its writes, whatever it reads them as.
+// The writes of the pass become visible to every read that the usages of what they wrote allow, since Vulkan places no barrier inside the passes that read them.
 void Device::endComputePass() {
     if (isLost()) {
         return;
@@ -2960,14 +2992,36 @@ void Device::endComputePass() {
         vkCmdEndDebugUtilsLabelEXT(commands);
     }
 
-    recordMemoryBarrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+    AccessState::Barrier published;
+    for (const std::uint64_t id : computeBuffers) {
+        BufferRecord* record = buffers.find(id);
+        if (record != nullptr) {
+            published.merge(record->access.publish(Accesses::readsOf(record->description.usage)));
+        }
+    }
+
+    for (const StoredLevel& level : computeLevels) {
+        ImageRecord* record = images.find(level.image);
+        if (record != nullptr) {
+            published.merge(record->levels[static_cast<std::size_t>(level.mipLevel)].publish(Accesses::readsOfStorageImage()));
+        }
+    }
+
+    recordBarrier(published);
+    computeBuffers.clear();
+    computeLevels.clear();
     computePipeline = nullptr;
     computeProgram = nullptr;
 }
 
-void Device::recordMemoryBarrier(VkPipelineStageFlags from, VkAccessFlags written, VkPipelineStageFlags to, VkAccessFlags read) {
-    const VkMemoryBarrier barrier{.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = written, .dstAccessMask = read};
-    vk.vkCmdPipelineBarrier(frames[frameIndex].graphics, from, to, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+// One global barrier with the stages and accesses that the states ask for serves every buffer and mip level of a use, which costs the GPU no more than a barrier for each of them.
+void Device::recordBarrier(const AccessState::Barrier& barrier) {
+    if (barrier.isEmpty()) {
+        return;
+    }
+
+    const VkMemoryBarrier memory{.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = Conversions::toAccessFlags(barrier.before) & ImageLayouts::kWrites, .dstAccessMask = Conversions::toAccessFlags(barrier.after)};
+    vk.vkCmdPipelineBarrier(frames[frameIndex].graphics, Conversions::toStages(barrier.before), Conversions::toStages(barrier.after), 0, 1, &memory, 0, nullptr, 0, nullptr);
 }
 
 void Device::pushDebugGroup(std::string_view name) {
@@ -3011,8 +3065,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
         return MappedReadback::lostImage();
     }
 
-    rules.readImage();
     const ImageRecord& record = images.get(image.id);
+    rules.readImage(image, record.description);
     ImageRules::checkReadback(record.description, width, height);
     const PixelFormat format = record.description.format;
     auto copy = std::make_unique<Staging>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .type = record.description.type, .layout = record.restLayout, .width = width, .height = height, .format = format}));
@@ -3025,9 +3079,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
         return MappedReadback::lostBuffer();
     }
 
-    rules.readBuffer();
-
     const BufferRecord& record = buffers.get(buffer.id);
+    rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
     auto copy = std::make_unique<Staging>(readbacks.start(ReadbackQueue::BufferSource{.buffer = record.buffer, .offset = offset, .size = size}));
     return std::make_unique<MappedReadback>(std::move(copy), size);

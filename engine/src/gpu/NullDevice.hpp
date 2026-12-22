@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "gpu/AccessState.hpp"
+#include "gpu/Accesses.hpp"
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameHold.hpp"
@@ -30,7 +32,7 @@
 
 namespace haylen::gpu {
 
-// The device of the headless platform, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. Its asynchronous pipelines compile at once unless a test holds them. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
+// The device of the headless platform, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. It keeps the state of each buffer and each mip level of a storage image the way Vulkan and Direct3D 12 keep it, and records the barriers that the state asks for: a dispatch waits for what it reads or writes after a write, a compute pass makes its writes visible to every read that the usages of what it wrote allow as it ends, so the draws after it need no barrier inside their passes, and a copy waits for the commands before it and makes its write visible to the ones after it. A broken call throws `std::logic_error`, so the tests of the engine fail on it. Its asynchronous pipelines compile at once unless a test holds them. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
@@ -92,8 +94,16 @@ class NullDevice final : public Device {
         ProgramSlots::Description slots{};
     };
 
+    // A barrier of the frame, with the accesses it waits for, the accesses it makes the writes visible to and the label of the buffer or image it reaches.
+    struct BarrierRecord {
+        Accesses before{};
+        Accesses after{};
+        std::string resource;
+    };
+
     struct FrameRecord {
         std::vector<PassRecord> passes;
+        std::vector<BarrierRecord> barriers;
         int computePasses = 0;
         int dispatches = 0;
         int imageWrites = 0;
@@ -363,10 +373,11 @@ class NullDevice final : public Device {
         std::uint64_t firstFrame = 0;
     };
 
-    // A part of a stream buffer that the frame of the stamp wrote.
+    // A part of a stream buffer that the frame of the stamp wrote, and the state of the accesses of a buffer that is not a stream.
     struct BufferState {
         BufferRules::Description description{};
         BufferRules::StreamWrites stream{};
+        AccessState access{};
     };
 
     struct PipelineState {
@@ -380,11 +391,18 @@ class NullDevice final : public Device {
         SamplerRules::Description description{};
     };
 
-    // An image with the ids of its views, which go with it.
+    // An image with the ids of its views, which go with it, and the state of the accesses of each mip level of a storage image.
     struct ImageState {
         ImageRules::Description description{};
         std::vector<std::uint64_t> views;
         FrameHold hold{};
+        std::vector<AccessState> levels;
+    };
+
+    // A mip level of a storage image that a dispatch of the compute pass that is open wrote.
+    struct StoredLevel {
+        std::uint64_t image = 0;
+        int mipLevel = 0;
     };
 
     // A copy that finishes the second time it is mapped, as if the GPU took a frame, with bytes of zero.
@@ -409,6 +427,12 @@ class NullDevice final : public Device {
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] const ImageRules::Description& getImage(Image image) const;
     void recordPass(const PassDesc& desc);
+    void prepareDispatch();
+
+    // Asks the state of a buffer or of the mip levels of a storage image that an image or a view reaches, -1 for every level of it, for the barrier of a use, and records it.
+    void useBuffer(Buffer buffer, Accesses access);
+    void useImage(Image image, int mipLevel, Accesses access);
+    void recordBarrier(const AccessState::Barrier& barrier, const std::string& resource);
 
     HandleTable<BufferState> buffers{"buffer"};
     HandleTable<ImageState> images{"image"};
@@ -456,10 +480,18 @@ class NullDevice final : public Device {
     std::unordered_map<int, Surface> addedSurfaces;
     int nextSurface = 1;
 
-    // The frame that records holds its passes up to the count it recorded, and reuses the ones past it.
+    // The frame that records holds its passes and barriers up to the counts it recorded, and reuses the ones past them.
     FrameRecord currentFrame;
     std::size_t recordedPasses = 0;
+    std::size_t recordedBarriers = 0;
     FrameRecord lastFrame;
+
+    // The pipelines that the pass and the compute pass applied last, the bindings of the last dispatch, and the buffers and the mip levels of storage images that the dispatches of the compute pass that is open wrote.
+    std::uint64_t appliedPipeline = 0;
+    std::uint64_t computePipeline = 0;
+    ComputeBindings computeBindings{};
+    std::vector<std::uint64_t> computeBuffers;
+    std::vector<StoredLevel> computeLevels;
 
     // The names of the debug groups that are open, joined with slashes, and where each group starts in them.
     std::string groupPath;

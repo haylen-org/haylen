@@ -30,6 +30,10 @@ void FrameRules::beginSwapchainPass(const Device::PassDesc& desc, std::optional<
 
 void FrameRules::open(const OpenPass& opened, bool swapchain, int surface) {
     pass = opened;
+    for (std::size_t index = 0; index < opened.drawnCount; ++index) {
+        noteWritten(frameImages, opened.drawn[index].image.id);
+    }
+
     pipeline.reset();
     bindingsApplied = false;
     interrupted = false;
@@ -74,13 +78,14 @@ void FrameRules::requireNoPass(ContractError::Rule broken) const {
 }
 
 // A compute pass stands between the passes of a frame like an offscreen pass, so a multisampled window keeps no color across it.
-void FrameRules::beginComputePass(const Device::Capabilities& capabilities) {
+void FrameRules::beginComputePass(std::string_view label, const Device::Capabilities& capabilities) {
     requireNoPass();
 
     if (!capabilities.compute) {
         throw ContractError(ContractError::Rule::Dispatch);
     }
 
+    passLabel.assign(label);
     computePass = OpenComputePass{.debugGroups = debugGroups.size()};
     computePipeline.reset();
     computeBindingsApplied = false;
@@ -132,7 +137,8 @@ void FrameRules::requireDispatch() const {
     }
 }
 
-void FrameRules::dispatch(int x, int y, int z, const Device::Capabilities& capabilities) const {
+// A dispatch writes what its writable storage slots and its storage image slots name, which no readback of the frame reads before the commit.
+void FrameRules::dispatch(int x, int y, int z, const Device::Capabilities& capabilities) {
     requireDispatch();
 
     for (const int count : {x, y, z}) {
@@ -140,45 +146,80 @@ void FrameRules::dispatch(int x, int y, int z, const Device::Capabilities& capab
             throw ContractError(ContractError::Rule::Dispatch);
         }
     }
+
+    noteDispatchWrites();
 }
 
-void FrameRules::dispatchIndirect(Device::Buffer handle, const BufferRules::Description& buffer, std::size_t offset) const {
+void FrameRules::dispatchIndirect(Device::Buffer handle, const BufferRules::Description& buffer, std::size_t offset) {
     requireDispatch();
+    if (offset > buffer.size || buffer.size - offset < BufferRules::kDispatchArgumentsSize) {
+        raise(ContractError::Rule::Dispatch, ContractError::Hazard::OutOfBounds, buffer.label);
+    }
+
     BufferRules::checkIndirectDispatch(buffer, offset);
     if (std::ranges::find(writtenBuffers, handle) != writtenBuffers.end()) {
-        throw ContractError(ContractError::Rule::Dispatch);
+        raise(ContractError::Rule::Dispatch, ContractError::Hazard::ReadAfterWrite, buffer.label);
+    }
+
+    noteDispatchWrites();
+}
+
+void FrameRules::noteDispatchWrites() {
+    for (const Device::Buffer buffer : writtenBuffers) {
+        if (buffer.isValid()) {
+            noteWritten(frameBuffers, buffer.id);
+        }
+    }
+
+    for (const Device::Image image : storedImages) {
+        if (image.isValid()) {
+            noteWritten(frameImages, image.id);
+        }
     }
 }
 
-void FrameRules::checkWrittenOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t written) {
-    const Device::Buffer buffer = bindings.storageBuffers[written];
+void FrameRules::noteWritten(std::vector<std::uint64_t>& written, std::uint64_t id) {
+    if (std::ranges::find(written, id) == written.end()) {
+        written.push_back(id);
+    }
+}
+
+void FrameRules::raise(ContractError::Rule rule, ContractError::Hazard hazard, std::string_view resource) const {
+    throw ContractError(rule, hazard, isInsidePass() ? std::string_view(passLabel) : std::string_view(), resource);
+}
+
+// A second writable slot writes the buffer once more, and a uniform block or a storage slot that only reads it reads what the dispatch writes.
+void FrameRules::checkWrittenOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t written, const BufferRules::Description& buffer) const {
+    const Device::Buffer handle = bindings.storageBuffers[written];
     for (std::size_t slot = 0; slot < Device::kMaxStorageBuffers; ++slot) {
-        if (slot != written && (program.storageBuffers & (1U << slot)) != 0 && bindings.storageBuffers[slot] == buffer) {
-            throw ContractError(ContractError::Rule::Bindings);
+        const std::uint32_t bit = 1U << slot;
+        if (slot != written && (program.storageBuffers & bit) != 0 && bindings.storageBuffers[slot] == handle) {
+            const bool writes = (program.writableStorage & bit) != 0;
+            raise(ContractError::Rule::Bindings, writes ? ContractError::Hazard::WriteAfterWrite : ContractError::Hazard::ReadAfterWrite, buffer.label);
         }
     }
 
     for (std::size_t slot = 0; slot < Device::kMaxBlocks; ++slot) {
-        if (readsBlock(program, slot) && bindings.uniformBuffers[slot].buffer == buffer) {
-            throw ContractError(ContractError::Rule::Bindings);
+        if (readsBlock(program, slot) && bindings.uniformBuffers[slot].buffer == handle) {
+            raise(ContractError::Rule::Bindings, ContractError::Hazard::ReadAfterWrite, buffer.label);
         }
     }
 }
 
-void FrameRules::checkStorageImageOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t slot) {
+void FrameRules::checkStorageImageOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t slot, const ImageRules::Description& image) const {
     for (std::size_t earlier = 0; earlier < slot; ++earlier) {
         if ((program.storageImages & (1U << earlier)) != 0 && bindings.storageImages[earlier] == bindings.storageImages[slot]) {
-            throw ContractError(ContractError::Rule::Bindings);
+            raise(ContractError::Rule::Bindings, ContractError::Hazard::WriteAfterWrite, image.label);
         }
     }
 }
 
 // A storage image slot writes every layer of its mip level, so a texture reaches it when it holds that mip level of the image at all.
-void FrameRules::checkNotStored(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, Device::Image image, const ImageRules::Description& description) {
+void FrameRules::checkNotStored(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, Device::Image image, const ImageRules::Description& description) const {
     for (std::size_t slot = 0; slot < Device::kMaxStorageImages; ++slot) {
         const Device::StorageImage& storage = bindings.storageImages[slot];
         if ((program.storageImages & (1U << slot)) != 0 && ImageRules::reaches(image, description, storage.image, storage.mipLevel, description.baseLayer)) {
-            throw ContractError(ContractError::Rule::Bindings);
+            raise(ContractError::Rule::Bindings, ContractError::Hazard::ReadAfterWrite, description.label);
         }
     }
 }
@@ -225,15 +266,15 @@ const PipelineRules::Description& FrameRules::requirePipeline() const {
     return *pipeline;
 }
 
-void FrameRules::checkVertexOffset(int offset, std::size_t size) {
-    if (offset < 0 || static_cast<std::size_t>(offset) >= size) {
-        throw ContractError(ContractError::Rule::Bindings);
+void FrameRules::checkVertexOffset(int offset, const BufferRules::Description& buffer) const {
+    if (offset < 0 || static_cast<std::size_t>(offset) >= buffer.size) {
+        raise(ContractError::Rule::Bindings, ContractError::Hazard::OutOfBounds, buffer.label);
     }
 }
 
-void FrameRules::checkIndexOffset(int offset) {
+void FrameRules::checkIndexOffset(int offset, const BufferRules::Description& buffer) const {
     if (offset < 0) {
-        throw ContractError(ContractError::Rule::Bindings);
+        raise(ContractError::Rule::Bindings, ContractError::Hazard::OutOfBounds, buffer.label);
     }
 }
 
@@ -254,7 +295,7 @@ void FrameRules::checkTexture(Device::Image image, const ImageRules::Description
     for (std::size_t index = 0; index < pass->drawnCount; ++index) {
         const Subresource& drawn = pass->drawn[index];
         if (ImageRules::reaches(image, description, drawn.image, drawn.mipLevel, drawn.layer)) {
-            throw ContractError(ContractError::Rule::Bindings);
+            raise(ContractError::Rule::Bindings, ContractError::Hazard::SampledAttachment, description.label);
         }
     }
 }
@@ -298,14 +339,14 @@ void FrameRules::draw(int first, int count, int instances) const {
         const std::size_t indexSize = applied.indexType == Device::IndexType::Uint16 ? 2 : 4;
         const std::size_t end = indexOffset + ((static_cast<std::size_t>(first) + static_cast<std::size_t>(count)) * indexSize);
         if (end > indexBytes) {
-            throw ContractError(ContractError::Rule::Draw);
+            raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, indexLabel);
         }
     }
 
     for (std::size_t index = 0; index < applied.bufferCount; ++index) {
         const Device::VertexBufferLayout& layout = applied.buffers[index];
         if (layout.perInstance && static_cast<std::size_t>(instances) * static_cast<std::size_t>(layout.stride) > vertexBytes[index]) {
-            throw ContractError(ContractError::Rule::Draw);
+            raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, vertexLabels[index]);
         }
     }
 }
@@ -334,17 +375,19 @@ void FrameRules::popDebugGroup() {
     interrupted = interrupted || !inside;
 }
 
-void FrameRules::writeBuffer(Device::BufferUpdate update) {
+void FrameRules::writeBuffer(Device::Buffer handle, Device::BufferUpdate update) {
     requireNoPass(ContractError::Rule::BufferWrite);
 
     if (update == Device::BufferUpdate::Dynamic) {
         interrupted = true;
+        noteWritten(frameBuffers, handle.id);
     }
 }
 
-void FrameRules::copyBuffer() {
+void FrameRules::copyBuffer(Device::Buffer destination) {
     requireNoPass(ContractError::Rule::BufferWrite);
     interrupted = true;
+    noteWritten(frameBuffers, destination.id);
 }
 
 void FrameRules::writeImages() {
@@ -361,12 +404,22 @@ void FrameRules::generateMipmaps() {
     interrupted = true;
 }
 
-void FrameRules::readImage() const {
+// A readback copies what the committed frames left, so what the frame that records wrote is not there yet.
+void FrameRules::readImage(Device::Image handle, const ImageRules::Description& image) const {
     requireNoPass();
+
+    const Device::Image read = image.isView() ? image.viewed : handle;
+    if (std::ranges::find(frameImages, read.id) != frameImages.end()) {
+        raise(ContractError::Rule::Readback, ContractError::Hazard::ReadAfterWrite, image.label);
+    }
 }
 
-void FrameRules::readBuffer() const {
+void FrameRules::readBuffer(Device::Buffer handle, const BufferRules::Description& buffer) const {
     requireNoPass(ContractError::Rule::Readback);
+
+    if (std::ranges::find(frameBuffers, handle.id) != frameBuffers.end()) {
+        raise(ContractError::Rule::Readback, ContractError::Hazard::ReadAfterWrite, buffer.label);
+    }
 }
 
 void FrameRules::commit() {
@@ -381,6 +434,8 @@ void FrameRules::commit() {
     lastPassSwapchain = false;
     imagesWritten = false;
     mipmapsGenerated = false;
+    frameBuffers.clear();
+    frameImages.clear();
 }
 
 void FrameRules::abandonFrame() noexcept {
@@ -391,6 +446,8 @@ void FrameRules::abandonFrame() noexcept {
     lastPassSwapchain = false;
     imagesWritten = false;
     mipmapsGenerated = false;
+    frameBuffers.clear();
+    frameImages.clear();
 }
 
 void FrameRules::beginCapture() {

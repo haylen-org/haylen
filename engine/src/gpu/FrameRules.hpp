@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -20,13 +21,14 @@
 
 namespace haylen::gpu {
 
-// The order of the calls of a frame against the contract of `Device`, which every device follows the same way by calling it first in each of its entries: passes and compute passes open and close in turn, the swapchain passes into one surface follow one another and keep what a multisampled window drew only right after it, draws happen inside a pass with a pipeline of the attachments of the pass, the bindings its draws read and every uniform block of its program fed once, a draw reads only the indices and the instances that its buffers hold, no draw samples what its pass draws into, a dispatch happens inside a compute pass with a compute pipeline and the bindings it reads, where no texture samples what a storage image slot writes and no buffer that a program writes is bound twice, debug groups balance inside a pass and between passes, writes, copies, mipmaps and readbacks happen between passes, the images of a frame are written once before its passes, and captures begin and end in turn. A broken call throws `ContractError`, and nothing the rules keep allocates once a frame repeats the one before it.
+// The order of the calls of a frame against the contract of `Device`, which every device follows the same way by calling it first in each of its entries: passes and compute passes open and close in turn, the swapchain passes into one surface follow one another and keep what a multisampled window drew only right after it, draws happen inside a pass with a pipeline of the attachments of the pass, the bindings its draws read and every uniform block of its program fed once, a draw reads only the indices and the instances that its buffers hold, no draw samples what its pass draws into, a dispatch happens inside a compute pass with a compute pipeline and the bindings it reads, where no texture samples what a storage image slot writes and no buffer that a program writes is bound twice, debug groups balance inside a pass and between passes, writes, copies, mipmaps and readbacks happen between passes, the images of a frame are written once before its passes, no pass draws twice into one mip level and layer, a readback reads nothing that the frame that records wrote, and captures begin and end in turn. A broken call throws `ContractError`, which names the hazard of a call that would race with the GPU with the labels of its pass and of the buffer or image, and nothing the rules keep allocates once a frame repeats the one before it.
 class FrameRules final {
   public:
-    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views and for attachments that `PassRules` refuses. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
+    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views, for attachments that `PassRules` refuses and for two attachments or resolves at one mip level and layer of an image. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
     template <typename FindImage> PassRules::Extent beginPass(const Device::PassDesc& desc, const Device::Capabilities& capabilities, std::optional<int> surfaceSamples, const FindImage& findImage) {
         requireNoPass();
 
+        passLabel.assign(desc.label);
         OpenPass opened{.debugGroups = debugGroups.size()};
         PassRules::Extent extent;
         if (desc.colors.empty() && !desc.depthStencil) {
@@ -39,6 +41,7 @@ class FrameRules final {
 
             extent = PassRules::check(desc, capabilities, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
             describeOffscreenPass(desc, extent, opened, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
+            checkDrawnOnce(opened, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
         }
 
         open(opened, desc.colors.empty() && !desc.depthStencil, desc.surface);
@@ -57,7 +60,7 @@ class FrameRules final {
     }
 
     // Throws `ContractError` of the rule `PassOrder` for a pass or a compute pass that is open, and of the rule `Dispatch` on a device without `Capabilities::compute`.
-    void beginComputePass(const Device::Capabilities& capabilities);
+    void beginComputePass(std::string_view label, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `PassOrder` without a compute pass, and of the rule `DebugGroup` when a debug group pushed in the compute pass is still open.
     void endComputePass();
@@ -65,11 +68,12 @@ class FrameRules final {
     // Throws `ContractError` of the rule `PassOrder` without a compute pass.
     void applyComputePipeline(Device::Pipeline handle, const PipelineRules::Description& pipeline);
 
-    // Throws `ContractError` of the rule `PassOrder` without a compute pass, of the rule `PipelineState` without a compute pipeline, of the rule `MissingObject` for a buffer, an image or a sampler that does not exist, and of the rule `Bindings` for a block without a uniform buffer, a buffer, a storage image, a texture or a sampler that its slot does not take, a texture that samples the mip level of a storage image slot, two storage image slots at one mip level of an image, and a buffer that a program writes at a slot and that another slot binds too. The functions `bindBuffer`, `findImage` and `findSampler` are those of `applyBindings`.
+    // Throws `ContractError` of the rule `PassOrder` without a compute pass, of the rule `PipelineState` without a compute pipeline, of the rule `MissingObject` for a buffer, an image or a sampler that does not exist, and of the rule `Bindings` for a block without a uniform buffer, a buffer, a storage image, a texture or a sampler that its slot does not take, and for the hazards of a texture that samples the mip level of a storage image slot, two storage image slots at one mip level of an image, and a buffer that a program writes at a slot and that another slot binds too. The functions `bindBuffer`, `findImage` and `findSampler` are those of `applyBindings`.
     template <typename BindBuffer, typename FindImage, typename FindSampler> void applyComputeBindings(const Device::ComputeBindings& bindings, const Device::Capabilities& capabilities, const BindBuffer& bindBuffer, const FindImage& findImage, const FindSampler& findSampler) {
         const PipelineRules::Description& applied = requireComputePipeline();
         const ProgramSlots::Description& program = applied.program;
         std::array<Device::Buffer, Device::kMaxStorageBuffers> written{};
+        std::array<Device::Image, Device::kMaxStorageImages> stored{};
         for (std::size_t slot = 0; slot < Device::kMaxBlocks; ++slot) {
             if (readsBlock(program, slot)) {
                 const Device::BufferRange& range = bindings.uniformBuffers[slot];
@@ -90,15 +94,17 @@ class FrameRules final {
             }
 
             BufferRules::checkWritableStorage(buffer, program.storageMinimums[slot]);
-            checkWrittenOnce(bindings, program, slot);
+            checkWrittenOnce(bindings, program, slot, buffer);
             written[slot] = bindings.storageBuffers[slot];
         }
 
         for (std::size_t slot = 0; slot < Device::kMaxStorageImages; ++slot) {
             if ((program.storageImages & (1U << slot)) != 0) {
                 const Device::StorageImage& storage = bindings.storageImages[slot];
-                ImageRules::checkStorage(ObjectRules::requireBound(findImage(storage.image)), storage.mipLevel, program.storageImageSlots[slot]);
-                checkStorageImageOnce(bindings, program, slot);
+                const ImageRules::Description& image = ObjectRules::requireBound(findImage(storage.image));
+                ImageRules::checkStorage(image, storage.mipLevel, program.storageImageSlots[slot]);
+                checkStorageImageOnce(bindings, program, slot, image);
+                stored[slot] = storage.image;
             }
         }
 
@@ -116,14 +122,15 @@ class FrameRules final {
         }
 
         writtenBuffers = written;
+        storedImages = stored;
         computeBindingsApplied = true;
     }
 
     // Throws `ContractError` of the rule `PassOrder` without a compute pass, of the rule `PipelineState` without a compute pipeline or the bindings it reads, and of the rule `Dispatch` for a count of workgroups below zero or above `Capabilities::maxWorkgroupCount`.
-    void dispatch(int x, int y, int z, const Device::Capabilities& capabilities) const;
+    void dispatch(int x, int y, int z, const Device::Capabilities& capabilities);
 
-    // Throws what `dispatch` throws for the pass, the pipeline and the bindings, and of the rule `Dispatch` for arguments that `BufferRules::checkIndirectDispatch` refuses or a buffer that the dispatch writes through its bindings.
-    void dispatchIndirect(Device::Buffer handle, const BufferRules::Description& buffer, std::size_t offset) const;
+    // Throws what `dispatch` throws for the pass, the pipeline and the bindings, and of the rule `Dispatch` for arguments past the end of the buffer, for arguments that `BufferRules::checkIndirectDispatch` refuses and for the hazard of a buffer that the dispatch writes through its bindings.
+    void dispatchIndirect(Device::Buffer handle, const BufferRules::Description& buffer, std::size_t offset);
 
     // Throws `ContractError` of the rule `PassOrder` without a pass, or with a pass or a compute pass when the rule is given, for the calls that only a pass or only the time between passes takes.
     void requirePass() const;
@@ -148,16 +155,18 @@ class FrameRules final {
         for (std::size_t index = 0; index < applied.bufferCount; ++index) {
             const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.vertexBuffers[index]));
             BufferRules::checkVertex(buffer);
-            checkVertexOffset(bindings.vertexOffsets[index], buffer.size);
+            checkVertexOffset(bindings.vertexOffsets[index], buffer);
             vertexBytes[index] = buffer.size - static_cast<std::size_t>(bindings.vertexOffsets[index]);
+            vertexLabels[index].assign(buffer.label);
         }
 
         if (applied.indexType != Device::IndexType::None) {
             const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.indexBuffer));
             BufferRules::checkIndex(buffer);
-            checkIndexOffset(bindings.indexOffset);
+            checkIndexOffset(bindings.indexOffset, buffer);
             indexBytes = buffer.size;
             indexOffset = static_cast<std::size_t>(bindings.indexOffset);
+            indexLabel.assign(buffer.label);
         }
 
         bufferBlocks = 0;
@@ -193,7 +202,7 @@ class FrameRules final {
     // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, and of the rule `Uniforms` for a slot that holds no block of the program, bytes of another size than the block, or a block that a uniform buffer of the bindings feeds.
     void applyUniforms(int slot, std::size_t size);
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, without the bindings that its draws read or without a uniform block of its program fed, and of the rule `Draw` for a negative first vertex, count or number of instances, or for indices or instances past the end of their buffers.
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, without the bindings that its draws read or without a uniform block of its program fed, and of the rule `Draw` for a negative first vertex, count or number of instances, and for the hazard of indices or instances past the end of their buffers.
     void draw(int first, int count, int instances) const;
 
     // Throws `ContractError` of the rule `DebugGroup` for a group without a name, for a pop without a group, and for a pop of a group that was pushed inside the pass or the compute pass when none is open or outside it when one is.
@@ -201,8 +210,8 @@ class FrameRules final {
     void popDebugGroup();
 
     // Throws `ContractError` of the rule `BufferWrite` inside a pass or a compute pass. A write into a dynamic buffer and a copy are recorded between the passes around them, as `Device::PassDesc` describes.
-    void writeBuffer(Device::BufferUpdate update);
-    void copyBuffer();
+    void writeBuffer(Device::Buffer handle, Device::BufferUpdate update);
+    void copyBuffer(Device::Buffer destination);
 
     // Throws `ContractError` of the rule `ImageWrite` for a write of images after a pass of the frame, after mipmaps of the frame or a second time in a frame.
     void writeImages();
@@ -210,9 +219,9 @@ class FrameRules final {
     // Throws `ContractError` of the rule `Mipmaps` inside a pass.
     void generateMipmaps();
 
-    // Throws `ContractError` of the rule `PassOrder` for a read of an image inside a pass and of the rule `Readback` for a read of a buffer inside a pass.
-    void readImage() const;
-    void readBuffer() const;
+    // Throws `ContractError` of the rule `PassOrder` for a read of an image inside a pass, of the rule `Readback` for a read of a buffer inside a pass, and of the rule `Readback` for the hazard of a read of an image that a pass or a dispatch of the frame that records drew or wrote, or of a buffer that a write, a copy or a dispatch of that frame wrote, which only the commit of the frame makes readable.
+    void readImage(Device::Image handle, const ImageRules::Description& image) const;
+    void readBuffer(Device::Buffer handle, const BufferRules::Description& buffer) const;
 
     // Throws `ContractError` of the rule `PassOrder` inside a pass and of the rule `DebugGroup` while a debug group is open, and begins the next frame.
     void commit();
@@ -270,6 +279,26 @@ class FrameRules final {
         opened.targets.views = extent.views;
     }
 
+    // Throws `ContractError` of the rule `PassAttachments` for the hazard of two attachments or resolves of the pass at one mip level and layer of an image.
+    template <typename FindImage> void checkDrawnOnce(const OpenPass& opened, const FindImage& findImage) const {
+        for (std::size_t index = 0; index < opened.drawnCount; ++index) {
+            const Subresource& drawn = opened.drawn[index];
+            for (std::size_t earlier = 0; earlier < index; ++earlier) {
+                const Subresource& other = opened.drawn[earlier];
+                if (other.image == drawn.image && other.mipLevel == drawn.mipLevel && other.layer == drawn.layer) {
+                    throw ContractError(ContractError::Rule::PassAttachments, ContractError::Hazard::WriteAfterWrite, passLabel, findImage(drawn.image).label);
+                }
+            }
+        }
+    }
+
+    // Throws `ContractError` of the rule and the hazard, with the label of the pass that is open and the label of the resource.
+    [[noreturn]] void raise(ContractError::Rule rule, ContractError::Hazard hazard, std::string_view resource) const;
+
+    // Adds the id of a buffer or an image to the ones that the frame that records wrote, once.
+    static void noteWritten(std::vector<std::uint64_t>& written, std::uint64_t id);
+    void noteDispatchWrites();
+
     [[nodiscard]] static bool readsBlock(const ProgramSlots::Description& program, std::size_t slot) noexcept {
         return (program.blocks & (1U << slot)) != 0;
     }
@@ -279,14 +308,14 @@ class FrameRules final {
         std::size_t debugGroups = 0;
     };
 
-    // Throws `ContractError` of the rule `Bindings` when the buffer of the writable storage slot is bound at a uniform block or at another storage slot of the program as well, which a device may not read while a dispatch writes it.
-    static void checkWrittenOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t written);
+    // Throws `ContractError` of the rule `Bindings` when the buffer of the writable storage slot is bound at a uniform block or at another storage slot of the program as well, which a device may not read or write while a dispatch writes it.
+    void checkWrittenOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t written, const BufferRules::Description& buffer) const;
 
     // Throws `ContractError` of the rule `Bindings` when an earlier storage image slot of the program names the same mip level of the same image.
-    static void checkStorageImageOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t slot);
+    void checkStorageImageOnce(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, std::size_t slot, const ImageRules::Description& image) const;
 
     // Throws `ContractError` of the rule `Bindings` when the texture samples the mip level of an image that a storage image slot of the program writes.
-    static void checkNotStored(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, Device::Image image, const ImageRules::Description& description);
+    void checkNotStored(const Device::ComputeBindings& bindings, const ProgramSlots::Description& program, Device::Image image, const ImageRules::Description& description) const;
 
     [[nodiscard]] const PipelineRules::Description& requireComputePipeline() const;
     void requireDispatch() const;
@@ -300,8 +329,8 @@ class FrameRules final {
     void beginSwapchainPass(const Device::PassDesc& desc, std::optional<int> surfaceSamples) const;
     void open(const OpenPass& opened, bool swapchain, int surface);
     [[nodiscard]] const PipelineRules::Description& requirePipeline() const;
-    static void checkVertexOffset(int offset, std::size_t size);
-    static void checkIndexOffset(int offset);
+    void checkVertexOffset(int offset, const BufferRules::Description& buffer) const;
+    void checkIndexOffset(int offset, const BufferRules::Description& buffer) const;
     void bindUniformBuffer(std::size_t slot, const BufferRules::Description& buffer, std::size_t offset);
     void checkTexture(Device::Image image, const ImageRules::Description& description, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) const;
     [[nodiscard]] bool drewSurface(int surface) const noexcept;
@@ -314,6 +343,11 @@ class FrameRules final {
     std::array<std::size_t, Device::kMaxVertexBuffers> vertexBytes{};
     std::size_t indexBytes = 0;
     std::size_t indexOffset = 0;
+
+    // The label of the pass or the compute pass that began last, and the labels of the buffers its last bindings read vertices and indices from, which the hazards of its draws name.
+    std::string passLabel;
+    std::array<std::string, Device::kMaxVertexBuffers> vertexLabels;
+    std::string indexLabel;
     std::uint32_t appliedBlocks = 0;
     std::uint32_t bufferBlocks = 0;
 
@@ -322,8 +356,13 @@ class FrameRules final {
     std::optional<PipelineRules::Description> computePipeline;
     Device::Pipeline appliedComputePipeline{};
     bool computeBindingsApplied = false;
-    // The buffers that the dispatches write at the writable storage slots of the last compute bindings, which no indirect dispatch reads its arguments from.
+    // The buffers that the dispatches write at the writable storage slots of the last compute bindings, which no indirect dispatch reads its arguments from, and the images they write at the storage image slots.
     std::array<Device::Buffer, Device::kMaxStorageBuffers> writtenBuffers{};
+    std::array<Device::Image, Device::kMaxStorageImages> storedImages{};
+
+    // The ids of the buffers and the images that the frame that records wrote, which no readback reads before the commit of the frame.
+    std::vector<std::uint64_t> frameBuffers;
+    std::vector<std::uint64_t> frameImages;
 
     // Whether each open debug group was pushed inside a pass or a compute pass, from the oldest.
     std::vector<bool> debugGroups;

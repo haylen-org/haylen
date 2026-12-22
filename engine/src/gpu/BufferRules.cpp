@@ -1,6 +1,7 @@
 #include "gpu/BufferRules.hpp"
 
 #include <algorithm>
+#include <string>
 
 #include "haylen/gpu/ContractError.hpp"
 
@@ -43,7 +44,7 @@ BufferRules::Description BufferRules::check(const Device::BufferDesc& desc, cons
         throw ContractError(ContractError::Rule::Buffer);
     }
 
-    return {.size = size, .usage = usage, .update = desc.update};
+    return {.size = size, .usage = usage, .update = desc.update, .label = std::string(desc.label)};
 }
 
 void BufferRules::checkWrite(const Description& buffer, std::size_t offset, std::size_t size) {

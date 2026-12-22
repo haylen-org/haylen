@@ -1014,7 +1014,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
-    rules.writeBuffer(record.description.update);
+    rules.writeBuffer(buffer, record.description.update);
     if (data.empty()) {
         return;
     }
@@ -1039,7 +1039,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     BufferRecord& from = buffers.get(source.id);
     BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
-    rules.copyBuffer();
+    rules.copyBuffer(destination);
     openFrame();
 
     if (isWrittenBetweenPasses(from.description)) {
@@ -1932,11 +1932,12 @@ void Device::beginComputePass(std::string_view label) {
         return;
     }
 
-    rules.beginComputePass(capabilities);
+    rules.beginComputePass(label, capabilities);
     openFrame();
     pass = {};
     skipping = false;
     computeWrites.clear();
+    unorderedWrites.clear();
     bound.tablesSet = {};
     bound.tableCounts = {};
     if (!label.empty()) {
@@ -1980,6 +1981,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
 
     rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
     const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
+    pass.unorderedAccessCount = 0;
     bindComputeBuffers(pipeline, bindings);
     moveStorageLevels(pipeline, bindings);
 
@@ -2014,6 +2016,7 @@ void Device::bindComputeBuffers(const PipelineRecord& pipeline, const ComputeBin
         BufferRecord& record = buffers.get(buffer.id);
         if (layout.writable[slot]) {
             writeInCompute(record, buffer.id);
+            addUnorderedAccess(record.resource.Get());
             commands->SetComputeRootUnorderedAccessView(static_cast<UINT>(parameter), record.address);
             continue;
         }
@@ -2038,6 +2041,7 @@ void Device::readInCompute(BufferRecord& record, D3D12_RESOURCE_STATES state) {
     const D3D12_RESOURCE_BARRIER barrier = makeTransition(record.resource.Get(), current, wanted);
     commands->ResourceBarrier(1, &barrier);
     setListState(record, wanted);
+    std::erase(unorderedWrites, record.resource.Get());
 }
 
 // A buffer that a dispatch writes, which is always dynamic, moves into the state of unordered access until the pass ends or a dispatch reads it.
@@ -2070,8 +2074,9 @@ void Device::moveStorageLevels(const PipelineRecord& pipeline, const ComputeBind
     }
 
     for (const StorageImage& level : writtenLevels) {
+        const ImageRecord& image = images.get(level.image.id);
+        addUnorderedAccess(image.resource.Get());
         if (std::ranges::find(movedLevels, level) == movedLevels.end()) {
-            const ImageRecord& image = images.get(level.image.id);
             moveLevel(image, level.mipLevel, image.home, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         }
     }
@@ -2088,13 +2093,30 @@ void Device::returnStorageLevel(const StorageImage& level) {
     }
 }
 
-// A dispatch after another one waits for every write of unordered access before it, so it sees what they wrote.
+void Device::addUnorderedAccess(ID3D12Resource* resource) noexcept {
+    const auto added = std::span(pass.unorderedAccesses).first(pass.unorderedAccessCount);
+    if (std::ranges::find(added, resource) == added.end()) {
+        pass.unorderedAccesses[pass.unorderedAccessCount++] = resource;
+    }
+}
+
+// A dispatch waits, through a barrier of unordered access on each resource, for the earlier dispatches of the pass that wrote what it writes, so dispatches that write different resources run side by side. What it reads that an earlier dispatch wrote left the state of unordered access through a transition, which already waits for the write.
 void Device::orderDispatches() {
-    if (std::exchange(pass.dispatched, true)) {
-        D3D12_RESOURCE_BARRIER barrier{};
+    std::array<D3D12_RESOURCE_BARRIER, kMaxStorageBuffers + kMaxStorageImages> barriers{};
+    UINT barrierCount = 0;
+    for (ID3D12Resource* resource : std::span(pass.unorderedAccesses).first(pass.unorderedAccessCount)) {
+        if (std::ranges::find(unorderedWrites, resource) == unorderedWrites.end()) {
+            unorderedWrites.push_back(resource);
+            continue;
+        }
+
+        D3D12_RESOURCE_BARRIER& barrier = barriers[barrierCount++];
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-        barrier.UAV.pResource = nullptr;
-        commands->ResourceBarrier(1, &barrier);
+        barrier.UAV.pResource = resource;
+    }
+
+    if (barrierCount > 0) {
+        commands->ResourceBarrier(barrierCount, barriers.data());
     }
 }
 
@@ -2384,8 +2406,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
         return MappedReadback::lostImage();
     }
 
-    rules.readImage();
     const ImageRecord& record = images.get(image.id);
+    rules.readImage(image, record.description);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
     const auto rowBytes = static_cast<UINT>(ImageInfo::getRowBytes(description.format, width));
@@ -2415,9 +2437,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
         return MappedReadback::lostBuffer();
     }
 
-    rules.readBuffer();
-
     const BufferRecord& record = buffers.get(buffer.id);
+    rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
     ComPtr<ID3D12Resource> copy = makeBufferResource(D3D12_HEAP_TYPE_READBACK, size, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_FLAG_NONE, "haylen-readback");
     ID3D12GraphicsCommandList4& list = getTransferList();

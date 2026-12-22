@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "haylen/gpu/Device.hpp"
@@ -11,11 +12,12 @@ namespace haylen::gpu {
 // The checks of buffers against the contract and the capabilities of a device, which every device runs: a buffer has a size and at least one usage, storage and indirect arguments only on a device that has them, storage that is no stream and fits the largest storage buffer, a uniform buffer serves no other draw, an index buffer holds no vertices, an immutable buffer comes with its data and takes no copy, a stream buffer takes no copies, and writes, copies, readbacks and uniform ranges reach whole words inside buffers whose update and usages allow them.
 class BufferRules final {
   public:
-    // What a device keeps of the description of a buffer to check how the buffer is used.
+    // What a device keeps of the description of a buffer to check how the buffer is used, with the label that its hazards name.
     struct Description {
         std::size_t size = 0;
         Device::BufferUsage usage{};
         Device::BufferUpdate update = Device::BufferUpdate::Immutable;
+        std::string label;
     };
 
     // The parts of a stream buffer that a frame wrote. A frame writes each part of a stream buffer once, before any pass of the frame binds the buffer, so a device may place the writes of a frame where its draws read them.

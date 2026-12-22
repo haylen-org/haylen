@@ -936,7 +936,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
-    rules.writeBuffer(record.description.update);
+    rules.writeBuffer(buffer, record.description.update);
 
     if (record.description.update == BufferUpdate::Dynamic) {
         writeDynamic(record, offset, data);
@@ -981,7 +981,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
-    rules.copyBuffer();
+    rules.copyBuffer(destination);
 
     openEncoder();
     wgpuCommandEncoderCopyBufferToBuffer(encoder, from.buffer, sourceOffset, to.buffer, destinationOffset, size);
@@ -1596,7 +1596,7 @@ void Device::beginComputePass(std::string_view label) {
         return;
     }
 
-    rules.beginComputePass(capabilities);
+    rules.beginComputePass(label, capabilities);
     openEncoder();
     WGPUComputePassDescriptor descriptor = WGPU_COMPUTE_PASS_DESCRIPTOR_INIT;
     descriptor.label = Conversions::toText(label);
@@ -1911,8 +1911,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
         return MappedReadback::lostImage();
     }
 
-    rules.readImage();
     const ImageRecord& record = images.get(image.id);
+    rules.readImage(image, record.description);
     ImageRules::checkReadback(record.description, width, height);
     // The rows of the copy are as wide as WebGPU aligns them.
     const PixelFormat format = record.description.format;
@@ -1936,8 +1936,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
         return MappedReadback::lostBuffer();
     }
 
-    rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
+    rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
     auto staging = std::make_unique<Staging>(device, size, size, "haylen-buffer-readback");
     WGPUCommandEncoder copyEncoder = wgpuDeviceCreateCommandEncoder(device, nullptr);

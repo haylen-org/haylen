@@ -96,6 +96,53 @@ TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
     }
 }
 
+// A copy reads what the compute pass before it wrote, and the compute pass after it writes the same buffer only once the copy read it, so each step sees the one before it without a validation message.
+TEST_P(GpuComputeTest, OrdersCopiesBetweenComputePassesThatWriteOneBuffer) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    const std::array<std::int32_t, 64> first{3};
+    const std::array<std::int32_t, 64> second{5};
+    const Device::Buffer firstFactor = makeBuffer({.data = std::as_bytes(std::span(first)), .usage = {.uniform = true}, .label = "haylen-test-first-factor"});
+    const Device::Buffer secondFactor = makeBuffer({.data = std::as_bytes(std::span(second)), .usage = {.uniform = true}, .label = "haylen-test-second-factor"});
+    const std::size_t count = 1 + (2 * kGroupSize);
+    const std::vector<std::uint32_t> zeros(count);
+    const std::size_t size = count * sizeof(std::uint32_t);
+    const Device::BufferUsage usage{.storage = true, .copySource = true, .copyDestination = true};
+    const Device::Buffer filled = makeBuffer({.size = size, .usage = usage, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-filled"});
+    const Device::Buffer kept = makeBuffer({.size = size, .usage = usage, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-kept"});
+    device().writeBuffer(filled, 0, std::as_bytes(std::span(zeros)));
+    const Device::Pipeline pipeline = makeComputePipeline("fill");
+
+    Device::ComputeBindings bindings;
+    bindings.uniformBuffers[0] = {.buffer = firstFactor};
+    bindings.storageBuffers[0] = filled;
+    device().beginComputePass("haylen-test-first-fill");
+    device().applyComputePipeline(pipeline);
+    device().applyComputeBindings(bindings);
+    device().dispatch(2, 1, 1);
+    device().endComputePass();
+    device().copyBuffer(filled, 0, kept, 0, size);
+
+    bindings.uniformBuffers[0] = {.buffer = secondFactor};
+    device().beginComputePass("haylen-test-second-fill");
+    device().applyComputePipeline(pipeline);
+    device().applyComputeBindings(bindings);
+    device().dispatch(2, 1, 1);
+    device().endComputePass();
+    device().commit();
+
+    const std::vector<std::uint32_t> copied = readWords(kept, count);
+    const std::vector<std::uint32_t> refilled = readWords(filled, count);
+    EXPECT_EQ(copied[0], static_cast<std::uint32_t>(2 * kGroupSize));
+    EXPECT_EQ(refilled[0], static_cast<std::uint32_t>(4 * kGroupSize));
+    for (std::size_t index = 0; index + 1 < count; ++index) {
+        EXPECT_EQ(copied[index + 1], static_cast<std::uint32_t>(index * 3)) << "Value " << index;
+        EXPECT_EQ(refilled[index + 1], static_cast<std::uint32_t>(index * 5)) << "Value " << index;
+    }
+}
+
 // A storage image that a dispatch writes reaches the passes after it as a texture that a draw samples.
 TEST_P(GpuComputeTest, WritesStorageImagesThatDrawsSample) {
     if (!capabilities().compute) {

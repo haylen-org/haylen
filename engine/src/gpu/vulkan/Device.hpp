@@ -16,6 +16,8 @@
 
 #include <vk_mem_alloc.h>
 
+#include "gpu/AccessState.hpp"
+#include "gpu/Accesses.hpp"
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameHold.hpp"
@@ -182,13 +184,9 @@ class Device final : public gpu::Device {
     static constexpr VkDeviceSize kUniformChunkSize = VkDeviceSize{1} * 1024 * 1024;
     static constexpr VkDeviceSize kStreamBufferAlignment = 256;
 
-    // The stages and accesses of the commands that read and write buffers, which the copies into buffers wait for and make their writes visible to.
-    static constexpr VkPipelineStageFlags kBufferStages = VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
-    static constexpr VkAccessFlags kBufferAccesses = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-
-    // The stages and accesses of dispatches, which a compute pass waits for every earlier write to reach, and which each dispatch waits for the writes of the dispatch before it to reach.
-    static constexpr VkPipelineStageFlags kComputeStages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
-    static constexpr VkAccessFlags kComputeAccesses = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+    // The stages and accesses of every command that reads or writes a buffer, which the uploads of the data of new buffers make their writes visible to.
+    static constexpr VkPipelineStageFlags kBufferStages = VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    static constexpr VkAccessFlags kBufferAccesses = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
     static constexpr std::uint32_t kNoSet = 0xFFFFFFFFU;
 
     // The sample counts of the contract, whose bits are the counts as the bits of Vulkan are.
@@ -206,7 +204,7 @@ class Device final : public gpu::Device {
         bool trim = false;
     };
 
-    // A buffer, which a stream one holds once for each frame in flight at the stride, and whose current copy changes with the first write of a frame.
+    // A buffer, which a stream one holds once for each frame in flight at the stride, and whose current copy changes with the first write of a frame. A buffer that is no stream keeps the state of its accesses, from which its barriers come.
     struct BufferRecord {
         VkBuffer buffer = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
@@ -216,6 +214,7 @@ class Device final : public gpu::Device {
         std::uint32_t current = 0;
         std::uint64_t writtenSerial = 0;
         BufferRules::Description description{};
+        AccessState access{};
     };
 
     struct AttachmentView {
@@ -237,8 +236,9 @@ class Device final : public gpu::Device {
         ImageRules::Description description{};
         std::vector<AttachmentView> attachmentViews{};
         std::vector<std::uint64_t> views{};
-        // The view of each mip level of a storage image, which a storage image slot writes in the general layout that the image rests in.
+        // The view of each mip level of a storage image, which a storage image slot writes in the general layout that the image rests in, and the state of the accesses of each mip level, from which the barriers of dispatches come.
         std::vector<VkImageView> storageViews{};
+        std::vector<AccessState> levels{};
 
         // The layer of an image of another owner that the record draws into as its first layer, such as one face of a cube.
         int layer = 0;
@@ -250,6 +250,12 @@ class Device final : public gpu::Device {
         // The memory of a frame of a buffer of the platform, which holds the buffer, and the release of the frame, which runs once the GPU read it last.
         VkDeviceMemory frameMemory = VK_NULL_HANDLE;
         FrameHold frameHold{};
+    };
+
+    // A mip level of a storage image that a dispatch of the compute pass that is open wrote.
+    struct StoredLevel {
+        std::uint64_t image = 0;
+        int mipLevel = 0;
     };
 
     // Staged pixels that a copy moves into a part of an image.
@@ -466,7 +472,7 @@ class Device final : public gpu::Device {
     void clearImage(const ImageRecord& record);
     void uploadBuffer(const BufferRecord& record, std::span<const std::byte> data);
     void writeStream(BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
-    void recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, VkBuffer destination, VkDeviceSize destinationOffset, VkDeviceSize size);
+    void recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, BufferRecord& destination, VkDeviceSize destinationOffset, VkDeviceSize size, AccessState::Barrier sourceBarrier);
     void releaseImage(ImageRecord& record, std::uint64_t serial);
     void releaseProgram(ProgramRecord& record, std::uint64_t serial);
     void forgetProgramUse(std::uint64_t program, std::uint64_t serial) noexcept;
@@ -494,8 +500,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
     [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     void feedUniformBlocks(const Bindings& bindings);
-    void recordMemoryBarrier(VkPipelineStageFlags from, VkAccessFlags written, VkPipelineStageFlags to, VkAccessFlags read);
-    void prepareDispatch();
+    void recordBarrier(const AccessState::Barrier& barrier);
+    void prepareDispatch(AccessState::Barrier barrier);
+    void useImage(Image image, int mipLevel, Accesses access, AccessState::Barrier& barrier);
     void bindUniforms();
     [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, VkDeviceSize size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
@@ -564,10 +571,12 @@ class Device final : public gpu::Device {
     PassState pass;
     DrawState bound;
 
-    // The compute pipeline that the compute pass applied last with its program, and whether the pass dispatched, so the next dispatch waits for its writes.
+    // The compute pipeline that the compute pass applied last with its program and bindings, and the buffers and the mip levels of storage images that its dispatches wrote, whose writes become visible to every read that may follow when it ends.
     const PipelineRecord* computePipeline = nullptr;
     const ProgramRecord* computeProgram = nullptr;
-    bool dispatched = false;
+    ComputeBindings computeBindings{};
+    std::vector<std::uint64_t> computeBuffers;
+    std::vector<StoredLevel> computeLevels;
     bool computeLabeled = false;
     std::string labelText;
     std::vector<VkImageMemoryBarrier> imageBarriers;

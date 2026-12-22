@@ -577,4 +577,66 @@ std::string_view Conversions::describe(VkResult result) noexcept {
     }
 }
 
+VkPipelineStageFlags Conversions::toStages(Accesses accesses) noexcept {
+    VkPipelineStageFlags stages = 0;
+    if (accesses.has(Accesses::Kind::VertexInput)) {
+        stages |= VK_PIPELINE_STAGE_VERTEX_INPUT_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::Indirect)) {
+        stages |= VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::Uniform) || accesses.has(Accesses::Kind::ShaderRead)) {
+        stages |= VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::ComputeRead) || accesses.has(Accesses::Kind::ComputeWrite)) {
+        stages |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::CopyRead) || accesses.has(Accesses::Kind::CopyWrite)) {
+        stages |= VK_PIPELINE_STAGE_TRANSFER_BIT;
+    }
+
+    return stages;
+}
+
+VkAccessFlags Conversions::toAccessFlags(Accesses accesses) noexcept {
+    VkAccessFlags flags = 0;
+    if (accesses.has(Accesses::Kind::VertexInput)) {
+        flags |= VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::Indirect)) {
+        flags |= VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::Uniform)) {
+        flags |= VK_ACCESS_UNIFORM_READ_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::ShaderRead)) {
+        flags |= VK_ACCESS_SHADER_READ_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::ComputeRead)) {
+        flags |= VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::ComputeWrite)) {
+        flags |= VK_ACCESS_SHADER_WRITE_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::CopyRead)) {
+        flags |= VK_ACCESS_TRANSFER_READ_BIT;
+    }
+
+    if (accesses.has(Accesses::Kind::CopyWrite)) {
+        flags |= VK_ACCESS_TRANSFER_WRITE_BIT;
+    }
+
+    return flags;
+}
+
 } // namespace haylen::gpu::vulkan

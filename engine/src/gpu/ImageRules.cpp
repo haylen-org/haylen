@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <string>
 
 #include "gpu/ImageInfo.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -17,7 +18,7 @@ ImageRules::Description ImageRules::check(const Device::ImageDesc& desc, const D
         checkLevels(desc);
     }
 
-    return {.type = desc.type, .width = desc.width, .height = desc.height, .layers = desc.layers, .mipLevels = desc.mipLevels, .sampleCount = desc.sampleCount, .format = desc.format, .kind = desc.kind, .transient = desc.transient};
+    return {.type = desc.type, .width = desc.width, .height = desc.height, .layers = desc.layers, .mipLevels = desc.mipLevels, .sampleCount = desc.sampleCount, .format = desc.format, .kind = desc.kind, .transient = desc.transient, .label = std::string(desc.label)};
 }
 
 ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& desc, const Device::Capabilities& capabilities) {
@@ -49,7 +50,7 @@ ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& d
     }
 
     const Device::ImageKind kind = depth ? Device::ImageKind::DepthStencil : Device::ImageKind::RenderTarget;
-    return {.width = desc.width, .height = desc.height, .format = desc.format, .kind = kind, .external = true, .framebuffer = framebuffer};
+    return {.width = desc.width, .height = desc.height, .format = desc.format, .kind = kind, .external = true, .framebuffer = framebuffer, .label = std::string(desc.label)};
 }
 
 void ImageRules::checkNative(const Device::ExternalImage& desc, const NativeTexture& texture) {
@@ -123,7 +124,7 @@ ImageRules::Description ImageRules::checkView(const Description& image, const De
 
     const ImageInfo::Extent base = image.getLevelExtent(desc.baseMipLevel);
     const int layers = desc.type == Device::TextureType::Volume ? base.depth : desc.layers;
-    return {.type = desc.type, .width = base.width, .height = base.height, .layers = layers, .mipLevels = desc.mipLevels, .sampleCount = 1, .format = image.format, .kind = image.kind, .viewed = desc.image, .baseMipLevel = desc.baseMipLevel, .baseLayer = desc.baseLayer};
+    return {.type = desc.type, .width = base.width, .height = base.height, .layers = layers, .mipLevels = desc.mipLevels, .sampleCount = 1, .format = image.format, .kind = image.kind, .viewed = desc.image, .baseMipLevel = desc.baseMipLevel, .baseLayer = desc.baseLayer, .label = std::string(desc.label)};
 }
 
 // A flat view takes the one layer of its image, a cube view six faces, a cube array view whole cubes and a volume view every slice, while an array view takes any layers its image holds.

@@ -5,6 +5,7 @@
 
 #include <volk.h>
 
+#include "gpu/Accesses.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -40,6 +41,10 @@ class Conversions final {
     [[nodiscard]] static VkIndexType toIndexType(Device::IndexType type) noexcept;
     [[nodiscard]] static std::size_t getIndexSize(Device::IndexType type) noexcept;
     [[nodiscard]] static VkBufferUsageFlags toBufferUsage(const Device::BufferUsage& usage) noexcept;
+
+    // The pipeline stages and the memory accesses of a set of accesses, from which a barrier waits for the commands that made them and makes their writes visible to the ones that make them next.
+    [[nodiscard]] static VkPipelineStageFlags toStages(Accesses accesses) noexcept;
+    [[nodiscard]] static VkAccessFlags toAccessFlags(Accesses accesses) noexcept;
 
     // The name of a result code, which error messages show.
     [[nodiscard]] static std::string_view describe(VkResult result) noexcept;

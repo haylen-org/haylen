@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "gpu/Accesses.hpp"
 #include "gpu/NullDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ContractRule.hpp"
@@ -506,6 +507,106 @@ TEST_F(NullDeviceTest, ChecksTheOrderAndTheHazardsOfDispatches) {
     EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({}); }), ContractError::Rule::PassOrder);
     device.endComputePass();
     device.commit();
+}
+
+// A dispatch waits only for the writes before it of what it reads or writes and for the reads before it of what it writes, and a compute pass makes its writes visible to every read that the usages of what it wrote allow as it ends, so a later pass that reads them needs no barrier.
+TEST_F(NullDeviceTest, RecordsTheBarriersThatTheStatesOfBuffersAsk) {
+    NullDevice device;
+    const std::array<Device::StorageBinding, 2> storage{{{.slot = 0, .stage = Device::Stage::Compute, .size = 16, .writable = true}, {.slot = 1, .stage = Device::Stage::Compute, .size = 16}}};
+    const Device::Program program = device.makeProgram({.compute = {.entry = "main"}, .workgroupSize = {8, 1, 1}, .storageBuffers = storage, .label = "compute"});
+    const Device::Pipeline pipeline = device.makeComputePipeline({.program = program, .label = "compute"});
+    const Device::BufferUsage usage{.vertex = true, .storage = true};
+    const Device::Buffer first = device.makeBuffer({.size = 64, .usage = usage, .update = Device::BufferUpdate::Dynamic, .label = "first"});
+    const Device::Buffer second = device.makeBuffer({.size = 64, .usage = usage, .update = Device::BufferUpdate::Dynamic, .label = "second"});
+    Device::ComputeBindings bindings;
+
+    device.beginComputePass("write first");
+    device.applyComputePipeline(pipeline);
+    bindings.storageBuffers = {first, second};
+    device.applyComputeBindings(bindings);
+    device.dispatch(1, 1, 1);
+    device.dispatch(1, 1, 1);
+    device.endComputePass();
+
+    device.beginComputePass("write second");
+    device.applyComputePipeline(pipeline);
+    bindings.storageBuffers = {second, first};
+    device.applyComputeBindings(bindings);
+    device.dispatch(1, 1, 1);
+    device.endComputePass();
+    device.commit();
+
+    const Accesses written = Accesses::of(Accesses::Kind::ComputeWrite);
+    const Accesses read = Accesses::of(Accesses::Kind::ComputeRead);
+    const std::vector<NullDevice::BarrierRecord>& barriers = device.getLastFrame().barriers;
+    ASSERT_EQ(barriers.size(), 4U);
+    EXPECT_EQ(barriers[0].resource, "first");
+    EXPECT_EQ(barriers[0].before, written);
+    EXPECT_EQ(barriers[0].after, written);
+    EXPECT_EQ(barriers[1].resource, "first");
+    EXPECT_EQ(barriers[1].before, written);
+    EXPECT_EQ(barriers[1].after, Accesses::readsOf(usage));
+    EXPECT_EQ(barriers[2].resource, "second");
+    EXPECT_EQ(barriers[2].before, read);
+    EXPECT_EQ(barriers[2].after, written);
+    EXPECT_EQ(barriers[3].resource, "second");
+    EXPECT_EQ(barriers[3].before, written);
+    EXPECT_EQ(barriers[3].after, Accesses::readsOf(usage));
+}
+
+// A call that would race with the GPU names its hazard with the label of the pass that is open and the label of the buffer or image it reaches.
+TEST_F(NullDeviceTest, NamesThePassAndTheResourceOfEachHazard) {
+    NullDevice device;
+    const std::array<Device::TextureBinding, 1> textures{{{.slot = 0}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0}}};
+    const std::array<Device::VertexBufferLayout, 1> layouts{{{.stride = 16}}};
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Program textured = device.makeProgram({.textures = textures, .samplers = samplers, .label = "textured"});
+    const Device::Pipeline pipeline = device.makePipeline({.program = textured, .buffers = layouts, .colors = targets, .label = "textured"});
+    const Device::Image color = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "color"});
+    const Device::Buffer vertices = device.makeBuffer({.size = 64, .usage = {.vertex = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "vertices"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
+    const std::array<Device::ColorAttachment, 2> twice{{{.image = color}, {.image = color}}};
+    const Device::Image dynamic = makeDynamic(device);
+
+    const std::optional<ContractError> duplicated = test::ContractRule::caught([&] { device.beginPass({.colors = twice, .label = "twice"}); });
+    ASSERT_TRUE(duplicated.has_value());
+    EXPECT_EQ(duplicated->getRule(), ContractError::Rule::PassAttachments);
+    EXPECT_EQ(duplicated->getHazard(), ContractError::Hazard::WriteAfterWrite);
+    EXPECT_EQ(duplicated->getPass(), "twice");
+    EXPECT_EQ(duplicated->getResource(), "color");
+
+    device.writeBuffer(vertices, 0, pixels);
+    device.beginPass({.colors = colors, .label = "scene"});
+    device.applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.vertexBuffers[0] = vertices;
+    bindings.textures[0] = color;
+    bindings.samplers[0] = device.makeSampler({});
+    const std::optional<ContractError> sampled = test::ContractRule::caught([&] { device.applyBindings(bindings); });
+    ASSERT_TRUE(sampled.has_value());
+    EXPECT_EQ(sampled->getHazard(), ContractError::Hazard::SampledAttachment);
+    EXPECT_EQ(sampled->getPass(), "scene");
+    EXPECT_EQ(sampled->getResource(), "color");
+
+    bindings.textures[0] = dynamic;
+    device.applyBindings(bindings);
+    const std::optional<ContractError> outside = test::ContractRule::caught([&] { device.draw(0, 5, 1); });
+    ASSERT_TRUE(outside.has_value());
+    EXPECT_EQ(outside->getRule(), ContractError::Rule::Draw);
+    EXPECT_EQ(outside->getHazard(), ContractError::Hazard::OutOfBounds);
+    EXPECT_EQ(outside->getPass(), "scene");
+    EXPECT_EQ(outside->getResource(), "vertices");
+    device.endPass();
+
+    const std::optional<ContractError> early = test::ContractRule::caught([&] { (void)device.readBuffer(vertices, 0, 16); });
+    ASSERT_TRUE(early.has_value());
+    EXPECT_EQ(early->getRule(), ContractError::Rule::Readback);
+    EXPECT_EQ(early->getHazard(), ContractError::Hazard::ReadAfterWrite);
+    EXPECT_TRUE(early->getPass().empty());
+    EXPECT_EQ(early->getResource(), "vertices");
+    device.commit();
+    EXPECT_NO_THROW((void)device.readBuffer(vertices, 0, 16));
 }
 
 // The image that a multisampled attachment resolves into takes the pixels of the pass as it ends, so a draw of that pass never samples it.

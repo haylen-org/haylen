@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "gpu/BindingAccesses.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/ObjectRules.hpp"
@@ -134,7 +135,8 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
 
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
-    return {images.add(ImageState{.description = description, .views = {}})};
+    std::vector<AccessState> levels(desc.kind == ImageKind::Storage ? static_cast<std::size_t>(desc.mipLevels) : 0);
+    return {images.add(ImageState{.description = description, .views = {}, .levels = std::move(levels)})};
 }
 
 // An image of an owner outside the device is a handle that the null device only checks and keeps, since it draws nothing.
@@ -146,7 +148,7 @@ Device::Image NullDevice::importImage(const ExternalImage& desc) {
     const ImageRules::Description description = ImageRules::checkExternal(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ++externalImages;
-    return {images.add(ImageState{.description = description, .views = {}})};
+    return {images.add(ImageState{.description = description, .views = {}, .levels = {}})};
 }
 
 // A frame is a handle that the null device only checks, keeping its release until the image goes, since it never reads the buffer.
@@ -159,7 +161,7 @@ Device::Image NullDevice::importFrame(ExternalFrame&& desc) {
     const ImageRules::Description description = ImageRules::checkFrame(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ++frameImages;
-    return {images.add(ImageState{.description = description, .views = {}, .hold = std::move(hold)})};
+    return {images.add(ImageState{.description = description, .views = {}, .hold = std::move(hold), .levels = {}})};
 }
 
 // The image keeps the id of the view, and holds room for it before the view exists, so a view that the table holds always joins its image.
@@ -172,7 +174,7 @@ Device::Image NullDevice::makeView(const ViewDesc& desc) {
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ImageState& image = images.get(desc.image.id);
     image.views.reserve(image.views.size() + 1);
-    const std::uint64_t view = images.add(ImageState{.description = description, .views = {}});
+    const std::uint64_t view = images.add(ImageState{.description = description, .views = {}, .levels = {}});
     image.views.push_back(view);
     return {view};
 }
@@ -333,9 +335,11 @@ void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const 
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferState& state = getBuffer(buffer);
     BufferRules::checkWrite(state.description, offset, data.size());
-    rules.writeBuffer(state.description.update);
+    rules.writeBuffer(buffer, state.description.update);
     if (state.description.update != BufferUpdate::Dynamic) {
         state.stream.write(frame, offset, data.size());
+    } else {
+        useBuffer(buffer, Accesses::of(Accesses::Kind::CopyWrite));
     }
 
     if (recordingWrites) {
@@ -352,8 +356,57 @@ void NullDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer dest
 
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRules::checkCopy(source, getBuffer(source).description, sourceOffset, destination, getBuffer(destination).description, destinationOffset, size);
-    rules.copyBuffer();
+    rules.copyBuffer(destination);
+    useBuffer(source, Accesses::of(Accesses::Kind::CopyRead));
+    useBuffer(destination, Accesses::of(Accesses::Kind::CopyWrite));
     ++currentFrame.bufferCopies;
+}
+
+// A use of a buffer that is no stream waits for what its state asks, and a write that a copy makes is visible to every read that the usages of the buffer allow once the copy ends.
+void NullDevice::useBuffer(Buffer buffer, Accesses access) {
+    BufferState& state = getBuffer(buffer);
+    if (state.description.update == BufferUpdate::Stream) {
+        return;
+    }
+
+    recordBarrier(access.hasWrites() ? state.access.write(access) : state.access.read(access), state.description.label);
+    if (access.has(Accesses::Kind::CopyWrite)) {
+        recordBarrier(state.access.publish(Accesses::readsOf(state.description.usage)), state.description.label);
+    }
+}
+
+// A view reaches the mip levels of its image from the first one of its range, and only the levels of storage images keep a state.
+void NullDevice::useImage(Image image, int mipLevel, Accesses access) {
+    const ImageRules::Description& description = getImage(image);
+    ImageState& state = images.get(description.isView() ? description.viewed.id : image.id);
+    if (state.levels.empty()) {
+        return;
+    }
+
+    const int first = mipLevel >= 0 ? mipLevel : description.baseMipLevel;
+    const int count = mipLevel >= 0 ? 1 : description.mipLevels;
+    for (int level = first; level < first + count; ++level) {
+        AccessState& levelState = state.levels[static_cast<std::size_t>(level)];
+        recordBarrier(access.hasWrites() ? levelState.write(access) : levelState.read(access), description.label);
+        if (access.has(Accesses::Kind::CopyWrite)) {
+            recordBarrier(levelState.publish(Accesses::readsOfStorageImage()), description.label);
+        }
+    }
+}
+
+void NullDevice::recordBarrier(const AccessState::Barrier& barrier, const std::string& resource) {
+    if (barrier.isEmpty()) {
+        return;
+    }
+
+    if (recordedBarriers == currentFrame.barriers.size()) {
+        currentFrame.barriers.emplace_back();
+    }
+
+    BarrierRecord& record = currentFrame.barriers[recordedBarriers++];
+    record.before = barrier.before;
+    record.after = barrier.after;
+    record.resource.assign(resource);
 }
 
 void NullDevice::writeImages(std::span<const ImageWrite> writes) {
@@ -393,8 +446,14 @@ void NullDevice::generateMipmaps(Image image) {
     }
 
     rules.requireNoPass(ContractError::Rule::Mipmaps);
-    ImageRules::checkMipmaps(getImage(image), features);
+    const ImageRules::Description& description = getImage(image);
+    ImageRules::checkMipmaps(description, features);
     rules.generateMipmaps();
+    useImage(image, 0, Accesses::of(Accesses::Kind::CopyRead));
+    for (int level = 1; level < description.mipLevels; ++level) {
+        useImage(image, level, Accesses::of(Accesses::Kind::CopyWrite));
+    }
+
     ++currentFrame.mipmapGenerations;
 }
 
@@ -457,6 +516,7 @@ void NullDevice::applyPipeline(Pipeline pipeline) {
     const PipelineState& state = pipelines.get(pipeline.id);
     PipelineRules::requireCompiled(isPipelineCompiling(pipeline) ? PipelineRules::Compile::Running : PipelineRules::Compile::Done);
     rules.applyPipeline(pipeline, state.description);
+    appliedPipeline = pipeline.id;
     currentFrame.passes[recordedPasses - 1].masks.push_back(state.firstMask);
 }
 
@@ -466,6 +526,8 @@ void NullDevice::applyBindings(const Bindings& bindings) {
     }
 
     rules.applyBindings(bindings, features, [this](Buffer buffer) { return bindBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    const PipelineRules::Description& pipeline = pipelines.get(appliedPipeline).description;
+    BindingAccesses::forDraw(bindings, pipeline, [this](Buffer buffer, Accesses access) { useBuffer(buffer, access); }, [this](Image image, int mipLevel, Accesses access) { useImage(image, mipLevel, access); });
 }
 
 void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
@@ -525,12 +587,12 @@ void NullDevice::endPass() {
     rules.endPass();
 }
 
-void NullDevice::beginComputePass(std::string_view) {
+void NullDevice::beginComputePass(std::string_view label) {
     if (isLost()) {
         return;
     }
 
-    rules.beginComputePass(features);
+    rules.beginComputePass(label, features);
     ++currentFrame.computePasses;
 }
 
@@ -540,6 +602,7 @@ void NullDevice::applyComputePipeline(Pipeline pipeline) {
     }
 
     rules.applyComputePipeline(pipeline, pipelines.get(pipeline.id).description);
+    computePipeline = pipeline.id;
 }
 
 void NullDevice::applyComputeBindings(const ComputeBindings& bindings) {
@@ -548,6 +611,7 @@ void NullDevice::applyComputeBindings(const ComputeBindings& bindings) {
     }
 
     rules.applyComputeBindings(bindings, features, [this](Buffer buffer) { return bindBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    computeBindings = bindings;
 }
 
 void NullDevice::dispatch(int x, int y, int z) {
@@ -556,6 +620,7 @@ void NullDevice::dispatch(int x, int y, int z) {
     }
 
     rules.dispatch(x, y, z, features);
+    prepareDispatch();
     ++currentFrame.dispatches;
 }
 
@@ -565,15 +630,55 @@ void NullDevice::dispatchIndirect(Buffer buffer, std::size_t offset) {
     }
 
     rules.dispatchIndirect(buffer, ObjectRules::require(bindBuffer(buffer)), offset);
+    useBuffer(buffer, Accesses::of(Accesses::Kind::Indirect));
+    prepareDispatch();
     ++currentFrame.dispatches;
 }
 
+// A dispatch waits for the writes before it that it reads or writes, and for the reads before it of what it writes, and keeps what it writes for the end of the pass.
+void NullDevice::prepareDispatch() {
+    const ProgramSlots::Description& program = pipelines.get(computePipeline).description.program;
+    // clang-format off
+    BindingAccesses::forDispatch(computeBindings, program,
+        [this](Buffer buffer, Accesses access) {
+            useBuffer(buffer, access);
+            if (access.hasWrites() && std::ranges::find(computeBuffers, buffer.id) == computeBuffers.end()) {
+                computeBuffers.push_back(buffer.id);
+            }
+        },
+        [this](Image image, int mipLevel, Accesses access) {
+            useImage(image, mipLevel, access);
+            const bool kept = std::ranges::any_of(computeLevels, [&image, mipLevel](const StoredLevel& level) { return level.image == image.id && level.mipLevel == mipLevel; });
+            if (access.hasWrites() && !kept) {
+                computeLevels.push_back({.image = image.id, .mipLevel = mipLevel});
+            }
+        });
+    // clang-format on
+}
+
+// The writes of the pass become visible to every read that may follow, as a device that places no barrier inside a pass needs.
 void NullDevice::endComputePass() {
     if (isLost()) {
         return;
     }
 
     rules.endComputePass();
+    for (const std::uint64_t id : computeBuffers) {
+        BufferState* state = buffers.find(id);
+        if (state != nullptr) {
+            recordBarrier(state->access.publish(Accesses::readsOf(state->description.usage)), state->description.label);
+        }
+    }
+
+    for (const StoredLevel& level : computeLevels) {
+        ImageState* image = images.find(level.image);
+        if (image != nullptr) {
+            recordBarrier(image->levels[static_cast<std::size_t>(level.mipLevel)].publish(Accesses::readsOfStorageImage()), image->description.label);
+        }
+    }
+
+    computeBuffers.clear();
+    computeLevels.clear();
 }
 
 void NullDevice::pushDebugGroup(std::string_view name) {
@@ -628,6 +733,16 @@ void NullDevice::commit() {
         kept.groups.assign(made.groups);
     }
 
+    lastFrame.barriers.resize(recordedBarriers);
+    for (std::size_t index = 0; index < recordedBarriers; ++index) {
+        const BarrierRecord& made = currentFrame.barriers[index];
+        BarrierRecord& kept = lastFrame.barriers[index];
+        kept.before = made.before;
+        kept.after = made.after;
+        kept.resource.assign(made.resource);
+    }
+
+    recordedBarriers = 0;
     lastFrame.computePasses = std::exchange(currentFrame.computePasses, 0);
     lastFrame.dispatches = std::exchange(currentFrame.dispatches, 0);
     lastFrame.imageWrites = std::exchange(currentFrame.imageWrites, 0);
@@ -723,9 +838,10 @@ std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, 
         return MappedReadback::lostImage();
     }
 
-    rules.readImage();
     const ImageRules::Description& description = getImage(image);
+    rules.readImage(image, description);
     ImageRules::checkReadback(description, width, height);
+    useImage(image, 0, Accesses::of(Accesses::Kind::CopyRead));
     const std::size_t rowBytes = ImageInfo::getRowBytes(description.format, width);
     auto staging = std::make_unique<Staging>(rowBytes * static_cast<std::size_t>(height), rowBytes);
     return std::make_unique<MappedReadback>(std::move(staging), MappedReadback::Pixels{.format = description.format, .layout = layout, .width = width, .height = height});
@@ -736,8 +852,10 @@ std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::siz
         return MappedReadback::lostBuffer();
     }
 
-    rules.readBuffer();
-    BufferRules::checkRead(getBuffer(buffer).description, offset, size);
+    const BufferRules::Description& description = getBuffer(buffer).description;
+    rules.readBuffer(buffer, description);
+    BufferRules::checkRead(description, offset, size);
+    useBuffer(buffer, Accesses::of(Accesses::Kind::CopyRead));
     return std::make_unique<MappedReadback>(std::make_unique<Staging>(size, size), size);
 }
 

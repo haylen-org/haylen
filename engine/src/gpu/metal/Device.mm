@@ -1547,7 +1547,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     native->rules.requireNoPass(ContractError::Rule::BufferWrite);
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     BufferRules::checkWrite(entry.description, offset, data.size());
-    native->rules.writeBuffer(entry.description.update);
+    native->rules.writeBuffer(buffer, entry.description.update);
 
     if (entry.description.update == BufferUpdate::Stream) {
         openFrame();
@@ -1574,7 +1574,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     const Native::BufferEntry& from = native->requireBuffer(source);
     const Native::BufferEntry& to = native->requireBuffer(destination);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
-    native->rules.copyBuffer();
+    native->rules.copyBuffer(destination);
 
     prepareCopy();
     @autoreleasepool {
@@ -2003,7 +2003,7 @@ void Device::beginComputePass(std::string_view label) {
         return;
     }
 
-    native->rules.beginComputePass(native->capabilities);
+    native->rules.beginComputePass(label, native->capabilities);
     openFrame();
     endPendingPass();
     ++native->passSerial;
@@ -2413,8 +2413,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
         return MappedReadback::lostImage();
     }
 
-    native->rules.readImage();
     const Native::ImageEntry& entry = native->requireImage(image);
+    native->rules.readImage(image, entry.description);
     ImageRules::checkReadback(entry.description, width, height);
     const PixelFormat format = entry.description.format;
     const std::size_t rowBytes = ImageInfo::getRowBytes(format, width);
@@ -2431,8 +2431,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
         return MappedReadback::lostBuffer();
     }
 
-    native->rules.readBuffer();
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
+    native->rules.readBuffer(buffer, entry.description);
     BufferRules::checkRead(entry.description, offset, size);
     auto staging = std::make_unique<Staging>(native->queue, size, size);
     [staging->getBlit() copyFromBuffer:entry.buffer sourceOffset:offset toBuffer:staging->getBuffer() destinationOffset:0 size:size];

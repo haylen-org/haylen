@@ -749,7 +749,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
-    rules.writeBuffer(record.description.update);
+    rules.writeBuffer(buffer, record.description.update);
     if (data.empty()) {
         return;
     }
@@ -805,7 +805,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
-    rules.copyBuffer();
+    rules.copyBuffer(destination);
     openFrame();
 
     const D3D11_BOX box{.left = static_cast<UINT>(sourceOffset), .top = 0, .front = 0, .right = static_cast<UINT>(sourceOffset + size), .bottom = 1, .back = 1};
@@ -1590,7 +1590,7 @@ void Device::beginComputePass(std::string_view label) {
         return;
     }
 
-    rules.beginComputePass(capabilities);
+    rules.beginComputePass(label, capabilities);
     openFrame();
     pass = {};
     skipping = false;
@@ -1891,8 +1891,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
         return MappedReadback::lostImage();
     }
 
-    rules.readImage();
     const ImageRecord& record = images.get(image.id);
+    rules.readImage(image, record.description);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
     openFrame();
@@ -1937,8 +1937,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
         return MappedReadback::lostBuffer();
     }
 
-    rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
+    rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
     openFrame();
 

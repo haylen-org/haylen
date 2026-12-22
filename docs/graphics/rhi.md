@@ -491,7 +491,56 @@ device.dispatchIndirect(arguments, 0);
 device.endComputePass();
 ```
 
-Each dispatch sees what the dispatches before it wrote, and every pass, copy and readback after the compute pass sees what the pass wrote, so a renderer places no barrier of its own. Each device orders the work the way its API asks: Metal tracks the hazards of its resources, WebGPU and Direct3D 11 order the writes of each dispatch before the work after it, Vulkan places memory barriers before the pass, between its dispatches and after it, Direct3D 12 places barriers of unordered access between the dispatches and moves the buffers and the mip levels that they write between their states, and OpenGL and OpenGL ES call `glMemoryBarrier` after each dispatch. `FrameRules` keeps the rules of a compute pass for every device: a dispatch comes after a compute pipeline and its bindings, a draw pass never opens inside a compute pass, a storage buffer or a mip level of a storage image that the bindings write is bound once, a texture never samples the mip level that a storage image of the same bindings writes, and an indirect dispatch never reads its counts from a buffer that its bindings write. A call that breaks one of them throws `gpu::ContractError` of the rule `PassOrder`, `PipelineState`, `Bindings` or `Dispatch`.
+Each dispatch sees what the dispatches before it wrote, and every pass, copy and readback after the compute pass sees what the pass wrote, so a renderer places no barrier of its own. Each device orders the work the way its API asks, as [barriers and hazards](#barriers-and-hazards) describes. `FrameRules` keeps the rules of a compute pass for every device: a dispatch comes after a compute pipeline and its bindings, a draw pass never opens inside a compute pass, a storage buffer or a mip level of a storage image that the bindings write is bound once, a texture never samples the mip level that a storage image of the same bindings writes, and an indirect dispatch never reads its counts from a buffer that its bindings write. A call that breaks one of them throws `gpu::ContractError` of the rule `PassOrder`, `PipelineState`, `Bindings` or `Dispatch`.
+
+## Barriers and hazards
+
+A GPU runs commands side by side, so a command that reads what an earlier one wrote waits for that write, and a command that writes what earlier ones read or wrote waits for them. Such a wait is a barrier. The renderers never place one: every device knows what each command reads and writes and orders the work itself.
+
+The devices of Vulkan and Direct3D 12 derive their barriers from the state of each resource. The device keeps an `AccessState` of `engine/src/gpu/AccessState.hpp` for every buffer that is no stream and for every mip level of a storage image. A state holds the kind of access that wrote last, the reads that already see that write and the reads since it. A use asks the state for its barrier: a read waits only for a write that it does not see yet, and a write waits for every access before it. The kinds of access are the bits of `gpu::Accesses`: vertex input, indirect arguments, uniform reads, shader reads, compute reads and writes, and copy reads and writes. `BindingAccesses` tells every device the same accesses of a draw or a dispatch from its bindings.
+
+- A dispatch waits, in one barrier, for the writes before it of what it reads or writes and for the reads before it of what it writes, so two dispatches that touch different resources run side by side.
+- A compute pass makes its writes visible, as it ends, to every read that the usages of what it wrote allow, so the passes after it need no barrier inside their render passes.
+- A copy into a buffer waits for what its source and its destination ask and makes its write visible to every read that the usages of the destination allow.
+- Images that passes draw into rest in one layout between passes, and the transitions in and out of a pass carry their own barriers.
+
+Vulkan records each barrier as one memory barrier with the stages and accesses that the states ask for, which costs the GPU no more than a barrier for each resource. Direct3D 12 moves buffers and mip levels between its resource states through transitions, which wait for the accesses they leave, and places a barrier of unordered access before a dispatch only on the resources that an earlier dispatch of the pass wrote and that it writes too. Metal tracks the hazards of its resources, WebGPU and Direct3D 11 order the writes of each dispatch before the work after it, and OpenGL and OpenGL ES call `glMemoryBarrier` after each dispatch.
+
+The null device keeps the same states and records each barrier in `FrameRecord::barriers`, with the accesses it waits for, the accesses it makes visible and the label of the resource, so the engine tests check which barriers a frame needs:
+
+```cpp
+gpu::NullDevice device;
+device.beginComputePass("simulate");
+device.applyComputePipeline(pipeline);
+device.applyComputeBindings(bindings);
+device.dispatch(64, 1, 1);
+device.dispatch(64, 1, 1);
+device.endComputePass();
+device.commit();
+
+for (const gpu::NullDevice::BarrierRecord& barrier : device.getLastFrame().barriers) {
+    std::println("{} waits for {} before {}.", barrier.resource, barrier.before.bits, barrier.after.bits);
+}
+```
+
+A call that would race with the GPU breaks the contract, and its `gpu::ContractError` names the hazard with `getHazard`, the label of the open pass with `getPass` and the label of the buffer or image with `getResource`, while its message stays the same internal error:
+
+| Hazard | When |
+| --- | --- |
+| `ReadAfterWrite` | A readback reads a buffer or an image that the frame that records wrote, an indirect dispatch reads its counts from a buffer that its bindings write, or the bindings of a dispatch read what they write. |
+| `WriteAfterWrite` | Two attachments or resolves of a pass reach one mip level and layer of an image, or the bindings of a dispatch write one buffer or mip level twice. |
+| `SampledAttachment` | A draw samples a mip level and a layer that its pass draws or resolves into. |
+| `OutOfBounds` | A draw reads vertices or indices past the end of its buffers, a vertex or index offset lies past them, or an indirect dispatch reads its counts past the end of its buffer. |
+
+```cpp
+try {
+    device.applyBindings(bindings);
+} catch (const gpu::ContractError& error) {
+    if (error.getHazard() == gpu::ContractError::Hazard::SampledAttachment) {
+        std::println("The pass {} samples {}, which it draws into.", error.getPass(), error.getResource());
+    }
+}
+```
 
 Each graphics API binds what a compute program writes in its own way:
 
@@ -676,6 +725,7 @@ A frame capture records every command of the device during some frames into a fi
 - Stream buffers and dynamic images take their data before the passes that read them, once a frame.
 - A compute pass opens only on a device with `compute`, outside every pass, and runs each dispatch after a compute pipeline and its bindings, with workgroups within `maxWorkgroupCount`, while no draw pass opens inside it.
 - The bindings of a compute pass bind a storage buffer of the update `Dynamic` at each writable slot and a mip level of a storage image of its type and format at each storage image slot, bind what they write once, sample no mip level that they write, and an indirect dispatch reads its counts from a buffer of the usage `indirect` that they do not write.
+- No readback reads a buffer or an image that the frame that records wrote, and every hazard names its pass and its resource, as [barriers and hazards](#barriers-and-hazards) lists.
 - Debug groups close inside the pass that opened them, and the surface goes and comes back in turn.
 - A readback reads a region inside a color render target of one sample, or inside the first slice of a volume, and hands its pixels over once.
 - The swapchain passes of a frame into one surface follow one another.

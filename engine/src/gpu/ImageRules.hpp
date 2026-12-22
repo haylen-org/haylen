@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <string>
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ProgramSlots.hpp"
@@ -11,7 +12,7 @@ namespace haylen::gpu {
 // The checks of images and their views against the contract and the capabilities of a device, which every device runs: the type, size, layers, mip levels, samples, format and kind of an image with the pixels of every level of a texture, the images of owners outside the device, the ranges of views, the writes into mip levels and layers of dynamic images, the images that generate their mip levels, and the parts of an image that a draw samples. A description that passes fits the device, so only a device that has no room for the image refuses it after.
 class ImageRules final {
   public:
-    // What a device keeps of an image or a view to check how it is used: its type, the size of its first mip level, its layers, mip levels, samples, format and kind, whether it is transient, whether an owner outside the device keeps it to draw into, whether it is the framebuffer of such an owner, whether it is a frame of a buffer of the platform that draws sample, and for a view the image it views with the first mip level and layer of its range there.
+    // What a device keeps of an image or a view to check how it is used: its type, the size of its first mip level, its layers, mip levels, samples, format and kind, whether it is transient, whether an owner outside the device keeps it to draw into, whether it is the framebuffer of such an owner, whether it is a frame of a buffer of the platform that draws sample, for a view the image it views with the first mip level and layer of its range there, and the label that its hazards name.
     struct Description {
         Device::TextureType type = Device::TextureType::Flat;
         int width = 0;
@@ -28,6 +29,7 @@ class ImageRules final {
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;
+        std::string label;
 
         [[nodiscard]] bool isView() const noexcept {
             return viewed.isValid();

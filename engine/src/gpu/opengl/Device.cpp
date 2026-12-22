@@ -948,7 +948,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
-    rules.writeBuffer(record.description.update);
+    rules.writeBuffer(buffer, record.description.update);
     if (data.empty()) {
         return;
     }
@@ -979,7 +979,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
-    rules.copyBuffer();
+    rules.copyBuffer(destination);
 
     state.bindBuffer(Gl::kCopyReadBuffer, from.name);
     state.bindBuffer(Gl::kCopyWriteBuffer, to.name);
@@ -1682,7 +1682,7 @@ void Device::beginComputePass(std::string_view label) {
         return;
     }
 
-    rules.beginComputePass(capabilities);
+    rules.beginComputePass(label, capabilities);
     beginFrame();
     pass = {};
     applied = nullptr;
@@ -1942,8 +1942,8 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
         return MappedReadback::lostImage();
     }
 
-    rules.readImage();
     const ImageRecord& record = images.get(image.id);
+    rules.readImage(image, record.description);
     ImageRules::checkReadback(record.description, width, height);
     const Gl::Uint framebuffer = getSingleFramebuffer(image, 0, 0, "haylen-readback");
 
@@ -1965,9 +1965,8 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
         return MappedReadback::lostBuffer();
     }
 
-    rules.readBuffer();
-
     const BufferRecord& record = buffers.get(buffer.id);
+    rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
     if (context->isLost()) {
         throw std::runtime_error("The OpenGL device stopped working, so it reads back no buffer.");
