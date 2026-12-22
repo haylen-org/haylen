@@ -21,12 +21,13 @@
 #include "3d/navigation/recast/TileIndex.hpp"
 #include "3d/navigation/recast/TileLayer.hpp"
 #include "3d/navigation/recast/TileMesh.hpp"
+#include "haylen/3d/navigation/Backend3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // What a navigation mesh owns: its settings and grid, the stored tiles of every column with the tiles of Detour made from them, its links and obstacles, the columns that wait for a rebuild and the query of the frame thread.
-struct NavMesh3D::State : std::enable_shared_from_this<NavMesh3D::State> {
+struct NavMeshState {
     // A column of the grid: what it stores, the tiles of Detour in place, the geometry of a bake that waits for it, and whether it waits for a rebuild or one runs.
     struct Column {
         std::vector<TileMesh> meshes;
@@ -60,12 +61,12 @@ struct NavMesh3D::State : std::enable_shared_from_this<NavMesh3D::State> {
     struct Bake {
         core::JobSystem* jobs = nullptr;
         std::shared_ptr<const SourceGeometry3D> source;
-        std::unique_ptr<State> state;
+        std::unique_ptr<NavMeshState> state;
         std::unique_ptr<TileIndex> index;
         std::atomic<std::size_t> remaining{0};
         std::mutex mutex;
         std::string error;
-        BuildCallback callback;
+        navigation3d::Backend3D::BakeCallback callback;
     };
 
     static constexpr std::size_t kLayerHeadroom = 4;
@@ -95,12 +96,12 @@ struct NavMesh3D::State : std::enable_shared_from_this<NavMesh3D::State> {
     RandomPoints::Buffers randomBuffers;
 
     // Bakes every column of the geometry, one after the other or in jobs, and makes the mesh from what they made.
-    [[nodiscard]] static std::unique_ptr<State> bake(const SourceGeometry3D& source, const NavMeshSettings3D& settings);
-    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback);
+    [[nodiscard]] static std::unique_ptr<NavMeshState> bake(const SourceGeometry3D& source, const NavMeshSettings3D& settings);
+    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, navigation3d::Backend3D::BakeCallback callback);
     static void indexBake(const std::shared_ptr<Bake>& bake);
     static void bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t index);
     static void deliverBake(const std::shared_ptr<Bake>& bake);
-    [[nodiscard]] static std::unique_ptr<State> make(const NavMeshFile::Contents& contents);
+    [[nodiscard]] static std::unique_ptr<NavMeshState> make(const NavMeshFile::Contents& contents);
     [[nodiscard]] static Built buildColumn(const NavMeshSettings3D& settings, const TileGrid& grid, Work work);
 
     [[nodiscard]] NavMeshFile::Contents getContents() const;
@@ -121,7 +122,7 @@ struct NavMesh3D::State : std::enable_shared_from_this<NavMesh3D::State> {
     [[nodiscard]] dtNavMeshQuery& getQuery(std::size_t maxNodes);
 
     // The location of a point on a polygon, with the area of the polygon.
-    [[nodiscard]] Location locate(dtPolyRef polygon, const std::array<float, 3>& position) const;
+    [[nodiscard]] NavMesh3D::Location locate(dtPolyRef polygon, const std::array<float, 3>& position) const;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

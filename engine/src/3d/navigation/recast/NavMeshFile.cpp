@@ -13,7 +13,7 @@
 #include "content/format/BinaryWriter.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 void NavMeshFile::writeFloat(content::BinaryWriter& writer, float value) {
     writer.write(std::bit_cast<std::uint32_t>(value));
@@ -448,4 +448,4 @@ NavMeshFile::Contents NavMeshFile::decode(std::span<const std::uint8_t> bytes, s
     return contents;
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

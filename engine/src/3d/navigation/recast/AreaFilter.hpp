@@ -6,7 +6,7 @@
 
 #include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // The filter of Detour that a `NavQueryFilter3D` turns into: it passes the polygons of the areas the filter does not exclude and weighs each step by the cost of the area of its polygon.
 class AreaFilter final : public dtQueryFilter {
@@ -19,4 +19,4 @@ class AreaFilter final : public dtQueryFilter {
     std::uint64_t excludedAreas = 0;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

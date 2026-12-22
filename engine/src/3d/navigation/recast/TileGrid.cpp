@@ -4,7 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 TileGrid TileGrid::make(const NavMeshSettings3D& settings, const math::Box3D& area) {
     TileGrid grid;
@@ -50,4 +50,4 @@ TileGrid::Range TileGrid::getRange(const math::Box3D& area) const noexcept {
     return range;
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

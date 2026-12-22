@@ -275,7 +275,8 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.gltf` | The reader of glTF files. | Nothing |
 | `haylen.graphics3d` | The 3D renderer with the particles, trails and ribbons of 3D. | `haylen.gltf` and `haylen.animation3d` |
 | `haylen.navigation2d` | The navigation meshes, paths and agents of 2D. | Nothing |
-| `haylen.navigation3d` | The navigation of 3D with Recast and the terrains of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
+| `haylen.navigation3d` | The navigation of 3D with its registry of backends, and the terrains of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
+| `haylen.navigation3d.recast` | The backend `recast` of 3D navigation, with Recast and Detour. | `haylen.navigation3d` |
 | `haylen.particles2d` | The particles of 2D. | `haylen.physics2d` |
 | `haylen.physics2d` | The 2D physics worlds and their registry of backends. | Nothing |
 | `haylen.physics2d.box2d` | The backend `box2d` of 2D physics, with Box2D. | `haylen.physics2d` |

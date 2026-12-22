@@ -27,7 +27,9 @@ class DebugDrawClient;
 
 namespace haylen::navigation3d {
 
-// Many agents that walk a navigation mesh together: each one follows a corridor of polygons toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the walls near it and of the other agents on the plane of the mesh by sampling the velocities that do not hit them soon, and crosses the links on its way by their kind. Every agent and buffer is allocated when the crowd is made, so a step allocates no more as agents move. The work of each agent spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives.
+class CrowdBackend3D;
+
+// Many agents that walk a navigation mesh together: each one follows a corridor of polygons toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the walls near it and of the other agents on the plane of the mesh by sampling the velocities that do not hit them soon, and crosses the links on its way by their kind. Every agent and buffer is allocated when the crowd is made, so a step allocates no more as agents move. The work of each agent spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives. The crowd checks every value and hands it to the part that the backend of its mesh made for it.
 class Crowd3D final {
   public:
     using AgentId = std::uint32_t;
@@ -147,9 +149,12 @@ class Crowd3D final {
     static const Options kDefaultOptions;
 
   private:
-    struct State;
+    // Throws `std::invalid_argument` for an agent that the crowd does not hold.
+    void requireAgent(AgentId id) const;
 
-    std::unique_ptr<State> state;
+    Options options;
+    std::size_t filterCount = 1;
+    std::unique_ptr<CrowdBackend3D> backend;
 };
 
 } // namespace haylen::navigation3d

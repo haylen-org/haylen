@@ -19,10 +19,10 @@
 #include "3d/navigation/recast/NavMeshState.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // What a crowd owns: its agents in fixed slots, the filters they name, the proximity grid that finds neighbors, the path queue that plans long paths within the budget of a step, and one query of the mesh and of avoidance for each thread that steps agents.
-struct Crowd3D::State {
+struct CrowdState {
     static constexpr std::size_t kMaxNeighbors = 6;
     static constexpr std::size_t kMaxCorners = 4;
     static constexpr std::size_t kLocalNodes = 512;
@@ -70,8 +70,8 @@ struct Crowd3D::State {
     struct Agent {
         bool active = false;
         std::uint16_t generation = 0;
-        AgentOptions options;
-        AgentState state = AgentState::Invalid;
+        Crowd3D::AgentOptions options;
+        Crowd3D::AgentState state = Crowd3D::AgentState::Invalid;
         Target target = Target::None;
         dtPathCorridor corridor;
         dtLocalBoundary boundary;
@@ -103,13 +103,13 @@ struct Crowd3D::State {
         std::unique_ptr<dtObstacleAvoidanceQuery, decltype(&dtFreeObstacleAvoidanceQuery)> avoidance{nullptr, &dtFreeObstacleAvoidanceQuery};
     };
 
-    using Phase = void (State::*)(Agent& agent, Workspace& workspace, float deltaSeconds);
+    using Phase = void (CrowdState::*)(Agent& agent, Workspace& workspace, float deltaSeconds);
 
-    std::shared_ptr<NavMesh3D::State> mesh;
-    Options options;
+    std::shared_ptr<NavMeshState> mesh;
+    Crowd3D::Options options;
     std::array<float, 3> placementExtents{};
     std::unique_ptr<Agent[]> agents;
-    std::vector<AgentId> ids;
+    std::vector<Crowd3D::AgentId> ids;
     std::vector<std::size_t> active;
     std::vector<AreaFilter> filters;
     std::unique_ptr<dtProximityGrid, decltype(&dtFreeProximityGrid)> grid{nullptr, &dtFreeProximityGrid};
@@ -118,16 +118,16 @@ struct Crowd3D::State {
     std::vector<Workspace> workspaces;
     std::vector<std::size_t> freeWorkspaces;
     std::mutex workspaceMutex;
-    std::vector<LinkEntry> linkEntries;
+    std::vector<Crowd3D::LinkEntry> linkEntries;
     std::array<dtObstacleAvoidanceParams, 4> avoidance{};
 
-    State(const NavMesh3D& navMesh, const Options& crowdOptions);
+    CrowdState(std::shared_ptr<NavMeshState> navMesh, const Crowd3D::Options& crowdOptions);
 
-    [[nodiscard]] static AgentId makeId(std::size_t slot, std::uint16_t generation) noexcept {
-        return (static_cast<AgentId>(generation) << 16U) | static_cast<AgentId>(slot);
+    [[nodiscard]] static Crowd3D::AgentId makeId(std::size_t slot, std::uint16_t generation) noexcept {
+        return (static_cast<Crowd3D::AgentId>(generation) << 16U) | static_cast<Crowd3D::AgentId>(slot);
     }
-    [[nodiscard]] std::optional<std::size_t> findSlot(AgentId id) const noexcept;
-    [[nodiscard]] std::size_t requireSlot(AgentId id) const;
+    [[nodiscard]] std::optional<std::size_t> findSlot(Crowd3D::AgentId id) const noexcept;
+    [[nodiscard]] std::size_t requireSlot(Crowd3D::AgentId id) const;
     [[nodiscard]] Workspace& getMainWorkspace() noexcept {
         return workspaces.front();
     }
@@ -137,7 +137,6 @@ struct Crowd3D::State {
 
     // Gives the crowd a workspace for each thread that may step agents at once.
     void addWorkspaces(std::size_t count);
-    void validate(const AgentOptions& agentOptions) const;
     void rebuildIds();
     void requestTarget(Agent& agent, dtPolyRef polygon, const std::array<float, 3>& position, bool replan);
 
@@ -160,4 +159,4 @@ struct Crowd3D::State {
     void crossLinks(float deltaSeconds);
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

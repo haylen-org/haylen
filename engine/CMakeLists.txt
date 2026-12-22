@@ -1585,7 +1585,9 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/WheeledConstraint3D.cpp
 )
 # The navigation of 3D also holds the terrains, which bake navigation meshes and colliders and draw through the 3D renderer.
-haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d LIBRARIES haylen-recast SOURCES
+haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
+    src/3d/navigation/Backend3D.cpp
+    src/3d/navigation/BackendRegistry3D.cpp
     src/3d/navigation/Crowd3D.cpp
     src/3d/navigation/NavMesh3D.cpp
     src/3d/navigation/NavMeshSettings3D.cpp
@@ -1600,22 +1602,28 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/VolumeBaker3D.cpp
     src/3d/navigation/VolumeSearch3D.cpp
     src/3d/navigation/Wanderer3D.cpp
-    src/3d/navigation/recast/AreaFilter.cpp
-    src/3d/navigation/recast/CrowdState.cpp
-    src/3d/navigation/recast/LayerCodec.cpp
-    src/3d/navigation/recast/NavMeshFile.cpp
-    src/3d/navigation/recast/NavMeshState.cpp
-    src/3d/navigation/recast/PolygonValidator.cpp
-    src/3d/navigation/recast/RandomPoints.cpp
-    src/3d/navigation/recast/TileAssembler.cpp
-    src/3d/navigation/recast/TileBaker.cpp
-    src/3d/navigation/recast/TileGrid.cpp
-    src/3d/navigation/recast/TileIndex.cpp
     src/3d/terrain/Terrain3D.cpp
     src/3d/terrain/TerrainLod3D.cpp
     src/3d/terrain/TerrainScatter3D.cpp
     src/3d/terrain/TerrainSurface3D.cpp
     src/3d/terrain/TerrainTiles3D.cpp
+)
+haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast::Recast3DPlugin HEADER haylen/3d/navigation/recast/Recast3DPlugin.hpp NEEDS haylen.navigation3d LIBRARIES haylen-recast SOURCES
+    src/3d/navigation/recast/AreaFilter.cpp
+    src/3d/navigation/recast/Backend3D.cpp
+    src/3d/navigation/recast/CrowdBackend3D.cpp
+    src/3d/navigation/recast/CrowdState.cpp
+    src/3d/navigation/recast/LayerCodec.cpp
+    src/3d/navigation/recast/NavMeshBackend3D.cpp
+    src/3d/navigation/recast/NavMeshFile.cpp
+    src/3d/navigation/recast/NavMeshState.cpp
+    src/3d/navigation/recast/PolygonValidator.cpp
+    src/3d/navigation/recast/RandomPoints.cpp
+    src/3d/navigation/recast/Recast3DPlugin.cpp
+    src/3d/navigation/recast/TileAssembler.cpp
+    src/3d/navigation/recast/TileBaker.cpp
+    src/3d/navigation/recast/TileGrid.cpp
+    src/3d/navigation/recast/TileIndex.cpp
 )
 haylen_add_plugin(haylen.audio.miniaudio CLASS haylen::audio::MiniaudioPlugin HEADER haylen/audio/MiniaudioPlugin.hpp LIBRARIES haylen-miniaudio SOURCES
     src/audio/MiniaudioDecoder.cpp

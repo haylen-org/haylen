@@ -13,6 +13,7 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
+#include "3d/navigation/recast/Backend3D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/FlowField.hpp"
@@ -261,8 +262,9 @@ class AlgorithmBenchmark final {
         const navigation3d::SourceGeometry3D yard = crateYard(random);
         navigation3d::NavMeshSettings3D settings;
         settings.agentRadius = 0.4F;
-        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh3D::build(yard, settings); });
-        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::build(yard, settings);
+        const navigation3d::recast::Backend3D backend;
+        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh3D::build(backend, yard, settings); });
+        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::build(backend, yard, settings);
 
         std::vector<std::pair<math::Vec3, math::Vec3>> trips;
         while (trips.size() < 200) {
@@ -295,7 +297,7 @@ class AlgorithmBenchmark final {
 
         // A crate that moves rebuilds the tiles around it from their layers.
         settings.obstacles = true;
-        navigation3d::NavMesh3D carved = navigation3d::NavMesh3D::build(yard, settings);
+        navigation3d::NavMesh3D carved = navigation3d::NavMesh3D::build(backend, yard, settings);
         const std::uint32_t crate = carved.addObstacle(navigation3d::NavObstacle3D::box({0.0F, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
         carved.update(nullptr);
         // clang-format off

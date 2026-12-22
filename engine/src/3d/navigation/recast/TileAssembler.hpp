@@ -16,7 +16,7 @@
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/3d/navigation/NavObstacle3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // Turns the stored polygons of a tile, or a layer marked by the obstacles that stand on it, into the data of a tile of Detour, with the links that start in it. Each assembler keeps its own buffers, so assemblers on several threads assemble tiles side by side.
 class TileAssembler final {
@@ -68,4 +68,4 @@ class TileAssembler final {
     dtTileCacheAlloc allocator;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // Checks the polygons of one tile in the form that Detour builds its tiles from, whether a file stored them or the voxels of a layer made them, so a walk along the surface crosses each polygon once: convex polygons of one turn, indices within the tile, areas that the mesh names, neighbors that meet them back edge to edge, and portals on the sides of the tile.
 class PolygonValidator final {
@@ -33,4 +33,4 @@ class PolygonValidator final {
     [[nodiscard]] static bool isOnSide(const Polygons& tile, std::uint16_t from, std::uint16_t to, unsigned int side);
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

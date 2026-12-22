@@ -2,7 +2,7 @@
 
 #include <DetourNavMesh.h>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 AreaFilter::AreaFilter(const NavQueryFilter3D& filter) noexcept {
     for (std::uint8_t area = 0; area < NavQueryFilter3D::kAreaCount; ++area) {
@@ -17,4 +17,4 @@ bool AreaFilter::passFilter(dtPolyRef, const dtMeshTile*, const dtPoly* poly) co
     return (excludedAreas & (std::uint64_t{1} << poly->getArea())) == 0;
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

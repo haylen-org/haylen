@@ -4,6 +4,7 @@
 
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/math/Random.hpp"
+#include "support/NavMeshBackends3D.hpp"
 
 namespace haylen::test {
 
@@ -19,7 +20,7 @@ std::vector<std::uint8_t> DamagedNavMeshes::bake(bool obstacles) {
     navigation3d::NavMeshSettings3D settings;
     settings.tileSize = 6.0F;
     settings.obstacles = obstacles;
-    return navigation3d::NavMesh3D::build(source, settings).encode();
+    return navigation3d::NavMesh3D::build(NavMeshBackends3D::getRecast(), source, settings).encode();
 }
 
 const std::vector<std::uint8_t>& DamagedNavMeshes::getRoom(bool obstacles) {
@@ -44,7 +45,7 @@ std::vector<std::uint8_t> DamagedNavMeshes::damage(std::span<const std::uint8_t>
 
 void DamagedNavMeshes::read(std::span<const std::uint8_t> bytes) {
     try {
-        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::decode(bytes, "fuzz.navmesh");
+        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::decode(NavMeshBackends3D::getRecast(), bytes, "fuzz.navmesh");
         math::Random random(1);
         static_cast<void>(mesh.findPath({-8.0F, 0.0F, 4.0F}, {8.0F, 0.0F, 4.0F}));
         static_cast<void>(mesh.raycast({-8.0F, 0.0F, 4.0F}, {8.0F, 0.0F, 4.0F}));

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 std::size_t PolygonValidator::getUsed(const std::uint16_t* corners, std::size_t stride) {
     return static_cast<std::size_t>(std::find(corners, corners + stride, std::uint16_t{0xFFFF}) - corners);
@@ -127,4 +127,4 @@ bool PolygonValidator::isOnSide(const Polygons& tile, std::uint16_t from, std::u
     }
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

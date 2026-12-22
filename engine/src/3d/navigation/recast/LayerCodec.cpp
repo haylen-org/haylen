@@ -4,7 +4,7 @@
 
 #include <stdexcept>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 std::vector<std::uint8_t> LayerCodec::compress(std::span<const std::uint8_t> heights, std::span<const std::uint8_t> areas, std::span<const std::uint8_t> connections) {
     std::vector<std::uint8_t> voxels;
@@ -34,4 +34,4 @@ bool LayerCodec::decompress(std::span<const std::uint8_t> compressed, std::size_
     return ZSTD_isError(written) == 0U && written == size;
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

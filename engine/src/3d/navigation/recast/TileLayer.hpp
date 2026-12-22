@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // One floor of one tile of a navigation mesh with obstacles: a grid of `width` by `height` voxels with the height, the area and the connections of each, compressed with Zstandard in that order, which an assembly marks with the obstacles that stand on it before it becomes polygons. Only the voxels from `minX` to `maxX` and from `minZ` to `maxZ` belong to the tile, and the rest is its border. Heights count voxels from `min`, and `minHeight` and `maxHeight` bound them.
 struct TileLayer {
@@ -31,4 +31,4 @@ struct TileLayer {
     friend bool operator==(const TileLayer&, const TileLayer&) = default;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

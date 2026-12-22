@@ -274,6 +274,25 @@ debugging.setDrawing('navigation3d', true)
 
 A C++ app that makes its own meshes, volumes and crowds hands them to `Navigation3DPlugin::track` to draw them, and draws one into any debug drawing of a view with `NavMesh3D::debugDraw`, `NavVolume3D::debugDraw` and `Crowd3D::debugDraw`.
 
+## Backends
+
+A backend is the library that bakes the meshes, reads their files and answers their queries and crowds. The built-in backend is `recast`, which bakes with Recast, walks with Detour and carves obstacles with the tile cache of Detour. The [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.navigation3d.recast` adds it, and it is the only place of the engine that includes the headers of Recast and Detour. An app whose plugin brings another library removes `haylen.navigation3d.recast` in `engine.remove` and ships without Recast and Detour.
+
+The plugin of 3D navigation keeps the backends in a `navigation3d::BackendRegistry3D`. Every bake, every decode of a `.navmesh` file and every crowd goes through the backend that the registry selects, so the Lua API stays the same whatever library answers. The key `backend` of the `navigation3d` section of `haylen.json` names the backend of the app, such as `{"navigation3d": {"backend": "recast"}}`, and without it the registry selects the first backend it gets. A mesh keeps the part that its backend made for it, so a mesh baked before a backend left keeps answering.
+
+A C++ plugin brings a backend by deriving `navigation3d::Backend3D`, which bakes and decodes, `navigation3d::NavMeshBackend3D`, which holds one mesh and answers its queries, obstacles, links and rebuilds, and `navigation3d::CrowdBackend3D`, which moves the agents of one crowd. `NavMesh3D` and `Crowd3D` check every value before it reaches the backend, so a backend never repeats those checks. The plugin adds its backend in its `start`, which runs after the plugin of 3D navigation:
+
+```cpp
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
+
+void TownNavigationPlugin::start(haylen::core::Engine& engine) {
+    haylen::navigation3d::BackendRegistry3D& backends = engine.getService<haylen::navigation3d::Navigation3DPlugin>().getBackends();
+    backends.add(std::make_shared<TownBackend>());
+    backends.select("town");
+}
+```
+
 ## Costs
 
 The command `haylen engine bench --suite algorithms` times the parts of 3D navigation on a yard of 200 by 200 meters with 300 boxes of crates and walls, baked with an agent of 0.4 meters and the other settings at their defaults. These are the times of a Release build on an x86-64 cloud machine with 16 threads:
@@ -288,20 +307,23 @@ The command `haylen engine bench --suite algorithms` times the parts of 3D navig
 
 ## C++
 
-The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::World` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, which `NavMesh3D::build` bakes with a `Backend3D` of the plugin, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::World` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` holds the [backends](#backends), registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 ```cpp
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
 
-void walk(haylen::core::JobSystem& jobs) {
+void walk(haylen::core::Engine& engine) {
     haylen::navigation3d::SourceGeometry3D level;
     level.addHeightfield({.origin = {-20.0F, 0.0F, -20.0F}, .columns = 2, .rows = 2, .spacing = 40.0F, .heights = {0.0F, 0.0F, 0.0F, 0.0F}});
-    const haylen::navigation3d::NavMesh3D mesh = haylen::navigation3d::NavMesh3D::build(level, {});
+    const std::shared_ptr<haylen::navigation3d::Backend3D> backend = engine.getService<haylen::navigation3d::Navigation3DPlugin>().getBackends().getSelected();
+    const haylen::navigation3d::NavMesh3D mesh = haylen::navigation3d::NavMesh3D::build(*backend, level, {});
 
     haylen::navigation3d::Crowd3D crowd(mesh, {.maxAgents = 100});
     const haylen::navigation3d::Crowd3D::AgentId agent = crowd.addAgent({.position = {-10.0F, 0.0F, 0.0F}});
     crowd.setTarget(agent, {10.0F, 0.0F, 0.0F});
-    crowd.step(1.0F / 60.0F, &jobs);
+    crowd.step(1.0F / 60.0F, &engine.getJobs());
 }
 ```

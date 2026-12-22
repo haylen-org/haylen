@@ -20,7 +20,7 @@ class BinaryReader;
 class BinaryWriter;
 } // namespace haylen::content
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // The `.navmesh` format: the settings and bounds of the bake, the names of the areas, the links and the stored tiles of a navigation mesh, in little-endian order after the magic `HNAV` and the version. Its bytes may be hostile, so the reader checks every count against the bytes that remain and every index, neighbor, area, detail triangle and layer voxel against what it names, with the placement of every tile, the shape of every polygon and the reach of every point that the queries of Detour count on, before any of it reaches Detour, and fails with the sentence that the file is damaged or was not made by this version of Haylen.
 class NavMeshFile final {
@@ -77,4 +77,4 @@ class NavMeshFile final {
     static void checkTile(content::BinaryReader& reader, const TileGrid& grid, float cellSize, int x, int z, const std::array<float, 3>& min, const std::array<float, 3>& max);
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

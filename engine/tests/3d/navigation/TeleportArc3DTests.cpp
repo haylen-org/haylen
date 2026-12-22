@@ -13,6 +13,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
+#include "support/NavMeshBackends3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -40,7 +41,7 @@ class TeleportArc3DTest : public ::testing::Test {
         NavMeshSettings3D settings;
         settings.tileSize = 9.6F;
         settings.agentRadius = 0.4F;
-        return NavMesh3D::build(source, settings);
+        return NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings);
     }
 
     // How far a throw along the level aim from the height flies before it falls to the ground.

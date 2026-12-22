@@ -8,7 +8,7 @@
 #include "3d/navigation/recast/TileGrid.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // The triangles of a geometry that each column of a grid bakes, its border included, gathered once so every tile reads only its own.
 class TileIndex final {
@@ -29,4 +29,4 @@ class TileIndex final {
     std::vector<std::int32_t> triangles;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

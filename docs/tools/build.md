@@ -398,7 +398,7 @@ Jolt Physics, the backend of 3D physics, joins the static library of every SDK. 
 
 ### The size of 3D navigation
 
-Recast and Detour, which bake and walk the navigation meshes of `haylen.navigation3d`, join the static library of every SDK as `haylen-recast`. These are the bytes of code and data of its four libraries compiled with `-O2`, function sections and without debug information, before the link of an app drops the code that the app never reaches. Recast bakes, Detour holds the mesh and answers its queries, and the parts of crowds and of the tile cache move agents and carve obstacles. The module `haylen.navigation3d` binds every part, so a Lua app keeps all of them, while a C++ app keeps only what it calls.
+Recast and Detour, which bake and walk the navigation meshes of `haylen.navigation3d`, join the static library of every SDK as `haylen-recast`. These are the bytes of code and data of its four libraries compiled with `-O2`, function sections and without debug information, before the link of an app drops the code that the app never reaches. Recast bakes, Detour holds the mesh and answers its queries, and the parts of crowds and of the tile cache move agents and carve obstacles. The built-in backend `recast` of the plugin `haylen.navigation3d.recast` reaches every part, so an app that keeps the plugin keeps all of them, and an app that removes it in `engine.remove` for a backend of its own links none.
 
 | Architecture | Recast | Detour | Crowds | Tile cache | In all |
 | --- | --- | --- | --- | --- | --- |

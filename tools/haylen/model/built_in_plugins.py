@@ -83,6 +83,7 @@ class BuiltInPlugins:
                 Module("haylen.terrain3d", "haylen::lua::modules::Terrain3DModule", "haylen/lua/modules/Terrain3DModule.hpp"),
             ),
         ),
+        Plugin("haylen.navigation3d.recast", "haylen::navigation3d::recast::Recast3DPlugin", "haylen/3d/navigation/recast/Recast3DPlugin.hpp", ("haylen.navigation3d",), ()),
         Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", (), ()),
         Plugin("haylen.audio.vorbis", "haylen::audio::VorbisPlugin", "haylen/audio/VorbisPlugin.hpp", (), ()),
     )

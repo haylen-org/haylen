@@ -267,6 +267,14 @@
                 "backend": {"type": "string", "minLength": 1, "description": "The name of the backend that new 3D physics worlds take, such as \"jolt\" or the name of a backend that a plugin adds."}
             }
         },
+        "navigation3d": {
+            "type": "object",
+            "description": "The 3D navigation of the app, which the engine reads before any Lua runs.",
+            "additionalProperties": false,
+            "properties": {
+                "backend": {"type": "string", "minLength": 1, "description": "The name of the backend that new 3D navigation meshes take, such as \"recast\" or the name of a backend that a plugin adds."}
+            }
+        },
         "textures": {
             "type": "object",
             "description": "The compression profiles of the textures of the app, which the tooling reads when it builds the app: each rule gives the images whose paths under \"content\" match its pattern the profile that it names, and the first rule that matches decides.",

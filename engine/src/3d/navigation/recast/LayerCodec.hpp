@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // Compresses the voxels of a tile layer, its heights, areas and connections one after the other, with Zstandard, and reads them back.
 class LayerCodec final {
@@ -19,4 +19,4 @@ class LayerCodec final {
     static constexpr int kLevel = 3;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

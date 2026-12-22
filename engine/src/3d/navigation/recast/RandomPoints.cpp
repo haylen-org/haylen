@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 RandomPoints::Outline RandomPoints::getOutline(const dtMeshTile& tile, const dtPoly& poly) {
     Outline outline;
@@ -184,4 +184,4 @@ std::optional<RandomPoints::Point> RandomPoints::around(const dtNavMesh& mesh, c
     return place(query, buffers.polygons[chosen], pickInside(clip(getOutline(*tile, *poly), ground, radius), random), center[1]);
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

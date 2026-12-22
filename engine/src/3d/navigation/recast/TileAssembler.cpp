@@ -10,7 +10,7 @@
 #include "3d/navigation/recast/LayerCodec.hpp"
 #include "3d/navigation/recast/PolygonValidator.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 void TileAssembler::ContourDeleter::operator()(dtTileCacheContourSet* contours) const noexcept {
     dtFreeTileCacheContourSet(allocator, contours);
@@ -193,4 +193,4 @@ TileAssembler::Tile TileAssembler::assemble(const TileLayer& layer, std::span<co
     return create(params, layer.x, layer.z);
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

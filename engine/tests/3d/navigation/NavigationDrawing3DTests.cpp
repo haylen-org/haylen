@@ -15,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/NavMeshBackends3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -32,7 +33,7 @@ class NavigationDrawing3DTest : public ::testing::Test {
         settings.agentRadius = 0.4F;
         settings.obstacles = true;
         settings.tileSize = 9.6F;
-        return NavMesh3D::build(source, settings);
+        return NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings);
     }
 
     // The open space over a floor of twenty meters, with water in its middle.

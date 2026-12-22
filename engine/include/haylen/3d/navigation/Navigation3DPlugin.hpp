@@ -1,12 +1,15 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <string_view>
 
+#include "haylen/3d/navigation/BackendRegistry3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -16,16 +19,22 @@
 
 namespace haylen::navigation3d {
 
-// Registers the `navMesh3d` asset type for `.navmesh` files, which are checked and assembled on a worker thread. It follows the navigation meshes and crowds that the app holds, starts the rebuilds of the tiles of the meshes at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits, and draws the meshes, the volumes and the agents of the crowds for the `navigation3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 3D navigation, to which the built-in plugin `haylen.navigation3d.recast` adds `recast`, the selected one unless a plugin selects another or the key `backend` of the `navigation3d` section of `haylen.json` chooses one by its name. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. Registers the `navMesh3d` asset type for `.navmesh` files, which the selected backend checks and assembles on a worker thread. It follows the navigation meshes and crowds that the app holds, starts the rebuilds of the tiles of the meshes at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits, and draws the meshes, the volumes and the agents of the crowds for the `navigation3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
 class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kService = "haylen.navigation3d.Navigation3D";
     static constexpr std::string_view kDrawing = "navigation3d";
+    static constexpr std::string_view kSection = "navigation3d";
+    static constexpr std::array<std::string_view, 1> kSectionKeys{"backend"};
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
     void stop(core::Engine& engine) override;
+
+    [[nodiscard]] BackendRegistry3D& getBackends() noexcept {
+        return backends;
+    }
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
@@ -42,6 +51,10 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     // Meshes, volumes and crowds draw in the views of 3D, whose units are meters.
     void draw(debug::DebugDrawClient target) override;
 
+    // Reads the `navigation3d` section of `haylen.json`, whose key `backend` names the backend that new meshes take.
+    void readSection(const core::AppConfig& config);
+
+    BackendRegistry3D backends;
     core::LiveObjects<NavMesh3D> meshes;
     core::LiveObjects<const NavVolume3D> volumes;
     core::LiveObjects<Crowd3D> crowds;

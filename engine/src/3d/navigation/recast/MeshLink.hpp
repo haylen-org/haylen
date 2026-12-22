@@ -4,7 +4,7 @@
 
 #include "haylen/3d/navigation/NavLink3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // A link that a navigation mesh holds, with its id, which the polygon of the link carries, and the number of its area.
 struct MeshLink {
@@ -15,4 +15,4 @@ struct MeshLink {
     friend bool operator==(const MeshLink&, const MeshLink&) = default;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

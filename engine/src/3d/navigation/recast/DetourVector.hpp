@@ -4,7 +4,7 @@
 
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // Moves points between the vectors of the engine and the arrays of three floats that Recast and Detour take, which share the axes and the meters of the engine.
 class DetourVector final {
@@ -17,4 +17,4 @@ class DetourVector final {
     }
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

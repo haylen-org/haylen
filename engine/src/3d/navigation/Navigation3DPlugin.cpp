@@ -1,12 +1,16 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/io/Path.hpp"
 
 namespace haylen::navigation3d {
 
@@ -14,18 +18,21 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.navigation3d");
     definition.setName("3D navigation");
     definition.provide(*this);
+    definition.readSection(kSection);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Navigation3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Navigation3DPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 void Navigation3DPlugin::start(core::Engine& engine) {
+    readSection(engine.getConfig());
+
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh3D>, std::shared_ptr<NavMesh3D>, NavMesh3D>({
         .name = "navMesh3d",
         .extensions = {".navmesh"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return std::make_shared<NavMesh3D>(NavMesh3D::decode(request.bytes, request.path)); },
+        .decode = [this](assets::Manager::Request& request) { return std::make_shared<NavMesh3D>(NavMesh3D::decode(*backends.getSelected(), request.bytes, request.path)); },
         .finalize = [this](std::shared_ptr<NavMesh3D> decoded, const assets::Manager::Request&) {
             track(decoded);
             return decoded;
@@ -36,6 +43,24 @@ void Navigation3DPlugin::start(core::Engine& engine) {
     drawings = debug::DrawingsClient(drawingsObject);
     if (drawings.isPresent()) {
         drawer = drawings.add(kDrawing, getClient(), 0);
+    }
+}
+
+void Navigation3DPlugin::readSection(const core::AppConfig& config) {
+    const auto section = config.sections.find(kSection);
+    if (section == config.sections.end()) {
+        return;
+    }
+
+    const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);
+    reader.requireObject(kSectionKeys);
+    if (const std::optional<core::JsonReader> backend = reader.find("backend")) {
+        std::string name = backend->readText();
+        if (name.empty()) {
+            backend->fail("the name of a 3D navigation backend");
+        }
+
+        backends.choose(std::move(name));
     }
 }
 

@@ -13,7 +13,7 @@
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // Bakes the triangles and volumes of a geometry that touch one column of a grid into the polygons of its tile, or into the layers of its floors for a mesh with obstacles. Each baker keeps its own buffers, so bakers on several threads bake columns side by side.
 class TileBaker final {
@@ -45,4 +45,4 @@ class TileBaker final {
     std::vector<std::uint8_t> areas;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

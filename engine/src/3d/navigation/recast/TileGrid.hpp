@@ -6,7 +6,7 @@
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // The columns of tiles that a navigation mesh covers on the ground, from the smallest corner of its bounds, with the voxels of each tile and the border of voxels that a tile bakes around itself so its edges meet the tiles next to it.
 struct TileGrid {
@@ -49,4 +49,4 @@ struct TileGrid {
     [[nodiscard]] int getCell(float value, float origin, int count) const noexcept;
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

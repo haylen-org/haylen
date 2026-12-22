@@ -10,7 +10,7 @@
 
 #include "3d/navigation/recast/LayerCodec.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 TileBaker::TileBaker(const NavMeshSettings3D& bakeSettings, const TileGrid& tileGrid) : settings(bakeSettings), grid(tileGrid) {
     const float cellSize = settings.cellSize;
@@ -202,4 +202,4 @@ void TileBaker::bakeLayers(const rcCompactHeightfield& voxels, int x, int z, Col
     }
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

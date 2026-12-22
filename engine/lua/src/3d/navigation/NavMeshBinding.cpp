@@ -33,6 +33,10 @@ haylen::navigation3d::NavMesh3D& NavMeshBinding::check(lua_State* L) {
     return lua::Userdata::check<haylen::navigation3d::NavMesh3D>(L, 1);
 }
 
+std::shared_ptr<haylen::navigation3d::Backend3D> NavMeshBinding::getBackend(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().getBackends().getSelected();
+}
+
 void NavMeshBinding::push(lua_State* L, std::shared_ptr<haylen::navigation3d::NavMesh3D> mesh) {
     lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().track(mesh);
     lua::Userdata::emplace<haylen::navigation3d::NavMesh3D>(L, std::move(mesh));
@@ -41,7 +45,8 @@ void NavMeshBinding::push(lua_State* L, std::shared_ptr<haylen::navigation3d::Na
 int NavMeshBinding::build(lua_State* L) {
     const haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
     const haylen::navigation3d::NavMeshSettings3D settings = NavigationOptions::readSettings(L, 2);
-    push(L, std::make_shared<haylen::navigation3d::NavMesh3D>(haylen::navigation3d::NavMesh3D::build(geometry, settings)));
+    const std::shared_ptr<haylen::navigation3d::Backend3D> backend = getBackend(L);
+    push(L, std::make_shared<haylen::navigation3d::NavMesh3D>(haylen::navigation3d::NavMesh3D::build(*backend, geometry, settings)));
     return 1;
 }
 
@@ -50,10 +55,11 @@ int NavMeshBinding::buildAsync(lua_State* L) {
     const haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
     const haylen::navigation3d::NavMeshSettings3D settings = NavigationOptions::readSettings(L, 2, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const std::shared_ptr<haylen::navigation3d::Backend3D> backend = getBackend(L);
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation3d::NavMesh3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry3D>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavMesh3D> result) {
+    haylen::navigation3d::NavMesh3D::buildAsync(engine.getJobs(), *backend, std::make_shared<const haylen::navigation3d::SourceGeometry3D>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavMesh3D> result) {
         settleBuild(engine, promise, std::move(result));
     });
     // clang-format on
@@ -79,7 +85,8 @@ int NavMeshBinding::decode(lua_State* L) {
     const char* bytes = luaL_checklstring(L, 1, &size);
     const std::string name = lua_isnoneornil(L, 2) ? std::string("bytes") : lua::Stack::read<std::string>(L, 2);
     const std::span<const std::uint8_t> view(reinterpret_cast<const std::uint8_t*>(bytes), size);
-    push(L, std::make_shared<haylen::navigation3d::NavMesh3D>(haylen::navigation3d::NavMesh3D::decode(view, name)));
+    const std::shared_ptr<haylen::navigation3d::Backend3D> backend = getBackend(L);
+    push(L, std::make_shared<haylen::navigation3d::NavMesh3D>(haylen::navigation3d::NavMesh3D::decode(*backend, view, name)));
     return 1;
 }
 

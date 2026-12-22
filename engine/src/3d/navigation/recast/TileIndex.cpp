@@ -1,6 +1,6 @@
 #include "3d/navigation/recast/TileIndex.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 math::Vec3 TileIndex::getCorner(const SourceGeometry3D& source, std::size_t triangle, std::size_t corner) noexcept {
     const auto vertex = static_cast<std::size_t>(source.getTriangles()[triangle * 3 + corner]) * 3;
@@ -62,4 +62,4 @@ void TileIndex::collect(const SourceGeometry3D& source, const TileGrid& grid, fl
     }
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

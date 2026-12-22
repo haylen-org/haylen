@@ -7,37 +7,28 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "3d/navigation/recast/DetourVector.hpp"
 #include "haylen/core/JobSystem.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
-Crowd3D::State::State(const NavMesh3D& navMesh, const Options& crowdOptions) : mesh(navMesh.state), options(crowdOptions) {
-    if (options.maxAgents == 0 || options.maxAgents > kMaxAgents) {
-        throw std::invalid_argument("A crowd holds from 1 to 65535 agents.");
-    }
-    if (!std::isfinite(options.maxAgentRadius) || options.maxAgentRadius <= 0.0F) {
-        throw std::invalid_argument("The largest radius of the agents of a crowd must be a finite number of meters above zero.");
-    }
-    if (options.pathBudget == 0) {
-        throw std::invalid_argument("The path budget of a crowd must be at least 1.");
-    }
-
+CrowdState::CrowdState(std::shared_ptr<NavMeshState> navMesh, const Crowd3D::Options& crowdOptions) : mesh(std::move(navMesh)), options(crowdOptions) {
     // A placement looks farther than the radius, since it also brings back agents that left the mesh.
     placementExtents = {options.maxAgentRadius * 2.0F, options.maxAgentRadius * 1.5F, options.maxAgentRadius * 2.0F};
     grid.reset(dtAllocProximityGrid());
     if (grid == nullptr || !grid->init(static_cast<int>(options.maxAgents * 4), options.maxAgentRadius * 3.0F)) {
         throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
     }
-    if (!pathQueue.init(static_cast<int>(kMaxCorridor), static_cast<int>(kQueueNodes), mesh->mesh.get())) {
+    if (!pathQueue.init(static_cast<int>(Crowd3D::kMaxCorridor), static_cast<int>(kQueueNodes), mesh->mesh.get())) {
         throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
     }
 
-    pathResult.resize(kMaxCorridor);
+    pathResult.resize(Crowd3D::kMaxCorridor);
     agents = std::make_unique<Agent[]>(options.maxAgents);
     for (std::size_t slot = 0; slot < options.maxAgents; ++slot) {
-        if (!agents[slot].corridor.init(static_cast<int>(kMaxCorridor))) {
+        if (!agents[slot].corridor.init(static_cast<int>(Crowd3D::kMaxCorridor))) {
             throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
         }
     }
@@ -45,7 +36,7 @@ Crowd3D::State::State(const NavMesh3D& navMesh, const Options& crowdOptions) : m
     ids.reserve(options.maxAgents);
     active.reserve(options.maxAgents);
     linkEntries.reserve(options.maxAgents);
-    filters.reserve(kMaxFilters);
+    filters.reserve(Crowd3D::kMaxFilters);
     filters.emplace_back(NavQueryFilter3D{});
     addWorkspaces(1);
 
@@ -66,7 +57,7 @@ Crowd3D::State::State(const NavMesh3D& navMesh, const Options& crowdOptions) : m
     }
 }
 
-void Crowd3D::State::addWorkspaces(std::size_t count) {
+void CrowdState::addWorkspaces(std::size_t count) {
     const std::scoped_lock lock(workspaceMutex);
     while (workspaces.size() < count) {
         Workspace workspace;
@@ -81,7 +72,7 @@ void Crowd3D::State::addWorkspaces(std::size_t count) {
     }
 }
 
-std::optional<std::size_t> Crowd3D::State::findSlot(AgentId id) const noexcept {
+std::optional<std::size_t> CrowdState::findSlot(Crowd3D::AgentId id) const noexcept {
     const std::size_t slot = id & 0xFFFFU;
     if (slot >= options.maxAgents || !agents[slot].active || agents[slot].generation != (id >> 16U)) {
         return std::nullopt;
@@ -90,7 +81,7 @@ std::optional<std::size_t> Crowd3D::State::findSlot(AgentId id) const noexcept {
     return slot;
 }
 
-std::size_t Crowd3D::State::requireSlot(AgentId id) const {
+std::size_t CrowdState::requireSlot(Crowd3D::AgentId id) const {
     const std::optional<std::size_t> slot = findSlot(id);
     if (!slot) {
         throw std::invalid_argument("The crowd has no agent " + std::to_string(id) + ".");
@@ -99,22 +90,7 @@ std::size_t Crowd3D::State::requireSlot(AgentId id) const {
     return *slot;
 }
 
-void Crowd3D::State::validate(const AgentOptions& agentOptions) const {
-    const std::array<float, 7> positive{agentOptions.radius, agentOptions.height, agentOptions.maxSpeed, agentOptions.maxAcceleration, agentOptions.climbSpeed, agentOptions.separationWeight + 1.0F, agentOptions.jumpHeight + 1.0F};
-    const bool finite = agentOptions.position.isFinite() && std::isfinite(agentOptions.collisionRange) && std::isfinite(agentOptions.pathOptimizationRange) && agentOptions.collisionRange >= 0.0F && agentOptions.pathOptimizationRange >= 0.0F;
-    const bool sized = std::ranges::all_of(positive, [](float value) { return std::isfinite(value) && value > 0.0F; });
-    if (!finite || !sized || agentOptions.separationWeight < 0.0F || agentOptions.jumpHeight < 0.0F) {
-        throw std::invalid_argument("The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.");
-    }
-    if (agentOptions.radius > options.maxAgentRadius) {
-        throw std::invalid_argument("The radius of an agent cannot pass the largest radius of the agents of its crowd.");
-    }
-    if (agentOptions.filter >= filters.size()) {
-        throw std::invalid_argument("The crowd has no filter " + std::to_string(agentOptions.filter) + ".");
-    }
-}
-
-void Crowd3D::State::rebuildIds() {
+void CrowdState::rebuildIds() {
     ids.clear();
     for (std::size_t slot = 0; slot < options.maxAgents; ++slot) {
         if (agents[slot].active) {
@@ -123,7 +99,7 @@ void Crowd3D::State::rebuildIds() {
     }
 }
 
-void Crowd3D::State::requestTarget(Agent& agent, dtPolyRef polygon, const std::array<float, 3>& position, bool replan) {
+void CrowdState::requestTarget(Agent& agent, dtPolyRef polygon, const std::array<float, 3>& position, bool replan) {
     agent.targetPolygon = polygon;
     agent.targetPosition = position;
     agent.pathRequest = DT_PATHQ_INVALID;
@@ -131,7 +107,7 @@ void Crowd3D::State::requestTarget(Agent& agent, dtPolyRef polygon, const std::a
     agent.target = polygon != 0 ? Target::Requesting : Target::Failed;
 }
 
-void Crowd3D::State::runShare(std::size_t begin, std::size_t end, Phase phase, float deltaSeconds) {
+void CrowdState::runShare(std::size_t begin, std::size_t end, Phase phase, float deltaSeconds) {
     std::size_t index = 0;
     {
         const std::scoped_lock lock(workspaceMutex);
@@ -148,7 +124,7 @@ void Crowd3D::State::runShare(std::size_t begin, std::size_t end, Phase phase, f
     freeWorkspaces.push_back(index);
 }
 
-void Crowd3D::State::forEachAgent(core::JobSystem* jobs, Phase phase, float deltaSeconds) {
+void CrowdState::forEachAgent(core::JobSystem* jobs, Phase phase, float deltaSeconds) {
     if (jobs == nullptr) {
         runShare(0, active.size(), phase, deltaSeconds);
         return;
@@ -161,8 +137,8 @@ void Crowd3D::State::forEachAgent(core::JobSystem* jobs, Phase phase, float delt
     // clang-format on
 }
 
-void Crowd3D::State::checkPath(Agent& agent, Workspace& workspace, float deltaSeconds) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState::checkPath(Agent& agent, Workspace& workspace, float deltaSeconds) {
+    if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
 
@@ -181,7 +157,7 @@ void Crowd3D::State::checkPath(Agent& agent, Workspace& workspace, float deltaSe
             agent.corridor.reset(0, nearest.data());
             agent.partial = false;
             agent.boundary.reset();
-            agent.state = AgentState::Invalid;
+            agent.state = Crowd3D::AgentState::Invalid;
             return;
         }
 
@@ -221,7 +197,7 @@ void Crowd3D::State::checkPath(Agent& agent, Workspace& workspace, float deltaSe
     }
 }
 
-void Crowd3D::State::updateRequests() {
+void CrowdState::updateRequests() {
     Workspace& workspace = getMainWorkspace();
     dtNavMeshQuery& query = *workspace.query;
     std::array<std::size_t, kQueuedAgents> queue{};
@@ -230,7 +206,7 @@ void Crowd3D::State::updateRequests() {
     // A new target first gets a quick search toward it, and a path that this does not reach waits in the queue, which takes the agents that waited longest first.
     for (const std::size_t slot : active) {
         Agent& agent = agents[slot];
-        if (agent.state == AgentState::Invalid || agent.target == Target::None || agent.target == Target::Velocity) {
+        if (agent.state == Crowd3D::AgentState::Invalid || agent.target == Target::None || agent.target == Target::Velocity) {
             continue;
         }
 
@@ -319,11 +295,11 @@ void Crowd3D::State::updateRequests() {
         const int corridorCount = agent.corridor.getPathCount();
         std::array<float, 3> reach = agent.targetPosition;
         int resultCount = 0;
-        status = pathQueue.getPathResult(agent.pathRequest, pathResult.data(), &resultCount, static_cast<int>(kMaxCorridor));
+        status = pathQueue.getPathResult(agent.pathRequest, pathResult.data(), &resultCount, static_cast<int>(Crowd3D::kMaxCorridor));
         bool valid = !dtStatusFailed(status) && resultCount > 0 && corridor[corridorCount - 1] == pathResult[0];
         agent.partial = dtStatusDetail(status, DT_PARTIAL_RESULT);
         if (valid && corridorCount > 1) {
-            resultCount = std::min(resultCount, static_cast<int>(kMaxCorridor) - (corridorCount - 1));
+            resultCount = std::min(resultCount, static_cast<int>(Crowd3D::kMaxCorridor) - (corridorCount - 1));
             std::copy_backward(pathResult.begin(), pathResult.begin() + resultCount, pathResult.begin() + resultCount + corridorCount - 1);
             std::copy(corridor, corridor + corridorCount - 1, pathResult.begin());
             resultCount += corridorCount - 1;
@@ -355,12 +331,12 @@ void Crowd3D::State::updateRequests() {
     }
 }
 
-void Crowd3D::State::optimizeTopology(float deltaSeconds) {
+void CrowdState::optimizeTopology(float deltaSeconds) {
     // Once a while, the agent that waited longest looks for a shorter corridor among the polygons it already knows.
     Agent* chosen = nullptr;
     for (const std::size_t slot : active) {
         Agent& agent = agents[slot];
-        if (agent.state != AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity || !agent.options.optimizeTopology) {
+        if (agent.state != Crowd3D::AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity || !agent.options.optimizeTopology) {
             continue;
         }
 
@@ -376,8 +352,8 @@ void Crowd3D::State::optimizeTopology(float deltaSeconds) {
     }
 }
 
-void Crowd3D::State::findNeighbors(Agent& agent, Workspace& workspace, float) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState::findNeighbors(Agent& agent, Workspace& workspace, float) {
+    if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
 
@@ -420,8 +396,8 @@ void Crowd3D::State::findNeighbors(Agent& agent, Workspace& workspace, float) {
     }
 }
 
-void Crowd3D::State::findCorners(Agent& agent, Workspace& workspace, float) {
-    if (agent.state != AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity) {
+void CrowdState::findCorners(Agent& agent, Workspace& workspace, float) {
+    if (agent.state != Crowd3D::AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity) {
         return;
     }
 
@@ -435,12 +411,12 @@ void Crowd3D::State::findCorners(Agent& agent, Workspace& workspace, float) {
     }
 }
 
-void Crowd3D::State::enterLinks() {
+void CrowdState::enterLinks() {
     linkEntries.clear();
     dtNavMeshQuery& query = *getMainWorkspace().query;
     for (const std::size_t slot : active) {
         Agent& agent = agents[slot];
-        if (agent.state != AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity || agent.cornerCount == 0) {
+        if (agent.state != Crowd3D::AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity || agent.cornerCount == 0) {
             continue;
         }
 
@@ -463,7 +439,7 @@ void Crowd3D::State::enterLinks() {
         const auto found = mesh->links.find(linkId);
         crossing.kind = found != mesh->links.end() ? found->second.link.kind : NavLink3D::Kind::Jump;
         crossing.active = true;
-        crossing.waiting = agent.options.linkTraversal == LinkTraversal::Manual;
+        crossing.waiting = agent.options.linkTraversal == Crowd3D::LinkTraversal::Manual;
         crossing.from = agent.position;
         crossing.polygon = polygons[1];
         crossing.time = 0.0F;
@@ -482,15 +458,15 @@ void Crowd3D::State::enterLinks() {
             break;
         }
 
-        agent.state = AgentState::OnLink;
+        agent.state = Crowd3D::AgentState::OnLink;
         agent.cornerCount = 0;
         agent.neighborCount = 0;
         linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = linkId, .kind = crossing.kind, .start = DetourVector::toVec3(crossing.start.data()), .end = DetourVector::toVec3(crossing.end.data())});
     }
 }
 
-void Crowd3D::State::steer(Agent& agent, Workspace&, float) {
-    if (agent.state != AgentState::Walking || agent.target == Target::None) {
+void CrowdState::steer(Agent& agent, Workspace&, float) {
+    if (agent.state != Crowd3D::AgentState::Walking || agent.target == Target::None) {
         return;
     }
 
@@ -560,11 +536,11 @@ void Crowd3D::State::steer(Agent& agent, Workspace&, float) {
     agent.desired = desired;
 }
 
-void Crowd3D::State::plan(Agent& agent, Workspace& workspace, float) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState::plan(Agent& agent, Workspace& workspace, float) {
+    if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
-    if (agent.options.avoidance == Avoidance::None) {
+    if (agent.options.avoidance == Crowd3D::Avoidance::None) {
         agent.planned = agent.desired;
         return;
     }
@@ -586,8 +562,8 @@ void Crowd3D::State::plan(Agent& agent, Workspace& workspace, float) {
     query.sampleVelocityAdaptive(agent.position.data(), agent.options.radius, agent.desiredSpeed, agent.velocity.data(), agent.desired.data(), agent.planned.data(), &avoidance[static_cast<std::size_t>(agent.options.avoidance)]);
 }
 
-void Crowd3D::State::integrate(Agent& agent, Workspace&, float deltaSeconds) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState::integrate(Agent& agent, Workspace&, float deltaSeconds) {
+    if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
 
@@ -608,9 +584,9 @@ void Crowd3D::State::integrate(Agent& agent, Workspace&, float deltaSeconds) {
     }
 }
 
-void Crowd3D::State::separate(Agent& agent, Workspace&, float) {
+void CrowdState::separate(Agent& agent, Workspace&, float) {
     agent.displacement = {};
-    if (agent.state != AgentState::Walking) {
+    if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
 
@@ -648,14 +624,14 @@ void Crowd3D::State::separate(Agent& agent, Workspace&, float) {
     }
 }
 
-void Crowd3D::State::displace(Agent& agent, Workspace&, float) {
-    if (agent.state == AgentState::Walking) {
+void CrowdState::displace(Agent& agent, Workspace&, float) {
+    if (agent.state == Crowd3D::AgentState::Walking) {
         dtVadd(agent.position.data(), agent.position.data(), agent.displacement.data());
     }
 }
 
-void Crowd3D::State::constrain(Agent& agent, Workspace& workspace, float) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState::constrain(Agent& agent, Workspace& workspace, float) {
+    if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
 
@@ -668,7 +644,7 @@ void Crowd3D::State::constrain(Agent& agent, Workspace& workspace, float) {
     }
 }
 
-void Crowd3D::State::crossLinks(float deltaSeconds) {
+void CrowdState::crossLinks(float deltaSeconds) {
     for (const std::size_t slot : active) {
         Agent& agent = agents[slot];
         Crossing& crossing = agent.crossing;
@@ -699,9 +675,9 @@ void Crowd3D::State::crossLinks(float deltaSeconds) {
         if (progress >= 1.0F) {
             crossing.active = false;
             agent.position = crossing.end;
-            agent.state = AgentState::Walking;
+            agent.state = Crowd3D::AgentState::Walking;
         }
     }
 }
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

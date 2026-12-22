@@ -29,9 +29,10 @@ class DebugDrawClient;
 
 namespace haylen::navigation3d {
 
-class Crowd3D;
+class Backend3D;
+class NavMeshBackend3D;
 
-// A navigation mesh of 3D: the walkable surface of a world as convex polygons in tiles, baked from a `SourceGeometry3D` for one size of agent, with the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths, the nearest point, rays along the surface and random points, in meters, on the frame thread. Bakes and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a bake and never sees half of one. A mesh moves but does not copy.
+// A navigation mesh of 3D: the walkable surface of a world as convex polygons in tiles, baked from a `SourceGeometry3D` for one size of agent by a `Backend3D`, with the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths, the nearest point, rays along the surface and random points, in meters, on the frame thread. Bakes and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a bake and never sees half of one. The mesh checks every value and hands it to the part that its backend made for it. A mesh moves but does not copy.
 class NavMesh3D final {
   public:
     // A polygon of the mesh. A reference stays valid until its tile rebuilds.
@@ -82,21 +83,23 @@ class NavMesh3D final {
 
     using BuildCallback = std::function<void(core::JobSystem::Result<NavMesh3D>)>;
 
+    // Takes the part that a backend made, such as a mesh that a backend of a plugin baked itself. Throws `std::invalid_argument` for an empty part.
+    explicit NavMesh3D(std::unique_ptr<NavMeshBackend3D> value);
     NavMesh3D(NavMesh3D&& other) noexcept;
     NavMesh3D& operator=(NavMesh3D&& other) noexcept;
     ~NavMesh3D();
 
-    // Bakes the geometry with the settings on the calling thread. Throws `std::invalid_argument` for settings out of their range, geometry without triangles or a tile whose polygons do not fit in one tile.
-    [[nodiscard]] static NavMesh3D build(const SourceGeometry3D& source, const NavMeshSettings3D& settings);
+    // Bakes the geometry with the settings and the backend on the calling thread. Throws `std::invalid_argument` for settings out of their range, geometry without triangles or a tile whose polygons do not fit in one tile.
+    [[nodiscard]] static NavMesh3D build(const Backend3D& backend, const SourceGeometry3D& source, const NavMeshSettings3D& settings);
 
-    // Bakes every tile in a job of its own on the task pool and calls back on the frame thread with the mesh or the error. Settings out of their range throw at once.
-    static void buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback);
+    // Bakes on the task pool with the backend, which `recast` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. Settings out of their range and geometry without triangles throw at once.
+    static void buildAsync(core::JobSystem& jobs, const Backend3D& backend, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback);
 
-    // Writes the mesh as the bytes of a `.navmesh` file, which `decode` reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
+    // Writes the mesh as the bytes of a `.navmesh` file of its backend, which `decode` with the same backend reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
     [[nodiscard]] std::vector<std::uint8_t> encode() const;
 
-    // Reads the bytes of a `.navmesh` file. Throws `std::invalid_argument` with a sentence that names the file for bytes that are damaged or were not written by this version of Haylen.
-    [[nodiscard]] static NavMesh3D decode(std::span<const std::uint8_t> bytes, std::string_view file);
+    // Reads the bytes of a `.navmesh` file that the backend wrote. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this backend and this version of Haylen.
+    [[nodiscard]] static NavMesh3D decode(const Backend3D& backend, std::span<const std::uint8_t> bytes, std::string_view file);
 
     [[nodiscard]] const NavMeshSettings3D& getSettings() const noexcept;
     [[nodiscard]] const math::Box3D& getBounds() const noexcept;
@@ -155,16 +158,17 @@ class NavMesh3D final {
     // The options of a query that names none.
     static const QueryOptions kDefaultQuery;
 
+    // The part of the mesh that its backend holds, which a crowd of the mesh asks for its own part.
+    [[nodiscard]] const NavMeshBackend3D& getBackend() const noexcept {
+        return *backend;
+    }
+
   private:
-    struct State;
-
-    explicit NavMesh3D(std::unique_ptr<State> value);
-
+    // Throws `std::invalid_argument` for settings out of their range and geometry without triangles.
+    static void requireBake(const SourceGeometry3D& source, const NavMeshSettings3D& settings);
     void requireObstacle(const NavObstacle3D& obstacle) const;
 
-    friend class Crowd3D;
-
-    std::shared_ptr<State> state;
+    std::unique_ptr<NavMeshBackend3D> backend;
 };
 
 } // namespace haylen::navigation3d

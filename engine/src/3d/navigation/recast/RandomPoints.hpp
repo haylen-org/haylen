@@ -11,7 +11,7 @@
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation3d {
+namespace haylen::navigation3d::recast {
 
 // Picks points of a navigation mesh where every square meter of ground, seen from above, is as likely as any other: across the whole mesh, or inside a circle around a point that the point reaches, whose polygons are cut by the circle before they are weighed.
 class RandomPoints final {
@@ -48,4 +48,4 @@ class RandomPoints final {
     [[nodiscard]] static std::optional<Point> place(const dtNavMeshQuery& query, dtPolyRef polygon, math::Vec2 ground, float height);
 };
 
-} // namespace haylen::navigation3d
+} // namespace haylen::navigation3d::recast

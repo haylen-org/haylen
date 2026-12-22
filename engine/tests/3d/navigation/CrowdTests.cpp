@@ -12,6 +12,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/NavMeshBackends3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -42,7 +43,7 @@ class Crowd3DTest : public ::testing::Test {
         settings.agentRadius = 0.4F;
         settings.obstacles = obstacles;
         settings.tileSize = obstacles ? 19.2F : 32.0F;
-        return NavMesh3D::build(source, settings);
+        return NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings);
     }
 
     // Places agents on a tight grid on the left of the plaza, each heading for its own place on a grid of two meters on the right. The agents in front go farthest, and the agents that arrived leave gaps wide enough for the others to pass.
@@ -213,7 +214,7 @@ TEST_F(Crowd3DTest, CrossesLinksByTheirKindAndReportsEachEntry) {
     source.addLink({.start = {-1.0F, 0.0F, 10.0F}, .end = {1.0F, 0.0F, 10.0F}, .kind = NavLink3D::Kind::Jump});
     NavMeshSettings3D settings;
     settings.agentRadius = 0.4F;
-    const NavMesh3D mesh = NavMesh3D::build(source, settings);
+    const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings);
     Crowd3D crowd(mesh);
 
     const Crowd3D::AgentId teleporting = crowd.addAgent({.position = {-6.0F, 0.0F, -10.0F}});
