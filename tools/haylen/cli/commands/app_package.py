@@ -8,7 +8,6 @@ from haylen.cli.command_session import CommandSession
 from haylen.cli.option_values import OptionValues
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
-from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.product_folders import ProductFolders
 from haylen.pipeline.report_printer import ReportPrinter
@@ -16,7 +15,7 @@ from haylen.pipeline.report_printer import ReportPrinter
 
 class AppPackageCommand(Command):
     PATH = ("app", "package")
-    HELP = 'Build an app for a target, in the Release configuration by default, verify it and package it for distribution in a format of the backend of the target, such as "installer" or "steam" on Windows and Linux, and "bundle" or "apks" on Android.'
+    HELP = 'Build an app for a target, in the Release configuration by default, verify it and package it for distribution in a format of the backend of the target, such as "installer" or "steam" on Windows and Linux, and "bundle" or "apks" on Android, or in a format that a tool extension of a plugin adds.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser, target_required=True, configuration=Configuration.RELEASE)
@@ -29,7 +28,7 @@ class AppPackageCommand(Command):
         pipeline = session.pipeline
         request = Arguments.request(arguments, session, arguments.previous_release)
         resolved = pipeline.resolve(request, build_sdk=True)
-        pipeline.require(resolved, Operation.PACKAGE)
+        pipeline.require_format(resolved, arguments.format)
         product = pipeline.build(pipeline.prepare(resolved))
         report = pipeline.verify(product)
         ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")

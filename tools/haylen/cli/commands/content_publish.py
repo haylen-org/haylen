@@ -7,13 +7,14 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
 from haylen.content.release_package import ReleasePackage
+from haylen.extensions.tool_extension import ToolExtension
+from haylen.extensions.tool_tasks import ToolTasks
+from haylen.model.configuration import Configuration
 
 
 class ContentPublishCommand(Command):
     PATH = ("content", "publish")
-    HELP = (
-        "Publish the content of an app as the next generation of a channel of a publication tree for the content profile of a target, which a content server delivers to installed apps as an update."
-    )
+    HELP = "Publish the content of an app as the next generation of a channel of a publication tree for the content profile of a target, which a content server delivers to installed apps as an update, and hand it to the content publishers of the tool extensions of its plugins."
     # The channel that an app follows when `content.updates.channel` of `haylen.json` names none, as `AppConfig` of the engine reads it.
     CHANNEL = "stable"
 
@@ -32,4 +33,8 @@ class ContentPublishCommand(Command):
         source = ReleasePackage.resolve(Arguments.app_folder(arguments), target, session.context, session.registry)
         tree = Path(arguments.output).expanduser()
         report = ContentArguments.releases(session).publish(source, profile, arguments.channel, tree)
+        for extension in ToolExtension.of(source.plugins, source.contributions, "contentPublisher"):
+            session.terminal.step(f'Publishing with the extension "{extension.name}" of the plugin "{extension.plugin.id}"')
+            request = {"release": str(tree.resolve()), "channel": arguments.channel, "profile": profile}
+            ToolTasks(session.context).run(extension, "contentPublisher", request, app=source.app, target=target.name, configuration=Configuration.RELEASE)
         return {"tree": str(tree.resolve()), "channel": arguments.channel, "profile": profile, "report": ContentArguments.report(session, report)}

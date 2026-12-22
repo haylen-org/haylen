@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 163 of the contract.
+The engine follows version 164 of the contract.
 
 ## The context ai
 
@@ -8209,3 +8209,249 @@ In Lua: the module `haylen.xr` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getRuntime()` | `object<Runtime>` | `frame` | None | Returns the runtime, which stays valid while the process runs. |
+
+## The protocol of tool extensions
+
+The protocol between the tooling and the tool extensions of plugins. The tooling starts the process of an extension for one task, writes it one JSON object per line on its standard input and reads one JSON object per line from its standard output, while the standard error of the process goes to the log of the command. Every object names its message in `message`. The tooling writes `start` first and `cancel` when the command stops early, and the extension writes any number of `log` and `progress` lines and ends with one `result` or one `failure`, after which its process exits.
+
+The [guide of tool extensions](../tools/extensions.md) explains how a plugin declares and runs them.
+
+### The messages of tool extensions
+
+| Message | From | Description |
+| --- | --- | --- |
+| `start` | The tooling | The task of the extension, which the tooling writes once, first. |
+| `cancel` | The tooling | Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the bound of its task. |
+| `log` | The extension | A line for the person who runs the command, which the tooling prints as one of its own steps at its level. |
+| `progress` | The extension | How much of the task is done, which the tooling shows while the task runs. |
+| `result` | The extension | The end of a task that succeeded, with the result that its kind describes. |
+| `failure` | The extension | The end of a task that failed, with a sentence that says what happened and what to do, which the tooling shows as the error of the command. |
+
+#### The message `start`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | `"start"` | Yes | Always `"start"`. |
+| `contract` | `integer` | Yes | The version of the plugin contract of the tooling, which names this protocol too. |
+| `kind` | `string` | Yes | The kind of the task, one of the kinds of this protocol. |
+| `name` | `string` | Yes | The name of the extension in the `toolExtension` contribution of its plugin. |
+| `plugin` | `object` | Yes | The plugin of the extension. |
+| `plugin.id` | `string` | Yes | The id of the plugin. |
+| `plugin.version` | `string` | Yes | The version of the plugin. |
+| `plugin.folder` | `string` | Yes | The absolute path of the folder of the plugin. |
+| `app` | `object` | Yes | The app that the task works for. |
+| `app.folder` | `string` | Yes | The absolute path of the folder of the app. |
+| `app.name` | `string` | Yes | The name of the app. |
+| `app.identifier` | `string` | Yes | The identifier of the app. |
+| `target` | `string` or `null` | Yes | The target that the task builds for, such as `ios`, or null for a task of no target, such as a command. |
+| `configuration` | `"debug"`, `"release"`, `null` | Yes | The configuration of the build, or null for a task of no build. |
+| `parameters` | `object` | Yes | The values of the parameters of the plugin for the platform of the target, with their defaults, without its secret parameters. |
+| `secrets` | `object` | Yes | The values of the secret parameters of the plugin that the environment holds, by name, which reach no other place. |
+| `request` | `object` | Yes | What the kind of the task asks for, as the kind describes. |
+
+#### The message `cancel`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | `"cancel"` | Yes | Always `"cancel"`. |
+
+#### The message `log`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | `"log"` | Yes | Always `"log"`. |
+| `level` | `"info"`, `"warning"`, `"error"` | Yes | The level of the line, which the terminal marks. |
+| `text` | `string` | Yes | The sentence of the line. |
+
+#### The message `progress`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | `"progress"` | Yes | Always `"progress"`. |
+| `fraction` | `number` | Yes | The share of the task that is done, from 0 to 1. |
+| `text` | `string` | No | What the task does now. |
+
+#### The message `result`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | `"result"` | Yes | Always `"result"`. |
+| `result` | `object` | Yes | The result that the kind of the task describes. |
+
+#### The message `failure`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | `"failure"` | Yes | Always `"failure"`. |
+| `text` | `string` | Yes | The sentence that says what happened and what to do. |
+
+### The kinds of tool extensions
+
+| Kind | Description |
+| --- | --- |
+| `command` | A command of the plugin, which `haylen plugin run` starts with the arguments that follow its name, in the folder of the app. |
+| `importer` | Converts a file of a format that the engine does not read, which the `files` of the extension name by suffix, into assets that the engine reads. It runs for each such file of the content of the app and its plugins when the app prepares and when the file changes in a development run, and the package carries the assets in place of the file. |
+| `compiler` | Compiles a source file, which the `files` of the extension name by suffix, into the files that the app loads, as an importer converts a file, so the package carries the compiled files in place of the source. |
+| `assetProcessor` | Processes an asset that the package carries, which the `files` of the extension name by suffix, such as one it compresses, after the importers and compilers ran. The package carries the processed asset in place of the asset. |
+| `preparationStep` | Changes the generated project of a target after the backend prepared it and before the `afterPrepare` scripts of the app run, only when the inputs of the preparation changed. |
+| `buildStep` | Works on the product of a build after the backend built it and before the build verifies it. |
+| `packageStep` | Works on the product of a build before `haylen app package` packages it in a format, such as one that writes the catalog of the integrity of the files of the app. |
+| `packageFormat` | Packages the product of a build in a format of the plugin, which `haylen app package --format` names as it names a format of a backend. |
+| `symbolProcessor` | Receives the symbols of a Release build, such as to upload them to a service of crash reports, after the build verified them. |
+| `contentPublisher` | Publishes the protected release of an app that `haylen content publish` publishes, such as to a server of the plugin, after the command wrote it. |
+| `signer` | Signs a package that `haylen app package` wrote in a format that the `formats` of the extension name, such as with a key that a service of the plugin keeps. |
+| `report` | Reports facts of the app, such as the data that a plugin collects, its size or its licenses, which `haylen project inspect` shows as a group of its own. |
+
+#### The kind `command`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | `string` | Yes | The name of the command, one of the `commands` of the extension. |
+| `arguments` | `array` of `string` | Yes | The arguments that follow the name of the command. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `importer`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `source` | `string` | Yes | The absolute path of the file. |
+| `path` | `string` | Yes | The package path of the file, such as `content/maps/island.tmx`. |
+| `output` | `string` | Yes | The folder where the extension writes the assets, which the package carries in the folder of the file. |
+
+The result:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `files` | `array` of `string` | Yes | The paths of the assets that the extension wrote, relative to `output`. |
+
+#### The kind `compiler`
+
+The kind takes the request and the result of the kind `importer`.
+
+#### The kind `assetProcessor`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `source` | `string` | Yes | The absolute path of the asset. |
+| `path` | `string` | Yes | The package path of the asset. |
+| `output` | `string` | Yes | The absolute path of the file that the extension writes with the processed asset. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `preparationStep`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `string` | Yes | The folder of the generated project. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `buildStep`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `product` | `string` | Yes | The path of the built product, such as the app bundle or the folder of the executable. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `packageStep`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `product` | `string` | Yes | The path of the built product. |
+| `format` | `string` | Yes | The format that the command packages, such as `installer`. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `packageFormat`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `product` | `string` | Yes | The path of the built product. |
+| `format` | `string` | Yes | The format of the plugin that the command packages. |
+| `output` | `string` | Yes | The folder where the extension writes the packages. |
+
+The result:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `files` | `array` of `string` | Yes | The paths of the packages that the extension wrote, relative to `output`. |
+
+#### The kind `symbolProcessor`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `symbols` | `string` | Yes | The folder `symbols/` of the product. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `contentPublisher`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `release` | `string` | Yes | The folder of the publication tree that the command wrote. |
+| `channel` | `string` | Yes | The channel of the update, such as `stable`. |
+| `profile` | `string` | Yes | The content profile of the release, such as `android`. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `signer`
+
+The request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | `string` | Yes | The package to sign in place. |
+| `format` | `string` | Yes | The format of the package. |
+
+The result:
+
+It is any object, whose fields the tooling does not read.
+
+#### The kind `report`
+
+The request:
+
+It is an empty object.
+
+The result:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | Yes | The title of the group of the report. |
+| `rows` | `array` of `object` | Yes | The rows of the group, in the order that the report shows them. |
+| `rows[].name` | `string` | Yes | The name of the row. |
+| `rows[].value` | `string` | Yes | The value of the row. |

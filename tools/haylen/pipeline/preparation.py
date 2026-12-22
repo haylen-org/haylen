@@ -11,6 +11,7 @@ from haylen.model.resolved_product import ResolvedProduct
 from haylen.pipeline.after_prepare_scripts import AfterPrepareScripts
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.product_inputs import ProductInputs
+from haylen.pipeline.tool_steps import ToolSteps
 
 
 class Preparation:
@@ -81,11 +82,14 @@ class Preparation:
         return PreparedProject(self.product, self.folders, project, self.backend, recorded, False)
 
     def finish(self, tree: GeneratedTree, project: Path) -> PreparedProject:
-        """Deletes the files of the project that this preparation did not write, runs the `afterPrepare` scripts of the app on the project, keeps the files that they write, records the preparation next to the project and returns the prepared project."""
+        """Deletes the files of the project that this preparation did not write, runs the preparation steps of the tool extensions of the plugins and then the `afterPrepare` scripts of the app on the project, keeps the files that they write, records the preparation next to the project and returns the prepared project."""
         kept = frozenset({PreparationState.FILE})
         tree.finish(kept)
-        if AfterPrepareScripts.of(self.product):
+        stepped = ToolSteps(self.context, self.product).preparation(project)
+        scripted = bool(AfterPrepareScripts.of(self.product))
+        if scripted:
             AfterPrepareScripts.run(self.context, self.product, self.folders)
+        if stepped or scripted:
             tree.adopt(kept)
         state = PreparationState(
             generator=self.state.generator,

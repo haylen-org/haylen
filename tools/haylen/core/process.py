@@ -1,7 +1,8 @@
 import collections
+import contextlib
 import subprocess
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -39,6 +40,8 @@ class Process:
             return decoded.replace("\r\n", "\n").replace("\r", "\n")
 
     FAILURE_LINES = 60
+    # How long a tool whose talk ended or broke off takes to end before it is ended.
+    GRACE_SECONDS = 10
 
     def __init__(self, terminal: Terminal) -> None:
         self.terminal = terminal
@@ -131,6 +134,73 @@ class Process:
                 f'The command "{name}" failed with exit code {code}. Its last lines follow, and `{Repository.shown(log_path)}` holds its whole output.',
                 details="\n".join(tail),
             )
+
+    def exchange(
+        self, command: Sequence[object], first: str, answer: Callable[[str], bool], *, cwd: Path, env: Mapping[str, str] | None, seconds: float, last: str, scrub: Callable[[str], str]
+    ) -> int:
+        """Talks with a tool in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. When the talk breaks off, by an error of `answer`, the bound or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace."""
+        parts = [str(part) for part in command]
+        log_path = self.terminal.log
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(f"$ {Terminal.command_line(parts)}\n")
+            log.flush()
+            try:
+                process = subprocess.Popen(parts, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1)
+            except FileNotFoundError as error:
+                raise Process.missing(parts[0]) from error
+            errors = threading.Thread(target=Process.keep_errors, args=(process.stderr, log, scrub), daemon=True)
+            errors.start()
+            expired = threading.Event()
+            bound = threading.Timer(seconds, Process.stop, args=(process, expired))
+            bound.start()
+            ended = False
+            with process:
+                try:
+                    process.stdin.write(first + "\n")
+                    process.stdin.flush()
+                    for line in process.stdout:
+                        if answer(line):
+                            ended = True
+                            break
+                    process.stdin.close()
+                    code = Process.settled(process, parts[0]) if ended else process.wait()
+                except BaseException:
+                    Process.break_off(process, last)
+                    raise
+                finally:
+                    bound.cancel()
+                    errors.join(Process.GRACE_SECONDS)
+        if expired.is_set():
+            raise Process.expired(Path(parts[0]).name, seconds)
+        return code
+
+    @staticmethod
+    def keep_errors(lines: IO[str], log: IO[str], scrub: Callable[[str], str]) -> None:
+        for line in lines:
+            log.write(scrub(line))
+
+    @staticmethod
+    def settled(process: subprocess.Popen, executable: str) -> int:
+        """The exit status of a tool that ended its talk, which ends within the grace or fails."""
+        try:
+            return process.wait(Process.GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            raise BuildError(f'The command "{Path(executable).name}" answered and did not end within {Process.GRACE_SECONDS} seconds, so it was stopped.') from None
+
+    @staticmethod
+    def break_off(process: subprocess.Popen, last: str) -> None:
+        """Hands a tool whose talk broke off its last line and ends it once the grace passes."""
+        with contextlib.suppress(OSError, ValueError):
+            process.stdin.write(last + "\n")
+            process.stdin.close()
+        try:
+            process.wait(Process.GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
     def capture(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, seconds: float | None = None, text: str | None = None) -> str:
         """Runs a command quietly, with a text on its input when one is given, and returns its standard output, and fails with its error output when it fails, or with its output so far when it runs longer than the seconds of a bound that a check gives it."""

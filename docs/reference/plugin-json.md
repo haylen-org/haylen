@@ -63,6 +63,8 @@ Each parameter is an object with these keys:
 | `platforms` | No | The platforms of the plugin where the parameter applies and, when it is required, where a value must exist. It is every platform of the plugin by default. |
 | `required` | No | Whether the app must give a value for the platforms of the parameter. It is `false` by default. |
 | `default` | No | The value of an optional parameter that the app leaves out, of the type of the parameter. |
+| `secret` | No | Whether the value is a secret, such as the token of a service. A secret parameter is a `string` without a `default`, its value comes only from the environment variable that `environment` names, and it reaches only the [tool extensions](../tools/extensions.md#secret-parameters) of the plugin. It is `false` by default. |
+| `environment` | With `secret` | The environment variable that holds the value of a secret parameter, such as `CRASHES_UPLOAD_TOKEN`. |
 
 A value that differs per platform uses one parameter per platform, such as `iosAppId` and `androidAppId`. So nothing resolves platform values while the app runs.
 
@@ -115,12 +117,15 @@ The app gives contributions of its own through the sections of `platforms` in `h
 
 ### Types of the core
 
-The core names these types. It reads `minimumSystemVersion` itself on every platform, and every backend that registers links with its system applies `urlScheme`: the Apple backend joins it to `CFBundleURLTypes` of the `Info.plist`, the Android backend adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library in the manifest of the app, and the projects of Windows and Linux register it, as the [distribution guide](../tools/distribution.md) describes. Each link reaches the app as the event [`linkOpened`](../lua-api/events.md#app-and-plugins), so the Lua API of a plugin hears links without a native part. A page is the link that opened it, so no backend of the web applies `urlScheme`, and the web module of a plugin reads the links of its scheme from the address of the page, such as from its hash, and hands each one to the app with `context.openLink(url)`, which the app hears as `linkOpened` too.
+The core names these types. It reads `minimumSystemVersion`, `packageFormats` and `toolExtension` itself on every platform, the backends that start the Debug runs of a platform with variables of the environment apply `developmentEnvironment` there, which are those of the Apple platforms, Windows and Linux, the player and the server, and every backend that registers links with its system applies `urlScheme`: the Apple backend joins it to `CFBundleURLTypes` of the `Info.plist`, the Android backend adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library in the manifest of the app, and the projects of Windows and Linux register it, as the [distribution guide](../tools/distribution.md) describes. Each link reaches the app as the event [`linkOpened`](../lua-api/events.md#app-and-plugins), so the Lua API of a plugin hears links without a native part. A page is the link that opened it, so no backend of the web applies `urlScheme`, and the web module of a plugin reads the links of its scheme from the address of the page, such as from its hash, and hands each one to the app with `context.openLink(url)`, which the app hears as `linkOpened` too.
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
+| `developmentEnvironment` | One field for each variable | `dictionary` | The environment variables that the process of the app takes in its Debug runs, such as `STORE_APP_ID`, which no product carries, as the [guide of tool extensions](../tools/extensions.md#development-environment) describes. |
 | `minimumSystemVersion` | `version` | `accumulate` | The oldest version of the system of its platforms that the plugin runs on, which raises the minimum of the app only where the app allows it. |
+| `packageFormats` | `formats` | `accumulate` | The package formats that the plugin works in, so `haylen app package` stops on any other format with both names. |
 | `toolchainRequirement` | `tool`, `version` | `accumulate` | The oldest version of a tool of the build that the plugin needs, which the preparation checks, as [Toolchain requirements](#toolchain-requirements) lists. |
+| `toolExtension` | `name`, `kinds`, `python` or `executables`, `files`, `commands`, `formats`, `seconds` | `unique` by `name` | A program of the plugin that the tooling runs for the tasks of its kinds, as the [guide of tool extensions](../tools/extensions.md) describes. |
 | `urlScheme` | `scheme` | `unique` by `scheme` | The scheme of the links that open the app, such as `camera-scanner`, or a string parameter that holds one, such as `${scheme}`. |
 
 ```json

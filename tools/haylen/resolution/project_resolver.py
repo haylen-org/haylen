@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from haylen.contract.tool_protocol import ToolProtocol
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
@@ -17,6 +18,7 @@ from haylen.model.contribution import Contribution
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.engine_part import EnginePart
+from haylen.model.merged_contribution import MergedContribution
 from haylen.model.native_library import NativeLibrary
 from haylen.model.override_section import OverrideSection
 from haylen.model.package_layout import PackageLayout
@@ -52,6 +54,8 @@ class ProjectResolver:
     plugins: PluginResolver
     sdks: SdkSelector
 
+    # The contribution types that the tooling reads itself on every platform, whatever the backend of the build declares.
+    TOOLING_TYPES = frozenset({CoreContributions.MINIMUM_SYSTEM_VERSION, CoreContributions.TOOL_EXTENSION, CoreContributions.PACKAGE_FORMATS})
     # Why a Release build needs the identifier that `haylen.json` names.
     RELEASE_IDENTIFIER = "A Release build ships the protected release of the app, whose content keys are kept per identifier"
 
@@ -74,8 +78,10 @@ class ProjectResolver:
         resolved = self.plugins.for_platform(loaded, description.platform, types, entry.description.plugin_parts)
         overrides = ProjectResolver.override_contributions(app, sections, self.registry.override_sections(), description.platform)
         merged = ContributionMerger(types).merge((*resolved.contributions, *overrides))
-        # Every backend of the platform checks the contributions, and the build takes only those of its own backend and the oldest system version of the core.
-        delivered = {*entry.description.contribution_types, CoreContributions.MINIMUM_SYSTEM_VERSION}
+        # Every backend of the platform checks the contributions, and the build takes only those of its own backend and the types that the tooling reads itself.
+        delivered = {*entry.description.contribution_types, *ProjectResolver.TOOLING_TYPES}
+        if description.platform in entry.description.development_environment:
+            delivered.add(CoreContributions.DEVELOPMENT_ENVIRONMENT)
         contributions = tuple(contribution for contribution in merged if contribution.type in delivered)
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
@@ -85,7 +91,8 @@ class ProjectResolver:
         identity = f"{description.name}-{request.configuration.value.lower()}"
         if tuple(architectures) != description.default_architectures:
             identity += "-" + "-".join(architectures)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, ProductFolders.of(app.folder, identity).shaders)
+        folders = ProductFolders.of(app.folder, identity)
+        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, folders.shaders, folders.processed, ProjectResolver.converted(merged))
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 
@@ -158,10 +165,24 @@ class ProjectResolver:
         return tuple(description.target.of_architecture(architecture) for architecture in architectures)
 
     @staticmethod
+    def converted(contributions: tuple[MergedContribution, ...]) -> frozenset[str]:
+        """The suffixes of the files that the importers and compilers of the tool extensions of the plugins convert, which the package carries converted."""
+        suffixes: set[str] = set()
+        for contribution in contributions:
+            if contribution.type == CoreContributions.TOOL_EXTENSION and {"importer", "compiler"} & set(contribution.field("kinds")):
+                suffixes.update(contribution.field("files"))
+        return frozenset(suffixes)
+
+    @staticmethod
     def contribution_types(registry: BackendRegistry, platform: str) -> Mapping[str, ContributionType]:
-        """Returns the contribution types that plugins may give for a platform: the ones its backends declare and the oldest system version of the core."""
+        """Returns the contribution types that plugins may give for a platform: the ones its backends declare and the types that the tooling reads itself on every platform, the oldest system version, the tool extensions and the package formats, and the development environment where a backend starts the Debug runs of the platform with it."""
+        platforms = frozenset({platform})
         types = dict(registry.contribution_types(platform))
-        types[CoreContributions.MINIMUM_SYSTEM_VERSION] = CoreContributions.minimum_system_version(frozenset({platform}))
+        types[CoreContributions.MINIMUM_SYSTEM_VERSION] = CoreContributions.minimum_system_version(platforms)
+        types[CoreContributions.TOOL_EXTENSION] = CoreContributions.tool_extension(platforms, ToolProtocol.engine().kinds)
+        types[CoreContributions.PACKAGE_FORMATS] = CoreContributions.package_formats(platforms)
+        if platform in registry.development_environment():
+            types[CoreContributions.DEVELOPMENT_ENVIRONMENT] = CoreContributions.development_environment(platforms)
         return types
 
     def sections(self, app: AppManifest, platform: str) -> dict[str, Mapping[str, object]]:

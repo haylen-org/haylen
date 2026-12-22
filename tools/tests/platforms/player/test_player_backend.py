@@ -30,6 +30,7 @@ class PlayerBackendTest:
             self.developing = launch.development
             self.arguments = ["--dev-server", "ws://127.0.0.1:8000/development"] if launch.development else []
             self.launch_arguments = ["--", *launch.arguments] if launch.arguments else []
+            self.environment = {"KIT_KEY": "abc"} if launch.development else {}
 
         def __enter__(self) -> PlayerBackendTest.RecordedRun:
             return self
@@ -126,7 +127,8 @@ class PlayerBackendTest:
         assert command == [str(product.primary.sdk.file("player")), "--dev-server", "ws://127.0.0.1:8000/development", "--plugins", plugins, str(built.path)]
         assert built.auxiliary == (product.primary.sdk.file("player"), HostNativeLibraries.folder(built.prepared.folders), HostEngineParts.file(built.prepared.folders))
         assert json.loads(HostEngineParts.file(built.prepared.folders).read_text(encoding="utf-8")) == {"plugins": []}
-        assert environment == ({"MTL_CAPTURE_ENABLED": "1"} if Host.system() == "macos" else None)
+        capture = {"MTL_CAPTURE_ENABLED": "1"} if Host.system() == "macos" else {}
+        assert environment == {"KIT_KEY": "abc", **capture}
 
         (HostNativeLibraries.folder(built.prepared.folders) / "libglue.so").write_bytes(b"glue")
         backend.run(built, LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}))

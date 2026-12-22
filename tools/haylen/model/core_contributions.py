@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from types import MappingProxyType
 from typing import ClassVar
 
@@ -7,7 +7,7 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, which each backend that declares it registers with its system, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, and the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, which each backend that declares it registers with its system, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
@@ -17,7 +17,20 @@ class CoreContributions:
     LAUNCHER = "launcher"
     LICENSE = "license"
     TOOLCHAIN_REQUIREMENT = "toolchainRequirement"
-    NAMES = frozenset({MINIMUM_SYSTEM_VERSION, URL_SCHEME, PRODUCT_LIBRARY, PRODUCT_FILE, HELPER_EXECUTABLE, LAUNCHER, LICENSE, TOOLCHAIN_REQUIREMENT})
+    TOOL_EXTENSION = "toolExtension"
+    PACKAGE_FORMATS = "packageFormats"
+    DEVELOPMENT_ENVIRONMENT = "developmentEnvironment"
+    NAMES = frozenset(
+        {MINIMUM_SYSTEM_VERSION, URL_SCHEME, PRODUCT_LIBRARY, PRODUCT_FILE, HELPER_EXECUTABLE, LAUNCHER, LICENSE, TOOLCHAIN_REQUIREMENT, TOOL_EXTENSION, PACKAGE_FORMATS, DEVELOPMENT_ENVIRONMENT}
+    )
+    # The machines that run the prebuilt executable of a tool extension, by system and architecture as `Host` names them.
+    HOSTS: ClassVar[dict[str, tuple[str, str]]] = {
+        "windows-x64": ("windows", "x86_64"),
+        "linux-x64": ("linux", "x86_64"),
+        "linux-arm64": ("linux", "arm64"),
+        "macos-arm64": ("macos", "arm64"),
+        "macos-x64": ("macos", "x86_64"),
+    }
     # A path inside the plugin folder or the product, which never leads outside it.
     RELATIVE: ClassVar[dict[str, object]] = {"type": "string", "minLength": 1, "not": {"pattern": "^/|^[A-Za-z]:|\\\\|(^|/)\\.\\.(/|$)"}}
     NAME: ClassVar[dict[str, object]] = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"}
@@ -77,6 +90,100 @@ class CoreContributions:
             identity=(),
             merge=MergeMode.ACCUMULATE,
             description="The oldest version of a tool of the build that the plugin needs, which the preparation checks against the tool that builds the app.",
+        )
+
+    @staticmethod
+    def tool_extension(platforms: frozenset[str], kinds: Collection[str]) -> ContributionType:
+        """A tool extension of the plugin, a process that the tooling runs for the tasks of `kinds` through the protocol of tool extensions."""
+        name = {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"}
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["name", "kinds"],
+            "oneOf": [{"required": ["python"]}, {"required": ["executables"]}],
+            "allOf": [
+                {"if": {"properties": {"kinds": {"contains": {"const": "command"}}}}, "then": {"required": ["commands"]}},
+                {"if": {"properties": {"kinds": {"contains": {"enum": ["importer", "compiler", "assetProcessor"]}}}}, "then": {"required": ["files"]}},
+                {"if": {"properties": {"kinds": {"contains": {"const": "packageFormat"}}}}, "then": {"required": ["formats"]}},
+            ],
+            "properties": {
+                "name": name | {"description": "The name of the extension, which no other extension of the app takes."},
+                "kinds": {"type": "array", "minItems": 1, "uniqueItems": True, "items": {"enum": sorted(kinds)}, "description": "The kinds of tasks that the extension runs."},
+                "python": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["module"],
+                    "properties": {
+                        "module": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+                            "description": "The module that uv runs with the Python and the lock of the folder `tooling` of the plugin.",
+                        }
+                    },
+                },
+                "executables": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": False,
+                    "properties": {host: CoreContributions.RELATIVE for host in CoreContributions.HOSTS},
+                    "description": "The prebuilt executable for each machine that runs it, by `windows-x64`, `linux-x64`, `linux-arm64`, `macos-arm64` and `macos-x64`, relative to the plugin folder.",
+                },
+                "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"type": "string", "pattern": "^\\.[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$"},
+                    "description": 'The suffixes of the files that an importer, a compiler or an asset processor takes, such as ".tmx".',
+                },
+                "commands": {"type": "array", "minItems": 1, "uniqueItems": True, "items": name, "description": "The commands that `haylen plugin run` starts."},
+                "formats": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": name,
+                    "description": "The package formats that a package step or a signer works on, every format without them, or that a package format adds.",
+                },
+                "seconds": {"type": "integer", "minimum": 1, "maximum": 86400, "description": "The longest time that one task of the extension takes, 600 by default."},
+            },
+        }
+        return ContributionType(
+            name=CoreContributions.TOOL_EXTENSION,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=("name",),
+            merge=MergeMode.UNIQUE,
+            description="A tool extension of the plugin, which the tooling runs for the tasks of its kinds.",
+        )
+
+    @staticmethod
+    def package_formats(platforms: frozenset[str]) -> ContributionType:
+        """The package formats that a plugin works in, so `haylen app package` stops on any other format with both names."""
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["formats"],
+            "properties": {"formats": {"type": "array", "minItems": 1, "uniqueItems": True, "items": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"}}},
+        }
+        return ContributionType(
+            name=CoreContributions.PACKAGE_FORMATS,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.ACCUMULATE,
+            description="The package formats that the plugin works in.",
+        )
+
+    @staticmethod
+    def development_environment(platforms: frozenset[str]) -> ContributionType:
+        """The environment variables that the processes of the Debug runs of an app take, such as the id of the app that the SDK of a store reads outside its client, which no product carries."""
+        schema = {"type": "object", "minProperties": 1, "propertyNames": {"pattern": "^[A-Z_][A-Z0-9_]*$"}, "additionalProperties": {"type": "string"}}
+        return ContributionType(
+            name=CoreContributions.DEVELOPMENT_ENVIRONMENT,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.DICTIONARY,
+            description="Environment variables of the processes of the Debug runs of the app.",
         )
 
     @staticmethod

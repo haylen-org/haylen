@@ -21,11 +21,12 @@ class ServerBackendTest:
     class RecordedRun:
         """Stands in for the run of the development tools and records how the backend starts the server."""
 
-        commands: ClassVar[list[list[str]]] = []
+        commands: ClassVar[list[tuple[list[str], dict[str, str]]]] = []
 
         def __init__(self, context: object, product: object, launch: LaunchRequest, reach: object, shipped: Path) -> None:
             self.arguments = ["--dev-server", "ws://127.0.0.1:8000/development"] if launch.development else []
             self.launch_arguments = ["--", *launch.arguments] if launch.arguments else []
+            self.environment = {"KIT_KEY": "abc"} if launch.development else {}
 
         def __enter__(self) -> ServerBackendTest.RecordedRun:
             return self
@@ -36,8 +37,8 @@ class ServerBackendTest:
         def show(self, device: str) -> None:
             pass
 
-        def follow(self, command: list, *, cwd: Path) -> None:
-            ServerBackendTest.RecordedRun.commands.append([str(part) for part in command])
+        def follow(self, command: list, *, cwd: Path, environment: dict[str, str]) -> None:
+            ServerBackendTest.RecordedRun.commands.append(([str(part) for part in command], environment))
 
     @pytest.fixture
     def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
@@ -89,7 +90,7 @@ class ServerBackendTest:
         ServerBackend(fixture.context).run(product, LaunchRequest(device=None, development=True, host="127.0.0.1", port=8000, debugger_port=4711, options={}))
 
         executable = "garden-server.exe" if Host.system() == "windows" else "garden-server"
-        assert ServerBackendTest.RecordedRun.commands == [[str(product.path / executable), "--dev-server", "ws://127.0.0.1:8000/development"]]
+        assert ServerBackendTest.RecordedRun.commands == [([str(product.path / executable), "--dev-server", "ws://127.0.0.1:8000/development"], {"KIT_KEY": "abc"})]
 
     def test_the_container_image_ships_a_release(self, fixture: DesktopFixture, tmp_path: Path):
         product = self.built(fixture, fixture.app({}, "garden"))

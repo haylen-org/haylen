@@ -1,0 +1,127 @@
+import contextlib
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+
+from haylen.core.errors.build_error import BuildError
+from haylen.core.frozen import Frozen
+from haylen.core.repository import Repository
+from haylen.core.tooling_context import ToolingContext
+from haylen.extensions.tool_extension import ToolExtension
+from haylen.extensions.tool_tasks import ToolTasks
+from haylen.model.package_layout import PackageLayout
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.pipeline.product_inputs import ProductInputs
+
+
+class ToolAssets:
+    """Runs the importers, compilers and asset processors of the tool extensions of the plugins of a product on the files of the app and its plugins that their suffixes name, and keeps what they write in the folder `processed` of the product by package path, which the package carries in place of the files. The first extension in the order of the plugins that takes a suffix converts its files, and an importer or a compiler comes before an asset processor. A file runs again only when it, its extension or the target changed, or when what it wrote is gone, so a preparation of the same inputs runs no task."""
+
+    # The record of what the extensions wrote for each file, next to the folder `processed` of the product.
+    RECORD = "haylen-extensions.json"
+    CONVERTERS = ("importer", "compiler")
+
+    def __init__(self, context: ToolingContext, product: ResolvedProduct) -> None:
+        self.context = context
+        self.product = product
+        primary = product.primary
+        self.extensions = [(extension, kind) for kind in (*ToolAssets.CONVERTERS, "assetProcessor") for extension in ToolExtension.of(primary.plugins, primary.contributions, kind)]
+        self.tasks = ToolTasks(context)
+
+    def taker(self, path: str) -> tuple[ToolExtension, str] | None:
+        return next(((extension, kind) for extension, kind in self.extensions if extension.takes(path)), None)
+
+    def source_digest(self, layout: PackageLayout) -> str:
+        """Hashes the name, the size and the time of the last change of every file that an extension takes, which changes when such a file is saved."""
+        hashed = hashlib.sha256()
+        for name, path in layout.sources().items():
+            if self.taker(name) is not None:
+                with contextlib.suppress(FileNotFoundError):
+                    status = path.stat()
+                    hashed.update(f"{name}\0{status.st_size}\0{status.st_mtime_ns}\0".encode())
+        return hashed.hexdigest()
+
+    def extension_digest(self, extension: ToolExtension) -> str:
+        """Hashes what decides what an extension writes: its contribution, the version and the values of its plugin, the code that runs it and the target and configuration of the product."""
+        hashed = hashlib.sha256()
+        described = [
+            extension.name,
+            extension.kinds,
+            extension.files,
+            extension.plugin.manifest.version.text,
+            Frozen.thaw(extension.plugin.parameters),
+            self.product.target_name,
+            self.product.configuration.value,
+        ]
+        hashed.update(json.dumps(described, sort_keys=True, default=str).encode())
+        code = extension.plugin.folder / ToolExtension.TOOLING if extension.python is not None else Path(extension.command()[0])
+        for name, path in sorted(ProductInputs.folder("code", code).items()):
+            hashed.update(name.encode() + b"\0" + path.read_bytes())
+        return hashed.hexdigest()
+
+    def update(self, layout: PackageLayout) -> list[str]:
+        """Runs the extensions on the files whose results are out of date, removes the results of files that are gone, and returns the package paths of the files that ran."""
+        processed = layout.processed
+        if processed is None or not self.extensions:
+            return []
+        record_file = processed.parent / ToolAssets.RECORD
+        record = ToolAssets.read_record(record_file)
+        digests = {extension.name: self.extension_digest(extension) for extension, _ in self.extensions}
+        kept: dict[str, dict[str, object]] = {}
+        ran = []
+        for path, source in layout.sources().items():
+            taken = self.taker(path)
+            if taken is None:
+                continue
+            extension, kind = taken
+            inputs = hashlib.sha256(f"{digests[extension.name]}:{ToolAssets.file_digest(source)}".encode()).hexdigest()
+            entry = record.get(path)
+            if entry is not None and entry["inputs"] == inputs and all((processed / output).is_file() for output in entry["outputs"]):
+                kept[path] = entry
+                continue
+            kept[path] = {"inputs": inputs, "outputs": self.convert(extension, kind, path, source, processed)}
+            ran.append(path)
+
+        outputs = {output for entry in kept.values() for output in entry["outputs"]}
+        ToolAssets.remove_stale(processed, outputs)
+        if kept != record:
+            record_file.parent.mkdir(parents=True, exist_ok=True)
+            record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return ran
+
+    def convert(self, extension: ToolExtension, kind: str, path: str, source: Path, processed: Path) -> list[str]:
+        """Runs the task of one file and returns the package paths of what it wrote, which must lie in the folder it received."""
+        converts = kind in ToolAssets.CONVERTERS
+        folder = PurePosixPath(path).parent
+        place = processed / folder
+        place.mkdir(parents=True, exist_ok=True)
+        output = place if converts else processed / path
+        request = {"source": str(source), "path": path, "output": str(output)}
+        result = self.tasks.run(extension, kind, request, app=self.product.app, target=self.product.target_name, configuration=self.product.configuration)
+        written = [(folder / name).as_posix() for name in result["files"]] if converts else [path]
+        missing = [name for name in written if not (processed / name).is_file() or not (processed / name).resolve().is_relative_to(place.resolve())]
+        if missing:
+            raise BuildError(f"{extension.title} wrote no file {', '.join(f'"{name}"' for name in missing)} for `{Repository.shown(source)}` where it was asked to. Fix the extension.")
+        self.context.terminal.success(f'Converted `{Repository.shown(source)}` with the {kind} "{extension.name}".')
+        return written
+
+    @staticmethod
+    def remove_stale(processed: Path, outputs: set[str]) -> None:
+        for path in sorted(processed.rglob("*"), reverse=True) if processed.is_dir() else []:
+            if path.is_file() and path.relative_to(processed).as_posix() not in outputs:
+                path.unlink()
+            elif path.is_dir() and not any(path.iterdir()):
+                path.rmdir()
+
+    @staticmethod
+    def file_digest(path: Path) -> str:
+        with path.open("rb") as file:
+            return hashlib.file_digest(file, "sha256").hexdigest()
+
+    @staticmethod
+    def read_record(record_file: Path) -> dict[str, dict[str, object]]:
+        """The record of the files that extensions converted for the product, empty when none ran here yet or the record is damaged, so every file runs again."""
+        try:
+            return json.loads(record_file.read_text(encoding="utf-8"))
+        except FileNotFoundError, json.JSONDecodeError:
+            return {}

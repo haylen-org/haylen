@@ -6,8 +6,11 @@ from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.app_manifest import AppManifest
 from haylen.model.app_target import AppTarget
 from haylen.model.configuration import Configuration
+from haylen.model.merged_contribution import MergedContribution
 from haylen.model.package_layout import PackageLayout
+from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.resolution.contribution_merger import ContributionMerger
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
@@ -16,14 +19,16 @@ from haylen.resolution.project_resolver import ProjectResolver
 
 @dataclass(frozen=True)
 class ReleasePackage:
-    """The app and the package that a protected release is built from, with the plugins of the platform of a target, and what `haylen.json` says about its delivery: the server of its content updates and the named packs that stores deliver on their own. A backend and `content build` take it from the resolved product of a target, whose package carries the shader packages of 3D that the content tool writes from the SDK of the target, and `content publish`, which publishes only the content domain, resolves it without an SDK, since the content tool runs on the host."""
+    """The app and the package that a protected release is built from, with the plugins of the platform of a target, and what `haylen.json` says about its delivery: the server of its content updates and the named packs that stores deliver on their own, with the plugins and their merged contributions, whose tool extensions publish the release too. A backend and `content build` take it from the resolved product of a target, whose package carries the shader packages of 3D that the content tool writes from the SDK of the target, and `content publish`, which publishes only the content domain, resolves it without an SDK, since the content tool runs on the host."""
 
     app: AppManifest
     package: PackageLayout
+    plugins: tuple[ResolvedPlugin, ...] = ()
+    contributions: tuple[MergedContribution, ...] = ()
 
     @staticmethod
     def of(product: ResolvedProduct) -> ReleasePackage:
-        return ReleasePackage(product.app, product.package)
+        return ReleasePackage(product.app, product.package, product.primary.plugins, product.primary.contributions)
 
     @staticmethod
     def resolve(app_folder: Path, target: AppTarget, context: ToolingContext, registry: BackendRegistry) -> ReleasePackage:
@@ -34,8 +39,10 @@ class ReleasePackage:
         platform = target.platform
         loaded = plugins.load(Configuration.RELEASE)
         reads = registry.entry(target.name).description.plugin_parts
-        resolved = plugins.for_platform(loaded, platform, ProjectResolver.contribution_types(registry, platform), reads)
-        return ReleasePackage(app, PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}))
+        types = ProjectResolver.contribution_types(registry, platform)
+        resolved = plugins.for_platform(loaded, platform, types, reads)
+        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins})
+        return ReleasePackage(app, package, resolved.plugins, ContributionMerger(types).merge(resolved.contributions))
 
     @property
     def content_server(self) -> str | None:

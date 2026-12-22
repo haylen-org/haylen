@@ -33,6 +33,8 @@ from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generic_verifier import GenericVerifier
 from haylen.pipeline.product_record import ProductRecord
 from haylen.pipeline.report_printer import ReportPrinter
+from haylen.pipeline.tool_assets import ToolAssets
+from haylen.pipeline.tool_steps import ToolSteps
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
@@ -133,6 +135,7 @@ class AppPipeline:
         features = self.content_tool().shader_features(product.app.folder)
         AppShaders(self.context, features, product.primary.sdk).update(product.package)
         AppTextures(self.context, self.content_tool()).update(product.package)
+        ToolAssets(self.context, product).update(product.package)
         self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         return backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
@@ -155,6 +158,7 @@ class AppPipeline:
         backend = self.backend(prepared.product, Operation.BUILD)
         self.context.terminal.step(f'Building "{prepared.product.app.name}" for "{prepared.product.target_name}"')
         product = backend.build(prepared)
+        ToolSteps(self.context, prepared.product).build(product.path)
         ProductRecord.save(product)
         return product
 
@@ -167,6 +171,9 @@ class AppPipeline:
         report = GenericVerifier.verify(product)
         if report.passed:
             report = report.joined(backend.verify(product))
+        symbols = product.prepared.folders.symbols
+        if report.passed and product.prepared.product.configuration is Configuration.RELEASE and symbols.is_dir():
+            ToolSteps(self.context, product.prepared.product).symbols(symbols)
         return report
 
     def run_request(self, request: ProductRequest, device: str | None) -> ProductRequest:
@@ -179,8 +186,21 @@ class AppPipeline:
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         self.backend(product.prepared.product, Operation.RUN).run(product, launch)
 
+    def require_format(self, product: ResolvedProduct, format_name: str) -> None:
+        """Fails before a build for a package format that no plugin of the app adds and that the backend of the target cannot make, since it packages nothing, and for a format that a plugin does not work in."""
+        steps = ToolSteps(self.context, product)
+        steps.check_format(format_name)
+        if format_name not in steps.formats():
+            self.require(product, Operation.PACKAGE)
+
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        return self.backend(product.prepared.product, Operation.PACKAGE).package(product, request)
+        """Packages a built product in a format that a plugin adds or else through the backend of its target, after the package steps of the plugins, and signs the packages with the signers of the plugins."""
+        steps = ToolSteps(self.context, product.prepared.product)
+        files = steps.package(product.path, request)
+        if files is None:
+            files = self.backend(product.prepared.product, Operation.PACKAGE).package(product, request)
+        steps.sign(files, request.format)
+        return files
 
     def test(self, request: UiTestRequest) -> Mapping[str, object]:
         """Runs the UI tests of an app through the backend of its target, which builds the app for the device that the tests run on."""

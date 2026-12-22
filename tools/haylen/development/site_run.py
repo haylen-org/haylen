@@ -10,6 +10,7 @@ from haylen.development.run_session import RunSession
 from haylen.development.site_server import SiteServer
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
+from haylen.pipeline.tool_assets import ToolAssets
 
 
 class SiteRun:
@@ -40,7 +41,7 @@ class SiteRun:
 
         manifest = DevelopmentServer.archive_manifest(self.site / SiteRun.ARCHIVE)
         resolved = self.product.prepared.product
-        development = DevelopmentServer(self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk)
+        development = DevelopmentServer(self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk, ToolAssets(self.context, resolved))
         server = SiteServer(self.site, self.launch.host, self.launch.port, development=development)
         try:
             # Only an app that runs Lua has a debugger, of its Lua.

@@ -49,12 +49,14 @@ class Application:
 
     @staticmethod
     def parse(parser: argparse.ArgumentParser, commands: dict[tuple[str, ...], Command], words: list[str]) -> tuple[argparse.Namespace, Command]:
-        """Parses the words of a command line up to its first "--" and hands the command the words after it as `launch_arguments`, the launch arguments of the app, which only a command that hands them to an app takes."""
+        """Parses the words of a command line up to its first "--" and hands the command the words after it as `launch_arguments`, the launch arguments of the app or the arguments of the command of a plugin, which only a command that hands them on takes."""
         launch = words[words.index("--") + 1 :] if "--" in words else None
         arguments = parser.parse_args(words if launch is None else words[: words.index("--")])
         command = commands[arguments.command_path]
         if launch is not None and not command.LAUNCH_ARGUMENTS:
-            parser.error(f'The command "haylen {" ".join(command.PATH)}" takes no launch arguments after "--". Only "haylen app run" and "haylen app check" hand them to the app.')
+            parser.error(
+                f'The command "haylen {" ".join(command.PATH)}" takes no arguments after "--". Only "haylen app run" and "haylen app check" hand them to the app, and "haylen plugin run" to the command of a plugin.'
+            )
         arguments.launch_arguments = tuple(launch or ())
         return arguments, command
 

@@ -1,11 +1,13 @@
+import json
 from typing import Any
 
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
+from haylen.contract.tool_protocol import ToolProtocol
 
 
 class ReferenceWriter:
-    """Writes `docs/reference/contract.md`, the reference of every context of the description: its stages, each service and interface with its functions, and each enum and struct with its values and fields."""
+    """Writes `docs/reference/contract.md`, the reference of every context of the description: its stages, each service and interface with its functions, and each enum and struct with its values and fields, and the protocol of tool extensions."""
 
     def __init__(self, description: ContractDescription) -> None:
         self.description = description
@@ -20,7 +22,71 @@ class ReferenceWriter:
         ]
         for _, document in self.description.contexts:
             lines += self.context(document)
+        if self.description.tooling is not None:
+            lines += self.tooling(self.description.tooling)
         return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def tooling(protocol: ToolProtocol) -> list[str]:
+        """The section of the protocol of tool extensions, with each message and each kind of task and the JSON Schema of what it carries."""
+        lines = [
+            "",
+            "## The protocol of tool extensions",
+            "",
+            protocol.document["documentation"],
+            "",
+            "The [guide of tool extensions](../tools/extensions.md) explains how a plugin declares and runs them.",
+        ]
+        lines += ["", "### The messages of tool extensions", "", "| Message | From | Description |", "| --- | --- | --- |"]
+        lines += [f"| `{message['name']}` | {'The tooling' if message['from'] == 'tooling' else 'The extension'} | {message['documentation']} |" for message in protocol.document["messages"]]
+        for message in protocol.document["messages"]:
+            lines += ["", f"#### The message `{message['name']}`", "", *ReferenceWriter.fields(message["schema"])]
+        lines += ["", "### The kinds of tool extensions", "", "| Kind | Description |", "| --- | --- |"]
+        lines += [f"| `{kind['name']}` | {kind['documentation']} |" for kind in protocol.document["kinds"]]
+        for kind in protocol.document["kinds"]:
+            lines += ["", f"#### The kind `{kind['name']}`"]
+            if "sameAs" in kind:
+                lines += ["", f"The kind takes the request and the result of the kind `{kind['sameAs']}`."]
+                continue
+            lines += ["", "The request:", "", *ReferenceWriter.fields(kind["request"]), "", "The result:", "", *ReferenceWriter.fields(kind["result"])]
+        return lines
+
+    @staticmethod
+    def fields(schema: dict[str, Any]) -> list[str]:
+        """The table of the fields of an object of the protocol, with the fields of the objects that it holds after their parent, such as `plugin.id` and `rows[].name`."""
+        if "properties" not in schema:
+            return ["It is any object, whose fields the tooling does not read."]
+        rows = ReferenceWriter.field_rows(schema, "")
+        if not rows:
+            return ["It is an empty object."]
+        return ["| Field | Type | Required | Description |", "| --- | --- | --- | --- |", *rows]
+
+    @staticmethod
+    def field_rows(schema: dict[str, Any], prefix: str) -> list[str]:
+        rows = []
+        required = set(schema.get("required", ()))
+        for name, field in schema["properties"].items():
+            path = f"{prefix}{name}"
+            description = field.get("description", f"Always `{json.dumps(field.get('const'))}`.")
+            rows.append(f"| `{path}` | {ReferenceWriter.field_type(field)} | {'Yes' if name in required else 'No'} | {description} |")
+            if "properties" in field:
+                rows += ReferenceWriter.field_rows(field, f"{path}.")
+            if "properties" in field.get("items", {}):
+                rows += ReferenceWriter.field_rows(field["items"], f"{path}[].")
+        return rows
+
+    @staticmethod
+    def field_type(field: dict[str, Any]) -> str:
+        """The type of a field as the reference shows it, such as `string`, `array` of `string` or one of its values."""
+        if "const" in field:
+            return f"`{json.dumps(field['const'])}`"
+        if "enum" in field:
+            return ", ".join(f"`{json.dumps(value)}`" for value in field["enum"])
+        types = field["type"] if isinstance(field["type"], list) else [field["type"]]
+        shown = " or ".join(f"`{kind}`" for kind in types)
+        if "items" in field:
+            return f"{shown} of {ReferenceWriter.field_type(field['items'])}"
+        return shown
 
     def context(self, document: dict[str, Any]) -> list[str]:
         context = document["context"]

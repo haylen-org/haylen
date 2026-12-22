@@ -94,6 +94,7 @@ class ServerBackend(PlatformBackend):
             contribution_types=MappingProxyType({}),
             plugin_parts=MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
             override_sections=MappingProxyType({section.name: section}),
+            development_environment=frozenset({system.name}),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:

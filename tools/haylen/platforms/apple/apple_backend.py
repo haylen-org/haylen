@@ -69,6 +69,7 @@ class AppleBackend(PlatformBackend):
             contribution_types=AppleContributions.types(),
             plugin_parts=AppleContributions.parts(),
             override_sections=AppleContributions.sections(),
+            development_environment=AppleContributions.PLATFORMS,
             device_groups=AppleDevices.GROUPS,
         )
 

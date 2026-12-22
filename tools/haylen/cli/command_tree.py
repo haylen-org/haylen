@@ -41,6 +41,7 @@ from haylen.cli.commands.plugin_list import PluginListCommand
 from haylen.cli.commands.plugin_new import PluginNewCommand
 from haylen.cli.commands.plugin_package import PluginPackageCommand
 from haylen.cli.commands.plugin_remove import PluginRemoveCommand
+from haylen.cli.commands.plugin_run import PluginRunCommand
 from haylen.cli.commands.plugin_update import PluginUpdateCommand
 from haylen.cli.commands.project_inspect import ProjectInspectCommand
 from haylen.cli.commands.sdk_build import SdkBuildCommand
@@ -59,7 +60,7 @@ class CommandTree:
             "engine",
         ): "Configure, build, test, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, check its commit messages, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",
-        ("plugin",): "Add, update, remove, list and create the plugins of an app.",
+        ("plugin",): "Add, update, remove, list, create and package the plugins of an app and run the commands that they add.",
         ("project",): "Inspect the resolved project of an app.",
         ("sdk",): "Build, join and list the engine SDKs that apps build against.",
     }
@@ -73,6 +74,7 @@ class CommandTree:
         PluginListCommand,
         PluginNewCommand,
         PluginPackageCommand,
+        PluginRunCommand,
         ProjectInspectCommand,
         SdkBuildCommand,
         SdkJoinCommand,

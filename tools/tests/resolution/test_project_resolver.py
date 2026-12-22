@@ -10,9 +10,12 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.core.version import Version
+from haylen.model.configuration import Configuration
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
+from haylen.model.product_request import ProductRequest
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from tests.support.fake_backend import FakeBackend
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -145,6 +148,20 @@ class ProjectResolverTest:
         assert 'is of a type that no backend of "fake" reads.' in raised.value.message
         assert 'The key "url" must be a text.' in raised.value.message
         assert 'The file needs "version".' in raised.value.message
+
+    def test_the_development_environment_reaches_only_a_platform_whose_runs_take_it(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"kit": {"parameters": {"key": "abc"}}}})
+        parameters = {"key": {"type": "string", "description": "The key of the kit."}}
+        contribution = {"type": "developmentEnvironment", "platforms": ["fake"], "KIT_KEY": "${key}", "KIT_MODE": "test"}
+        fixture.plugin(app, "kit", {"parameters": parameters, "contributions": [contribution]})
+        assert dict(fixture.resolve(app).primary.of_type("developmentEnvironment")[0].fields) == {"KIT_KEY": "abc", "KIT_MODE": "test"}
+
+        registry = fixture.registry([FakeBackend.variant("FixedBackend", DEVELOPMENT_ENVIRONMENT=False)])
+        request = ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, None)
+        with pytest.raises(UnsupportedTargetError, match=re.escape('is of a type that no backend of "fake" reads.')):
+            fixture.resolver(app, registry).resolve(request)
 
     def test_a_native_library_names_only_platforms_of_the_installed_backends(self, tmp_path):
         fixture = ToolingFixture(tmp_path)

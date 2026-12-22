@@ -11,11 +11,12 @@ from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.model.engine_sections import EngineSections
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.pipeline.tool_steps import ToolSteps
 
 
 class ProjectInspectCommand(Command):
     PATH = ("project", "inspect")
-    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the SDK slice of every architecture and the shader packages of 3D with the variants and the bytes that the app keeps."
+    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins."
 
     PROJECT_COLUMNS = (
         Terminal.Column("Target", style=Terminal.EXPRESSION),
@@ -45,6 +46,10 @@ class ProjectInspectCommand(Command):
         Terminal.Column("Owners", shrink=2),
         Terminal.Column("Fields", shrink=1),
     )
+    REPORT_COLUMNS = (
+        Terminal.Column("Name", style=Terminal.EXPRESSION),
+        Terminal.Column("Value", shrink=1),
+    )
     SHADER_COLUMNS = (
         Terminal.Column("Package", style=Terminal.EXPRESSION),
         Terminal.Column("Variants"),
@@ -57,13 +62,14 @@ class ProjectInspectCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         product = session.pipeline.resolve(Arguments.request(arguments, session), build_sdk=False)
         shaders = session.pipeline.shader_packages().measure(product)
+        reports = ToolSteps(session.context, product).reports()
         if not session.structured:
-            ProjectInspectCommand.show(session.terminal, product, shaders)
-        return {**product.describe(), "shaders": shaders}
+            ProjectInspectCommand.show(session.terminal, product, shaders, reports)
+        return {**product.describe(), "shaders": shaders, "reports": reports}
 
     @staticmethod
-    def show(terminal: Terminal, product: ResolvedProduct, shaders: Mapping[str, object]) -> None:
-        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections, the keys of the sections of the engine and the merged contributions of the primary project, and the shader packages of 3D that the app keeps, each as a group with a table."""
+    def show(terminal: Terminal, product: ResolvedProduct, shaders: Mapping[str, object], reports: list[Mapping[str, object]]) -> None:
+        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections, the keys of the sections of the engine and the merged contributions of the primary project, the shader packages of 3D that the app keeps and the reports of the tool extensions of the plugins, each as a group with a table."""
         terminal.group(f"{product.app.name} for {product.target_name}, {product.configuration.value}, with the backend {product.backend}")
         terminal.group("Projects", len(product.projects))
         projects = []
@@ -106,3 +112,8 @@ class ProjectInspectCommand(Command):
             packages.append((package["name"], variants, size))
         terminal.group("Shaders of 3D", len(packages))
         terminal.table(ProjectInspectCommand.SHADER_COLUMNS, packages)
+
+        for report in reports:
+            rows = [(row["name"], row["value"]) for row in report["rows"]]
+            terminal.group(str(report["title"]), len(rows))
+            terminal.table(ProjectInspectCommand.REPORT_COLUMNS, rows)

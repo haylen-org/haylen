@@ -1,4 +1,5 @@
 import contextlib
+import dataclasses
 import hashlib
 import http.server
 import json
@@ -22,6 +23,7 @@ from haylen.development.development_record import DevelopmentRecord
 from haylen.development.websocket import WebSocket
 from haylen.model.package_layout import PackageLayout
 from haylen.model.selected_sdk import SelectedSdk
+from haylen.pipeline.tool_assets import ToolAssets
 from haylen.resolution.app_package import AppPackage
 from haylen.shaders.app_shaders import AppShaders
 
@@ -41,8 +43,12 @@ class DevelopmentServer:
     WATCH_SECONDS = 0.5
     BACKUP_SUFFIXES = (".swp", ".swo", ".swx", ".tmp", ".bak", ".orig")
 
-    def __init__(self, context: ToolingContext, layout: PackageLayout, manifest: Mapping[str, str], content_tool: ContentTool, sdk: SelectedSdk | None = None) -> None:
+    def __init__(
+        self, context: ToolingContext, layout: PackageLayout, manifest: Mapping[str, str], content_tool: ContentTool, sdk: SelectedSdk | None = None, assets: ToolAssets | None = None
+    ) -> None:
         self.context = context
+        # The importers, compilers and asset processors of the tool extensions of the plugins of the product, or none for a player that downloads the package.
+        self.assets = assets
         # The content tool of this machine, which reads the features of 3D of the app that its shaders of 3D follow.
         self.content_tool = content_tool
         # The SDK of the target of the app, whose shader tool of a port the shaders that the server compiles take, or none for a player that downloads the package.
@@ -147,7 +153,7 @@ class DevelopmentServer:
             return
 
         self.layout_problem = ""
-        self.layout = layout
+        self.layout = dataclasses.replace(layout, processed=self.layout.processed, converted=self.layout.converted)
         if self.debugger is not None:
             self.debugger.layout = layout
 
@@ -234,10 +240,16 @@ class DevelopmentServer:
             self.debugger.app_left(client)
 
     def watch(self) -> None:
-        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed and converts the OpenEXR images that changed, which the scan then pushes as compiled packages and textures, and reports the errors of the shaders to the apps too."""
+        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, converts the OpenEXR images that changed and runs the tool extensions of the plugins on the files they take that changed, which the scan then pushes as compiled packages, textures and the files that the extensions wrote, and reports the errors of the shaders to the apps too."""
         seen = AppShaders.source_digest(self.layout)
         seen_images = AppTextures.source_digest(self.layout)
+        seen_sources = self.assets.source_digest(self.layout) if self.assets is not None else ""
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
+            if self.assets is not None:
+                sources = self.assets.source_digest(self.layout)
+                if sources != seen_sources:
+                    seen_sources = sources
+                    self.convert_sources()
             digest = AppShaders.source_digest(self.layout)
             if digest != seen:
                 seen = digest
@@ -258,6 +270,12 @@ class DevelopmentServer:
             self.terminal.error(error.message, error.details)
             message = {"type": "shaderError", "path": "content/shaders", "message": f"{error.message} {error.details}".strip()}
             self.send_all(json.dumps(message).encode())
+
+    def convert_sources(self) -> None:
+        try:
+            self.assets.update(self.layout)
+        except HaylenError as error:
+            self.terminal.error(error.message, error.details)
 
     def convert_images(self) -> None:
         try:

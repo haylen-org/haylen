@@ -46,3 +46,8 @@ class ProductFolders:
     def package(self) -> Path:
         """The staged copy of the package, with every plugin at `plugins/<id>/`."""
         return self.root / "package"
+
+    @property
+    def processed(self) -> Path:
+        """The files that the importers, compilers and asset processors of the tool extensions of the plugins wrote for the package of the product, by their package paths."""
+        return self.root / "processed"

@@ -159,7 +159,7 @@ Result: on the web `app`, `configuration`, `graphicsApis` and `site`, on Android
 haylen app package [app] --target <name> --format <format> [--config] [--engine-config] [--architecture] [--previous-release <folder>] [-o <folder>] [--option <name>=<value>]
 ```
 
-Checks that the backend of the target packages apps, then builds and verifies the app, in Release by default, and packages it in a format of the backend of its target. The packages go to `dist/` of the app folder unless `-o` names another folder. The release of the build follows the release that `--previous-release` names, as for `app prepare`, such as the depots of the live Steam build.
+Checks that the backend of the target packages apps, or that a plugin of the app adds the format, and that no plugin of the app works only in other formats, then builds and verifies the app, in Release by default, and packages it in a format of the backend of its target or of a [tool extension](../tools/extensions.md#kinds) of a plugin. The package steps of the plugins run before the package and their signers after it. The packages go to `dist/` of the app folder unless `-o` names another folder. The release of the build follows the release that `--previous-release` names, as for `app prepare`, such as the depots of the live Steam build.
 
 | Target | Format | Options |
 | --- | --- | --- |
@@ -333,13 +333,23 @@ Writes into `--output`, a folder outside the plugin, a copy of a plugin whose en
 
 Result: `id`, `folder`, `contract`, the version of the plugin contract that the binaries run on, and `slices`, the binaries as `haylen-engine-part.json` lists them.
 
+### plugin run
+
+```sh
+haylen plugin run <name> [app] [--target] [--config] [--engine-config] [--architecture] [--plugin <id>] [-- <argument> ...]
+```
+
+Runs the command `name` that a [tool extension](../tools/extensions.md) of a plugin of the app adds in its `commands`, in the folder of the app, with the words after `--` as its arguments. The plugins of the app resolve for the target, so the command receives the values of the parameters of its plugin there. When several plugins add a command of that name, `--plugin` names the plugin whose command runs.
+
+Result: `plugin`, `extension`, `command` and `result`, the result that the command wrote.
+
 ### project inspect
 
 ```sh
 haylen project inspect [app] [--target] [--config] [--engine-config] [--architecture]
 ```
 
-Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with the parts that apply to the target and their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, every key of the sections of the engine, `graphics3d`, `physics2d`, `physics3d`, `textures`, `models` and `xr`, with the key of `haylen.json` it comes from or, for a key that the app leaves out, the default of the engine, the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that the program of the app links, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. Each part is a group with a table.
+Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with the parts that apply to the target and their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, every key of the sections of the engine, `graphics3d`, `physics2d`, `physics3d`, `textures`, `models` and `xr`, with the key of `haylen.json` it comes from or, for a key that the app leaves out, the default of the engine, the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that the program of the app links, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. It ends with the reports of the [tool extensions](../tools/extensions.md#kinds) of the plugins, each under its title. Each part is a group with a table.
 
 ```text
 Haylen Tests for web, Debug, with the backend web
@@ -365,7 +375,7 @@ Shaders of 3D  25
   exposure3d  3 of 3    4 KB of 4 KB
 ```
 
-Result: `app`, `backend`, `identity`, `targets` and `shaders`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
+Result: `app`, `backend`, `identity`, `targets`, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
 
 ## Machine and SDKs
 
@@ -554,7 +564,7 @@ Result: `earlier`, `later` and `report`.
 haylen content publish [app] --target <name> [--channel <channel>] --output <folder>
 ```
 
-Publishes the content of the app as the next generation of a channel of a publication tree, which a content server serves as it is. The channel is the one that `content.updates.channel` of `haylen.json` names, `stable` by default, as the engine follows it when the app names none.
+Publishes the content of the app as the next generation of a channel of a publication tree, which a content server serves as it is. The content publishers of the tool extensions of the plugins of the app then receive the tree. The channel is the one that `content.updates.channel` of `haylen.json` names, `stable` by default, as the engine follows it when the app names none.
 
 Result: `tree`, `channel`, `profile` and `report`.
 

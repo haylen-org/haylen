@@ -156,8 +156,13 @@
                 "description": {"type": "string", "minLength": 1},
                 "platforms": {"$ref": "#/$defs/platforms"},
                 "required": {"type": "boolean"},
-                "default": {}
-            }
+                "default": {},
+                "secret": {"type": "boolean", "description": "Whether the value is a secret, such as a token of a service, which comes only from the environment variable that environment names and reaches only the tool extensions of the plugin."},
+                "environment": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "The environment variable that holds the value of a secret parameter."}
+            },
+            "if": {"required": ["secret"], "properties": {"secret": {"const": true}}},
+            "then": {"required": ["environment"], "properties": {"type": {"const": "string"}}, "not": {"required": ["default"]}},
+            "else": {"not": {"required": ["environment"]}}
         },
         "contribution": {
             "type": "object",

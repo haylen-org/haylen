@@ -74,6 +74,7 @@ class PlayerBackend(PlatformBackend):
             contribution_types=MappingProxyType({}),
             plugin_parts=MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
             override_sections=MappingProxyType({}),
+            development_environment=frozenset({system.name}),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -141,6 +142,7 @@ class PlayerBackend(PlatformBackend):
         options: list[object] = ["--native", native] if any(native.iterdir()) else []
         options += ["--plugins", HostEngineParts.file(product.prepared.folders)]
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
-            environment = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else None
+            capture = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else {}
+            environment = {**run.environment, **capture}
             run.show(f"{PlayerBackend.DEVICES[Host.system()]}, in the player")
             run.follow([player, *run.arguments, *options, package, *run.launch_arguments], environment=environment)

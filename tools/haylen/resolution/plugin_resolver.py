@@ -135,7 +135,12 @@ class PluginResolver:
         problems = [f'The key "{key}.{name}" is no parameter of the plugin "{manifest.id}".' for name in reference.parameters if name not in manifest.parameters]
         values: dict[str, object] = {}
         for name, parameter in manifest.parameters.items():
-            if not parameter.applies_to(platform):
+            if parameter.secret and name in reference.parameters:
+                problems.append(
+                    f'The key "{key}.{name}" gives the secret parameter "{name}", whose value comes from the environment variable "{parameter.environment}" alone. Remove it from `{self.app.origin}`.'
+                )
+                continue
+            if parameter.secret or not parameter.applies_to(platform):
                 continue
             value = reference.parameters.get(name, parameter.default if parameter.has_default else None)
             if value is None or (value == "" and parameter.required):

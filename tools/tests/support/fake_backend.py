@@ -23,11 +23,12 @@ from haylen.model.verification_report import VerificationReport
 
 
 class FakeBackend(PlatformBackend):
-    """A backend of the tests that declares the platform `fake` with a device target of two architectures and a simulator target, a few contribution types of each merge mode and the section `fake`. It never builds, since the tests of the core check only what reaches a backend."""
+    """A backend of the tests that declares the platform `fake` with a device target of two architectures and a simulator target, a few contribution types of each merge mode, the section `fake` and, unless `DEVELOPMENT_ENVIRONMENT` is false, the development environment of its runs. It never builds, since the tests of the core check only what reaches a backend."""
 
     PLATFORM = "fake"
     CONTRACT = Contract.BACKEND
     FAILURE: str | None = None
+    DEVELOPMENT_ENVIRONMENT = True
 
     @staticmethod
     def variant(name: str, **attributes: object) -> type:
@@ -78,6 +79,7 @@ class FakeBackend(PlatformBackend):
             contribution_types=MappingProxyType(types),
             plugin_parts=MappingProxyType({PluginPart.ENGINE: platforms}),
             override_sections=MappingProxyType(sections),
+            development_environment=platforms if self.DEVELOPMENT_ENVIRONMENT else frozenset(),
         )
 
     @staticmethod

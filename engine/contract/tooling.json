@@ -1,0 +1,281 @@
+{
+  "documentation": "The protocol between the tooling and the tool extensions of plugins. The tooling starts the process of an extension for one task, writes it one JSON object per line on its standard input and reads one JSON object per line from its standard output, while the standard error of the process goes to the log of the command. Every object names its message in `message`. The tooling writes `start` first and `cancel` when the command stops early, and the extension writes any number of `log` and `progress` lines and ends with one `result` or one `failure`, after which its process exits.",
+  "messages": [
+    {
+      "name": "start",
+      "from": "tooling",
+      "documentation": "The task of the extension, which the tooling writes once, first.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message", "contract", "kind", "name", "plugin", "app", "target", "configuration", "parameters", "secrets", "request"],
+        "properties": {
+          "message": {"const": "start"},
+          "contract": {"type": "integer", "minimum": 1, "description": "The version of the plugin contract of the tooling, which names this protocol too."},
+          "kind": {"type": "string", "description": "The kind of the task, one of the kinds of this protocol."},
+          "name": {"type": "string", "description": "The name of the extension in the `toolExtension` contribution of its plugin."},
+          "plugin": {
+            "type": "object",
+            "description": "The plugin of the extension.",
+            "additionalProperties": false,
+            "required": ["id", "version", "folder"],
+            "properties": {
+              "id": {"type": "string", "description": "The id of the plugin."},
+              "version": {"type": "string", "description": "The version of the plugin."},
+              "folder": {"type": "string", "description": "The absolute path of the folder of the plugin."}
+            }
+          },
+          "app": {
+            "type": "object",
+            "description": "The app that the task works for.",
+            "additionalProperties": false,
+            "required": ["folder", "name", "identifier"],
+            "properties": {
+              "folder": {"type": "string", "description": "The absolute path of the folder of the app."},
+              "name": {"type": "string", "description": "The name of the app."},
+              "identifier": {"type": "string", "description": "The identifier of the app."}
+            }
+          },
+          "target": {"type": ["string", "null"], "description": "The target that the task builds for, such as `ios`, or null for a task of no target, such as a command."},
+          "configuration": {"enum": ["debug", "release", null], "description": "The configuration of the build, or null for a task of no build."},
+          "parameters": {"type": "object", "description": "The values of the parameters of the plugin for the platform of the target, with their defaults, without its secret parameters."},
+          "secrets": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The values of the secret parameters of the plugin that the environment holds, by name, which reach no other place."},
+          "request": {"type": "object", "description": "What the kind of the task asks for, as the kind describes."}
+        }
+      }
+    },
+    {
+      "name": "cancel",
+      "from": "tooling",
+      "documentation": "Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the bound of its task.",
+      "schema": {"type": "object", "additionalProperties": false, "required": ["message"], "properties": {"message": {"const": "cancel"}}}
+    },
+    {
+      "name": "log",
+      "from": "extension",
+      "documentation": "A line for the person who runs the command, which the tooling prints as one of its own steps at its level.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message", "level", "text"],
+        "properties": {
+          "message": {"const": "log"},
+          "level": {"enum": ["info", "warning", "error"], "description": "The level of the line, which the terminal marks."},
+          "text": {"type": "string", "minLength": 1, "description": "The sentence of the line."}
+        }
+      }
+    },
+    {
+      "name": "progress",
+      "from": "extension",
+      "documentation": "How much of the task is done, which the tooling shows while the task runs.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message", "fraction"],
+        "properties": {
+          "message": {"const": "progress"},
+          "fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of the task that is done, from 0 to 1."},
+          "text": {"type": "string", "description": "What the task does now."}
+        }
+      }
+    },
+    {
+      "name": "result",
+      "from": "extension",
+      "documentation": "The end of a task that succeeded, with the result that its kind describes.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message", "result"],
+        "properties": {"message": {"const": "result"}, "result": {"type": "object", "description": "The result that the kind of the task describes."}}
+      }
+    },
+    {
+      "name": "failure",
+      "from": "extension",
+      "documentation": "The end of a task that failed, with a sentence that says what happened and what to do, which the tooling shows as the error of the command.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message", "text"],
+        "properties": {"message": {"const": "failure"}, "text": {"type": "string", "minLength": 1, "description": "The sentence that says what happened and what to do."}}
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "name": "command",
+      "documentation": "A command of the plugin, which `haylen plugin run` starts with the arguments that follow its name, in the folder of the app.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "arguments"],
+        "properties": {
+          "command": {"type": "string", "description": "The name of the command, one of the `commands` of the extension."},
+          "arguments": {"type": "array", "items": {"type": "string"}, "description": "The arguments that follow the name of the command."}
+        }
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "importer",
+      "documentation": "Converts a file of a format that the engine does not read, which the `files` of the extension name by suffix, into assets that the engine reads. It runs for each such file of the content of the app and its plugins when the app prepares and when the file changes in a development run, and the package carries the assets in place of the file.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "path", "output"],
+        "properties": {
+          "source": {"type": "string", "description": "The absolute path of the file."},
+          "path": {"type": "string", "description": "The package path of the file, such as `content/maps/island.tmx`."},
+          "output": {"type": "string", "description": "The folder where the extension writes the assets, which the package carries in the folder of the file."}
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["files"],
+        "properties": {"files": {"type": "array", "items": {"type": "string"}, "description": "The paths of the assets that the extension wrote, relative to `output`."}}
+      }
+    },
+    {
+      "name": "compiler",
+      "documentation": "Compiles a source file, which the `files` of the extension name by suffix, into the files that the app loads, as an importer converts a file, so the package carries the compiled files in place of the source.",
+      "sameAs": "importer"
+    },
+    {
+      "name": "assetProcessor",
+      "documentation": "Processes an asset that the package carries, which the `files` of the extension name by suffix, such as one it compresses, after the importers and compilers ran. The package carries the processed asset in place of the asset.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "path", "output"],
+        "properties": {
+          "source": {"type": "string", "description": "The absolute path of the asset."},
+          "path": {"type": "string", "description": "The package path of the asset."},
+          "output": {"type": "string", "description": "The absolute path of the file that the extension writes with the processed asset."}
+        }
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "preparationStep",
+      "documentation": "Changes the generated project of a target after the backend prepared it and before the `afterPrepare` scripts of the app run, only when the inputs of the preparation changed.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project"],
+        "properties": {"project": {"type": "string", "description": "The folder of the generated project."}}
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "buildStep",
+      "documentation": "Works on the product of a build after the backend built it and before the build verifies it.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["product"],
+        "properties": {"product": {"type": "string", "description": "The path of the built product, such as the app bundle or the folder of the executable."}}
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "packageStep",
+      "documentation": "Works on the product of a build before `haylen app package` packages it in a format, such as one that writes the catalog of the integrity of the files of the app.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["product", "format"],
+        "properties": {
+          "product": {"type": "string", "description": "The path of the built product."},
+          "format": {"type": "string", "description": "The format that the command packages, such as `installer`."}
+        }
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "packageFormat",
+      "documentation": "Packages the product of a build in a format of the plugin, which `haylen app package --format` names as it names a format of a backend.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["product", "format", "output"],
+        "properties": {
+          "product": {"type": "string", "description": "The path of the built product."},
+          "format": {"type": "string", "description": "The format of the plugin that the command packages."},
+          "output": {"type": "string", "description": "The folder where the extension writes the packages."}
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["files"],
+        "properties": {"files": {"type": "array", "items": {"type": "string"}, "description": "The paths of the packages that the extension wrote, relative to `output`."}}
+      }
+    },
+    {
+      "name": "symbolProcessor",
+      "documentation": "Receives the symbols of a Release build, such as to upload them to a service of crash reports, after the build verified them.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["symbols"],
+        "properties": {"symbols": {"type": "string", "description": "The folder `symbols/` of the product."}}
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "contentPublisher",
+      "documentation": "Publishes the protected release of an app that `haylen content publish` publishes, such as to a server of the plugin, after the command wrote it.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["release", "channel", "profile"],
+        "properties": {
+          "release": {"type": "string", "description": "The folder of the publication tree that the command wrote."},
+          "channel": {"type": "string", "description": "The channel of the update, such as `stable`."},
+          "profile": {"type": "string", "description": "The content profile of the release, such as `android`."}
+        }
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "signer",
+      "documentation": "Signs a package that `haylen app package` wrote in a format that the `formats` of the extension name, such as with a key that a service of the plugin keeps.",
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "format"],
+        "properties": {
+          "file": {"type": "string", "description": "The package to sign in place."},
+          "format": {"type": "string", "description": "The format of the package."}
+        }
+      },
+      "result": {"type": "object"}
+    },
+    {
+      "name": "report",
+      "documentation": "Reports facts of the app, such as the data that a plugin collects, its size or its licenses, which `haylen project inspect` shows as a group of its own.",
+      "request": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "rows"],
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "description": "The title of the group of the report."},
+          "rows": {
+            "type": "array",
+            "description": "The rows of the group, in the order that the report shows them.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "value"],
+              "properties": {"name": {"type": "string", "description": "The name of the row."}, "value": {"type": "string", "description": "The value of the row."}}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

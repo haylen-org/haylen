@@ -1,0 +1,62 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "The protocol of tool extensions",
+    "description": "The description of the protocol between the tooling and the tool extensions of plugins in `engine/contract/tooling.json`: its messages and the kinds of tasks, each with the JSON Schema of what it carries.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["documentation", "messages", "kinds"],
+    "properties": {
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "messages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "from", "documentation", "schema"],
+                "properties": {
+                    "name": {"$ref": "#/$defs/name"},
+                    "from": {"enum": ["tooling", "extension"], "description": "Who writes the message."},
+                    "documentation": {"$ref": "#/$defs/documentation"},
+                    "schema": {"$ref": "#/$defs/object", "description": "The JSON Schema of the message."}
+                }
+            }
+        },
+        "kinds": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "documentation"],
+                "oneOf": [{"required": ["request", "result"]}, {"required": ["sameAs"]}],
+                "properties": {
+                    "name": {"$ref": "#/$defs/name"},
+                    "documentation": {"$ref": "#/$defs/documentation"},
+                    "request": {"$ref": "#/$defs/object", "description": "The JSON Schema of the `request` of the `start` of a task of the kind."},
+                    "result": {"$ref": "#/$defs/object", "description": "The JSON Schema of the `result` of the `result` of a task of the kind."},
+                    "sameAs": {"$ref": "#/$defs/name", "description": "Another kind whose request and result the kind takes."}
+                }
+            }
+        }
+    },
+    "$defs": {
+        "name": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
+        "documentation": {"type": "string", "minLength": 1, "pattern": "^[A-Z`].*\\.$"},
+        "object": {
+            "type": "object",
+            "description": "A JSON Schema of an object, whose fields each have a description, which the reference of the contract shows.",
+            "properties": {"properties": {"type": "object", "additionalProperties": {"$ref": "#/$defs/field"}}}
+        },
+        "field": {
+            "type": "object",
+            "description": "A JSON Schema of a field, with its description unless its value is constant, and with the fields of the objects that it holds.",
+            "anyOf": [{"required": ["description"]}, {"required": ["const"]}],
+            "properties": {
+                "description": {"$ref": "#/$defs/documentation"},
+                "properties": {"type": "object", "additionalProperties": {"$ref": "#/$defs/field"}},
+                "items": {"$ref": "#/$defs/object"}
+            }
+        }
+    }
+}

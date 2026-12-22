@@ -169,6 +169,10 @@ class BackendRegistry:
     def contribution_types(self, platform: str) -> Mapping[str, ContributionType]:
         return {kind.name: kind for entry in self.entries for kind in entry.description.contribution_types.values() if platform in kind.platforms}
 
+    def development_environment(self) -> frozenset[str]:
+        """The platforms where an installed backend starts the Debug runs of apps with the variables of the `developmentEnvironment` contributions of plugins."""
+        return frozenset(platform for entry in self.entries for platform in entry.description.development_environment)
+
     def plugin_parts(self) -> Mapping[str, frozenset[str]]:
         """The platforms where an installed backend reads each part of plugins."""
         parts: dict[str, set[str]] = {}

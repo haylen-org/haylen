@@ -88,6 +88,7 @@ class DesktopBackend(PlatformBackend):
             contribution_types=DesktopContributions.types(),
             plugin_parts=DesktopContributions.parts(),
             override_sections=DesktopContributions.sections(),
+            development_environment=frozenset(DesktopContributions.PLATFORMS),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:

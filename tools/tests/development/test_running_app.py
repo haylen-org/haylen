@@ -96,6 +96,18 @@ class RunningAppTest:
             connection.close()
         assert DevelopmentRecord.read(fixture.folder) is None
 
+    def test_only_development_hands_the_app_the_environment_of_its_plugins(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        manifest = json.loads((fixture.folder / "haylen.json").read_text(encoding="utf-8"))
+        (fixture.folder / "haylen.json").write_text(json.dumps({**manifest, "plugins": {"kit": {}}}), encoding="utf-8")
+        fixture.tooling.plugin(fixture.folder, "kit", {"contributions": [{"type": "developmentEnvironment", "platforms": ["fake"], "KIT_KEY": "abc"}]})
+        product = fixture.product()
+
+        with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, fixture.folder) as run:
+            assert run.environment == {}
+        with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=True, port=DevelopmentFixture.free_port()), DevelopmentReach.LOOPBACK, fixture.folder) as run:
+            assert run.environment == {"KIT_KEY": "abc"}
+
     def test_a_port_that_something_else_uses_fails_with_what_to_do(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         product = fixture.product()

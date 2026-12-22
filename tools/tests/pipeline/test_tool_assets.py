@@ -1,0 +1,52 @@
+import pytest
+
+from haylen.core.host import Host
+from haylen.pipeline.tool_assets import ToolAssets
+from tests.support.fake_extension import FakeExtension
+from tests.support.tooling_fixture import ToolingFixture
+
+
+@pytest.mark.skipif(Host.system() == "windows", reason="Windows starts no script by the interpreter that its first line names, which the extension of the tests is.")
+class ToolAssetsTest:
+    """The importers and asset processors of tool extensions in the package of a product: the package carries what they wrote in place of their files, a second update of the same inputs runs nothing, and a changed or removed file runs again or leaves the package."""
+
+    # An importer of `.tmx` files that writes a JSON map beside them, and an asset processor of `.txt` files that writes them in capitals.
+    SCRIPT = """
+import json, pathlib, sys
+start = json.loads(sys.stdin.readline())
+request = start["request"]
+source = pathlib.Path(request["source"])
+if start["kind"] == "importer":
+    name = source.stem + ".json"
+    (pathlib.Path(request["output"]) / name).write_text(json.dumps({"map": source.read_text()}))
+    print(json.dumps({"message": "result", "result": {"files": [name]}}), flush=True)
+else:
+    pathlib.Path(request["output"]).write_text(source.read_text().upper())
+    print(json.dumps({"message": "result", "result": {}}), flush=True)
+"""
+
+    def test_the_package_carries_what_the_extensions_wrote_and_runs_them_again_only_on_a_change(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"maps": {}, "words": {}}})
+        FakeExtension.add(fixture, app, "maps", {"kinds": ["importer"], "files": [".tmx"]}, ToolAssetsTest.SCRIPT)
+        FakeExtension.add(fixture, app, "words", {"kinds": ["assetProcessor"], "files": [".txt"]}, ToolAssetsTest.SCRIPT)
+        (app / "content" / "maps").mkdir()
+        (app / "content" / "maps" / "island.tmx").write_text("island", encoding="utf-8")
+        (app / "content" / "hello.txt").write_text("hello", encoding="utf-8")
+        product = fixture.resolve(app)
+        assets = ToolAssets(fixture.context, product)
+
+        assert sorted(assets.update(product.package)) == ["content/hello.txt", "content/maps/island.tmx"]
+        files = product.package.files()
+        assert "content/maps/island.tmx" not in files
+        assert files["content/maps/island.json"].read_text(encoding="utf-8") == '{"map": "island"}'
+        assert files["content/hello.txt"].read_text(encoding="utf-8") == "HELLO"
+        assert assets.update(product.package) == []
+
+        (app / "content" / "hello.txt").write_text("again", encoding="utf-8")
+        (app / "content" / "maps" / "island.tmx").unlink()
+        assert assets.update(product.package) == ["content/hello.txt"]
+        files = product.package.files()
+        assert "content/maps/island.json" not in files
+        assert files["content/hello.txt"].read_text(encoding="utf-8") == "AGAIN"

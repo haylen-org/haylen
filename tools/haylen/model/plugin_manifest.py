@@ -138,6 +138,10 @@ class PluginManifest:
             for name in sorted(PluginManifest.placeholders(contribution.fields)):
                 if name not in self.parameters:
                     problems.append(f'Contribution {index + 1} of "contributions" names the parameter "{name}" in "${{{name}}}", which "parameters" does not declare.')
+                elif self.parameters[name].secret:
+                    problems.append(
+                        f'Contribution {index + 1} of "contributions" names the secret parameter "{name}" in "${{{name}}}", whose value reaches only the tool extensions of the plugin. Read it in an extension instead.'
+                    )
 
         if self.id in self.dependencies:
             problems.append('The plugin depends on itself in "dependencies".')

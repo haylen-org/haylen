@@ -5,20 +5,22 @@ from typing import Any
 
 from haylen.contract.contract_entry import ContractEntry
 from haylen.contract.contract_type import ContractType
+from haylen.contract.tool_protocol import ToolProtocol
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 
 
 class ContractDescription:
-    """The description of the plugin contract: the JSON file of each context in a folder, checked against `contract.schema.json`, the version and digest that `contract.json` records, and every entry by its qualified name."""
+    """The description of the plugin contract: the JSON file of each context in a folder, checked against `contract.schema.json`, the protocol of tool extensions in `tooling.json` where the folder holds one, the version and digest that `contract.json` records, and every entry by its qualified name."""
 
     VERSION_FILE = "contract.json"
 
-    def __init__(self, folder: Path, boundary: Path, contexts: list[tuple[str, dict[str, Any]]], version: int, recorded: str) -> None:
+    def __init__(self, folder: Path, boundary: Path, contexts: list[tuple[str, dict[str, Any]]], tooling: ToolProtocol | None, version: int, recorded: str) -> None:
         self.folder = folder
         self.boundary = boundary
         self.contexts = contexts
+        self.tooling = tooling
         self.version = version
         self.recorded = recorded
         self.entries: dict[str, ContractEntry] = {}
@@ -30,13 +32,14 @@ class ContractDescription:
         """Reads and checks the description in `folder`, which `shown` names in messages, and the hand-written boundary header that its digest covers."""
         contexts: list[tuple[str, dict[str, Any]]] = []
         for path in sorted(folder.glob("*.json")):
-            if path.name == ContractDescription.VERSION_FILE:
+            if path.name in (ContractDescription.VERSION_FILE, ToolProtocol.FILE):
                 continue
             document = ContractDescription.read(path, f"{shown}/{path.name}")
             SchemaValidator.of("contract.schema.json").require(document, f"{shown}/{path.name}")
             contexts.append((path.name, document))
+        tooling = ToolProtocol.load(folder, shown) if (folder / ToolProtocol.FILE).is_file() else None
         record = ContractDescription.record(folder, shown)
-        return ContractDescription(folder, boundary, contexts, record["version"], record["digest"])
+        return ContractDescription(folder, boundary, contexts, tooling, record["version"], record["digest"])
 
     @staticmethod
     def record(folder: Path, shown: str) -> Any:

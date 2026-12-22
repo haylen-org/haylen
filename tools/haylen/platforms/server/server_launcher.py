@@ -19,4 +19,4 @@ class ServerLauncher:
         executable = product.path / ServerProject.program(product.prepared.product)
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, product.path / ServerLauncher.PACKAGE) as run:
             run.show(ServerLauncher.DEVICE)
-            run.follow([executable, *run.arguments, *run.launch_arguments], cwd=product.path)
+            run.follow([executable, *run.arguments, *run.launch_arguments], cwd=product.path, environment=run.environment)
