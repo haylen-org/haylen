@@ -487,8 +487,32 @@ std::shared_ptr<void> Manager::decode(Request& request, const Loader& loader) {
 
 std::shared_ptr<void> Manager::finalize(std::shared_ptr<void> decoded, const Request& request, const Loader& loader) {
     const debug::TraceSpan span("create", request.path);
+    static_cast<void>(advanceUpload(decoded, request, loader, std::chrono::steady_clock::time_point::max()));
+    std::shared_ptr<void> asset;
+    create(request, [&] { asset = loader.finalize(std::move(decoded), request); });
+    return asset;
+}
+
+bool Manager::advanceUpload(const std::shared_ptr<void>& decoded, const Request& request, const Loader& loader, std::chrono::steady_clock::time_point deadline) {
+    if (!loader.upload) {
+        return true;
+    }
+
+    const debug::TraceSpan span("upload", request.path);
+    bool done = false;
+    // clang-format off
+    create(request, [&] {
+        do {
+            done = loader.upload(decoded, request);
+        } while (!done && std::chrono::steady_clock::now() < deadline);
+    });
+    // clang-format on
+    return done;
+}
+
+void Manager::create(const Request& request, const std::function<void()>& step) {
     try {
-        return loader.finalize(std::move(decoded), request);
+        step();
     } catch (const LoadError&) {
         throw;
     } catch (const core::Json::exception& failure) {
@@ -1056,6 +1080,7 @@ bool Manager::finalizePending() {
     resumeParked();
     const auto start = std::chrono::steady_clock::now();
     const auto budget = std::chrono::duration<double>(uploadBudget);
+    const auto deadline = start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(budget);
     bool finished = false;
     do {
         if (uploads.empty()) {
@@ -1079,6 +1104,12 @@ bool Manager::finalizePending() {
                 const Request& request = *upload.request;
                 if (!upload.source->isConnected()) {
                     throw LoadError(LoadError::Problem::TypeRemoved, "The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading. Load it again once a plugin adds the type.");
+                }
+
+                // An asset whose steps outlast the budget keeps its place at the front of the queue and goes on in the next frame.
+                if (!advanceUpload(upload.decoded, request, upload.source->type, deadline)) {
+                    uploads.push_front(std::move(upload));
+                    return finished;
                 }
 
                 asset = finalize(std::move(upload.decoded), request, upload.source->type);

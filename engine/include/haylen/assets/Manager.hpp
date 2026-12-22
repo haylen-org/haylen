@@ -85,6 +85,9 @@ class Manager final {
 
         // Names the assets a decoded asset needs, such as the textures of the files it names, which load through the cache like any other load before `finalize` runs, so assets that need the same file share one load and one object, and `finalize` takes them with `load`, which finds them cached. A decoder of a type with dependencies never decodes them itself, so loading many assets that share a large image decodes that image once.
         std::function<std::vector<Dependency>(const Decoded&, const Request&)> dependencies{};
+
+        // Creates the GPU resources of a decoded asset one step at a time on the frame thread, such as one texture or one mesh of a model, and returns true once no step is left, and true again for every later call, so a large asset spreads its uploads over the frames that follow within the upload budget of each frame, and `finalize` runs after the last step. A synchronous load runs every step at once.
+        std::function<bool(Decoded&, const Request&)> upload{};
     };
 
     using GroupProgress = std::function<void(float)>;
@@ -277,7 +280,7 @@ class Manager final {
     // Makes loads ask the source before they read, so a synchronous load of an asset that is not on the device fails at once and an asynchronous load or a preload brings it first. The last source added whose connection and owner live answers, as for asset types, so a plugin that adds its own takes over from the content plugin, and once it ends the source before it answers again. Without a source every asset is on the device.
     core::Connection addSource(std::shared_ptr<Source> value, core::Lifetime owner = {});
 
-    // Finalizes the assets that finished decoding in the background, creating their GPU resources, until the upload budget of the frame runs out, and at least one per call so loading always moves on, and returns whether it finished any. The engine calls it once per frame and never while the app is in the background.
+    // Finalizes the assets that finished decoding in the background, creating their GPU resources, until the upload budget of the frame runs out, and at least one asset or one step of the upload of an asset per call so loading always moves on, and returns whether it finished any. An asset whose type uploads in steps and whose steps outlast the budget goes on from its next step in the next call, ahead of the assets behind it. The engine calls it once per frame and never while the app is in the background.
     bool finalizePending();
     void setUploadBudget(double seconds);
     [[nodiscard]] double getUploadBudget() const noexcept {
@@ -307,6 +310,7 @@ class Manager final {
         std::function<bool(const core::Json&)> streams;
         std::function<void(const std::shared_ptr<void>&, Request&)> reload;
         std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies;
+        std::function<bool(const std::shared_ptr<void>&, const Request&)> upload;
     };
 
     template <typename T, typename Decoded, typename Resource> static Loader erase(Type<T, Decoded, Resource> type) {
@@ -346,6 +350,11 @@ class Manager final {
         if (type.dependencies) {
             loader.dependencies = [dependencies = std::move(type.dependencies)](const std::shared_ptr<void>& decoded, const Request& request) {
                 return dependencies(*std::static_pointer_cast<Decoded>(decoded), request);
+            };
+        }
+        if (type.upload) {
+            loader.upload = [upload = std::move(type.upload)](const std::shared_ptr<void>& decoded, const Request& request) {
+                return upload(*std::static_pointer_cast<Decoded>(decoded), request);
             };
         }
         // clang-format on
@@ -576,6 +585,12 @@ class Manager final {
     // Run the decoder and the finalizer of an asset inside the trace spans that name them by the path of the asset, and turn a failure of the JSON reader into a sentence that names the asset.
     [[nodiscard]] static std::shared_ptr<void> decode(Request& request, const Loader& loader);
     [[nodiscard]] static std::shared_ptr<void> finalize(std::shared_ptr<void> decoded, const Request& request, const Loader& loader);
+
+    // Runs the upload steps of a decoded asset, at least one, until none is left or the deadline passes, and returns whether none is left.
+    [[nodiscard]] static bool advanceUpload(const std::shared_ptr<void>& decoded, const Request& request, const Loader& loader, std::chrono::steady_clock::time_point deadline);
+
+    // Runs a step of the creation of an asset and turns its failure into a `LoadError` that names the asset.
+    static void create(const Request& request, const std::function<void()>& step);
 
     // A failure of the JSON reader in a file of an asset, in plain words that name the asset.
     [[nodiscard]] static std::string describeJson(const core::Json::exception& failure, const Request& request);

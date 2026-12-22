@@ -22,7 +22,7 @@ end
 
 ## Loading a model
 
-A model loads like every asset, by its path in the content folder, and the extensions `.glb` and `.gltf` pick the type `model3d`. The load reads the file, checks it and decodes its images on the workers of the asset manager, and only the buffers and textures reach the GPU on the frame thread. The function `assets.loadAsync` loads it without holding a frame, and the files beside a `.gltf` file come onto the device first, as [content delivery](../content/content.md) brings every asset.
+A model loads like every asset, by its path in the content folder, and the extensions `.glb` and `.gltf` pick the type `model3d`. The load reads the file, checks it and decodes its images on the workers of the asset manager, and only the buffers and textures reach the GPU on the frame thread, one texture, material or mesh at a time within the [upload budget](../lua-api/assets.md#assetssetuploadbudgetseconds) of each frame, so a large model reaches the GPU over the frames that follow without a long frame, and its load finishes once the last of them is there. The function `assets.loadAsync` loads it without holding a frame, and the files beside a `.gltf` file come onto the device first, as [content delivery](../content/content.md) brings every asset.
 
 A model of bytes in memory, such as a file that the app downloads, comes from `graphics3d.newModelAsync`, which reads a GLB file, or a `.gltf` file whose buffers and images are all `data:` URIs, on the workers. Its option `name` names the model in messages and in its property `file`.
 

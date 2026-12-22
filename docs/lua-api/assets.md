@@ -862,7 +862,7 @@ scene.push({
 
 #### assets.setUploadBudget(seconds)
 
-Sets how much time of each frame the asset manager spends creating the GPU resources of assets that finished decoding in the background, such as uploading textures or building font atlases. The budget is 4 milliseconds by default. Once it runs out, the rest waits for the next frame, and at least one asset finishes every frame. So a burst of loads spreads over frames instead of stalling one, and a transition that reveals a scene right after its load stays smooth. A budget of `0` finishes exactly one asset per frame, and a negative budget raises `The upload budget cannot be negative.`. An app in the background creates no GPU resources, so its decoded assets wait until it comes back.
+Sets how much time of each frame the asset manager spends creating the GPU resources of assets that finished decoding in the background, such as uploading textures or building font atlases. The budget is 4 milliseconds by default. Once it runs out, the rest waits for the next frame, and every frame finishes at least one asset or makes one part of an asset whose type uploads its parts one at a time, such as a texture or a mesh of a [model](../3d/models.md#loading-a-model), which goes on from its next part in the next frame. So a burst of loads spreads over frames instead of stalling one, and a transition that reveals a scene right after its load stays smooth. A budget of `0` finishes exactly one asset, or makes one part of one, per frame, and a negative budget raises `The upload budget cannot be negative.`. An app in the background creates no GPU resources, so its decoded assets wait until it comes back.
 
 ```lua
 local assets = require('haylen.assets')

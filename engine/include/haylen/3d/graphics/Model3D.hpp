@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -22,8 +23,33 @@ namespace haylen::graphics3d {
 
 // Shared handle to a model, the asset `model3d` of a glTF file: its meshes, materials and textures on the GPU, which every instance of the model shares, the nodes of the scene of the file, and the skeleton, skins and clips that move them. A model never changes once it is made, and `Graphics3DPlugin::instantiate` places it in a tree of 3D nodes as often as the app asks.
 class Model3D final {
+    struct State;
+
   public:
-    // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, and a mesh for each mesh. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create` and `Material3D::create` do.
+    // Makes a model on the frame thread in steps, one texture, material or mesh at a time, so the asset type `model3d` spreads the uploads of a large model over the frames that follow within the upload budget of the asset manager. The data outlives the upload.
+    class Upload final {
+      public:
+        explicit Upload(const ModelData3D& source);
+
+        // Makes the next texture, material or mesh, and returns true once nothing is left, and true again for every later call. Throws as `create` does.
+        bool step(graphics::Device& device);
+
+        // The model, once every step ran. Throws `std::logic_error` while steps are left.
+        [[nodiscard]] Model3D finish();
+
+      private:
+        [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const ModelData3D::Material& material) const;
+        void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
+
+        const ModelData3D* data;
+        std::shared_ptr<State> made;
+        std::optional<Material3D> fallback;
+        std::size_t textures = 0;
+        std::size_t materials = 0;
+        std::size_t meshes = 0;
+    };
+
+    // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread, in one go: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, and a mesh for each mesh. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create` and `Material3D::create` do.
     [[nodiscard]] static Model3D create(graphics::Device& device, const ModelData3D& data);
 
     // Returns a model that shares the state of the model that `owner` holds and keeps `owner` alive for as long as it lives, such as the asset of a file, which the cache of assets keeps while a model of it lives.
@@ -65,8 +91,6 @@ class Model3D final {
     }
 
   private:
-    struct State;
-
     explicit Model3D(std::shared_ptr<const State> value) noexcept : state(std::move(value)) {}
 
     [[nodiscard]] const State& getState() const;

@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
@@ -203,6 +204,26 @@ TEST_F(Model3DTest, LoadsAModelAsAnAsset) {
     EXPECT_TRUE(model.getMeshMaterials(0)[0] == model.getMaterials()[0]);
     EXPECT_TRUE(load("textured-materials.glb") == model);
     EXPECT_THROW(static_cast<void>(Model3D().getMeshes()), std::logic_error);
+}
+
+// An asynchronous load makes the textures, the material and the mesh of a model one at a time within the upload budget of each frame, so a budget of nothing spreads them over a frame each, and the load finishes with the last of them.
+TEST_F(Model3DTest, SpreadsTheUploadsOfAModelOverFrames) {
+    assets::Manager& assets = app.engine().getAssets();
+    assets.setUploadBudget(0.0);
+    const assets::Handle<Model3D> loading = assets.loadAsync<Model3D>("model3d", "textured-materials.glb");
+    ASSERT_TRUE(app.frameUntil([&assets] { return assets.getUploadCount() == 1; }));
+
+    int frames = 0;
+    while (loading.getState() == assets::LoadState::Loading && frames < 10) {
+        app.frames(1);
+        ++frames;
+    }
+
+    ASSERT_EQ(loading.getState(), assets::LoadState::Ready);
+    EXPECT_GE(frames, 4);
+    EXPECT_EQ(loading.get().getTextures().size(), 3U);
+    ASSERT_EQ(loading.get().getMeshes().size(), 1U);
+    EXPECT_TRUE(loading.get().getMeshMaterials(0)[0] == loading.get().getMaterials()[0]);
 }
 
 // A character becomes a root with an animator of its skeleton and clip, and its skinned body is a node under the root that draws once a frame runs.

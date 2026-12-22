@@ -29,54 +29,85 @@ struct Model3D::State {
     std::size_t skippedPrimitives = 0;
 };
 
-// The default material of glTF is a rough white metal, which the primitives of the file without a material share.
 Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
-    auto made = std::make_shared<State>();
-    made->file = data.file;
-    for (const ModelData3D::Texture& texture : data.textures) {
+    Upload upload(data);
+    while (!upload.step(device)) {}
+
+    return upload.finish();
+}
+
+Model3D::Upload::Upload(const ModelData3D& source) : data(&source), made(std::make_shared<State>()) {
+    made->file = source.file;
+}
+
+// The textures come first, since the materials take them, and the materials before the meshes, whose slots take the materials.
+bool Model3D::Upload::step(graphics::Device& device) {
+    if (textures < data->textures.size()) {
+        const ModelData3D::Texture& texture = data->textures[textures];
         made->textures.push_back(device.createTexture(texture.image, texture.options));
+        ++textures;
+        return false;
     }
 
-    const auto texture = [&made](const std::optional<std::size_t>& index) { return index ? made->textures[*index] : graphics::Texture{}; };
-    for (const ModelData3D::Material& material : data.materials) {
-        Material3D::Options options = material.options;
-        options.baseColorTexture = texture(material.baseColorTexture);
-        options.metallicRoughnessTexture = texture(material.metallicRoughnessTexture);
-        options.normalTexture = texture(material.normalTexture);
-        options.occlusionTexture = texture(material.occlusionTexture);
-        options.emissiveTexture = texture(material.emissiveTexture);
-        if (material.maps) {
-            options.mapTexture = MapTexture3D::create(device, *material.maps);
+    if (materials < data->materials.size()) {
+        made->materials.push_back(makeMaterial(device, data->materials[materials]));
+        ++materials;
+        return false;
+    }
+
+    if (meshes < data->meshes.size()) {
+        addMesh(device, data->meshes[meshes]);
+        ++meshes;
+    }
+
+    return meshes == data->meshes.size();
+}
+
+Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelData3D::Material& material) const {
+    const auto texture = [this](const std::optional<std::size_t>& index) { return index ? made->textures[*index] : graphics::Texture{}; };
+    Material3D::Options options = material.options;
+    options.baseColorTexture = texture(material.baseColorTexture);
+    options.metallicRoughnessTexture = texture(material.metallicRoughnessTexture);
+    options.normalTexture = texture(material.normalTexture);
+    options.occlusionTexture = texture(material.occlusionTexture);
+    options.emissiveTexture = texture(material.emissiveTexture);
+    if (material.maps) {
+        options.mapTexture = MapTexture3D::create(device, *material.maps);
+    }
+
+    return Material3D::create(options);
+}
+
+// The default material of glTF is a rough white metal, which the primitives of the file without a material share.
+void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
+    made->meshes.push_back(Mesh3D::create(device, mesh.data));
+    made->meshWeights.push_back(mesh.weights);
+    std::vector<Material3D>& slots = made->meshMaterials.emplace_back();
+    for (const std::optional<std::size_t>& material : mesh.materials) {
+        if (material) {
+            slots.push_back(made->materials[*material]);
+            continue;
         }
 
-        made->materials.push_back(Material3D::create(options));
-    }
-
-    std::optional<Material3D> fallback;
-    for (const ModelData3D::Mesh& mesh : data.meshes) {
-        made->meshes.push_back(Mesh3D::create(device, mesh.data));
-        made->meshWeights.push_back(mesh.weights);
-        std::vector<Material3D>& slots = made->meshMaterials.emplace_back();
-        for (const std::optional<std::size_t>& material : mesh.materials) {
-            if (material) {
-                slots.push_back(made->materials[*material]);
-                continue;
-            }
-
-            if (!fallback) {
-                fallback = Material3D::create({.metallic = 1.0F, .roughness = 1.0F});
-            }
-
-            slots.push_back(*fallback);
+        if (!fallback) {
+            fallback = Material3D::create({.metallic = 1.0F, .roughness = 1.0F});
         }
+
+        slots.push_back(*fallback);
+    }
+}
+
+Model3D Model3D::Upload::finish() {
+    if (meshes < data->meshes.size() || materials < data->materials.size() || textures < data->textures.size()) {
+        throw std::logic_error("A model is made once every step of its upload ran.");
     }
 
-    made->nodes = data.nodes;
-    made->roots = data.roots;
-    made->skeleton = data.skeleton;
-    made->skins = data.skins;
-    made->clips = data.clips;
-    made->skippedPrimitives = data.skippedPrimitives;
+    made->nodes = data->nodes;
+    made->roots = data->roots;
+    made->skeleton = data->skeleton;
+    made->skins = data->skins;
+    made->clips = data->clips;
+    made->skippedPrimitives = data->skippedPrimitives;
     return Model3D(std::move(made));
 }
 

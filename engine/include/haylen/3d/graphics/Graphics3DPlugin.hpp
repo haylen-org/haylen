@@ -128,6 +128,13 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] static Model3D createModel(graphics::Device& device, const ModelData3D& data);
 
   private:
+    // A model that a worker read and that the frame thread makes in steps.
+    struct ModelLoad {
+        std::shared_ptr<const ModelData3D> data;
+        Model3D::Upload upload;
+    };
+
+    static void warnOfSkippedPrimitives(const ModelData3D& data);
     void addModelType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;

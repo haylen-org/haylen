@@ -136,7 +136,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     addModelViews(engine);
 }
 
-// A model decodes its images and builds its meshes on a worker and makes its textures, meshes and materials on the frame thread. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`.
+// A model decodes its images and builds its meshes on a worker and makes its textures, materials and meshes on the frame thread one at a time within the upload budget of each frame, so a large model loads over the frames that follow without a long frame, and its load finishes once the last of them is made. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`.
 // The model views join the UI of an app that keeps the UI and the nodes, whose worlds hold the model of each view.
 void Graphics3DPlugin::addModelViews(core::Engine& engine) {
     ui::Ui* ui = engine.findService<ui::Ui>();
@@ -153,28 +153,35 @@ void Graphics3DPlugin::addModelViews(core::Engine& engine) {
 void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     // clang-format off
-    engine.getAssets().addType<Model3D, std::shared_ptr<const ModelData3D>, Model3D>({
+    engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
+            auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
+            Model3D::Upload upload(*data);
+            return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
-        .finalize = [&device](std::shared_ptr<const ModelData3D> data, const assets::Manager::Request&) {
-            return std::make_shared<Model3D>(createModel(device, *data));
+        .finalize = [](ModelLoad load, const assets::Manager::Request&) {
+            warnOfSkippedPrimitives(*load.data);
+            return std::make_shared<Model3D>(load.upload.finish());
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
+        .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
     }, getLifetime());
     // clang-format on
 }
 
 Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) {
+    warnOfSkippedPrimitives(data);
+    return Model3D::create(device, data);
+}
+
+void Graphics3DPlugin::warnOfSkippedPrimitives(const ModelData3D& data) {
     if (data.skippedPrimitives > 0) {
         core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model does not draw. Make them triangles in the tool that made the file to draw them.", data.file, data.skippedPrimitives);
     }
-
-    return Model3D::create(device, data);
 }
 
 nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) const {
