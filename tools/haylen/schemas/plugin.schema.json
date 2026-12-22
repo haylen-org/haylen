@@ -165,6 +165,18 @@
             "then": {"required": ["environment"], "properties": {"type": {"const": "string"}}, "not": {"required": ["default"]}},
             "else": {"not": {"required": ["environment"]}}
         },
+        "parameterTest": {
+            "type": "object",
+            "description": "The test of a parameter of the plugin: the parameter has a value, its value equals the value of equals, or its value is one of the values of in.",
+            "additionalProperties": false,
+            "required": ["parameter"],
+            "properties": {
+                "parameter": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "The parameter that the test reads."},
+                "equals": {"description": "The value that the parameter must have."},
+                "in": {"type": "array", "minItems": 1, "uniqueItems": true, "description": "The values of which the parameter must have one."}
+            },
+            "not": {"required": ["equals", "in"]}
+        },
         "contribution": {
             "type": "object",
             "description": "One thing that the plugin brings to the project of the platforms it lists, whose other fields the type defines.",
@@ -173,16 +185,22 @@
                 "type": {"type": "string", "pattern": "^([a-z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$", "description": "The type: a type of the core, such as urlScheme, or a type of a backend with the name of the backend in front, such as apple.infoPlist."},
                 "platforms": {"$ref": "#/$defs/platforms"},
                 "when": {
-                    "type": "object",
-                    "description": "The condition on a parameter of the plugin that the contribution needs: the parameter has a value, its value equals the value of equals, or its value is one of the values of in. The resolution takes the contribution only where the condition holds with the values of the app.",
-                    "additionalProperties": false,
-                    "required": ["parameter"],
-                    "properties": {
-                        "parameter": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "The parameter that the condition reads."},
-                        "equals": {"description": "The value that the parameter must have."},
-                        "in": {"type": "array", "minItems": 1, "uniqueItems": true, "description": "The values of which the parameter must have one."}
-                    },
-                    "not": {"required": ["equals", "in"]}
+                    "description": "The condition on the parameters of the plugin that the contribution needs: one test of a parameter, the tests of all, which must all hold, or the tests of any, of which one must hold. The resolution takes the contribution only where the condition holds with the values of the app.",
+                    "oneOf": [
+                        {"$ref": "#/$defs/parameterTest"},
+                        {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["all"],
+                            "properties": {"all": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/parameterTest"}, "description": "The tests that must all hold."}}
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["any"],
+                            "properties": {"any": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/parameterTest"}, "description": "The tests of which one must hold."}}
+                        }
+                    ]
                 }
             }
         }

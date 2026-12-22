@@ -31,6 +31,7 @@ class AndroidBackendTest:
             "android.manifest",
             "android.manifestPlaceholder",
             "android.mavenRepository",
+            "android.permissions",
             "android.projectFile",
             "companionApp",
             "fileType",

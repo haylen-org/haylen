@@ -101,7 +101,33 @@ class PluginManifestTest:
         folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"parameters": parameters, "contributions": [contribution]})
         with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
-        assert 'The key "when" of item 1 of "contributions" does not have a form that it takes. The condition on a parameter' in raised.value.message
+        assert 'The key "when" of item 1 of "contributions" does not have a form that it takes. The condition on the parameters' in raised.value.message
+
+    def test_a_condition_joins_tests_that_all_or_any_hold_with_the_checks_of_each(self, tmp_path):
+        package = {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1"}
+        parameters = {
+            "category": {"type": "string", "default": "navigation", "description": "A category."},
+            "cluster": {"type": "boolean", "description": "A cluster."},
+            "token": {"type": "string", "secret": True, "environment": "CAMERA_TOKEN", "description": "A token."},
+        }
+        both = {"all": [{"parameter": "category", "equals": "navigation"}, {"parameter": "cluster", "equals": True}]}
+        either = {"any": [{"parameter": "category", "in": ["poi", "weather"]}, {"parameter": "cluster"}]}
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "car", {"parameters": parameters, "contributions": [{**package, "when": both}, {**package, "when": either}]})
+
+        (first, second) = PluginManifest.load(folder).contributions
+        assert [first.when.holds(values) for values in ({"category": "navigation", "cluster": True}, {"category": "navigation"})] == [True, False]
+        assert [second.when.holds(values) for values in ({"category": "navigation"}, {"category": "navigation", "cluster": False}, {"category": "poi"})] == [False, True, True]
+        assert first.when.describe() == 'The parameter "category" is "navigation" and the parameter "cluster" is true.'
+        assert second.when.describe() == 'The parameter "category" is one of "poi" or "weather" or the parameter "cluster" has a value.'
+
+        bad = {"any": [{"parameter": "token"}, {"parameter": "missing"}, {"parameter": "cluster", "equals": "yes"}]}
+        folder = ToolingFixture(tmp_path / "bad").plugin(tmp_path / "bad", "car", {"parameters": parameters, "contributions": [{**package, "when": bad}]})
+        with pytest.raises(InvalidManifestError) as raised:
+            PluginManifest.load(folder)
+        message = raised.value.message
+        assert 'Contribution 1 of "contributions" names the secret parameter "token" in "when"' in message
+        assert 'Contribution 1 of "contributions" names the parameter "missing" in "when", which "parameters" does not declare.' in message
+        assert 'Contribution 1 of "contributions" compares the parameter "cluster" in "when" with a value that is not' in message
 
     def test_a_lua_part_needs_the_lua_api(self, tmp_path):
         folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {})

@@ -102,7 +102,7 @@ The placeholder `${name}` in a string of a contribution becomes the value of the
 
 ## Contributions
 
-Every contribution is an object with its `type`, the `platforms` it applies to, the fields of its type and, optionally, the [condition](#conditions) `when` on a parameter of the plugin. A type is a type of the core, such as `urlScheme`, or a type of one backend, whose name starts with the name of the backend and a dot, such as `apple.infoPlist` or `android.gradlePlugin`. The backend of each platform declares the types it reads, the types of the core that it applies among them, with the JSON Schema of their fields, the identity that tells two contributions of one type apart and the way contributions of several owners merge. The tooling checks every contribution against its type when it resolves the plugins, so a field that the type refuses fails before a project exists, with the plugin and the key named. A type that no installed backend declares for a platform of the contribution fails the same way. A build takes only the contributions of the types of the backend that builds it, so the desktop player of a Mac never receives the `apple.` contributions that the Apple backend reads for `macos`.
+Every contribution is an object with its `type`, the `platforms` it applies to, the fields of its type and, optionally, the [condition](#conditions) `when` on the parameters of the plugin. A type is a type of the core, such as `urlScheme`, or a type of one backend, whose name starts with the name of the backend and a dot, such as `apple.infoPlist` or `android.gradlePlugin`. The backend of each platform declares the types it reads, the types of the core that it applies among them, with the JSON Schema of their fields, the identity that tells two contributions of one type apart and the way contributions of several owners merge. The tooling checks every contribution against its type when it resolves the plugins, so a field that the type refuses fails before a project exists, with the plugin and the key named. A type that no installed backend declares for a platform of the contribution fails the same way. A build takes only the contributions of the types of the backend that builds it, so the desktop player of a Mac never receives the `apple.` contributions that the Apple backend reads for `macos`.
 
 Each type merges in one of four modes. The owners of a contribution are the plugins and, for the keys that the sections of `haylen.json` turn into contributions, the app. No owner wins by the order in which the files were read: every conflict stops the resolution with both owners and both files named.
 
@@ -117,7 +117,7 @@ The app gives contributions of its own through the sections of `platforms` in `h
 
 ### Conditions
 
-A contribution of a plugin may take `when`, a condition on one parameter of the plugin, so the plugin gives it only to the apps whose values need it. The resolution evaluates the condition with the values of the app for the target, the defaults of the parameters included, and leaves out a contribution whose condition does not hold, while it still checks that its type is a type of the platform. The command `haylen project inspect` shows every condition with its result.
+A contribution of a plugin may take `when`, a condition on the parameters of the plugin, so the plugin gives it only to the apps whose values need it. The resolution evaluates the condition with the values of the app for the target, the defaults of the parameters included, and leaves out a contribution whose condition does not hold, while it still checks that its type is a type of the platform. The command `haylen project inspect` shows every condition with its result.
 
 | Key | Required | Value |
 | --- | --- | --- |
@@ -136,6 +136,17 @@ A condition with `parameter` alone holds when the parameter has a value, and a c
         {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["template"], "when": {"parameter": "carKind", "equals": "template"}},
         {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}, "when": {"parameter": "carKind", "in": ["media"]}}
     ]
+}
+```
+
+A condition that reads several parameters joins their conditions in `all`, which holds when every one of them holds, or in `any`, which holds when one of them holds. Each item is a condition of the table above with the same checks, and a list holds at least two:
+
+```json
+{
+    "type": "apple.infoPlist",
+    "platforms": ["ios"],
+    "values": {"UIApplicationSceneManifest": {"CPSupportsInstrumentClusterNavigationScene": true}},
+    "when": {"all": [{"parameter": "carKind", "equals": "template"}, {"parameter": "cluster", "equals": true}]}
 }
 ```
 
@@ -286,6 +297,7 @@ The Apple platforms are `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and e
 | `android.manifestPlaceholder` | `name`, `value` | `unique` by `name` | A manifest placeholder, whose text value the manifest of the module reads as `${name}`. |
 | `android.manifest` | `application`, `activity` | `dictionary` | Attributes and children of the `application` element and of the activity of the engine, `dev.haylen.HaylenActivity`, in the manifest of the app. Each of the two takes `attributes`, the attributes of Android by their names without the prefix `android:`, and `children`, each one element of XML, such as `{"activity": {"attributes": {"supportsPictureInPicture": "true"}, "children": ["<meta-data android:name=\"distractionOptimized\" android:value=\"true\" />"]}}`. Attributes join key by key and fail with both owners on two different values, also against the attributes that the engine needs, `orientation` and the `applicationAttributes` and `activityAttributes` of `platforms.android.manifest`, and children join in the order of the plugins. |
 | `android.projectFile` | `from`, `to` | `unique` by `to` | A copy into the Android project. The value `from` is a path inside the plugin or a placeholder of a `file` parameter, and `to` is a path inside the project, such as `app/services.json`. |
+| `android.permissions` | `permissions` | `accumulate` | Permissions of the manifest of the app that the plugin needs, each a name or an object with its `name` and the newest API level it applies to, `maxSdkVersion`, such as `{"permissions": ["androidx.car.app.NAVIGATION_TEMPLATES"]}`. The Android backend writes them into the manifest of the app, where a permission that several plugins give holds on every API level that one of them needs it on, the `permissions` of `platforms.android.manifest` win and its `removedPermissions` remove them like any other, and the verification warns of a removed one. Through `when` a plugin asks for a permission only for the apps that need it, which a permission in the manifest of its module never does. |
 | `android.automotiveUses` | `uses` | `accumulate` | What the app shows in a car through the plugin, each of `media`, `template` and `notification`, such as `{"uses": ["media"]}` for a plugin with a media browser. The Android backend joins the uses of every plugin into one `res/xml/automotive_app_desc.xml` of the app, which the meta-data `com.google.android.gms.car.application` of the application names, so the plugins of several kinds of car app live in one app. A plugin declares its uses only through this type, never with a descriptor or a meta-data of its own module, which would clash with the one of the app. |
 | `android.assetPacks` | `fastFollow` | `exclusive` | Declares that the plugin delivers the named [packs](../content/content.md#delivery) of the content from Google Play, such as `{"fastFollow": "${fastFollowPacks}"}`. The Android release build then writes an asset pack of Google Play for every named pack, as [distribution](../tools/distribution.md) describes. Play downloads the packs that `fastFollow` lists, by their names in `content.delivery`, right after the install, and the others when the app asks for them. Only one plugin of an app may declare it. The plugin adds a source of packs with `content.addPackSource`, which answers each pack with the folder where Play placed it. |
 

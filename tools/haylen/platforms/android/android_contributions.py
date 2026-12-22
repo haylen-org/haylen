@@ -28,6 +28,7 @@ class AndroidContributions:
     ASSET_PACKS = "android.assetPacks"
     MANIFEST = "android.manifest"
     AUTOMOTIVE_USES = "android.automotiveUses"
+    PERMISSIONS = "android.permissions"
     # What a car shows of an app, which the descriptor of Android Auto and Android Automotive OS names.
     AUTOMOTIVE_KINDS = ("media", "template", "notification")
     SECTION = "android"
@@ -50,6 +51,13 @@ class AndroidContributions:
     @staticmethod
     def object_schema(properties: Mapping[str, object], required: tuple[str, ...]) -> dict[str, object]:
         return {"type": "object", "additionalProperties": False, "required": list(required), "properties": dict(properties)}
+
+    @staticmethod
+    def permission_schema() -> dict[str, object]:
+        """A permission of the manifest: its name, or an object with its name and the newest API level that it applies to, `maxSdkVersion`."""
+        name = {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"}
+        limited = AndroidContributions.object_schema({"name": name, "maxSdkVersion": {"type": "integer", "minimum": 1}}, ("name", "maxSdkVersion"))
+        return {"anyOf": [name, limited]}
 
     @staticmethod
     def types() -> dict[str, ContributionType]:
@@ -132,6 +140,14 @@ class AndroidContributions:
                 MergeMode.ACCUMULATE,
                 "What the app shows in a car through the plugin, which joins the uses of every plugin into the one descriptor of Android Auto and Android Automotive OS.",
             ),
+            (
+                AndroidContributions.PERMISSIONS,
+                {"permissions": {"type": "array", "minItems": 1, "uniqueItems": True, "items": AndroidContributions.permission_schema()}},
+                ("permissions",),
+                (),
+                MergeMode.ACCUMULATE,
+                'Permissions of the manifest of the app that the plugin needs, each a name or an object with its name and maxSdkVersion, which "platforms.android.manifest.removedPermissions" of the app removes like any other.',
+            ),
         )
         types = {
             name: ContributionType(
@@ -185,7 +201,6 @@ class AndroidContributions:
     def section() -> OverrideSection:
         name = {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"}
         names = {"type": "array", "items": name, "uniqueItems": True}
-        limited = AndroidContributions.object_schema({"name": name, "maxSdkVersion": {"type": "integer", "minimum": 1}}, ("name", "maxSdkVersion"))
         attribute = {"pattern": "^[a-z][A-Za-z]*$"}
         manifest = {
             "applicationAttributes": {
@@ -208,7 +223,7 @@ class AndroidContributions:
             },
             "permissions": {
                 "type": "array",
-                "items": {"anyOf": [name, limited]},
+                "items": AndroidContributions.permission_schema(),
                 "uniqueItems": True,
                 "description": "Permissions that the app adds, each a name or an object with its name and the newest API level that it applies to, maxSdkVersion.",
             },

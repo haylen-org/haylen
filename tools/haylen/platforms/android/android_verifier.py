@@ -21,6 +21,7 @@ from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_companion import AndroidCompanion
+from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
@@ -173,6 +174,8 @@ class AndroidVerifier:
         devices = f'The format "{form_factor.package_format}"'
         needs += [(devices, "uses-permission", permission) for permission in form_factor.permissions]
         needs += [(devices, "meta-data", name) for name in form_factor.meta_data]
+        for contribution in resolved.primary.of_type(AndroidContributions.PERMISSIONS):
+            needs += [(f'The plugin "{contribution.owners[0]}"', "uses-permission", AndroidManifestFile.permission_name(entry)) for entry in contribution.field("permissions")]
         needs += [(devices, "meta-data", AndroidVerifier.LIBRARY_MARKS[library]) for library in form_factor.libraries]
         # The provider loads the plugin classes that the Android parts name, so a plugin without one, such as a module that only adds an intent filter, needs no provider.
         parts = [(plugin, plugin.part(PluginPart.ANDROID)) for plugin in resolved.plugins if plugin.part(PluginPart.ANDROID) is not None]

@@ -47,6 +47,7 @@
         {"type": "urlScheme", "platforms": ["ios"], "scheme": "${urlScheme}"},
         {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}},
         {"type": "minimumSystemVersion", "platforms": ["android"], "version": "29"},
-        {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["template"]}
+        {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["template"]},
+        {"type": "android.permissions", "platforms": ["android"], "permissions": ["androidx.car.app.NAVIGATION_TEMPLATES", "androidx.car.app.ACCESS_SURFACE"]}
     ]
 }

@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- A navigation app of the Car App Library shows the navigation templates and draws its own map on the surface of the car display. Android grants both at install. -->
-    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
-
     <application>
         <!-- The car app service that Android Auto and Android Automotive OS bind to for the car display of a navigation app. -->
         <!-- The Car App Library requires this service to be exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps sets, so the lint finding "ExportedService" is ignored on this element alone. -->

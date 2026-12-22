@@ -17,7 +17,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the attributes and children that the `android.manifest` contributions of the plugins give the application and the activity, the meta-data of the descriptor that joins the `android.automotiveUses` contributions, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and the MIME types of the `fileType` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets and those that the `android.permissions` contributions of the plugins give, unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, which win over the others, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the attributes and children that the `android.manifest` contributions of the plugins give the application and the activity, the meta-data of the descriptor that joins the `android.automotiveUses` contributions, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and the MIME types of the `fileType` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -77,6 +77,25 @@ class AndroidManifestFile:
     def permission_name(entry: object) -> str:
         """The name of a permission of `permissions`, which is the name alone or an object with its `name` and `maxSdkVersion`."""
         return str(entry["name"]) if isinstance(entry, Mapping) else str(entry)
+
+    @staticmethod
+    def wider(held: object | None, entry: object) -> object:
+        """The one of two entries of a permission that holds on more API levels: the name alone, which holds on every level, or the entry with the newer `maxSdkVersion`."""
+        if held is None:
+            return entry
+        if not isinstance(held, Mapping) or not isinstance(entry, Mapping):
+            return AndroidManifestFile.permission_name(entry)
+        return held if int(held["maxSdkVersion"]) >= int(entry["maxSdkVersion"]) else entry
+
+    @staticmethod
+    def needed_permissions(product: ResolvedProduct, defaults: tuple[str, ...]) -> dict[str, object]:
+        """The permissions that every app of the build gets and those that the `android.permissions` contributions of the plugins give, by name, where a permission that several owners give holds on every API level that one of them needs it on."""
+        needed: dict[str, object] = {name: name for name in defaults}
+        for contribution in product.primary.of_type(AndroidContributions.PERMISSIONS):
+            for entry in contribution.field("permissions"):
+                name = AndroidManifestFile.permission_name(entry)
+                needed[name] = AndroidManifestFile.wider(needed.get(name), entry)
+        return needed
 
     @staticmethod
     def permission_line(entry: object) -> str:
@@ -291,7 +310,7 @@ class AndroidManifestFile:
         start = AndroidManifestFile.xr_start(product, open_xr)
         form_factor = AndroidFormFactor.of(product)
         defaults = AndroidManifestFile.DEFAULT_PERMISSIONS + form_factor.permissions + (AndroidManifestFile.OPEN_XR_PERMISSIONS if open_xr else ())
-        permissions = {name: name for name in defaults} | added
+        permissions = AndroidManifestFile.needed_permissions(product, defaults) | added
         lines = [AndroidManifestFile.permission_line(entry) for name, entry in permissions.items() if name not in removed]
         lines += [f'    <uses-permission android:name="{AndroidTemplate.xml(permission)}" tools:node="remove" />' for permission in removed]
 

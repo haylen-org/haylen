@@ -206,6 +206,47 @@ class AndroidProjectTest:
         assert json.loads(lua_parts[1]) == {"plugins": [{"id": "kit", "version": "1.0.0", "parameters": {"scheme": "game"}}]}
         assert '            "kitScheme" to "game",' in lua_parts[2]
 
+    def test_the_permissions_of_the_plugins_join_the_manifest_under_their_conditions(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app(
+            {"plugins": {"car-app": {"parameters": {"category": "navigation"}}, "photos": {}}, "platforms": {"android": {"manifest": {"removedPermissions": ["android.permission.CAMERA"]}}}}
+        )
+        templates = {"type": "android.permissions", "platforms": ["android"], "permissions": ["androidx.car.app.NAVIGATION_TEMPLATES", "androidx.car.app.ACCESS_SURFACE"]}
+        cluster = {"all": [{"parameter": "category", "equals": "navigation"}, {"parameter": "cluster", "equals": True}]}
+        parameters = {
+            "category": {"type": "string", "description": "The category."},
+            "cluster": {"type": "boolean", "default": False, "description": "Whether the app shows the instrument cluster."},
+        }
+        fixture.plugin(
+            app,
+            "car-app",
+            {
+                "parameters": parameters,
+                "contributions": [
+                    {**templates, "when": {"parameter": "category", "equals": "navigation"}},
+                    {"type": "android.permissions", "platforms": ["android"], "permissions": ["androidx.car.app.MAP_TEMPLATES"], "when": cluster},
+                    {"type": "android.permissions", "platforms": ["android"], "permissions": [{"name": "android.permission.READ_MEDIA_IMAGES", "maxSdkVersion": 33}]},
+                ],
+            },
+        )
+        photos = [{"name": "android.permission.READ_MEDIA_IMAGES", "maxSdkVersion": 34}, "android.permission.CAMERA"]
+        fixture.plugin(app, "photos", {"contributions": [{"type": "android.permissions", "platforms": ["android"], "permissions": photos}]})
+
+        resolved = fixture.resolve(app)
+        manifest = (fixture.prepare(resolved).project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+
+        assert '<uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />' in manifest
+        assert '<uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />' in manifest
+        assert "MAP_TEMPLATES" not in manifest
+        assert manifest.count("READ_MEDIA_IMAGES") == 1
+        assert '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" android:maxSdkVersion="34" />' in manifest
+        assert '<uses-permission android:name="android.permission.CAMERA" tools:node="remove" />' in manifest
+        conditions = [(condition.owner, condition.condition.describe(), condition.holds) for condition in resolved.primary.conditions]
+        assert conditions == [
+            ("car-app", 'The parameter "category" is "navigation".', True),
+            ("car-app", 'The parameter "category" is "navigation" and the parameter "cluster" is true.', False),
+        ]
+
     def test_an_app_without_plugins_declares_only_the_normal_permissions_of_the_engine(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         manifest = (fixture.prepare(fixture.resolve(fixture.app({}))).project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")

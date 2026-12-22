@@ -50,8 +50,8 @@ class AndroidVerifierTest:
     def test_the_merged_manifest_holds_what_the_engine_and_every_plugin_need(self, tmp_path, monkeypatch):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"camera": {}}, "platforms": {"android": {"manifest": {"removedPermissions": ["android.permission.CAMERA"]}}}})
-        plugin = fixture.plugin(app, "camera", {})
-        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application>\n        <activity android:name=".CameraActivity" />\n    </application>\n</manifest>\n'
+        plugin = fixture.plugin(app, "camera", {"contributions": [{"type": "android.permissions", "platforms": ["android"], "permissions": ["android.permission.CAMERA"]}]})
+        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <activity android:name=".CameraActivity" />\n    </application>\n</manifest>\n'
         (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
         merged = {"activity": {"dev.haylen.HaylenActivity"}}
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
