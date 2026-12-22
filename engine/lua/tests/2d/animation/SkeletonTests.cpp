@@ -74,4 +74,22 @@ TEST_F(Skeleton2DTest, PlaysOneClipIntoAPose) {
     // clang-format on
 }
 
+// A bone mask weighs the bones of one skeleton, and a clip player samples a clip through it into a pose of that skeleton alone.
+TEST_F(Skeleton2DTest, SamplesAClipThroughABoneMask) {
+    test::LuaFixture fixture = makeFixture();
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local animation2d = require('haylen.animation2d')
+        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local mask = animation2d.newBoneMask(skeleton, {upper = 1, body = 0.5})
+        local player = animation2d.newClipPlayer(skeleton, 'lift', {loop = 'once'})
+        player:update(2)
+        local pose = animation2d.newPose(skeleton)
+        player:sample(pose, 1, mask)
+        return string.format('%.1f %.1f %.1f %s', pose:bone('body').y, mask:weight('body'), mask:weight('lower'), tostring(mask.skeleton == skeleton))
+    )"), "-37.0 0.5 0.0 true");
+    // clang-format on
+    EXPECT_NE(fixture.lua("local animation2d = require('haylen.animation2d') return select(2, pcall(animation2d.newBoneMask, require('haylen.assets').load('hero.skeleton'), {upper = 2}))").find("The weight of the bone \"upper\" in the bone mask must be from 0 to 1, while it was given 2."), std::string::npos);
+}
+
 } // namespace haylen::lua::animation2d

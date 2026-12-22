@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,6 +35,9 @@ class Animator2D final {
 
         // How much of the layer shows, from 0 to 1.
         float weight = 1.0F;
+
+        // The bones that the layer moves by their names, each with a weight of its own from 0 to 1, with the slots on them and the inverse kinematics constraints whose chains start at them, while a part it leaves out, the draw order and the targets of plugins keep what the layers under it wrote. An empty mask moves every part that the clip keys.
+        std::map<std::string, float, std::less<>> mask{};
         animation::Loop loop = animation::Loop::Loop;
         float speed = 1.0F;
     };
@@ -81,7 +86,7 @@ class Animator2D final {
         return component;
     }
 
-    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a skeleton whose clips key a track that no plugin added.
+    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a skeleton whose clips key a track that no plugin added, and `std::invalid_argument` for a skeleton that lacks a bone that the mask of a layer names.
     [[nodiscard]] const std::shared_ptr<const Skeleton2D>& getSkeleton() const;
     void setSkeleton(std::shared_ptr<const Skeleton2D> value);
 
@@ -115,7 +120,7 @@ class Animator2D final {
     // The seconds of the playing clip that played since it started, as `ClipPlayer2D::getElapsed` counts them, or zero while no clip plays.
     [[nodiscard]] float getElapsed() const;
 
-    // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, an animator without a skeleton, a clip that the skeleton lacks, a weight outside 0 to 1 and a speed that is not finite.
+    // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, an animator without a skeleton, a clip that the skeleton lacks, a weight or a weight of the mask outside 0 to 1, a speed that is not finite and a bone of the mask that the skeleton lacks.
     void addLayer(std::string_view name, const Layer& layer);
 
     // Removes the layer of the name, or does nothing without one. Throws `std::invalid_argument` for a layer that the blend of the animator names.

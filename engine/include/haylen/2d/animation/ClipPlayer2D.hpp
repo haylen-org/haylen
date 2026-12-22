@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/2d/animation/Clip2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/animation/Event.hpp"
@@ -117,8 +118,8 @@ class ClipPlayer2D final {
     // Advances, then reports the events passed and the end of a clip that plays once. Throws `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);
 
-    // Samples the clip at the time of the player into a pose, mixed over it by the share `weight`.
-    void sample(Pose2D& pose, float weight) const;
+    // Samples the clip at the time of the player into a pose, mixed over it by the share `weight` and the shares of the mask, with the errors of `Clip2D::sample`.
+    void sample(Pose2D& pose, float weight, const BoneMask2D& mask = {}) const;
 
     // Reports each event the player passes.
     core::Signal<const animation::Event&> eventFired;

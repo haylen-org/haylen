@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <numbers>
+#include <stdexcept>
 
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -37,6 +39,26 @@ std::pair<std::size_t, float> Clip2D::locate(const std::vector<Key>& keys, float
     return {index, keys[index].curve.apply(span > 0.0F ? (time - keys[index].time) / span : 0.0F)};
 }
 
+// A track of a bone takes the share of its bone, a track of a slot the share of its slot and a track of a constraint the share of its constraint, while the targets of plugins belong to no bone.
+float Clip2D::getShare(const Track& track, const BoneMask2D& mask) noexcept {
+    switch (track.property) {
+    case Property::Rotate:
+    case Property::Translate:
+    case Property::Scale:
+        return mask.getBoneShare(track.target);
+    case Property::Color:
+    case Property::Attachment:
+    case Property::Deform:
+        return mask.getSlotShare(track.target);
+    case Property::IkMix:
+        return mask.getIkShare(track.target);
+    case Property::Channel:
+        return mask.isEmpty() ? 1.0F : 0.0F;
+    }
+
+    return 0.0F;
+}
+
 // Angles mix the short way around the circle.
 float Clip2D::mixAngle(float from, float to, float alpha) noexcept {
     constexpr float kTurn = std::numbers::pi_v<float> * 2.0F;
@@ -50,16 +72,21 @@ float Clip2D::mixAngle(float from, float to, float alpha) noexcept {
     return from + delta * alpha;
 }
 
-void Clip2D::sample(Pose2D& pose, float time, float weight) const {
+void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
+    if (!mask.isEmpty() && mask.getSkeleton() != pose.skeleton) {
+        throw std::invalid_argument(std::format("The bone mask that samples the clip \"{}\" weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.", name));
+    }
+
     const float at = duration > 0.0F ? std::clamp(time, 0.0F, duration) : 0.0F;
-    const bool switches = weight >= 0.5F;
     const Skeleton2D& skeleton = *pose.skeleton;
 
     for (const Track& track : tracks) {
-        if (track.keys.empty()) {
+        const float trackWeight = weight * getShare(track, mask);
+        if (track.keys.empty() || trackWeight <= 0.0F) {
             continue;
         }
 
+        const bool switches = trackWeight >= 0.5F;
         const auto [index, share] = locate(track.keys, at);
         const Key& key = track.keys[index];
         const Key& next = track.keys[std::min(index + 1, track.keys.size() - 1)];
@@ -68,24 +95,24 @@ void Clip2D::sample(Pose2D& pose, float time, float weight) const {
         switch (track.property) {
         case Property::Rotate: {
             Pose2D::BonePose& bone = pose.bones[track.target];
-            bone.rotation = mixAngle(bone.rotation, skeleton.getBones()[track.target].rotation + value(0), weight);
+            bone.rotation = mixAngle(bone.rotation, skeleton.getBones()[track.target].rotation + value(0), trackWeight);
             break;
         }
         case Property::Translate: {
             Pose2D::BonePose& bone = pose.bones[track.target];
             const math::Vec2 keyed = skeleton.getBones()[track.target].position + math::Vec2{value(0), value(1)};
-            bone.position += (keyed - bone.position) * weight;
+            bone.position += (keyed - bone.position) * trackWeight;
             break;
         }
         case Property::Scale: {
             Pose2D::BonePose& bone = pose.bones[track.target];
             const math::Vec2 keyed = skeleton.getBones()[track.target].scale * math::Vec2{value(0), value(1)};
-            bone.scale += (keyed - bone.scale) * weight;
+            bone.scale += (keyed - bone.scale) * trackWeight;
             break;
         }
         case Property::Color: {
             math::Color& slot = pose.slots[track.target].color;
-            slot = math::Color::lerp(slot, {value(0), value(1), value(2), value(3)}, weight);
+            slot = math::Color::lerp(slot, {value(0), value(1), value(2), value(3)}, trackWeight);
             break;
         }
         case Property::Attachment:
@@ -107,7 +134,7 @@ void Clip2D::sample(Pose2D& pose, float time, float weight) const {
 
             for (std::size_t place = 0; place < from.size(); ++place) {
                 const float keyed = from[place] + (to[place] - from[place]) * share;
-                slot.deform[place] += (keyed - slot.deform[place]) * weight;
+                slot.deform[place] += (keyed - slot.deform[place]) * trackWeight;
             }
 
             break;
@@ -115,11 +142,11 @@ void Clip2D::sample(Pose2D& pose, float time, float weight) const {
         case Property::Channel: {
             math::Vec4& channel = pose.channels[track.target];
             const math::Vec4 keyed{value(0), value(1), value(2), value(3)};
-            channel = channel + (keyed - channel) * weight;
+            channel = channel + (keyed - channel) * trackWeight;
             break;
         }
         case Property::IkMix:
-            pose.ikMixes[track.target] += (value(0) - pose.ikMixes[track.target]) * weight;
+            pose.ikMixes[track.target] += (value(0) - pose.ikMixes[track.target]) * trackWeight;
             if (switches) {
                 pose.ikBends[track.target] = key.values[1] != 0.0F;
             }
@@ -128,7 +155,7 @@ void Clip2D::sample(Pose2D& pose, float time, float weight) const {
         }
     }
 
-    if (switches && !drawOrder.empty()) {
+    if (mask.isEmpty() && weight >= 0.5F && !drawOrder.empty()) {
         const auto next = std::ranges::upper_bound(drawOrder, at, {}, &DrawOrderKey::time);
         if (next != drawOrder.begin()) {
             pose.drawOrder = (next - 1)->order;

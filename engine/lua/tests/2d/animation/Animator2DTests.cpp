@@ -120,6 +120,16 @@ TEST_F(Animator2DTest, MixesLayersOverItsClip) {
     EXPECT_NE(lua("animator:addLayer('lift', {weight = 1})").find("its option \"clip\" names a clip of the skeleton of the animator."), std::string::npos);
 }
 
+// The mask of a layer names the bones it moves with their weights, so a layer of a lift on the arm leaves the body alone.
+TEST_F(Animator2DTest, MovesOnlyTheBonesOfTheMaskOfALayer) {
+    fixture.runLua("animator.skeleton = skeleton animator:addLayer('arm', {clip = 'lift', mask = {upper = 1}, loop = 'once'}) animator:addLayer('half', {clip = 'lift', mask = {body = 0.5}, loop = 'once'})");
+    fixture.frames(70);
+    EXPECT_EQ(lua("return string.format('%.1f', animator.pose:bone('body').y)"), "-37.0");
+
+    EXPECT_NE(lua("animator:addLayer('tail', {clip = 'lift', mask = {tail = 1}})").find("The layer \"tail\" of the animator of \"Hero\" has a mask that cannot apply. The skeleton has no bone \"tail\", which the bone mask names."), std::string::npos);
+    EXPECT_NE(lua("animator:addLayer('list', {clip = 'lift', mask = {'upper'}})").find("The mask of a layer is a table of the weights of bones by their names"), std::string::npos);
+}
+
 // A state graph plays on the clip of an animator or on one of its layers, and crossfades by the fade of each transition.
 TEST_F(Animator2DTest, PlaysStateGraphsOnItsClipAndItsLayers) {
     // clang-format off

@@ -128,42 +128,55 @@ void Pose2D::restore(const Snapshot& snapshot) {
     channels = snapshot.channels;
 }
 
-void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float weight) {
+// A mask weighs each bone, slot and constraint by its share, and keeps the draw order and the channels of the base, which belong to no bone. A deform that the base lacks is at rest, with every offset at zero.
+void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float weight, const BoneMask2D& mask) {
+    if (!mask.isEmpty() && mask.getSkeleton() != skeleton) {
+        throw std::invalid_argument("The bone mask of a blend weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.");
+    }
+
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
+        const float share = weight * mask.getBoneShare(bone);
         const BonePose& faded = from.bones[bone];
         BonePose& to = bones[bone];
         const BonePose& under = base.bones[bone];
         const BonePose blended{.position = math::Vec2::lerp(faded.position, to.position, mix), .rotation = faded.rotation + std::remainder(to.rotation - faded.rotation, std::numbers::pi_v<float> * 2.0F) * mix, .scale = math::Vec2::lerp(faded.scale, to.scale, mix)};
-        to = {.position = math::Vec2::lerp(under.position, blended.position, weight), .rotation = under.rotation + std::remainder(blended.rotation - under.rotation, std::numbers::pi_v<float> * 2.0F) * weight, .scale = math::Vec2::lerp(under.scale, blended.scale, weight)};
+        to = {.position = math::Vec2::lerp(under.position, blended.position, share), .rotation = under.rotation + std::remainder(blended.rotation - under.rotation, std::numbers::pi_v<float> * 2.0F) * share, .scale = math::Vec2::lerp(under.scale, blended.scale, share)};
     }
 
-    const bool switched = mix * weight >= 0.5F;
     for (std::size_t slot = 0; slot < slots.size(); ++slot) {
+        const float share = weight * mask.getSlotShare(slot);
         SlotPose& to = slots[slot];
         const SlotPose& faded = from.slots[slot];
-        to.color = math::Color::lerp(base.slots[slot].color, math::Color::lerp(faded.color, to.color, mix), weight);
-        if (!switched) {
-            to.attachment = weight * (1.0F - mix) >= 0.5F ? faded.attachment : base.slots[slot].attachment;
+        const SlotPose& under = base.slots[slot];
+        to.color = math::Color::lerp(under.color, math::Color::lerp(faded.color, to.color, mix), share);
+        if (mix * share < 0.5F) {
+            to.attachment = share * (1.0F - mix) >= 0.5F ? faded.attachment : under.attachment;
         }
 
         if (to.deform.size() == faded.deform.size()) {
             for (std::size_t place = 0; place < to.deform.size(); ++place) {
-                to.deform[place] = faded.deform[place] + (to.deform[place] - faded.deform[place]) * mix;
+                const float blended = faded.deform[place] + (to.deform[place] - faded.deform[place]) * mix;
+                const float rest = place < under.deform.size() ? under.deform[place] : 0.0F;
+                to.deform[place] = rest + (blended - rest) * share;
             }
         }
     }
 
-    if (!switched) {
+    if (!mask.isEmpty()) {
+        drawOrder = base.drawOrder;
+    } else if (mix * weight < 0.5F) {
         drawOrder = weight * (1.0F - mix) >= 0.5F ? from.drawOrder : base.drawOrder;
     }
 
     for (std::size_t constraint = 0; constraint < ikMixes.size(); ++constraint) {
-        ikMixes[constraint] = base.ikMixes[constraint] + (from.ikMixes[constraint] + (ikMixes[constraint] - from.ikMixes[constraint]) * mix - base.ikMixes[constraint]) * weight;
+        const float share = weight * mask.getIkShare(constraint);
+        ikMixes[constraint] = base.ikMixes[constraint] + (from.ikMixes[constraint] + (ikMixes[constraint] - from.ikMixes[constraint]) * mix - base.ikMixes[constraint]) * share;
     }
 
+    const float channelShare = mask.isEmpty() ? weight : 0.0F;
     for (std::size_t channel = 0; channel < channels.size(); ++channel) {
         const math::Vec4 blended = from.channels[channel] + (channels[channel] - from.channels[channel]) * mix;
-        channels[channel] = base.channels[channel] + (blended - base.channels[channel]) * weight;
+        channels[channel] = base.channels[channel] + (blended - base.channels[channel]) * channelShare;
     }
 }
 

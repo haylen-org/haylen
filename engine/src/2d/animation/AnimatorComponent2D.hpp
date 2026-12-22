@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/2d/animation/Animator2D.hpp"
+#include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/2d/animation/Clip2D.hpp"
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
@@ -76,10 +77,11 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept;
     };
 
-    // One layer of an animator: its settings, the weight it fades to at a rate of weight per second, and the clip it plays.
+    // One layer of an animator: its settings with the mask they name for the skeleton, the weight it fades to at a rate of weight per second, and the clip it plays.
     struct Layer {
         std::string name{};
         Animator2D::Layer settings{};
+        BoneMask2D mask{};
         float target = 0.0F;
         float rate = 0.0F;
         Playback playback{};
@@ -154,6 +156,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Adds a layer and starts its clip, with the errors of `Animator2D::addLayer`.
         void addLayer(std::string_view name, const Animator2D::Layer& settings);
 
+        // The mask that the settings of a layer name for a skeleton, which is empty without a skeleton or for settings without a mask. Throws `std::invalid_argument` for a mask that the skeleton refuses.
+        [[nodiscard]] BoneMask2D makeMask(std::string_view layer, const Animator2D::Layer& settings, const std::shared_ptr<const Skeleton2D>& masked) const;
+
         // Starts the clip that the layer names when the skeleton holds it, or stops the layer without that clip. It ends a crossfade of the layer.
         void startLayer(Layer& layer);
 
@@ -180,7 +185,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
         // Moves a clip and its crossfade by the time, queuing the events that the playing clip passed.
         void advancePlayback(Playback& played, float step);
-        void samplePlayback(const Playback& played, float weight);
+        void samplePlayback(const Playback& played, float weight, const BoneMask2D& mask);
 
         // The state of the animator for the snapshots, with the errors of `Animator2D::restore`.
         void save(Animator2D::State& state) const;

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -218,6 +219,41 @@ TEST_F(Animator2DTest, MixesItsLayersOverItsClipByWeight) {
     EXPECT_TRUE(animator.isPlaying());
 }
 
+// A layer moves only the bones of its mask by their weights, with the slots on them, and a crossfade of the layer keeps to the mask too.
+TEST_F(Animator2DTest, MovesOnlyTheBonesOfTheMaskOfALayerAndTheSlotsOnThem) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    const nodes2d::Node2D character = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character);
+    animator.setSkeleton(hero());
+    animator.addLayer("arm", {.clip = "lift", .mask = {{"upper", 1.0F}}, .loop = animation::Loop::Once});
+    animator.addLayer("half", {.clip = "lift", .weight = 0.0F, .mask = {{"body", 0.5F}}, .loop = animation::Loop::Once});
+    app.frames(70, 1.0 / 60.0);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -32.0F});
+
+    animator.fadeLayer("half", 1.0F);
+    app.frames(1, 1.0 / 60.0);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -37.0F});
+
+    // The flap hides the hand on the forearm and leaves the cape on the body at rest, also while it crossfades to the lift.
+    animator.removeLayer("half");
+    animator.removeLayer("arm");
+    animator.addLayer("hand", {.clip = "flap", .mask = {{"lower", 1.0F}}});
+    app.frames(40, 1.0 / 60.0);
+    const std::shared_ptr<Pose2D>& pose = animator.getPose();
+    ASSERT_NE(pose, nullptr);
+    const Skeleton2D& skeleton = pose->getSkeleton();
+    const std::size_t hand = *skeleton.findSlot("hand");
+    const std::size_t cape = *skeleton.findSlot("cape");
+    EXPECT_EQ(pose->getSlotPose(hand).attachment, nullptr);
+    EXPECT_TRUE(std::ranges::all_of(pose->getSlotPose(cape).deform, [](float offset) { return offset == 0.0F; }));
+
+    Animator2D::StateGraphTarget target(animator, "hand");
+    target.play("lift", 0.0F, 0.5F);
+    app.frames(15, 1.0 / 60.0);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -32.0F});
+    EXPECT_TRUE(std::ranges::all_of(pose->getSlotPose(cape).deform, [](float offset) { return offset == 0.0F; }));
+}
+
 TEST_F(Animator2DTest, SavesTheNameOfItsClipAndCopiesItsPoseToAClone) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     const nodes2d::Node2D character = tree->add({.name = "Hero"});
@@ -298,7 +334,7 @@ TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "lift"}});
     animator.setSkeleton(hero());
-    animator.addLayer("wave", {.clip = "wave"});
+    animator.addLayer("wave", {.clip = "wave", .mask = {{"upper", 1.0F}}});
     animator.fadeLayer("wave", 0.0F, 1.0F);
     Animator2D::StateGraphTarget target(animator);
     target.play("wave", 0.0F, 1.0F);
@@ -373,6 +409,8 @@ TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(animator.addLayer("", {.clip = "wave"}), std::invalid_argument);
     EXPECT_THROW(animator.addLayer("swim", {.clip = "swim"}), std::invalid_argument);
     EXPECT_THROW(animator.addLayer("heavy", {.clip = "wave", .weight = 2.0F}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("tail", {.clip = "wave", .mask = {{"tail", 1.0F}}}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("strong", {.clip = "wave", .mask = {{"upper", 1.5F}}}), std::invalid_argument);
     EXPECT_THROW((void)animator.getLayerWeight("swim"), std::invalid_argument);
     EXPECT_THROW(animator.fadeLayer("wave", 1.0F, -1.0F), std::invalid_argument);
     EXPECT_THROW(animator.fadeLayer("wave", 1.5F), std::invalid_argument);

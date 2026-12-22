@@ -88,8 +88,8 @@ void ClipPlayer2D::update(float deltaSeconds) {
     emitting = false;
 }
 
-void ClipPlayer2D::sample(Pose2D& pose, float weight) const {
-    clip->sample(pose, playhead.getTime(), weight);
+void ClipPlayer2D::sample(Pose2D& pose, float weight, const BoneMask2D& mask) const {
+    clip->sample(pose, playhead.getTime(), weight, mask);
 }
 
 } // namespace haylen::animation2d

@@ -167,7 +167,7 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     Entry& made = *entries.back();
     made.start();
     for (const Layer& layer : source.layers) {
-        made.layers.push_back({.name = layer.name, .settings = layer.settings, .target = layer.target, .rate = layer.rate});
+        made.layers.push_back({.name = layer.name, .settings = layer.settings, .mask = layer.mask, .target = layer.target, .rate = layer.rate});
         Layer& copied = made.layers.back();
         made.startLayer(copied);
         if (copied.playback.player && layer.playback.player) {
@@ -319,7 +319,7 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, float seconds) {
     playback.fadeDuration = seconds;
 }
 
-// The tracks are found before anything changes, so a skeleton that keys a track that no plugin added leaves the animator as it was.
+// The tracks and the masks of the layers are found before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask names leaves the animator as it was.
 void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> value) {
     std::vector<animation::AnimationPlugin::Track> found;
     if (value) {
@@ -328,12 +328,18 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
         }
     }
 
+    std::vector<BoneMask2D> masks;
+    for (const Layer& layer : layers) {
+        masks.push_back(makeMask(layer.name, layer.settings, value));
+    }
+
     tracks = std::move(found);
     skeleton = std::move(value);
     pose = skeleton ? std::make_shared<Pose2D>(skeleton) : nullptr;
     start();
-    for (Layer& layer : layers) {
-        startLayer(layer);
+    for (std::size_t index = 0; index < layers.size(); ++index) {
+        layers[index].mask = std::move(masks[index]);
+        startLayer(layers[index]);
     }
 }
 
@@ -422,8 +428,21 @@ void AnimatorComponent2D::Entry::addLayer(std::string_view name, const Animator2
         throw std::invalid_argument(std::format("The skeleton of the animator of \"{}\" holds no clip named \"{}\" for the layer \"{}\".", path, settings.clip, name));
     }
 
-    layers.push_back({.name = std::string(name), .settings = settings, .target = settings.weight, .rate = 0.0F});
+    BoneMask2D mask = makeMask(name, settings, skeleton);
+    layers.push_back({.name = std::string(name), .settings = settings, .mask = std::move(mask), .target = settings.weight, .rate = 0.0F});
     startLayer(layers.back());
+}
+
+BoneMask2D AnimatorComponent2D::Entry::makeMask(std::string_view layer, const Animator2D::Layer& settings, const std::shared_ptr<const Skeleton2D>& masked) const {
+    if (settings.mask.empty() || !masked) {
+        return {};
+    }
+
+    try {
+        return {masked, settings.mask};
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument(std::format("The layer \"{}\" of the animator of \"{}\" has a mask that cannot apply. {}", layer, node.getPath(), error.what()));
+    }
 }
 
 void AnimatorComponent2D::Entry::startLayer(Layer& layer) {
@@ -522,10 +541,10 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step) {
 
 void AnimatorComponent2D::Entry::sample() {
     pose->setRest();
-    samplePlayback(playback, 1.0F);
+    samplePlayback(playback, 1.0F, {});
     for (const Layer& layer : layers) {
         if (layer.settings.weight > 0.0F) {
-            samplePlayback(layer.playback, layer.settings.weight);
+            samplePlayback(layer.playback, layer.settings.weight, layer.mask);
         }
     }
 
@@ -533,15 +552,15 @@ void AnimatorComponent2D::Entry::sample() {
     applyTracks();
 }
 
-// A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight.
-void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight) {
+// A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight and the mask of the layer.
+void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight, const BoneMask2D& mask) {
     if (!played.player) {
         return;
     }
 
     const float mix = played.getMix();
     if (mix >= 1.0F) {
-        played.player->sample(*pose, weight);
+        played.player->sample(*pose, weight, mask);
         return;
     }
 
@@ -550,7 +569,7 @@ void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float we
     pose->save(faded);
     pose->restore(before);
     played.player->sample(*pose, 1.0F);
-    pose->blend(before, faded, mix, weight);
+    pose->blend(before, faded, mix, weight, mask);
 }
 
 void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {

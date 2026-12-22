@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -71,8 +72,8 @@ class Pose2D final {
     void save(Snapshot& snapshot) const;
     void restore(const Snapshot& snapshot);
 
-    // Makes the pose the blend of the clips sampled into `from` and into this pose by the share `mix`, put over `base` by the share `weight`, where switches such as attachments come from the clip that holds more than half.
-    void blend(const Snapshot& base, const Snapshot& from, float mix, float weight);
+    // Makes the pose the blend of the clips sampled into `from` and into this pose by the share `mix`, put over `base` by the share `weight` and the shares of the mask, where switches such as attachments come from the clip that holds more than half. Throws `std::invalid_argument` for a mask of another skeleton than the pose.
+    void blend(const Snapshot& base, const Snapshot& from, float mix, float weight, const BoneMask2D& mask = {});
 
     // The world transform of a bone and its point, rotation and scale, as of the last `computeWorldTransforms`.
     [[nodiscard]] const math::Transform2D& getBoneWorld(std::size_t bone) const noexcept {

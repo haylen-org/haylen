@@ -20,6 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation2d.newPose(skeleton, options)`](#animation2dnewposeskeleton-options) | A pose of a skeleton in its rest pose | [Pose2D](#pose2d) |
 | [`animation2d.animator(component)`](#animation2danimatorcomponent) | The handle of an animator component of a node | [Animator2D](#animator2d) |
 | [`animation2d.newClipPlayer(skeleton, clip, options)`](#animation2dnewclipplayerskeleton-clip-options) | A player of one clip | [ClipPlayer2D](#clipplayer2d) |
+| [`animation2d.newBoneMask(skeleton, weights)`](#animation2dnewbonemaskskeleton-weights) | A mask of the bones of a skeleton | [BoneMask2D](#bonemask2d) |
 | [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder) |
 | [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain) |
 
@@ -871,20 +872,22 @@ animator.pose.skin = 'blue'
 
 ### animator:addLayer(name, options)
 
-Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start and mixes it over the pose by its weight. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer leaves the rest to the layers under it. The table `options` takes:
+Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start and mixes it over the pose by its weight. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer leaves the rest to the layers under it, and a mask keeps a layer to the bones it names even when its clip keys more. The table `options` takes:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `clip` | string | required | The name of a clip of the skeleton. |
 | `weight` | number | `1` | How much of the layer shows, from 0 to 1. |
+| `mask` | table | every bone | The bones that the layer moves by their names, each with a weight from 0 to 1 that multiplies `weight`, such as `{upperArm = 1, forearm = 0.5}`. The slots on a bone and the inverse kinematics constraints whose chains start at it take its weight, while a bone that the mask leaves out, the draw order and the targets of the tracks of plugins keep what the layers under it wrote. |
 | `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
 | `speed` | number | `1` | How fast the clip of the layer plays, negative to play it backward. |
 
-A missing `clip` raises `A layer of an animator plays a clip, so its option "clip" names a clip of the skeleton of the animator.`, an empty name raises `A layer of the animator of "<path>" needs a name, which the animator finds it by.`, a name it holds already raises `The animator of "<path>" holds a layer named "<name>" already.`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a speed that is not finite raises `The speed of the layer "<name>" must be a finite number.`, an animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<clip>" for the layer "<name>". Give it a skeleton first.`, and a clip the skeleton lacks raises `The skeleton of the animator of "<path>" holds no clip named "<clip>" for the layer "<name>".`. A later `skeleton` without the clip of a layer stops that layer until a skeleton that holds it joins the animator, and a clone of the node keeps the layers. The layers are no properties of the component, so a loaded animator gets them from the app again. A frame that plays the same layers allocates nothing.
+A missing `clip` raises `A layer of an animator plays a clip, so its option "clip" names a clip of the skeleton of the animator.`, an empty name raises `A layer of the animator of "<path>" needs a name, which the animator finds it by.`, a name it holds already raises `The animator of "<path>" holds a layer named "<name>" already.`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a speed that is not finite raises `The speed of the layer "<name>" must be a finite number.`, a mask that is no table of numbers by names raises `The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.`, a mask that names a bone the skeleton lacks or gives a bone a weight outside 0 to 1 raises `The layer "<name>" of the animator of "<path>" has a mask that cannot apply.` followed by the error of [`animation2d.newBoneMask`](#animation2dnewbonemaskskeleton-weights), and a later `skeleton` without a bone of a mask raises the same, an animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<clip>" for the layer "<name>". Give it a skeleton first.`, and a clip the skeleton lacks raises `The skeleton of the animator of "<path>" holds no clip named "<clip>" for the layer "<name>".`. A later `skeleton` without the clip of a layer stops that layer until a skeleton that holds it joins the animator, and a clone of the node keeps the layers. The layers are no properties of the component, so a loaded animator gets them from the app again. A frame that plays the same layers allocates nothing.
 
 ```lua
 animator:addLayer('wave', {clip = 'wave', weight = 0})
 animator:fadeLayer('wave', 1, 0.3)
+animator:addLayer('aim', {clip = 'aim', mask = {upperArm = 1, forearm = 1, head = 0.5}})
 ```
 
 ### animator:removeLayer(name)
@@ -968,9 +971,49 @@ scene.push({
 
 Advances the clip by `dt` seconds times `speed` and reports the events it passed and the end of a clip that plays once. A time step that is negative or not finite raises `A clip player updates by a finite time step of zero or more seconds, while it was given <value>.`, and an update from a listener of the player raises `A clip player cannot update from a listener of its own events.`
 
-### player:sample(pose, weight)
+### player:sample(pose, weight, mask)
 
-Poses `pose` at the time of the clip, mixed over its current state by the share `weight` from 0 to 1, 1 by default, and computes its world transforms. Attachments and the draw order change only from a share of one half on.
+Poses `pose` at the time of the clip, mixed over its current state by the share `weight` from 0 to 1, 1 by default, and computes its world transforms. The optional [`BoneMask2D`](#bonemask2d) `mask` multiplies the share of each bone, so the clip moves only the bones it weighs. Attachments and the draw order change only from a share of one half on. A mask of another skeleton than the pose raises `The bone mask that samples the clip "<clip>" weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.`
+
+## BoneMask2D
+
+A `BoneMask2D` holds a weight for each bone of one skeleton, which multiplies the share of a clip that a clip player samples into a pose. The slots on a bone and the inverse kinematics constraints whose chains start at it take the weight of the bone, while the draw order and the targets of the tracks of plugins belong to no bone, so a mask leaves them to what the pose held. It comes from `animation2d.newBoneMask`, once, and serves every frame without allocating.
+
+### animation2d.newBoneMask(skeleton, weights)
+
+Creates a [`BoneMask2D`](#bonemask2d) of `skeleton` from the table `weights` of the weights of bones by their names, each from 0 to 1, where every bone it leaves out takes none. A table that is no table of numbers by names raises `The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.`, a name of no bone of the skeleton raises `The skeleton has no bone "<bone>", which the bone mask names.`, and a weight outside 0 to 1 raises `The weight of the bone "<bone>" in the bone mask must be from 0 to 1, while it was given <weight>.`
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local scene = require('haylen.scene')
+
+local skeleton = assets.load('animation/puppet.skeleton')
+local puppet = animation2d.newPose(skeleton, {x = 400, y = 500})
+local walk = animation2d.newClipPlayer(skeleton, 'walk')
+local aim = animation2d.newClipPlayer(skeleton, 'aim')
+local arms = animation2d.newBoneMask(skeleton, {upperArm = 1, forearm = 1, head = 0.5})
+
+scene.push({
+    update = function(self, dt)
+        walk:update(dt)
+        aim:update(dt)
+        puppet:setRest()
+        walk:sample(puppet)
+        aim:sample(puppet, 1, arms)
+    end,
+})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `skeleton` | Skeleton2D | read | The skeleton whose bones the mask weighs. |
+
+### mask:weight(bone)
+
+Returns the weight of the bone of the name, from 0 to 1. A name of no bone of the skeleton raises `The skeleton of the bone mask has no bone "<bone>".`
 
 ### player:on(event, listener, options)
 
@@ -1375,6 +1418,12 @@ scene.push({
 | `A clip player updates by a finite time step of zero or more seconds, while it was given <value>.` | Raised by `player:update`, as its section explains. |
 | `A clip player cannot update from a listener of its own events.` | Raised by `player:update`, as its section explains. |
 | `The clip player has no event "<name>". Its events are "event" and "complete".` | Raised by `player:on`, as its section explains. |
+| `The bone mask that samples the clip "<clip>" weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.` | Raised by `player:sample`, as its section explains. |
+| `The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.` | Raised by `animator:addLayer` and `animation2d.newBoneMask`, as their sections explain. |
+| `The layer "<name>" of the animator of "<path>" has a mask that cannot apply. <reason>` | Raised by `animator:addLayer` and the `skeleton` of an animator, as the section of `animator:addLayer` explains. |
+| `The skeleton has no bone "<bone>", which the bone mask names.` | Raised by `animation2d.newBoneMask`, as its section explains. |
+| `The weight of the bone "<bone>" in the bone mask must be from 0 to 1, while it was given <weight>.` | Raised by `animation2d.newBoneMask`, as its section explains. |
+| `The skeleton of the bone mask has no bone "<bone>".` | Raised by `mask:weight`, as its section explains. |
 | `The atlas has the frame "<name>" twice.` | Raised by `builder:add`, as its section explains. |
 | `The area of the frame "<name>" of an atlas is not inside its image.` | Raised by `builder:add`, as its section explains. |
 | `The image of an atlas added to an atlas builder has the size of the texture of the atlas.` | Raised by `builder:addAtlas`, as its section explains. |

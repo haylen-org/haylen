@@ -13,6 +13,7 @@
 #include "2d/animation/Pose2DBinding.hpp"
 #include "2d/animation/Skeleton2DBinding.hpp"
 #include "animation/AnimationEvents.hpp"
+#include "animation/BoneWeights.hpp"
 #include "animation/StateGraphBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -146,7 +147,7 @@ int Animator2DBinding::pose(lua_State* L) {
     return 1;
 }
 
-// Adds a layer with `addLayer(name, {clip, weight, loop, speed})`.
+// Adds a layer with `addLayer(name, {clip, weight, mask, loop, speed})`, whose mask holds the weights of bones by their names.
 int Animator2DBinding::addLayer(lua_State* L) {
     Animator2D& animator = check(L);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -163,6 +164,12 @@ int Animator2DBinding::addLayer(lua_State* L) {
     fields.read("weight", layer.weight);
     fields.read("loop", layer.loop);
     fields.read("speed", layer.speed);
+    lua_getfield(L, 3, "mask");
+    if (!lua_isnil(L, -1)) {
+        layer.mask = lua::animation::BoneWeights::read(L, -1);
+    }
+    lua_pop(L, 1);
+
     animator.addLayer(name, layer);
     return 0;
 }

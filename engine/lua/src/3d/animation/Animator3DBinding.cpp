@@ -13,6 +13,7 @@
 #include "3d/animation/ClipPlayer3DBinding.hpp"
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "animation/AnimationEvents.hpp"
+#include "animation/BoneWeights.hpp"
 #include "animation/StateGraphBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
@@ -185,21 +186,8 @@ Animator3D::Layer Animator3DBinding::readLayer(lua_State* L, int index) {
     fields.read("loop", layer.loop);
     fields.read("speed", layer.speed);
     lua_getfield(L, index, "mask");
-    const int mask = lua_gettop(L);
-    if (!lua_isnil(L, mask)) {
-        if (!lua_istable(L, mask)) {
-            throw std::invalid_argument(kMaskError);
-        }
-
-        lua_pushnil(L);
-        while (lua_next(L, mask) != 0) {
-            if (lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TNUMBER) {
-                throw std::invalid_argument(kMaskError);
-            }
-
-            layer.mask.emplace(lua::Stack::read<std::string>(L, -2), lua::Stack::read<float>(L, -1));
-            lua_pop(L, 1);
-        }
+    if (!lua_isnil(L, -1)) {
+        layer.mask = lua::animation::BoneWeights::read(L, -1);
     }
     lua_pop(L, 1);
 

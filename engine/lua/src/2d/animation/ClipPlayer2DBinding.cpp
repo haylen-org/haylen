@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "2d/animation/BoneMask2DBinding.hpp"
 #include "2d/animation/Pose2DBinding.hpp"
 #include "2d/animation/Skeleton2DBinding.hpp"
 #include "animation/AnimationEvents.hpp"
@@ -104,12 +105,16 @@ int ClipPlayer2DBinding::update(lua_State* L) {
     return 0;
 }
 
-// Samples the clip at the time of the player into a pose with `sample(pose, weight)`, mixed over it by the share, one without it, and computes the world transforms of the pose.
+// Samples the clip at the time of the player into a pose with `sample(pose[, weight[, mask]])`, mixed over it by the share, one without it, and the shares of the bone mask, and computes the world transforms of the pose.
 int ClipPlayer2DBinding::sample(lua_State* L) {
     haylen::animation2d::ClipPlayer2D& player = check(L);
     haylen::animation2d::Pose2D& pose = lua::Userdata::check<haylen::animation2d::Pose2D>(L, 2);
     const float weight = lua_isnoneornil(L, 3) ? 1.0F : lua::Stack::read<float>(L, 3);
-    player.sample(pose, weight);
+    if (lua_isnoneornil(L, 4)) {
+        player.sample(pose, weight);
+    } else {
+        player.sample(pose, weight, lua::Userdata::check<haylen::animation2d::BoneMask2D>(L, 4));
+    }
     pose.computeWorldTransforms();
     return 0;
 }

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Interpolation.hpp"
 #include "haylen/math/Easing.hpp"
@@ -67,13 +68,14 @@ class Clip2D final {
     // The events of the clip in order of time.
     std::vector<animation::Event> events{};
 
-    // Poses a pose at a time of the clip, from 0 to its duration, mixed over its current state by the share `weight`. Attachments and the draw order change only from a share of one half on.
-    void sample(Pose2D& pose, float time, float weight) const;
+    // Poses a pose at a time of the clip, from 0 to its duration, mixed over its current state by the share `weight`, which each part takes times its share of the mask. Attachments and the draw order change only from a share of one half on. Throws `std::invalid_argument` for a mask of another skeleton than the pose.
+    void sample(Pose2D& pose, float time, float weight, const BoneMask2D& mask = {}) const;
 
   private:
     // Returns the key before the time and the eased share of the way to the next one, which is 0 before the first key and after the last.
     [[nodiscard]] static std::pair<std::size_t, float> locate(const std::vector<Key>& keys, float time) noexcept;
     [[nodiscard]] static float mixAngle(float from, float to, float alpha) noexcept;
+    [[nodiscard]] static float getShare(const Track& track, const BoneMask2D& mask) noexcept;
 };
 
 } // namespace haylen::animation2d

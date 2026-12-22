@@ -86,6 +86,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/AnimatorComponent2D.cpp
   src/2d/animation/AtlasBuilder.cpp
   src/2d/animation/BatchAnimator2D.cpp
+  src/2d/animation/BoneMask2D.cpp
   src/2d/animation/Chain.cpp
   src/2d/animation/Clip2D.cpp
   src/2d/animation/ClipPlayer2D.cpp

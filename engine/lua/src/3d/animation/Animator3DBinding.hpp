@@ -44,7 +44,6 @@ class Animator3DBinding final {
 
     static constexpr std::array<std::string_view, 6> kLayerFields{"clip", "mode", "weight", "mask", "loop", "speed"};
     static constexpr std::array<std::string_view, 2> kScriptNodeFields{"inputs", "evaluate"};
-    static constexpr const char* kMaskError = "The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.";
 
     [[nodiscard]] static haylen::animation3d::Animator3D& check(lua_State* L);
 

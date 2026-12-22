@@ -7,6 +7,7 @@
 #include "2d/animation/AnimatedBatchBinding.hpp"
 #include "2d/animation/Animator2DBinding.hpp"
 #include "2d/animation/AtlasBuilderBinding.hpp"
+#include "2d/animation/BoneMask2DBinding.hpp"
 #include "2d/animation/ChainBinding.hpp"
 #include "2d/animation/ClipPlayer2DBinding.hpp"
 #include "2d/animation/Pose2DBinding.hpp"
@@ -346,7 +347,7 @@ int Animation2DBinding::atlasAnimationFromFrames(lua_State* L) {
 
 int Animation2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>}, {"newPose", &lua::Binding::native<&Pose2DBinding::create>}, {"animator", &lua::Binding::native<&Animator2DBinding::create>}, {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>}, {"newAtlasBuilder", &AtlasBuilderBinding::create}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
+        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>}, {"newPose", &lua::Binding::native<&Pose2DBinding::create>}, {"animator", &lua::Binding::native<&Animator2DBinding::create>}, {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>}, {"newBoneMask", &lua::Binding::native<&BoneMask2DBinding::create>}, {"newAtlasBuilder", &AtlasBuilderBinding::create}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -364,6 +365,7 @@ void Animation2DBinding::install(lua_State* L) {
     Pose2DBinding::install(L);
     Animator2DBinding::install(L);
     ClipPlayer2DBinding::install(L);
+    BoneMask2DBinding::install(L);
     lua::Binding::preload(L, "haylen.animation2d", &open);
 }
 
