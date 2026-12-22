@@ -29,9 +29,10 @@ class DebugDrawClient;
 
 namespace haylen::navigation2d {
 
-class Crowd2D;
+class Backend2D;
+class NavMeshBackend2D;
 
-// A navigation mesh of 2D: the walkable area of a world as triangles in tiles, built from a `SourceGeometry2D` with a constrained Delaunay triangulation, with the areas that query filters give a cost, the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths for agents of any radius, the nearest point, rays along the area and random points, in the units of the world, on the frame thread. Builds and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a build and never sees half of one. A mesh moves but does not copy.
+// A navigation mesh of 2D: the walkable area of a world as triangles in tiles, built from a `SourceGeometry2D` by a `Backend2D`, which `delaunay` does with a constrained Delaunay triangulation, with the areas that query filters give a cost, the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths for agents of any radius, the nearest point, rays along the area and random points, in the units of the world, on the frame thread. Builds and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a build and never sees half of one. The mesh checks every value and hands it to the part that its backend made for it. A mesh moves but does not copy.
 class NavMesh2D final {
   public:
     // A triangle of the mesh. A reference stays valid until its tile rebuilds.
@@ -83,21 +84,23 @@ class NavMesh2D final {
 
     using BuildCallback = std::function<void(core::JobSystem::Result<NavMesh2D>)>;
 
+    // Takes the part that a backend made, such as a mesh that a backend of a plugin built itself. Throws `std::invalid_argument` for an empty part.
+    explicit NavMesh2D(std::unique_ptr<NavMeshBackend2D> value);
     NavMesh2D(NavMesh2D&& other) noexcept;
     NavMesh2D& operator=(NavMesh2D&& other) noexcept;
     ~NavMesh2D();
 
-    // Builds the geometry with the settings on the calling thread. Throws `std::invalid_argument` for settings out of their range, geometry without polygons or more tiles than a mesh holds.
-    [[nodiscard]] static NavMesh2D build(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    // Builds the geometry with the settings and the backend on the calling thread. Throws `std::invalid_argument` for settings out of their range, geometry without polygons or more tiles than a mesh holds.
+    [[nodiscard]] static NavMesh2D build(const Backend2D& backend, const SourceGeometry2D& source, const NavMeshSettings2D& settings);
 
-    // Builds every tile in a job of its own on the task pool and calls back on the frame thread with the mesh or the error. Settings out of their range throw at once.
-    static void buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback);
+    // Builds on the task pool with the backend, which `delaunay` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. Settings out of their range and geometry without polygons throw at once.
+    static void buildAsync(core::JobSystem& jobs, const Backend2D& backend, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback);
 
-    // Writes the mesh as the bytes of a `.navmesh2d` file, which `decode` reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
+    // Writes the mesh as the bytes of a `.navmesh2d` file of its backend, which `decode` with the same backend reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
     [[nodiscard]] std::vector<std::uint8_t> encode() const;
 
-    // Reads the bytes of a `.navmesh2d` file, whose tiles keep the triangles that the file holds, so reading triangulates nothing. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this version of Haylen.
-    [[nodiscard]] static NavMesh2D decode(std::span<const std::uint8_t> bytes, std::string_view file);
+    // Reads the bytes of a `.navmesh2d` file that the backend wrote, whose tiles keep the triangles that the file holds, so reading `delaunay` triangulates nothing. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this backend and this version of Haylen.
+    [[nodiscard]] static NavMesh2D decode(const Backend2D& backend, std::span<const std::uint8_t> bytes, std::string_view file);
 
     [[nodiscard]] const NavMeshSettings2D& getSettings() const noexcept;
     [[nodiscard]] const math::Rect2D& getBounds() const noexcept;
@@ -157,14 +160,17 @@ class NavMesh2D final {
     // The options of a query that names none.
     static const QueryOptions kDefaultQuery;
 
+    // The part of the mesh that its backend holds, which a crowd of the mesh asks for its own part.
+    [[nodiscard]] const NavMeshBackend2D& getBackend() const noexcept {
+        return *backend;
+    }
+
   private:
-    struct State;
+    // Throws `std::invalid_argument` for settings out of their range and geometry without polygons.
+    static void requireBake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    static void requireObstacle(const NavObstacle2D& obstacle);
 
-    explicit NavMesh2D(std::unique_ptr<State> value);
-
-    friend class Crowd2D;
-
-    std::shared_ptr<State> state;
+    std::unique_ptr<NavMeshBackend2D> backend;
 };
 
 } // namespace haylen::navigation2d

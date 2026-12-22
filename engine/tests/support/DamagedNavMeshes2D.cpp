@@ -4,6 +4,7 @@
 
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/math/Random.hpp"
+#include "support/NavMeshBackends2D.hpp"
 
 namespace haylen::test {
 
@@ -16,7 +17,7 @@ std::vector<std::uint8_t> DamagedNavMeshes2D::build() {
 
     navigation2d::NavMeshSettings2D settings;
     settings.tileSize = 100.0F;
-    return navigation2d::NavMesh2D::build(source, settings).encode();
+    return navigation2d::NavMesh2D::build(NavMeshBackends2D::getDelaunay(), source, settings).encode();
 }
 
 const std::vector<std::uint8_t>& DamagedNavMeshes2D::getRoom() {
@@ -40,7 +41,7 @@ std::vector<std::uint8_t> DamagedNavMeshes2D::damage(std::span<const std::uint8_
 
 void DamagedNavMeshes2D::read(std::span<const std::uint8_t> bytes) {
     try {
-        const navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::decode(bytes, "fuzz.navmesh2d");
+        const navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::decode(NavMeshBackends2D::getDelaunay(), bytes, "fuzz.navmesh2d");
         math::Random random(1);
         static_cast<void>(mesh.findPath({-80.0F, 40.0F}, {80.0F, -40.0F}, {.radius = 4.0F}));
         static_cast<void>(mesh.raycast({-80.0F, 40.0F}, {80.0F, -40.0F}));

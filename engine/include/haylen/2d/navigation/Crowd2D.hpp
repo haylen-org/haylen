@@ -27,7 +27,9 @@ class DebugDrawClient;
 
 namespace haylen::navigation2d {
 
-// Many agents that walk a navigation mesh of 2D together: each one follows a path for its radius toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the other agents with optimal reciprocal collision avoidance, pushes apart from the agents it still overlaps, stays on the mesh, and crosses the links on its way by their kind. A grid of cells finds the closest neighbors of every agent, so a step grows with the agents times their neighbors. Every agent is allocated when the crowd is made, so a step allocates no more as agents move once their paths have grown. The work of the agents spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives.
+class CrowdBackend2D;
+
+// Many agents that walk a navigation mesh of 2D together: each one follows a path for its radius toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the other agents with optimal reciprocal collision avoidance, pushes apart from the agents it still overlaps, stays on the mesh, and crosses the links on its way by their kind. A grid of cells finds the closest neighbors of every agent, so a step grows with the agents times their neighbors. Every agent is allocated when the crowd is made, so a step allocates no more as agents move once their paths have grown. The work of the agents spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives. The crowd checks every value and hands it to the part that the backend of its mesh made for it.
 class Crowd2D final {
   public:
     using AgentId = std::uint32_t;
@@ -145,9 +147,12 @@ class Crowd2D final {
     static const Options kDefaultOptions;
 
   private:
-    struct State;
+    // Throws `std::invalid_argument` for an agent that the crowd does not hold.
+    void requireAgent(AgentId id) const;
 
-    std::unique_ptr<State> state;
+    Options options;
+    std::size_t filterCount = 1;
+    std::unique_ptr<CrowdBackend2D> backend;
 };
 
 } // namespace haylen::navigation2d

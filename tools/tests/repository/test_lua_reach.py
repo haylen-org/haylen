@@ -32,6 +32,9 @@ class LuaReachTest:
         {
             "haylen/2d/graphics/DrawablePool2D.hpp": "A C++ plugin adds a kind of drawable to the 2D node drawer with it, and Lua draws through the components of its nodes.",
             "haylen/2d/graphics/SceneTransition.hpp": "The 2D renderer offers its transitions to the scene manager by name, which Lua names in the options of a change of scene.",
+            "haylen/2d/navigation/CrowdBackend2D.hpp": "A backend of 2D navigation implements it for the crowds of its meshes, and Lua moves those crowds through `Crowd2D`, which calls it.",
+            "haylen/2d/navigation/NavMeshBackend2D.hpp": "A backend of 2D navigation implements it for the meshes it builds, and Lua walks those meshes through `NavMesh2D`, which calls it.",
+            "haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua builds and walks its meshes with the backend `delaunay` through `haylen.navigation2d`.",
             "haylen/2d/nodes/Placement2D.hpp": "The 2D node drawer splits the transforms of nodes with it, and Lua reads the transforms of the nodes.",
             "haylen/2d/physics/StateBytes2D.hpp": "The simulations and the helpers of a 2D world write their saved state through it, and Lua saves and restores the world as a subject of the snapshots.",
             "haylen/2d/physics/box2d/Box2DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua names its backend `box2d` in the options of a world.",

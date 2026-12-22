@@ -13,6 +13,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/NavMeshBackends2D.hpp"
 
 namespace haylen::navigation2d {
 
@@ -31,7 +32,7 @@ class Crowd2DTest : public ::testing::Test {
 
         NavMeshSettings2D settings;
         settings.tileSize = 320.0F;
-        return NavMesh2D::build(source, settings);
+        return NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings);
     }
 
     // Places agents on a tight grid on the left of the plaza, each heading for its own place on a grid of 20 units on the right.
@@ -157,7 +158,7 @@ TEST_F(Crowd2DTest, CrossesLinksByTheirKindAndReportsEachEntry) {
     source.addLink({.start = {-15.0F, -100.0F}, .end = {15.0F, -100.0F}, .kind = NavLink2D::Kind::Teleport});
     source.addLink({.start = {-15.0F, 0.0F}, .end = {15.0F, 0.0F}, .kind = NavLink2D::Kind::Ladder});
     source.addLink({.start = {-15.0F, 100.0F}, .end = {15.0F, 100.0F}, .kind = NavLink2D::Kind::Jump});
-    const NavMesh2D mesh = NavMesh2D::build(source, NavMeshSettings2D{});
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, NavMeshSettings2D{});
     Crowd2D crowd(mesh);
 
     const Crowd2D::AgentId teleporting = crowd.addAgent({.position = {-60.0F, -100.0F}, .radius = 4.0F});

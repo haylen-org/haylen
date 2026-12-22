@@ -8,7 +8,7 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 const NavQueryFilter2D NavMeshQuery2D::kDefaultFilter{};
 
@@ -800,4 +800,4 @@ std::optional<NavMesh2D::Location> NavMeshQuery2D::findRandomPointAround(const N
     return locate(graph, from->node, from->point);
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

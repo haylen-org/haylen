@@ -24,6 +24,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/DamagedNavMeshes2D.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/NavMeshBackends2D.hpp"
 
 namespace haylen::navigation2d {
 
@@ -144,13 +145,13 @@ class NavMesh2DTest : public ::testing::Test {
 };
 
 TEST_F(NavMesh2DTest, CoversTheWalkableAreaAroundHolesInEveryTile) {
-    const NavMesh2D open = NavMesh2D::build(floor(400.0F, 300.0F), settings());
+    const NavMesh2D open = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(400.0F, 300.0F), settings());
     EXPECT_EQ(open.getTileCount(), 12U);
     EXPECT_NEAR(checkTriangles(open), 400.0F * 300.0F, 1.0F);
 
     // Overlapping holes and holes that stick out of the floor merge into one blocked area.
     const std::array<Polygon, 4> holes{box(20.0F, 20.0F, 40.0F, 40.0F), box(150.0F, 100.0F, 100.0F, 100.0F), box(200.0F, 150.0F, 100.0F, 100.0F), box(350.0F, -50.0F, 100.0F, 100.0F)};
-    const NavMesh2D mesh = NavMesh2D::build(floor(400.0F, 300.0F, holes), settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(400.0F, 300.0F, holes), settings());
     const float expected = 400.0F * 300.0F - 1600.0F - (10000.0F + 10000.0F - 2500.0F) - 50.0F * 50.0F;
     EXPECT_NEAR(checkTriangles(mesh), expected, 1.0F);
     EXPECT_FALSE(contains(mesh, {200.0F, 150.0F}));
@@ -161,7 +162,7 @@ TEST_F(NavMesh2DTest, CoversTheWalkableAreaAroundHolesInEveryTile) {
 }
 
 TEST_F(NavMesh2DTest, WalksStraightAcrossTheBordersOfTiles) {
-    const NavMesh2D mesh = NavMesh2D::build(floor(400.0F, 300.0F), settings(64.0F));
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(400.0F, 300.0F), settings(64.0F));
     const NavMesh2D::Path path = mesh.findPath({10.0F, 10.0F}, {390.0F, 290.0F}, {.radius = 8.0F});
     ASSERT_EQ(path.status, NavMesh2D::Path::Status::Complete);
     ASSERT_EQ(path.points.size(), 2U);
@@ -170,7 +171,7 @@ TEST_F(NavMesh2DTest, WalksStraightAcrossTheBordersOfTiles) {
 
 TEST_F(NavMesh2DTest, PullsPathsTightAroundCornersWithTheAgentRadius) {
     const std::array<Polygon, 1> wall{box(190.0F, -10.0F, 20.0F, 250.0F)};
-    const NavMesh2D mesh = NavMesh2D::build(floor(400.0F, 300.0F, wall), settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(400.0F, 300.0F, wall), settings());
 
     // A wall across the middle leaves a gap at the top, so the path turns at the wall end.
     const NavMesh2D::Path tight = mesh.findPath({20.0F, 150.0F}, {380.0F, 150.0F});
@@ -209,7 +210,7 @@ TEST_F(NavMesh2DTest, PullsPathsTightAroundCornersWithTheAgentRadius) {
 TEST_F(NavMesh2DTest, KeepsEveryLegTheRadiusAwayFromTheCornersItTurnsAround) {
     // A right-angle bend around one corner.
     const std::array<Polygon, 1> block{box(60.0F, -20.0F, 260.0F, 260.0F)};
-    const NavMesh2D bend = NavMesh2D::build(floor(300.0F, 300.0F, block), settings());
+    const NavMesh2D bend = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 300.0F, block), settings());
     const NavMesh2D::Path around = bend.findPath({30.0F, 20.0F}, {280.0F, 270.0F}, {.radius = 10.0F});
     ASSERT_GE(around.points.size(), 3U);
     expectInside(bend, around.points);
@@ -217,7 +218,7 @@ TEST_F(NavMesh2DTest, KeepsEveryLegTheRadiusAwayFromTheCornersItTurnsAround) {
 
     // A turn back around the end of a thin wall passes both of its corners.
     const std::array<Polygon, 1> thin{box(140.0F, -20.0F, 20.0F, 220.0F)};
-    const NavMesh2D hairpin = NavMesh2D::build(floor(300.0F, 300.0F, thin), settings());
+    const NavMesh2D hairpin = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 300.0F, thin), settings());
     const NavMesh2D::Path back = hairpin.findPath({70.0F, 50.0F}, {230.0F, 50.0F}, {.radius = 10.0F});
     ASSERT_GE(back.points.size(), 4U);
     expectInside(hairpin, back.points);
@@ -226,7 +227,7 @@ TEST_F(NavMesh2DTest, KeepsEveryLegTheRadiusAwayFromTheCornersItTurnsAround) {
 
 TEST_F(NavMesh2DTest, StepsIntoRoomFromPointsCloserThanTheRadiusToWalls) {
     const std::array<Polygon, 1> wall{box(140.0F, -20.0F, 20.0F, 150.0F)};
-    const NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 200.0F, wall), settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 200.0F, wall), settings());
 
     // The start hugs the left wall, and the goal lies on the right wall, where the nearest point of a click beyond it lands.
     const math::Vec2 start{3.0F, 50.0F};
@@ -249,7 +250,7 @@ TEST_F(NavMesh2DTest, StepsIntoRoomFromPointsCloserThanTheRadiusToWalls) {
     EXPECT_NEAR(cornered.points[1].y, 10.0F, 1e-3F);
 
     // A corridor narrower than the agent leaves no room anywhere in it.
-    const NavMesh2D corridor = NavMesh2D::build(floor(200.0F, 12.0F), settings());
+    const NavMesh2D corridor = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(200.0F, 12.0F), settings());
     EXPECT_EQ(corridor.findPath({20.0F, 6.0F}, {180.0F, 6.0F}, {.radius = 10.0F}).status, NavMesh2D::Path::Status::Outside);
     EXPECT_EQ(corridor.findPath({20.0F, 6.0F}, {180.0F, 6.0F}, {.radius = 5.0F}).points.size(), 2U);
 }
@@ -260,7 +261,7 @@ TEST_F(NavMesh2DTest, KeepsRandomPathsInsideTheMesh) {
         SourceGeometry2D source = floor(800.0F, 600.0F);
         math::Random random(static_cast<std::uint64_t>(seed));
         addPolygons(source, random, 25, 3 + seed % 4);
-        const NavMesh2D mesh = NavMesh2D::build(source, settings());
+        const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings());
         checkTriangles(mesh);
 
         for (int probe = 0; probe < 30; ++probe) {
@@ -293,20 +294,20 @@ TEST_F(NavMesh2DTest, BuildsAmongManyOverlappingAndCrossingSquares) {
         const float size = random.range(10.0F, 60.0F);
         yard.addBox(center, {size, size}, 0.0F, SourceGeometry2D::kNone);
     }
-    EXPECT_GT(checkTriangles(NavMesh2D::build(yard, NavMeshSettings2D{})), 0.0F);
+    EXPECT_GT(checkTriangles(NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), yard, NavMeshSettings2D{})), 0.0F);
 
     for (const auto& [seed, count] : std::array<std::pair<int, int>, 3>{{{77, 25}, {220, 25}, {97, 80}}}) {
         SourceGeometry2D source = floor(800.0F, 600.0F);
         math::Random crossing(static_cast<std::uint64_t>(seed));
         addPolygons(source, crossing, count, 4);
-        EXPECT_GT(checkTriangles(NavMesh2D::build(source, settings())), 0.0F);
+        EXPECT_GT(checkTriangles(NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings())), 0.0F);
     }
 }
 
 TEST_F(NavMesh2DTest, WeighsAreasByTheCostsOfTheFilterAndSkipsExcludedOnes) {
     SourceGeometry2D source = floor(300.0F, 100.0F);
     source.addPolygon(box(100.0F, 0.0F, 100.0F, 80.0F), "water");
-    const NavMesh2D mesh = NavMesh2D::build(source, settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings());
     ASSERT_EQ(mesh.getAreas(), (std::vector<std::string>{"ground", "water"}));
     EXPECT_EQ(mesh.getArea("water"), 2U);
     EXPECT_THROW(static_cast<void>(mesh.getArea("lava")), std::invalid_argument);
@@ -333,7 +334,7 @@ TEST_F(NavMesh2DTest, WeighsAreasByTheCostsOfTheFilterAndSkipsExcludedOnes) {
 
 TEST_F(NavMesh2DTest, CastsRaysAlongTheMeshToTheWalls) {
     const std::array<Polygon, 1> wall{box(140.0F, -20.0F, 20.0F, 150.0F)};
-    const NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 200.0F, wall), settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 200.0F, wall), settings());
 
     const std::optional<NavRayHit2D> hit = mesh.raycast({20.0F, 50.0F}, {280.0F, 50.0F});
     ASSERT_TRUE(hit.has_value());
@@ -354,7 +355,7 @@ TEST_F(NavMesh2DTest, CastsRaysAlongTheMeshToTheWalls) {
 // A move walks the triangles along its way and slides along the wall it meets, so it never rounds the end of a wall that lies past the wall it hit.
 TEST_F(NavMesh2DTest, SlidesAlongTheWallsItMeetsWithoutRoundingTheirEnds) {
     const std::array<Polygon, 1> wall{box(140.0F, -20.0F, 20.0F, 150.0F)};
-    const NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 200.0F, wall), settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 200.0F, wall), settings());
 
     const std::optional<NavMesh2D::Location> slid = mesh.moveAlongSurface({130.0F, 50.0F}, {170.0F, 70.0F});
     ASSERT_TRUE(slid.has_value());
@@ -373,7 +374,7 @@ TEST_F(NavMesh2DTest, SlidesAlongTheWallsItMeetsWithoutRoundingTheirEnds) {
 }
 
 TEST_F(NavMesh2DTest, FindsTheSameRandomPointsForTheSameSeed) {
-    const NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 300.0F), settings());
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 300.0F), settings());
     math::Random first(7);
     math::Random second(7);
     for (int pick = 0; pick < 20; ++pick) {
@@ -395,7 +396,7 @@ TEST_F(NavMesh2DTest, CrossesAGapByALinkThatGoesOneWayAndAddsLinksAtRunTime) {
     source.addPolygon(box(0.0F, 0.0F, 100.0F, 100.0F));
     source.addPolygon(box(200.0F, 0.0F, 100.0F, 100.0F));
     source.addLink({.start = {95.0F, 50.0F}, .end = {205.0F, 50.0F}, .bidirectional = false, .kind = NavLink2D::Kind::Jump});
-    NavMesh2D mesh = NavMesh2D::build(source, settings());
+    NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings());
     ASSERT_EQ(mesh.getLinkCount(), 1U);
 
     const NavMesh2D::Path forward = mesh.findPath({50.0F, 50.0F}, {250.0F, 50.0F});
@@ -420,7 +421,7 @@ TEST_F(NavMesh2DTest, CrossesAGapByALinkThatGoesOneWayAndAddsLinksAtRunTime) {
 }
 
 TEST_F(NavMesh2DTest, CarvesTheMeshAroundAnObstacleAndRebuildsOnlyTheTilesItTouches) {
-    NavMesh2D mesh = NavMesh2D::build(floor(512.0F, 512.0F), settings());
+    NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(512.0F, 512.0F), settings());
     ASSERT_EQ(mesh.getTileCount(), 16U);
     const float full = checkTriangles(mesh);
 
@@ -452,10 +453,10 @@ TEST_F(NavMesh2DTest, BuildsTheSameMeshInJobsAsOnOneThread) {
     SourceGeometry2D source = floor(800.0F, 600.0F);
     math::Random random(3);
     addPolygons(source, random, 20, 5);
-    const NavMesh2D serial = NavMesh2D::build(source, settings());
+    const NavMesh2D serial = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings());
 
     std::optional<core::JobSystem::Result<NavMesh2D>> built;
-    NavMesh2D::buildAsync(fixture.engine().getJobs(), std::make_shared<const SourceGeometry2D>(source), settings(), [&built](core::JobSystem::Result<NavMesh2D> value) { built = std::move(value); });
+    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), std::make_shared<const SourceGeometry2D>(source), settings(), [&built](core::JobSystem::Result<NavMesh2D> value) { built = std::move(value); });
     ASSERT_TRUE(fixture.frameUntil([&built] { return built.has_value(); }));
     ASSERT_TRUE(built->isOk()) << built->error;
     EXPECT_EQ(built->value->getTriangles().corners, serial.getTriangles().corners);
@@ -465,12 +466,12 @@ TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {
     SourceGeometry2D source = floor(300.0F, 200.0F);
     source.addPolygon(box(100.0F, 0.0F, 100.0F, 80.0F), "water");
     source.addLink({.start = {20.0F, 20.0F}, .end = {280.0F, 180.0F}, .kind = NavLink2D::Kind::Teleport});
-    NavMesh2D mesh = NavMesh2D::build(source, settings(64.0F));
+    NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F));
     static_cast<void>(mesh.addObstacle(NavObstacle2D::circle({50.0F, 150.0F}, 10.0F)));
     mesh.update(nullptr);
 
     const std::vector<std::uint8_t> bytes = mesh.encode();
-    const NavMesh2D read = NavMesh2D::decode(bytes, "room.navmesh2d");
+    const NavMesh2D read = NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), bytes, "room.navmesh2d");
     EXPECT_EQ(read.getAreas(), mesh.getAreas());
     EXPECT_EQ(read.getSettings(), mesh.getSettings());
     EXPECT_EQ(read.getLink(1), mesh.getLink(1));
@@ -478,15 +479,15 @@ TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {
     EXPECT_EQ(read.encode(), bytes);
 
     // The file holds the triangles of every tile without the obstacle, which the mesh that reads takes as they are.
-    EXPECT_EQ(read.getTriangles().corners, NavMesh2D::build(source, settings(64.0F)).getTriangles().corners);
-    EXPECT_EQ(read.findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points, NavMesh2D::build(source, settings(64.0F)).findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points);
+    EXPECT_EQ(read.getTriangles().corners, NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F)).getTriangles().corners);
+    EXPECT_EQ(read.findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points, NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F)).findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points);
 }
 
 TEST_F(NavMesh2DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
     const std::vector<std::uint8_t>& room = test::DamagedNavMeshes2D::getRoom();
     for (std::size_t size = 0; size < room.size(); ++size) {
         try {
-            static_cast<void>(NavMesh2D::decode(std::span(room).first(size), "room.navmesh2d"));
+            static_cast<void>(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), std::span(room).first(size), "room.navmesh2d"));
             ADD_FAILURE() << "A cut at " << size << " bytes read.";
         } catch (const content::Error& error) {
             EXPECT_NE(std::string(error.what()).find("room.navmesh2d"), std::string::npos);
@@ -510,11 +511,11 @@ TEST_F(NavMesh2DTest, RefusesTrianglesWhoseNeighborsOrAreasBreakTheirTile) {
     for (std::size_t index = 0; index < 4; ++index) {
         unshared[neighbor + index] = static_cast<std::uint8_t>(replaced >> (8U * index));
     }
-    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(unshared, "room.navmesh2d")), content::Error);
+    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), unshared, "room.navmesh2d")), content::Error);
 
     std::vector<std::uint8_t> hole = room;
     hole.back() = 0;
-    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(hole, "room.navmesh2d")), content::Error);
+    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), hole, "room.navmesh2d")), content::Error);
 }
 
 TEST_F(NavMesh2DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
@@ -529,9 +530,9 @@ TEST_F(NavMesh2DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
 }
 
 TEST_F(NavMesh2DTest, RefusesSettingsAndGeometryOutOfTheirRange) {
-    EXPECT_THROW(static_cast<void>(NavMesh2D::build(SourceGeometry2D{}, NavMeshSettings2D{})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(NavMesh2D::build(floor(100.0F, 100.0F), settings(0.0F))), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(NavMesh2D::build(floor(100000.0F, 100000.0F), settings(1.0F))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), SourceGeometry2D{}, NavMeshSettings2D{})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(100.0F, 100.0F), settings(0.0F))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(100000.0F, 100000.0F), settings(1.0F))), std::invalid_argument);
 
     SourceGeometry2D source;
     EXPECT_THROW(source.addPolygon(Polygon{{0.0F, 0.0F}, {1.0F, 0.0F}}), std::invalid_argument);
@@ -541,7 +542,7 @@ TEST_F(NavMesh2DTest, RefusesSettingsAndGeometryOutOfTheirRange) {
 
 // The edges of the triangles draw as lines, an obstacle adds its outline and a link its arrow, and a drawing of the same mesh allocates nothing.
 TEST_F(NavMesh2DTest, DrawsTheEdgesLinksAndObstaclesOfAMeshWithoutAllocating) {
-    NavMesh2D mesh = NavMesh2D::build(floor(300.0F, 200.0F), settings());
+    NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 200.0F), settings());
     Recording plain;
     mesh.debugDraw(plain.getClient());
     ASSERT_GT(plain.lines, 0U);

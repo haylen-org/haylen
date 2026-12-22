@@ -331,6 +331,25 @@ end
 scene.push(level)
 ```
 
+### Backends
+
+A backend is the code that builds the meshes, reads their files and answers their queries and crowds. The built-in backend is `delaunay`, which triangulates the walkable polygons of every tile with a constrained Delaunay triangulation and finds paths for agents of any radius through the triangles. The [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.navigation2d.delaunay` adds it, so an app whose plugin brings another backend removes `haylen.navigation2d.delaunay` in `engine.remove` and ships without it.
+
+The plugin of 2D navigation keeps the backends in a `navigation2d::BackendRegistry2D`. Every build, every decode of a `.navmesh2d` file and every crowd goes through the backend that the registry selects, so the Lua API stays the same whatever backend answers. The key `backend` of the `navigation2d` section of `haylen.json` names the backend of the app, such as `{"navigation2d": {"backend": "delaunay"}}`, and without it the registry selects the first backend it gets. A mesh keeps the part that its backend made for it, so a mesh built before a backend left keeps answering.
+
+A C++ plugin brings a backend by deriving `navigation2d::Backend2D`, which builds and decodes, `navigation2d::NavMeshBackend2D`, which holds one mesh and answers its queries, obstacles, links and rebuilds, and `navigation2d::CrowdBackend2D`, which moves the agents of one crowd. These are the same three parts as the backends of [3D navigation](../3d/navigation.md#backends). `NavMesh2D` and `Crowd2D` check every value before it reaches the backend, so a backend never repeats those checks. The plugin adds its backend in its `start`, which runs after the plugin of 2D navigation:
+
+```cpp
+#include "haylen/2d/navigation/Navigation2DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
+
+void GridNavigationPlugin::start(haylen::core::Engine& engine) {
+    haylen::navigation2d::BackendRegistry2D& backends = engine.getService<haylen::navigation2d::Navigation2DPlugin>().getBackends();
+    backends.add(std::make_shared<SquareCellBackend>());
+    backends.select("squareCells");
+}
+```
+
 ## Steering
 
 A path is a list of points. Walking it with fixed steps looks stiff: the unit turns sharply and stops at once. A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d) moves like a body with momentum. Each behavior returns the change of velocity it wants, the app adds the behaviors it uses, and `agent:apply` turns the velocity toward the sum, no faster than `maxForce` allows.
@@ -583,7 +602,7 @@ The command `haylen engine bench --suite algorithms` times A\*, weighted A\*, ju
 
 ## C++
 
-The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph` with `GraphSearch`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph` with `GraphSearch`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `Grid::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch::findPathAsync`, `DijkstraMap::computeAsync`, `FlowField::computeAsync` and `HierarchicalPathfinder::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a `core::JobSystem::Result`, which holds the value or the error. A callback ends with its owner, so it never runs for an object that is gone.
 

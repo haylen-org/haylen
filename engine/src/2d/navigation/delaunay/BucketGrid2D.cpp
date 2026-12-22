@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 void BucketGrid2D::clear() noexcept {
     columns = 0;
@@ -92,4 +92,4 @@ void BucketGrid2D::collect(const math::Rect2D& area, std::vector<std::uint32_t>&
     found.erase(std::ranges::unique(found).begin(), found.end());
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

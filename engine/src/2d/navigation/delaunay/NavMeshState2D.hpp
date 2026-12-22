@@ -17,12 +17,13 @@
 #include "2d/navigation/delaunay/NavMeshQuery2D.hpp"
 #include "2d/navigation/delaunay/NavTile2D.hpp"
 #include "2d/navigation/delaunay/TileGrid2D.hpp"
+#include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // What a navigation mesh of 2D owns: its settings and grid, the clipped polygons and the triangles of every tile, its links and obstacles, the tiles that wait for a rebuild, the graph that its queries walk, which is made again once a tile or a link changed, and the buffers of the queries of the frame thread.
-struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
+struct NavMeshState2D {
     // A tile: its clipped polygons, the geometry of a build that waits for it with the areas of that geometry in the mesh, whether obstacles cut the triangles in place, which a file leaves out, and whether it waits for a rebuild or one runs.
     struct Tile {
         std::vector<NavTile2D::Polygon> sources;
@@ -53,11 +54,11 @@ struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
     struct Bake {
         core::JobSystem* jobs = nullptr;
         std::shared_ptr<const SourceGeometry2D> source;
-        std::unique_ptr<State> state;
+        std::unique_ptr<NavMeshState2D> state;
         std::atomic<std::size_t> remaining{0};
         std::mutex mutex;
         std::string error;
-        BuildCallback callback;
+        navigation2d::Backend2D::BakeCallback callback;
     };
 
     NavMeshSettings2D settings;
@@ -77,17 +78,16 @@ struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
     NavGraph2D graph;
     NavMeshQuery2D query;
 
-    [[nodiscard]] static std::unique_ptr<State> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
-    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback);
+    [[nodiscard]] static std::unique_ptr<NavMeshState2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, navigation2d::Backend2D::BakeCallback callback);
     static void bakeTile(const std::shared_ptr<Bake>& bake, std::size_t index);
     static void deliverBake(const std::shared_ptr<Bake>& bake);
-    [[nodiscard]] static std::unique_ptr<State> start(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
-    [[nodiscard]] static std::unique_ptr<State> make(NavMeshFile2D::Contents contents);
+    [[nodiscard]] static std::unique_ptr<NavMeshState2D> start(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    [[nodiscard]] static std::unique_ptr<NavMeshState2D> make(NavMeshFile2D::Contents contents);
     [[nodiscard]] static Built buildTile(Work work);
 
-    // The outline that an obstacle carves, where a circle becomes a polygon whose sides touch the circle, and its bounds.
+    // The outline that an obstacle carves, where a circle becomes a polygon whose sides touch the circle.
     [[nodiscard]] static std::vector<math::Vec2> getOutline(const NavObstacle2D& obstacle);
-    static void requireObstacle(const NavObstacle2D& obstacle);
 
     [[nodiscard]] NavMeshFile2D::Contents getContents() const;
     [[nodiscard]] std::uint8_t getArea(std::string_view name) const;
@@ -108,4 +108,4 @@ struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
     void markTile(std::size_t tile);
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

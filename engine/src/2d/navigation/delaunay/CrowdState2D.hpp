@@ -13,10 +13,10 @@
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // What a crowd owns: its agents in fixed slots with their paths and neighbors, the filters they name, the queue of their path requests, the grid that finds the neighbors, the avoidance that keeps them apart and the buffers of its queries of the mesh.
-struct Crowd2D::State {
+struct CrowdState2D {
     // How long an agent follows its path before it plans it again, so it takes a shorter way that opened.
     static constexpr float kTopologyInterval = 1.0F;
 
@@ -67,8 +67,8 @@ struct Crowd2D::State {
         bool active = false;
         bool queued = false;
         std::uint16_t generation = 0;
-        AgentOptions options;
-        AgentState state = AgentState::Invalid;
+        Crowd2D::AgentOptions options;
+        Crowd2D::AgentState state = Crowd2D::AgentState::Invalid;
         Target target = Target::None;
         math::Vec2 position;
         math::Vec2 velocity;
@@ -85,11 +85,11 @@ struct Crowd2D::State {
         Crossing crossing;
     };
 
-    std::shared_ptr<NavMesh2D::State> mesh;
-    Options options;
+    std::shared_ptr<NavMeshState2D> mesh;
+    Crowd2D::Options options;
     math::Vec2 placementExtents;
     std::vector<Agent> agents;
-    std::vector<AgentId> ids;
+    std::vector<Crowd2D::AgentId> ids;
     std::vector<std::size_t> active;
     std::vector<NavQueryFilter2D> filters;
     std::vector<std::size_t> requests;
@@ -97,18 +97,17 @@ struct Crowd2D::State {
     NavMeshQuery2D query;
     ProximityGrid2D grid;
     Avoidance2D avoidance;
-    std::vector<LinkEntry> linkEntries;
+    std::vector<Crowd2D::LinkEntry> linkEntries;
 
-    State(const NavMesh2D& navMesh, const Options& crowdOptions);
+    CrowdState2D(std::shared_ptr<NavMeshState2D> navMesh, const Crowd2D::Options& crowdOptions);
 
-    [[nodiscard]] static AgentId makeId(std::size_t slot, std::uint16_t generation) noexcept {
-        return (static_cast<AgentId>(generation) << 16U) | static_cast<AgentId>(slot);
+    [[nodiscard]] static Crowd2D::AgentId makeId(std::size_t slot, std::uint16_t generation) noexcept {
+        return (static_cast<Crowd2D::AgentId>(generation) << 16U) | static_cast<Crowd2D::AgentId>(slot);
     }
-    [[nodiscard]] std::optional<std::size_t> findSlot(AgentId id) const noexcept;
-    [[nodiscard]] std::size_t requireSlot(AgentId id) const;
+    [[nodiscard]] std::optional<std::size_t> findSlot(Crowd2D::AgentId id) const noexcept;
+    [[nodiscard]] std::size_t requireSlot(Crowd2D::AgentId id) const;
     [[nodiscard]] NavMesh2D::QueryOptions getQuery(const Agent& agent) const noexcept;
 
-    void validate(const AgentOptions& agentOptions) const;
     void rebuildIds();
     void requestPath(std::size_t slot);
     [[nodiscard]] std::optional<NavMesh2D::Location> place(const Agent& agent, math::Vec2 point);
@@ -118,7 +117,7 @@ struct Crowd2D::State {
     }
 
     // Runs the phase for every active agent, spread over the job system when there is one, since the phase touches only its own agent.
-    void forEachAgent(core::JobSystem* jobs, void (State::*phase)(Agent&));
+    void forEachAgent(core::JobSystem* jobs, void (CrowdState2D::*phase)(Agent&));
 
     void planPaths();
     void followPath(std::size_t slot, float deltaSeconds);
@@ -132,4 +131,4 @@ struct Crowd2D::State {
     void crossLink(Agent& agent, float deltaSeconds);
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

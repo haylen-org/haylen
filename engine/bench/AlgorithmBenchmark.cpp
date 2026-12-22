@@ -13,6 +13,7 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
+#include "2d/navigation/delaunay/Backend2D.hpp"
 #include "3d/navigation/recast/Backend3D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
@@ -165,10 +166,11 @@ class AlgorithmBenchmark final {
         math::Random random(12);
         const navigation2d::SourceGeometry2D yard = obstacleYard(random);
         const navigation2d::NavMeshSettings2D settings;
-        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&] { (void)navigation2d::NavMesh2D::build(yard, settings); });
-        navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::build(yard, settings);
+        const navigation2d::delaunay::Backend2D backend;
+        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&] { (void)navigation2d::NavMesh2D::build(backend, yard, settings); });
+        navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::build(backend, yard, settings);
         const std::vector<std::uint8_t> file = mesh.encode();
-        BenchmarkTable::measure("Navmesh read 4096x4096, 400 obstacles", 20, [&file] { (void)navigation2d::NavMesh2D::decode(file, "yard.navmesh2d"); });
+        BenchmarkTable::measure("Navmesh read 4096x4096, 400 obstacles", 20, [&backend, &file] { (void)navigation2d::NavMesh2D::decode(backend, file, "yard.navmesh2d"); });
 
         std::vector<std::pair<math::Vec2, math::Vec2>> trips;
         while (trips.size() < 200) {
@@ -229,7 +231,8 @@ class AlgorithmBenchmark final {
         for (std::size_t build = building; build > 0; --build) {
             // clang-format off
             jobs.schedule([yard, &building] {
-                (void)navigation2d::NavMesh2D::build(*yard, navigation2d::NavMeshSettings2D{});
+                const navigation2d::delaunay::Backend2D backend;
+                (void)navigation2d::NavMesh2D::build(backend, *yard, navigation2d::NavMeshSettings2D{});
                 --building;
             });
             // clang-format on

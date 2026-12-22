@@ -16,7 +16,7 @@
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // The graph that the queries of a navigation mesh of 2D walk: a node for every triangle of every tile, the edges between triangles of a tile, between triangles that meet across the border of two tiles and along links, the walls, which are the sides that lead nowhere, and the grids that find nodes and walls by place. It is made again from the tiles whenever a tile or a link changes.
 class NavGraph2D final {
@@ -124,4 +124,4 @@ class NavGraph2D final {
     BucketGrid2D wallGrid;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

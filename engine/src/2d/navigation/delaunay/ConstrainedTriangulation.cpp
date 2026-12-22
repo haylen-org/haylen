@@ -6,7 +6,7 @@
 #include <numeric>
 #include <stdexcept>
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 int ConstrainedTriangulation::orient(const Point& a, const Point& b, const Point& c) noexcept {
     const double left = (a.x - c.x) * (b.y - c.y);
@@ -684,4 +684,4 @@ void ConstrainedTriangulation::build(std::span<const math::Segment2D> segments, 
     finish();
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

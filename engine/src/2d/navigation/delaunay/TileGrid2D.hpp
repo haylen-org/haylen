@@ -5,7 +5,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // The square tiles of a navigation mesh of 2D over its bounds, row by row from the smallest corner. Neighboring tiles compute their shared border from the same numbers, so it is the same float in both.
 struct TileGrid2D {
@@ -36,4 +36,4 @@ struct TileGrid2D {
     [[nodiscard]] Range getRange(const math::Rect2D& area) const noexcept;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

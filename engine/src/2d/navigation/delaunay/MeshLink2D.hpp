@@ -4,7 +4,7 @@
 
 #include "haylen/2d/navigation/NavLink2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // A link that a navigation mesh of 2D holds, with its id and the number of its area.
 struct MeshLink2D {
@@ -15,4 +15,4 @@ struct MeshLink2D {
     friend bool operator==(const MeshLink2D&, const MeshLink2D&) = default;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

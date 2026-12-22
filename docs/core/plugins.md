@@ -274,7 +274,8 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | Nothing |
 | `haylen.gltf` | The reader of glTF files. | Nothing |
 | `haylen.graphics3d` | The 3D renderer with the particles, trails and ribbons of 3D. | `haylen.gltf` and `haylen.animation3d` |
-| `haylen.navigation2d` | The navigation meshes, paths and agents of 2D. | Nothing |
+| `haylen.navigation2d` | The navigation meshes, paths and agents of 2D with the registry of the backends of navigation meshes. | Nothing |
+| `haylen.navigation2d.delaunay` | The backend `delaunay` of 2D navigation, with its constrained Delaunay triangulation. | `haylen.navigation2d` |
 | `haylen.navigation3d` | The navigation of 3D with its registry of backends, and the terrains of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
 | `haylen.navigation3d.recast` | The backend `recast` of 3D navigation, with Recast and Detour. | `haylen.navigation3d` |
 | `haylen.particles2d` | The particles of 2D. | `haylen.physics2d` |

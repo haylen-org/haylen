@@ -41,6 +41,9 @@ class NavMeshBinding final {
 
   private:
     [[nodiscard]] static haylen::navigation2d::NavMesh2D& check(lua_State* L);
+
+    // The backend that new meshes take, which the plugin of 2D navigation selects.
+    [[nodiscard]] static std::shared_ptr<haylen::navigation2d::Backend2D> getBackend(lua_State* L);
     static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation2d::NavMesh2D> result);
     static void settleUpdate(const lua::Promise& promise, std::string error);
     static int pushUpdated(lua_State* L, haylen::navigation2d::NavMesh2D& mesh, int options, std::string_view function);

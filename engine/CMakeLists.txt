@@ -1314,6 +1314,8 @@ haylen_add_plugin(haylen.particles2d CLASS haylen::particles2d::Particles2DPlugi
 )
 haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPlugin HEADER haylen/2d/navigation/Navigation2DPlugin.hpp SOURCES
     src/2d/navigation/Avoidance2D.cpp
+    src/2d/navigation/Backend2D.cpp
+    src/2d/navigation/BackendRegistry2D.cpp
     src/2d/navigation/Crowd2D.cpp
     src/2d/navigation/DijkstraMap.cpp
     src/2d/navigation/FlowField.cpp
@@ -1331,10 +1333,16 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/SourceGeometry2D.cpp
     src/2d/navigation/SteeringAgent2D.cpp
     src/2d/navigation/Wanderer2D.cpp
+)
+haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delaunay::Delaunay2DPlugin HEADER haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp NEEDS haylen.navigation2d SOURCES
+    src/2d/navigation/delaunay/Backend2D.cpp
     src/2d/navigation/delaunay/BucketGrid2D.cpp
     src/2d/navigation/delaunay/ConstrainedTriangulation.cpp
+    src/2d/navigation/delaunay/CrowdBackend2D.cpp
     src/2d/navigation/delaunay/CrowdState2D.cpp
+    src/2d/navigation/delaunay/Delaunay2DPlugin.cpp
     src/2d/navigation/delaunay/NavGraph2D.cpp
+    src/2d/navigation/delaunay/NavMeshBackend2D.cpp
     src/2d/navigation/delaunay/NavMeshFile2D.cpp
     src/2d/navigation/delaunay/NavMeshQuery2D.cpp
     src/2d/navigation/delaunay/NavMeshState2D.cpp

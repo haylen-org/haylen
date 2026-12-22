@@ -13,7 +13,7 @@
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // Builds the constrained Delaunay triangulation of a set of segments: the triangulation of their end points closest to Delaunay in which every segment is a triangle edge. Points closer than a tiny tolerance merge, and segments that cross or touch are split where they meet. Every region that the segments enclose takes the area that a function gives at a point inside it, and only the regions of an area other than 0 are kept. Coordinates run in double precision, the orientation test is exact, and the in-circle test decides only beyond rounding doubt.
 class ConstrainedTriangulation final {
@@ -118,4 +118,4 @@ class ConstrainedTriangulation final {
     mutable std::int32_t lastTriangle = 0;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

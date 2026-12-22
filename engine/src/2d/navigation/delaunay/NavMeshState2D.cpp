@@ -7,11 +7,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "2d/navigation/delaunay/NavMeshBackend2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
-std::uint8_t NavMesh2D::State::getArea(std::string_view name) const {
+std::uint8_t NavMeshState2D::getArea(std::string_view name) const {
     if (name == SourceGeometry2D::kNone) {
         return SourceGeometry2D::kNoneArea;
     }
@@ -25,7 +26,7 @@ std::uint8_t NavMesh2D::State::getArea(std::string_view name) const {
     throw std::invalid_argument("The navigation mesh has no area \"" + std::string(name) + "\". Name it in the geometry that the mesh builds from.");
 }
 
-std::vector<std::uint8_t> NavMesh2D::State::mapAreas(const SourceGeometry2D& source) const {
+std::vector<std::uint8_t> NavMeshState2D::mapAreas(const SourceGeometry2D& source) const {
     std::vector<std::uint8_t> mapped{SourceGeometry2D::kNoneArea};
     for (const std::string& name : source.getAreas()) {
         mapped.push_back(getArea(name));
@@ -34,20 +35,15 @@ std::vector<std::uint8_t> NavMesh2D::State::mapAreas(const SourceGeometry2D& sou
     return mapped;
 }
 
-void NavMesh2D::State::addSourceLinks(const SourceGeometry2D& source) {
+void NavMeshState2D::addSourceLinks(const SourceGeometry2D& source) {
     for (const NavLink2D& link : source.getLinks()) {
         const std::uint32_t id = nextLink++;
         links.emplace(id, MeshLink2D{.id = id, .link = link, .area = getArea(link.area)});
     }
 }
 
-std::unique_ptr<NavMesh2D::State> NavMesh2D::State::start(const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
-    settings.validate();
-    if (source.isEmpty()) {
-        throw std::invalid_argument("The geometry of a navigation mesh holds no polygons, so there is nothing to build.");
-    }
-
-    auto state = std::make_unique<State>();
+std::unique_ptr<NavMeshState2D> NavMeshState2D::start(const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
+    auto state = std::make_unique<NavMeshState2D>();
     state->settings = settings;
     state->areas = source.getAreas();
     state->grid = TileGrid2D::make(settings.bounds.value_or(source.getBounds()), settings.tileSize);
@@ -57,8 +53,8 @@ std::unique_ptr<NavMesh2D::State> NavMesh2D::State::start(const SourceGeometry2D
     return state;
 }
 
-std::unique_ptr<NavMesh2D::State> NavMesh2D::State::bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
-    std::unique_ptr<State> state = start(source, settings);
+std::unique_ptr<NavMeshState2D> NavMeshState2D::bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
+    std::unique_ptr<NavMeshState2D> state = start(source, settings);
     for (std::size_t tile = 0; tile < state->tiles.size(); ++tile) {
         const math::Vec2 min = state->grid.getTileMin(tile);
         const math::Vec2 max = state->grid.getTileMax(tile);
@@ -70,7 +66,7 @@ std::unique_ptr<NavMesh2D::State> NavMesh2D::State::bake(const SourceGeometry2D&
     return state;
 }
 
-void NavMesh2D::State::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback) {
+void NavMeshState2D::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, navigation2d::Backend2D::BakeCallback callback) {
     auto bake = std::make_shared<Bake>();
     bake->jobs = &jobs;
     bake->state = start(*source, settings);
@@ -85,8 +81,8 @@ void NavMesh2D::State::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const So
     }
 }
 
-void NavMesh2D::State::bakeTile(const std::shared_ptr<Bake>& bake, std::size_t index) {
-    State& state = *bake->state;
+void NavMeshState2D::bakeTile(const std::shared_ptr<Bake>& bake, std::size_t index) {
+    NavMeshState2D& state = *bake->state;
     try {
         const math::Vec2 min = state.grid.getTileMin(index);
         const math::Vec2 max = state.grid.getTileMax(index);
@@ -105,10 +101,10 @@ void NavMesh2D::State::bakeTile(const std::shared_ptr<Bake>& bake, std::size_t i
     }
 }
 
-void NavMesh2D::State::deliverBake(const std::shared_ptr<Bake>& bake) {
-    auto result = std::make_shared<core::JobSystem::Result<NavMesh2D>>();
+void NavMeshState2D::deliverBake(const std::shared_ptr<Bake>& bake) {
+    auto result = std::make_shared<core::JobSystem::Result<std::unique_ptr<navigation2d::NavMeshBackend2D>>>();
     if (bake->error.empty()) {
-        result->value.emplace(NavMesh2D(std::move(bake->state)));
+        result->value.emplace(std::make_unique<NavMeshBackend2D>(std::move(bake->state)));
     } else {
         result->error = bake->error;
     }
@@ -116,8 +112,8 @@ void NavMesh2D::State::deliverBake(const std::shared_ptr<Bake>& bake) {
     bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); });
 }
 
-std::unique_ptr<NavMesh2D::State> NavMesh2D::State::make(NavMeshFile2D::Contents contents) {
-    auto state = std::make_unique<State>();
+std::unique_ptr<NavMeshState2D> NavMeshState2D::make(NavMeshFile2D::Contents contents) {
+    auto state = std::make_unique<NavMeshState2D>();
     state->settings = contents.settings;
     state->areas = contents.areas;
     state->grid = TileGrid2D::make(contents.bounds, contents.settings.tileSize);
@@ -138,7 +134,7 @@ std::unique_ptr<NavMesh2D::State> NavMesh2D::State::make(NavMeshFile2D::Contents
     return state;
 }
 
-NavMeshFile2D::Contents NavMesh2D::State::getContents() const {
+NavMeshFile2D::Contents NavMeshState2D::getContents() const {
     NavMeshFile2D::Contents contents{.settings = settings, .bounds = grid.bounds, .areas = areas, .links = {}, .tiles = {}};
     for (const auto& [id, link] : links) {
         contents.links.push_back(link);
@@ -153,36 +149,7 @@ NavMeshFile2D::Contents NavMesh2D::State::getContents() const {
     return contents;
 }
 
-void NavMesh2D::State::requireObstacle(const NavObstacle2D& obstacle) {
-    if (!obstacle.position.isFinite() || !std::isfinite(obstacle.rotation)) {
-        throw std::invalid_argument("The position and the rotation of an obstacle must be finite numbers.");
-    }
-
-    switch (obstacle.shape) {
-    case NavObstacle2D::Shape::Circle:
-        if (!std::isfinite(obstacle.radius) || obstacle.radius <= 0.0F) {
-            throw std::invalid_argument("The radius of a circle obstacle must be a finite number above zero.");
-        }
-        return;
-    case NavObstacle2D::Shape::Box:
-        if (!obstacle.halfExtents.isFinite() || obstacle.halfExtents.x <= 0.0F || obstacle.halfExtents.y <= 0.0F) {
-            throw std::invalid_argument("The half extents of a box obstacle must be finite numbers above zero.");
-        }
-        return;
-    case NavObstacle2D::Shape::Polygon:
-        if (obstacle.points.size() < 3 || obstacle.points.size() > NavObstacle2D::kMaxPoints) {
-            throw std::invalid_argument("A polygon obstacle needs from 3 to 256 points.");
-        }
-        for (const math::Vec2 point : obstacle.points) {
-            if (!point.isFinite()) {
-                throw std::invalid_argument("The points of a polygon obstacle must be finite numbers.");
-            }
-        }
-        return;
-    }
-}
-
-std::vector<math::Vec2> NavMesh2D::State::getOutline(const NavObstacle2D& obstacle) {
+std::vector<math::Vec2> NavMeshState2D::getOutline(const NavObstacle2D& obstacle) {
     std::vector<math::Vec2> outline;
     switch (obstacle.shape) {
     case NavObstacle2D::Shape::Circle: {
@@ -210,7 +177,7 @@ std::vector<math::Vec2> NavMesh2D::State::getOutline(const NavObstacle2D& obstac
     return outline;
 }
 
-std::vector<std::vector<math::Vec2>> NavMesh2D::State::collectObstacles(std::size_t tile) const {
+std::vector<std::vector<math::Vec2>> NavMeshState2D::collectObstacles(std::size_t tile) const {
     const math::Rect2D reach = math::Rect2D::fromMinMax(grid.getTileMin(tile), grid.getTileMax(tile));
     std::vector<std::vector<math::Vec2>> found;
     for (const auto& [id, obstacle] : obstacles) {
@@ -223,7 +190,7 @@ std::vector<std::vector<math::Vec2>> NavMesh2D::State::collectObstacles(std::siz
     return found;
 }
 
-NavMesh2D::State::Built NavMesh2D::State::buildTile(Work work) {
+NavMeshState2D::Built NavMeshState2D::buildTile(Work work) {
     Built built;
     if (work.source) {
         built.sources = NavTile2D::clip(work.source->getPolygons(), work.min, work.max);
@@ -239,7 +206,7 @@ NavMesh2D::State::Built NavMesh2D::State::buildTile(Work work) {
     return built;
 }
 
-const NavGraph2D& NavMesh2D::State::getGraph() {
+const NavGraph2D& NavMeshState2D::getGraph() {
     if (stale) {
         std::vector<MeshLink2D> joined;
         joined.reserve(links.size());
@@ -253,7 +220,7 @@ const NavGraph2D& NavMesh2D::State::getGraph() {
     return graph;
 }
 
-NavMesh2D::State::Work NavMesh2D::State::prepare(std::size_t index) {
+NavMeshState2D::Work NavMeshState2D::prepare(std::size_t index) {
     Tile& tile = tiles[index];
     Work work;
     work.min = grid.getTileMin(index);
@@ -270,7 +237,7 @@ NavMesh2D::State::Work NavMesh2D::State::prepare(std::size_t index) {
     return work;
 }
 
-void NavMesh2D::State::place(std::size_t index, Built built) {
+void NavMeshState2D::place(std::size_t index, Built built) {
     // A generation of 16 bits that skips 0 keeps the references of the tile apart from those of the triangles it replaces.
     const std::uint32_t generation = meshes[index].generation % 0xFFFFU + 1U;
     tiles[index].sources = std::move(built.sources);
@@ -280,14 +247,14 @@ void NavMesh2D::State::place(std::size_t index, Built built) {
     stale = true;
 }
 
-void NavMesh2D::State::notify(const std::string& error) {
+void NavMeshState2D::notify(const std::string& error) {
     const std::vector<std::function<void(std::string)>> waiting = std::exchange(waiters, {});
     for (const std::function<void(std::string)>& waiter : waiting) {
         waiter(error);
     }
 }
 
-void NavMesh2D::State::finish(std::size_t index, core::JobSystem::Result<Built> result) {
+void NavMeshState2D::finish(std::size_t index, core::JobSystem::Result<Built> result) {
     Tile& tile = tiles[index];
     tile.building = false;
 
@@ -313,7 +280,7 @@ void NavMesh2D::State::finish(std::size_t index, core::JobSystem::Result<Built> 
     }
 }
 
-void NavMesh2D::State::markTiles(const math::Rect2D& area, const std::shared_ptr<const SourceGeometry2D>& source) {
+void NavMeshState2D::markTiles(const math::Rect2D& area, const std::shared_ptr<const SourceGeometry2D>& source) {
     const TileGrid2D::Range range = grid.getRange(area);
     std::vector<std::uint8_t> sourceAreas;
     if (source) {
@@ -332,7 +299,7 @@ void NavMesh2D::State::markTiles(const math::Rect2D& area, const std::shared_ptr
     }
 }
 
-void NavMesh2D::State::markTile(std::size_t index) {
+void NavMeshState2D::markTile(std::size_t index) {
     Tile& tile = tiles[index];
     if (!tile.dirty && !tile.building) {
         ++pending;
@@ -343,4 +310,4 @@ void NavMesh2D::State::markTile(std::size_t index) {
     }
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

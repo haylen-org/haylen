@@ -4,22 +4,13 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "haylen/core/JobSystem.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
-Crowd2D::State::State(const NavMesh2D& navMesh, const Options& crowdOptions) : mesh(navMesh.state), options(crowdOptions) {
-    if (options.maxAgents == 0 || options.maxAgents > kMaxAgents) {
-        throw std::invalid_argument("A crowd holds from 1 to 65535 agents.");
-    }
-    if (!std::isfinite(options.maxAgentRadius) || options.maxAgentRadius <= 0.0F) {
-        throw std::invalid_argument("The largest radius of the agents of a crowd must be a finite number above zero.");
-    }
-    if (options.pathBudget == 0) {
-        throw std::invalid_argument("The path budget of a crowd must be at least 1.");
-    }
-
+CrowdState2D::CrowdState2D(std::shared_ptr<NavMeshState2D> navMesh, const Crowd2D::Options& crowdOptions) : mesh(std::move(navMesh)), options(crowdOptions) {
     // A placement looks farther than the radius, since it also brings back agents that left the mesh.
     placementExtents = math::Vec2{options.maxAgentRadius, options.maxAgentRadius} * 2.0F;
     agents.resize(options.maxAgents);
@@ -27,11 +18,11 @@ Crowd2D::State::State(const NavMesh2D& navMesh, const Options& crowdOptions) : m
     active.reserve(options.maxAgents);
     requests.reserve(options.maxAgents);
     linkEntries.reserve(options.maxAgents);
-    filters.reserve(kMaxFilters);
+    filters.reserve(Crowd2D::kMaxFilters);
     filters.emplace_back();
 }
 
-std::optional<std::size_t> Crowd2D::State::findSlot(AgentId id) const noexcept {
+std::optional<std::size_t> CrowdState2D::findSlot(Crowd2D::AgentId id) const noexcept {
     const std::size_t slot = id & 0xFFFFU;
     if (slot >= options.maxAgents || !agents[slot].active || agents[slot].generation != (id >> 16U)) {
         return std::nullopt;
@@ -40,7 +31,7 @@ std::optional<std::size_t> Crowd2D::State::findSlot(AgentId id) const noexcept {
     return slot;
 }
 
-std::size_t Crowd2D::State::requireSlot(AgentId id) const {
+std::size_t CrowdState2D::requireSlot(Crowd2D::AgentId id) const {
     const std::optional<std::size_t> slot = findSlot(id);
     if (!slot) {
         throw std::invalid_argument("The crowd has no agent " + std::to_string(id) + ".");
@@ -49,31 +40,16 @@ std::size_t Crowd2D::State::requireSlot(AgentId id) const {
     return *slot;
 }
 
-NavMesh2D::QueryOptions Crowd2D::State::getQuery(const Agent& agent) const noexcept {
+NavMesh2D::QueryOptions CrowdState2D::getQuery(const Agent& agent) const noexcept {
     NavMesh2D::QueryOptions agentQuery;
     agentQuery.filter = &filters[agent.options.filter];
     agentQuery.searchExtents = placementExtents;
-    agentQuery.maxPoints = kMaxPathPoints;
+    agentQuery.maxPoints = Crowd2D::kMaxPathPoints;
     agentQuery.radius = agent.options.radius;
     return agentQuery;
 }
 
-void Crowd2D::State::validate(const AgentOptions& agentOptions) const {
-    const std::array<float, 5> positive{agentOptions.radius, agentOptions.maxSpeed, agentOptions.maxAcceleration, agentOptions.climbSpeed, agentOptions.separationWeight + 1.0F};
-    const bool finite = agentOptions.position.isFinite() && std::isfinite(agentOptions.collisionRange) && std::isfinite(agentOptions.pathOptimizationRange) && agentOptions.collisionRange >= 0.0F && agentOptions.pathOptimizationRange >= 0.0F;
-    const bool sized = std::ranges::all_of(positive, [](float value) { return std::isfinite(value) && value > 0.0F; });
-    if (!finite || !sized || agentOptions.separationWeight < 0.0F) {
-        throw std::invalid_argument("The radius, speeds and acceleration of an agent must be finite numbers above zero, and its ranges and separation weight finite numbers of at least zero.");
-    }
-    if (agentOptions.radius > options.maxAgentRadius) {
-        throw std::invalid_argument("The radius of an agent cannot pass the largest radius of the agents of its crowd.");
-    }
-    if (agentOptions.filter >= filters.size()) {
-        throw std::invalid_argument("The crowd has no filter " + std::to_string(agentOptions.filter) + ".");
-    }
-}
-
-void Crowd2D::State::rebuildIds() {
+void CrowdState2D::rebuildIds() {
     ids.clear();
     for (std::size_t slot = 0; slot < agents.size(); ++slot) {
         if (agents[slot].active) {
@@ -82,7 +58,7 @@ void Crowd2D::State::rebuildIds() {
     }
 }
 
-void Crowd2D::State::requestPath(std::size_t slot) {
+void CrowdState2D::requestPath(std::size_t slot) {
     Agent& agent = agents[slot];
     agent.topologyTime = 0.0F;
     if (!agent.queued) {
@@ -91,18 +67,18 @@ void Crowd2D::State::requestPath(std::size_t slot) {
     }
 }
 
-std::optional<NavMesh2D::Location> Crowd2D::State::place(const Agent& agent, math::Vec2 point) {
+std::optional<NavMesh2D::Location> CrowdState2D::place(const Agent& agent, math::Vec2 point) {
     return query.findNearest(mesh->getGraph(), point, getQuery(agent));
 }
 
-void Crowd2D::State::planPaths() {
+void CrowdState2D::planPaths() {
     // Requests run in the order they came, and the request that passes the budget still finishes.
     const NavGraph2D& graph = mesh->getGraph();
     std::size_t spent = 0;
     while (nextRequest < requests.size() && spent < options.pathBudget) {
         Agent& agent = agents[requests[nextRequest++]];
         agent.queued = false;
-        if (!agent.active || agent.state == AgentState::Invalid || (agent.target != Target::Waiting && agent.target != Target::Valid)) {
+        if (!agent.active || agent.state == Crowd2D::AgentState::Invalid || (agent.target != Target::Waiting && agent.target != Target::Valid)) {
             continue;
         }
 
@@ -122,10 +98,10 @@ void Crowd2D::State::planPaths() {
     }
 }
 
-void Crowd2D::State::followPath(std::size_t slot, float deltaSeconds) {
+void CrowdState2D::followPath(std::size_t slot, float deltaSeconds) {
     Agent& agent = agents[slot];
     agent.desired = {};
-    if (agent.state != AgentState::Walking) {
+    if (agent.state != Crowd2D::AgentState::Walking) {
         return;
     }
     if (agent.target == Target::Velocity) {
@@ -165,8 +141,8 @@ void Crowd2D::State::followPath(std::size_t slot, float deltaSeconds) {
             duration = length / agent.options.climbSpeed;
         }
 
-        agent.crossing = {.active = true, .waiting = agent.options.linkTraversal == LinkTraversal::Manual, .start = start, .end = end, .time = 0.0F, .duration = duration};
-        agent.state = AgentState::OnLink;
+        agent.crossing = {.active = true, .waiting = agent.options.linkTraversal == Crowd2D::LinkTraversal::Manual, .start = start, .end = end, .time = 0.0F, .duration = duration};
+        agent.state = Crowd2D::AgentState::OnLink;
         agent.velocity = {};
         linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = links[agent.corner], .kind = kind, .start = start, .end = end});
         ++agent.corner;
@@ -205,7 +181,7 @@ void Crowd2D::State::followPath(std::size_t slot, float deltaSeconds) {
     agent.desired = direction * speed;
 }
 
-void Crowd2D::State::forEachAgent(core::JobSystem* jobs, void (State::*phase)(Agent&)) {
+void CrowdState2D::forEachAgent(core::JobSystem* jobs, void (CrowdState2D::*phase)(Agent&)) {
     // clang-format off
     const auto run = [this, phase](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
@@ -221,7 +197,7 @@ void Crowd2D::State::forEachAgent(core::JobSystem* jobs, void (State::*phase)(Ag
     jobs->parallelFor(0, active.size(), kGrainSize, run);
 }
 
-void Crowd2D::State::sortAgents() {
+void CrowdState2D::sortAgents() {
     grid.clear();
     for (const std::size_t slot : active) {
         grid.add(agents[slot].position, static_cast<std::uint32_t>(slot));
@@ -230,8 +206,8 @@ void Crowd2D::State::sortAgents() {
     grid.build(options.maxAgentRadius * kGridCellRadii);
 }
 
-void Crowd2D::State::findNeighbors(Agent& agent) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState2D::findNeighbors(Agent& agent) {
+    if (agent.state != Crowd2D::AgentState::Walking) {
         agent.neighbors.clear();
         return;
     }
@@ -239,8 +215,8 @@ void Crowd2D::State::findNeighbors(Agent& agent) {
     grid.findNearest(agent.position, agent.options.collisionRange, kMaxNeighbors, getSlot(agent), agent.neighbors);
 }
 
-void Crowd2D::State::addSeparation(Agent& agent) {
-    if (!agent.options.separation || agent.state != AgentState::Walking) {
+void CrowdState2D::addSeparation(Agent& agent) {
+    if (!agent.options.separation || agent.state != Crowd2D::AgentState::Walking) {
         return;
     }
 
@@ -261,8 +237,8 @@ void Crowd2D::State::addSeparation(Agent& agent) {
     }
 }
 
-void Crowd2D::State::integrate(Agent& agent, float deltaSeconds) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState2D::integrate(Agent& agent, float deltaSeconds) {
+    if (agent.state != Crowd2D::AgentState::Walking) {
         return;
     }
 
@@ -272,9 +248,9 @@ void Crowd2D::State::integrate(Agent& agent, float deltaSeconds) {
     agent.position = agent.position + agent.velocity * deltaSeconds;
 }
 
-void Crowd2D::State::separate(Agent& agent) {
+void CrowdState2D::separate(Agent& agent) {
     agent.displacement = {};
-    if (agent.state != AgentState::Walking) {
+    if (agent.state != Crowd2D::AgentState::Walking) {
         return;
     }
 
@@ -307,21 +283,21 @@ void Crowd2D::State::separate(Agent& agent) {
     }
 }
 
-void Crowd2D::State::displace(Agent& agent) {
-    if (agent.state == AgentState::Walking) {
+void CrowdState2D::displace(Agent& agent) {
+    if (agent.state == Crowd2D::AgentState::Walking) {
         agent.position += agent.displacement;
     }
 }
 
-void Crowd2D::State::constrain(Agent& agent) {
-    if (agent.state != AgentState::Walking) {
+void CrowdState2D::constrain(Agent& agent) {
+    if (agent.state != Crowd2D::AgentState::Walking) {
         return;
     }
 
     // The agent slides along the mesh from where the step started to where it moved, so it never crosses a wall.
     const std::optional<NavMesh2D::Location> moved = query.moveAlongSurface(mesh->getGraph(), agent.start, agent.position, getQuery(agent));
     if (!moved) {
-        agent.state = AgentState::Invalid;
+        agent.state = Crowd2D::AgentState::Invalid;
         agent.velocity = {};
         return;
     }
@@ -329,7 +305,7 @@ void Crowd2D::State::constrain(Agent& agent) {
     agent.position = moved->position;
 }
 
-void Crowd2D::State::crossLink(Agent& agent, float deltaSeconds) {
+void CrowdState2D::crossLink(Agent& agent, float deltaSeconds) {
     if (!agent.crossing.active || agent.crossing.waiting) {
         return;
     }
@@ -339,8 +315,8 @@ void Crowd2D::State::crossLink(Agent& agent, float deltaSeconds) {
     agent.position = math::Vec2::lerp(agent.crossing.start, agent.crossing.end, share);
     if (share >= 1.0F) {
         agent.crossing = {};
-        agent.state = AgentState::Walking;
+        agent.state = Crowd2D::AgentState::Walking;
     }
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

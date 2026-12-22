@@ -47,6 +47,7 @@ class BuiltInPlugins:
             (),
             (Module("haylen.navigation2d", "haylen::lua::modules::Navigation2DModule", "haylen/lua/modules/Navigation2DModule.hpp"),),
         ),
+        Plugin("haylen.navigation2d.delaunay", "haylen::navigation2d::delaunay::Delaunay2DPlugin", "haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp", ("haylen.navigation2d",), ()),
         Plugin("haylen.gltf", "haylen::gltf::GltfPlugin", "haylen/3d/gltf/GltfPlugin.hpp", (), (Module("haylen.gltf", "haylen::lua::modules::GltfModule", "haylen/lua/modules/GltfModule.hpp"),)),
         Plugin(
             "haylen.animation3d",

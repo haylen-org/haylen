@@ -10,7 +10,7 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 void NavTile2D::clipAxis(const std::vector<math::Vec2>& input, std::vector<math::Vec2>& output, bool vertical, float limit, bool above) {
     output.clear();
@@ -139,4 +139,4 @@ NavTile2D::Mesh NavTile2D::build(math::Vec2 min, math::Vec2 max, std::span<const
     return mesh;
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

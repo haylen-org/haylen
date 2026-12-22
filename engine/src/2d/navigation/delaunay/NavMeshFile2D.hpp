@@ -17,7 +17,7 @@ class BinaryReader;
 class BinaryWriter;
 } // namespace haylen::content
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // The `.navmesh2d` format: the settings and bounds of a navigation mesh of 2D, the names of its areas, its links, and for every tile its clipped polygons, which obstacles rebuild the tile from, and its triangles without obstacles, which the mesh takes as they are, in little-endian order after the magic `HNM2` and the version. Its bytes may be hostile, so the reader checks every count against the bytes that remain, every area against the areas it names, every point against the tile it belongs to, every corner and neighbor of a triangle against the tile and every neighbor against the triangle across its side, and the number of tiles against the bounds, and fails with the sentence that the file is damaged or was not made by this version of Haylen.
 class NavMeshFile2D final {
@@ -69,4 +69,4 @@ class NavMeshFile2D final {
     [[nodiscard]] static bool isInsideTile(math::Vec2 point, math::Vec2 min, math::Vec2 max) noexcept;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

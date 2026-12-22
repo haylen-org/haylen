@@ -267,6 +267,14 @@
                 "backend": {"type": "string", "minLength": 1, "description": "The name of the backend that new 3D physics worlds take, such as \"jolt\" or the name of a backend that a plugin adds."}
             }
         },
+        "navigation2d": {
+            "type": "object",
+            "description": "The 2D navigation of the app, which the engine reads before any Lua runs.",
+            "additionalProperties": false,
+            "properties": {
+                "backend": {"type": "string", "minLength": 1, "description": "The name of the backend that new 2D navigation meshes take, such as \"delaunay\" or the name of a backend that a plugin adds."}
+            }
+        },
         "navigation3d": {
             "type": "object",
             "description": "The 3D navigation of the app, which the engine reads before any Lua runs.",

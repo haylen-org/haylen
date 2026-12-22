@@ -8,7 +8,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // A uniform grid of cells over an area that lists the items whose bounds reach each cell, in one array, such as the triangles and walls of a navigation mesh. It is built once and read by queries that allocate nothing once their buffers have grown.
 class BucketGrid2D final {
@@ -45,4 +45,4 @@ class BucketGrid2D final {
     std::vector<std::uint32_t> items;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

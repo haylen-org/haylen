@@ -6,7 +6,7 @@
 
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 TileGrid2D TileGrid2D::make(const math::Rect2D& bounds, float tileSize) {
     const double columns = std::max(1.0, std::ceil(static_cast<double>(bounds.width) / tileSize));
@@ -48,4 +48,4 @@ TileGrid2D::Range TileGrid2D::getRange(const math::Rect2D& area) const noexcept 
     };
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

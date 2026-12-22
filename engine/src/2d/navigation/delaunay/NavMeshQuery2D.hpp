@@ -14,7 +14,7 @@
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // The queries of a navigation mesh of 2D over its graph, with the buffers they reuse, which grow to the largest query and then stay. Paths run through the corridors of triangles with A* by the cost of their areas, keep the radius of the agent from every wall by passing each edge only through its part that is clear of the walls near it, and are pulled straight with the funnel algorithm, turning around circles of the radius at the corners of the walls.
 class NavMeshQuery2D final {
@@ -150,4 +150,4 @@ class NavMeshQuery2D final {
     std::vector<math::Vec2> directions;
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

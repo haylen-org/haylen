@@ -13,7 +13,7 @@
 #include "content/format/BinaryWriter.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 std::string NavMeshFile2D::getSubject(std::string_view file) {
     return "The navigation mesh \"" + std::string(file) + "\"";
@@ -349,4 +349,4 @@ NavMeshFile2D::Contents NavMeshFile2D::decode(std::span<const std::uint8_t> byte
     return contents;
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

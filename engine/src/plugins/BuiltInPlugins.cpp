@@ -49,11 +49,12 @@
 
 namespace haylen::plugins {
 
-const std::array<BuiltInPlugins::Optional, 13> BuiltInPlugins::kOptional{{
+const std::array<BuiltInPlugins::Optional, 14> BuiltInPlugins::kOptional{{
     {.id = "haylen.physics2d"},
     {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.navigation2d"},
+    {.id = "haylen.navigation2d.delaunay", .needs = {"haylen.navigation2d"}},
     {.id = "haylen.gltf"},
     {.id = "haylen.animation3d", .needs = {"haylen.gltf"}},
     {.id = "haylen.graphics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
@@ -99,6 +100,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.gltf");
     addLinked(set, linked, "haylen.animation3d");
     addLinked(set, linked, "haylen.navigation2d");
+    addLinked(set, linked, "haylen.navigation2d.delaunay");
     addLinked(set, linked, "haylen.navigation3d");
     addLinked(set, linked, "haylen.navigation3d.recast");
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());

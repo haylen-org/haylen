@@ -40,6 +40,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/VectorAtlasTests.cpp
   2d/lighting/Lighting2DTests.cpp
   2d/navigation/AvoidanceTests.cpp
+  2d/navigation/Backends2DTests.cpp
   2d/navigation/CrowdTests.cpp
   2d/navigation/Navigation2DTests.cpp
   2d/navigation/NavMeshTests.cpp
@@ -627,6 +628,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/MaterialShaders.cpp
   support/MemoryMatchmaker.cpp
   support/MeshChecks3D.cpp
+  support/NavMeshBackends2D.cpp
   support/NavMeshBackends3D.cpp
   support/ReadRecordingPackage.cpp
   support/RecordingNativeViews.cpp
@@ -921,9 +923,9 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_options(haylen-hrtf-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-hrtf-fuzzer)
 
-  add_executable(haylen-navmesh2d-fuzzer fuzz/NavMesh2DFuzzer.cpp support/DamagedNavMeshes2D.cpp)
+  add_executable(haylen-navmesh2d-fuzzer fuzz/NavMesh2DFuzzer.cpp support/DamagedNavMeshes2D.cpp support/NavMeshBackends2D.cpp)
   set_target_properties(haylen-navmesh2d-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  target_include_directories(haylen-navmesh2d-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+  target_include_directories(haylen-navmesh2d-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
   target_link_libraries(haylen-navmesh2d-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-navmesh2d-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-navmesh2d-fuzzer)

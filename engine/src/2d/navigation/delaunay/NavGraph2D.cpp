@@ -7,7 +7,7 @@
 
 #include "haylen/math/Geometry2D.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 std::optional<std::uint64_t> NavGraph2D::findBorderLine(math::Vec2 min, math::Vec2 max, math::Vec2 start, math::Vec2 end) noexcept {
     const float tolerance = std::max(max.x - min.x, max.y - min.y) * 1e-5F;
@@ -278,4 +278,4 @@ void NavGraph2D::collectWalls(const math::Rect2D& area, std::vector<std::uint32_
     wallGrid.collect(area, found);
 }
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay

@@ -10,7 +10,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::navigation2d {
+namespace haylen::navigation2d::delaunay {
 
 // A tile of a navigation mesh of 2D: the polygons of its geometry clipped to its rectangle, and the constrained triangulation of their outlines, of the outlines of the obstacles that reach it and of its rectangle, which keeps the triangles of every area but `none` outside the obstacles. Tiles build alone, so they build in parallel and an obstacle rebuilds only the tiles it touches.
 class NavTile2D final {
@@ -47,4 +47,4 @@ class NavTile2D final {
     static void clipAxis(const std::vector<math::Vec2>& input, std::vector<math::Vec2>& output, bool vertical, float limit, bool above);
 };
 
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation2d::delaunay
