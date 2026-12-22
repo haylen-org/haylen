@@ -228,9 +228,11 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     VkPhysicalDeviceDynamicRenderingFeatures renderingFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_FALSE};
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_FALSE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
     VkPhysicalDeviceFragmentDensityMapFeaturesEXT densityMapFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT, .pNext = nullptr, .fragmentDensityMap = VK_FALSE, .fragmentDensityMapDynamic = VK_FALSE, .fragmentDensityMapNonSubsampledImages = VK_FALSE};
+    VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES, .pNext = nullptr, .samplerYcbcrConversion = VK_FALSE};
     VkPhysicalDeviceFeatures2 supported{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &multiviewFeatures, .features = {}};
     const bool canRender = apiVersion >= VK_API_VERSION_1_3 || renderingExtension;
-    void** supportedTail = &multiviewFeatures.pNext;
+    multiviewFeatures.pNext = &ycbcrFeatures;
+    void** supportedTail = &ycbcrFeatures.pNext;
     if (canRender) {
         *supportedTail = &renderingFeatures;
         supportedTail = &renderingFeatures.pNext;
@@ -263,6 +265,9 @@ void Context::createDevice(const DeviceRequirements* requirements) {
 
     // The passes of several views of Vulkan 1.1 draw every view of a draw at once where the GPU has them.
     multiview = multiviewFeatures.multiview == VK_TRUE;
+
+    // The frames of video in planes of YCbCr convert into colors as programs sample them through the conversions of Vulkan 1.1, where the GPU has them.
+    ycbcrConversions = ycbcrFeatures.samplerYcbcrConversion == VK_TRUE;
 
     // A pass that a map shades draws into the images of the runtime and into the images of the device, which are no subsampled images, so the device takes the maps only with those.
     densityMaps = densityMapExtension && densityMapFeatures.fragmentDensityMap == VK_TRUE && densityMapFeatures.fragmentDensityMapNonSubsampledImages == VK_TRUE;
@@ -310,8 +315,14 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     VkPhysicalDeviceDynamicRenderingFeatures enabledRendering{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_TRUE};
     VkPhysicalDeviceMultiviewFeatures enabledMultiview{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_TRUE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
     VkPhysicalDeviceFragmentDensityMapFeaturesEXT enabledDensityMaps{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT, .pNext = nullptr, .fragmentDensityMap = VK_TRUE, .fragmentDensityMapDynamic = VK_FALSE, .fragmentDensityMapNonSubsampledImages = VK_TRUE};
+    VkPhysicalDeviceSamplerYcbcrConversionFeatures enabledYcbcr{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES, .pNext = nullptr, .samplerYcbcrConversion = VK_TRUE};
     VkPhysicalDeviceFeatures2 enabled{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = nullptr, .features = enabledFeatures};
     void** enabledTail = &enabled.pNext;
+    if (ycbcrConversions) {
+        *enabledTail = &enabledYcbcr;
+        enabledTail = &enabledYcbcr.pNext;
+    }
+
     if (multiview) {
         *enabledTail = &enabledMultiview;
         enabledTail = &enabledMultiview.pNext;

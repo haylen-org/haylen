@@ -19,6 +19,8 @@ class LayoutCache final {
         std::uint32_t binding = 0;
         VkDescriptorType type = VK_DESCRIPTOR_TYPE_SAMPLER;
         VkShaderStageFlags stages = 0;
+        // The sampler that a combined image sampler always reads through, such as the sampler of the conversion of a frame of video, or none.
+        VkSampler immutable = VK_NULL_HANDLE;
 
         friend auto operator<=>(const Binding&, const Binding&) = default;
     };

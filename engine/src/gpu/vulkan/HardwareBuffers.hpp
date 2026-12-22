@@ -6,6 +6,7 @@
 
 #include <volk.h>
 
+#include "gpu/vulkan/YcbcrConversions.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -21,6 +22,8 @@ class HardwareBuffers final {
         VkImage image = VK_NULL_HANDLE;
         VkDeviceMemory memory = VK_NULL_HANDLE;
         VkFormat format = VK_FORMAT_UNDEFINED;
+        // The conversion of the colors of a frame of video in planes of YCbCr, which its views and the frame slots that sample it take, or none for a frame of colors.
+        YcbcrConversions::Conversion conversion{};
     };
 
     // A semaphore that one submission waits for, a timeline semaphore with the value it waits for or a binary one.
@@ -42,9 +45,9 @@ class HardwareBuffers final {
     // Whether the fences of producers are timelines, the fences of Direct3D on Windows, which the device takes only with the timeline semaphores of Vulkan 1.2.
     [[nodiscard]] static bool needsTimelines() noexcept;
 
-    // The kinds and the formats of the frames of producers that the device imports with the extensions, as the bits of `gpu::Device::Capabilities::frameImports` and `frameFormats`.
+    // The kinds and the formats of the frames of producers that the device imports with the extensions, as the bits of `gpu::Device::Capabilities::frameImports` and `frameFormats`, the formats of video only where the device has the conversions of YCbCr.
     [[nodiscard]] static std::uint8_t getFrameImports() noexcept;
-    [[nodiscard]] static std::uint8_t getFrameFormats() noexcept;
+    [[nodiscard]] static std::uint8_t getFrameFormats(bool conversions) noexcept;
     [[nodiscard]] static Acquire getAcquire() noexcept;
 
     // The GPU of the device as `gpu::NativeHandles::adapter` names it for producers, or 0 where the system names none.
@@ -53,8 +56,8 @@ class HardwareBuffers final {
     // Makes an image that the passes draw into in a buffer of the size and the color format, or nothing for a format that no buffer of the platform holds. Throws `std::runtime_error` when the platform or Vulkan refuses the buffer.
     [[nodiscard]] static std::optional<Image> make(const Context& context, VkExtent2D extent, VkFormat format);
 
-    // Makes an image that programs sample over the buffer of a video frame of a producer outside the device, whose memory Vulkan frees, while the producer keeps its buffer until the release of the frame, so `buffer` names a buffer of Android without owning it. Returns nothing for a buffer that does not match the size and the format of the frame, or that Vulkan cannot sample. Throws `std::runtime_error` when Vulkan refuses the buffer.
-    [[nodiscard]] static std::optional<Image> importFrame(const Context& context, const gpu::Device::ExternalFrame& frame);
+    // Makes an image that programs sample over the buffer of a video frame of a producer outside the device, whose memory Vulkan frees, while the producer keeps its buffer until the release of the frame, so `buffer` names a buffer of Android without owning it. A frame of video takes its conversion of YCbCr from the conversions of the device. Returns nothing for a buffer that does not match the size and the format of the frame, or that Vulkan cannot sample. Throws `std::runtime_error` when Vulkan refuses the buffer.
+    [[nodiscard]] static std::optional<Image> importFrame(const Context& context, const gpu::Device::ExternalFrame& frame, YcbcrConversions& conversions);
 
     // Makes a semaphore whose payload is a copy of the fence of the frame, which one submission waits for. Throws `std::runtime_error` when Vulkan refuses the fence.
     [[nodiscard]] static Fence importFence(const Context& context, const gpu::Device::ExternalFrame& frame);

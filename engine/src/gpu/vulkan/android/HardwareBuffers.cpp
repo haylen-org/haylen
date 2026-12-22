@@ -26,8 +26,10 @@ std::uint8_t HardwareBuffers::getFrameImports() noexcept {
     return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Kind::HardwareBuffer));
 }
 
-std::uint8_t HardwareBuffers::getFrameFormats() noexcept {
-    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8));
+std::uint8_t HardwareBuffers::getFrameFormats(bool conversions) noexcept {
+    const unsigned colors = 1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8);
+    const unsigned video = (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Nv12)) | (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::P010));
+    return static_cast<std::uint8_t>(conversions ? colors | video : colors);
 }
 
 // Android hands its buffers from a queue outside Vulkan, whose contents the device keeps by taking them in an undefined layout, as Vulkan allows for the buffers of Android.
@@ -88,8 +90,8 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& conte
     return made;
 }
 
-// The buffer of a producer, such as a frame that a plugin drew, is read as it is, so its size and its format of colors must be those of the frame.
-std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, const gpu::Device::ExternalFrame& frame) {
+// The buffer of a producer, such as a frame that a plugin drew or a frame of the camera, is read as it is, so its size and its format must be those of the frame: colors that Vulkan reads as `R8G8B8A8_UNORM`, or the 8-bit and 10-bit video in planes of YCbCr of Android, whose conversion takes the colors that Android keeps with the buffer, as the driver suggests them, and the format of the driver where Vulkan names none.
+std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, const gpu::Device::ExternalFrame& frame, YcbcrConversions& conversions) {
     auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(frame.handle));
     const VkExtent2D extent{static_cast<std::uint32_t>(frame.width), static_cast<std::uint32_t>(frame.height)};
     AHardwareBuffer_Desc held{};
@@ -98,19 +100,44 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
         return std::nullopt;
     }
 
+    const bool video = frame.format == gpu::Device::ExternalFrame::Format::Nv12 || frame.format == gpu::Device::ExternalFrame::Format::P010;
+    const std::uint32_t videoFormat = frame.format == gpu::Device::ExternalFrame::Format::P010 ? AHARDWAREBUFFER_FORMAT_YCbCr_P010 : AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420;
+    if (video && held.format != videoFormat) {
+        return std::nullopt;
+    }
+
     const VolkDeviceTable& vk = context.getFunctions();
     const VkDevice device = context.getDevice();
     VkAndroidHardwareBufferFormatPropertiesANDROID formatProperties{.sType = VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID, .pNext = nullptr, .format = VK_FORMAT_UNDEFINED, .externalFormat = 0, .formatFeatures = 0, .samplerYcbcrConversionComponents = {}, .suggestedYcbcrModel = VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY, .suggestedYcbcrRange = VK_SAMPLER_YCBCR_RANGE_ITU_FULL, .suggestedXChromaOffset = VK_CHROMA_LOCATION_COSITED_EVEN, .suggestedYChromaOffset = VK_CHROMA_LOCATION_COSITED_EVEN};
     VkAndroidHardwareBufferPropertiesANDROID properties{.sType = VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID, .pNext = &formatProperties, .allocationSize = 0, .memoryTypeBits = 0};
     Context::check(vk.vkGetAndroidHardwareBufferPropertiesANDROID(device, buffer, &properties), "read a buffer of a video frame");
-    if (formatProperties.format != VK_FORMAT_R8G8B8A8_UNORM || (formatProperties.formatFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) == 0) {
+    const bool sampled = (formatProperties.formatFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
+    if (!sampled || (!video && formatProperties.format != VK_FORMAT_R8G8B8A8_UNORM)) {
         return std::nullopt;
     }
 
-    Image made{.buffer = buffer, .format = VK_FORMAT_R8G8B8A8_UNORM};
+    Image made{.buffer = buffer, .format = formatProperties.format};
+    const std::uint64_t driverFormat = formatProperties.format == VK_FORMAT_UNDEFINED ? formatProperties.externalFormat : 0;
+    const VkExternalFormatANDROID externalFormat{.sType = VK_STRUCTURE_TYPE_EXTERNAL_FORMAT_ANDROID, .pNext = nullptr, .externalFormat = driverFormat};
+    if (video) {
+        const VkComponentMapping& components = formatProperties.samplerYcbcrConversionComponents;
+        const bool linear = (formatProperties.formatFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT) != 0;
+        const YcbcrConversions::Settings settings{
+            .format = formatProperties.format,
+            .externalFormat = driverFormat,
+            .model = formatProperties.suggestedYcbcrModel,
+            .range = formatProperties.suggestedYcbcrRange,
+            .components = {components.r, components.g, components.b, components.a},
+            .xChromaOffset = formatProperties.suggestedXChromaOffset,
+            .yChromaOffset = formatProperties.suggestedYChromaOffset,
+            .filter = linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
+        };
+        made.conversion = conversions.get(settings, driverFormat != 0 ? &externalFormat : nullptr);
+    }
+
     try {
-        const VkExternalMemoryImageCreateInfo external{.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, .pNext = nullptr, .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID};
-        const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = &external, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {extent.width, extent.height, 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_SAMPLED_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+        const VkExternalMemoryImageCreateInfo external{.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, .pNext = driverFormat != 0 ? &externalFormat : nullptr, .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID};
+        const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = &external, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = made.format, .extent = {extent.width, extent.height, 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_SAMPLED_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
         Context::check(vk.vkCreateImage(device, &info, nullptr, &made.image), "make an image of a buffer of a video frame");
 
         // The memory of the buffer belongs to the image alone and holds a reference of the buffer until it is freed, as Vulkan does for every imported buffer of Android.

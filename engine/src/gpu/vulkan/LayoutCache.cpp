@@ -24,7 +24,7 @@ VkDescriptorSetLayout LayoutCache::getSetLayout(std::span<const Binding> binding
     std::vector<VkDescriptorSetLayoutBinding> described;
     described.reserve(bindings.size());
     for (const Binding& binding : bindings) {
-        described.push_back({.binding = binding.binding, .descriptorType = binding.type, .descriptorCount = 1, .stageFlags = binding.stages, .pImmutableSamplers = nullptr});
+        described.push_back({.binding = binding.binding, .descriptorType = binding.type, .descriptorCount = 1, .stageFlags = binding.stages, .pImmutableSamplers = binding.immutable != VK_NULL_HANDLE ? &binding.immutable : nullptr});
     }
 
     const VkDescriptorSetLayoutCreateInfo info{.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .pNext = nullptr, .flags = 0, .bindingCount = static_cast<std::uint32_t>(described.size()), .pBindings = described.data()};

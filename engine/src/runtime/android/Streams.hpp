@@ -61,6 +61,8 @@ class Streams final {
     static void push(VideoStream& target, const std::byte* pixels, std::int64_t length, int width, int height, int stride, double timestamp);
     template <typename Sample> [[nodiscard]] static jint pushSamples(JNIEnv& env, jlong stream, jarray samples, jint frames);
 
+    // The format of the frames that a hardware buffer of the format of Android holds, or nothing for a format that no frame takes.
+    [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Format> getFrameFormat(std::uint32_t format) noexcept;
     [[nodiscard]] static VideoStream& getVideo(jlong stream);
     [[nodiscard]] static AudioStream& getAudio(jlong stream);
 

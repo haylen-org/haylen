@@ -15,7 +15,7 @@ std::uint8_t HardwareBuffers::getFrameImports() noexcept {
     return 0;
 }
 
-std::uint8_t HardwareBuffers::getFrameFormats() noexcept {
+std::uint8_t HardwareBuffers::getFrameFormats(bool) noexcept {
     return 0;
 }
 
@@ -31,7 +31,7 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context&, VkEx
     return std::nullopt;
 }
 
-std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context&, const gpu::Device::ExternalFrame&) {
+std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context&, const gpu::Device::ExternalFrame&, YcbcrConversions&) {
     return std::nullopt;
 }
 

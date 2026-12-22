@@ -39,6 +39,7 @@
 #include "gpu/vulkan/Swapchain.hpp"
 #include "gpu/vulkan/UploadMemory.hpp"
 #include "gpu/vulkan/WindowFrames.hpp"
+#include "gpu/vulkan/YcbcrConversions.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -257,6 +258,9 @@ class Device final : public gpu::Device {
         // The memory of a frame of a buffer of the platform, which holds the buffer, and the release of the frame, which runs once the GPU read it last.
         VkDeviceMemory frameMemory = VK_NULL_HANDLE;
         FrameHold frameHold{};
+
+        // The conversion of the colors of a frame of video in planes of YCbCr, whose sampler the frame slots that sample the frame take as their immutable sampler, or none.
+        YcbcrConversions::Conversion conversion{};
     };
 
     // A mip level of a storage image that a dispatch of the compute pass that is open wrote.
@@ -310,6 +314,10 @@ class Device final : public gpu::Device {
         ProgramSlots::Description slots{};
         int pipelines = 0;
         bool destroyed = false;
+
+        // The bindings of the resource set and the layouts of every set of a program that samples stream frames, from which the layouts that name the samplers of the conversions of its frames come.
+        std::vector<LayoutCache::Binding> resourceBindings;
+        std::vector<VkDescriptorSetLayout> setLayouts;
     };
 
     // The description of a pipeline that draws into the swapchain, kept so the pipeline makes itself again when the swapchain changes its format or sample count.
@@ -321,7 +329,16 @@ class Device final : public gpu::Device {
         PipelineDesc desc;
     };
 
-    // A pipeline, with the twin of it that passes shaded by a map of density draw with, made the first time such a pass applies the pipeline.
+    // A pipeline whose layout names the immutable samplers of the conversions of the frames of video at the frame slots of its program, for passes that a map of density shades or not, made the first time a draw binds such frames.
+    struct ConvertedPipeline {
+        std::array<VkSampler, kMaxTextures> samplers{};
+        bool foveated = false;
+        VkPipelineLayout layout = VK_NULL_HANDLE;
+        VkDescriptorSetLayout resourceLayout = VK_NULL_HANDLE;
+        VkPipeline pipeline = VK_NULL_HANDLE;
+    };
+
+    // A pipeline, with the twin of it that passes shaded by a map of density draw with, made the first time such a pass applies the pipeline, and its pipelines for the conversions of the frames of video that its program samples.
     struct PipelineRecord {
         VkPipeline pipeline = VK_NULL_HANDLE;
         VkPipeline foveated = VK_NULL_HANDLE;
@@ -330,6 +347,7 @@ class Device final : public gpu::Device {
         PipelineRules::Description description{};
         std::uint32_t generation = 0;
         std::unique_ptr<StoredPipeline> stored{};
+        std::vector<ConvertedPipeline> converted{};
     };
 
     // The swapchain of a surface, the window or one that `addSurface` made, with its settings and what the frame that records holds of it: the image it acquired and whether a pass drew into that image. The window keeps its place while it has no swapchain.
@@ -416,11 +434,13 @@ class Device final : public gpu::Device {
         bool foveated = false;
     };
 
-    // What the draws of a pass bound so far, so a draw sends only what changed. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a chunk of the uniform arena or a uniform buffer of the bindings.
+    // What the draws of a pass bound so far, so a draw sends only what changed, with the layout of the pipeline that is bound, the one of its program or of a conversion of its frames. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a chunk of the uniform arena or a uniform buffer of the bindings.
     struct DrawState {
         PipelineRecord* pipeline = nullptr;
         ProgramRecord* program = nullptr;
         VkPipeline boundPipeline = VK_NULL_HANDLE;
+        VkPipelineLayout layout = VK_NULL_HANDLE;
+        VkDescriptorSetLayout resourceLayout = VK_NULL_HANDLE;
         Bindings bindings;
         bool vertexDirty = true;
         bool indexDirty = true;
@@ -490,8 +510,11 @@ class Device final : public gpu::Device {
     void releaseProgram(ProgramRecord& record, std::uint64_t serial);
     void forgetProgramUse(std::uint64_t program, std::uint64_t serial) noexcept;
 
-    [[nodiscard]] VkPipeline buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, bool foveated = false);
+    [[nodiscard]] VkPipeline buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, VkPipelineLayout layout, bool foveated = false);
     [[nodiscard]] VkPipeline getFoveatedPipeline(PipelineRecord& record);
+    [[nodiscard]] const ConvertedPipeline& getConvertedPipeline(PipelineRecord& record, const ProgramRecord& program, const std::array<VkSampler, kMaxTextures>& immutables, bool foveated);
+    void retireConvertedPipelines(PipelineRecord& record) noexcept;
+    void applyConversions();
     [[nodiscard]] static std::unique_ptr<StoredPipeline> storePipeline(const PipelineDesc& desc);
     void rebuildPipeline(PipelineRecord& record);
 
@@ -508,7 +531,7 @@ class Device final : public gpu::Device {
     void bindVertexBuffers();
     void bindIndexBuffer();
     void bindResources();
-    [[nodiscard]] VkDescriptorSet getResourceSet(const ProgramRecord& program, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages);
+    [[nodiscard]] VkDescriptorSet getResourceSet(const ProgramRecord& program, VkDescriptorSetLayout layout, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages);
     [[nodiscard]] VkShaderModule makeModule(std::span<const std::byte> bytecode, std::string_view label);
     [[nodiscard]] static VkSpecializationInfo getSpecialization(const ProgramRecord& program) noexcept;
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
@@ -530,6 +553,7 @@ class Device final : public gpu::Device {
     std::vector<std::unique_ptr<SurfaceChain>> chains;
     std::unique_ptr<Context> context;
     Retired::Queue releases;
+    YcbcrConversions conversions;
     LayoutCache layouts;
     DescriptorCache descriptors;
     RenderPassCache renderPasses;

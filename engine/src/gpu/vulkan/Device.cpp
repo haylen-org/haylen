@@ -39,7 +39,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
     return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3, .requirements = options.requirements});
 }
 
-Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation, settings.requirements.get())), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, settings.adapter, settings.requirements.get())), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
+Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation, settings.requirements.get())), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, settings.adapter, settings.requirements.get())), conversions(*context), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
     try {
         const VkPipelineCacheCreateInfo cacheInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, .pNext = nullptr, .flags = 0, .initialDataSize = 0, .pInitialData = nullptr};
         Context::check(vk.vkCreatePipelineCache(context->getDevice(), &cacheInfo, nullptr, &pipelineCache), "make its pipeline cache");
@@ -187,7 +187,7 @@ void Device::fillCapabilities() {
     // A device with the extensions of the buffers of the platform samples the video frames of producers in those buffers.
     if (context->hasHardwareBuffers()) {
         capabilities.frameImports = HardwareBuffers::getFrameImports();
-        capabilities.frameFormats = HardwareBuffers::getFrameFormats();
+        capabilities.frameFormats = HardwareBuffers::getFrameFormats(context->hasYcbcrConversions());
     }
 
     // The resolves of depth take every depth format by the modes that the GPU reports for them, and transient images take no memory on a GPU with memory that it allocates only as the tiles of a pass need it.
@@ -332,6 +332,9 @@ void Device::shutdown() noexcept {
     pipelines.forEach([&](const PipelineRecord& record) {
         vk.vkDestroyPipeline(device, record.pipeline, nullptr);
         vk.vkDestroyPipeline(device, record.foveated, nullptr);
+        for (const ConvertedPipeline& converted : record.converted) {
+            vk.vkDestroyPipeline(device, converted.pipeline, nullptr);
+        }
     });
     // clang-format on
     // clang-format off
@@ -1326,13 +1329,13 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     }
 
     Retired::Queue::Hold imageRoom = releases.hold();
-    const std::optional<HardwareBuffers::Image> made = HardwareBuffers::importFrame(*context, desc);
+    const std::optional<HardwareBuffers::Image> made = HardwareBuffers::importFrame(*context, desc, conversions);
     if (!made) {
         ImageRules::refuseFrame();
     }
 
     imageRoom.keep();
-    ImageRecord record{.image = made->image, .format = made->format, .description = description, .frameMemory = made->memory, .frameHold = std::move(hold)};
+    ImageRecord record{.image = made->image, .format = made->format, .description = description, .frameMemory = made->memory, .frameHold = std::move(hold), .conversion = made->conversion};
     context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
     try {
         Retired::Queue::Hold viewRoom = releases.hold();
@@ -1381,7 +1384,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     }
 }
 
-// A view that shaders sample reads the depth of a depth and stencil image, and a view of a volume reads every slice of its mip levels.
+// A view that shaders sample reads the depth of a depth and stencil image, a view of a volume reads every slice of its mip levels and a view of a frame of video reads its colors through the conversion of the frame.
 VkImageView Device::makeSampleView(const ImageRecord& image, const ViewDesc& range) {
     const bool volume = range.type == TextureType::Volume;
     const VkImageAspectFlags aspect = (image.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) != 0 ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
@@ -1392,7 +1395,8 @@ VkImageView Device::makeSampleView(const ImageRecord& image, const ViewDesc& ran
         .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(range.baseLayer),
         .layerCount = volume ? 1U : static_cast<std::uint32_t>(range.layers),
     };
-    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = image.image, .viewType = Conversions::toViewType(range.type), .format = image.format, .components = {}, .subresourceRange = subresources};
+    const VkSamplerYcbcrConversionInfo conversion{.sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO, .pNext = nullptr, .conversion = image.conversion.conversion};
+    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = image.conversion.conversion != VK_NULL_HANDLE ? &conversion : nullptr, .flags = 0, .image = image.image, .viewType = Conversions::toViewType(range.type), .format = image.format, .components = {}, .subresourceRange = subresources};
     VkImageView view = VK_NULL_HANDLE;
     Context::check(vk.vkCreateImageView(context->getDevice(), &info, nullptr, &view), "make the view of an image");
     context->setName(VK_OBJECT_TYPE_IMAGE_VIEW, view, range.label);
@@ -1586,6 +1590,10 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     }
 
     record.layout = layouts.getPipelineLayout(sets);
+    if (slots.frameTextures != 0) {
+        record.resourceBindings = std::move(resourceBindings);
+        record.setLayouts = std::move(sets);
+    }
 
     if (desc.isCompute()) {
         Retired::Queue::Hold room = releases.hold();
@@ -1668,14 +1676,14 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     // A program that its destroy keeps for the pipelines made from it takes no new pipeline.
     ProgramRecord* found = programs.find(desc.program.id);
     ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
-    // A pipeline keeps its description to make itself again for a swapchain of other formats, or to make its twin for passes that a map of density shades.
+    // A pipeline keeps its description to make itself again for a swapchain of other formats, to make its twin for passes that a map of density shades, or to make the pipelines of the conversions of the frames its program samples.
     PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::check(desc, program.slots, capabilities), .generation = swapchainTarget.generation};
-    if (desc.swapchain || capabilities.foveatedImages) {
+    if (desc.swapchain || capabilities.foveatedImages || program.slots.frameTextures != 0) {
         record.stored = storePipeline(desc);
     }
 
     Retired::Queue::Hold room = releases.hold();
-    record.pipeline = buildPipeline(desc, program);
+    record.pipeline = buildPipeline(desc, program, program.layout);
     try {
         const std::uint64_t id = pipelines.add(std::move(record));
         ++program.pipelines;
@@ -1736,7 +1744,7 @@ std::unique_ptr<Device::StoredPipeline> Device::storePipeline(const PipelineDesc
 }
 
 // A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name. The twin of a pipeline for passes that a map of density shades says so to dynamic rendering, and takes a render pass with a map of density otherwise, which Vulkan counts as incompatible with one without it.
-VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, bool foveated) {
+VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, VkPipelineLayout layout, bool foveated) {
     const VkSpecializationInfo specialization = getSpecialization(program);
     const VkSpecializationInfo* specialized = program.constants.empty() ? nullptr : &specialization;
     const std::array<VkPipelineShaderStageCreateInfo, 2> stages{{
@@ -1824,7 +1832,7 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
         .pDepthStencilState = &depthStencil,
         .pColorBlendState = &colorBlend,
         .pDynamicState = &dynamic,
-        .layout = program.layout,
+        .layout = layout,
         .renderPass = compatible,
         .subpass = 0,
         .basePipelineHandle = VK_NULL_HANDLE,
@@ -1840,7 +1848,8 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
 VkPipeline Device::getFoveatedPipeline(PipelineRecord& record) {
     if (record.foveated == VK_NULL_HANDLE) {
         Retired::Queue::Hold room = releases.hold();
-        record.foveated = buildPipeline(record.stored->desc, *programs.find(record.program), true);
+        const ProgramRecord& program = *programs.find(record.program);
+        record.foveated = buildPipeline(record.stored->desc, program, program.layout, true);
         room.keep();
     }
 
@@ -1851,11 +1860,50 @@ VkPipeline Device::getFoveatedPipeline(PipelineRecord& record) {
 void Device::rebuildPipeline(PipelineRecord& record) {
     const ProgramRecord& program = *programs.find(record.program);
     Retired::Queue::Hold room = releases.hold();
-    const VkPipeline rebuilt = buildPipeline(record.stored->desc, program);
+    const VkPipeline rebuilt = buildPipeline(record.stored->desc, program, program.layout);
     room.keep();
     releases.retire(Retired::Pipeline{.pipeline = record.pipeline}, nextSerial);
     record.pipeline = rebuilt;
     record.generation = swapchainTarget.generation;
+    retireConvertedPipelines(record);
+}
+
+// The layout of a conversion names the sampler of the conversion of each frame of video at its frame slot, and its pipeline takes the description that the pipeline of the program keeps.
+const Device::ConvertedPipeline& Device::getConvertedPipeline(PipelineRecord& record, const ProgramRecord& program, const std::array<VkSampler, kMaxTextures>& immutables, bool foveated) {
+    for (const ConvertedPipeline& converted : record.converted) {
+        if (converted.samplers == immutables && converted.foveated == foveated) {
+            return converted;
+        }
+    }
+
+    std::vector<LayoutCache::Binding> bindings = program.resourceBindings;
+    for (const SlotBinding& texture : program.textures) {
+        const VkSampler immutable = immutables[static_cast<std::size_t>(texture.slot)];
+        if (immutable != VK_NULL_HANDLE) {
+            std::ranges::find(bindings, texture.binding, &LayoutCache::Binding::binding)->immutable = immutable;
+        }
+    }
+
+    ConvertedPipeline made{.samplers = immutables, .foveated = foveated, .resourceLayout = layouts.getSetLayout(bindings)};
+    std::vector<VkDescriptorSetLayout> sets = program.setLayouts;
+    sets[program.resourceSet] = made.resourceLayout;
+    made.layout = layouts.getPipelineLayout(sets);
+
+    record.converted.reserve(record.converted.size() + 1);
+    Retired::Queue::Hold room = releases.hold();
+    made.pipeline = buildPipeline(record.stored->desc, program, made.layout, foveated);
+    room.keep();
+    record.converted.push_back(made);
+    return record.converted.back();
+}
+
+// The frames in flight may still draw with the pipelines of the conversions, which wait for them.
+void Device::retireConvertedPipelines(PipelineRecord& record) noexcept {
+    for (const ConvertedPipeline& converted : record.converted) {
+        releases.retire(Retired::Pipeline{.pipeline = converted.pipeline}, nextSerial);
+    }
+
+    record.converted.clear();
 }
 
 void Device::destroy(Buffer buffer) noexcept {
@@ -1979,6 +2027,8 @@ void Device::destroy(Pipeline pipeline) noexcept {
     if (bound.pipeline == found) {
         bound.pipeline = nullptr;
         bound.program = nullptr;
+        bound.layout = VK_NULL_HANDLE;
+        bound.resourceLayout = VK_NULL_HANDLE;
         bound.uniformSetProgram = nullptr;
         bound.uniformSet = VK_NULL_HANDLE;
     }
@@ -1992,6 +2042,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     releases.retire(Retired::Pipeline{.pipeline = record->pipeline}, nextSerial);
     if (record->foveated != VK_NULL_HANDLE) {
         releases.retire(Retired::Pipeline{.pipeline = record->foveated}, nextSerial);
+    }
+
+    for (const ConvertedPipeline& converted : record->converted) {
+        releases.retire(Retired::Pipeline{.pipeline = converted.pipeline}, nextSerial);
     }
 
     forgetProgramUse(record->program, nextSerial);
@@ -2646,7 +2700,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     ProgramRecord* program = programs.find(record->program);
     vk.vkCmdBindPipeline(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, chosen);
 
-    if (bound.program == nullptr || bound.program->layout != program->layout) {
+    if (bound.layout != program->layout) {
         bound.resourcesDirty = true;
         bound.uniformsDirty = true;
     }
@@ -2661,6 +2715,8 @@ void Device::applyPipeline(Pipeline pipeline) {
     bound.pipeline = record;
     bound.program = program;
     bound.boundPipeline = chosen;
+    bound.layout = program->layout;
+    bound.resourceLayout = program->resourceLayout;
 }
 
 void Device::applyBindings(const Bindings& bindings) {
@@ -2693,6 +2749,46 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     current = bindings;
+    if (bound.program->slots.frameTextures != 0) {
+        applyConversions();
+    }
+}
+
+// A frame of video samples through the immutable sampler of its conversion, so a program whose frame slots hold such frames draws with a pipeline whose layout names those samplers, and other frames take the pipeline of the program again. The sets of a layout that changes are bound again for the next draw.
+void Device::applyConversions() {
+    const ProgramRecord& program = *bound.program;
+    std::array<VkSampler, kMaxTextures> immutables{};
+    bool converts = false;
+    for (const SlotBinding& texture : program.textures) {
+        const ImageRecord* image = texture.combined ? images.find(bound.bindings.textures[static_cast<std::size_t>(texture.slot)].id) : nullptr;
+        if (image != nullptr && image->conversion.sampler != VK_NULL_HANDLE) {
+            immutables[static_cast<std::size_t>(texture.slot)] = image->conversion.sampler;
+            converts = true;
+        }
+    }
+
+    VkPipeline chosen = pass.foveated ? getFoveatedPipeline(*bound.pipeline) : bound.pipeline->pipeline;
+    VkPipelineLayout layout = program.layout;
+    VkDescriptorSetLayout resourceLayout = program.resourceLayout;
+    if (converts) {
+        const ConvertedPipeline& converted = getConvertedPipeline(*bound.pipeline, program, immutables, pass.foveated);
+        chosen = converted.pipeline;
+        layout = converted.layout;
+        resourceLayout = converted.resourceLayout;
+    }
+
+    if (chosen == bound.boundPipeline) {
+        return;
+    }
+
+    vk.vkCmdBindPipeline(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, chosen);
+    bound.boundPipeline = chosen;
+    if (layout != bound.layout) {
+        bound.layout = layout;
+        bound.resourceLayout = resourceLayout;
+        bound.resourcesDirty = true;
+        bound.uniformsDirty = true;
+    }
 }
 
 // A block whose slot the bindings name a uniform buffer for reads the buffer from the offset, within the copy of the frame of a stream buffer, and the other blocks read what `applyUniforms` gives them.
@@ -2865,6 +2961,8 @@ void Device::resetDrawState() noexcept {
     bound.pipeline = nullptr;
     bound.program = nullptr;
     bound.boundPipeline = VK_NULL_HANDLE;
+    bound.layout = VK_NULL_HANDLE;
+    bound.resourceLayout = VK_NULL_HANDLE;
     bound.bindings = {};
     bound.vertexDirty = true;
     bound.indexDirty = true;
@@ -2911,13 +3009,13 @@ void Device::bindResources() {
         return;
     }
 
-    const VkDescriptorSet set = getResourceSet(program, bound.bindings.storageBuffers, bound.bindings.textures, bound.bindings.samplers, {});
-    vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, program.layout, program.resourceSet, 1, &set, 0, nullptr);
+    const VkDescriptorSet set = getResourceSet(program, bound.resourceLayout, bound.bindings.storageBuffers, bound.bindings.textures, bound.bindings.samplers, {});
+    vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, bound.layout, program.resourceSet, 1, &set, 0, nullptr);
 }
 
 // A set of storage buffers, storage images, textures and samplers is written once for its choice of them, and later draws and dispatches find it in the cache. A storage buffer is never a stream, so it holds one copy, which the set reads whole, a storage image slot writes the view of its mip level, and a texture reads its image in the layout that the image rests in.
-VkDescriptorSet Device::getResourceSet(const ProgramRecord& program, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages) {
-    DescriptorCache::ResourceKey key{.layout = program.resourceLayout};
+VkDescriptorSet Device::getResourceSet(const ProgramRecord& program, VkDescriptorSetLayout layout, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages) {
+    DescriptorCache::ResourceKey key{.layout = layout};
     for (const StorageBinding& storage : program.storageBuffers) {
         key.buffers[static_cast<std::size_t>(storage.slot)] = boundBuffers[static_cast<std::size_t>(storage.slot)].id;
     }
@@ -2996,7 +3094,7 @@ void Device::bindUniforms() {
     }
 
     bound.uniformsDirty = false;
-    vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, program.layout, program.uniformSet, 1, &bound.uniformSet, static_cast<std::uint32_t>(program.uniformBlocks.size()), bound.uniformOffsets.data());
+    vk.vkCmdBindDescriptorSets(frames[frameIndex].graphics, VK_PIPELINE_BIND_POINT_GRAPHICS, bound.layout, program.uniformSet, 1, &bound.uniformSet, static_cast<std::uint32_t>(program.uniformBlocks.size()), bound.uniformOffsets.data());
 }
 
 // A compute pass records outside rendering, so it ends the rendering that a swapchain pass left open, and its dispatches wait for every write before it, such as the copies, the passes and the dispatches of earlier compute passes.
@@ -3063,7 +3161,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
     }
 
     if (program.resourceLayout != VK_NULL_HANDLE) {
-        const VkDescriptorSet set = getResourceSet(program, bindings.storageBuffers, bindings.textures, bindings.samplers, bindings.storageImages);
+        const VkDescriptorSet set = getResourceSet(program, program.resourceLayout, bindings.storageBuffers, bindings.textures, bindings.samplers, bindings.storageImages);
         vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, program.layout, program.resourceSet, 1, &set, 0, nullptr);
     }
 }

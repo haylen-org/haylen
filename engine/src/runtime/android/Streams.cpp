@@ -4,6 +4,7 @@
 #include <android/hardware_buffer_jni.h>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -64,15 +65,16 @@ void Streams::pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint
     AHardwareBuffer* native = AHardwareBuffer_fromHardwareBuffer(&env, buffer);
     AHardwareBuffer_Desc description{};
     AHardwareBuffer_describe(native, &description);
-    if (description.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || (description.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
-        raise(env, Failure{.javaClass = kIllegalArgument, .message = "A video frame takes a hardware buffer of the format \"RGBA_8888\" with the usage \"USAGE_GPU_SAMPLED_IMAGE\"."});
+    const std::optional<gpu::Device::ExternalFrame::Format> format = getFrameFormat(description.format);
+    if (!format || (description.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
+        raise(env, Failure{.javaClass = kIllegalArgument, .message = "A video frame takes a hardware buffer of the format \"RGBA_8888\", \"YCBCR_420_888\" or \"YCBCR_P010\" with the usage \"USAGE_GPU_SAMPLED_IMAGE\"."});
         return;
     }
 
     // clang-format off
     raise(env, attempt([&] {
         AHardwareBuffer_acquire(native);
-        gpu::Device::ExternalFrame frame{.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(native), .width = static_cast<int>(description.width), .height = static_cast<int>(description.height), .format = gpu::Device::ExternalFrame::Format::Rgba8, .fence = fence};
+        gpu::Device::ExternalFrame frame{.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(native), .width = static_cast<int>(description.width), .height = static_cast<int>(description.height), .format = *format, .fence = fence};
         try {
             frame.release = releases.makeRelease(env, released, native);
         } catch (...) {
@@ -139,6 +141,19 @@ template <typename Sample> jint Streams::pushSamples(JNIEnv& env, jlong stream, 
     env.ReleasePrimitiveArrayCritical(samples, data, JNI_ABORT);
     raise(env, failure);
     return static_cast<jint>(written);
+}
+
+std::optional<gpu::Device::ExternalFrame::Format> Streams::getFrameFormat(std::uint32_t format) noexcept {
+    switch (format) {
+    case AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM:
+        return gpu::Device::ExternalFrame::Format::Rgba8;
+    case AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420:
+        return gpu::Device::ExternalFrame::Format::Nv12;
+    case AHARDWAREBUFFER_FORMAT_YCbCr_P010:
+        return gpu::Device::ExternalFrame::Format::P010;
+    default:
+        return std::nullopt;
+    }
 }
 
 VideoStream& Streams::getVideo(jlong stream) {

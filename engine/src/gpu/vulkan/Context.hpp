@@ -118,6 +118,11 @@ class Context final {
         return hardwareBuffers;
     }
 
+    // Whether programs sample the frames of video in planes of YCbCr through the conversions of Vulkan into colors.
+    [[nodiscard]] bool hasYcbcrConversions() const noexcept {
+        return ycbcrConversions;
+    }
+
     // How many bits of a timestamp of the queue count, or none where the queue measures no time.
     [[nodiscard]] std::uint32_t getTimestampBits() const noexcept {
         return timestampBits;
@@ -194,6 +199,7 @@ class Context final {
     bool displayTiming = false;
     bool memoryBudget = false;
     bool hardwareBuffers = false;
+    bool ycbcrConversions = false;
     bool namesObjects = false;
     // The text of the last name given to an object, kept so naming never allocates once it holds the longest name.
     mutable std::string nameText;
