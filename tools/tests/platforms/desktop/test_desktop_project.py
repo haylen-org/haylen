@@ -95,7 +95,7 @@ class DesktopProjectTest:
         app = DesktopApp.of(AppManifest.load(fixture.app({"version": "1.2", "build": 37}, "built")))
         assert "#define HAYLEN_APP_VERSION_NUMBERS 1, 2, 0, 37" in WindowsResources.header(app, "haylen.json")
         app = DesktopApp.of(AppManifest.load(fixture.app({"version": "1.2", "build": 65536}, "large")))
-        with pytest.raises(InvalidManifestError, match=r'The version resource of Windows holds numbers up to 65535, and the "version" "1\.2" or the "build" "65536" of'):
+        with pytest.raises(InvalidManifestError, match=r'The version of a Windows app holds numbers up to 65535, and the "version" "1\.2" or the "build" "65536" of'):
             WindowsResources.header(app, "haylen.json")
 
     def test_the_desktop_entry_of_the_app_wins_and_gains_what_it_lacks(self):

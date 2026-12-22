@@ -16,14 +16,20 @@ class WindowsResources:
         return '"' + value.replace("\\", "\\\\").replace('"', '""').replace("\n", "\\n") + '"'
 
     @staticmethod
-    def header(app: DesktopApp, origin: str) -> str:
+    def numbers(app: DesktopApp, origin: str) -> list[int]:
+        """The four numbers of the version of a Windows app, the three of its version and its build number, which the version resource and the MSIX package carry."""
         version = [*(int(part) for part in app.version.split(".")), 0, 0][:3]
         numbers = [*version, app.build]
         if max(numbers) > WindowsResources.MAXIMUM_NUMBER:
             raise InvalidManifestError(
-                f'The version resource of Windows holds numbers up to {WindowsResources.MAXIMUM_NUMBER}, and the "version" "{app.version}" or the "build" "{app.build}" of `{origin}` goes past it.',
+                f'The version of a Windows app holds numbers up to {WindowsResources.MAXIMUM_NUMBER}, and the "version" "{app.version}" or the "build" "{app.build}" of `{origin}` goes past it.',
                 origin=origin,
             )
+        return numbers
+
+    @staticmethod
+    def header(app: DesktopApp, origin: str) -> str:
+        numbers = WindowsResources.numbers(app, origin)
         strings = {
             "NAME": app.name,
             "DESCRIPTION": app.description,

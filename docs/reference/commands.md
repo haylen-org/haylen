@@ -165,6 +165,7 @@ Checks that the backend of the target packages apps, or that a plugin of the app
 | Target | Format | Options |
 | --- | --- | --- |
 | `windows`, `linux` | `installer`: the Inno Setup installer of Windows, or the `.deb` package and the AppImage of Linux, whose AppImage needs the `category` of the app and the AppImage generator of CPack, which CMake has from 4.2. | None. |
+| `windows` | `msix`: the MSIX package of the installed app, signed with the certificate that the environment names, whose subject is its publisher. | None. |
 | `windows`, `linux` | `steam`: the depots of the app and of its named packs with the build scripts of SteamPipe. | `appId`, `depots` as `<name>=<id>` once per depot, such as `--option depots=windows=481` for one depot, and `branch`. |
 | `server` | `container`: the container image of a Linux server, which Docker builds and tags `<executable>:<version>`. | None. |
 | `android` | `bundle`: the Android App Bundle with its asset packs. | None. |

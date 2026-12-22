@@ -809,6 +809,7 @@ The plugin adds the downloader extension that Background Assets runs, the App Gr
 ```sh
 haylen app package ~/apps/my-game --target windows --format installer
 haylen app package ~/apps/my-game --target linux --format installer -o ~/releases/my-game
+haylen app package ~/apps/my-game --target windows --format msix
 haylen app package ~/apps/my-game --target android --format bundle
 haylen app package ~/apps/my-game --target android --format apks --option device=emulator-5554
 ```
@@ -819,12 +820,15 @@ The command `app package` builds an app in the Release configuration, verifies i
 | --- | --- | --- |
 | `windows` | `installer` | `<executable>-<version>-setup.exe`, an Inno Setup installer that installs the app for the person or, with an administrator, for every user. It adds a shortcut in the Start menu, an optional one on the desktop, the option to run the app at the end, and an uninstaller in the settings of Windows. The tooling installs the pinned Inno Setup into `.tools` on the first package. |
 | `linux` | `installer` | `<executable>_<version>_<arch>.deb`, which installs into `/usr` with the dependencies that `dpkg-shlibdeps` finds in the executable, and GIO and the sound servers as recommendations. And `<executable>-<version>-<arch>.AppImage`, one file that runs on any distribution without installing, with the AppImage tools that the tooling downloads into `.tools`. |
+| `windows` | `msix` | `<executable>-<version>-<architecture>.msix`, the MSIX package that Windows installs with a double click and the Microsoft Store takes, as the next paragraphs describe. |
 | `windows`, `linux` | `steam` | The depots and build scripts of SteamPipe, the upload system of Steam, as the next section describes. |
 | `server` | `container` | The container image `<executable>:<version>` of a Linux server, which Docker builds from the `Dockerfile` of the project of the server, with the build folder of the image in `<executable>-container/`, as the [dedicated server guide](../network/dedicated-server.md#building-and-publishing-the-server) describes. |
 | `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs. |
 | `android` | `apks` | The APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed on the device that the option `device` names. |
 
 Inno Setup makes the Windows installer for several reasons. It is free, it has had regular releases for more than two decades, it compiles a script from the command line, which CPack writes, and it signs the installer and its uninstaller through the signing command it receives. MSI packages suit software that companies deploy to many machines, while an app for people needs a plain installer.
+
+The MSIX package holds the installed app with the package manifest `AppxManifest.xml` and the logos of `resources/msix/` of the Windows project, which the `files` of the section `windows` of `haylen.json` replace like any file of the template. The backend completes the manifest with the identifier of the app as the name of the package, the four numbers of its version and build, its name, description and `company`, its executable, the architecture of the build, the oldest version of Windows of the app and an extension for every URL scheme of its plugins, since the registry of an MSIX app is its own. Its publisher is the subject of the certificate that signs it, which the environment names with `HAYLEN_WINDOWS_CERTIFICATE` and `HAYLEN_WINDOWS_CERTIFICATE_PASSWORD` or with `HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT`, as for the installer, since Windows installs an MSIX package only when its publisher is the subject of its signature. The format stops without a certificate. The `makeappx` of the Windows SDK packs it on Windows, and `signing.cmake` of the project signs it with the time stamp of `HAYLEN_WINDOWS_TIMESTAMP_URL`.
 
 The `.deb` reaches Debian, Ubuntu and the distributions based on them through their package manager, which resolves the libraries of the system that the app links. The AppImage serves every other distribution with one file that needs no installation, no permission of the administrator and no runtime. The packages link the C library and the graphics libraries of the system that builds them. So they run on distributions as new as that one or newer, and a release that reaches older ones builds on the oldest distribution it supports.
 

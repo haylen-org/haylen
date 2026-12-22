@@ -56,6 +56,7 @@ class FileNameTest:
         {
             "AGENTS.md",
             "AndroidManifest.xml",
+            "AppxManifest.xml",
             "CLOUD.md",
             "CMakeLists.txt",
             "CONTRIBUTING.md",

@@ -42,6 +42,7 @@ from haylen.platforms.desktop.desktop_contributions import DesktopContributions
 from haylen.platforms.desktop.desktop_installer import DesktopInstaller
 from haylen.platforms.desktop.desktop_launcher import DesktopLauncher
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
+from haylen.platforms.desktop.desktop_msix import DesktopMsix
 from haylen.platforms.desktop.desktop_prebuild import DesktopPrebuild
 from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
 from haylen.platforms.desktop.desktop_project import DesktopProject
@@ -189,7 +190,7 @@ class DesktopBackend(PlatformBackend):
         DesktopLauncher(self.context).run(product, launch)
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        """Packages a Release build as the installer of its platform with CPack, or lays it out as the depots of Steam."""
+        """Packages a Release build as the installer of its platform with CPack or as the MSIX package of Windows, or lays it out as the depots of Steam."""
         resolved = product.prepared.product
         if resolved.configuration is not Configuration.RELEASE:
             raise InvalidOptionError(
@@ -199,7 +200,9 @@ class DesktopBackend(PlatformBackend):
             return DesktopInstaller(self.context).package(product, request)
         if request.format == DesktopSteam.FORMAT:
             return DesktopSteam(self.context).package(product, request)
-        raise InvalidOptionError(f'The backend "{DesktopBackend.NAME}" packages apps as "{DesktopInstaller.FORMAT}" or "{DesktopSteam.FORMAT}", not as "{request.format}".')
+        if request.format == DesktopMsix.FORMAT:
+            return DesktopMsix(self.context).package(product, request)
+        raise InvalidOptionError(f'The backend "{DesktopBackend.NAME}" packages apps as "{DesktopInstaller.FORMAT}", "{DesktopMsix.FORMAT}" or "{DesktopSteam.FORMAT}", not as "{request.format}".')
 
     def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
         return DesktopUiTests(self.context).run(request, build)
