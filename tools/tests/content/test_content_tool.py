@@ -35,6 +35,7 @@ class ContentToolTest:
                     "runtime": "host",
                     "minimumSystemVersion": "1.0",
                     "graphicsApis": [],
+                    "xrRuntimes": [],
                     "capabilities": [],
                     "linkage": "static",
                     "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},

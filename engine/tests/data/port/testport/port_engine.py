@@ -20,6 +20,7 @@ from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.xr_runtime import XrRuntime
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
 from testport.port_record import PortRecord
@@ -61,7 +62,14 @@ class PortEngine(EnginePort):
             toolchain=PortEngine.TOOLCHAIN,
             minimum_system_version=PortEngine.MINIMUM_SYSTEM_VERSION,
         )
-        return EngineTarget(target=target, runtime=PortEngine.RUNTIME, graphics_apis=PortEngine.GRAPHICS_APIS, shader_languages=PortEngine.SHADER_LANGUAGES, capabilities=PortEngine.CAPABILITIES)
+        return EngineTarget(
+            target=target,
+            runtime=PortEngine.RUNTIME,
+            graphics_apis=PortEngine.GRAPHICS_APIS,
+            shader_languages=PortEngine.SHADER_LANGUAGES,
+            xr_runtimes=XrRuntime.WINDOW,
+            capabilities=PortEngine.CAPABILITIES,
+        )
 
     def check_environment(self, target: str) -> EnvironmentReport:
         problems = []

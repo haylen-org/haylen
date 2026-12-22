@@ -81,6 +81,7 @@ class AndroidProject:
     def write(self, tree: GeneratedTree, release: AndroidProject.Release | None) -> AndroidAssetPacks:
         """Writes every file of the project into the tree and returns the asset packs it holds."""
         AndroidProject.check_identifier(self.product)
+        self.product.require_open_xr()
         files: dict[str, bytes | Path] = {}
         if release is None:
             packs = AndroidAssetPacks({}, {})

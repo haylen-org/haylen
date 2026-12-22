@@ -51,6 +51,7 @@ class DesktopProject:
     def write(self, tree: GeneratedTree) -> list[str]:
         """Writes the project into a generated tree and returns the warnings of the files of the app that keep their own values."""
         platform = self.product.platform
+        self.product.require_open_xr()
         app = DesktopApp.of_product(self.product)
         if platform == "linux" and app.executable in DesktopProject.LINUX_FOLDERS:
             raise InvalidManifestError(

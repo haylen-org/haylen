@@ -18,7 +18,7 @@
             "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["system", "environment", "architectures", "abi", "toolchain", "runtime", "minimumSystemVersion", "graphicsApis", "capabilities", "libraries", "linkage"],
+                "required": ["system", "environment", "architectures", "abi", "toolchain", "runtime", "minimumSystemVersion", "graphicsApis", "xrRuntimes", "capabilities", "libraries", "linkage"],
                 "properties": {
                     "system": {"type": "string", "minLength": 1},
                     "environment": {"enum": ["device", "simulator", "host"]},
@@ -28,6 +28,12 @@
                     "runtime": {"type": "string", "minLength": 1},
                     "minimumSystemVersion": {"type": "string", "minLength": 1},
                     "graphicsApis": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+                    "xrRuntimes": {
+                        "type": "array",
+                        "items": {"type": "string", "minLength": 1},
+                        "uniqueItems": true,
+                        "description": "The XR runtimes that the engine of the slice compiles, as \"haylen.xr\" names them: \"inline\" and \"simulator\" everywhere, \"openXr\" on Windows, Linux and Android, \"compositorServices\" on visionOS, \"webXr\" on the web and the runtimes of a port."
+                    },
                     "capabilities": {"type": "array", "items": {"enum": ["dynamicLibraries", "executableMemory", "processes"]}, "uniqueItems": true},
                     "libraries": {
                         "type": "object",

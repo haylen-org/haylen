@@ -17,6 +17,7 @@ from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.xr_runtime import XrRuntime
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_port import DesktopPort
 from haylen.platforms.player.player_backend import PlayerBackend
@@ -126,6 +127,7 @@ class DesktopPortTest:
             "libstdc++",
             "2.39",
             ("vulkan",),
+            XrRuntime.WINDOW,
             frozenset(),
             MappingProxyType({SdkSlice.ENGINE: "lib/libhaylen.a", SdkSlice.LUA: "lib/libhaylen-lua.a"}),
             MappingProxyType({}),

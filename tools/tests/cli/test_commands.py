@@ -141,7 +141,7 @@ class CommandsTest:
 
         def describe(self) -> PortDescription:
             target = Target(name="fake-host-port", system=Host.system(), environment=TargetEnvironment.HOST, architectures=CommandsTest.host_abis(), toolchain="fakecc", minimum_system_version="1.0")
-            engine = EngineTarget(target=target, runtime="libfake", graphics_apis=(), shader_languages=(), capabilities=self.CAPABILITIES)
+            engine = EngineTarget(target=target, runtime="libfake", graphics_apis=(), shader_languages=(), xr_runtimes=(), capabilities=self.CAPABILITIES)
             return PortDescription(name="fake-host", contract=Contract.ENGINE_PORT, version="1.0.0", targets=(engine,), tools=(), host_tools=(ContentTool.NAME,), operations=frozenset())
 
         def build_sdk(self, request: SdkRequest) -> SdkManifest:

@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import re
 import shutil
@@ -5,9 +6,11 @@ import shutil
 import pytest
 
 from haylen.cmake.cmake_app import CMakeApp
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.model.xr_runtime import XrRuntime
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
 from tests.platforms.android.android_fixture import AndroidFixture
@@ -122,6 +125,14 @@ class AndroidProjectTest:
         assert '<uses-feature android:name="android.software.xr.api.openxr" android:required="false" />' in manifest
         assert '<uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />' in manifest
         assert '<uses-native-library android:name="libopenxr.google.so" android:required="false" />' in manifest
+
+    def test_an_app_that_reaches_openxr_stops_on_an_sdk_without_the_runtime_openxr(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        slices = tuple(dataclasses.replace(entry, xr_runtimes=XrRuntime.WINDOW) for entry in fixture.sdk.slices)
+        fixture.sdk = dataclasses.replace(fixture.sdk, slices=slices)
+        product = fixture.resolve(fixture.app({"xr": {"openXr": True}}))
+        with pytest.raises(IncompatibleSdkError, match=re.escape('holds no XR runtime "openXr" for "android", which "xr.openXr" of')):
+            fixture.prepare(product)
 
     def test_the_url_schemes_of_plugins_open_the_link_activity_of_the_links_library(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

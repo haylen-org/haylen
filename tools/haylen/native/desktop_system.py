@@ -8,6 +8,7 @@ from haylen.model.capability import Capability
 from haylen.model.engine_target import EngineTarget
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.xr_runtime import XrRuntime
 from haylen.toolchains.apple_sdk import AppleSdk
 
 
@@ -28,6 +29,7 @@ class DesktopSystem:
     runtime: str
     graphics_apis: tuple[str, ...]
     shader_languages: tuple[str, ...]
+    xr_runtimes: tuple[str, ...]
 
     @staticmethod
     def all() -> tuple[DesktopSystem, ...]:
@@ -39,6 +41,7 @@ class DesktopSystem:
                 "libc++",
                 ("metal",),
                 ("msl-macos", "msl-ios", "msl-ios-simulator"),
+                XrRuntime.WINDOW,
             ),
             DesktopSystem(
                 "windows",
@@ -47,6 +50,7 @@ class DesktopSystem:
                 "ucrt",
                 ("direct3D12", "direct3D11", "vulkan", "openGl"),
                 ("hlsl5", "spirv", "glsl430"),
+                (*XrRuntime.WINDOW, XrRuntime.OPEN_XR),
             ),
             DesktopSystem(
                 "linux",
@@ -55,6 +59,7 @@ class DesktopSystem:
                 "libstdc++",
                 ("vulkan", "openGl"),
                 ("spirv", "glsl430"),
+                (*XrRuntime.WINDOW, XrRuntime.OPEN_XR),
             ),
         )
 
@@ -98,5 +103,10 @@ class DesktopSystem:
     def engine_target(self) -> EngineTarget:
         """The target that the desktop port compiles the engine of this system for, named `desktop-<system>`."""
         return EngineTarget(
-            target=self.target(f"desktop-{self.name}"), runtime=self.runtime, graphics_apis=self.graphics_apis, shader_languages=self.shader_languages, capabilities=DesktopSystem.CAPABILITIES
+            target=self.target(f"desktop-{self.name}"),
+            runtime=self.runtime,
+            graphics_apis=self.graphics_apis,
+            shader_languages=self.shader_languages,
+            xr_runtimes=self.xr_runtimes,
+            capabilities=DesktopSystem.CAPABILITIES,
         )

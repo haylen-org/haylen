@@ -170,6 +170,7 @@ class ExternalPortTest:
                     "runtime": "host-c++",
                     "minimumSystemVersion": "1.0",
                     "graphicsApis": ["port"],
+                    "xrRuntimes": ["inline", "simulator"],
                     "capabilities": ["dynamicLibraries"],
                     "linkage": "static",
                     "libraries": {"haylen": f"test-port-{architecture}/lib/libhaylen.a", "haylen-lua": f"test-port-{architecture}/lib/libhaylen-lua.a"},

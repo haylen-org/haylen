@@ -57,6 +57,7 @@ class AppShadersTest:
             "runtime": "host-c++",
             "minimumSystemVersion": "1.0",
             "graphicsApis": ["port"],
+            "xrRuntimes": ["inline", "simulator"],
             "capabilities": [],
             "linkage": "static",
             "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},

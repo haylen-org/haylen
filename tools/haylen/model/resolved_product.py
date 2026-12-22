@@ -8,6 +8,7 @@ from haylen.model.package_layout import PackageLayout
 from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_project import ResolvedProject
+from haylen.model.xr_runtime import XrRuntime
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,18 @@ class ResolvedProduct:
     def primary(self) -> ResolvedProject:
         """The project of the first architecture, whose values every target of the product shares."""
         return self.projects[0]
+
+    @property
+    def uses_open_xr(self) -> bool:
+        """Whether the app turns on `xr.openXr`, which reaches the XR runtime of the system through OpenXR on Windows, Linux and Android."""
+        return self.app.section("xr").get("openXr", False) is True
+
+    def require_open_xr(self) -> None:
+        """Fails, for an app that turns on `xr.openXr`, when the SDK of a project compiles no runtime `openXr`, which the backends of Windows, Linux and Android check before they write a project."""
+        if not self.uses_open_xr:
+            return
+        for project in self.projects:
+            project.require_xr_runtime(XrRuntime.OPEN_XR, "xr.openXr")
 
     def describe(self) -> dict[str, object]:
         return {

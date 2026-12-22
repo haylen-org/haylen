@@ -1,7 +1,9 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.frozen import Frozen
+from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.configuration import Configuration
@@ -58,6 +60,16 @@ class ResolvedProject:
     def setting_origins(self) -> dict[str, dict[str, dict[str, object]]]:
         """The settings of the sections of `platforms` that apply to this target, each with its value and where it comes from, which `project inspect` shows."""
         return {section: {key: {"value": Frozen.thaw(value), "origin": self.setting_origin(section, key)} for key, value in values.items()} for section, values in self.settings.items()}
+
+    def require_xr_runtime(self, runtime: str, key: str) -> None:
+        """Fails when the slice of the SDK of the target compiles no XR runtime of that name, which a key of the `xr` section of `haylen.json` turns on, and names the command that builds the SDK again."""
+        if runtime in self.sdk.slice.xr_runtimes:
+            return
+        build = f"haylen sdk build --target {self.target.name} --config {self.engine_configuration.value}"
+        raise IncompatibleSdkError(
+            f'The SDK `{Repository.shown(self.sdk.manifest.folder)}` holds no XR runtime "{runtime}" for "{self.target.name}", which "{key}" of `{self.app.origin}` turns on. Build the SDK again with "{build}".',
+            origin=self.app.origin,
+        )
 
     def describe(self) -> dict[str, object]:
         return {

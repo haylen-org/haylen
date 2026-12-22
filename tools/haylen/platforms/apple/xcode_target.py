@@ -7,6 +7,7 @@ from haylen.model.capability import Capability
 from haylen.model.engine_target import EngineTarget
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.xr_runtime import XrRuntime
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class XcodeTarget:
     TOOLCHAIN = "xcode"
     RUNTIME = "libc++"
     GRAPHICS_APIS = ("metal",)
+    VISIONOS = "visionos"
     RELEASE_PROFILE = "apple"
 
     target: Target
@@ -80,7 +82,11 @@ class XcodeTarget:
     def engine_target(self) -> EngineTarget:
         """The target of the engine port that builds the slice of this target, named after the slice, which matches this target by what it describes."""
         target = replace(self.target, name=self.slice)
-        return EngineTarget(target=target, runtime=XcodeTarget.RUNTIME, graphics_apis=XcodeTarget.GRAPHICS_APIS, shader_languages=self.shader_languages, capabilities=self.capabilities)
+        # Only visionOS shows apps in immersive spaces, through the compositor of the system.
+        xr_runtimes = (*XrRuntime.WINDOW, XrRuntime.COMPOSITOR_SERVICES) if target.system == XcodeTarget.VISIONOS else XrRuntime.WINDOW
+        return EngineTarget(
+            target=target, runtime=XcodeTarget.RUNTIME, graphics_apis=XcodeTarget.GRAPHICS_APIS, shader_languages=self.shader_languages, xr_runtimes=xr_runtimes, capabilities=self.capabilities
+        )
 
     @staticmethod
     def target_of(name: str, system: str, environment: TargetEnvironment, slice_name: str, architectures: tuple[str, ...], minimum_system_version: str) -> Target:

@@ -4,6 +4,7 @@ from haylen.model.capability import Capability
 from haylen.model.engine_target import EngineTarget
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.xr_runtime import XrRuntime
 from haylen.toolchains.android_ndk import AndroidNdk
 
 
@@ -21,7 +22,8 @@ class AndroidPlatform:
     SHADER_LANGUAGES = ("spirv", "glsl300es", "glsl310es")
     CAPABILITIES = frozenset(Capability)
     TARGET = Target(name="android", system=SYSTEM, environment=TargetEnvironment.DEVICE, architectures=ABIS, toolchain=TOOLCHAIN, minimum_system_version=str(MINIMUM_API))
-    ENGINE = EngineTarget(target=TARGET, runtime=RUNTIME, graphics_apis=GRAPHICS_APIS, shader_languages=SHADER_LANGUAGES, capabilities=CAPABILITIES)
+    XR_RUNTIMES = (*XrRuntime.WINDOW, XrRuntime.OPEN_XR)
+    ENGINE = EngineTarget(target=TARGET, runtime=RUNTIME, graphics_apis=GRAPHICS_APIS, shader_languages=SHADER_LANGUAGES, xr_runtimes=XR_RUNTIMES, capabilities=CAPABILITIES)
     RELEASE_PROFILE = "android"
     # The libraries that the Gradle project of the Android libraries publishes as `dev.haylen:<module>`.
     LIBRARIES = ("haylen-plugin-api", "haylen", "haylen-links", "haylen-coroutines", "haylen-wear")

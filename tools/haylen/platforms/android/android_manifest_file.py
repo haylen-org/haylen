@@ -113,10 +113,6 @@ class AndroidManifestFile:
         return {**fixed, **contributed, **{name: AndroidTemplate.xml(str(value)) for name, value in given.items()}}
 
     @staticmethod
-    def uses_open_xr(product: ResolvedProduct) -> bool:
-        return product.app.section("xr").get("openXr", False) is True
-
-    @staticmethod
     def open_xr_queries() -> str:
         """The queries that let the loader of OpenXR see the broker of runtimes, the runtimes and their API layers, which the visibility of packages of Android hides from an app otherwise."""
         return "\n".join(
@@ -290,7 +286,7 @@ class AndroidManifestFile:
         if both:
             raise InvalidManifestError(f'The section "platforms.android.manifest" of `{app.origin}` both adds and removes the permission "{both[0]}". Keep it in one of the lists.', origin=app.origin)
 
-        open_xr = AndroidManifestFile.uses_open_xr(product)
+        open_xr = product.uses_open_xr
         start = AndroidManifestFile.xr_start(product, open_xr)
         form_factor = AndroidFormFactor.of(product)
         defaults = AndroidManifestFile.DEFAULT_PERMISSIONS + form_factor.permissions + (AndroidManifestFile.OPEN_XR_PERMISSIONS if open_xr else ())

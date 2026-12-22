@@ -54,6 +54,7 @@ class AndroidFixture:
                 "runtime": "c++_static",
                 "minimumSystemVersion": "27",
                 "graphicsApis": ["vulkan", "openGlEs"],
+                "xrRuntimes": list(AndroidPlatform.XR_RUNTIMES),
                 "capabilities": ["dynamicLibraries", "executableMemory", "processes"],
                 "linkage": "static",
                 "libraries": {name: f"abis/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()},

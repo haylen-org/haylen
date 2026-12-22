@@ -8,12 +8,13 @@ from haylen.model.target import Target
 
 @dataclass(frozen=True, kw_only=True)
 class EngineTarget:
-    """A target that an engine port compiles the engine for: the target itself, the C++ runtime it links, its graphics APIs, the shader languages of their devices and the capabilities of the system that the engine uses there."""
+    """A target that an engine port compiles the engine for: the target itself, the C++ runtime it links, its graphics APIs, the shader languages of their devices, its XR runtimes and the capabilities of the system that the engine uses there."""
 
     target: Target
     runtime: str
     graphics_apis: tuple[str, ...]
     shader_languages: tuple[str, ...]
+    xr_runtimes: tuple[str, ...]
     capabilities: frozenset[Capability]
 
     @property

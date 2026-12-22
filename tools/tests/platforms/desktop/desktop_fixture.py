@@ -58,6 +58,7 @@ class DesktopFixture:
                         "runtime": system.runtime,
                         "minimumSystemVersion": "1.0",
                         "graphicsApis": list(system.graphics_apis),
+                        "xrRuntimes": list(system.xr_runtimes),
                         "capabilities": sorted(DesktopSystem.CAPABILITIES),
                         "linkage": "static",
                         "libraries": {
@@ -91,6 +92,7 @@ class DesktopFixture:
                 "runtime": WebPlatform.RUNTIME,
                 "minimumSystemVersion": WebPlatform.MINIMUM,
                 "graphicsApis": list(WebPlatform.GRAPHICS_APIS),
+                "xrRuntimes": list(WebPlatform.XR_RUNTIMES),
                 "capabilities": [],
                 "linkage": "static",
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},

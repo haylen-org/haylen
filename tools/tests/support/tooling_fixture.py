@@ -87,6 +87,7 @@ class ToolingFixture:
                 "runtime": "libfake",
                 "minimumSystemVersion": minimum,
                 "graphicsApis": ["fakeGl"],
+                "xrRuntimes": ["inline", "simulator"],
                 "capabilities": list(capabilities),
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
                 "files": {"shaders": "share/haylen/shaders"},
@@ -123,6 +124,7 @@ class ToolingFixture:
                 "runtime": "libfake",
                 "minimumSystemVersion": "1.0",
                 "graphicsApis": [],
+                "xrRuntimes": [],
                 "capabilities": [],
             }
         ]
