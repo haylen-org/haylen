@@ -32,6 +32,18 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
     if (std::ranges::find(features, kHandTracking) != features.end()) {
         hands = std::make_unique<Hands>(instance.get(), session.get());
     }
+
+    layers = std::make_unique<Layers>(instance, Layers::Start{.session = session.get(), .binding = binding, .format = format, .maxLayers = readMaxLayers()});
+    anchors = Anchors::make(instance, system, session.get());
+    if (Foveation::isOffered(instance, binding.getApi())) {
+        foveation = std::make_unique<Foveation>(instance, session.get());
+    }
+}
+
+std::uint32_t Session::readMaxLayers() const {
+    XrSystemProperties properties{.type = XR_TYPE_SYSTEM_PROPERTIES, .next = nullptr, .systemId = XR_NULL_SYSTEM_ID, .vendorId = 0, .systemName = {}, .graphicsProperties = {}, .trackingProperties = {}};
+    gpu::openxr::Results::check(xrGetSystemProperties(instance.get(), system, &properties), "describe its headset");
+    return properties.graphicsProperties.maxLayerCount;
 }
 
 void Session::readSpaces() {
@@ -326,6 +338,10 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
         hands->publish(tracking, base, frame.predictedDisplayTime, actions->getAims());
     }
 
+    if (anchors) {
+        anchors->publish(tracking, base, frame.predictedDisplayTime);
+    }
+
     return {.displayTime = Conversions::toSeconds(frame.predictedDisplayTime), .shouldRender = rendering, .viewCount = viewCount};
 }
 
@@ -358,15 +374,21 @@ void Session::releaseImages() {
     }
 }
 
-// The engine ends the frame once it submitted what it drew, so the runtime composes the views from images whose drawing the GPU has.
+// The engine ends the frame once it submitted what it drew, so the runtime composes the views, and the layers over them, from images whose drawing the GPU has.
 void Session::endFrame() {
     if (!std::exchange(frameOpen, false)) {
         return;
     }
 
     releaseImages();
+    layers->release();
     XrCompositionLayerProjection projection{.type = XR_TYPE_COMPOSITION_LAYER_PROJECTION, .next = nullptr, .layerFlags = 0, .space = findSpace(space), .viewCount = viewCount, .views = projected.data()};
-    const XrCompositionLayerBaseHeader* layer = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&projection);
+    frameLayers.clear();
+    if (rendering) {
+        frameLayers.push_back(reinterpret_cast<const XrCompositionLayerBaseHeader*>(&projection));
+        layers->compose(frameLayers);
+    }
+
     for (std::uint32_t index = 0; index < viewCount && rendering; ++index) {
         const Eye& eye = eyes[index];
         const XrRect2Di rect{.offset = {.x = 0, .y = 0}, .extent = {.width = static_cast<std::int32_t>(getScaled(eye.width)), .height = static_cast<std::int32_t>(getScaled(eye.height))}};
@@ -378,8 +400,8 @@ void Session::endFrame() {
         .next = nullptr,
         .displayTime = frame.predictedDisplayTime,
         .environmentBlendMode = blendMode,
-        .layerCount = rendering ? 1U : 0U,
-        .layers = rendering ? &layer : nullptr,
+        .layerCount = static_cast<std::uint32_t>(frameLayers.size()),
+        .layers = frameLayers.empty() ? nullptr : frameLayers.data(),
     };
     rendering = false;
     gpu::openxr::Results::check(xrEndFrame(session.get(), &info), "show a frame");
@@ -422,20 +444,24 @@ haylen::xr::SessionClient::Target Session::getTarget(std::uint32_t index) {
     };
 }
 
-std::uint64_t Session::addLayer(const haylen::xr::SessionClient::LayerShape&) {
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The OpenXR runtime of the engine composes no layers, so the 3D renderer draws them into its views.");
+std::uint64_t Session::addLayer(const haylen::xr::SessionClient::LayerShape& shape) {
+    return layers->add(shape, findSpace(shape.space));
 }
 
-void Session::updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape&) {
-    throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no layer " + std::to_string(layer) + ".");
+void Session::updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) {
+    layers->update(layer, shape);
 }
 
-haylen::xr::SessionClient::Target Session::getLayerTarget(std::uint64_t layer, std::uint32_t) {
-    throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no layer " + std::to_string(layer) + ".");
+haylen::xr::SessionClient::Target Session::getLayerTarget(std::uint64_t layer, std::uint32_t face) {
+    if (!rendering) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The session of OpenXR has images only inside its frames, while the person sees them.");
+    }
+
+    return layers->getTarget(layer, face);
 }
 
 void Session::removeLayer(std::uint64_t layer) {
-    throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no layer " + std::to_string(layer) + ".");
+    layers->remove(layer);
 }
 
 haylen::xr::SessionClient::Location Session::locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) {
@@ -507,12 +533,24 @@ void Session::setBlendMode(haylen::xr::SessionClient::BlendMode value) {
     blendMode = wanted;
 }
 
-std::uint64_t Session::addAnchor(const haylen::xr::SessionClient::Pose&) {
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The OpenXR runtime keeps no anchors for the engine, so the engine keeps them where the app put them.");
+std::uint64_t Session::addAnchor(const haylen::xr::SessionClient::Pose& pose) {
+    if (!anchors) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The OpenXR runtime \"" + instance.getRuntimeName() + "\" keeps no anchors for this headset, so the engine keeps them where the app put them.");
+    }
+
+    if (frame.predictedDisplayTime == 0) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The session of OpenXR fixes anchors only once its frames began.");
+    }
+
+    return anchors->add(pose, findSpace(space), frame.predictedDisplayTime);
 }
 
 void Session::removeAnchor(std::uint64_t anchor) {
-    throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no anchor " + std::to_string(anchor) + ".");
+    if (!anchors) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no anchor " + std::to_string(anchor) + ".");
+    }
+
+    anchors->remove(anchor);
 }
 
 // A plugin reaches the objects of OpenXR of the session by these names, and the functions of its extensions through the function that finds them.
@@ -583,7 +621,14 @@ void Session::setFoveation(float level) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The foveation of a session is from 0 to 1.");
     }
 
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The OpenXR runtime of the engine has no foveation, so the views keep their whole resolution.");
+    if (!foveation) {
+        const std::string api(core::EnumNames<gpu::Api>::name(binding.getApi()));
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The OpenXR runtime \"" + instance.getRuntimeName() + "\" foveates no views that the graphics API \"" + api + "\" draws, so the views keep their whole resolution.");
+    }
+
+    std::vector<XrSwapchain> swapchains;
+    std::ranges::transform(eyes, std::back_inserter(swapchains), [](const Eye& eye) { return eye.swapchain.get(); });
+    foveation->apply(level, swapchains);
 }
 
 // The views hand the runtime no depth, so it reprojects nothing by it.

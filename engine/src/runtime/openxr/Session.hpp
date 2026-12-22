@@ -19,15 +19,18 @@
 #include "haylen/xr/SessionProvider.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 #include "runtime/openxr/Actions.hpp"
+#include "runtime/openxr/Anchors.hpp"
+#include "runtime/openxr/Foveation.hpp"
 #include "runtime/openxr/Handle.hpp"
 #include "runtime/openxr/Hands.hpp"
 #include "runtime/openxr/Instance.hpp"
+#include "runtime/openxr/Layers.hpp"
 
 namespace haylen::platform::openxr {
 
 class Runtime;
 
-// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. Each eye draws into the images of a swapchain of its own at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes no layers and keeps no anchors, which the engine then draws and keeps itself, and has no foveation.
+// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. Each eye draws into the images of a swapchain of its own at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes the layers of the app through `Layers`, keeps the anchors of the app through `Anchors` and foveates the views through `Foveation` where the runtime offers their extensions, and answers `unsupported` where it does not, so the engine draws the layers into the views and keeps the anchors itself.
 class Session final : public haylen::xr::SessionProvider {
   public:
     // What the session starts with: the instance and the system of the runtime, the binding of the graphics API of the device and the objects of the device.
@@ -111,7 +114,7 @@ class Session final : public haylen::xr::SessionProvider {
     void requestViewScale(float scale) override;
 
     [[nodiscard]] float getFoveation() noexcept override {
-        return 0.0F;
+        return foveation ? foveation->getLevel() : 0.0F;
     }
 
     void setFoveation(float level) override;
@@ -136,6 +139,7 @@ class Session final : public haylen::xr::SessionProvider {
     // The formats that the views draw in, the first one that the runtime offers.
     static constexpr std::array<gpu::Device::PixelFormat, 2> kFormats{gpu::Device::PixelFormat::Rgba8Srgb, gpu::Device::PixelFormat::Rgba16Float};
 
+    [[nodiscard]] std::uint32_t readMaxLayers() const;
     void readSpaces();
     void grantFeatures(const haylen::xr::RuntimeClient::Request& request);
     [[nodiscard]] bool grants(std::string_view name) const;
@@ -185,12 +189,16 @@ class Session final : public haylen::xr::SessionProvider {
     bool rendering = false;
     bool running = false;
     std::vector<XrCompositionLayerProjectionView> projected;
+    std::vector<const XrCompositionLayerBaseHeader*> frameLayers;
     std::vector<haylen::math::Vec2> bounds;
     std::vector<float> frameRates;
     PFN_xrGetDisplayRefreshRateFB getRefreshRate = nullptr;
     PFN_xrRequestDisplayRefreshRateFB requestRefreshRate = nullptr;
     std::unique_ptr<Actions> actions;
     std::unique_ptr<Hands> hands;
+    std::unique_ptr<Layers> layers;
+    std::unique_ptr<Anchors> anchors;
+    std::unique_ptr<Foveation> foveation;
 };
 
 } // namespace haylen::platform::openxr

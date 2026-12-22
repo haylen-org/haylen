@@ -1,6 +1,6 @@
 # 🥽 OpenXR
 
-This guide explains the runtime `openXr`, which shows the immersive sessions of an app in a headset on Windows, Linux and Android through the OpenXR runtime of the system: how an app turns it on, which graphics APIs draw a session, what a session of OpenXR offers, the controllers and hands it reads and the objects that a plugin reaches through it. The [XR guide](xr.md) explains sessions, states and frames, and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
+This guide explains the runtime `openXr`, which shows the immersive sessions of an app in a headset on Windows, Linux and Android through the OpenXR runtime of the system: how an app turns it on, which graphics APIs draw a session, what a session of OpenXR offers, its layers, anchors and foveation, the controllers and hands it reads and the objects that a plugin reaches through it. The [XR guide](xr.md) explains sessions, states and frames, and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
 
 ## Turning it on
 
@@ -57,9 +57,25 @@ The runtime paces the frames of the app while a session runs, since its wait for
 
 A session of OpenXR has the spaces `viewer`, `local`, `localFloor`, `stage` and `unbounded` where the runtime offers them, and a session that asks for a space that the runtime does not offer fails with the reason. The bounds of a session in the space `stage` are the rectangle of the play area that the person set up, which the session reports again when the person changes it. The feature `handTracking` needs `XR_EXT_hand_tracking`, and the name of a space is a feature that the session grants where the runtime offers that space. A session that requires a feature that the runtime does not grant fails.
 
-The blend modes of the session are those that the headset offers, and the app picks one with `session.blendMode`. The frame rates come from `XR_FB_display_refresh_rate` where the runtime has it, so `session:requestFrameRate(rate)` asks the headset for one of `session.frameRates`, and a runtime without it keeps its own. The scale of the views shrinks the part of each image that the views draw into. Composition layers, anchors that the runtime keeps and foveation are not part of the runtime of the engine, so `session:addLayer` and `session.foveation` raise their sentence, and the engine keeps the anchors of the app where the app put them.
+The blend modes of the session are those that the headset offers, and the app picks one with `session.blendMode`. The frame rates come from `XR_FB_display_refresh_rate` where the runtime has it, so `session:requestFrameRate(rate)` asks the headset for one of `session.frameRates`, and a runtime without it keeps its own. The scale of the views shrinks the part of each image that the views draw into.
 
-The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor` and `XR_MSFT_unbounded_reference_space`, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
+The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space` and those of the layers, the anchors and the foveation below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
+
+## Layers, anchors and foveation
+
+The runtime composes the [composition layers](xr.md#composition-layers) of `session:addLayer` over the views, each from a swapchain of its own that the app draws into, so the text and the pictures on a layer are sampled once and stay sharp. Quads come with every runtime, and cylinders, equirects and cubes with `XR_KHR_composition_layer_cylinder`, `XR_KHR_composition_layer_equirect2` and `XR_KHR_composition_layer_cube`. A stereo layer shows the left half of its image to the left eye and the right half to the right eye. A layer of a kind that the runtime does not compose, or one past the most layers that the headset composes in a frame with the views, which is at least 16, is drawn into the views by the 3D renderer instead, so the app keeps the same code.
+
+```lua
+self.screen = self.session:addLayer({kind = 'cylinder', position = m.vec3(0, 1.4, 0), radius = 1.5, centralAngle = 1.2, aspectRatio = 2, pixelWidth = 2048, pixelHeight = 1024, owner = self})
+```
+
+The anchors of `session:addAnchor` are anchors of the runtime where it offers them: the spatial entities of `XR_EXT_spatial_anchor`, which the runtime starts while the session starts, or else the anchors of `XR_MSFT_spatial_anchor`. The runtime moves each anchor as it learns more of the room, and an anchor that it stops tracking for good leaves `session.anchors`. A runtime that asks the person before an app reads the scene around them refuses the spatial entities of an app that the person did not allow, which the plugin that owns that permission asks for. The engine then keeps the anchors where the app put them, as it does on a runtime without anchors, and the log says why.
+
+`session.foveation` sets the fixed foveation of the views through `XR_FB_foveation`, `XR_FB_foveation_configuration` and `XR_FB_swapchain_update_state` on a device of OpenGL ES, whose swapchains the runtime foveates by itself, in the four steps of the runtime from none to high that the levels from 0 to 1 take. The swapchains of Vulkan need a map of the density of their fragments in every pass that draws them, which the Vulkan device of the engine does not draw with, so a session that another graphics API than OpenGL ES draws answers `unsupported` and the views keep their whole resolution.
+
+```lua
+self.session.foveation = 0.67
+```
 
 ## Controllers and hands
 

@@ -1868,7 +1868,7 @@ endif()
 
 # The runtime `openXr` of Windows, Linux and Android shows the immersive sessions of an app in the headset of the OpenXR runtime of the system, and its part of Android names the virtual machine and the activity of the app to the loader of OpenXR.
 if(HAYLEN_OPENXR)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/openxr/Actions.cpp src/runtime/openxr/DeviceProvider.cpp src/runtime/openxr/Hands.cpp src/runtime/openxr/Instance.cpp src/runtime/openxr/Runtime.cpp src/runtime/openxr/Session.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/openxr/Actions.cpp src/runtime/openxr/Anchors.cpp src/runtime/openxr/DeviceProvider.cpp src/runtime/openxr/EntityAnchors.cpp src/runtime/openxr/Foveation.cpp src/runtime/openxr/Hands.cpp src/runtime/openxr/Instance.cpp src/runtime/openxr/Layers.cpp src/runtime/openxr/Runtime.cpp src/runtime/openxr/Session.cpp src/runtime/openxr/SpaceAnchors.cpp)
   if(ANDROID)
     list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/android/OpenXr.cpp)
   endif()

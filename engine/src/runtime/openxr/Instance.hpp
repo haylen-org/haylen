@@ -32,8 +32,10 @@ class Instance final {
         std::vector<std::string> extensions;
     };
 
-    // The extensions of OpenXR that the engine reads where the runtime offers them: the joints of the hands, the refresh rates of the display, the space `localFloor` and the space `unbounded`.
-    static constexpr std::array<std::string_view, 4> kOptional{XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME};
+    // The extensions of OpenXR that the engine reads where the runtime offers them: the joints of the hands, the refresh rates of the display, the space `localFloor`, the space `unbounded`, the kinds of composition layers besides quads, the anchors of spatial entities and those of spaces, and the foveation of the views.
+    static constexpr std::array<std::string_view, 14> kOptional{
+        XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_EQUIRECT2_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CUBE_EXTENSION_NAME, XR_EXT_FUTURE_EXTENSION_NAME, XR_EXT_SPATIAL_ENTITY_EXTENSION_NAME, XR_EXT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_MSFT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME, XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME,
+    };
 
     // Makes the instance with the extensions of the graphics APIs that the runtime offers. Throws `std::runtime_error` with a sentence for a machine without an active runtime, a runtime that offers none of the graphics extensions or a runtime that refuses the instance.
     Instance(const Platform& platform, const App& app, std::span<const char* const> graphics);
