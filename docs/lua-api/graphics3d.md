@@ -605,7 +605,7 @@ end
 
 #### graphics3d.renderSession(world, session, camera, options)
 
-Draws the `RenderWorld3D` through every view of the frame of an [`XrSession`](xr.md#xrsession) into the image of that view, which the runtime of the session shows, as the [XR guide](../xr/xr.md#drawing-a-session) explains. The `Camera3D` places the space of the session in the world: each eye looks from the camera moved and turned by the pose of its view, through the field of view of its eye, with the settings, effects and tone mapping of the camera. The eyes that share an image draw with one preparation of the world, as [`graphics3d.renderGroup`](#graphics3drendergroupworld-group-subcameras-options) does, and a frame that the person does not see draws nothing. It raises the sentences of [`graphics3d.render`](#graphics3drenderworld-camera-options) for a camera that cannot draw.
+Draws the `RenderWorld3D` through every view of the frame of an [`XrSession`](xr.md#xrsession) into the image of that view, which the runtime of the session shows, as the [guide of the rendering of XR](../xr/rendering.md#drawing-a-session) explains. The `Camera3D` places the space of the session in the world: each eye looks from the camera moved and turned by the pose of its view, through the field of view of its eye, with the settings, effects and tone mapping of the camera. The eyes that share an image draw with one preparation of the world, as [`graphics3d.renderGroup`](#graphics3drendergroupworld-group-subcameras-options) does, and a frame that the person does not see draws nothing. It raises the sentences of [`graphics3d.render`](#graphics3drenderworld-camera-options) for a camera that cannot draw.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2980,7 +2980,7 @@ camera.post = {effects = {'dusty'}}
 
 ## XrControllers3D
 
-The controllers and the rays of the sources of input of an XR session in a render world. A controller that a hand holds shows a model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and the ray of every source runs from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand shows no model, and the gaze and a finger on a screen show only their dot. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the controllers. The [XR guide](../xr/xr.md#controllers-and-rays) explains how an app points with them.
+The controllers and the rays of the sources of input of an XR session in a render world. A controller that a hand holds shows a model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and the ray of every source runs from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand shows no model, and the gaze and a finger on a screen show only their dot. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the controllers. The [guide of the input of XR](../xr/input.md#controllers-and-rays) explains how an app points with them.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2999,7 +2999,7 @@ local controllers = graphics3d.newXrControllers(world, {rayLength = 8, rayLayers
 
 ### controllers:update(session, camera)
 
-Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session. A running session gives the controllers the models of its runtime, which take the place of the model of Haylen for their hands once their files loaded, as the [XR guide](../xr/xr.md#controllers-and-rays) explains.
+Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session. A running session gives the controllers the models of its runtime, which take the place of the model of Haylen for their hands once their files loaded, as the [guide of the input of XR](../xr/input.md#controllers-and-rays) explains.
 
 ```lua
 controllers:update(session, camera)
@@ -3036,7 +3036,7 @@ end, {owner = self})
 
 ## XrHands3D
 
-The hands that an XR session tracks in a render world, a sphere of the radius of each joint of the hand skeleton of XR, or 8 millimeters where the runtime reports none, and a cylinder of half the radius of its thinner joint for each bone between two joints. The tips of the thumb and of the index finger take the active color as the hand pinches. A hand shows while it is tracked and the session runs. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the hands. The [XR guide](../xr/xr.md#hands-planes-meshes-and-anchors) explains where hands come from.
+The hands that an XR session tracks in a render world, a sphere of the radius of each joint of the hand skeleton of XR, or 8 millimeters where the runtime reports none, and a cylinder of half the radius of its thinner joint for each bone between two joints. The tips of the thumb and of the index finger take the active color as the hand pinches. A hand shows while it is tracked and the session runs. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the hands. The [guide of the input of XR](../xr/input.md#hands-planes-meshes-and-anchors) explains where hands come from.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

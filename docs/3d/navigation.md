@@ -255,7 +255,7 @@ if arc:trace(aim, physicsWorld, {navMesh = mesh}) then
 end
 ```
 
-The [XR guide](../xr/xr.md#comfort-and-the-play-area) shows how a rig moves the person to the landing.
+The [guide of the rendering of XR](../xr/rendering.md#comfort-and-the-play-area) shows how a rig moves the person to the landing.
 
 ## Debug drawing
 

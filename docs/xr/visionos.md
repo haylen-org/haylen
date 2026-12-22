@@ -100,7 +100,7 @@ An ornament takes the input of the person itself, so its pinches and touches nev
 
 ## Objects for plugins
 
-An extension of XR of a plugin reaches the objects of the compositor and of ARKit through `getNative` of the session, as the [extensions](xr.md#extensions) of XR describe, by these names:
+An extension of XR of a plugin reaches the objects of the compositor and of ARKit through `getNative` of the session, as the [extensions](plugins.md#extensions) of XR describe, by these names:
 
 | Name | Object |
 | --- | --- |

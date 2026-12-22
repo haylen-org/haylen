@@ -63,7 +63,7 @@ The extensions that the engine enables where the runtime offers them are `XR_EXT
 
 ## Layers, anchors and foveation
 
-The runtime composes the [composition layers](xr.md#composition-layers) of `session:addLayer` over the views, each from a swapchain of its own that the app draws into, so the text and the pictures on a layer are sampled once and stay sharp. Quads come with every runtime, and cylinders, equirects and cubes with `XR_KHR_composition_layer_cylinder`, `XR_KHR_composition_layer_equirect2` and `XR_KHR_composition_layer_cube`. A stereo layer shows the left half of its image to the left eye and the right half to the right eye. A layer of a kind that the runtime does not compose, or one past the most layers that the headset composes in a frame with the views, which is at least 16, is drawn into the views by the 3D renderer instead, so the app keeps the same code.
+The runtime composes the [composition layers](rendering.md#composition-layers) of `session:addLayer` over the views, each from a swapchain of its own that the app draws into, so the text and the pictures on a layer are sampled once and stay sharp. Quads come with every runtime, and cylinders, equirects and cubes with `XR_KHR_composition_layer_cylinder`, `XR_KHR_composition_layer_equirect2` and `XR_KHR_composition_layer_cube`. A stereo layer shows the left half of its image to the left eye and the right half to the right eye. A layer of a kind that the runtime does not compose, or one past the most layers that the headset composes in a frame with the views, which is at least 16, is drawn into the views by the 3D renderer instead, so the app keeps the same code.
 
 ```lua
 self.screen = self.session:addLayer({kind = 'cylinder', position = m.vec3(0, 1.4, 0), radius = 1.5, centralAngle = 1.2, aspectRatio = 2, pixelWidth = 2048, pixelHeight = 1024, owner = self})
@@ -79,9 +79,9 @@ self.session.foveation = 0.67
 
 ## Controllers and hands
 
-The runtime reads the controllers through one action set of the engine, whose actions it binds to the controllers of the five common profiles of OpenXR, so the runtime of the headset maps them to the controllers that the person holds. Each hand is one source of input with its aim and its grip, the trigger, the squeeze, the thumbstick, the touchpad, the two buttons of the face and the menu, as the [sources of input](xr.md#sources-of-input) describe, and `input.rumbleDevice` runs the motor of its controller.
+The runtime reads the controllers through one action set of the engine, whose actions it binds to the controllers of the five common profiles of OpenXR, so the runtime of the headset maps them to the controllers that the person holds. Each hand is one source of input with its aim and its grip, the trigger, the squeeze, the thumbstick, the touchpad, the two buttons of the face and the menu, as the [sources of input](input.md#sources-of-input) describe, and `input.rumbleDevice` runs the motor of its controller.
 
-Beside it, the action set of the app, named for people by the name of the app, holds one action for each [action of the app](xr.md#actions-of-the-app) that the runtime reads itself, named for people by the name of the action, whose bindings join those of the engine in every profile that has their controls. A `button` or an `axis` action reads a float, which OpenXR gives as 0 or 1 for a button that only clicks, and a `vector` action reads a stick or a touchpad, each from both hands at once, so the screens of the runtime that move an action to another button change what the action reads.
+Beside it, the action set of the app, named for people by the name of the app, holds one action for each [action of the app](input.md#actions-of-the-app) that the runtime reads itself, named for people by the name of the action, whose bindings join those of the engine in every profile that has their controls. A `button` or an `axis` action reads a float, which OpenXR gives as 0 or 1 for a button that only clicks, and a `vector` action reads a stick or a touchpad, each from both hands at once, so the screens of the runtime that move an action to another button change what the action reads.
 
 | Profile of OpenXR | Profile of the engine |
 | --- | --- |
@@ -97,7 +97,7 @@ A source exists only while the runtime binds a profile to its hand, and its prof
 
 ## Objects for plugins
 
-An extension of XR of a plugin reaches the objects of OpenXR through `getNative` of the session, as the [extensions](xr.md#extensions) of XR describe, by these names:
+An extension of XR of a plugin reaches the objects of OpenXR through `getNative` of the session, as the [extensions](plugins.md#extensions) of XR describe, by these names:
 
 | Name | Object |
 | --- | --- |

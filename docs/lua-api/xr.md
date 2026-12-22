@@ -83,18 +83,18 @@ A session of XR. Its properties are read-only, besides `foveation` and `blendMod
 | `frameRate` | number | The frame rate of the session, or `0` where the runtime does not tell it. |
 | `frameRates` | list of numbers | The frame rates that the runtime offers, empty where it picks the rate itself. |
 | `foveation` | number | How much the edges of the views lose of their resolution, from `0` for none to `1` for the most that the runtime offers. Setting it raises the sentence of a runtime without foveation, such as `inline`. |
-| `inputSources` | list of tables | The sources of input of the frame, such as the controllers, the hands, the gaze or a finger on the screen, each a table with `id`, the number of the source, `device`, the id of its input device that `input.rumbleDevice` takes, absent where the app removed the input plugin, `handedness`, `'none'`, `'left'` or `'right'`, `targetRayMode`, `'gaze'`, `'trackedPointer'`, `'screen'` or `'transientPointer'`, `hand`, whether the source is a tracked hand with no controller in it, `profile`, the kind of its controller or `''`, `aim`, the location of its ray, and `grip`, the location of the hand that holds it, absent for a source that nobody holds. Each location is `{tracked, position, orientation}` in the space of the session, as the [XR guide](../xr/xr.md#sources-of-input) explains with the controls that the action map reads. |
+| `inputSources` | list of tables | The sources of input of the frame, such as the controllers, the hands, the gaze or a finger on the screen, each a table with `id`, the number of the source, `device`, the id of its input device that `input.rumbleDevice` takes, absent where the app removed the input plugin, `handedness`, `'none'`, `'left'` or `'right'`, `targetRayMode`, `'gaze'`, `'trackedPointer'`, `'screen'` or `'transientPointer'`, `hand`, whether the source is a tracked hand with no controller in it, `profile`, the kind of its controller or `''`, `aim`, the location of its ray, and `grip`, the location of the hand that holds it, absent for a source that nobody holds. Each location is `{tracked, position, orientation}` in the space of the session, as the [guide of the input of XR](../xr/input.md#sources-of-input) explains with the controls that the action map reads. |
 | `models` | list of tables | The models of the controllers that the runtime draws in the frame, empty before `session:requestModels` and on a runtime without models of its own, each a table with `id`, the number of the model, `handedness`, the hand of its controller, `location`, where its root is, `{tracked, position, orientation}` in the space of the session, and `nodes`, its nodes that move, each `{name, visible, position, orientation}` with the name of the node in its file and its place and turn in the space of its parent node. The controllers of `graphics3d.newXrControllers` draw them by themselves. |
 | `features` | list of strings | The features that the runtime enabled for the session, in the camelCase names of the engine, such as `'handTracking'` or `'anchors'`, from those that the app and the extensions of XR asked for. |
 | `blendModes` | list of strings | The ways that the device mixes the views with the world behind them, `'opaque'` for a headset that shows only the views, `'additive'` for glasses that add their light to the world and `'alphaBlend'` for a device that shows the world through its cameras where the views are transparent. |
 | `blendMode` | string | The blend mode of the frames, one of `blendModes`. Setting it to another mode raises the sentence of a runtime that keeps its mode, such as WebXR. |
-| `hands` | list of tables | The left hand and then the right hand, each `{handedness, tracked, pinch, aim, joints}`: `pinch` from `0` to `1` as the thumb and the index finger meet, `aim` the location of the ray it aims with, and `joints` the 26 joints of the hand skeleton of XR by name, from `palm` and `wrist` to `littleTip`, each `{tracked, position, orientation, radius}` in meters. A hand that no runtime or extension tracks has `tracked` false, as the [XR guide](../xr/xr.md#hands-planes-meshes-and-anchors) explains. |
+| `hands` | list of tables | The left hand and then the right hand, each `{handedness, tracked, pinch, aim, joints}`: `pinch` from `0` to `1` as the thumb and the index finger meet, `aim` the location of the ray it aims with, and `joints` the 26 joints of the hand skeleton of XR by name, from `palm` and `wrist` to `littleTip`, each `{tracked, position, orientation, radius}` in meters. A hand that no runtime or extension tracks has `tracked` false, as the [guide of the input of XR](../xr/input.md#hands-planes-meshes-and-anchors) explains. |
 | `planes` | list of tables | The flat surfaces of the world that the runtime and the extensions track, each `{id, position, orientation, alignment, label, polygon}`, whose `alignment` is `'horizontal'`, `'vertical'` or `'arbitrary'`, `label` what it is, such as `'floor'`, or `''`, and `polygon` the outline as a list of `Vec2` in the `x` and `z` of its pose, whose `y` axis is its normal. |
 | `sceneMeshes` | list of tables | The meshes of the surfaces of the world, each `{id, revision, position, orientation, label, positions, indices}`, whose `positions` hold three numbers for each vertex and whose `indices` count the vertices from 1, three for each triangle, as [`graphics3d.newMesh`](graphics3d.md) takes them. The `revision` grows whenever the mesh changes. |
 | `anchors` | list of `XrAnchor` | The anchors of the session, those that the app added and those that the runtime and the extensions publish. |
 | `layers` | list of `XrLayer` | The composition layers of the session that were not removed, in the order they were added, the lowest first. |
 | `viewer` | table or nil | Where the head of the person is in the space of the session in the frame that the app updates, `{position, orientation}`: the middle of the views, turned as the first view. It is nil before the first frame. |
-| `bounds` | list of `Vec2` | The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters. The list is empty where the runtime knows no bounds or the session did not ask for `stage`, as the [XR guide](../xr/xr.md#comfort-and-the-play-area) explains. |
+| `bounds` | list of `Vec2` | The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters. The list is empty where the runtime knows no bounds or the session did not ask for `stage`, as the [guide of the rendering of XR](../xr/rendering.md#comfort-and-the-play-area) explains. |
 
 The function [`graphics3d.renderSession`](graphics3d.md#graphics3drendersessionworld-session-camera-options) draws a world through the views of the session into the images that its runtime shows.
 
@@ -136,7 +136,7 @@ end
 
 ### session:requestModels(extensions)
 
-Asks the runtime for the models of the controllers that the person holds, files of glTF that need no extension of glTF but those of the list, which `models` lists from the next frame on where the runtime draws them, as the [XR guide](../xr/xr.md#controllers-and-rays) explains. A request with the extensions of the one before it changes nothing.
+Asks the runtime for the models of the controllers that the person holds, files of glTF that need no extension of glTF but those of the list, which `models` lists from the next frame on where the runtime draws them, as the [guide of the input of XR](../xr/input.md#controllers-and-rays) explains. A request with the extensions of the one before it changes nothing.
 
 ```lua
 session:requestModels({'KHR_texture_transform'})
@@ -157,7 +157,7 @@ Returns `{frames, missedFrames, frameSeconds}`: the frames that the session bega
 
 ### session:addLayer(options)
 
-Adds a composition layer over the views of the session and over its layers, and returns it as an `XrLayer`, which the [XR guide](../xr/xr.md#composition-layers) explains. Every option is optional.
+Adds a composition layer over the views of the session and over its layers, and returns it as an `XrLayer`, which the [guide of the rendering of XR](../xr/rendering.md#composition-layers) explains. Every option is optional.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -251,7 +251,7 @@ Removes an anchor that the app added. Removing it again changes nothing. An anch
 
 ## XrRig
 
-A rig that carries the space of a session through the world, so the person moves through a world larger than the room, as the [XR guide](../xr/xr.md#comfort-and-the-play-area) explains. A camera that takes `origin` and `rotation` as its `position` and `rotation` draws the session from where the rig stands. The methods that take a session raise a sentence before the session drew its first frame, since the rig does not know where the head is yet.
+A rig that carries the space of a session through the world, so the person moves through a world larger than the room, as the [guide of the rendering of XR](../xr/rendering.md#comfort-and-the-play-area) explains. A camera that takes `origin` and `rotation` as its `position` and `rotation` draws the session from where the rig stands. The methods that take a session raise a sentence before the session drew its first frame, since the rig does not know where the head is yet.
 
 ### xr.newRig(options)
 

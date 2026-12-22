@@ -223,7 +223,7 @@ ui.mount(ui.settingsRow{
 
 ### Sources of actions
 
-Some systems keep bindings of their own and let the person move an action to another button in their own screens, such as the action set of OpenXR that an [XR session](../xr/xr.md#actions-of-the-app) makes from the action map, whose runtime shows the actions of the app by name. Such a system adds a source of the action with `input.addActionSource(action, layouts, {owner})`, which names the layouts of the devices that it stands in for, and sets what it reads in every frame with `source:update(value, vector)`. While the source is there, every action map reads the action from the source in place of its bindings to the controls of those layouts, so a button that the person moved away no longer presses it, while its other bindings, such as keys, still read. A source ends with its owner or with `source:remove()`, and the action reads its bindings again. In C++, `input::Input::getActionSources()` holds them, `input::ActionSources::add` takes the action, the layouts and a `core::Lifetime` that ends the source with the plugin that added it, and `update` and `remove` take the number that it returns.
+Some systems keep bindings of their own and let the person move an action to another button in their own screens, such as the action set of OpenXR that an [XR session](../xr/input.md#actions-of-the-app) makes from the action map, whose runtime shows the actions of the app by name. Such a system adds a source of the action with `input.addActionSource(action, layouts, {owner})`, which names the layouts of the devices that it stands in for, and sets what it reads in every frame with `source:update(value, vector)`. While the source is there, every action map reads the action from the source in place of its bindings to the controls of those layouts, so a button that the person moved away no longer presses it, while its other bindings, such as keys, still read. A source ends with its owner or with `source:remove()`, and the action reads its bindings again. In C++, `input::Input::getActionSources()` holds them, `input::ActionSources::add` takes the action, the layouts and a `core::Lifetime` that ends the source with the plugin that added it, and `update` and `remove` take the number that it returns.
 
 ```lua
 local input = require('haylen.input')
@@ -647,7 +647,7 @@ void report(const haylen::input::DevicesClient& devices, HaylenHandle wheel, flo
 
 A layout that is no word in camel case, a device without controls, a control named twice or a kind that the contract does not know fails `add` with `invalid`. A value of a control that the device does not have or a value that is not finite fails `write` with `invalid`, and a device that left fails every call with `stale`.
 
-The controllers, the hands and the other sources of input of a session of XR are such devices, of the layouts `xrLeftHand`, `xrRightHand` and `xrPointer`, so `<xrRightHand>/trigger` binds the trigger of the right controller, as the [XR guide](../xr/xr.md#sources-of-input) lists.
+The controllers, the hands and the other sources of input of a session of XR are such devices, of the layouts `xrLeftHand`, `xrRightHand` and `xrPointer`, so `<xrRightHand>/trigger` binds the trigger of the right controller, as the [guide of the input of XR](../xr/input.md#sources-of-input) lists.
 
 ### Virtual gamepads
 
