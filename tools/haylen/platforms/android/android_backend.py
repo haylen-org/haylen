@@ -38,6 +38,7 @@ from haylen.pipeline.preparation import Preparation
 from haylen.platforms.android.android_app_check import AndroidAppCheck
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
 from haylen.platforms.android.android_contributions import AndroidContributions
+from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from haylen.platforms.android.android_platform import AndroidPlatform
@@ -58,11 +59,10 @@ from haylen.toolchains.java import Java
 
 
 class AndroidBackend(PlatformBackend):
-    """The backend of Android, whose target `android` builds one APK for phones, tablets and Android TV with every ABI it is asked for, one resolved project per ABI. It generates the whole Gradle project of the app from its template, which Gradle builds with the Android libraries of the engine SDK, and the external native build of Gradle compiles the native code of the app for each ABI against the engine SDK of that ABI. It lists devices and emulators, runs apps on them, packages bundles and creates the keys that sign apps."""
+    """The backend of Android, whose target `android` builds one APK for phones, tablets and Android TV with every ABI it is asked for, one resolved project per ABI, or for the watches of Wear OS or the cars of Android Automotive OS with the build profile that ships their format. It generates the whole Gradle project of the app from its template, which Gradle builds with the Android libraries of the engine SDK, and the external native build of Gradle compiles the native code of the app for each ABI against the engine SDK of that ABI. It lists devices and emulators, runs apps on them, packages bundles and creates the keys that sign apps."""
 
     NAME = "android"
     VERSION = Repository.engine_version()
-    BUNDLE = "bundle"
     APKS = "apks"
 
     def describe(self) -> PlatformDescription:
@@ -75,7 +75,7 @@ class AndroidBackend(PlatformBackend):
             host_default=frozenset(),
             requires=frozenset({Capability.DYNAMIC_LIBRARIES}),
             release_profile=AndroidPlatform.RELEASE_PROFILE,
-            description="Phones, tablets and Android TV, in one APK with every ABI it is built for.",
+            description="Phones, tablets and Android TV, in one APK with every ABI it is built for, and watches and cars in builds of their own.",
         )
         operations = frozenset(
             {Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.DEVICES, Operation.PACKAGE, Operation.SIGN, Operation.TEST, Operation.CHECK}
@@ -91,7 +91,7 @@ class AndroidBackend(PlatformBackend):
             plugin_parts=AndroidContributions.parts(),
             override_sections=MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
             development_environment=AndroidContributions.PLATFORMS,
-            device_groups=(DeviceGroup(title=AndroidLauncher.SYSTEM, systems=(AndroidLauncher.SYSTEM,)),),
+            device_groups=(DeviceGroup(title=AndroidLauncher.SYSTEM, systems=(AndroidLauncher.SYSTEM, AndroidLauncher.ANDROID_AUTO)),),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -152,9 +152,17 @@ class AndroidBackend(PlatformBackend):
         AndroidLauncher(self.context).run(product, launch)
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        """Packages a built app: the format `bundle` copies the bundle of Google Play with its asset packs into the output folder, which the build makes when it has packs that Play delivers and which it builds now otherwise, and the format `apks` builds the APK set of a connected device from the bundle in the local testing mode of Play and installs it, with the option `device` naming the device."""
-        if request.format not in (AndroidBackend.BUNDLE, AndroidBackend.APKS):
-            raise InvalidOptionError(f'Android packages apps in the formats "{AndroidBackend.BUNDLE}" and "{AndroidBackend.APKS}", not in "{request.format}".')
+        """Packages a built app: the formats `bundle`, `wear` and `automotive` copy the bundle of Google Play with its asset packs into the output folder, which the build makes when it has packs that Play delivers and which it builds now otherwise, each for the devices of its build, and the format `apks` builds the APK set of a connected device from the bundle in the local testing mode of Play and installs it, with the option `device` naming the device."""
+        form_factor = AndroidFormFactor.of(product.prepared.product)
+        bundles = [factor.package_format for factor in AndroidFormFactor]
+        if request.format not in (*bundles, AndroidBackend.APKS):
+            listed = ", ".join(f'"{name}"' for name in bundles)
+            raise InvalidOptionError(f'Android packages apps in the formats {listed} and "{AndroidBackend.APKS}", not in "{request.format}".')
+        if request.format in bundles and request.format != form_factor.package_format:
+            asked = next(factor for factor in AndroidFormFactor if factor.package_format == request.format)
+            raise InvalidOptionError(
+                f'The format "{request.format}" packages a build for {asked.devices}, while this build runs on {form_factor.devices} and packages in the format "{form_factor.package_format}". Build the app with a profile whose "formats" name "{request.format}", or package it as "{form_factor.package_format}".'
+            )
         unknown = sorted(set(request.options) - ({"device"} if request.format == AndroidBackend.APKS else set()))
         if unknown:
             raise InvalidOptionError(f'The format "{request.format}" of Android takes no option "{unknown[0]}".')
@@ -167,8 +175,9 @@ class AndroidBackend(PlatformBackend):
             if failed:
                 raise BuildError(failed[0])
         request.output.mkdir(parents=True, exist_ok=True)
-        if request.format == AndroidBackend.BUNDLE:
-            copied = request.output / bundle.name
+        if request.format in bundles:
+            # A bundle for other devices than phones takes the name of its format, so the bundles of every profile lie side by side.
+            copied = request.output / (bundle.name if form_factor is AndroidFormFactor.DEFAULT else f"{bundle.stem}-{request.format}{bundle.suffix}")
             shutil.copy2(bundle, copied)
             self.context.terminal.success(f"Wrote the bundle `{Repository.shown(copied)}`.")
             return (str(copied),)

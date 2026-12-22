@@ -168,7 +168,9 @@ Checks that the backend of the target packages apps, or that a plugin of the app
 | `windows` | `msix`: the MSIX package of the installed app, signed with the certificate that the environment names, whose subject is its publisher. | None. |
 | `windows`, `linux` | `steam`: the depots of the app and of its named packs with the build scripts of SteamPipe. | `appId`, `depots` as `<name>=<id>` once per depot, such as `--option depots=windows=481` for one depot, and `branch`. |
 | `server` | `container`: the container image of a Linux server, which Docker builds and tags `<executable>:<version>`. | None. |
-| `android` | `bundle`: the Android App Bundle with its asset packs. | None. |
+| `android` | `bundle`: the Android App Bundle with its asset packs, for phones, tablets and Android TV. | None. |
+| `android` | `wear`: the Android App Bundle of a build for the watches of Wear OS, `<identifier>-wear.aab`, which a build profile whose `formats` name `wear` builds. | None. |
+| `android` | `automotive`: the Android App Bundle of a build for the cars of Android Automotive OS, `<identifier>-automotive.aab`, which a build profile whose `formats` name `automotive` builds. | None. |
 | `android` | `apks`: the APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed. | `device`. |
 
 Result: `formats` (the formats it made), `files` (the paths of the packages) and `build` (the build folder of the product).
@@ -425,24 +427,26 @@ Result: `host` (`system`, `architecture`), `problems` (the backends and engine p
 haylen devices
 ```
 
-Lists the simulators, emulators and devices that the backends of this machine launch apps on, in the groups that the backends declare in their descriptions, Android, iOS and iPadOS, tvOS and visionOS for the backends of the repository, and then a group for each system that no backend groups. Each group holds a table of its devices with their name, their kind, their system with its version, their state and the identifier that `--device` takes. The devices come first, then the ones ready for a run, then the newest system. A filled dot marks a device that is ready, booted or connected, a hollow dot a simulator that is shut down and a cross a device out of reach, such as one that is disconnected or waits for its authorization.
+Lists the simulators, emulators and devices that the backends of this machine launch apps on, in the groups that the backends declare in their descriptions, Android, iOS and iPadOS, tvOS and visionOS for the backends of the repository, and then a group for each system that no backend groups. Each group holds a table of its devices with their name, their kind, their system with its version, their state and the identifier that `--device` takes. The devices come first, then the ones ready for a run, then the newest system. The Android group also lists the virtual devices of this machine that no emulator runs, such as the emulators of the watches of Wear OS and of the cars of Android Automotive OS, which it reads from the configuration of the Android SDK, and the desktop head unit of Android Auto, which shows the car display of a connected phone, all off, since a run reaches only what runs: their identifier with `--device` names the step that starts them. A filled dot marks a device that is ready, booted or connected, a hollow dot a simulator that is shut down or a virtual device that is off and a cross a device out of reach, such as one that is disconnected or waits for its authorization.
 
 ```text
-Android  2
-  Name                   Kind       System          State           Identifier
-  moto g(8) plus         Device     Android 10      ● Ready         0061296928
-  Pixel_10a              Emulator   Android 17      ● Ready         emulator-5554
+Android  4
+  Name                   Kind       System            State           Identifier
+  moto g(8) plus         Device     Android 10        ● Ready         0061296928
+  Pixel_10a              Emulator   Android 17        ● Ready         emulator-5554
+  Wear OS Large Round    Emulator   Android 16        ○ Off           Wear_Round
+  Desktop Head Unit      Head unit  Android Auto 2.1  ○ Off           desktop-head-unit
 
 iOS and iPadOS  4
-  Name                   Kind       System          State           Identifier
-  My iPad                Device     iPadOS 17.7.11  ● Connected     01e8cc0db08b03c5c05db4ef46578f207eafaea6
-  My iPhone              Device     iOS 27.2.1      × Disconnected  00008110-001428CC0CD0401E
-  iPad Pro 13-inch (M5)  Simulator  iPadOS 27.2     ● Booted        EA827637-12A4-44AB-9C8B-C2D520433A57
-  iPhone 18 Pro          Simulator  iOS 27.2        ○ Shutdown      00393AAE-011E-4955-AAF8-47E109DDD993
+  Name                   Kind       System            State           Identifier
+  My iPad                Device     iPadOS 17.7.11    ● Connected     01e8cc0db08b03c5c05db4ef46578f207eafaea6
+  My iPhone              Device     iOS 27.2.1        × Disconnected  00008110-001428CC0CD0401E
+  iPad Pro 13-inch (M5)  Simulator  iPadOS 27.2       ● Booted        EA827637-12A4-44AB-9C8B-C2D520433A57
+  iPhone 18 Pro          Simulator  iOS 27.2          ○ Shutdown      00393AAE-011E-4955-AAF8-47E109DDD993
 
 visionOS  1
-  Name                   Kind       System          State           Identifier
-  Apple Vision Pro       Simulator  visionOS 27.0   ○ Shutdown      64216CA0-0915-41A2-B4BD-331C0317472C
+  Name                   Kind       System            State           Identifier
+  Apple Vision Pro       Simulator  visionOS 27.0     ○ Shutdown      64216CA0-0915-41A2-B4BD-331C0317472C
 ```
 
 On a terminal narrower than the table, the identifier moves to a line of its own under each row, so it stays whole to copy:

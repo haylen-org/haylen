@@ -222,6 +222,7 @@ class AndroidGpuTestsTest:
         avd = tmp_path / "avd"
         (avd / "Phone.avd").mkdir(parents=True)
         (avd / "Phone.avd" / "config.ini").write_text("hw.gpu.enabled=yes\nabi.type=arm64-v8a\n", encoding="utf-8")
+        (avd / "Phone.ini").write_text(f"path={avd / 'Phone.avd'}\n", encoding="utf-8")
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path)), "ANDROID_AVD_HOME": str(avd)})
         device = AndroidTestDevice(recorded.context, AndroidSdk(recorded.context.environment), None)
         assert device.virtual_device_abi("Phone") == "arm64-v8a"

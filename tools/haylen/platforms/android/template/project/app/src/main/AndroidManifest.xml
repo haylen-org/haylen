@@ -4,7 +4,7 @@
     <!-- Network access, the network events and the rumble of gamepads need these normal permissions, which Android grants at the install without asking. The development server reaches the app through `adb reverse` and the loopback address, which needs no permission, and an app that reaches the devices of the local network takes a plugin that declares and asks for `ACCESS_LOCAL_NETWORK`. An app that does not use a feature names its permission in `platforms.android.manifest.removedPermissions` of `haylen.json`, and the feature then logs once what is missing and does nothing or fails its calls with the code `unsupported`. -->
 {{PERMISSIONS}}
 
-    <!-- Phones, tablets and TVs run the app unless `platforms.android.manifest.features` of `haylen.json` requires a feature, so by default it needs neither a touchscreen nor a screen orientation, and it takes gamepads and TV remotes. -->
+    <!-- Phones, tablets and TVs run the app unless `platforms.android.manifest.features` of `haylen.json` requires a feature, so by default it needs neither a touchscreen nor a screen orientation, and it takes gamepads and TV remotes. A build for watches or cars requires the hardware of those devices instead, as the formats `wear` and `automotive` of its build profile say. -->
 {{FEATURES}}
 {{QUERIES}}
 
@@ -15,6 +15,7 @@
         <meta-data
             android:name="dev.haylen.library"
             android:value="{{LIBRARY}}" />
+{{FORM_FACTOR}}
 {{XR_APPLICATION}}
         <!-- Single top keeps one activity, which GameActivity needs, without destroying the screens of plugins that show over the app, such as a purchase, when the launcher icon brings the app back. Links and notifications go through `dev.haylen.HaylenLinkActivity`, which the `haylen-links` library declares and which takes the URL schemes of the `urlScheme` contributions of the plugins. The activity takes every change of the configuration itself, such as a new language or font size, so the app keeps running through it instead of starting again. -->
         <activity
@@ -26,12 +27,7 @@
                 android:name="dev.haylen.statusBar"
                 android:value="{{STATUS_BAR}}" />
 {{XR_ACTIVITY}}
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-{{IMMERSIVE}}
-            </intent-filter>
+{{LAUNCHER}}
         </activity>
 {{PLUGINS}}
 {{LINKS}}

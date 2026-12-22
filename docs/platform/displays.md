@@ -1,6 +1,6 @@
 # 🖥️ Displays
 
-This guide explains how Haylen sees the displays of a device: the monitors of a desktop, the screen of a phone, a tablet or a TV, the external displays attached to them and the screens of a browser. It covers what a display is, how its id stays the same, where each platform gets its displays from, how an app follows them as they change, how the window goes fullscreen on a chosen display and how the app shows content on another display. The reference of [`haylen.display`](../lua-api/display.md) lists every function and field.
+This guide explains how Haylen sees the displays of a device: the monitors of a desktop, the screen of a phone, a tablet, a watch or a TV, the external displays attached to them and the screens of a browser. It covers what a display is, how its id stays the same, where each platform gets its displays from, how an app follows them as they change, how the window goes fullscreen on a chosen display, how the app shows content on another display and what the screen of a watch adds. The reference of [`haylen.display`](../lua-api/display.md) lists every function and field.
 
 ## What a display is
 
@@ -242,6 +242,26 @@ ui.mount(ui.button{text = 'Use every screen', onClick = function()
         print(message or ('Screens: ' .. #display.list()))
     end)
 end})
+```
+
+## The screen of a watch
+
+The watches of Wear OS run Haylen apps through a build of their own, the format `wear` of a [build profile](../tools/distribution.md#watches-and-cars), and their screen is the one display of the app. A watch adds three things to a display:
+
+- A round screen shows nothing in its corners. [`window.round()`](../lua-api/window.md#windowround) tells whether the screen is round, and the [safe area](../lua-api/viewport.md#viewportsaferect) keeps to the largest square inside the circle, or to the insets of the system where they reach further, so the GUIs of an app keep clear of the curve.
+- Some round watches cut a flat edge into the bottom of the circle. Android reports it as a cutout of the display or an inset of the system, so it reaches [`viewport.cutouts()`](../lua-api/viewport.md#viewportcutouts) where Android reports its shape, and the safe area keeps clear of it either way.
+- The ambient mode keeps the app on a dimmed screen while the person does not look at it. The engine plays a frame only when the mode changes and when the system asks for an update, and [`window.ambient()`](../lua-api/window.md#windowambient) with the event `ambientChanged` tells the app what the screen keeps of it.
+
+The crown and the bezel of a watch reach the app as [rotary input](../input/input.md#rotary-input), which the action map reads and which scrolls the GUIs. The safe area simulation `'watchRound'` of [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) imitates a round watch on any screen.
+
+```lua
+local window = require('haylen.window')
+local events = require('haylen.events')
+
+events.on('ambientChanged', function(ambient)
+    -- A dimmed watch shows the time in gray on black, without animations.
+    print(window.round() and 'Round' or 'Square', ambient.active and 'Ambient' or 'Interactive')
+end)
 ```
 
 ## C++

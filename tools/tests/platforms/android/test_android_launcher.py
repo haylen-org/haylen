@@ -4,6 +4,7 @@ import re
 import pytest
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.host import Host
 from haylen.core.process import Process
 from haylen.development.running_app import RunningApp
 from haylen.model.build_product import BuildProduct
@@ -47,6 +48,39 @@ class AndroidLauncherTest:
             {"identifier": "emulator-5554", "name": "Pixel_10a", "kind": "emulator", "system": "Android", "version": "17", "state": "ready", "targets": ["android"]},
             {"identifier": "R58M", "name": "R58M", "kind": "device", "system": "Android", "version": "", "state": "unauthorized", "targets": ["android"]},
         ]
+
+    @staticmethod
+    def virtual_device(fixture: AndroidFixture, name: str, display_name: str, image: str, version: str) -> None:
+        """A virtual device that Android Studio created, with its system image installed in the Android SDK of the fixture."""
+        folder = fixture.tooling.folder / "home" / ".android" / "avd"
+        (folder / f"{name}.avd").mkdir(parents=True)
+        (folder / f"{name}.ini").write_text(f"avd.ini.encoding=UTF-8\npath={folder / f'{name}.avd'}\ntarget=android-36\n", encoding="utf-8")
+        (folder / f"{name}.avd" / "config.ini").write_text(f"avd.ini.displayname={display_name}\nabi.type=x86_64\nimage.sysdir.1={image}/\n", encoding="utf-8")
+        (fixture.tooling.folder / "android-sdk" / image).mkdir(parents=True)
+        (fixture.tooling.folder / "android-sdk" / image / "build.prop").write_text(f"ro.build.version.release={version}\n", encoding="utf-8")
+
+    def test_devices_list_the_virtual_devices_that_no_emulator_runs_and_the_head_unit_as_off(self, tmp_path, monkeypatch):
+        fixture = AndroidFixture(tmp_path)
+        monkeypatch.setattr(fixture.context.process, "capture", AndroidLauncherTest.adb)
+        AndroidLauncherTest.virtual_device(fixture, "Pixel_10a", "Pixel 10a", "system-images/android-37/google_apis/x86_64", "17")
+        AndroidLauncherTest.virtual_device(fixture, "Wear_Round", "Wear OS Large Round", "system-images/android-36/android-wear/x86_64", "16")
+        AndroidLauncherTest.virtual_device(fixture, "Automotive", "Automotive 1024p", "system-images/android-36/android-automotive/x86_64", "16")
+        head_unit = fixture.tooling.folder / "android-sdk" / "extras" / "google" / "auto"
+        head_unit.mkdir(parents=True)
+        (head_unit / Host.executable("desktop-head-unit")).write_text("", encoding="utf-8")
+        (head_unit / "source.properties").write_text("Pkg.Desc=Android Auto Desktop Head Unit Emulator\nPkg.Revision=2.1\n", encoding="utf-8")
+
+        devices = [device.describe() for device in AndroidLauncher(fixture.context).devices()]
+
+        assert devices[2:] == [
+            {"identifier": "Automotive", "name": "Automotive 1024p", "kind": "emulator", "system": "Android", "version": "16", "state": "off", "targets": ["android"]},
+            {"identifier": "Wear_Round", "name": "Wear OS Large Round", "kind": "emulator", "system": "Android", "version": "16", "state": "off", "targets": ["android"]},
+            {"identifier": "desktop-head-unit", "name": "Desktop Head Unit", "kind": "head unit", "system": "Android Auto", "version": "2.1", "state": "off", "targets": []},
+        ]
+        with pytest.raises(UnsupportedTargetError, match=r'The virtual device "Wear_Round" is off. Start it from the Device Manager of Android Studio or with "emulator -avd Wear_Round"'):
+            AndroidLauncher(fixture.context).architectures("Wear_Round")
+        with pytest.raises(UnsupportedTargetError, match=r"The desktop head unit shows the car display of Android Auto from a connected phone, which runs the app."):
+            AndroidLauncher(fixture.context).architectures("desktop-head-unit")
 
     def test_a_run_builds_for_the_abi_of_the_device_it_plays_on(self, tmp_path, monkeypatch):
         fixture = AndroidFixture(tmp_path)

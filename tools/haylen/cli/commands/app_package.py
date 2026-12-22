@@ -18,7 +18,7 @@ from haylen.pipeline.report_printer import ReportPrinter
 
 class AppPackageCommand(Command):
     PATH = ("app", "package")
-    HELP = 'Build an app for a target, in the Release configuration by default, verify it and package it for distribution in a format of the backend of the target, such as "installer" or "steam" on Windows and Linux, and "bundle" or "apks" on Android, or in a format that a tool extension of a plugin adds. A build profile packages the app in every format that it names unless "--format" names one of them.'
+    HELP = 'Build an app for a target, in the Release configuration by default, verify it and package it for distribution in a format of the backend of the target, such as "installer" or "steam" on Windows and Linux, and "bundle", "wear", "automotive" or "apks" on Android, or in a format that a tool extension of a plugin adds. A build profile packages the app in every format that it names unless "--format" names one of them.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser, target_required=True, configuration=Configuration.RELEASE)

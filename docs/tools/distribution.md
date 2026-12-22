@@ -36,7 +36,7 @@ A target is a name that the commands take with `--target`. Each target belongs t
 | `ios`, `ios-simulator` | `apple` | iPhone and iPad, or their simulators. | Lua, C++ | macOS |
 | `tvos`, `tvos-simulator` | `apple` | Apple TV, or its simulator. | Lua, C++ | macOS |
 | `visionos`, `visionos-simulator` | `apple` | Apple Vision Pro, or its simulator. | Lua, C++ | macOS |
-| `android` | `android` | Phones, tablets and Android TV, from one APK. | Lua, C++ | macOS, Windows, Linux |
+| `android` | `android` | Phones, tablets and Android TV, from one APK, and the watches of Wear OS and the cars of Android Automotive OS in builds of their own. | Lua, C++ | macOS, Windows, Linux |
 | `web` | `web` | Browsers, through WebGPU or WebGL2. | Lua, C++ | macOS, Windows, Linux |
 | `windows` | `desktop` | Windows. | Lua, C++ | Windows |
 | `linux` | `desktop` | Linux. | Lua, C++ | Linux |
@@ -470,9 +470,39 @@ The manifest declares `HaylenActivity` with these attributes, which `activityAtt
 - `android:screenOrientation` from `orientation` of `haylen.json`, which the activity attributes may repeat but not change either.
 - The meta-data `android.app.lib_name` of the activity and `dev.haylen.library` of the application, both set to the native library of the app: `haylen`, the Lua player of the haylen library, for the debug builds of Lua apps, and `haylen-app`, the library of the app, for C++ apps and the release builds of Lua apps, whose APK leaves the Lua player out. GameActivity loads the library that the first names, and the engine loads the library that the second names when a plugin holds it before any activity starts, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes.
 - The meta-data `dev.haylen.statusBar`, which launches the activity with the status bar of `haylen.json` until the engine applies it. Without it, the status bar starts hidden.
-- The categories `LAUNCHER` and `LEANBACK_LAUNCHER` and the TV banner.
+- The categories `LAUNCHER` and `LEANBACK_LAUNCHER` and the TV banner, which a build for watches or cars changes, as [watches and cars](#watches-and-cars) describe.
 
 The manifest declares a touchscreen, the screen orientations, Android TV and a gamepad as optional features unless `features` requires one, so the same APK serves phones, tablets and Android TV. An app whose `category` is `game` declares `android:isGame`, which gives it the game mode and the game dashboard of Android, and `applicationAttributes` sets it to `false` for an app that wants neither. The links and notifications of the app go to `HaylenLinkActivity`, which the `haylen-links` library of the plugins that receive them declares with their intent filters. So an app without such plugins has no exported component besides its launcher activity. The manifest declares `HaylenPluginProvider`, which starts the plugin classes when the process starts, only for an app whose plugins have one.
+
+### Watches and cars
+
+The stores of watches and cars take a build of their own, whose manifest requires the hardware of those devices, so Google Play offers it to them alone. A build profile whose `formats` name `wear` builds the app for the watches of Wear OS, and one whose `formats` name `automotive` builds it for the cars of Android Automotive OS. Every other build serves phones, tablets and Android TV from one APK and packages as `bundle`.
+
+```json
+{
+    "profiles": {
+        "phone": {"formats": ["bundle"]},
+        "watch": {"formats": ["wear"]},
+        "car": {"formats": ["automotive"]}
+    }
+}
+```
+
+```sh
+haylen app package ~/apps/my-game --target android --profile watch
+haylen app package ~/apps/my-game --target android --profile car
+```
+
+Each profile builds in a folder of its own, so the same app builds once for each kind of device, and each bundle takes the name of its format in `dist/`, such as `com.example.game-wear.aab`. One build serves one kind of device, so a profile names at most one of `wear` and `automotive`, and a build packages only in the format of its devices, while `apks` installs the APK set of any build. The manifest of each build differs from the one of phones in these ways:
+
+| Build | Manifest |
+| --- | --- |
+| `wear` | Requires `android.hardware.type.watch`, marks the app with the meta-data `com.google.android.wearable.standalone`, so the watch runs it without an app on a paired phone, and adds the normal permission `WAKE_LOCK`. The app module depends on `dev.haylen:haylen-wear`, which follows the [ambient mode](../lua-api/window.md#windowambient) of the watch through the observer of Wear OS, so the apps for phones carry none of the libraries of Wear OS. The TV launcher, the TV banner and the optional feature of Android TV stay out. |
+| `automotive` | Requires `android.hardware.type.automotive`. The TV launcher, the TV banner and the optional feature of Android TV stay out. A car lists a media app and an app of templates through the service that it binds to, the media browser of a media app or the car app service of the Car App Library, so when a plugin brings such a service, the activity of the engine leaves the launcher, and the plugin that shows the templates declares the launcher of its own activity. |
+
+A key of `features` that makes the hardware of the build optional stops the preparation, since the build exists for those devices. The ambient mode needs `WAKE_LOCK`, so a watch app that removes it in `removedPermissions` stays on the screen without an ambient mode of its own and logs once what is missing. The verification of a build for watches or cars checks that the merged manifest requires the hardware of its devices and holds what its format adds, the meta-data of the standalone app, `WAKE_LOCK` and the library of the ambient mode on watches.
+
+The command `haylen devices` lists the emulators of watches and cars that the Device Manager of Android Studio made on this machine while they are off, and the desktop head unit of Android Auto when the Android SDK holds it, so their names are at hand. A run plays on an emulator once it runs, and on the head unit through the phone that it connects to, as the error of `--device` says for each.
 
 The resources are vector drawables of the Haylen brand. The adaptive launcher icon has the gradient symbol inside the safe zone of its foreground, over `ic_launcher_background`, the navy `#07112F` of the brand. Its monochrome layer has the silhouette of the symbol, which launchers tint for themed icons. The Android TV banner shows the horizontal logo with its white wordmark on the same navy.
 
@@ -811,6 +841,7 @@ haylen app package ~/apps/my-game --target windows --format installer
 haylen app package ~/apps/my-game --target linux --format installer -o ~/releases/my-game
 haylen app package ~/apps/my-game --target windows --format msix
 haylen app package ~/apps/my-game --target android --format bundle
+haylen app package ~/apps/my-game --target android --profile watch --format wear
 haylen app package ~/apps/my-game --target android --format apks --option device=emulator-5554
 ```
 
@@ -823,7 +854,8 @@ The command `app package` builds an app in the Release configuration, verifies i
 | `windows` | `msix` | `<executable>-<version>-<architecture>.msix`, the MSIX package that Windows installs with a double click and the Microsoft Store takes, as the next paragraphs describe. |
 | `windows`, `linux` | `steam` | The depots and build scripts of SteamPipe, the upload system of Steam, as the next section describes. |
 | `server` | `container` | The container image `<executable>:<version>` of a Linux server, which Docker builds from the `Dockerfile` of the project of the server, with the build folder of the image in `<executable>-container/`, as the [dedicated server guide](../network/dedicated-server.md#building-and-publishing-the-server) describes. |
-| `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs. |
+| `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs, for phones, tablets and Android TV. |
+| `android` | `wear`, `automotive` | The Android App Bundle of a build for watches or cars, which a build profile of that format builds, as [watches and cars](#watches-and-cars) describe. |
 | `android` | `apks` | The APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed on the device that the option `device` names. |
 
 Inno Setup makes the Windows installer for several reasons. It is free, it has had regular releases for more than two decades, it compiles a script from the command line, which CPack writes, and it signs the installer and its uninstaller through the signing command it receives. MSI packages suit software that companies deploy to many machines, while an app for people needs a plain installer.
@@ -1182,7 +1214,7 @@ The text fields of the page keep what a person needs: the hidden fields of the [
 | tvOS | Supported | tvOS 16.3 and later, on Apple TV and its simulator, with the Siri Remote and game controllers. |
 | visionOS | Supported | visionOS 1.0 and later, on Apple Vision Pro and its simulator, which builds with the visionOS slices of `Haylen.xcframework` and draws through Metal in a window of the shared space. Scripts see the app as an iOS app, `haylen.platform` is `'ios'`, and the app takes the native libraries and the plugins that list `visionos`. The window has no orientation, status bar or launch screen, and the keyboard floats apart from it. An app whose `xr.modes` names an immersive mode runs from visionOS 26, whose scenes host the [immersive spaces](../xr/visionos.md) of its sessions. The GPU tests and the whole test project passed on the Apple Vision Pro simulator of visionOS 27, the immersive spaces have not run on it yet, and no physical Apple Vision Pro ran it. |
 | watchOS | Not possible | The watchOS 27 SDK has no Metal, MetalKit, GameController or AudioToolbox, which the renderer, the input and the audio of the engine need. |
-| Android | Supported | Phones, tablets and Android TV from one APK, on arm64-v8a, armeabi-v7a and x86_64, Android 8.1 (API 27) and later. |
+| Android | Supported | Phones, tablets and Android TV from one APK, on arm64-v8a, armeabi-v7a and x86_64, Android 8.1 (API 27) and later. The watches of Wear OS and the cars of Android Automotive OS run builds of their own, as [watches and cars](#watches-and-cars) describe. |
 | Web | Supported | Desktop and mobile browsers with WebGPU or WebGL2 and the exception handling and SIMD instructions of WebAssembly, which Chrome 95, Firefox 100 and Safari 16.4 all have, since Lua unwinds its errors and yields through exceptions and every target of the web build, apps included, compiles with SIMD. Sound needs `AudioWorklet`, which browsers offer only to pages served over https or from localhost, and apps on other pages run without sound. |
 | x64 processors | Supported | x86-64-v2 and later, the processors that run SSE4.2 and POPCNT, which every x64 processor made since 2011 runs, on Windows, Linux, the Intel Macs of macOS, the x86_64 slices of the Apple simulators and the `x86_64` ABI of Android. Libraries that pick their SIMD instructions when they compile use them, such as Jolt Physics, the backend of 3D physics, so every x64 target of the engine and its dependencies, and app code through the engine target, compiles with `-msse4.2 -mpopcnt`, which gives the inline functions that the objects of a program share one code, while MSVC compiles the intrinsics of those instructions without a flag of its own. The entry points of Windows and Linux, the desktop player, the apps and `haylen-headless`, check CPUID as their first statement and stop with a sentence that names the instructions the processor lacks, in a message box on Windows and on the standard error on Linux. The static initializers of the program run before that statement and compile with those instructions too, so on a processor without them a static initializer that the compiler gave one of them may stop the app before the check. Every Mac that runs macOS 14, the translation of Apple silicon and the `x86_64` ABI of Android run both instructions, so they check nothing. |
 | Game consoles | Through a port | A console needs a [port](../platform/ports.md) that a developer with access to its SDK writes in a private repository, since those SDKs come under licenses that keep their code out of this repository. The repository holds the mechanism of ports and a test port that runs on a desktop, and no port of a console. |

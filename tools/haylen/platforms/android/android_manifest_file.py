@@ -8,12 +8,13 @@ from haylen.model.core_contributions import CoreContributions
 from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
+from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -27,6 +28,8 @@ class AndroidManifestFile:
         "android.software.leanback": False,
         "android.hardware.gamepad": False,
     }
+    # The feature of Android TV, which a build that no TV runs leaves out.
+    TELEVISION_FEATURE = "android.software.leanback"
     # The permissions of the broker of OpenXR runtimes, which Android grants at the install without asking and which the loader of OpenXR needs to reach the runtime of the headset.
     OPEN_XR_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
     # The features of OpenXR and of the head tracking of headsets, which an app of OpenXR uses without requiring them, so phones and tablets still run it.
@@ -165,6 +168,51 @@ class AndroidManifestFile:
         )
 
     @staticmethod
+    def features(product: ResolvedProduct, manifest: Mapping[str, object], form_factor: AndroidFormFactor, open_xr: bool) -> dict[str, bool]:
+        """The features of the manifest: the ones that the app uses without requiring them, but the TV on a build that no TV runs, the hardware that a build for watches or cars requires and the ones that `features` gives, which fails for a feature that the devices of the build require and `features` does not."""
+        features = {name: required for name, required in AndroidManifestFile.DEFAULT_FEATURES.items() if form_factor.is_television or name != AndroidManifestFile.TELEVISION_FEATURE}
+        if open_xr:
+            features |= AndroidManifestFile.OPEN_XR_FEATURES
+        if form_factor.feature is not None:
+            features[form_factor.feature] = True
+        given = dict(manifest.get("features", {}))
+        if form_factor.feature is not None and given.get(form_factor.feature) is False:
+            app = product.app
+            raise InvalidManifestError(
+                f'The key "platforms.android.manifest.features.{form_factor.feature}" of `{app.origin}` is false, while the format "{form_factor.package_format}" of the profile "{app.profile.name}" builds the app for the devices that require it. Remove the key.',
+                origin=app.origin,
+            )
+        return features | given
+
+    @staticmethod
+    def form_factor(form_factor: AndroidFormFactor) -> str:
+        """The meta-data of the application that the devices of the build read, such as the mark of an app for watches that runs without a phone."""
+        lines = []
+        for name in form_factor.meta_data:
+            lines += [
+                "        <!-- The devices of the build read this meta-data, such as a watch that runs the app without an app on a paired phone. -->",
+                "        <meta-data",
+                f'            android:name="{name}"',
+                '            android:value="true" />',
+            ]
+        return "\n".join(lines)
+
+    @staticmethod
+    def launcher(product: ResolvedProduct, form_factor: AndroidFormFactor, immersive: bool) -> str:
+        """The intent filter through which the launchers of the devices list the activity, the launcher of Android TV on a build that TVs run and the launcher of the headsets of OpenXR for an app that starts immersive, or nothing on a car that lists the app through the service of a plugin."""
+        if not form_factor.has_launcher(product):
+            return "            <!-- The car lists the app through the service of a plugin that it binds to, such as a media browser or a car app service, so its launcher leaves the activity out. -->"
+        categories = ["android.intent.category.LAUNCHER"]
+        if form_factor.is_television:
+            categories.append("android.intent.category.LEANBACK_LAUNCHER")
+        if immersive:
+            categories.append(AndroidManifestFile.OPEN_XR_CATEGORY)
+        lines = ["            <intent-filter>", '                <action android:name="android.intent.action.MAIN" />']
+        lines += [f'                <category android:name="{category}" />' for category in categories]
+        lines.append("            </intent-filter>")
+        return "\n".join(lines)
+
+    @staticmethod
     def url_schemes(product: ResolvedProduct) -> tuple[str, ...]:
         """The schemes of the `urlScheme` contributions, whose links open the app."""
         return tuple(str(contribution.field("scheme")) for contribution in product.primary.of_type(CoreContributions.URL_SCHEME))
@@ -221,18 +269,16 @@ class AndroidManifestFile:
 
         open_xr = AndroidManifestFile.uses_open_xr(product)
         start = AndroidManifestFile.xr_start(product, open_xr)
-        defaults = AndroidManifestFile.DEFAULT_PERMISSIONS + (AndroidManifestFile.OPEN_XR_PERMISSIONS if open_xr else ())
+        form_factor = AndroidFormFactor.of(product)
+        defaults = AndroidManifestFile.DEFAULT_PERMISSIONS + form_factor.permissions + (AndroidManifestFile.OPEN_XR_PERMISSIONS if open_xr else ())
         permissions = {name: name for name in defaults} | added
         lines = [AndroidManifestFile.permission_line(entry) for name, entry in permissions.items() if name not in removed]
         lines += [f'    <uses-permission android:name="{AndroidTemplate.xml(permission)}" tools:node="remove" />' for permission in removed]
 
-        attributes = {
-            "banner": "@drawable/banner",
-            "enableOnBackInvokedCallback": "true",
-            "icon": "@mipmap/ic_launcher",
-            "label": AndroidTemplate.text(app.name),
-            "theme": "@style/Theme.Haylen.Splash",
-        }
+        attributes = {"enableOnBackInvokedCallback": "true", "icon": "@mipmap/ic_launcher", "label": AndroidTemplate.text(app.name), "theme": "@style/Theme.Haylen.Splash"}
+        # The launcher of Android TV shows the banner of the app.
+        if form_factor.is_television:
+            attributes = {"banner": "@drawable/banner", **attributes}
         category = AndroidManifestFile.CATEGORIES.get(app.category) if app.category is not None else None
         if category is not None:
             attributes["appCategory"] = category
@@ -242,7 +288,7 @@ class AndroidManifestFile:
         for name, value in manifest.get("applicationAttributes", {}).items():
             attributes[name] = AndroidTemplate.xml(str(value))
 
-        features = {**AndroidManifestFile.DEFAULT_FEATURES, **(AndroidManifestFile.OPEN_XR_FEATURES if open_xr else {}), **manifest.get("features", {})}
+        features = AndroidManifestFile.features(product, manifest, form_factor, open_xr)
         tokens = {
             "PERMISSIONS": "\n".join(lines),
             "FEATURES": "\n".join(f'    <uses-feature android:name="{AndroidTemplate.xml(name)}" android:required="{str(required).lower()}" />' for name, required in features.items()),
@@ -251,7 +297,8 @@ class AndroidManifestFile:
             "QUERIES": AndroidManifestFile.open_xr_queries() if open_xr else "",
             "XR_APPLICATION": AndroidManifestFile.xr_application(start) if open_xr else "",
             "XR_ACTIVITY": AndroidManifestFile.xr_activity(start) if open_xr else "",
-            "IMMERSIVE": f'                <category android:name="{AndroidManifestFile.OPEN_XR_CATEGORY}" />' if open_xr and start == "immersive" else "",
+            "FORM_FACTOR": AndroidManifestFile.form_factor(form_factor),
+            "LAUNCHER": AndroidManifestFile.launcher(product, form_factor, open_xr and start == "immersive"),
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
             "PLUGINS": AndroidManifestFile.provider(product),

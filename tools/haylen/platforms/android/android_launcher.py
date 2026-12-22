@@ -17,6 +17,7 @@ from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
+from haylen.toolchains.android_virtual_devices import AndroidVirtualDevices
 
 
 class AndroidLauncher:
@@ -35,6 +36,9 @@ class AndroidLauncher:
     # The bound of a command of adb that asks a device a question or undoes a setting.
     ANSWER_SECONDS = 30
     SYSTEM = "Android"
+    ANDROID_AUTO = "Android Auto"
+    # The state of a virtual device that no emulator runs and of the desktop head unit, which the developer starts.
+    OFF = "off"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -42,7 +46,7 @@ class AndroidLauncher:
         self.bridge = AndroidDebugBridge(context, self.sdk)
 
     def devices(self) -> tuple[Device, ...]:
-        """The devices and emulators that adb reaches, with their model or virtual device and their version of Android, and the ones it cannot use yet with their state."""
+        """The devices and emulators that adb reaches, with their model or virtual device and their version of Android, and the ones it cannot use yet with their state, then the virtual devices of this machine that no emulator runs, such as the emulators of watches of Wear OS and of cars of Android Automotive OS, and the desktop head unit of Android Auto, all off, since a run reaches only what runs."""
         found = []
         for line in self.context.process.capture([self.sdk.adb, "devices"]).splitlines()[1:]:
             if not line.strip():
@@ -54,7 +58,48 @@ class AndroidLauncher:
                 continue
             version = self.bridge.property(serial, "ro.build.version.release")
             found.append(Device(identifier=serial, name=self.bridge.name(serial), kind=kind, system=AndroidLauncher.SYSTEM, version=version, state="ready", targets=(AndroidPlatform.TARGET.name,)))
+
+        running = {device.name for device in found if device.kind == "emulator"}
+        virtual = AndroidVirtualDevices(self.sdk)
+        for entry in virtual.entries():
+            if entry.name not in running:
+                found.append(
+                    Device(
+                        identifier=entry.name,
+                        name=entry.display_name,
+                        kind="emulator",
+                        system=AndroidLauncher.SYSTEM,
+                        version=entry.version,
+                        state=AndroidLauncher.OFF,
+                        targets=(AndroidPlatform.TARGET.name,),
+                    )
+                )
+        head_unit = virtual.head_unit_version()
+        if head_unit is not None:
+            found.append(
+                Device(
+                    identifier=AndroidVirtualDevices.HEAD_UNIT_PROGRAM,
+                    name="Desktop Head Unit",
+                    kind="head unit",
+                    system=AndroidLauncher.ANDROID_AUTO,
+                    version=head_unit,
+                    state=AndroidLauncher.OFF,
+                    targets=(),
+                )
+            )
         return tuple(found)
+
+    def serial(self, requested: str | None) -> str:
+        """The connected device that a run plays on, which `--device` names or which is the only one connected. A virtual device that no emulator runs and the desktop head unit, which `haylen devices` lists, need a step of the developer first, which the error names."""
+        if requested == AndroidVirtualDevices.HEAD_UNIT_PROGRAM:
+            raise UnsupportedTargetError(
+                f'The desktop head unit shows the car display of Android Auto from a connected phone, which runs the app. Run the app on the phone with "--device", then start "{AndroidVirtualDevices.HEAD_UNIT_PROGRAM}" from the Android SDK and connect it to the phone.'
+            )
+        if requested and requested not in self.bridge.devices() and AndroidVirtualDevices(self.sdk).entry(requested) is not None:
+            raise UnsupportedTargetError(
+                f'The virtual device "{requested}" is off. Start it from the Device Manager of Android Studio or with "emulator -avd {requested}", then run the command again.'
+            )
+        return self.bridge.device(requested)
 
     @staticmethod
     def log_line(line: str) -> str | None:
@@ -73,11 +118,11 @@ class AndroidLauncher:
 
     def architectures(self, requested: str | None) -> tuple[str, ...]:
         """The ABI of the connected device that a run plays on, the one that `--device` names or the only one connected, which the run builds alone, as a debug build for one device does on Android."""
-        return (self.bridge.abi(self.bridge.device(requested)),)
+        return (self.bridge.abi(self.serial(requested)),)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         resolved = product.prepared.product
-        serial = self.bridge.device(launch.device)
+        serial = self.serial(launch.device)
         abi = self.bridge.abi(serial)
         abis = [project.target.abi for project in resolved.projects]
         if abi not in abis:

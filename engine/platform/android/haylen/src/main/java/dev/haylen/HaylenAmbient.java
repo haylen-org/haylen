@@ -1,15 +1,18 @@
 package dev.haylen;
 
+import android.Manifest;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.util.Log;
 import androidx.activity.ComponentActivity;
+import dev.haylen.plugin.HaylenRequirements;
 
 // Hands the engine the ambient mode of the screen of a watch, from the source that the meta-data `dev.haylen.ambient` of the application names, which the library `haylen-wear` declares.
 final class HaylenAmbient implements HaylenAmbientSource.Listener {
     private static final String SOURCE_META_DATA = "dev.haylen.ambient";
 
-    // A watch whose app carries no source keeps the app on its screen without an ambient mode of its own, and every other device has none.
+    // A watch whose app carries no source, or lacks the permission that the source holds the screen on with, keeps the app on its screen without an ambient mode of its own, and every other device has none.
     static void start(ComponentActivity activity) {
         if (!activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)) {
             return;
@@ -17,6 +20,12 @@ final class HaylenAmbient implements HaylenAmbientSource.Listener {
 
         String name = sourceName(activity);
         if (name == null) {
+            return;
+        }
+
+        HaylenRuntimeRequirements requirements = new HaylenRuntimeRequirements(activity, "The ambient mode of the watch");
+        if (!requirements.hasPermission(Manifest.permission.WAKE_LOCK)) {
+            requirements.report(HaylenRequirements.Requirement.permission(Manifest.permission.WAKE_LOCK), Log.WARN, "the app stays on the screen of the watch without an ambient mode of its own");
             return;
         }
 

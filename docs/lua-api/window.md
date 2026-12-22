@@ -864,7 +864,7 @@ Many watches have a round screen, whose corners show nothing. The window tells w
 
 | Platform | Where the shape comes from |
 | --- | --- |
-| Android | `Configuration.isScreenRound()`, which Wear OS reports for a round watch. |
+| Android | `Configuration.isScreenRound()`, which Wear OS reports for a round watch. A flat edge at the bottom of the circle comes as a cutout of the display or an inset of the system, which the safe area keeps clear of too. |
 | Every other platform | None. Their screens are rectangles, unless the safe area simulation `'watchRound'` of [`viewport.setSafeAreaSimulation`](viewport.md#viewportsetsafeareasimulationvalue) imitates a round watch. |
 
 #### window.round()
@@ -891,7 +891,7 @@ A watch dims its screen when the person lowers the wrist, and keeps showing the 
 
 | Platform | Where the mode comes from |
 | --- | --- |
-| Android | The ambient lifecycle observer of the library `haylen-wear` of the Android SDK, on a watch whose app links that library. The observer also tells whether the screen shows few colors in the ambient mode and whether it needs protection from burn-in. A watch app without the library hears no ambient mode. |
+| Android | The ambient lifecycle observer of the library `haylen-wear` of the Android SDK, on a watch whose app links that library, which a build of the format `wear` does, as [watches and cars](../tools/distribution.md#watches-and-cars) describe. The observer holds the screen on with the permission `WAKE_LOCK`, and an app without it hears no ambient mode and logs once what is missing. The observer also tells whether the screen shows few colors in the ambient mode and whether it needs protection from burn-in. A watch app without the library hears no ambient mode. |
 | Every other platform | None. The mode is never active there. |
 
 #### window.ambient()

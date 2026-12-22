@@ -23,6 +23,7 @@ from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_contributions import AndroidContributions
+from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
@@ -271,6 +272,8 @@ class AndroidProject:
     def dependencies(self) -> str:
         version = self.product.primary.sdk.manifest.engine_version
         lines = [f'    implementation("dev.haylen:{AndroidProject.ENGINE_LIBRARY}:{version}")']
+        # A build for watches follows their ambient mode through the `haylen-wear` library, which only it carries.
+        lines += [f'    implementation("dev.haylen:{library}:{version}")' for library in AndroidFormFactor.of(self.product).libraries]
         # The link activity of the URL schemes comes from the `haylen-links` library.
         if AndroidManifestFile.url_schemes(self.product):
             lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')

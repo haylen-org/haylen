@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 class AndroidModuleManifest:
-    """The manifest of the Android library module of a plugin, read for what it brings to the merged manifest of the app, its permissions, its components and its meta-data, with the names that start with a dot completed by the namespace of the module."""
+    """The manifest of the Android library module of a plugin, read for what it brings to the merged manifest of the app, its permissions, its components, its meta-data and the actions that bind its services, with the names that start with a dot completed by the namespace of the module."""
 
     ANDROID = "{http://schemas.android.com/apk/res/android}"
     TOOLS = "{http://schemas.android.com/tools}"
@@ -24,6 +24,12 @@ class AndroidModuleManifest:
                 continue
             needs.append((element.tag, AndroidModuleManifest.completed(module, name)))
         return needs
+
+    @staticmethod
+    def service_actions(module: Path) -> frozenset[str]:
+        """The actions of the intent filters of the services that the module declares, through which the system binds them, such as the media browser that the media center of a car binds."""
+        services = AndroidModuleManifest.root(module).iter("service")
+        return frozenset(action.get(f"{AndroidModuleManifest.ANDROID}name", "") for service in services for action in service.iter("action"))
 
     @staticmethod
     def root(module: Path) -> xml.etree.ElementTree.Element:

@@ -1,6 +1,7 @@
 import json
 from functools import partial
 from pathlib import Path
+from types import MappingProxyType
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_entry import ReleaseEntry
@@ -19,6 +20,7 @@ from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
+from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
@@ -30,7 +32,7 @@ from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidVerifier:
-    """Checks a built Android app against what the engine and every plugin need: the library that the activity loads and the native libraries for every ABI of the product, the JNI functions of every native method of the classes of the engine in the library that the activity loads, the system libraries that it needs, the merged manifest with the activity of the engine, the provider of plugins and what every plugin module declares, and in a release the protected release that the APK holds, its shards stored uncompressed and the asset packs of the bundle."""
+    """Checks a built Android app against what the engine and every plugin need: the library that the activity loads and the native libraries for every ABI of the product, the JNI functions of every native method of the classes of the engine in the library that the activity loads, the system libraries that it needs, the merged manifest with the activity of the engine, the provider of plugins, what every plugin module declares and, in a build for watches or cars, the hardware of those devices that it requires with what their format adds, and in a release the protected release that the APK holds, its shards stored uncompressed and the asset packs of the bundle."""
 
     SOURCE = "android"
     # The JNI entry that loads the runtime, which registers the natives of the data views of Varn.
@@ -38,6 +40,8 @@ class AndroidVerifier:
     LISTED_NATIVES = 3
     # The folder of a bundle where Gradle puts the debug information of the native libraries, which Google Play reads.
     BUNDLE_SYMBOLS = "BUNDLE-METADATA/com.android.tools.build.debugsymbols"
+    # The meta-data through which an Android library of the engine names its class, which shows that the merged manifest holds the library.
+    LIBRARY_MARKS = MappingProxyType({"haylen-wear": "dev.haylen.ambient"})
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -47,6 +51,9 @@ class AndroidVerifier:
         apk = AndroidApk(product.path)
         entries = apk.entries()
         checks = [*self.libraries(product, entries), *self.natives(product, apk, entries), *self.system_libraries(product, apk, entries), *self.manifest(product, apk)]
+        form_factor = AndroidFormFactor.of(resolved)
+        if form_factor.feature is not None:
+            checks.append(self.devices(form_factor, apk))
         if resolved.configuration is Configuration.RELEASE:
             checks += self.release(product, apk, entries)
             checks += self.symbols(product, apk, entries)
@@ -158,6 +165,11 @@ class AndroidVerifier:
         merged = apk.manifest(self.context)
         removed = AndroidManifestFile.removed_permissions(resolved)
         needs = [("Haylen", "activity", "dev.haylen.HaylenActivity")]
+        form_factor = AndroidFormFactor.of(resolved)
+        devices = f'The format "{form_factor.package_format}"'
+        needs += [(devices, "uses-permission", permission) for permission in form_factor.permissions]
+        needs += [(devices, "meta-data", name) for name in form_factor.meta_data]
+        needs += [(devices, "meta-data", AndroidVerifier.LIBRARY_MARKS[library]) for library in form_factor.libraries]
         # The provider loads the plugin classes that the Android parts name, so a plugin without one, such as a module that only adds an intent filter, needs no provider.
         parts = [(plugin, plugin.part(PluginPart.ANDROID)) for plugin in resolved.plugins if plugin.part(PluginPart.ANDROID) is not None]
         classes = sorted(str(part.field("class")) for _, part in parts if part.field("class") is not None)
@@ -180,6 +192,13 @@ class AndroidVerifier:
         if not any(check.outcome is VerificationCheck.Outcome.FAILED for check in checks):
             checks.append(VerificationCheck.passed("manifest", "The merged manifest holds what the engine and every plugin need.", AndroidVerifier.SOURCE))
         return checks
+
+    def devices(self, form_factor: AndroidFormFactor, apk: AndroidApk) -> VerificationCheck:
+        """Checks that the merged manifest of a build for watches or cars requires the hardware of those devices, so Google Play offers the bundle to them alone."""
+        if form_factor.feature not in apk.required_features(self.context):
+            detail = f'The merged manifest of the built app does not require "{form_factor.feature}", so Google Play would offer the bundle of the format "{form_factor.package_format}" to other devices than {form_factor.devices}. Prepare the app again.'
+            return VerificationCheck.failed("devices", detail, AndroidVerifier.SOURCE)
+        return VerificationCheck.passed("devices", f'The merged manifest requires "{form_factor.feature}", so Google Play offers the app to {form_factor.devices} alone.', AndroidVerifier.SOURCE)
 
     def release(self, product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
         """Inspects the protected release that the APK holds, and checks that the APK and the bundle hold every shard of the asset packs of the project."""

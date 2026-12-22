@@ -1,0 +1,58 @@
+from enum import Enum, nonmember
+
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.model.plugin_part import PluginPart
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
+
+
+class AndroidFormFactor(Enum):
+    """The devices that one Android build runs on, which the package formats of its build profile choose. A build runs on phones, tablets and Android TV from one APK and packages as `bundle`, unless its profile ships the format `wear` of the watches of Wear OS or `automotive` of the cars of Android Automotive OS, whose stores take a build of their own that requires the hardware of those devices, so the same app builds once with each profile. Each one holds its package format, its devices in words, the hardware feature that its manifest requires, the permissions and the Android libraries of the engine that it adds and the meta-data of its application."""
+
+    DEFAULT = ("bundle", "phones, tablets and Android TV", None, (), (), ())
+    # The observer of the ambient mode of Wear OS in the library `haylen-wear` holds the screen on with the normal permission `WAKE_LOCK`, and the meta-data marks an app for watches that runs without an app on a paired phone.
+    WEAR = ("wear", "the watches of Wear OS", "android.hardware.type.watch", ("android.permission.WAKE_LOCK",), ("haylen-wear",), ("com.google.android.wearable.standalone",))
+    AUTOMOTIVE = ("automotive", "the cars of Android Automotive OS", "android.hardware.type.automotive", (), (), ())
+
+    # The actions of the services through which a car shows an app without its activity: the media center of the car binds the media browser of a media app, and the host of the Car App Library binds the car app service of an app of templates.
+    CAR_SERVICES = nonmember(
+        frozenset({"android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService", "androidx.media3.session.MediaSessionService", "androidx.car.app.CarAppService"})
+    )
+
+    def __init__(self, package_format: str, devices: str, feature: str | None, permissions: tuple[str, ...], libraries: tuple[str, ...], meta_data: tuple[str, ...]) -> None:
+        self.package_format = package_format
+        self.devices = devices
+        self.feature = feature
+        self.permissions = permissions
+        self.libraries = libraries
+        self.meta_data = meta_data
+
+    @staticmethod
+    def of(product: ResolvedProduct) -> AndroidFormFactor:
+        """The devices of a build, from the formats of its build profile, which name `wear` or `automotive` alone among the formats of Android bundles, since one build cannot be two of them."""
+        app = product.app
+        if app.profile is None:
+            return AndroidFormFactor.DEFAULT
+        named = [factor for factor in AndroidFormFactor if factor.package_format in app.profile.formats]
+        if len(named) > 1:
+            listed = " and ".join(f'"{factor.package_format}"' for factor in named)
+            raise InvalidManifestError(
+                f'The key "profiles.{app.profile.name}.formats" of `{app.origin}` names the Android formats {listed}, while each one packages a build for other devices. Give each format a profile of its own.',
+                origin=app.origin,
+            )
+        return named[0] if named else AndroidFormFactor.DEFAULT
+
+    @property
+    def is_television(self) -> bool:
+        """Whether Android TV runs the build, which then lists it in the launcher of the TV with its banner."""
+        return self is AndroidFormFactor.DEFAULT
+
+    def has_launcher(self, product: ResolvedProduct) -> bool:
+        """Whether the launcher of the devices lists the activity of the engine. A car lists a media app and an app of templates through the service of the plugin that the car binds to, so a build for cars whose plugins bring such a service leaves the activity out of the launcher."""
+        if self is not AndroidFormFactor.AUTOMOTIVE:
+            return True
+        for plugin in product.plugins:
+            part = plugin.part(PluginPart.ANDROID)
+            if part is not None and AndroidModuleManifest.service_actions(plugin.folder / str(part.field("module"))) & AndroidFormFactor.CAR_SERVICES:
+                return False
+        return True

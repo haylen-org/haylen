@@ -206,7 +206,7 @@ The key `profiles` maps the name of every build profile of the app, in camelCase
 | `plugins` | The plugins that the profile adds, by their id, each with the entry of a plugin of `plugins`. A plugin that `plugins` already lists stops the command, since the profile gives its parameters in `parameters`. |
 | `removePlugins` | The ids of the plugins of `plugins` that the profile leaves out. |
 | `parameters` | The values that the profile gives the parameters of its plugins, by the id of the plugin, over the values of `plugins`. |
-| `formats` | The package formats that the profile ships, such as `["steam"]`, which `haylen app package` makes when it names no format. |
+| `formats` | The package formats that the profile ships, such as `["steam"]`, which `haylen app package` makes when it names no format. The Android formats `wear` and `automotive` also build the app for watches or cars, so a profile names at most one of them, as [watches and cars](../tools/distribution.md#watches-and-cars) describe. |
 
 ```json
 {

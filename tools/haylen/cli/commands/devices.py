@@ -16,7 +16,7 @@ class DevicesCommand(Command):
 
     # The states that the backends report, by their sign: ready to launch an app, off until a run starts it, and every other state, which keeps a run from reaching the device.
     READY = frozenset({"ready", "booted", "connected"})
-    IDLE = frozenset({"shutdown"})
+    IDLE = frozenset({"shutdown", "off"})
     COLUMNS = (
         Terminal.Column("Name", shrink=1),
         Terminal.Column("Kind"),

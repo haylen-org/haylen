@@ -13,6 +13,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
+from haylen.toolchains.android_virtual_devices import AndroidVirtualDevices
 
 
 class AndroidTestDevice:
@@ -52,10 +53,9 @@ class AndroidTestDevice:
 
     def virtual_device_abi(self, name: str) -> str:
         """The ABI of a virtual device, from the configuration that Android Studio writes for it."""
-        folder = Path(self.context.environment.get("ANDROID_AVD_HOME", Path.home() / ".android" / "avd"))
-        for line in (folder / f"{name}.avd" / "config.ini").read_text(encoding="utf-8").splitlines():
-            if line.startswith("abi.type="):
-                return line.split("=", 1)[1].strip()
+        entry = AndroidVirtualDevices(self.sdk).entry(name)
+        if entry is not None and entry.abi:
+            return entry.abi
         raise UnsupportedTargetError(f'The virtual device "{name}" names no ABI in its configuration. Create it again with the Device Manager of Android Studio.')
 
     @staticmethod
