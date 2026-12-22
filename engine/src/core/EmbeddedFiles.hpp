@@ -78,7 +78,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getJsonHighlightRules();
     [[nodiscard]] static std::span<const std::uint8_t> getShaderHighlightRules();
 
-    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted, of the material that shows the depth of a render target as gray, of the tone mapping of the image tests of 3D, of the surface of those tests that moves its vertices and cuts itself by a texture, of the sphere that a surface and a raw shader march to, of the surface whose gray follows the time of the world, of the raw shader that reads its uniforms and texture and of the post material that tints and stripes the image, the glTF files of the grid of materials and of the textured cube of the reference cases of 3D and the textures of Basis Universal in ETC1S and in UASTC, which only `haylen-gpu-tests` embeds.
+    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted, of the material that shows the depth of a render target as gray, of the tone mapping of the image tests of 3D, of the surface of those tests that moves its vertices and cuts itself by a texture, of the sphere that a surface and a raw shader march to, of the surface whose gray follows the time of the world, of the raw shader that reads its uniforms and texture and of the post material that tints and stripes the image, the glTF files of the grid of materials, of the textured cube and of the core of glTF, its modes of primitives, types of accessors, samplers, cameras and lights, morph targets, skin and hierarchy, of the reference cases of 3D and the textures of Basis Universal in ETC1S and in UASTC, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShiftShader();
@@ -92,6 +92,13 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getPostScanlinesShader();
     [[nodiscard]] static std::span<const std::uint8_t> getMaterialGridModel();
     [[nodiscard]] static std::span<const std::uint8_t> getTexturedMaterialsModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getPrimitiveModesModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getAccessorTypesModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getSamplersModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getCameraLightModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getMorphModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getCharacterModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getHierarchyModel();
     [[nodiscard]] static std::span<const std::uint8_t> getBasisOpaqueTexture();
     [[nodiscard]] static std::span<const std::uint8_t> getBasisAlphaTexture();
 };

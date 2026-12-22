@@ -106,9 +106,16 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 # The post materials of the image tests of 3D compile into their programs and the variants that their sources declare, the way the tooling compiles the post materials of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-scanlines.glsl" SYMBOL getPostScanlinesShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-glow.glsl" SYMBOL getPostGlowShader)
-# The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
+# The reference cases of the 3D renderer read the glTF files of the grid of materials, of the textured cube and of the core of glTF from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/primitive-modes.gltf" getPrimitiveModesModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/accessor-types.gltf" getAccessorTypesModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/samplers.gltf" getSamplersModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/camera-light.gltf" getCameraLightModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/morph.glb" getMorphModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/character.glb" getCharacterModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/hierarchy.glb" getHierarchyModel)
 # The textures of Basis Universal reach every device from the program itself, which transcodes them to the formats that the device samples.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-opaque-etc1s.ktx2" getBasisOpaqueTexture)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-alpha-uastc.ktx2" getBasisAlphaTexture)

@@ -21,17 +21,24 @@
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -41,14 +48,18 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::gpu {
 
-// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing and flat colors that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
+// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, the files of the core of glTF drawn through the models of the 3D graphics plugin, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing and flat colors that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
 class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
   protected:
     static constexpr int kSize = 64;
@@ -101,6 +112,8 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
     // The world, the meshes and the engine with its device go before the surface they draw into.
     void TearDown() override {
         world.reset();
+        nodesWorld.reset();
+        model = {};
         target = {};
         fixture.reset();
         surface.reset();
@@ -360,12 +373,78 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         camera.lookAt({0.0F, 0.0F, -1.0F});
     }
 
+    // The glTF files of the core of the format, each drawn through a model of the 3D graphics plugin in the world of nodes whose render world the view draws.
+    struct ModelCase {
+        std::string_view name;
+        std::span<const std::uint8_t> bytes;
+    };
+
+    // Makes the model of the glTF file as the asset `model3d` makes it, places it in a tree of a new world of nodes, whose render world the view then draws, and returns its root.
+    nodes3d::Node3D placeModel(const ModelCase& file) {
+        graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+        const gltf::Document document = gltf::Reader::read(file.bytes, file.name);
+        const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
+        model = graphics3d::Graphics3DPlugin::createModel(fixture->engine().getGraphics(), graphics3d::ModelData3D::fromGltf(document, capabilities));
+        nodesWorld = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
+        world = graphics.getRenderWorld(*nodesWorld);
+        return graphics.instantiate(model, *nodesWorld->getTree<nodes3d::NodeTree3D>(), {}, {});
+    }
+
+    // The box of every mesh of the model at its node in the rest of the file.
+    [[nodiscard]] math::Box3D getModelBox() const {
+        const std::span<const graphics3d::ModelData3D::Node> nodes = model.getNodes();
+        std::optional<math::Box3D> box;
+        for (const graphics3d::ModelData3D::Node& node : nodes) {
+            if (!node.mesh) {
+                continue;
+            }
+
+            math::Mat4 placement = node.transform.toMatrix();
+            for (std::optional<std::size_t> parent = node.parent; parent; parent = nodes[*parent].parent) {
+                placement = nodes[*parent].transform.toMatrix() * placement;
+            }
+
+            const math::Box3D placed = model.getMeshes()[*node.mesh].getBox().transformed(placement);
+            box = box ? box->merged(placed) : placed;
+        }
+
+        EXPECT_TRUE(box.has_value()) << "The model has no mesh to frame.";
+        return box.value_or(math::Box3D{});
+    }
+
+    // Points the camera at the middle of the box of the model from the direction, far enough that the sphere around the box fills the view.
+    void frameModel(math::Vec3 direction) {
+        const math::Box3D box = getModelBox();
+        const math::Vec3 center = box.getCenter();
+        const float radius = std::sqrt(box.getHalfExtents().getLengthSquared());
+        const float distance = radius / std::sin(camera.fieldOfView * 0.5F);
+        camera.position = center + direction.getNormalized() * distance;
+        camera.lookAt(center);
+    }
+
+    // A sun from the upper left and the front with a dim sky, as the cases of materials light their models.
+    void addStudioLights() {
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.5F, -0.5F, -1.0F}.getNormalized()}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.4F}));
+        camera.post.toneMapping = "agx";
+    }
+
+    // Holds the animator that the model gives its root at the time in seconds, so every device draws one pose.
+    void holdAnimation(const nodes3d::Node3D& root, float time) {
+        const animation3d::Animation3DPlugin& animation = fixture->engine().getService<animation3d::Animation3DPlugin>();
+        animation3d::Animator3D animator(root.findComponent(animation.getAnimatorType()));
+        animator.setPaused(true);
+        animator.setTime(time);
+    }
+
     std::unique_ptr<test::LoggedErrors> errors;
     std::unique_ptr<test::OffscreenSurface> surface;
     std::unique_ptr<test::EngineFixture> fixture;
     graphics::RenderTarget target;
     graphics3d::Camera3D camera;
     std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
+    std::shared_ptr<nodes::World> nodesWorld;
+    graphics3d::Model3D model;
 };
 
 // The grid of 7 by 7 spheres of the glTF file, with metalness growing up the rows and roughness along the columns, under a sun from the upper left and the front and a dim sky, through the curve of AgX.
@@ -576,6 +655,91 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsFlatColorsAndAMaskedCutExactly) {
     static_cast<void>(world->add({.mesh = makeRectangle(-3.0F, -4.0F, 6.0F, 2.0F), .materials = {cut}}));
 
     expectScene("unlit-exact", test::ImageComparison::kExact);
+}
+
+// The triangles, the strip and the fan of the file of the modes of primitives, each a fan of points on a circle at its own depth, seen from the front and the right, while its points, lines, line loop and line strip draw nothing until the renderer draws lines and points.
+TEST_P(GpuRenderer3DReferenceTest, DrawsThePrimitiveModesOfAGltfFile) {
+    static_cast<void>(placeModel({"primitive-modes.gltf", core::EmbeddedFiles::getPrimitiveModesModel()}));
+    addStudioLights();
+    frameModel({0.8F, 0.5F, 1.0F});
+
+    // The lit faces take their light through the math functions of each GPU, whose last bits differ, and the edges of the fans may cover a pixel more or less.
+    expectScene("gltf-primitive-modes", {.channel = 4, .allowedPixels = kSize * kSize / 50});
+}
+
+// The mesh of the file of the types of accessors, whose normalized integers, interleaved views and sparse values the model reads into one shape, seen from the front.
+TEST_P(GpuRenderer3DReferenceTest, DrawsTheAccessorsOfEveryTypeOfAGltfFile) {
+    static_cast<void>(placeModel({"accessor-types.gltf", core::EmbeddedFiles::getAccessorTypesModel()}));
+    addStudioLights();
+    frameModel({0.0F, 0.0F, 1.0F});
+
+    expectScene("gltf-accessor-types", {.channel = 4, .allowedPixels = kSize * kSize / 50});
+}
+
+// The squares of the file of samplers, which show its pictures through the nearest and linear filters, every filter of mipmaps and the clamp, mirror and repeat wraps of each axis, with a masked and a blended material.
+TEST_P(GpuRenderer3DReferenceTest, SamplesTheTexturesOfAGltfFileThroughItsSamplers) {
+    useSize(kLargeSize);
+    static_cast<void>(placeModel({"samplers.gltf", core::EmbeddedFiles::getSamplersModel()}));
+    addStudioLights();
+    frameModel({0.0F, 0.0F, 1.0F});
+
+    // Each GPU blends the texels of the linear filters and of the mipmaps with its own precision, and the nearest filter may take the neighbor texel where a pixel falls on the edge of two.
+    expectScene("gltf-samplers", {.channel = 6, .allowedPixels = kLargeSize * kLargeSize / 50});
+}
+
+// A gray floor seen through the first camera of the file of cameras and lights, which its point light, its spot light and its sun light through the `light3d` components of the model.
+TEST_P(GpuRenderer3DReferenceTest, LooksThroughTheCameraOfAGltfFileUnderItsLights) {
+    const nodes3d::Node3D root = placeModel({"camera-light.gltf", core::EmbeddedFiles::getCameraLightModel()});
+    addLit(makeFloor(), placedAt({0.0F, -1.0F, 0.0F}));
+    fixture->frames(1);
+
+    graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+    const std::vector<nodes3d::Node3D> nodes = root.getChildren();
+    ASSERT_FALSE(nodes.empty());
+    const nodes::Component lens = nodes[0].findComponent(graphics.getCameraType());
+    ASSERT_TRUE(lens.isValid());
+
+    // The view keeps the light in half floats with one sample, as every case does, and takes the lens and the place of the camera of the file.
+    const graphics3d::Camera3D settings = camera;
+    camera = graphics.getCamera(lens);
+    camera.clearColor = settings.clearColor;
+    camera.colorFormat = settings.colorFormat;
+    camera.samples = settings.samples;
+    camera.post.toneMapping = "agx";
+
+    // The falloff of the point light and the soft edge of the cone take the last bits of the math of each GPU.
+    expectScene("gltf-camera-light", {.channel = 4, .allowedPixels = kSize * kSize / 50});
+}
+
+// The mesh of the file of morph targets held in the middle of its animation of weights, so the shape of every target shows in the pose.
+TEST_P(GpuRenderer3DReferenceTest, DrawsTheMorphTargetsOfAGltfFile) {
+    const nodes3d::Node3D root = placeModel({"morph.glb", core::EmbeddedFiles::getMorphModel()});
+    holdAnimation(root, 0.5F);
+    addStudioLights();
+    frameModel({0.0F, 0.0F, 1.0F});
+
+    expectScene("gltf-morph", {.channel = 4, .allowedPixels = kSize * kSize / 50});
+}
+
+// The skinned character of the file held in the middle of its wave, so its joints bend the body as the skin of the file weighs them.
+TEST_P(GpuRenderer3DReferenceTest, DrawsTheSkinOfACharacterOfAGltfFile) {
+    useSize(kLargeSize);
+    const nodes3d::Node3D root = placeModel({"character.glb", core::EmbeddedFiles::getCharacterModel()});
+    holdAnimation(root, 0.5F);
+    addStudioLights();
+    frameModel({0.3F, 0.2F, 1.0F});
+
+    // The bent vertices go through the palette of the joints, whose sums differ in their last bits between GPUs, so the outline may move by a pixel.
+    expectScene("gltf-skin", {.channel = 4, .allowedPixels = kLargeSize * kLargeSize / 50});
+}
+
+// The nodes of the file of the hierarchy, each placed by the transforms of its parents, with a mirrored node and two nodes that share a mesh.
+TEST_P(GpuRenderer3DReferenceTest, PlacesTheNodesOfTheHierarchyOfAGltfFile) {
+    static_cast<void>(placeModel({"hierarchy.glb", core::EmbeddedFiles::getHierarchyModel()}));
+    addStudioLights();
+    frameModel({0.4F, 0.5F, 1.0F});
+
+    expectScene("gltf-hierarchy", {.channel = 4, .allowedPixels = kSize * kSize / 50});
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DReferenceTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
