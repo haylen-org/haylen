@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics2d`
 
-The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite batches, shapes, lines, paths, meshes, text, rich text, nine-slices, vector images, metaballs, lights and occluders, into world, screen and offscreen canvases. It also has cameras, parallax layers, groups, masks, captures and the materials that shade draws with custom shaders. Draw inside the `render` and `ui` hooks of a scene, and make cameras, sprites, batches and materials anywhere. Textures, render targets, fonts and shaders come from [`haylen.graphics`](graphics.md), and lights and occluders from [`haylen.lighting2d`](lighting2d.md). The [rendering guide](../graphics/rendering.md) explains canvases, batching and every effect, and the [text guide](../graphics/text.md) explains text and markup.
+The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite batches, shapes, lines, paths, meshes, text, rich text, nine-slices, vector images, metaballs, distance fields, lights and occluders, into world, screen and offscreen canvases. It also has cameras, parallax layers, groups, masks, captures and the materials that shade draws with custom shaders. Draw inside the `render` and `ui` hooks of a scene, and make cameras, sprites, batches and materials anywhere. Textures, render targets, fonts and shaders come from [`haylen.graphics`](graphics.md), and lights and occluders from [`haylen.lighting2d`](lighting2d.md). The [rendering guide](../graphics/rendering.md) explains canvases, batching and every effect, and the [text guide](../graphics/text.md) explains text and markup.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -84,6 +84,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.popMask()`](#graphics2dpopmask) | Nothing | [Groups and masks](#groups-and-masks) |
 | [`graphics2d.drawImageBlend(from, to, rect, options)`](#graphics2ddrawimageblendfrom-to-rect-options) | Nothing | [Image blends](#image-blends) |
 | [`graphics2d.drawMetaballs(points, radius, options)`](#graphics2ddrawmetaballspoints-radius-options) | Nothing | [Metaballs](#metaballs) |
+| [`graphics2d.newDistanceField(options)`](#graphics2dnewdistancefieldoptions) | A distance field | [DistanceField2D](#distancefield2d) |
+| [`graphics2d.drawDistanceField(field, options)`](#graphics2ddrawdistancefieldfield-options) | Nothing | [DistanceField2D](#distancefield2d) |
 | [`graphics2d.drawLight(light)`](#graphics2ddrawlightlight) | Nothing | [Lights](#lights) |
 | [`graphics2d.drawOccluder(occluder)`](#graphics2ddrawoccluderoccluder) | Nothing | [Lights](#lights) |
 | [`graphics2d.lightTexture()`](#graphics2dlighttexture) | The radial falloff texture of lights | [Lights](#lights) |
@@ -134,7 +136,7 @@ Every draw that takes an `order` table, and every options table that lists `laye
 | `sortId` | integer | `0` | Orders the draws that sort the same, lowest first, such as characters on one row of a canvas sorted by `'y'`. |
 | `visibility` | integer | `1` | Bits of the draw. A canvas whose `visibilityMask` shares no bit with them skips the draw. |
 | `blend` | string | `'alpha'` | The [blend mode](#blend-modes) of the draw. |
-| `material` | Material | none | A [custom shader material](#material) that shades the pixels of the draw. Sprites, batches, static batches, nine-slices, rectangles, lines, shapes, meshes and text take materials. Image blends and metaballs raise `Image blends and metaballs do not take a material.`. |
+| `material` | Material | none | A [custom shader material](#material) that shades the pixels of the draw. Sprites, batches, static batches, nine-slices, rectangles, lines, shapes, meshes and text take materials. Image blends, metaballs and distance fields raise `Image blends, metaballs and distance fields do not take a material.`. |
 | `partMask` | Texture | none | Recolors sprites and sprite batches by parts, as [recoloring by parts](#recoloring-by-parts) explains. Vector images and baked batches raise an error with it, and other draws ignore it. |
 | `normalMap` | Texture | none | In lit canvases, the normal map of a sprite, with the layout of its texture. |
 | `specular` | number | `0` | In lit canvases, the strength of the highlights of a normal-mapped sprite, scaled by the alpha of its normal map. It must be zero or more. |
@@ -4665,6 +4667,145 @@ local shine = graphics2d.newMaterial(assets.shader('shaders/shine.shader'), {spe
 print(shine:get('speed'), shine:get('glint'), shine.shader.name)
 ```
 
+## DistanceField2D
+
+A `DistanceField2D` holds, for every cell of a grid over an area of the world, the distance to the nearest edge of the shapes of a scene, negative inside closed shapes. It draws soft shadows, glows, outlines and fills of those shapes, custom shaders read it as a texture, and [particles](particles2d.md#emittersetcollisionfieldfield) collide with it. The [rendering guide](../2d/graphics.md#distance-fields) explains how it builds and draws. Fields compare equal with `==` when they are the same field.
+
+### graphics2d.newDistanceField(options)
+
+Returns a new `DistanceField2D` that measures nothing yet, with these options:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | required | The rectangle of the world that the field covers. |
+| `columns` | integer | `256` | The cells across the area, from 2 to 2048. |
+| `rows` | integer | `256` | The cells down the area, from 2 to 2048. |
+
+An area without a width and a height raises `A distance field needs an area with a width and a height.`, and a count of cells out of range raises `A distance field has from 2 to 2048 columns and rows, while it was given <columns> by <rows>.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local field = graphics2d.newDistanceField({area = {0, 0, 1280, 720}, columns = 320, rows = 180})
+print(field.columns, field.cellSize.x)
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | read | The rectangle of the world that the field covers. |
+| `columns`, `rows` | integer | read | The cells across and down the area. |
+| `cellSize` | Vec2 | read | The size of one cell in world units. |
+| `texture` | Texture | read | The distances of the last build, one half float channel in world units that blends between the cells, or an invalid texture before the first build. A custom shader of a [material](#material) reads it at `(point - area.xy) / area.zw`. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local field = graphics2d.newDistanceField({area = {0, 0, 512, 512}})
+field:build({circles = {{center = {256, 256}, radius = 64}}})
+print(field.area.width, field.texture.width)
+```
+
+### field:build(shapes)
+
+Measures the shapes and writes the texture, replacing what the field held. The table `shapes` takes these keys, each a list in world coordinates:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `occluders` | list of Occluder | [Occluders](lighting2d.md#occluder), or tables of their properties, through their position, rotation and scale. A closed occluder has an inside and an open one is only its edges. |
+| `circles` | list of Circle | Circles, such as `{center = {x, y}, radius = r}`. |
+| `boxes` | list of Rect | Rectangles. |
+
+Shapes outside the area count through the cells of its border. A build that runs every frame allocates nothing once its lists stopped growing. A circle without a positive radius raises `A circle of a distance field needs a positive radius.`, a box without a size raises `A box of a distance field needs a width and a height.`, and an occluder with too few points raises the error of [`lighting2d.newOccluder`](lighting2d.md#lighting2dnewoccluderproperties).
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local lighting2d = require('haylen.lighting2d')
+
+local field = graphics2d.newDistanceField({area = {0, 0, 640, 360}, columns = 320, rows = 180})
+local wall = lighting2d.newOccluder({points = {200, 100, 260, 100, 260, 260, 200, 260}})
+field:build({occluders = {wall}, circles = {{center = {420, 180}, radius = 40}}, boxes = {{40, 300, 560, 20}}})
+```
+
+### field:buildAsync(shapes, options)
+
+Measures a copy of the shapes on the task pool and returns a promise that resolves with the field once it holds the result and wrote its texture, on the frame thread. The field keeps drawing what it held until then. The options take an `owner` and a `cancel`, and a promise that they give up leaves the field as it was.
+
+```lua
+local async = require('async')
+local graphics2d = require('haylen.graphics2d')
+
+local field = graphics2d.newDistanceField({area = {0, 0, 2048, 2048}, columns = 1024, rows = 1024})
+async.spawn(function()
+    field:buildAsync({boxes = {{100, 100, 400, 50}, {900, 300, 60, 600}}}):await()
+    print(field:distance({0, 0}))
+end)
+```
+
+### field:distance(point)
+
+Returns the distance from `point` to the nearest edge, blended between the four cells around it and negative inside a closed shape. A point outside the area adds its distance to the area, and a field without shapes answers about a million.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local field = graphics2d.newDistanceField({area = {0, 0, 200, 200}})
+field:build({circles = {{center = {100, 100}, radius = 50}}})
+print(field:distance({100, 100}), field:distance({180, 100}))
+```
+
+### field:normal(point)
+
+Returns the direction away from the nearest shape at `point` as a `Vec2` of length 1, or a zero vector where the field is flat.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local field = graphics2d.newDistanceField({area = {0, 0, 200, 200}})
+field:build({boxes = {{80, 80, 40, 40}}})
+local away = field:normal({150, 100})
+print(away.x, away.y)
+```
+
+### graphics2d.drawDistanceField(field, options)
+
+Draws one quad over the area of the field that shows, from the back: the shadows that the shapes cast from a light, a glow around them, an outline along their edges and a fill inside them. A draw with a `light` marches from each pixel toward the light through the field, and a draw without one skips that work. The table `options` is optional and also takes the keys of the [draw order](#draw-order) but `material`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `fill` | Color | `'#00000000'` | The color inside closed shapes. |
+| `outlineColor` | Color | `'#FFFFFFFF'` | The color of the band along every edge. |
+| `outlineWidth` | number | `1` | The width of that band in world units, which `0` turns off. |
+| `glowColor` | Color | `'#00000000'` | The color of the glow outside the shapes, which fades with the square of the distance. |
+| `glowRadius` | number | `0` | How far the glow reaches in world units. |
+| `light` | Vec2 | none | The point in the world that casts the shadows of the shapes. Without it the draw has no shadows. |
+| `shadowColor` | Color | `'#00000099'` | The color of the shadows. |
+| `softness` | number | `8` | How soft the edges of the shadows are, where larger values give harder shadows. |
+
+A field that never built raises `A distance field draws once its texture is on the device. Upload the field after it builds.`, a negative outline width or glow radius raises `The outline width and the glow radius of a distance field draw must be zero or more.`, and a softness that is not positive raises `The softness of the shadows of a distance field draw must be positive.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local lighting2d = require('haylen.lighting2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local field = graphics2d.newDistanceField({area = {-320, -180, 640, 360}, columns = 320, rows = 180})
+local crates = {lighting2d.newOccluder({points = {-60, -60, 60, -60, 60, 60, -60, 60}})}
+
+scene.push({
+    update = function(self, dt)
+        crates[1].rotation = crates[1].rotation + dt
+        field:build({occluders = crates, circles = {{center = {180, 40}, radius = 36}}})
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {clear = '#FF20242C'})
+        graphics2d.drawDistanceField(field, {light = {-240, -140}, softness = 10, glowColor = '#8060C0FF', glowRadius = 24, fill = '#FF404858', outlineWidth = 2})
+    end,
+})
+```
+
 ## Errors
 
 These messages come from the functions and methods of the module, besides the errors of options that [values](#values) lists.
@@ -4698,7 +4839,14 @@ These messages come from the functions and methods of the module, besides the er
 | `The blend mode "<name>" mixes with what lies below, which only groups do. Draw inside "beginGroup" with that blend instead.` | A draw that is not a group has a blend from `'overlay'` on. |
 | `A draw needs a specular strength and an emission of zero or more.` | The `specular` or `emission` of a draw is negative. |
 | `A draw shininess must be from 1 to 255.` | The `shininess` of a draw is out of range. |
-| `Image blends and metaballs do not take a material.` | An image blend or metaballs got a `material`. |
+| `Image blends, metaballs and distance fields do not take a material.` | An image blend, metaballs or a distance field got a `material`. |
+| `A distance field needs an area with a width and a height.` | The `area` of `graphics2d.newDistanceField` has no size. |
+| `A distance field has from 2 to 2048 columns and rows, while it was given <columns> by <rows>.` | The `columns` or `rows` of `graphics2d.newDistanceField` are out of range. |
+| `A circle of a distance field needs a positive radius.` | A circle of `field:build` has no radius. |
+| `A box of a distance field needs a width and a height.` | A box of `field:build` has no size. |
+| `A distance field draws once its texture is on the device. Upload the field after it builds.` | The function `graphics2d.drawDistanceField` got a field that never built. |
+| `The outline width and the glow radius of a distance field draw must be zero or more.` | The `outlineWidth` or `glowRadius` of a distance field draw is negative. |
+| `The softness of the shadows of a distance field draw must be positive.` | The `softness` of a distance field draw is not positive. |
 | `A draw with a part mask does not take a material.` | A recolored draw got a `material`. |
 | `A sprite takes a part mask or an effect, not both.` | A sprite has both. |
 | `A sprite with an effect does not take a material.` | A sprite with an effect got a `material`. |

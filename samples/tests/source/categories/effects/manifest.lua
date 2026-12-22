@@ -2,7 +2,7 @@
 return {
     prefix = 'EFX',
     title = 'Screen and sprite effects',
-    description = 'Camera shake and flashes, distortion, dissolving sprites, outlines and glows, the post-processing chain of world canvases, the effects of images, backdrop blur and glass, effects of your own and four ways to show a character behind trees.',
+    description = 'Camera shake and flashes, distortion, dissolving sprites, outlines and glows, the post-processing chain of world canvases, the effects of images, backdrop blur and glass, effects of your own, four ways to show a character behind trees and the distance field of a scene.',
     tests = {
         {code = 'EFX-001', dimension = '2d', title = 'Shake and flash', description = 'Hits that shake the camera with trauma that decays, flash the whole view and flash the struck sprite.', module = 'hits'},
         {code = 'EFX-002', dimension = '2d', title = 'Heat haze and shock rings', description = 'Draws that bend the image: hot air over a fire, shock rings from the cursor, a rippling shield and a glass bubble.', module = 'distortion'},
@@ -14,5 +14,6 @@ return {
         {code = 'EFX-008', dimension = '2d', title = 'Glass', description = 'Glass that blurs, saturates, tints, lights its rim and bends its edge over the landscape, and the glass panels, cards and dialogs of the interface.', module = 'glass'},
         {code = 'EFX-009', dimension = '2d', title = 'Effects of your own', description = 'Two shaders of the project on glass, a mosaic of privacy glass and a lens that magnifies, which read what lies behind them.', module = 'own-effects'},
         {code = 'EFX-010', dimension = '2d', title = 'Behind the trees', description = 'Four ways to show a character who walks behind trees: the tree fades, turns to a dither, opens a round hole, or the hidden part draws as a silhouette.', module = 'behind-trees'},
+        {code = 'EFX-011', dimension = '2d', title = 'Distance field', description = 'Turning crates, a pillar and an orb at the cursor measured into one field every frame, which draws their soft shadows from a lamp, their glow, outline and fill, and which falling water bounces off.', module = 'distance-field'},
     },
 }

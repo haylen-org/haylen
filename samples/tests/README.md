@@ -402,7 +402,7 @@ Particle emitters from Lua tables, effect files and composite effects: bursts, d
 
 #### Screen and sprite effects (EFX)
 
-Camera shake and flashes, distortion, dissolving sprites, outlines and glows, the post-processing chain of world canvases, the effects of images, backdrop blur and glass, effects of your own on glass and four ways to show a character behind trees. The tests are in `source/categories/effects/`, and they draw the landscape of `source/categories/effects/scenery.lua` from the images of the camera and sprite tests and the painted sun, moon, campfire and torch of `content/effects/`, by day or by night.
+Camera shake and flashes, distortion, dissolving sprites, outlines and glows, the post-processing chain of world canvases, the effects of images, backdrop blur and glass, effects of your own on glass, four ways to show a character behind trees and the distance field of a scene. The tests are in `source/categories/effects/`, and they draw the landscape of `source/categories/effects/scenery.lua` from the images of the camera and sprite tests and the painted sun, moon, campfire and torch of `content/effects/`, by day or by night.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -416,6 +416,7 @@ Camera shake and flashes, distortion, dissolving sprites, outlines and glows, th
 | `EFX-008` | Glass | A bar, a card and a round lens at the cursor of glass that blur, saturate, tint, light their rim and bend their edge, with every value on a slider, over a panel, a card and a dialog of the interface with "glass = true", which draw as plain surfaces while the system asks for reduced transparency. |  |
 | `EFX-009` | Effects of your own | The shaders "glass-mosaic" and "glass-lens" of "content/shaders/" on glass draws, which read what lies behind them with "haylen_backdrop": a mosaic of privacy glass and a lens at the cursor that magnifies the landscape and the mosaic, with the cell, the lines and the zoom on sliders. |  |
 | `EFX-010` | Behind the trees | A character who walks among the trees of a meadow, on its own or under the player, in four panels side by side, or one at a time on a narrow screen: the tree fades, the tree turns to a dither around the character through a dithered mask, a round hole opens in the tree, or the hidden part of the character draws over the tree as a flat silhouette through a mask of the tree. |  |
+| `EFX-011` | Distance field | Three turning crates, a pillar and an orb at the cursor that "newDistanceField" measures every frame, drawn with "drawDistanceField" as soft shadows from a lamp that circles them, a glow, an outline and a fill, with the shadows on a switch and their softness, the glow radius and the outline width on sliders, while drops of water that "setCollisionField" gives the same field fall and bounce off every shape, which a press stops turning. |  |
 
 #### Scenes and transitions (SCN)
 

@@ -16,6 +16,7 @@
 #include "2d/graphics/RendererState.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -27,6 +28,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageOutline.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
@@ -42,9 +44,10 @@ namespace haylen::graphics2d {
 // The transforms, tints and clips that the draws of a canvas take from the stacks of the renderer, as the null device records the draws of a frame.
 class Renderer2DPlacementTest : public ::testing::Test {
   protected:
-    // The slots of the uniform blocks of the 2D programs, whose vertex block opens with the view projection and whose draw block holds the tint after six vectors of the fade.
+    // The slots of the uniform blocks of the 2D programs, whose vertex block opens with the view projection, whose draw block holds the tint after six vectors of the fade and whose fragment block of a distance field ends with its sizes, its light and its area.
     static constexpr int kVertexSlot = 0;
     static constexpr int kDrawSlot = 6;
+    static constexpr int kFieldSlot = 1;
     static constexpr std::size_t kTintOffset = 96;
 
     Renderer2DPlacementTest() {
@@ -348,6 +351,35 @@ TEST_F(Renderer2DPlacementTest, DrawsSpritesThroughTheStripOfTheirOutline) {
         written = written || (write.offset == 0 && std::ranges::equal(write.bytes, expected));
     }
     EXPECT_TRUE(written);
+}
+
+// A distance field draws as one quad whose fragment block holds its style, the light of its shadows, the size of its cells and its area, and only once its texture is on the device.
+TEST_F(Renderer2DPlacementTest, DrawsADistanceFieldWithItsStyle) {
+    DistanceField2D field({.area = {10.0F, 20.0F, 64.0F, 32.0F}, .columns = 32, .rows = 16});
+    const std::array circles{math::Circle2D{{40.0F, 36.0F}, 8.0F}};
+    field.build({.circles = circles});
+    EXPECT_THROW(renderer().drawDistanceField(field), std::logic_error);
+
+    field.upload(fixture.engine().getGraphics());
+    const Renderer2D::DistanceFieldStyle style{.outlineWidth = 2.0F, .glowRadius = 6.0F, .light = math::Vec2{20.0F, 24.0F}, .softness = 4.0F};
+    EXPECT_THROW(renderer().drawDistanceField(field, {.softness = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(renderer().drawDistanceField(field, {.glowRadius = -1.0F}), std::invalid_argument);
+
+    // clang-format off
+    const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&field, &style](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.drawDistanceField(field, style);
+    });
+    // clang-format on
+
+    ASSERT_EQ(drawn.size(), 1U);
+    EXPECT_EQ(drawn[0].vertices, 4);
+    EXPECT_EQ(drawn[0].instances, 1);
+    const std::span<const std::byte> block = findBlock(drawn[0], kFieldSlot);
+    ASSERT_EQ(block.size(), 7 * 4 * sizeof(float));
+    std::array<float, 12> tail{};
+    std::memcpy(tail.data(), block.data() + 16 * sizeof(float), sizeof(tail));
+    EXPECT_EQ(tail, (std::array{2.0F, 6.0F, 4.0F, 0.0F, 20.0F, 24.0F, 2.0F, 2.0F, 10.0F, 20.0F, 64.0F, 32.0F}));
 }
 
 // A text laid out once draws every frame without shaping it again, so a frame that draws it twice under transforms, tints and clips allocates no more than an empty frame once the storage of the renderer has grown.

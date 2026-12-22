@@ -22,7 +22,7 @@ debug::ObjectCounter& RendererState::bufferCounter = *new debug::ObjectCounter("
 
 std::uint64_t RendererState::submissions = 0;
 
-const std::array<std::span<const std::uint8_t> (*)(), 14> RendererState::kPackages{&core::EmbeddedFiles::getSpriteShader, &core::EmbeddedFiles::getTextShader, &core::EmbeddedFiles::getMeshShader, &core::EmbeddedFiles::getBlendShader, &core::EmbeddedFiles::getCompositeShader, &core::EmbeddedFiles::getLightShader, &core::EmbeddedFiles::getMetaballShader, &core::EmbeddedFiles::getRecolorShader, &core::EmbeddedFiles::getEffectShader, &core::EmbeddedFiles::getShapeShader, &core::EmbeddedFiles::getBackdropShader, &core::EmbeddedFiles::getGlassShader, &core::EmbeddedFiles::getFilterShader, &core::EmbeddedFiles::getBoxShader};
+const std::array<std::span<const std::uint8_t> (*)(), 15> RendererState::kPackages{&core::EmbeddedFiles::getSpriteShader, &core::EmbeddedFiles::getTextShader, &core::EmbeddedFiles::getMeshShader, &core::EmbeddedFiles::getBlendShader, &core::EmbeddedFiles::getCompositeShader, &core::EmbeddedFiles::getLightShader, &core::EmbeddedFiles::getMetaballShader, &core::EmbeddedFiles::getRecolorShader, &core::EmbeddedFiles::getEffectShader, &core::EmbeddedFiles::getShapeShader, &core::EmbeddedFiles::getBackdropShader, &core::EmbeddedFiles::getGlassShader, &core::EmbeddedFiles::getFilterShader, &core::EmbeddedFiles::getBoxShader, &core::EmbeddedFiles::getFieldShader};
 
 // clang-format off
 const std::array<RendererState::ProgramSource, RendererState::kProgramCount> RendererState::kPrograms{{
@@ -49,6 +49,8 @@ const std::array<RendererState::ProgramSource, RendererState::kProgramCount> Ren
     {.package = 1, .program = "text_plain", .lit = "text_plain_lit"},
     {.package = 13, .program = "box", .lit = "box_lit"},
     {.package = 13, .program = "box_shadow", .lit = "box_shadow_lit"},
+    {.package = 14, .program = "field", .lit = "field_lit"},
+    {.package = 14, .program = "field_shadowed", .lit = "field_shadowed_lit"},
 }};
 
 const std::array<std::string_view, 32> RendererState::kBoxVariants{
@@ -462,6 +464,7 @@ void RendererState::resetFrame() {
     lights.clear();
     segments.clear();
     metaballs.clear();
+    distanceFields.clear();
     retainedBatches.clear();
     retainedMaterials.clear();
     epoch = ++submissions;
@@ -658,8 +661,8 @@ void RendererState::requireColors(const graphics::TextureResource* texture) {
 
 // Throws when the order asks for something the program cannot draw.
 void RendererState::checkOrder(Program program, const DrawOrder& order, std::span<const graphics::Texture> textures, const Canvas& canvas) {
-    if (order.material.isValid() && (program == Program::ImageBlend || program == Program::Backdrop || program == Program::Metaball)) {
-        throw std::invalid_argument("Image blends and metaballs do not take a material.");
+    if (order.material.isValid() && (program == Program::ImageBlend || program == Program::Backdrop || program == Program::Metaball || program == Program::DistanceField || program == Program::ShadowedDistanceField)) {
+        throw std::invalid_argument("Image blends, metaballs and distance fields do not take a material.");
     }
 
     if (graphics::BlendMode::readsBackdrop(order.blend) && program != Program::Backdrop) {
@@ -1048,6 +1051,8 @@ RendererState::Layout RendererState::describeLayout(Program program, std::uint8_
     case Program::ImageBlend:
     case Program::Backdrop:
     case Program::Metaball:
+    case Program::DistanceField:
+    case Program::ShadowedDistanceField:
         layout.buffers[0] = {.stride = kCorner};
         layout.bufferCount = 1;
         layout.inputs[0] = kQuadInputs;
@@ -1296,6 +1301,8 @@ std::size_t RendererState::materialVariant(Program program, PassTarget2D target)
     case Program::GradientText:
     case Program::Box:
     case Program::BoxShadow:
+    case Program::DistanceField:
+    case Program::ShadowedDistanceField:
         break;
     }
 

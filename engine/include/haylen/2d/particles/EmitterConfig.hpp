@@ -133,13 +133,14 @@ struct EmitterConfig {
         Space space = Space::Emitter;
     };
 
-    // Particles hit a floor at `y` below the emitter, the walls of the area around the emitter, or the shapes of the physics world the app gives the emitter, and then bounce, stick or die. Each hit takes `lifeLoss` of the lifetime. A particle touches a surface at half its size times `sizeScale` from its center, so it rests on its edge, and a scale of 0 makes it collide at its center.
+    // Particles hit a floor at `y` below the emitter, the walls of the area around the emitter, the shapes of the physics world the app gives the emitter or the shapes of the distance field it gives the emitter, and then bounce, stick or die. A distance field checks where each particle ends its step, so a particle that crosses a shape thinner than its move in one step passes through it. Each hit takes `lifeLoss` of the lifetime. A particle touches a surface at half its size times `sizeScale` from its center, so it rests on its edge, and a scale of 0 makes it collide at its center.
     struct Collision {
         enum class Type : std::uint8_t {
             None,
             Floor,
             Bounds,
             World,
+            Field,
         };
 
         enum class Result : std::uint8_t {
@@ -336,7 +337,7 @@ template <> struct EnumNames<haylen::particles2d::EmitterConfig::Attractor::Spac
 };
 
 template <> struct EnumNames<haylen::particles2d::EmitterConfig::Collision::Type> : EnumTable<haylen::particles2d::EmitterConfig::Collision::Type> {
-    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}}};
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}, {"field", Value::Field}}};
 };
 
 template <> struct EnumNames<haylen::particles2d::EmitterConfig::Collision::Result> : EnumTable<haylen::particles2d::EmitterConfig::Collision::Result> {

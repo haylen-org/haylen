@@ -15,6 +15,7 @@
 #include "2d/graphics/BoxInstance.hpp"
 #include "2d/graphics/Canvas.hpp"
 #include "2d/graphics/Command.hpp"
+#include "2d/graphics/DistanceFieldDraw.hpp"
 #include "2d/graphics/DrawItem.hpp"
 #include "2d/graphics/FadeEdge.hpp"
 #include "2d/graphics/GlassDraw.hpp"
@@ -80,7 +81,7 @@ struct RendererState {
     static constexpr std::size_t kParallelGrain = 4096;
     static constexpr int kLightTextureSize = 128;
     static constexpr int kMetaballTextureSize = 64;
-    static constexpr std::size_t kProgramCount = 23;
+    static constexpr std::size_t kProgramCount = 25;
 
     // How the programs write the colors of a draw: straight for a blend that takes them so, premultiplied by the shader for a blend that expects them so, and as they are for a draw whose colors hold their alpha already, whose tint, coverage and fade then scale every channel.
     enum class OutputColors : std::uint8_t {
@@ -123,6 +124,7 @@ struct RendererState {
     static constexpr int kBlendFrom = 0;
     static constexpr int kBlendTo = 1;
     static constexpr int kMetaballField = 0;
+    static constexpr int kDistanceField = 0;
 
     // A clip that `pushClip` opened: a scissor of the canvas, or a mask of its shape, with the number of groups and masks open around it when it opened, which `popClip` must find again.
     struct OpenClip {
@@ -208,6 +210,7 @@ struct RendererState {
     std::vector<LightInstance> lightInstances;
     std::vector<lighting2d::ShadowMap::Segment> segments;
     std::vector<MetaballDraw> metaballs;
+    std::vector<DistanceFieldDraw> distanceFields;
     std::vector<LitTargets> litTargets;
 
     // The glass draws of the frame with their shapes and the images of glass of each size of destination they draw over.
@@ -438,7 +441,7 @@ struct RendererState {
         std::size_t count = 1;
     };
 
-    static const std::array<std::span<const std::uint8_t> (*)(), 14> kPackages;
+    static const std::array<std::span<const std::uint8_t> (*)(), 15> kPackages;
     static const std::array<ProgramSource, kProgramCount> kPrograms;
     static const std::array<Input, 9> kSpriteInputs;
     static const std::array<Input, 11> kBatchInputs;

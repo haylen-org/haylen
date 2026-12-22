@@ -1282,6 +1282,37 @@ scene.push({
 })
 ```
 
+## Distance fields
+
+A distance field holds the signed distance from every point of an area to the nearest edge of the shapes of a scene, negative inside closed shapes. One field serves several effects: soft shadows from a light, a glow around the shapes, outlines along their edges, custom shaders that read it, and particles that collide with it. The class `DistanceField2D`, `graphics2d.newDistanceField` in Lua, keeps the distances in a grid of cells:
+
+1. A build walks every edge of the occluders, circles and boxes in steps of half a cell and offers the cells around each step their exact nearest point on the edge. Two sweeps over the grid then carry the nearest points from cell to cell, so every cell ends with the nearest point that any neighbour knows, within a tenth of a cell of the true distance. A scan of every row by the even-odd rule finds the cells inside closed shapes, which take negative distances. The build reuses its storage, so a field that measures moving shapes every frame allocates nothing, and `buildAsync` runs it on the task pool.
+2. The field writes its distances into a texture of one half float channel with linear filtering, which `field.texture` hands to the materials of the app.
+3. The function `graphics2d.drawDistanceField`, `Renderer2D::drawDistanceField(field, style, order)` in C++, draws one quad over the area. Its program composites, from the back, the shadow, the glow, the outline and the fill. A draw with a light compiles into a variant of its own that marches from each pixel toward the light through the field and darkens the pixel by how close the march passes to a shape, so the edges of the shadows soften with distance. A draw without a light skips that work.
+
+The particles of [`haylen.particles2d`](particles.md#collision) read the same field on the CPU, since they simulate there: the distance at the end of a step tells whether a particle went too near a shape, and the change of the distance across a cell gives the direction that moves it out.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local lighting2d = require('haylen.lighting2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local field = graphics2d.newDistanceField({area = {-320, -180, 640, 360}, columns = 320, rows = 180})
+local pillar = lighting2d.newOccluder({points = {-20, -80, 20, -80, 20, 80, -20, 80}})
+
+scene.push({
+    update = function(self, dt)
+        pillar.rotation = pillar.rotation + dt * 0.5
+        field:build({occluders = {pillar}, circles = {{center = {160, 0}, radius = 40}}})
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {clear = '#FF1C2028'})
+        graphics2d.drawDistanceField(field, {light = {-260, -120}, softness = 12, fill = '#FF505A6E', outlineWidth = 2, glowColor = '#6080FFFF', glowRadius = 20})
+    end,
+})
+```
+
 ## Glass
 
 A glass draw shows what lies behind its shape blurred, graded, tinted and lit at its rim. It ends the pass of its destination to read it, an end that the glass draws after it share while nothing drawn since then reaches what they read, and a screen with glass draws into an image of its own first. The [effects guide](../graphics/effects.md#glass) explains the steps, the glass of the UI and the cost.

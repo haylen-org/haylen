@@ -104,6 +104,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/CameraRig2D.cpp
   src/2d/graphics/Canvases2DService.cpp
   src/2d/graphics/DebugDraw2D.cpp
+  src/2d/graphics/DistanceField2D.cpp
   src/2d/graphics/DrawItem.cpp
   src/2d/graphics/DrawList2D.cpp
   src/2d/graphics/DrawLists2DService.cpp
@@ -1578,6 +1579,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/blend.glsl" SYMBOL 
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/backdrop.glsl" SYMBOL getBackdropShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/glass.glsl" SYMBOL getGlassShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/metaball.glsl" SYMBOL getMetaballShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/field.glsl" SYMBOL getFieldShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/recolor.glsl" SYMBOL getRecolorShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/composite.glsl" SYMBOL getCompositeShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)

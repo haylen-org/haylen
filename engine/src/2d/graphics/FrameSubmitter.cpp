@@ -23,7 +23,7 @@ const PostProcess FrameSubmitter::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter::applyBlock(int slot, const Block& block) {
     static_assert(sizeof(VertexParams) == RendererState::kVertexBlockSize && sizeof(DrawParams) == RendererState::kDrawBlockSize && sizeof(LitParams) == RendererState::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 176 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
-    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(GlassParams) == 128);
+    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
@@ -381,7 +381,7 @@ void FrameSubmitter::append(const DrawItem& item) {
         const auto first = state.indices.begin() + static_cast<std::ptrdiff_t>(item.first);
         FrameStorage::reserveFor(state.uploadIndices, state.uploadIndices.size() + item.count);
         state.uploadIndices.insert(state.uploadIndices.end(), first, first + static_cast<std::ptrdiff_t>(item.count));
-    } else if (item.program == Program::ImageBlend || item.program == Program::Backdrop || item.program == Program::Metaball || item.program == Program::Glass) {
+    } else if (item.program == Program::ImageBlend || item.program == Program::Backdrop || item.program == Program::Metaball || item.program == Program::Glass || item.program == Program::DistanceField || item.program == Program::ShadowedDistanceField) {
         command.first = item.first;
     } else if (item.batch == nullptr) {
         command.first = static_cast<std::uint32_t>(instanceCursor);
@@ -396,7 +396,7 @@ void FrameSubmitter::append(const DrawItem& item) {
         const bool samePlacement = previous.transform == command.transform && previous.tint == command.tint;
         const bool sameCorners = previous.cornerFirst == command.cornerFirst && previous.cornerCount == command.cornerCount;
         const bool sameState = previous.program == command.program && previous.features == command.features && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement && sameCorners;
-        const bool single = command.program == Program::ImageBlend || command.program == Program::Backdrop || command.program == Program::Metaball || command.program == Program::Glass;
+        const bool single = command.program == Program::ImageBlend || command.program == Program::Backdrop || command.program == Program::Metaball || command.program == Program::Glass || command.program == Program::DistanceField || command.program == Program::ShadowedDistanceField;
         const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.first + previous.count == command.first;
         if (sameState && mergeable) {
             previous.count += command.count;
@@ -1070,7 +1070,8 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
             continue;
         }
 
-        if (command.program == Program::ImageBlend || command.program == Program::Metaball) {
+        const bool field = command.program == Program::DistanceField || command.program == Program::ShadowedDistanceField;
+        if (command.program == Program::ImageBlend || command.program == Program::Metaball || field) {
             // These apply their own pipeline, uniforms and clip, so the next command applies them again.
             state.getGpu().applyPipeline(state.getPipeline(command.program, static_cast<std::uint8_t>(command.blend), pass, passLayout, command.features));
             applyClip(canvas, command.clip, passRect);
@@ -1078,6 +1079,8 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
 
             if (command.program == Program::ImageBlend) {
                 drawImageBlend(command, placed);
+            } else if (field) {
+                drawDistanceField(command, placed);
             } else {
                 drawMetaball(command, placed);
             }
@@ -1153,6 +1156,8 @@ std::size_t FrameSubmitter::getStride(const Command& command) noexcept {
     case Program::Composite:
     case Program::Light:
     case Program::Metaball:
+    case Program::DistanceField:
+    case Program::ShadowedDistanceField:
     case Program::Filter:
     case Program::Shape:
     case Program::Backdrop:
@@ -1437,6 +1442,8 @@ std::optional<math::Rect2D> FrameSubmitter::getCommandBounds(const Command& comm
     case Program::Composite:
     case Program::Light:
     case Program::Metaball:
+    case Program::DistanceField:
+    case Program::ShadowedDistanceField:
     case Program::Filter:
     case Program::Effect:
     case Program::Backdrop:
@@ -1518,6 +1525,39 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
         .fill = {style.color.r, style.color.g, style.color.b, style.color.a},
         .outlineColor = {style.outlineColor.r, style.outlineColor.g, style.outlineColor.b, style.outlineColor.a},
         .levels = {style.threshold, style.outlineWidth, 0.0F, 0.0F},
+    };
+    applyBlock(RendererState::kFragmentBlock, fragment);
+    state.getGpu().draw(0, 4, 1);
+    ++state.stats.drawCalls;
+}
+
+// The field is a texture over its area, which its draw covers with one quad, and the march toward a light reads it at the points of the area.
+void FrameSubmitter::drawDistanceField(const Command& command, const Matrix& matrix) {
+    const DistanceFieldDraw& draw = state.distanceFields[command.first];
+    const graphics::TextureResource& field = *command.texture;
+
+    gpu::Device::Bindings bindings;
+    bindings.vertexBuffers[0] = state.quad.get();
+    bindings.textures[RendererState::kDistanceField] = field.getImage();
+    bindings.samplers[0] = field.getSampler();
+    state.getGpu().applyBindings(bindings);
+
+    const Vector area{draw.area.x, draw.area.y, draw.area.width, draw.area.height};
+    MetaballVertexParams vertex{.viewProjection = matrix, .area = area};
+    vertex.field[0] = static_cast<float>(RendererState::getOutputColors(command.blend));
+    applyBlock(RendererState::kVertexBlock, vertex);
+    applyDraw(command.fade, command.transform, getTextureForm(field), command.tint);
+
+    const Renderer2D::DistanceFieldStyle& style = draw.style;
+    const math::Vec2 light = style.light.value_or(math::Vec2{});
+    const FieldFragmentParams fragment{
+        .fill = {style.fill.r, style.fill.g, style.fill.b, style.fill.a},
+        .outlineColor = {style.outlineColor.r, style.outlineColor.g, style.outlineColor.b, style.outlineColor.a},
+        .glowColor = {style.glowColor.r, style.glowColor.g, style.glowColor.b, style.glowColor.a},
+        .shadowColor = {style.shadowColor.r, style.shadowColor.g, style.shadowColor.b, style.shadowColor.a},
+        .sizes = {style.outlineWidth, style.glowRadius, style.softness, 0.0F},
+        .light = {light.x, light.y, draw.cellSize.x, draw.cellSize.y},
+        .area = area,
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
     state.getGpu().draw(0, 4, 1);

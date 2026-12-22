@@ -173,6 +173,7 @@ class FrameSubmitter final {
         GradeParams grade{};
     };
 
+    // The vertex block of metaballs and distance fields, which place one quad over an area.
     struct MetaballVertexParams {
         Matrix viewProjection{};
         Vector area{};
@@ -183,6 +184,16 @@ class FrameSubmitter final {
         Vector fill{};
         Vector outlineColor{};
         Vector levels{};
+    };
+
+    struct FieldFragmentParams {
+        Vector fill{};
+        Vector outlineColor{};
+        Vector glowColor{};
+        Vector shadowColor{};
+        Vector sizes{};
+        Vector light{};
+        Vector area{};
     };
 
     struct GlassParams {
@@ -318,6 +329,7 @@ class FrameSubmitter final {
     [[nodiscard]] std::optional<math::Rect2D> getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect2D& passRect) const;
     [[nodiscard]] std::optional<math::Rect2D> getCommandBounds(const Command& command) const;
     void drawMetaball(const Command& command, const Matrix& matrix);
+    void drawDistanceField(const Command& command, const Matrix& matrix);
     void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport);
     void applyTurn();
 

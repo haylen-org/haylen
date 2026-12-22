@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
+#include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
@@ -34,6 +36,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -564,6 +567,26 @@ TEST_F(Particles2DTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
     (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
     EXPECT_NEAR(rest({.type = Collision::Type::World, .result = Collision::Result::Stick}, 0.0F, world).x, 80.0F, 0.05F);
+}
+
+// A particle that ends a step nearer to a shape of a distance field than its edge, or inside it, moves out along the field until it touches the shape.
+TEST_F(Particles2DTest, ParticlesCollideWithTheShapesOfADistanceField) {
+    using Collision = EmitterConfig::Collision;
+    auto field = std::make_shared<graphics2d::DistanceField2D>(graphics2d::DistanceField2D::Options{.area = {0.0F, -50.0F, 200.0F, 100.0F}, .columns = 200, .rows = 100});
+    const std::array boxes{math::Rect2D{100.0F, -200.0F, 20.0F, 400.0F}};
+    field->build({.boxes = boxes});
+
+    Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {300.0F, 300.0F}, .direction = 0.0F, .spread = 0.0F, .collision = {.type = Collision::Type::Field, .result = Collision::Result::Stick}, .startSize = {20.0F, 20.0F}, .endSize = {20.0F, 20.0F}});
+    emitter.setCollisionField(field);
+    emitter.burst(1);
+
+    // Each step moves the particle 15 units, so it ends one step inside the box and leaves it against the near side.
+    for (int step = 0; step < 20; ++step) {
+        emitter.update(0.05F);
+    }
+
+    EXPECT_NEAR(emitter.getPositions().front().x, 90.0F, 0.05F);
+    EXPECT_TRUE(emitter.getParticle(0).velocity.isZero());
 }
 
 TEST_F(Particles2DTest, ParticlesOfTheRateSpreadTheirBirthsOverTheStep) {

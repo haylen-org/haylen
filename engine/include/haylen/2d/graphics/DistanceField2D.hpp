@@ -1,0 +1,114 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Circle2D.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::graphics {
+class Device;
+}
+
+namespace haylen::graphics2d {
+
+// The signed distance from every point of an area of the world to the nearest edge of the shapes of a scene, negative inside closed shapes, kept in a grid of cells. Shaders read it as a texture for soft shadows, glows and outlines through `Renderer2D::drawDistanceField`, and particles collide with it. A build runs on any thread and reuses the storage of the field, so a field that measures its shapes again allocates nothing, while its texture is made and written on the frame thread. Shapes outside the area count through the cells of its border.
+class DistanceField2D final {
+  public:
+    static constexpr int kMinSide = 2;
+    static constexpr int kMaxSide = 2048;
+
+    // The distance of the cells of a field without any shape, far beyond any area.
+    static constexpr float kFar = 1.0e6F;
+
+    struct Options {
+        math::Rect2D area{};
+        int columns = 256;
+        int rows = 256;
+    };
+
+    // The shapes a field measures, in world coordinates: occluders, whose closed ones have an inside and open ones only edges, circles and boxes.
+    struct Shapes {
+        std::span<const lighting2d::Occluder> occluders{};
+        std::span<const math::Circle2D> circles{};
+        std::span<const math::Rect2D> boxes{};
+    };
+
+    // Throws `std::invalid_argument` for an area without size and for a count of columns or rows outside `kMinSide` to `kMaxSide`.
+    explicit DistanceField2D(const Options& options);
+
+    // Measures the shapes, replacing what the field held. Throws `std::invalid_argument` for an occluder that `Occluder::validate` refuses, a circle without a positive radius and a box without size.
+    void build(const Shapes& shapes);
+
+    // Makes the texture of the field on the device the first time and writes the distances of the last build into it afterwards. Call it on the frame thread.
+    void upload(graphics::Device& device);
+
+    // The distance at the point, blended between the four cells around it, which outside the area adds the distance to the area.
+    [[nodiscard]] float getDistance(math::Vec2 point) const noexcept;
+
+    // The direction away from the nearest shape at the point, or zero where the field is flat.
+    [[nodiscard]] math::Vec2 getNormal(math::Vec2 point) const noexcept;
+
+    [[nodiscard]] const math::Rect2D& getArea() const noexcept {
+        return area;
+    }
+
+    [[nodiscard]] int getColumns() const noexcept {
+        return columns;
+    }
+
+    [[nodiscard]] int getRows() const noexcept {
+        return rows;
+    }
+
+    [[nodiscard]] math::Vec2 getCellSize() const noexcept {
+        return cellSize;
+    }
+
+    // The distances of the cells, row by row from the top, at the centers of the cells.
+    [[nodiscard]] std::span<const float> getValues() const noexcept {
+        return values;
+    }
+
+    // The texture of the last upload, invalid before the first.
+    [[nodiscard]] const graphics::Texture& getTexture() const noexcept {
+        return texture;
+    }
+
+  private:
+    [[nodiscard]] static math::Vec2 nearestOnSegment(math::Vec2 point, math::Vec2 from, math::Vec2 to) noexcept;
+    [[nodiscard]] static math::Vec2 nearestOnCircle(math::Vec2 point, const math::Circle2D& circle) noexcept;
+    [[nodiscard]] math::Vec2 getCenter(int column, int row) const noexcept;
+
+    // Offers the cells around a point of an edge the nearest point of the edge, through the cells of the border for a point outside the area.
+    template <typename Nearest> void seedAround(math::Vec2 point, const Nearest& nearest);
+    void seedSegment(math::Vec2 from, math::Vec2 to);
+    void seedCircle(const math::Circle2D& circle);
+    void offer(std::size_t cell, math::Vec2 point) noexcept;
+
+    // Carries the nearest points of the cells to their neighbours, forward and then backward over the grid.
+    void propagate() noexcept;
+    void carry(std::size_t cell, int column, int row) noexcept;
+
+    // Marks the cells whose centers lie inside a closed shape, row by row.
+    void markInside(const Shapes& shapes);
+    void markSpan(int row, float from, float to) noexcept;
+
+    math::Rect2D area{};
+    int columns = 0;
+    int rows = 0;
+    math::Vec2 cellSize{};
+    std::vector<math::Vec2> nearest;
+    std::vector<float> squared;
+    std::vector<std::uint8_t> inside;
+    std::vector<float> values;
+    std::vector<float> crossings;
+    std::vector<std::uint16_t> halves;
+    graphics::Texture texture;
+};
+
+} // namespace haylen::graphics2d

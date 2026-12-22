@@ -118,6 +118,7 @@ class Particles2DBinding final {
     static int emitterSetAttractor(lua_State* L);
     static int emitterSetShapePoints(lua_State* L);
     static int emitterSetCollisionWorld(lua_State* L);
+    static int emitterSetCollisionField(lua_State* L);
     static int effectTexturePath(lua_State* L);
     static int effectConfig(lua_State* L);
     static int effectComposite(lua_State* L);

@@ -447,6 +447,10 @@ void Emitter::setCollisionWorld(std::shared_ptr<physics2d::World2D> world, std::
     collisionMask = mask;
 }
 
+void Emitter::setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field) {
+    collisionField = std::move(field);
+}
+
 // World collision casts each new particle from where it was born, so the rays of its step start there.
 void Emitter::spawn(std::size_t count, math::Vec2 from, math::Vec2 to, math::Vec2 inherited, math::Color tint, float span, float rest) {
     const std::size_t room = config.maxParticles - std::min(getCount(), config.maxParticles);
@@ -733,6 +737,8 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
     const float flow = clock * turbulence.speed;
     const bool sticks = usesHits;
     const EmitterConfig::Collision& collision = config.collision;
+    const graphics2d::DistanceField2D* field = collision.type == EmitterConfig::Collision::Type::Field ? collisionField.get() : nullptr;
+    const math::Vec2 origin = getOrigin();
     for (std::size_t index = begin; index < end; ++index) {
         particles.ages[index] += deltaSeconds;
         if (sticks) {
@@ -794,6 +800,14 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
                 collide(index, {point.x, area.getTop()}, {0.0F, 1.0F});
             } else if (point.y > area.getBottom()) {
                 collide(index, {point.x, area.getBottom()}, {0.0F, -1.0F});
+            }
+        } else if (field != nullptr) {
+            // A particle nearer to a shape than its contact radius moves out along the field until it touches the shape.
+            const math::Vec2 world = origin + point;
+            const float gap = field->getDistance(world) - getContactRadius(index, life);
+            const math::Vec2 normal = gap < 0.0F ? field->getNormal(world) : math::Vec2{};
+            if (!normal.isZero()) {
+                collide(index, point - normal * gap, normal);
             }
         }
 

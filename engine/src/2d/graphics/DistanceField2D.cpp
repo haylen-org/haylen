@@ -1,0 +1,265 @@
+#include "haylen/2d/graphics/DistanceField2D.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <format>
+#include <limits>
+#include <numbers>
+#include <stdexcept>
+
+#include "haylen/graphics/Device.hpp"
+#include "math/HalfFloat.hpp"
+
+namespace haylen::graphics2d {
+
+DistanceField2D::DistanceField2D(const Options& options) : area(options.area), columns(options.columns), rows(options.rows) {
+    if (!(area.width > 0.0F && area.height > 0.0F && std::isfinite(area.x) && std::isfinite(area.y) && std::isfinite(area.width) && std::isfinite(area.height))) {
+        throw std::invalid_argument("A distance field needs an area with a width and a height.");
+    }
+    if (columns < kMinSide || columns > kMaxSide || rows < kMinSide || rows > kMaxSide) {
+        throw std::invalid_argument(std::format("A distance field has from {} to {} columns and rows, while it was given {} by {}.", kMinSide, kMaxSide, columns, rows));
+    }
+
+    cellSize = {area.width / static_cast<float>(columns), area.height / static_cast<float>(rows)};
+    const auto cells = static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows);
+    nearest.resize(cells);
+    squared.assign(cells, std::numeric_limits<float>::infinity());
+    inside.resize(cells);
+    values.assign(cells, kFar);
+    halves.resize(cells);
+}
+
+void DistanceField2D::build(const Shapes& shapes) {
+    for (const lighting2d::Occluder& occluder : shapes.occluders) {
+        occluder.validate();
+    }
+    for (const math::Circle2D& circle : shapes.circles) {
+        if (!(circle.radius > 0.0F && std::isfinite(circle.radius))) {
+            throw std::invalid_argument("A circle of a distance field needs a positive radius.");
+        }
+    }
+    for (const math::Rect2D& box : shapes.boxes) {
+        if (!(box.width > 0.0F && box.height > 0.0F)) {
+            throw std::invalid_argument("A box of a distance field needs a width and a height.");
+        }
+    }
+
+    std::ranges::fill(squared, std::numeric_limits<float>::infinity());
+    for (const lighting2d::Occluder& occluder : shapes.occluders) {
+        const std::size_t count = occluder.points.size();
+        const std::size_t edges = occluder.closed ? count : count - 1;
+        for (std::size_t edge = 0; edge < edges; ++edge) {
+            seedSegment(occluder.toWorld(occluder.points[edge]), occluder.toWorld(occluder.points[(edge + 1) % count]));
+        }
+    }
+    for (const math::Circle2D& circle : shapes.circles) {
+        seedCircle(circle);
+    }
+    for (const math::Rect2D& box : shapes.boxes) {
+        const std::array<math::Vec2, 4> corners{box.getMin(), math::Vec2{box.getRight(), box.y}, box.getMax(), math::Vec2{box.x, box.getBottom()}};
+        for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+            seedSegment(corners[corner], corners[(corner + 1) % corners.size()]);
+        }
+    }
+
+    propagate();
+    markInside(shapes);
+
+    for (std::size_t cell = 0; cell < values.size(); ++cell) {
+        const float distance = std::isfinite(squared[cell]) ? std::sqrt(squared[cell]) : kFar;
+        values[cell] = inside[cell] != 0 ? -distance : distance;
+    }
+}
+
+void DistanceField2D::upload(graphics::Device& device) {
+    for (std::size_t cell = 0; cell < values.size(); ++cell) {
+        halves[cell] = math::HalfFloat::fromFloat(std::clamp(values[cell], -math::HalfFloat::kLargest, math::HalfFloat::kLargest));
+    }
+
+    if (!texture.isValid()) {
+        texture = device.createDynamicDistanceTexture(columns, rows, halves, {.filter = graphics::Texture::Filter::Linear});
+        return;
+    }
+
+    device.updateTexture(texture, std::span(reinterpret_cast<const std::uint8_t*>(halves.data()), halves.size() * sizeof(std::uint16_t)));
+}
+
+float DistanceField2D::getDistance(math::Vec2 point) const noexcept {
+    const math::Vec2 kept{std::clamp(point.x, area.x, area.getRight()), std::clamp(point.y, area.y, area.getBottom())};
+    const float outside = (point - kept).getLength();
+    const float u = std::clamp((kept.x - area.x) / cellSize.x - 0.5F, 0.0F, static_cast<float>(columns - 1));
+    const float v = std::clamp((kept.y - area.y) / cellSize.y - 0.5F, 0.0F, static_cast<float>(rows - 1));
+    const int left = std::min(static_cast<int>(u), columns - 2);
+    const int top = std::min(static_cast<int>(v), rows - 2);
+    const float across = u - static_cast<float>(left);
+    const float down = v - static_cast<float>(top);
+
+    const auto at = [this](int column, int row) { return values[static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column)]; };
+    const float upper = at(left, top) + (at(left + 1, top) - at(left, top)) * across;
+    const float lower = at(left, top + 1) + (at(left + 1, top + 1) - at(left, top + 1)) * across;
+    return upper + (lower - upper) * down + outside;
+}
+
+math::Vec2 DistanceField2D::getNormal(math::Vec2 point) const noexcept {
+    const math::Vec2 slope{getDistance(point + math::Vec2{cellSize.x, 0.0F}) - getDistance(point - math::Vec2{cellSize.x, 0.0F}), getDistance(point + math::Vec2{0.0F, cellSize.y}) - getDistance(point - math::Vec2{0.0F, cellSize.y})};
+    const float length = slope.getLength();
+    return length > 1.0e-6F ? slope / length : math::Vec2{};
+}
+
+math::Vec2 DistanceField2D::nearestOnSegment(math::Vec2 point, math::Vec2 from, math::Vec2 to) noexcept {
+    const math::Vec2 along = to - from;
+    const float lengthSquared = along.getLengthSquared();
+    if (lengthSquared <= 0.0F) {
+        return from;
+    }
+
+    const float share = std::clamp(math::Vec2::dot(point - from, along) / lengthSquared, 0.0F, 1.0F);
+    return from + along * share;
+}
+
+math::Vec2 DistanceField2D::nearestOnCircle(math::Vec2 point, const math::Circle2D& circle) noexcept {
+    const math::Vec2 away = point - circle.center;
+    const float length = away.getLength();
+    return length > 0.0F ? circle.center + away * (circle.radius / length) : circle.center + math::Vec2{circle.radius, 0.0F};
+}
+
+math::Vec2 DistanceField2D::getCenter(int column, int row) const noexcept {
+    return {area.x + (static_cast<float>(column) + 0.5F) * cellSize.x, area.y + (static_cast<float>(row) + 0.5F) * cellSize.y};
+}
+
+template <typename Nearest> void DistanceField2D::seedAround(math::Vec2 point, const Nearest& nearestOf) {
+    const int column = static_cast<int>(std::clamp(std::floor((point.x - area.x) / cellSize.x), 0.0F, static_cast<float>(columns - 1)));
+    const int row = static_cast<int>(std::clamp(std::floor((point.y - area.y) / cellSize.y), 0.0F, static_cast<float>(rows - 1)));
+    for (int near = std::max(row - 1, 0); near <= std::min(row + 1, rows - 1); ++near) {
+        for (int beside = std::max(column - 1, 0); beside <= std::min(column + 1, columns - 1); ++beside) {
+            const std::size_t cell = static_cast<std::size_t>(near) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(beside);
+            offer(cell, nearestOf(getCenter(beside, near)));
+        }
+    }
+}
+
+// The edge is walked in steps of half the smaller side of a cell, so every cell it crosses and every cell beside one is offered its nearest point.
+void DistanceField2D::seedSegment(math::Vec2 from, math::Vec2 to) {
+    const float spacing = std::min(cellSize.x, cellSize.y) * 0.5F;
+    const auto steps = static_cast<int>(std::ceil((to - from).getLength() / spacing));
+    const auto nearestOf = [from, to](math::Vec2 center) { return nearestOnSegment(center, from, to); };
+    for (int step = 0; step <= steps; ++step) {
+        const float share = steps == 0 ? 0.0F : static_cast<float>(step) / static_cast<float>(steps);
+        seedAround(from + (to - from) * share, nearestOf);
+    }
+}
+
+void DistanceField2D::seedCircle(const math::Circle2D& circle) {
+    const float spacing = std::min(cellSize.x, cellSize.y) * 0.5F;
+    const auto steps = std::max(static_cast<int>(std::ceil(2.0F * std::numbers::pi_v<float> * circle.radius / spacing)), 8);
+    const auto nearestOf = [&circle](math::Vec2 center) { return nearestOnCircle(center, circle); };
+    for (int step = 0; step < steps; ++step) {
+        const float angle = 2.0F * std::numbers::pi_v<float> * static_cast<float>(step) / static_cast<float>(steps);
+        seedAround(circle.center + math::Vec2{std::cos(angle), std::sin(angle)} * circle.radius, nearestOf);
+    }
+}
+
+void DistanceField2D::offer(std::size_t cell, math::Vec2 point) noexcept {
+    const int column = static_cast<int>(cell % static_cast<std::size_t>(columns));
+    const int row = static_cast<int>(cell / static_cast<std::size_t>(columns));
+    const float distance = math::Vec2::distanceSquared(getCenter(column, row), point);
+    if (distance < squared[cell]) {
+        squared[cell] = distance;
+        nearest[cell] = point;
+    }
+}
+
+// Each cell takes the nearest point of a neighbour when that point lies nearer to it than its own, which carries the exact points of the edges across the grid in two sweeps.
+void DistanceField2D::propagate() noexcept {
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
+            carry(cell, column - 1, row);
+            carry(cell, column - 1, row - 1);
+            carry(cell, column, row - 1);
+            carry(cell, column + 1, row - 1);
+        }
+        for (int column = columns - 1; column >= 0; --column) {
+            carry(static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column), column + 1, row);
+        }
+    }
+
+    for (int row = rows - 1; row >= 0; --row) {
+        for (int column = columns - 1; column >= 0; --column) {
+            const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
+            carry(cell, column + 1, row);
+            carry(cell, column + 1, row + 1);
+            carry(cell, column, row + 1);
+            carry(cell, column - 1, row + 1);
+        }
+        for (int column = 0; column < columns; ++column) {
+            carry(static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column), column - 1, row);
+        }
+    }
+}
+
+void DistanceField2D::carry(std::size_t cell, int column, int row) noexcept {
+    if (column < 0 || column >= columns || row < 0 || row >= rows) {
+        return;
+    }
+
+    const std::size_t from = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
+    if (std::isfinite(squared[from])) {
+        offer(cell, nearest[from]);
+    }
+}
+
+// A closed occluder holds the cells between each pair of the crossings of a row with its edges, by the even-odd rule, and the shapes join.
+void DistanceField2D::markInside(const Shapes& shapes) {
+    std::ranges::fill(inside, std::uint8_t{0});
+    for (int row = 0; row < rows; ++row) {
+        const float y = area.y + (static_cast<float>(row) + 0.5F) * cellSize.y;
+        for (const lighting2d::Occluder& occluder : shapes.occluders) {
+            if (!occluder.closed) {
+                continue;
+            }
+
+            crossings.clear();
+            const std::size_t count = occluder.points.size();
+            for (std::size_t edge = 0; edge < count; ++edge) {
+                const math::Vec2 from = occluder.toWorld(occluder.points[edge]);
+                const math::Vec2 to = occluder.toWorld(occluder.points[(edge + 1) % count]);
+                if ((from.y <= y) != (to.y <= y)) {
+                    crossings.push_back(from.x + (y - from.y) * (to.x - from.x) / (to.y - from.y));
+                }
+            }
+
+            std::ranges::sort(crossings);
+            for (std::size_t crossing = 0; crossing + 1 < crossings.size(); crossing += 2) {
+                markSpan(row, crossings[crossing], crossings[crossing + 1]);
+            }
+        }
+
+        for (const math::Circle2D& circle : shapes.circles) {
+            const float height = y - circle.center.y;
+            if (height * height < circle.radius * circle.radius) {
+                const float half = std::sqrt(circle.radius * circle.radius - height * height);
+                markSpan(row, circle.center.x - half, circle.center.x + half);
+            }
+        }
+
+        for (const math::Rect2D& box : shapes.boxes) {
+            if (y >= box.y && y < box.getBottom()) {
+                markSpan(row, box.x, box.getRight());
+            }
+        }
+    }
+}
+
+// The span holds the cells whose centers lie from `from` up to `to`.
+void DistanceField2D::markSpan(int row, float from, float to) noexcept {
+    const float last = static_cast<float>(columns);
+    const auto first = static_cast<int>(std::clamp(std::ceil((from - area.x) / cellSize.x - 0.5F), 0.0F, last));
+    const auto end = static_cast<int>(std::clamp(std::ceil((to - area.x) / cellSize.x - 0.5F), 0.0F, last));
+    const auto begin = inside.begin() + static_cast<std::ptrdiff_t>(row) * columns;
+    std::fill(begin + first, begin + std::max(first, end), std::uint8_t{1});
+}
+
+} // namespace haylen::graphics2d

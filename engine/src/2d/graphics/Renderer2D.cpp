@@ -48,6 +48,7 @@ namespace haylen::graphics2d {
 const Renderer2D::CanvasOptions Renderer2D::kDefaultCanvas{};
 
 const Renderer2D::MetaballStyle Renderer2D::kDefaultMetaballs{};
+const Renderer2D::DistanceFieldStyle Renderer2D::kDefaultDistanceField{};
 
 std::string_view Renderer2D::canvasKindName(CanvasKind value) noexcept {
     return core::EnumNames<CanvasKind>::name(value);
@@ -782,6 +783,32 @@ void Renderer2D::drawMetaballs(std::span<const math::Vec2> points, float radius,
     }
 
     FrameStorage::append(state->metaballs, {.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .transform = state->transform, .style = style});
+}
+
+void Renderer2D::drawDistanceField(const DistanceField2D& field, const DistanceFieldStyle& style, const DrawOrder& order) {
+    if (!(style.outlineWidth >= 0.0F && std::isfinite(style.outlineWidth) && style.glowRadius >= 0.0F && std::isfinite(style.glowRadius))) {
+        throw std::invalid_argument("The outline width and the glow radius of a distance field draw must be zero or more.");
+    }
+
+    if (!(style.softness > 0.0F && std::isfinite(style.softness))) {
+        throw std::invalid_argument("The softness of the shadows of a distance field draw must be positive.");
+    }
+
+    const graphics::Texture& texture = field.getTexture();
+    if (!texture.isValid()) {
+        throw std::logic_error("A distance field draws once its texture is on the device. Upload the field after it builds.");
+    }
+
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    const Program program = style.light ? Program::ShadowedDistanceField : Program::DistanceField;
+    DrawItem& item = state->addItem(program, order, texture.getResource().get(), field.getArea().getBottom());
+    item.first = static_cast<std::uint32_t>(state->distanceFields.size());
+    item.count = 1;
+    state->retain(texture);
+    FrameStorage::append(state->distanceFields, {.area = field.getArea(), .cellSize = field.getCellSize(), .style = style});
 }
 
 void Renderer2D::drawRect(const math::Rect2D& rect, math::Color color, const DrawOrder& order) {

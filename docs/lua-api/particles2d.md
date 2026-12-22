@@ -111,7 +111,7 @@ The `collision` table takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `type` | string | `'none'` | The value `'floor'` stops particles at a horizontal line `y` units below the emitter, `'bounds'` keeps them inside `area`, and `'world'` casts their moves through the shapes of the physics world that `emitter:setCollisionWorld` gives the emitter. |
+| `type` | string | `'none'` | The value `'floor'` stops particles at a horizontal line `y` units below the emitter, `'bounds'` keeps them inside `area`, `'world'` casts their moves through the shapes of the physics world that `emitter:setCollisionWorld` gives the emitter, and `'field'` moves the particles that end a step too near a shape out along the distance field that `emitter:setCollisionField` gives the emitter. A field checks where each particle ends its step, so a particle passes through a shape thinner than its move in one step. |
 | `y` | number | `0` | The height of the floor relative to the emitter. |
 | `area` | Rect | empty | A rectangle relative to the emitter whose walls the `bounds` type uses. |
 | `bounce` | number | `0.5` | The share of the speed into the surface that a bouncing particle keeps. |
@@ -605,6 +605,21 @@ local world = physics2d.world(nodesWorld)
 local ground = world:addBody({type = 'static', position = {0, 300}, shape = physics2d.newBox({2000, 40})})
 local water = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 200, speed = {600, 700}, direction = -0.6, spread = 0.06, gravity = {0, 1100}, collision = {type = 'world', result = 'die'}})
 water:setCollisionWorld(world, {mask = 1})
+```
+
+### emitter:setCollisionField(field)
+
+Gives the `field` collision type a [`DistanceField2D`](graphics2d.md#distancefield2d) of `haylen.graphics2d`, whose shapes the particles touch at their contact size. The value `nil` removes the field. The emitter keeps the field alive while it uses it and reads the last build of the field, so a field that builds again every frame moves the surfaces that the particles hit.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local particles2d = require('haylen.particles2d')
+
+local field = graphics2d.newDistanceField({area = {-400, -300, 800, 600}, columns = 200, rows = 150})
+field:build({circles = {{center = {0, 120}, radius = 80}}, boxes = {{-400, 260, 800, 40}}})
+local sparks = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 120, speed = {200, 300}, direction = 1.57, spread = 0.8, gravity = {0, 600}, collision = {type = 'field', bounce = 0.4}})
+sparks:setCollisionField(field)
 ```
 
 ### emitter:clear()

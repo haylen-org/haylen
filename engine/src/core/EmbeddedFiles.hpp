@@ -26,6 +26,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getFilterShader();
     [[nodiscard]] static std::span<const std::uint8_t> getLightShader();
     [[nodiscard]] static std::span<const std::uint8_t> getMetaballShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getFieldShader();
     [[nodiscard]] static std::span<const std::uint8_t> getRecolorShader();
     [[nodiscard]] static std::span<const std::uint8_t> getEffectShader();
     [[nodiscard]] static std::span<const std::uint8_t> getShapeShader();

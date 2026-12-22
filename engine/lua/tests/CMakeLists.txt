@@ -8,6 +8,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/animation/SpriteAtlasTests.cpp
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp
+  2d/graphics/DistanceField2DTests.cpp
   2d/graphics/Graphics2DTests.cpp
   2d/graphics/MaterialTests.cpp
   2d/graphics/MeshFringeTests.cpp

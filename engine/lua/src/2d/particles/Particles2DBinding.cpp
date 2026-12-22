@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include "2d/graphics/DistanceField2DBinding.hpp"
 #include "2d/lighting/LightBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
@@ -894,6 +895,18 @@ int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
     return 0;
 }
 
+// Sets the distance field that a collision of the type `field` reads with `emitter:setCollisionField(field)`, or none with `nil`.
+int Particles2DBinding::emitterSetCollisionField(lua_State* L) {
+    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    if (lua_isnoneornil(L, 2)) {
+        emitter.setCollisionField(nullptr);
+        return 0;
+    }
+
+    emitter.setCollisionField(lua::Userdata::checkShared<haylen::graphics2d::DistanceField2D>(L, 2));
+    return 0;
+}
+
 int Particles2DBinding::effectTexturePath(lua_State* L) {
     const haylen::particles2d::Effect& effect = lua::Userdata::check<haylen::particles2d::Effect>(L, 1);
     if (effect.isComposite()) {
@@ -1136,7 +1149,7 @@ void Particles2DBinding::pushImageShape(lua_State* L, std::shared_ptr<haylen::pa
 void Particles2DBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::particles2d::Effect>(L).property("texturePath", &effectTexturePath).property("config", &effectConfig).property("composite", &effectComposite).property("parts", &effectParts).meta("__eq", &lua::Userdata::equal<haylen::particles2d::Effect>).install();
     lua::ClassBuilder<haylen::particles2d::ImageShape>(L).property("count", &shapeCount).property("width", &shapeWidth).property("height", &shapeHeight).meta("__eq", &lua::Userdata::equal<haylen::particles2d::ImageShape>).install();
-    lua::ClassBuilder<haylen::particles2d::Emitter>(L).function("configure", &lua::Binding::native<&emitterConfigure>).function("positions", &emitterPositions).function("readPositions", &lua::Binding::native<&emitterReadPositions>).function("update", &lua::Binding::native<&emitterUpdate>).function("draw", &lua::Binding::native<&emitterDraw>).function("burst", &lua::Binding::native<&emitterBurst>).function("clear", &emitterClear).function("restart", &lua::Binding::native<&emitterRestart>).function("particle", &lua::Binding::native<&emitterParticle>).function("setAttractor", &lua::Binding::native<&emitterSetAttractor>).function("setShapePoints", &lua::Binding::native<&emitterSetShapePoints>).function("setCollisionWorld", &lua::Binding::native<&emitterSetCollisionWorld>).nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Emitter::position>("position").field<&haylen::particles2d::Emitter::scale>("scale").field<&haylen::particles2d::Emitter::rotation>("rotation").field<&haylen::particles2d::Emitter::emitting>("emitting").property("count", &emitterCount).property("alive", &emitterAlive).property("cycleTime", &emitterCycleTime).property("config", &emitterConfig).meta("__eq", &lua::Userdata::equal<haylen::particles2d::Emitter>).install();
+    lua::ClassBuilder<haylen::particles2d::Emitter>(L).function("configure", &lua::Binding::native<&emitterConfigure>).function("positions", &emitterPositions).function("readPositions", &lua::Binding::native<&emitterReadPositions>).function("update", &lua::Binding::native<&emitterUpdate>).function("draw", &lua::Binding::native<&emitterDraw>).function("burst", &lua::Binding::native<&emitterBurst>).function("clear", &emitterClear).function("restart", &lua::Binding::native<&emitterRestart>).function("particle", &lua::Binding::native<&emitterParticle>).function("setAttractor", &lua::Binding::native<&emitterSetAttractor>).function("setShapePoints", &lua::Binding::native<&emitterSetShapePoints>).function("setCollisionWorld", &lua::Binding::native<&emitterSetCollisionWorld>).function("setCollisionField", &lua::Binding::native<&emitterSetCollisionField>).nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Emitter::position>("position").field<&haylen::particles2d::Emitter::scale>("scale").field<&haylen::particles2d::Emitter::rotation>("rotation").field<&haylen::particles2d::Emitter::emitting>("emitting").property("count", &emitterCount).property("alive", &emitterAlive).property("cycleTime", &emitterCycleTime).property("config", &emitterConfig).meta("__eq", &lua::Userdata::equal<haylen::particles2d::Emitter>).install();
     lua::ClassBuilder<haylen::particles2d::System>(L).function("update", &lua::Binding::native<&systemUpdate>).function("draw", &lua::Binding::native<&systemDraw>).function("restart", &systemRestart).function("clear", &systemClear).function("emitter", &lua::Binding::native<&systemEmitter>).function("emitters", &systemEmitters).nestedField<&haylen::particles2d::System::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::System::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::System::position>("position").field<&haylen::particles2d::System::scale>("scale").field<&haylen::particles2d::System::rotation>("rotation").property("emitting", &systemEmitting, &lua::Binding::native<&systemSetEmitting>).property("count", &systemCount).property("alive", &systemAlive).install();
     lua::ClassBuilder<haylen::particles2d::Trail>(L).function("update", &lua::Binding::native<&trailUpdate>).function("draw", &lua::Binding::native<&trailDraw>).function("clear", &trailClear).function("configure", &lua::Binding::native<&trailConfigure>).nestedField<&haylen::particles2d::Trail::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Trail::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Trail::position>("position").field<&haylen::particles2d::Trail::emitting>("emitting").property("count", &trailCount).property("alive", &trailAlive).property("config", &trailConfig).install();
     lua::Binding::preload(L, "haylen.particles2d", &open);

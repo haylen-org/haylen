@@ -13,6 +13,7 @@
 
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
@@ -164,6 +165,18 @@ class Renderer2D final : public graphics::FrameSource {
         float threshold = 0.5F;
     };
 
+    // How `drawDistanceField` shows a field over its area, each part over the one before: the shadows that the shapes cast from the light, which the march along the field softens by the softness the farther a shape stands from the point it shades, the glow that fades out over its radius around the shapes, the outline of its width along their edges and the fill inside them. The light and the sizes take the units of the field.
+    struct DistanceFieldStyle {
+        math::Color fill = math::Color::transparent();
+        math::Color outlineColor = math::Color::white();
+        float outlineWidth = 1.0F;
+        math::Color glowColor = math::Color::transparent();
+        float glowRadius = 0.0F;
+        std::optional<math::Vec2> light{};
+        math::Color shadowColor{0.0F, 0.0F, 0.0F, 0.6F};
+        float softness = 8.0F;
+    };
+
     // A textured draw that a canvas holds: the corners of a sprite, of a piece of a nine-slice or of a baked batch, or the bounds of a block of text, with the label of the texture of the first quad of a draw.
     struct Drawn {
         std::array<math::Vec2, 4> corners{};
@@ -255,6 +268,9 @@ class Renderer2D final : public graphics::FrameSource {
 
     // Adds up a soft circle of the radius around every point into a field and draws the surface where the field reaches the threshold, which merges nearby circles into one smooth shape, such as a liquid made of particles.
     void drawMetaballs(std::span<const math::Vec2> points, float radius, const MetaballStyle& style = kDefaultMetaballs, const DrawOrder& order = {});
+
+    // Draws the shadows, glow, outline and fill of the shapes that a distance field measured, over the area of the field. Throws `std::invalid_argument` for a negative width or radius and a softness that is not positive, and `std::logic_error` for a field that `DistanceField2D::upload` has not put on the device yet.
+    void drawDistanceField(const DistanceField2D& field, const DistanceFieldStyle& style = kDefaultDistanceField, const DrawOrder& order = {});
 
     void drawRect(const math::Rect2D& rect, math::Color color, const DrawOrder& order = {});
 
@@ -384,6 +400,7 @@ class Renderer2D final : public graphics::FrameSource {
   private:
     static const CanvasOptions kDefaultCanvas;
     static const MetaballStyle kDefaultMetaballs;
+    static const DistanceFieldStyle kDefaultDistanceField;
 
     // A soft circle whose kernel spans this many radii reaches the threshold of 0.5 at its radius, since `(1 - d^2)^2` is 0.5 at `d = sqrt(1 - sqrt(0.5))`.
     static constexpr float kMetaballReach = 1.8477591F;
