@@ -1199,6 +1199,22 @@ TEST_F(Renderer3DTest, FocusesTheCausticsOfAVolumeAfterTheDepthsOfTheCascadesOfI
     EXPECT_GE(frame.passes[1].draws, 3);
 }
 
+// A transmissive volume whose material asks for caustics under a sun of the variance filter draws its part of the transmittance map of each cascade in a pass of its own right after the moments of that cascade, which its caster reads through the bindings of its caustics variant, and the cascades draw no such pass once the volume casts no shadow.
+TEST_F(Renderer3DTest, FocusesTheCausticsOfAVolumeAfterTheMomentsOfEachCascadeOfItsLight) {
+    static_cast<void>(addAt({0.0F, -1.0F, 0.0F}, Material3D::create()));
+    const MeshInstance3D glass = addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.transmission = 1.0F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F, .caustics = true}));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    const std::size_t focused = getGpu().getLastFrame().passes.size();
+
+    world->setCastsShadows(glass, false);
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_GT(focused, getGpu().getLastFrame().passes.size());
+}
+
 // A view with a transmissive surface draws its G-buffer first, whose depth of the opaque surfaces tells the transmissive surface where the light behind it comes from, ends its pass after the sky, copies its light into an image whose smaller levels the device fills, and draws the transmissive surface and the blended ones over the copy in a second pass.
 TEST_F(Renderer3DTest, CopiesTheLightOfAViewBehindItsTransmissiveSurfaces) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));

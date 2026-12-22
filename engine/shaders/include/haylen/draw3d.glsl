@@ -99,8 +99,8 @@ layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_ray;
 };
 
-#ifdef HAYLEN_MOMENTS
-// The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments and the surfaces that read them share.
+#if defined(HAYLEN_MOMENTS) || defined(HAYLEN_CAUSTICS)
+// The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments, the caustics that read their first moment and the surfaces that read them share.
 const float kHaylenMomentsExponent = 5.54;
 #endif
 
@@ -131,11 +131,13 @@ vec4 haylen_caster_moments(vec3 world_position, float depth_written) {
 }
 #endif
 #if defined(HAYLEN_CASTER) && defined(HAYLEN_CAUSTICS)
-// The tile of a caster that focuses the light it lets through into caustics: the projection of the tile, the matrix that takes a place of the tile with a depth of the shadow atlas back to the world, and the depths of the near and far planes of the tile in the atlas.
+// The tile of a caster that focuses the light it lets through into caustics: the projection of the tile, the matrix that takes a place of the tile with a depth of the shadow atlas back to the world, the depths of the near and far planes of the tile in the atlas, the light of the moments of a tile of a variance filter, its position with 1 over its range or 0 in its fourth number for a cascade, and where the depth behind a caster comes from, 0 in the first number for the atlas, 1 for the first moment of the variance filter and 2 for that of the exponential variance filter, with the first pixel of the tile in the transmittance map in its last two numbers.
 layout(binding=3) uniform haylen_surface_caustics {
     mat4 haylen_caustics_clip;
     mat4 haylen_caustics_world;
     vec4 haylen_caustics_depths;
+    vec4 haylen_caustics_light;
+    vec4 haylen_caustics_source;
 };
 
 // The depths of the shadow atlas, which the transmittance map lies over at half its size, read texel by texel.
@@ -144,10 +146,14 @@ layout(binding=15) uniform texture2D haylen_caustics_atlas;
 @sampler_type haylen_caustics_sampler nonfiltering
 layout(binding=8) uniform sampler haylen_caustics_sampler;
 
+// The unblurred moments of a tile of a variance filter, from the first pixel of their image, which lies under the part of the transmittance map of the tile texel by texel.
+@sample_type haylen_caustics_moments unfilterable_float
+layout(binding=16) uniform texture2D haylen_caustics_moments;
+
 // The most that a beam focuses, since the rays of a light of real size never meet at one point.
 const float kHaylenCausticsFocus = 8.0;
 
-// How much the light that a volume lets through at a point of its surface gathers on what lies behind it. The ray of the light bends into the volume by its index of refraction at the normal there, and the beam that the pixel takes, carried to the depth that the atlas keeps behind it, narrows or widens across the light, so the light gathers where the bent rays meet and spreads where they part. A point with nothing behind it focuses nothing.
+// How much the light that a volume lets through at a point of its surface gathers on what lies behind it. The ray of the light bends into the volume by its index of refraction at the normal there, and the beam that the pixel takes, carried to the depth that the tile keeps behind it, narrows or widens across the light, so the light gathers where the bent rays meet and spreads where they part. The depth behind the point is the depth of the atlas, or the first moment of a variance filter, which is the mean depth of what lies behind the pixel. A point with nothing behind it focuses nothing.
 float haylen_caustics_focus(vec3 world_position, vec3 normal, float ior) {
     vec4 clip = haylen_caustics_clip * vec4(world_position, 1.0);
     vec2 place = clip.xy / clip.w;
@@ -155,8 +161,15 @@ float haylen_caustics_focus(vec3 world_position, vec3 normal, float ior) {
     vec4 far = haylen_caustics_world * vec4(place, haylen_caustics_depths.y, 1.0);
     vec3 l = normalize(far.xyz / far.w - near.xyz / near.w);
     float stored = texelFetch(sampler2D(haylen_caustics_atlas, haylen_caustics_sampler), ivec2(gl_FragCoord.xy * 2.0), 0).r;
-    vec4 behind = haylen_caustics_world * vec4(place, stored, 1.0);
-    float reach = dot(behind.xyz / behind.w - world_position, l);
+    vec4 moments = texelFetch(sampler2D(haylen_caustics_moments, haylen_caustics_sampler), ivec2(gl_FragCoord.xy - haylen_caustics_source.zw), 0);
+    float exponential = (log(max(moments.x, 1e-30)) / kHaylenMomentsExponent + 1.0) * 0.5;
+    float mean = haylen_caustics_source.x > 1.5 ? exponential : moments.x + moments.z;
+    float cascade = haylen_caustics_depths.x > 0.5 ? 1.0 - mean : mean;
+    bool from_moments = haylen_caustics_source.x > 0.5;
+    bool found = from_moments ? mean < 0.9999 : stored != haylen_caustics_depths.y;
+    vec4 behind = haylen_caustics_world * vec4(place, from_moments ? cascade : stored, 1.0);
+    float along = dot(behind.xyz / behind.w - world_position, l);
+    float reach = from_moments && haylen_caustics_light.w > 0.0 ? mean / haylen_caustics_light.w - distance(haylen_caustics_light.xyz, world_position) : along;
 
     // The beam of the pixel across the light, straight and bent, at the depth of what lies behind the point.
     vec3 n = dot(normal, l) > 0.0 ? -normal : normal;
@@ -167,7 +180,7 @@ float haylen_caustics_focus(vec3 world_position, vec3 normal, float ior) {
     float straight = abs(dot(cross(across, down), l));
     float spread = abs(dot(cross(across + reach * dFdx(drift), down + reach * dFdy(drift)), l));
     float focus = straight / max(spread, max(straight / kHaylenCausticsFocus, 1e-20));
-    return reach > 0.0 && stored != haylen_caustics_depths.y ? focus : 1.0;
+    return reach > 0.0 && found ? focus : 1.0;
 }
 #endif
 @end
