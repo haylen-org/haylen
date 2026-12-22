@@ -5,17 +5,21 @@
 #include <algorithm>
 #include <cctype>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/PropertySlots.hpp"
 #include "ui/ScriptedComponent.hpp"
@@ -45,6 +49,7 @@ int ComponentKindBinding::add(lua_State* L) {
     haylen::ui::ComponentRegistry::Kind description;
     fields.read("parts", description.parts);
     fields.read("states", description.states);
+    description.styles = readStyles(fields, name);
 
     const int build = lua_getfield(L, 2, "build");
     const int paint = lua_getfield(L, 2, "paint");
@@ -75,6 +80,31 @@ int ComponentKindBinding::add(lua_State* L) {
     haylen::core::Connection connection = components.add(std::move(name), std::move(description), listener.lifetime);
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
+}
+
+haylen::ui::Theme::KindStyles ComponentKindBinding::readStyles(const lua::Options& fields, std::string_view kind) {
+    haylen::ui::Theme::KindStyles styles;
+    std::optional<haylen::core::Json> style;
+    fields.read("style", style);
+    if (style) {
+        styles.style = std::make_shared<const haylen::ui::ComponentStyle>(haylen::ui::ComponentStyle::fromJson(*style, std::string(kind) + ".style"));
+    }
+
+    std::optional<haylen::core::Json> variants;
+    fields.read("variants", variants);
+    if (!variants) {
+        return styles;
+    }
+
+    if (!variants->is_object()) {
+        throw std::invalid_argument("The \"variants\" of the component kind \"" + std::string(kind) + "\" must map the name of each variant to its style, such as \"{primary = {background = 'accent'}}\".");
+    }
+
+    for (const auto& [variant, value] : variants->items()) {
+        styles.variants.insert_or_assign(variant, std::make_shared<const haylen::ui::ComponentStyle>(haylen::ui::ComponentStyle::fromJson(value, std::string(kind) + ".variants." + variant)));
+    }
+
+    return styles;
 }
 
 std::string ComponentKindBinding::getTypeName(std::string_view kind) {

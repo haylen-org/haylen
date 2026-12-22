@@ -103,7 +103,7 @@ void GuiInspector::collectStyleValues(Context& context, const Component& node, s
     ComponentStyle defaults;
     node.writeDefaultStyle(context, defaults);
     const Component::CommonProperties& common = node.getCommon();
-    const StyleResolver::Layers layers(defaults, context.getTheme(), node.getKind(), common.variant, common.classes, common.style.get());
+    const StyleResolver::Layers layers(defaults, node.getKindDescriptor(), context.getTheme(), common.variant, common.classes, common.style.get());
     const StyleKey key = node.styleKey;
 
     // clang-format off

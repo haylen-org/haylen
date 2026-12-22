@@ -2,8 +2,11 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <format>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -14,6 +17,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/UiBinding.hpp"
@@ -59,13 +63,16 @@ void ScriptedComponent::pushProperties(lua_State* L) const {
 }
 
 // The node records its drawings only in a frame whose paint changed, and a node of a kind whose owner ended keeps the drawings that it recorded last.
-void ScriptedComponent::paint(haylen::ui::PaintContext& paintContext, haylen::ui::Painter& painter) {
+void ScriptedComponent::paint(haylen::ui::PaintContext& paintContext, haylen::ui::Painter&) {
     if (kind->paint != nullptr) {
         const haylen::math::Rect2D& content = paintContext.getContent();
         lua::Runtime::protectedRun(kind->main, [this, &content](lua_State* L) { record(L, content); });
     }
+}
 
-    drawings.play(paintContext, painter);
+// The list plays with the highlight, which records again after every paint and whenever the boxes of the node and its parts change, so a hover replays the boxes of the parts without calling Lua.
+void ScriptedComponent::paintHighlight(haylen::ui::PaintContext& paintContext, haylen::ui::Painter& painter) {
+    drawings.play(paintContext, painter, getStyle());
 }
 
 // The function fills one list, which the node reads in one pass once it returns, so no drawing crosses into C++ on its own.
@@ -119,7 +126,7 @@ void ScriptedComponent::readDrawing(lua_State* L, int entry) {
     }
     case haylen::ui::PaintList::Kind::Text: {
         haylen::ui::PaintList::Text text{.bounds = readBounds(L, entry, "text")};
-        lua::Table::readFields(L, entry, kTextFields, {kDrawFields, kBoundsFields}, [L, &text](std::string_view key) { readTextField(L, key, text); });
+        lua::Table::readFields(L, entry, kTextFields, {kDrawFields, kBoundsFields}, [this, L, &text](std::string_view key) { readTextField(L, key, text); });
         drawings.add(std::move(text));
         break;
     }
@@ -139,6 +146,17 @@ void ScriptedComponent::readDrawing(lua_State* L, int entry) {
         haylen::ui::PaintList::Polygon polygon;
         lua::Table::readFields(L, entry, kPolygonFields, {kDrawFields}, [this, L, &polygon](std::string_view key) { readPolygonField(L, key, polygon); });
         drawings.add(std::move(polygon));
+        break;
+    }
+    case haylen::ui::PaintList::Kind::Box: {
+        haylen::ui::PaintList::Box box{.bounds = readBounds(L, entry, "box")};
+        if (lua_getfield(L, entry, "part") == LUA_TNIL) {
+            throw std::invalid_argument(std::format("A \"box\" drawing of the component kind \"{}\" needs its \"part\", the part of the style of the kind whose box it draws.", kind->name));
+        }
+
+        lua_pop(L, 1);
+        lua::Table::readFields(L, entry, kBoxFields, {kDrawFields, kBoundsFields}, [this, L, &box](std::string_view) { box.part = readPart(L); });
+        drawings.add(box);
         break;
     }
     case haylen::ui::PaintList::Kind::Clip: {
@@ -164,7 +182,7 @@ haylen::math::Rect2D ScriptedComponent::readBounds(lua_State* L, int entry, std:
     return bounds;
 }
 
-void ScriptedComponent::readTextField(lua_State* L, std::string_view key, haylen::ui::PaintList::Text& text) {
+void ScriptedComponent::readTextField(lua_State* L, std::string_view key, haylen::ui::PaintList::Text& text) const {
     if (key == "text") {
         lua::Table::readValue(L, key, text.text);
     } else if (key == "font") {
@@ -173,9 +191,24 @@ void ScriptedComponent::readTextField(lua_State* L, std::string_view key, haylen
         haylen::math::Color color;
         lua::Table::readValue(L, key, color);
         text.color = color;
+    } else if (key == "part") {
+        text.part = readPart(L);
     } else if (key == "align") {
         lua::Table::readValue(L, key, text.align);
     }
+}
+
+// A drawing names a part of the kind by its name, which the parts of every node, such as `focusRing`, share.
+std::size_t ScriptedComponent::readPart(lua_State* L) const {
+    std::string name;
+    lua::Table::readValue(L, "part", name);
+    const std::span<const std::string> parts = getKindDescriptor().getParts();
+    const auto found = std::ranges::find(parts, name);
+    if (found == parts.end()) {
+        throw std::invalid_argument(std::format("A drawing of the component kind \"{}\" names the part \"{}\", which the \"parts\" of the kind do not hold.", kind->name, name));
+    }
+
+    return static_cast<std::size_t>(found - parts.begin());
 }
 
 void ScriptedComponent::readImageField(lua_State* L, std::string_view key, haylen::ui::PaintList::Image& image) {

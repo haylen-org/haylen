@@ -4541,8 +4541,12 @@ The name of a kind is letters and digits that start with a lowercase letter, suc
 | `paint` | function | Optional when the kind has `build`. Called as `paint(properties, bounds, list)` with the table of the values of the properties of a node, its content as `{x = 0, y = 0, width, height}` and an empty list, which it fills with the [drawings of a kind](#drawings-of-a-kind). The node draws the list under its tree, in the place, the order and the clips of the node. |
 | `parts` | list of strings | Optional. The parts that the [styles](#styles) of the kind name. |
 | `states` | list of strings | Optional. The states that the styles of the kind name. |
+| `style` | table | Optional. The [style](#styles) of every node of the kind, such as its padding, its background and the looks of its parts and states. |
+| `variants` | table | Optional. Maps the name of each variant to its style, which applies over `style` for a node whose `variant` names it, such as `variant = 'primary'`. |
 
 The table `options` is optional and takes `owner`, the owner that the kind ends with, the [default owner](events.md#owners) without it. The function `build` runs on the frame thread while the GUI builds a node and before a GUI draws a node whose properties changed, so it returns its tree and keeps away from slow work, and it can neither replace nodes nor unmount a GUI.
+
+The style of a kind and the styles of its variants are the look of the kind, as the defaults of a kind of the engine are. A node resolves them first, under the component style of the kind and of its variant in the theme, its classes and its own `style`, so a theme restyles a kind of the app through `components` like any other kind. The style of the node itself gives the box under the drawings and the tree of the node, its padding and its text, and a style names only the parts of `parts` and of every node, such as `focusRing`, which the drawings of `paint` draw. The drawings play again whenever the box of the node or of a part changes, without calling `paint`.
 
 The function `paint` runs on the frame thread only in a frame whose paint of the node changed: a property of the node, its size, the theme or the scale of the UI. A frame that draws what the frame before drew calls no Lua, and the drawings cross into C++ once for each paint, as one list, so a chart, a meter or a waveform of hundreds of points costs one call. A kind whose owner ended keeps the drawings that each node recorded last.
 
@@ -4553,10 +4557,11 @@ Each entry of the list of `paint` is a table whose key `draw` names its drawing.
 | `draw` | Keys | Meaning |
 | --- | --- | --- |
 | `'shape'` | `bounds` and the options of [`graphics2d.drawShape`](graphics2d.md#graphics2ddrawshaperect-options) | A rectangle, an ellipse, a ring or an arc with rounded corners, a border and a soft edge. |
-| `'text'` | `bounds`, `text`, `font`, `color`, `align` | A paragraph that wraps inside `bounds` in a font of the theme, `'body'` by default, aligned `'start'`, `'center'` or `'end'`, in the text color of the theme without a `color`. |
+| `'text'` | `bounds`, `text`, `font`, `color`, `part`, `align` | A paragraph that wraps inside `bounds` in a font of the theme, `'body'` by default, aligned `'start'`, `'center'` or `'end'`, without a `color` in the text color of the part that `part` names, or else in the text color of the theme. |
 | `'image'` | `bounds`, `image`, `tint`, `radius` | A picture of the package or a name of [`ui.setImage`](#uisetimagename-source), fitted into `bounds` with rounded corners. |
 | `'line'` | `points`, `width`, `color`, `closed` | A line through the points, one list of numbers with x then y for each point, 1 unit wide by default and closed when `closed` is `true`. |
 | `'polygon'` | `points`, `color` | A filled polygon through the points, one list of numbers with x then y for each point. |
+| `'box'` | `bounds`, `part` | The box of a part of the kind in its style, its variant and its theme: its background, border, corners and shadows. |
 | `'clip'` | `bounds`, `radius` | Clips the drawings after it to `bounds` with rounded corners until the `'unclip'` that ends it. |
 | `'unclip'` | none | Ends the last clip that is open. |
 
@@ -4567,9 +4572,10 @@ These errors can happen:
 - A definition without `build` and `paint`, or with another value than a function in either, raises `The component kind "<kind>" needs the function "build", which returns the node table of the tree of a node from its properties, the function "paint", which records the drawings of a node into a list, or both.`.
 - A default value of another type raises `The property "<name>" of the component kind "<kind>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`, and a property that every node takes, such as `width`, raises `The property "<name>" of the component kind "<kind>" is a property of every node. Give it another name.`.
 - A kind added again with other properties raises `The component kind "<kind>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component kind.`.
+- A `variants` that is no table raises `The "variants" of the component kind "<kind>" must map the name of each variant to its style, such as "{primary = {background = 'accent'}}".`, and a style that names a part the kind does not have raises `The property "style.<part>" of a "<kind>" names no part of a "<kind>", whose parts are <parts>.`, with `variants.<variant>.<part>` for the style of a variant.
 - A node of the kind with `children` raises `The component kind "<kind>" makes the children of its nodes from their properties, so its node takes no "children".`, as `gui:replaceChildren` on it does.
 - A `build` that returns no table raises `The function "build" of the component kind "<kind>" returns the node table of the tree of a node, not a <type>.`, and a tree with a handler raises `The tree that the component kind "<kind>" builds takes no handlers, since its nodes are built again whenever a property changes. Listen to the events of its nodes with "ui.on".`.
-- An entry of the list of `paint` that is no table raises `The function "paint" of the component kind "<kind>" fills its list with drawing tables, not a <type>.`, an unknown `draw` or key raises `Unknown option "<key>".` or the error of an unknown name, a drawing without the `bounds` it needs raises `A "<draw>" drawing of the component kind "<kind>" needs its "bounds", a rectangle from the top-left corner of the node.`, points that are not pairs of numbers raise `The "points" of a drawing of the component kind "<kind>" are one list of numbers, x then y for each point.`, and an `'unclip'` without a `'clip'` raises `A paint list ends a clip with "unclip" only after a "clip" that it ends.`.
+- An entry of the list of `paint` that is no table raises `The function "paint" of the component kind "<kind>" fills its list with drawing tables, not a <type>.`, an unknown `draw` or key raises `Unknown option "<key>".` or the error of an unknown name, a `'box'` without its part raises `A "box" drawing of the component kind "<kind>" needs its "part", the part of the style of the kind whose box it draws.`, a part that `parts` lacks raises `A drawing of the component kind "<kind>" names the part "<part>", which the "parts" of the kind do not hold.`, a drawing without the `bounds` it needs raises `A "<draw>" drawing of the component kind "<kind>" needs its "bounds", a rectangle from the top-left corner of the node.`, points that are not pairs of numbers raise `The "points" of a drawing of the component kind "<kind>" are one list of numbers, x then y for each point.`, and an `'unclip'` without a `'clip'` raises `A paint list ends a clip with "unclip" only after a "clip" that it ends.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4587,6 +4593,33 @@ local profileCard = ui.addComponent('profileCard', {
 
 local gui = ui.mount(ui.column{gap = 12, ui.profileCard{id = 'ada', name = 'Ada', level = 12, online = true}})
 gui:node('ada').level = 13
+```
+
+A kind gives its nodes a look with `style`, and its variants change that look. Its function `paint` draws its parts with `'box'` drawings and its texts in the text colors of its parts:
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addComponent('statTile', {
+    properties = {title = '', value = '', share = 0},
+    parts = {'bar', 'value'},
+    style = {padding = 12, radius = 8, background = 'panel', bar = {background = 'accent', radius = 3}, value = {color = 'text'}},
+    variants = {
+        good = {bar = {background = 'success'}, value = {color = 'successText'}},
+        bad = {bar = {background = 'danger'}, value = {color = 'dangerText'}},
+    },
+    paint = function(tile, bounds, list)
+        list[#list + 1] = {draw = 'text', bounds = {x = 0, y = 0, width = bounds.width, height = 20}, text = tile.title, font = 'caption'}
+        list[#list + 1] = {draw = 'text', bounds = {x = 0, y = 22, width = bounds.width, height = 30}, text = tile.value, font = 'title', part = 'value'}
+        list[#list + 1] = {draw = 'box', part = 'bar', bounds = {x = 0, y = bounds.height - 6, width = bounds.width * tile.share, height = 6}}
+    end,
+})
+
+ui.mount(ui.row{gap = 12,
+    ui.statTile{title = 'Visitors', value = '1 204', share = 0.6, width = 180, height = 90},
+    ui.statTile{title = 'Sales', value = '+12%', share = 0.8, variant = 'good', width = 180, height = 90},
+    ui.statTile{title = 'Returns', value = '+4%', share = 0.3, variant = 'bad', width = 180, height = 90},
+})
 ```
 
 A kind that draws itself gives `paint` instead of `build`:

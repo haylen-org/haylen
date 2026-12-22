@@ -1643,7 +1643,7 @@ void Component::updateStyle(Context& context, bool measuring) {
 
     const std::uint64_t revision = context.getPaintRevision();
     ComponentStyle& defaults = styleCache->getDefaults();
-    const StyleResolver::Layers layers(defaults, context.getTheme(), getKind(), common.variant, common.classes, common.style.get());
+    const StyleResolver::Layers layers(defaults, getKindDescriptor(), context.getTheme(), common.variant, common.classes, common.style.get());
     if (!styleCache->isCurrent(revision)) {
         styleCache->clear();
         defaults = ComponentStyle{};

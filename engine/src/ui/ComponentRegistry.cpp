@@ -12,6 +12,7 @@
 #include "core/VariantJson.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
 
 namespace haylen::ui {
 
@@ -51,6 +52,15 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, core
     descriptor->parts = common->parts;
     descriptor->parts.insert(descriptor->parts.end(), description.parts.begin(), description.parts.end());
     descriptor->states = std::move(description.states);
+    if (description.styles.style) {
+        description.styles.style->requireParts(*descriptor, kind + ".style");
+    }
+
+    for (const auto& [variant, style] : description.styles.variants) {
+        style->requireParts(*descriptor, kind + ".variants." + variant);
+    }
+
+    descriptor->styles = std::move(description.styles);
     for (const core::TypeDescriptor::Property& typed : description.type->getProperties()) {
         if (common->findProperty(typed.getName()) != nullptr) {
             throw std::invalid_argument("The property \"" + typed.getName() + "\" of the component kind \"" + kind + "\" is a property of every node. Give it another name.");

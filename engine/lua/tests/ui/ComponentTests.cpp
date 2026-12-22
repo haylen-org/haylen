@@ -7,6 +7,7 @@
 #include <format>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,6 +53,13 @@ class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
         EXPECT_TRUE(getEngine().clearError());
         getLuaFixture().runLua("failing:close()");
         return message;
+    }
+
+    // The bounds of the shape that the GUIs drew last in a color, as `0xRRGGBBAA`.
+    std::optional<haylen::math::Rect2D> findShape(std::uint32_t color) {
+        const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+        const auto shape = std::ranges::find_if(drawn.shapes, [color](const haylen::graphics2d::Shape& candidate) { return candidate.color == haylen::math::Color::fromHex(color); });
+        return shape != drawn.shapes.end() ? std::optional(shape->bounds) : std::nullopt;
     }
 };
 
@@ -1607,6 +1615,52 @@ TEST_F(ComponentTest, PaintsTheNodesOfAKindOfAScriptFromAListOfDrawings) {
     EXPECT_NE(paintError("boxlessShape").find("needs its \"bounds\""), std::string::npos);
     EXPECT_NE(paintError("sizedLine").find("Unknown option \"size\"."), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('twoWays', {build = 2})").find("the function \"paint\", which records the drawings of a node into a list, or both."), std::string::npos);
+}
+
+// A kind of a script gives its nodes the look of its style and of their variant under the theme, and its drawings take the boxes and the text colors of its parts as the node resolves them.
+TEST_F(ComponentTest, StylesTheNodesOfAKindOfAScriptWithItsStyleAndItsVariants) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        ui.addComponent('statTile', {
+            properties = {share = 1},
+            parts = {'bar', 'value'},
+            style = {background = '#102030', bar = {background = '#405060'}, value = {color = '#708090'}},
+            variants = {good = {bar = {background = '#33AA55'}}},
+            paint = function(tile, bounds, list)
+                list[#list + 1] = {draw = 'box', part = 'bar', bounds = {x = 0, y = 0, width = bounds.width * tile.share, height = 6}}
+                list[#list + 1] = {draw = 'text', bounds = bounds, text = 'Sales', part = 'value'}
+            end,
+        })
+    )");
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "statTile", "id": "tile", "share": 0.5, "width": 200, "height": 60}]})");
+    frames();
+    const haylen::math::Rect2D tile = getBounds(*gui, "tile");
+    EXPECT_EQ(findShape(0x102030FF), tile);
+    EXPECT_EQ(findShape(0x405060FF), haylen::math::Rect2D(tile.x, tile.y, 100.0F, 6.0F));
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+    const auto sales = std::ranges::find_if(drawn.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Sales"; });
+    ASSERT_NE(sales, drawn.texts.end());
+    EXPECT_EQ(sales->style.color, haylen::math::Color::fromHex(0x708090FF));
+
+    gui->set("tile", haylen::core::Json::parse(R"({"variant": "good"})"));
+    frames();
+    EXPECT_EQ(findShape(0x33AA55FF), haylen::math::Rect2D(tile.x, tile.y, 100.0F, 6.0F));
+    EXPECT_FALSE(findShape(0x405060FF).has_value());
+
+    // clang-format off
+    script.runLua(R"(
+        ui.addComponent('lostBox', {paint = function(_, bounds, list) list[1] = {draw = 'box', bounds = bounds} end})
+        ui.addComponent('strangeBox', {parts = {'bar'}, paint = function(_, bounds, list) list[1] = {draw = 'box', part = 'knob', bounds = bounds} end})
+    )");
+    // clang-format on
+    EXPECT_NE(paintError("lostBox").find("needs its \"part\""), std::string::npos);
+    EXPECT_NE(paintError("strangeBox").find("names the part \"knob\", which the \"parts\" of the kind do not hold."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('knobTile', {parts = {'bar'}, style = {knob = {background = '#FFFFFF'}}, build = print})").find("names no part of a \"knobTile\""), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('knobTile', {variants = {good = {knob = {background = '#FFFFFF'}}}, build = print})").find("The property \"variants.good.knob\" of a \"knobTile\""), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('knobTile', {variants = 2, build = print})").find("must map the name of each variant to its style"), std::string::npos);
 }
 
 // A script describes to screen readers the pieces that a play area draws, every frame if it likes, and hears the actions of a screen reader on them as an event of the node.

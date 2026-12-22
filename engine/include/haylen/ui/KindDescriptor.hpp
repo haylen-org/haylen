@@ -125,6 +125,11 @@ class KindDescriptor final {
         return states;
     }
 
+    // The style that a kind added while the app runs gives its nodes over the defaults of every node, and the styles of its variants, which apply in that order under the component styles of the theme.
+    [[nodiscard]] const Theme::KindStyles& getStyles() const noexcept {
+        return styles;
+    }
+
     // The events the kind reports, each a type of the category `event` in the type registry.
     [[nodiscard]] std::span<const core::TypeDescriptor* const> getEvents() const noexcept {
         return events;
@@ -159,6 +164,7 @@ class KindDescriptor final {
     std::deque<Property> properties;
     std::vector<std::string> parts;
     std::vector<std::string> states;
+    Theme::KindStyles styles;
     std::vector<const core::TypeDescriptor*> events;
     std::unique_ptr<ThemeUse> themeUse = std::make_unique<ThemeUse>();
 };

@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/motion/MotionStyle.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -18,13 +19,13 @@
 
 namespace haylen::ui {
 
-// Resolves the style of a node from its layers, each over the ones before it: the defaults of its kind, the component style of its kind in its theme and then that of its variant, its classes in their order, and its own style. Inside each layer the blocks of the states and conditions that hold apply over its base values.
+// Resolves the style of a node from its layers, each over the ones before it: the defaults of its kind, the style that a kind added while the app runs gives itself and that of its variant, the component style of its kind in its theme and then that of its variant, its classes in their order, and its own style. Inside each layer the blocks of the states and conditions that hold apply over its base values.
 class StyleResolver final {
   public:
     // The layers of the style of one node, which name the styles of its theme and never copy them.
     class Layers final {
       public:
-        Layers(const ComponentStyle& kindDefaults, const Theme& nodeTheme, std::string_view kindName, std::string_view variantName, std::span<const std::string> classNames, const ComponentStyle* own) noexcept : defaults(kindDefaults), theme(nodeTheme), kind(kindName), variant(variantName), classes(classNames), node(own) {}
+        Layers(const ComponentStyle& kindDefaults, const KindDescriptor& kindDescriptor, const Theme& nodeTheme, std::string_view variantName, std::span<const std::string> classNames, const ComponentStyle* own) noexcept : defaults(kindDefaults), kind(kindDescriptor), theme(nodeTheme), variant(variantName), classes(classNames), node(own) {}
 
         // Calls the visitor with each layer in the order they apply.
         template <typename Visitor> void visit(Visitor&& visitor) const {
@@ -34,11 +35,20 @@ class StyleResolver final {
         // Calls the visitor with each layer in the order they apply, what layer it is and its name, the variant or the class, which is empty for the others.
         template <typename Visitor> void visitNamed(Visitor&& visitor) const {
             visitor(defaults, StyleLayer::Kind, std::string_view());
-            if (const ComponentStyle* style = theme.findComponentStyle(kind, {})) {
+            const Theme::KindStyles& own = kind.getStyles();
+            if (own.style) {
+                visitor(*own.style, StyleLayer::Kind, std::string_view());
+            }
+
+            if (const auto found = variant.empty() ? own.variants.end() : own.variants.find(variant); found != own.variants.end()) {
+                visitor(*found->second, StyleLayer::Kind, variant);
+            }
+
+            if (const ComponentStyle* style = theme.findComponentStyle(kind.getName(), {})) {
                 visitor(*style, StyleLayer::Theme, std::string_view());
             }
 
-            if (const ComponentStyle* style = variant.empty() ? nullptr : theme.findComponentStyle(kind, variant)) {
+            if (const ComponentStyle* style = variant.empty() ? nullptr : theme.findComponentStyle(kind.getName(), variant)) {
                 visitor(*style, StyleLayer::Variant, variant);
             }
 
@@ -64,8 +74,8 @@ class StyleResolver final {
 
       private:
         const ComponentStyle& defaults;
+        const KindDescriptor& kind;
         const Theme& theme;
-        std::string_view kind;
         std::string_view variant;
         std::span<const std::string> classes;
         const ComponentStyle* node;
