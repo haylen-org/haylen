@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `aa5eb630a131e756ec0fe27ad0fc6b3d07f881c77969f0b89a36cebe6223604d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `8a6ffdd83fc0fdfd1d62ef322047969882740cd26910a9ce10026596cf9886ab`.
 #pragma once
 
 #include <cstdint>
@@ -53,6 +53,7 @@ class DrawLists2DProvider {
     virtual void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color) = 0;
     virtual void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) = 0;
     virtual void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) = 0;
+    virtual void addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) = 0;
     virtual void pushClip(HaylenHandle list, haylen::math::Rect2D rect, float radius) = 0;
     virtual void popClip(HaylenHandle list) = 0;
     virtual void pushFade(HaylenHandle list, const DrawLists2DClient::Fade& fade) = 0;
@@ -131,6 +132,15 @@ class DrawLists2DProvider {
         // clang-format on
     }
 
+    static HaylenResult addStreamEntry(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DStream* stream, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawLists2DClient::kName, "addStream", {{stream == nullptr ? nullptr : &stream->header, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_STREAM_TYPE, "haylen.graphics2d.DrawLists2D.Stream"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(stream->header.next, static_cast<DrawLists2DProvider*>(self)->getKnownChains(), DrawLists2DClient::kName, "addStream");
+            static_cast<DrawLists2DProvider*>(self)->addStream(list, DrawLists2DClient::Stream::fromC(*stream));
+        });
+        // clang-format on
+    }
+
     static HaylenResult pushClipEntry(void* self, HaylenHandle list, HaylenRect rect, float radius, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawLists2DClient::kName, "pushClip", {}}, [&] { static_cast<DrawLists2DProvider*>(self)->pushClip(list, haylen::core::ContractValues::fromC(rect), radius); });
     }
@@ -161,7 +171,7 @@ class DrawLists2DProvider {
     }
 
     [[nodiscard]] static const HaylenGraphics2DDrawLists2DTable& getTable() noexcept {
-        static constexpr HaylenGraphics2DDrawLists2DTable table{.create = &DrawLists2DProvider::createEntry, .release = &DrawLists2DProvider::releaseEntry, .clear = &DrawLists2DProvider::clearEntry, .addShape = &DrawLists2DProvider::addShapeEntry, .addGlass = &DrawLists2DProvider::addGlassEntry, .addBox = &DrawLists2DProvider::addBoxEntry, .addPolygon = &DrawLists2DProvider::addPolygonEntry, .addPolyline = &DrawLists2DProvider::addPolylineEntry, .addText = &DrawLists2DProvider::addTextEntry, .pushClip = &DrawLists2DProvider::pushClipEntry, .popClip = &DrawLists2DProvider::popClipEntry, .pushFade = &DrawLists2DProvider::pushFadeEntry, .popFade = &DrawLists2DProvider::popFadeEntry, .pushFilter = &DrawLists2DProvider::pushFilterEntry, .popFilter = &DrawLists2DProvider::popFilterEntry};
+        static constexpr HaylenGraphics2DDrawLists2DTable table{.create = &DrawLists2DProvider::createEntry, .release = &DrawLists2DProvider::releaseEntry, .clear = &DrawLists2DProvider::clearEntry, .addShape = &DrawLists2DProvider::addShapeEntry, .addGlass = &DrawLists2DProvider::addGlassEntry, .addBox = &DrawLists2DProvider::addBoxEntry, .addPolygon = &DrawLists2DProvider::addPolygonEntry, .addPolyline = &DrawLists2DProvider::addPolylineEntry, .addText = &DrawLists2DProvider::addTextEntry, .addStream = &DrawLists2DProvider::addStreamEntry, .pushClip = &DrawLists2DProvider::pushClipEntry, .popClip = &DrawLists2DProvider::popClipEntry, .pushFade = &DrawLists2DProvider::pushFadeEntry, .popFade = &DrawLists2DProvider::popFadeEntry, .pushFilter = &DrawLists2DProvider::pushFilterEntry, .popFilter = &DrawLists2DProvider::popFilterEntry};
         return table;
     }
 };

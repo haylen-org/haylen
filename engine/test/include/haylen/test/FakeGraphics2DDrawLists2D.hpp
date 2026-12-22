@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `4bc54e1cfb19a42e686a84842a919c863283500715caa744976880e2423ddcc5`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `7c0fdf5e4f026fc62494228e771c887f5a4c633e6c2206a4cbac162e7d865332`.
 #pragma once
 
 #include <functional>
@@ -22,6 +22,7 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color)> addPolygon;
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, const haylen::graphics2d::DrawLists2DClient::Line& line)> addPolyline;
         std::function<void(HaylenHandle list, std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text)> addText;
+        std::function<void(HaylenHandle list, const haylen::graphics2d::DrawLists2DClient::Stream& stream)> addStream;
         std::function<void(HaylenHandle list, haylen::math::Rect2D rect, float radius)> pushClip;
         std::function<void(HaylenHandle list)> popClip;
         std::function<void(HaylenHandle list, const haylen::graphics2d::DrawLists2DClient::Fade& fade)> pushFade;
@@ -94,6 +95,13 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         calls.emplace_back("addText");
         if (answers.addText) {
             answers.addText(list, content, text);
+        }
+    }
+
+    void addStream(HaylenHandle list, const haylen::graphics2d::DrawLists2DClient::Stream& stream) override {
+        calls.emplace_back("addStream");
+        if (answers.addStream) {
+            answers.addStream(list, stream);
         }
     }
 

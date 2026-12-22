@@ -610,6 +610,37 @@
           ]
         },
         {
+          "name": "Stream",
+          "documentation": "How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.",
+          "fields": [
+            {
+              "name": "plugin",
+              "type": "string",
+              "documentation": "The id of the plugin that opened the stream."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the stream."
+            },
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "The rectangle that the frame stretches over."
+            },
+            {
+              "name": "source",
+              "type": "rect",
+              "documentation": "The pixels of the frame that draw, or an empty rectangle for the whole frame, which follows the size of every new frame."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "The color that multiplies the frame."
+            }
+          ]
+        },
+        {
           "name": "Fade",
           "documentation": "How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.",
           "fields": [
@@ -853,6 +884,28 @@
               "name": "text",
               "type": "struct<Text>",
               "documentation": "How the text draws."
+            }
+          ]
+        },
+        {
+          "name": "addStream",
+          "documentation": "Records the newest frame of a video stream of a plugin, which the list draws as the stream changes, without recording it again. The stream uploads its newest frame at the start of every frame of the app from then on. Fails with `invalid` for a stream that no native part opened.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "stream",
+              "type": "struct<Stream>",
+              "documentation": "The stream and how it draws."
             }
           ]
         },

@@ -28,7 +28,7 @@ namespace haylen::graphics2d {
 // The provider of `haylen.graphics2d.DrawLists2D`, which keeps the draw lists of plugins by their handles, each one recorded into a `DrawList2D` that `Canvases2DService` sends to the 2D renderer in one call. A list ends once it is released or its owner ends.
 class DrawLists2DService final : public DrawLists2DProvider {
   public:
-    // Takes the engine, whose kernel turns the owners of the contract into lifetimes and whose text plugin lays the texts out, once the plugin starts.
+    // Takes the engine, whose kernel turns the owners of the contract into lifetimes, whose text plugin lays the texts out and whose platform plugin finds the video streams of plugins, once the plugin starts.
     void start(core::Engine& owner) noexcept {
         engine = &owner;
     }
@@ -48,6 +48,7 @@ class DrawLists2DService final : public DrawLists2DProvider {
     void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, math::Color color) override;
     void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) override;
     void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) override;
+    void addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) override;
     void pushClip(HaylenHandle list, math::Rect2D rect, float radius) override;
     void popClip(HaylenHandle list) override;
     void pushFade(HaylenHandle list, const DrawLists2DClient::Fade& fade) override;

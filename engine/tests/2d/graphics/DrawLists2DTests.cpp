@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
+#include <memory>
 #include <vector>
 
 #include "core/ContractEnums.hpp"
@@ -18,14 +20,18 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/graphics/BlendMode.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
+#include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/VideoStream.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 
 namespace haylen::graphics2d {
 
-// Draws the lists that plugins of every language record through `haylen.graphics2d.DrawLists2D` into the canvases of `haylen.graphics2d.Canvases2D`: the frame they draw matches the same commands sent to the renderer by C++, and the lists refuse open scopes, unknown families and owners that ended.
+// Draws the lists that plugins of every language record through `haylen.graphics2d.DrawLists2D` into the canvases of `haylen.graphics2d.Canvases2D`: the frame they draw matches the same commands sent to the renderer by C++, the video streams of plugins draw their newest frames, and the lists refuse open scopes, unknown families, streams that no plugin opened and owners that ended.
 class DrawLists2DTest : public ::testing::Test {
   protected:
     // What the GPU device did in the last frame, pass by pass, which two frames that draw the same compare.
@@ -116,6 +122,37 @@ TEST_F(DrawLists2DTest, LaysTextOutOnceInAFamilyOfTheFontLibrary) {
     // clang-format on
 
     EXPECT_GT(fixture.engine().getService<Renderer2D>().getStats().drawCalls, 0U);
+    lists.release(list);
+}
+
+TEST_F(DrawLists2DTest, DrawsTheNewestFrameOfAVideoStreamWithoutRecordingAgain) {
+    const std::shared_ptr<platform::VideoStream> stream = fixture.engine().getService<platform::PlatformPlugin>().getStreams().openVideo("draw-lists", "frames", platform::VideoStream::Format::Rgba8, 0, 0);
+    const std::vector<std::byte> small(4U * 2U * 4U, std::byte{255});
+    stream->push(small.data(), 4, 2, 16, 0.0);
+
+    const HaylenHandle list = lists.create(0, {});
+    lists.addStream(list, {.plugin = "draw-lists", .name = "frames", .area = kArea, .tint = math::Color::white()});
+    try {
+        lists.addStream(list, {.plugin = "draw-lists", .name = "missing", .area = kArea, .tint = math::Color::white()});
+        FAIL() << "A list recorded a stream that no native part opened.";
+    } catch (const core::ContractError& failure) {
+        EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_INVALID);
+    }
+
+    // clang-format off
+    const auto draw = [this, list](core::Engine&) {
+        canvases.beginScreen({});
+        canvases.draw(list);
+    };
+    // clang-format on
+    EXPECT_GT(test::FrameRenderer::renderOnce(fixture, draw).drawCalls, 0U);
+    EXPECT_EQ(stream->getExternalTexture()->getFrameCount(), 1U);
+
+    const std::vector<std::byte> large(8U * 4U * 4U, std::byte{128});
+    stream->push(large.data(), 8, 4, 32, 1.0);
+    EXPECT_GT(test::FrameRenderer::renderOnce(fixture, draw).drawCalls, 0U);
+    EXPECT_EQ(stream->getExternalTexture()->getFrameCount(), 2U);
+    EXPECT_EQ(stream->getExternalTexture()->getTexture(fixture.engine().getGraphics()).getWidth(), 8);
     lists.release(list);
 }
 

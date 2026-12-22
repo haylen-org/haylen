@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b52808a40479c48e12dacf3dff19da27430a0afad9f4425b383c99f236dc9556`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `ac21aaefa2fe60db94e4de3ec19ccfdaaf86da8850f1c84c48944afd10b6c597`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -164,6 +164,19 @@ typedef struct HaylenGraphics2DDrawLists2DText {
 // The id of the type of `HaylenGraphics2DDrawLists2DText`, the hash of `haylen.graphics2d.DrawLists2D.Text`.
 static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE = 0x5A925BA2609A8E7FULL;
 
+// How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.
+typedef struct HaylenGraphics2DDrawLists2DStream {
+    HaylenStruct header;
+    HaylenString plugin;
+    HaylenString name;
+    HaylenRect area;
+    HaylenRect source;
+    HaylenColor tint;
+} HaylenGraphics2DDrawLists2DStream;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DStream`, the hash of `haylen.graphics2d.DrawLists2D.Stream`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_STREAM_TYPE = 0x6EE3261AF13EBCE8ULL;
+
 // How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.
 typedef struct HaylenGraphics2DDrawLists2DFade {
     HaylenStruct header;
@@ -214,6 +227,8 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
     HaylenResult (*addPolyline)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, const HaylenGraphics2DDrawLists2DLine* line, HaylenError* error);
     // Records a block of text, which the list lays out once as it records it.
     HaylenResult (*addText)(void* self, HaylenHandle list, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenError* error);
+    // Records the newest frame of a video stream of a plugin, which the list draws as the stream changes, without recording it again. The stream uploads its newest frame at the start of every frame of the app from then on. Fails with `invalid` for a stream that no native part opened.
+    HaylenResult (*addStream)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DStream* stream, HaylenError* error);
     // Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`.
     HaylenResult (*pushClip)(void* self, HaylenHandle list, HaylenRect rect, float radius, HaylenError* error);
     // Ends the clip that the last `pushClip` began.

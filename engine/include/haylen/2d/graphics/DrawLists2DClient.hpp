@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `455c9e1772d417faf487ad1e01cc952273dad4ecc954590df345578f5969e222`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `d68f20dff9d57476088de1d04b1b82617a422f8e30a070d88d4490cf3d8d1fed`.
 #pragma once
 
 #include <array>
@@ -357,6 +357,38 @@ class DrawLists2DClient final {
         }
     };
 
+    // How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.
+    struct Stream {
+        std::string_view plugin{};
+        std::string_view name{};
+        haylen::math::Rect2D area{};
+        haylen::math::Rect2D source{};
+        haylen::math::Color tint{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DStream toC(const Stream& value) noexcept {
+            HaylenGraphics2DDrawLists2DStream result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_STREAM_TYPE;
+            result.header.next = value.next;
+            result.plugin = haylen::core::ContractValues::toC(value.plugin);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.area = haylen::core::ContractValues::toC(value.area);
+            result.source = haylen::core::ContractValues::toC(value.source);
+            result.tint = haylen::core::ContractValues::toC(value.tint);
+            return result;
+        }
+        [[nodiscard]] static Stream fromC(const HaylenGraphics2DDrawLists2DStream& value) noexcept {
+            Stream result;
+            result.plugin = haylen::core::ContractValues::fromC(value.plugin);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.area = haylen::core::ContractValues::fromC(value.area);
+            result.source = haylen::core::ContractValues::fromC(value.source);
+            result.tint = haylen::core::ContractValues::fromC(value.tint);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.
     struct Fade {
         haylen::math::Rect2D rect{};
@@ -465,6 +497,13 @@ class DrawLists2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addText(self, list, haylen::core::ContractValues::toC(content), &textValue, failure.getError());
         failure.check(code, kName, "addText");
+    }
+
+    void addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) const {
+        const HaylenGraphics2DDrawLists2DStream streamValue = DrawLists2DClient::Stream::toC(stream);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addStream(self, list, &streamValue, failure.getError());
+        failure.check(code, kName, "addStream");
     }
 
     void pushClip(HaylenHandle list, haylen::math::Rect2D rect, float radius) const {

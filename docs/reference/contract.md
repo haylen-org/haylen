@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 231 of the contract.
+The engine follows version 232 of the contract.
 
 ## The context ai
 
@@ -3096,6 +3096,7 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `addPolygon(list: handle<DrawList2D>, points: list<vec2>, color: color)` | Nothing | `frame` | `stale`, `invalid` | Records a filled polygon, whose outline fades over a fringe one pixel wide. |
 | `addPolyline(list: handle<DrawList2D>, points: list<vec2>, line: struct<Line>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a line through points, whose segments meet in the joins of one stroke. |
 | `addText(list: handle<DrawList2D>, content: string, text: struct<Text>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a block of text, which the list lays out once as it records it. |
+| `addStream(list: handle<DrawList2D>, stream: struct<Stream>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records the newest frame of a video stream of a plugin, which the list draws as the stream changes, without recording it again. The stream uploads its newest frame at the start of every frame of the app from then on. Fails with `invalid` for a stream that no native part opened. |
 | `pushClip(list: handle<DrawList2D>, rect: rect, radius: f32)` | Nothing | `frame` | `stale` | Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`. |
 | `popClip(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Ends the clip that the last `pushClip` began. |
 | `pushFade(list: handle<DrawList2D>, fade: struct<Fade>)` | Nothing | `frame` | `stale`, `unsupported` | Fades what the list draws after the call toward the edges of a rectangle, until `popFade`. |
@@ -3285,6 +3286,18 @@ How a block of text draws.
 | `maxWidth` | `f32` | The width that wraps the lines, or 0 for lines that never wrap. |
 | `bold` | `bool` | Whether the text takes the bold face of the family. |
 | `italic` | `bool` | Whether the text takes the italic face of the family. |
+
+#### The struct `DrawLists2D.Stream` of graphics2d
+
+How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin that opened the stream. |
+| `name` | `string` | The name of the stream. |
+| `area` | `rect` | The rectangle that the frame stretches over. |
+| `source` | `rect` | The pixels of the frame that draw, or an empty rectangle for the whole frame, which follows the size of every new frame. |
+| `tint` | `color` | The color that multiplies the frame. |
 
 #### The struct `DrawLists2D.Fade` of graphics2d
 

@@ -12,6 +12,10 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/graphics/BlendMode.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
+#include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/VideoStream.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Style.hpp"
@@ -145,6 +149,28 @@ void DrawLists2DService::addText(HaylenHandle list, std::string_view content, co
     recorded.position = text.position;
     recorded.style = style;
     recorded.colors.clear();
+}
+
+void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) {
+    List& found = find(list);
+    platform::PlatformPlugin* platform = engine->findService<platform::PlatformPlugin>();
+    if (platform == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the platform plugin \"haylen.platform\", so a draw list draws no video stream.");
+    }
+
+    std::shared_ptr<platform::VideoStream> opened = platform->getStreams().findVideo(stream.plugin, stream.name);
+    if (!opened) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The plugin \"{}\" opened no video stream named \"{}\". Open it in the native part of the plugin before a draw list draws it.", stream.plugin, stream.name));
+    }
+
+    platform->watch(*engine, opened);
+    const graphics::Texture& texture = opened->getExternalTexture()->getTexture(engine->getGraphics());
+
+    DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
+    recorded.texture = texture;
+    recorded.area = stream.area;
+    recorded.source = stream.source;
+    recorded.tint = stream.tint;
 }
 
 void DrawLists2DService::pushClip(HaylenHandle list, math::Rect2D rect, float radius) {
