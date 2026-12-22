@@ -110,7 +110,7 @@ class AndroidProject:
             if destination in files:
                 raise InvalidManifestError(f'A plugin places "{destination}" in the Android project, which a native library of the app or another plugin places too. Give one of them another name.')
             files[destination] = source
-        companion = self.companion.files() if self.companion is not None else {}
+        companion = self.companion.files(self.overrides()) if self.companion is not None else {}
         for destination, source in (self.plugins.files() | companion).items():
             if destination in files:
                 raise InvalidContributionError(f'A plugin places "{destination}" in the Android project, which the project generates itself. Place the file at another path.')

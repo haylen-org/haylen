@@ -46,7 +46,11 @@ class AndroidTemplate:
         return value.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
     @staticmethod
+    def literal(value: str) -> str:
+        """A text that Android reads as it is, such as the name of the app, whose leading `@` or `?` would name a resource."""
+        return f"\\{value}" if value.startswith(("@", "?")) else value
+
+    @staticmethod
     def text(value: str) -> str:
-        """A text in an XML attribute of Android, such as the name of the app, whose leading `@` or `?` would name a resource."""
-        escaped = AndroidTemplate.xml(value)
-        return f"\\{escaped}" if escaped.startswith(("@", "?")) else escaped
+        """A text in an XML attribute of Android that the template writes, such as the name of the app."""
+        return AndroidTemplate.xml(AndroidTemplate.literal(value))

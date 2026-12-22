@@ -278,8 +278,8 @@ class AppleProjectTest:
         assert {"target": "Shelf", "embed": True} in spec["targets"]["App"]["dependencies"]
         assert AppleFixture.plist(prepared, "extensions/Shelf/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.tv-top-shelf"}
 
-    def watch(self, apple: AppleFixture, app) -> None:
-        companion = {"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch", "minimumSystemVersion": "10.0", "widgets": "widgets"}
+    def watch(self, apple: AppleFixture, app, fields: dict | None = None) -> None:
+        companion = {"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch", "minimumSystemVersion": "10.0", "widgets": "widgets", **(fields or {})}
         folder = apple.plugin(app, "watch", {"platforms": ["ios"], "contributions": [companion]})
         (folder / "watch").mkdir()
         (folder / "widgets").mkdir()
@@ -300,6 +300,30 @@ class AppleProjectTest:
         assert (info["WKApplication"], info["WKCompanionAppBundleIdentifier"]) == (True, "$(HAYLEN_BUNDLE_IDENTIFIER)")
         assert AppleFixture.plist(prepared, "companions/Watch/Widgets/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}
         assert AppleFixture.plist(prepared, "companions/Watch/Watch.entitlements") == {"com.apple.security.application-groups": ["group.com.haylen.app.notes"]}
+
+    def test_the_widgets_of_a_watch_take_its_entitlements_and_their_keys_and_the_watch_app_takes_the_icon_of_the_app(self, apple):
+        app = apple.app({"identifier": "com.haylen.app.notes", "plugins": {"watch": {}}, "storage": {"appGroups": ["group.com.haylen.app.notes"]}})
+        entitlements = {"com.apple.developer.healthkit": True}
+        self.watch(apple, app, {"entitlements": entitlements, "widgetsInfoPlist": {"NSHealthShareUsageDescription": "Shows the steps of today."}})
+        prepared = apple.prepare(app)
+
+        widgets = AppleFixture.spec(prepared)["targets"]["WatchWidgets"]["settings"]["base"]
+        assert widgets["CODE_SIGN_ENTITLEMENTS"].endswith("companions/Watch/Widgets/WatchWidgets.entitlements")
+        signed = AppleFixture.plist(prepared, "companions/Watch/Widgets/WatchWidgets.entitlements")
+        assert signed == {"com.apple.security.application-groups": ["group.com.haylen.app.notes"], "com.apple.developer.healthkit": True}
+        assert AppleFixture.plist(prepared, "companions/Watch/Widgets/Info.plist")["NSHealthShareUsageDescription"] == "Shows the steps of today."
+
+        watch = AppleFixture.spec(prepared)["targets"]["Watch"]
+        assert watch["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"] == "app-icon"
+        icon = prepared.folders.project / "companions/Watch/Assets.xcassets/app-icon.appiconset"
+        assert json.loads((icon / "Contents.json").read_text(encoding="utf-8"))["images"] == [{"filename": "icon-1024.png", "idiom": "universal", "platform": "watchos", "size": "1024x1024"}]
+        assert (icon / "icon-1024.png").read_bytes() == (prepared.folders.project / "Assets.xcassets/app-icon.appiconset/icon-1024.png").read_bytes()
+
+    def test_a_key_of_the_widgets_of_a_watch_that_the_extension_gives_otherwise_stops_with_both_owners(self, apple):
+        app = apple.app({"plugins": {"watch": {}}})
+        self.watch(apple, app, {"widgetsInfoPlist": {"NSExtension": {"NSExtensionPointIdentifier": "com.example.other"}}})
+        with pytest.raises(InvalidContributionError, match=r'for the widgets of the watch and "com\.example\.other" for the plugin "watch"'):
+            apple.prepare(app)
 
     def test_a_watch_app_needs_an_app_for_iphones(self, apple):
         app = apple.app({"plugins": {"watch": {}}, "platforms": {"ios": {"devices": ["ipad"]}}})

@@ -120,7 +120,8 @@ class AppleProject:
         extensions = dict(AppExtension.target(self.tree, extension, self.target) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
         companions = self.project.of_type(CoreContributions.COMPANION_APP)
         if companions:
-            extensions |= WatchApp(self.tree, companions[0], self.product.app, self.app_groups(), self.signing(), self.in_project(AppleProject.CONFIG)).targets()
+            icon = WatchApp.phone_icon(files, self.product.app)
+            extensions |= WatchApp(self.tree, companions[0], self.product.app, self.app_groups(), self.signing(), self.in_project(AppleProject.CONFIG), icon).targets()
         self.tree.write_bytes(AppleProject.CONFIG, self.xcconfig().encode("utf-8"))
         spec = self.spec(entitlements, native, extensions, clip)
         header = f"# Written by the Apple backend for XcodeGen {XcodeGen.VERSION} from `haylen.json`, the plugins of the app and the engine SDK.\n"

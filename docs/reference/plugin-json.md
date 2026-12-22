@@ -148,7 +148,7 @@ Every backend of the platforms that open files with an app applies `fileType`: t
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
 | `appVariant` | `content` with `invocations`, `minimumSystemVersion`, `infoPlist` and `entitlements` on iOS | `exclusive` | A second product of the app that runs the engine with part of its content, the App Clip of iOS, as [App variants](#app-variants) describes. |
-| `companionApp` | `name` with `sources`, `minimumSystemVersion`, `widgets`, `frameworks`, `infoPlist` and `entitlements` on iPhones, or `name` with `module` on Android | `exclusive` | The app of a watch that comes with the app and runs without the engine, as [Companion apps](#companion-apps) describes. |
+| `companionApp` | `name` with `sources`, `minimumSystemVersion`, `widgets`, `frameworks`, `infoPlist`, `widgetsInfoPlist` and `entitlements` on iPhones, or `name` with `module` on Android | `exclusive` | The app of a watch that comes with the app and runs without the engine, as [Companion apps](#companion-apps) describes. |
 | `developmentEnvironment` | One field for each variable | `dictionary` | The environment variables that the process of the app takes in its Debug runs, such as `STORE_APP_ID`, which no product carries, as the [guide of tool extensions](../tools/extensions.md#development-environment) describes. |
 | `fileType` | `identifier`, `name`, `extensions`, `mimeTypes`, `role`, `owned` | `unique` by `identifier` | A type of file that opens the app: its identifier in reverse domain order, such as `com.example.level`, the name that people read, the extensions without their dot, the MIME types, `viewer` or `editor` in `role`, `viewer` by default, and in `owned` whether the app owns the type, `false` by default. |
 | `languageRuntime` | `kind`, `folder`, `extensions`, `entry`, `modes` | `unique` by `kind` | The language runtime of the plugin, which runs the apps whose `kind` names its kind: the folder of the package with their sources, the suffixes of the sources, the entry that the runtime starts and its modes, `aheadOfTime`, `interpreted` and `justInTime`, as the [guide of language runtimes](../core/languages.md) describes. |
@@ -182,13 +182,14 @@ A `companionApp` brings the app of a watch, which comes with the app of the phon
 | `widgets` | `ios` | The folder of the sources of its WidgetKit extension, the complications and the widgets of the Smart Stack, optional. |
 | `frameworks` | `ios` | The system frameworks that the watch app links, optional. |
 | `infoPlist` | `ios` | Keys of the `Info.plist` of the watch app, optional. |
-| `entitlements` | `ios` | Entitlements of the watch app besides the app groups of the app, optional. |
-| `module` | `android` | The Wear OS application module, a Gradle module with `build.gradle.kts` and `src/main/AndroidManifest.xml`, relative to the plugin folder, whose `verification-metadata.xml` joins the project as the one of a plugin module does. |
+| `widgetsInfoPlist` | `ios` | Keys of the `Info.plist` of the WidgetKit extension, which join the keys that the backend gives the extension, so a key that both give with different values stops the preparation with both named, optional. |
+| `entitlements` | `ios` | Entitlements of the watch app and of its WidgetKit extension besides the app groups of the app, optional. |
+| `module` | `android` | The Wear OS application module, a Gradle module with `build.gradle.kts` and `src/main/AndroidManifest.xml`, relative to the plugin folder, whose `verification-metadata.xml` joins the project as the one of a plugin module does. It gives its application no `android:label` or `android:icon` and holds no resource named `ic_launcher`, since the watch app takes the name and the icon of the app. A module that compiles Compose applies the plugin `org.jetbrains.kotlin.plugin.compose` without a version, which the project pins with the Kotlin of the engine. |
 
-The [distribution guide](../tools/distribution.md#companion-apps) describes the products that the backends build from it and what the verification checks.
+Both watch apps show the name of the app from `haylen.json` and the icon of the app of the phone. The [distribution guide](../tools/distribution.md#companion-apps) describes the products that the backends build from it and what the verification checks.
 
 ```json
-{"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch/app", "minimumSystemVersion": "10.0", "widgets": "watch/widgets"}
+{"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch/app", "minimumSystemVersion": "10.0", "widgets": "watch/widgets", "widgetsInfoPlist": {"NSHealthShareUsageDescription": "Shows the steps of today."}}
 ```
 
 ```json

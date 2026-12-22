@@ -1,4 +1,4 @@
-// The Gradle plugins that the plugins of the app apply to the app module, from the repositories of the engine and of the plugins, whose plugin markers put them on the build classpath like plugins declared with `apply false`. The Kotlin plugin sets the Kotlin that the Android plugin builds Kotlin sources with, newer than the one the Android plugin brings by default.
+// The Gradle plugins that the plugins of the app apply to the app module, from the repositories of the engine and of the plugins, whose plugin markers put them on the build classpath like plugins declared with `apply false`. The Kotlin plugin sets the Kotlin that the Android plugin builds Kotlin sources with, newer than the one the Android plugin brings by default, and the plugin of the Compose compiler of the same Kotlin lets a module written in Compose, such as the Wear OS app of a companion, apply `org.jetbrains.kotlin.plugin.compose` without a version.
 buildscript {
     repositories {
         google()
@@ -8,6 +8,7 @@ buildscript {
     }
     dependencies {
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:{{KOTLIN}}")
+        classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:{{KOTLIN}}")
 {{GRADLE_PLUGINS}}
     }
 }

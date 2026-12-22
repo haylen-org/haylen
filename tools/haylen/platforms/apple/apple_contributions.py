@@ -152,7 +152,8 @@ class AppleContributions:
             },
             "frameworks": {"type": "array", "items": AppleContributions.SYSTEM_FRAMEWORK, "uniqueItems": True},
             "infoPlist": {"type": "object", "description": "Keys of the Info.plist of the watch app."},
-            "entitlements": {"type": "object", "description": "Entitlements that the watch app is signed with, besides the app groups of the app."},
+            "entitlements": {"type": "object", "description": "Entitlements that the watch app and its widgets are signed with, besides the app groups of the app."},
+            "widgetsInfoPlist": {"type": "object", "description": "Keys of the Info.plist of the WidgetKit extension of the watch."},
         }
         types[CoreContributions.COMPANION_APP] = CoreContributions.companion_app(AppleContributions.WATCH_PLATFORMS, watch, ("sources", "minimumSystemVersion"), "watchOS")
         clip = {
