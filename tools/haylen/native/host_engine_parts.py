@@ -28,7 +28,7 @@ class HostEngineParts:
         return HostEngineParts.folder(folders) / HostEngineParts.LIST
 
     def place(self, project: ResolvedProject, package: Path, builds: Path, folder: Path, maps: PrefixMaps) -> None:
-        """Builds the target `haylen-plugin-<id>` of every engine part that builds from source with the CMake package of the SDK in `package` and its tree under `builds`, and writes the libraries and their list in load order into `folder`, which it empties first, with an item for each entry of a library, each with its scope and the services that `haylen.json` chooses a plugin of the process for. A project without engine parts gets an empty list, so the player always takes one."""
+        """Builds the target `haylen-plugin-<id>` of every engine part that builds from source with the CMake package of the SDK in `package` and its tree under `builds`, and writes the libraries and their list in load order into `folder`, which it empties first, with an item for each entry of a library, each with its scope, the services that `haylen.json` chooses a plugin of the process for and the values of the parameters of its plugin with the secrets that reach the part, which the list in the build folder holds and the package never does. A project without engine parts gets an empty list, so the player always takes one."""
         Folders.remove(folder)
         folder.mkdir(parents=True)
         listed = []
@@ -38,8 +38,9 @@ class HostEngineParts:
             else:
                 built = self.libraries.build(part.cmake, part.target, f'the engine part of the plugin "{part.id}"', project.platform, package, builds / part.id, maps)
             placed = HostNativeLibraries.copy_into(built, folder)
+            values = part.values()
             if part.entry is not None:
-                listed.append({"id": part.id, "library": placed.name, "entry": part.entry, "scope": "engine", "chooses": []})
+                listed.append({"id": part.id, "library": placed.name, "entry": part.entry, "scope": "engine", "chooses": [], "parameters": values})
             if part.process_entry is not None:
-                listed.append({"id": part.id, "library": placed.name, "entry": part.process_entry, "scope": "process", "chooses": list(part.chooses)})
+                listed.append({"id": part.id, "library": placed.name, "entry": part.process_entry, "scope": "process", "chooses": list(part.chooses), "parameters": values})
         (folder / HostEngineParts.LIST).write_text(json.dumps({"plugins": listed}, indent=4) + "\n", encoding="utf-8")

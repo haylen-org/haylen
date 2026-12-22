@@ -45,7 +45,7 @@ class ContributionCondition:
             if parameter is None:
                 return [f'{subject} names the parameter "{self.parameter}" in "when", which "parameters" does not declare.']
             if parameter.secret:
-                return [f'{subject} names the secret parameter "{self.parameter}" in "when", whose value reaches only the tool extensions of the plugin. Name another parameter.']
+                return [f'{subject} names the secret parameter "{self.parameter}" in "when", whose value the resolution of a project never reads. Name another parameter.']
             problems = []
             missing = sorted(platform for platform in platforms if not parameter.applies_to(platform))
             if missing:

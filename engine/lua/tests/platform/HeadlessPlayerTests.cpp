@@ -60,7 +60,7 @@ TEST_F(HeadlessPlayerTest, LoadsTheLibrariesOfThePluginsOfTheApp) {
     const std::string library = test::TestPaths::getPluginTestLibrary().generic_string();
     std::filesystem::create_directories(build.getPath() / "libraries");
     std::filesystem::copy_file(library, build.getPath() / "libraries" / std::filesystem::path(library).filename());
-    const auto [status, lines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": "libraries/)" + std::filesystem::path(library).filename().generic_string() + R"(", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": []}]})");
+    const auto [status, lines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": "libraries/)" + std::filesystem::path(library).filename().generic_string() + R"(", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": [], "parameters": {}}]})");
     EXPECT_EQ(status, 0);
     EXPECT_TRUE(logged(lines, "The counter of C started."));
 }
@@ -68,12 +68,12 @@ TEST_F(HeadlessPlayerTest, LoadsTheLibrariesOfThePluginsOfTheApp) {
 // A library that does not load or lacks its entry stops the player with a sentence that names the plugin and the file.
 TEST_F(HeadlessPlayerTest, StopsOnALibraryOfAPluginThatDoesNotLoad) {
     const std::string missing = (build.getPath() / "missing-plugin.so").generic_string();
-    const auto [missingStatus, missingLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + missing + R"(", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": []}]})");
+    const auto [missingStatus, missingLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + missing + R"(", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": [], "parameters": {}}]})");
     EXPECT_EQ(missingStatus, 1);
     EXPECT_TRUE(logged(missingLines, "The library \"" + missing + "\" of the plugin \"c-counter\" did not load"));
 
     const std::string library = test::TestPaths::getPluginTestLibrary().generic_string();
-    const auto [entryStatus, entryLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + library + R"(", "entry": "haylen_plugin_absent", "scope": "engine", "chooses": []}]})");
+    const auto [entryStatus, entryLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + library + R"(", "entry": "haylen_plugin_absent", "scope": "engine", "chooses": [], "parameters": {}}]})");
     EXPECT_EQ(entryStatus, 1);
     EXPECT_TRUE(logged(entryLines, "The library \"" + library + "\" of the plugin \"c-counter\" lacks its entry \"haylen_plugin_absent\"."));
 }

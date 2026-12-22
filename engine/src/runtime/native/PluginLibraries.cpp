@@ -28,11 +28,12 @@ void PluginLibraries::load(const std::filesystem::path& list) {
             chooses.emplace_back(names.emplace_back(service));
         }
 
-        entries.push_back({.id = id, .entry = entry, .scope = plugin.scope, .chooses = chooses});
+        const std::string& parameters = names.emplace_back(plugin.parameters);
+        entries.push_back({.id = id, .entry = entry, .scope = plugin.scope, .chooses = chooses, .parameters = parameters});
     }
 }
 
-// The list is `{"plugins": [{"id", "library", "entry", "scope", "chooses"}]}`, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list. A list that breaks this form is outdated or damaged, so its error says how to write it again.
+// The list is `{"plugins": [{"id", "library", "entry", "scope", "chooses", "parameters"}]}`, with the secrets that a plugin ships among its parameters, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list. A list that breaks this form is outdated or damaged, so its error says how to write it again.
 std::vector<PluginLibraries::Listed> PluginLibraries::read(const std::filesystem::path& list) {
     std::ifstream stream(list, std::ios::binary);
     if (!stream) {
@@ -54,7 +55,9 @@ std::vector<PluginLibraries::Listed> PluginLibraries::readList(const core::JsonR
     std::vector<Listed> listed;
     listed.reserve(plugins.size());
     for (std::size_t index = 0; index < plugins.size(); ++index) {
-        const core::JsonReader plugin = plugins.item(index).requireObject({"id", "library", "entry", "scope", "chooses"});
+        const core::JsonReader plugin = plugins.item(index).requireObject({"id", "library", "entry", "scope", "chooses", "parameters"});
+        const core::JsonReader parameters = plugin.at("parameters");
+        parameters.requireObject();
         const std::filesystem::path library = readNonEmpty(plugin.at("library"));
         const core::JsonReader chosen = plugin.at("chooses").requireList();
         std::vector<std::string> chooses;
@@ -63,7 +66,7 @@ std::vector<PluginLibraries::Listed> PluginLibraries::readList(const core::JsonR
             chooses.push_back(readNonEmpty(chosen.item(service)));
         }
 
-        listed.push_back({.id = readNonEmpty(plugin.at("id")), .library = library.is_absolute() ? library : folder / library, .entry = readNonEmpty(plugin.at("entry")), .scope = plugin.at("scope").readName<core::PluginDefinition::Scope>(), .chooses = std::move(chooses)});
+        listed.push_back({.id = readNonEmpty(plugin.at("id")), .library = library.is_absolute() ? library : folder / library, .entry = readNonEmpty(plugin.at("entry")), .scope = plugin.at("scope").readName<core::PluginDefinition::Scope>(), .chooses = std::move(chooses), .parameters = parameters.getValue().dump()});
     }
 
     return listed;

@@ -20,6 +20,9 @@ class AppPlugins final {
 
         // The services of the process that the `choose` of the section `engine` of `haylen.json` gives a plugin of the process.
         std::span<const std::string_view> chooses;
+
+        // The JSON object of the values of the parameters of the plugin over the defaults of its `plugin.json`, with the secrets that it ships, which the plugin reads through `haylen.core.PluginParameters`.
+        std::string_view parameters = "{}";
     };
 
     // An optional built-in plugin of the engine, such as `haylen.physics3d`, which makes it with `createBuiltIn`.

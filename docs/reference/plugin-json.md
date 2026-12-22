@@ -63,8 +63,9 @@ Each parameter is an object with these keys:
 | `platforms` | No | The platforms of the plugin where the parameter applies and, when it is required, where a value must exist. It is every platform of the plugin by default. |
 | `required` | No | Whether the app must give a value for the platforms of the parameter. It is `false` by default. |
 | `default` | No | The value of an optional parameter that the app leaves out, of the type of the parameter. |
-| `secret` | No | Whether the value is a secret, such as the token of a service. A secret parameter is a `string` without a `default`, its value comes only from the environment variable that `environment` names, and it reaches only the [tool extensions](../tools/extensions.md#secret-parameters) of the plugin. It is `false` by default. |
+| `secret` | No | Whether the value is a secret, such as the token of a service. A secret parameter is a `string` without a `default`, its value comes only from the environment variable that `environment` names, and it reaches the [tool extensions](../tools/extensions.md#secret-parameters) of the plugin. It is `false` by default. |
 | `environment` | With `secret` | The environment variable that holds the value of a secret parameter, such as `CRASHES_UPLOAD_TOKEN`. |
+| `engine` | No, with `secret` | Whether the value of a secret parameter also reaches the engine part of the plugin, compiled into the program of the app and never into its package, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) describe. It suits only a key that every client of the service holds, and it is `false` by default. |
 
 A value that differs per platform uses one parameter per platform, such as `iosAppId` and `androidAppId`. So nothing resolves platform values while the app runs.
 

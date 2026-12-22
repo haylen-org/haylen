@@ -1002,7 +1002,7 @@ The engine part of a plugin is a plugin of the [plugin contract](../core/plugins
 
 | Target | How the app takes the engine parts |
 | --- | --- |
-| The player | The backend builds the target `haylen-plugin-<id>` of each part as a shared library into `build/plugins/` of the product, with the list `haylen-plugins.json`, `{"plugins": [{"id", "library", "entry", "scope", "chooses"}]}` with an item for each entry of a library, which is empty for an app without engine parts and which the player loads through `--plugins`. The result of `app build --target player` names the player, the folder of the native libraries and the list in its `auxiliary`, in that order. |
+| The player | The backend builds the target `haylen-plugin-<id>` of each part as a shared library into `build/plugins/` of the product, with the list `haylen-plugins.json`, `{"plugins": [{"id", "library", "entry", "scope", "chooses", "parameters"}]}` with an item for each entry of a library, which is empty for an app without engine parts and which the player loads through `--plugins`. The result of `app build --target player` names the player, the folder of the native libraries and the list in its `auxiliary`, in that order. |
 | Apple platforms | The backend builds the target as a static library for every architecture of the product, joins them with `lipo` and links the library into the app, which compiles `HaylenAppPlugins.cpp`. |
 | Android, the web, Windows and Linux | The CMake project of the app adds the CMake project of each part with `BUILD_SHARED_LIBS` off and links its target into `haylen-app`, the runtime of the page or the executable, next to `HaylenAppPlugins.cpp`. |
 

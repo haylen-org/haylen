@@ -32,6 +32,17 @@ class PluginManifestTest:
         assert manifest.contributions[0].fields["url"] == "https://example.com/kit"
         assert manifest.contributions[0].origin.endswith("plugin.json")
 
+    def test_only_a_secret_parameter_reaches_the_engine_part_through_its_environment(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        key = {"type": "string", "secret": True, "environment": "CAMERA_KEY", "engine": True, "description": "The key of the client."}
+        folder = fixture.plugin(tmp_path, "camera", {"parameters": {"key": key}})
+
+        assert PluginManifest.load(folder).parameters["key"].engine
+
+        fixture.plugin(tmp_path, "camera", {"parameters": {"key": {"type": "string", "engine": True, "description": "The key of the client."}}})
+        with pytest.raises(InvalidManifestError):
+            PluginManifest.load(folder)
+
     def test_names_every_problem_the_schema_cannot_see(self, tmp_path):
         folder = ToolingFixture(tmp_path).plugin(
             tmp_path,
@@ -89,7 +100,7 @@ class PluginManifestTest:
 
         message = raised.value.message
         assert 'Contribution 1 of "contributions" names the parameter "missing" in "when", which "parameters" does not declare.' in message
-        assert 'Contribution 2 of "contributions" names the secret parameter "token" in "when", whose value reaches only the tool extensions of the plugin.' in message
+        assert 'Contribution 2 of "contributions" names the secret parameter "token" in "when", whose value the resolution of a project never reads.' in message
         assert 'Contribution 3 of "contributions" names the parameter "page" in "when", which does not apply to "fake". Name the same platforms in both.' in message
         assert 'Contribution 4 of "contributions" compares the parameter "size" in "when" with a value that is not a whole number.' in message
         assert "Contribution 5" not in message

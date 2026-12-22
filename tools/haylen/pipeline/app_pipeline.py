@@ -98,7 +98,7 @@ class AppPipeline:
     def resolver(self, app: AppManifest) -> ProjectResolver:
         source = PluginSource(app.folder, PluginLock.load(app.folder), self.context.process, self.context.terminal)
         selector = SdkSelector(self.installed_sdks(), Repository.engine_revision())
-        return ProjectResolver(self.registry, PluginResolver(app, source), selector)
+        return ProjectResolver(self.registry, PluginResolver(app, source), selector, self.context.environment)
 
     def installed_sdks(self) -> tuple[SdkManifest, ...]:
         """The installed SDKs that this tooling uses. One that it cannot use, such as one that an older version of Haylen built, serves no target, so a build builds its targets again."""

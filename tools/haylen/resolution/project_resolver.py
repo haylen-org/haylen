@@ -54,6 +54,8 @@ class ProjectResolver:
     registry: BackendRegistry
     plugins: PluginResolver
     sdks: SdkSelector
+    # The environment of the command, which holds the secret parameters that reach the engine parts of the plugins.
+    environment: Mapping[str, str]
 
     # The contribution types that the tooling reads itself on every platform, whatever the backend of the build declares.
     TOOLING_TYPES = frozenset({CoreContributions.MINIMUM_SYSTEM_VERSION, CoreContributions.TOOL_EXTENSION, CoreContributions.PACKAGE_FORMATS, CoreContributions.LANGUAGE_RUNTIME})
@@ -131,7 +133,7 @@ class ProjectResolver:
                     settings=settings,
                     defaulted_settings=defaulted,
                     native_libraries=native,
-                    engine_parts=ProjectResolver.engine_parts(app, resolved.plugins, prebuilt, built),
+                    engine_parts=ProjectResolver.engine_parts(app, resolved.plugins, prebuilt, built, self.environment),
                     built_in_plugins=BuiltInPlugins.kept(app),
                     permissions=permissions,
                     minimum_system_version=effective,
@@ -358,8 +360,8 @@ class ProjectResolver:
         return prebuilt
 
     @staticmethod
-    def engine_parts(app: AppManifest, plugins: tuple[ResolvedPlugin, ...], prebuilt: Mapping[str, PrebuiltEnginePart], target: Target) -> tuple[EnginePart, ...]:
-        """Returns the engine parts of the plugins that apply to the target of one architecture, in load order, which the app links and hands the engine, each prebuilt one with its slices of the target after their files were checked, and each part with a plugin of the process scope with the services that the `choose` of the `engine` section of `haylen.json` gives that plugin, since the plugins of the process start before the engine reads `haylen.json`."""
+    def engine_parts(app: AppManifest, plugins: tuple[ResolvedPlugin, ...], prebuilt: Mapping[str, PrebuiltEnginePart], target: Target, environment: Mapping[str, str]) -> tuple[EnginePart, ...]:
+        """Returns the engine parts of the plugins that apply to the target of one architecture, in load order, which the app links and hands the engine, each prebuilt one with its slices of the target after their files were checked, and each part with a plugin of the process scope with the services that the `choose` of the `engine` section of `haylen.json` gives that plugin, since the plugins of the process start before the engine reads `haylen.json`, and each part with the values of the parameters of its plugin and the secrets that reach it, whose absence fails only the build that writes them."""
         choices = {str(service): str(chosen) for service, chosen in app.section("engine").get("choose", {}).items()}
         parts = []
         for plugin in plugins:
@@ -370,12 +372,17 @@ class ProjectResolver:
             process = part.field("processEntry")
             chooses = tuple(service for service, chosen in choices.items() if chosen == plugin.id) if process is not None else ()
             entries = (None if entry is None else str(entry), None if process is None else str(process))
+            secrets = tuple(
+                EnginePart.Secret(name, parameter, environment.get(str(parameter.environment)) or None)
+                for name, parameter in plugin.manifest.parameters.items()
+                if parameter.secret and parameter.engine
+            )
             binaries = prebuilt.get(plugin.id)
             if binaries is None:
-                parts.append(EnginePart(plugin.id, *entries, plugin.folder / str(part.field("cmake")), None, (), chooses))
+                parts.append(EnginePart(plugin.id, *entries, plugin.folder / str(part.field("cmake")), None, (), chooses, plugin.parameters, secrets))
                 continue
             slices = ProjectResolver.prebuilt_slices(binaries, target)
-            parts.append(EnginePart(plugin.id, *entries, None, binaries, slices, chooses))
+            parts.append(EnginePart(plugin.id, *entries, None, binaries, slices, chooses, plugin.parameters, secrets))
         return tuple(parts)
 
     @staticmethod

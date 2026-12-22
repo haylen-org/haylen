@@ -465,6 +465,35 @@
       ]
     },
     {
+      "name": "PluginParameters",
+      "kind": "singleton",
+      "documentation": "The values of the parameters of the plugins whose engine parts the program of the process holds, which the kernel provides from the start of the process, before any package opens, so a plugin of the process reads them in its start as a plugin of an engine does.",
+      "lua": {
+        "reason": "The Lua of a plugin reads its parameters through the handle that `bridge.plugin` returns."
+      },
+      "functions": [
+        {
+          "name": "get",
+          "documentation": "Returns the values of the parameters of a plugin, a map of each name to its value over the defaults of `plugin.json`, with the secret parameters that the plugin ships in the program of the app, and an empty map for a plugin without parameters.",
+          "thread": "any",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "plugin",
+              "type": "string",
+              "documentation": "The id of the plugin, such as `camera-scanner`."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The map of the values, which stays valid while the process runs."
+          }
+        }
+      ]
+    },
+    {
       "name": "Lifetimes",
       "kind": "singleton",
       "documentation": "The owners of what plugins register, each one a lifetime of the kernel. When an owner ends, every registration, listener, sink, task and hold made under it ends and its callbacks are released once, on the frame thread. An owner of 0 belongs to nothing and never ends.",

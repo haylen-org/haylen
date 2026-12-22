@@ -239,6 +239,15 @@ if (relay.lifetime.isEnded()) {
 }
 ```
 
+## Parameters of plugins
+
+A plugin reads the values of its parameters through the contract, never through the package, since the kernel starts the plugins of the process before any package opens. The tooling writes the values of each engine part into its entry of `core::AppPlugins`, the JSON object `parameters` of the `HaylenAppPlugins.cpp` that every backend generates, or of the list that `--plugins` names for the desktop player and `haylen-headless`, with the defaults of `plugin.json` applied and the secret parameters whose `engine` is `true` taken from the environment of the build. The kernel answers them through `get` of `haylen.core.PluginParameters` on any thread, as a map that stays valid while the process runs, and a C++ test reads them through the fake `test::FakeCorePluginParameters`, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) show with an example.
+
+```cpp
+const haylen::core::Variant values = haylen::core::PluginParametersClient(parameters).get("my-plugin");
+const haylen::core::Variant* region = values.find("region");
+```
+
 ## The fakes of the test kit
 
 The command `haylen engine contract` also writes a fake of every service and interface into the test kit `haylen::test`, `test::Fake<Context><Name>` in `engine/test/include/haylen/test/`, such as `test::FakeCoreLog` and `test::FakeCoreAppConfig`, which the SDK installs with the other headers. A fake derives the provider of the C++ layer, records the name of every call in `calls`, in the order of the calls, and answers each call through the function of `answers` of the same name, which receives the arguments of the call. A call that the test sets no answer for returns the empty value of its type and releases the callbacks that it received, and an answer that throws reaches the caller as the failure of the call, as the table of every provider does. A test hands the object or the client of a fake to the code that it checks, such as a plugin that requires the service, and reads what reached it.

@@ -2,6 +2,7 @@
 
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -16,8 +17,10 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginParametersClient.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ProcessClient.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::core {
 
@@ -219,6 +222,30 @@ TEST_F(KernelTest, RefusesAHoldOfTheEngineThatNothingWouldEnd) {
     }
 
     EXPECT_FALSE(kernel.getEngineHolds().isHeld());
+}
+
+TEST_F(KernelTest, HandsEveryEnginePartTheValuesOfItsParametersBeforeAnyPackageOpens) {
+    kernel.getProgram().processPlugins = {AppPlugins::Entry{.id = "studio", .scope = PluginDefinition::Scope::Process, .parameters = R"({"region": "eu", "zoom": 2.5})"}};
+    kernel.getProgram().appPlugins = {AppPlugins::Entry{.id = "maps"}};
+    const std::optional<HaylenObject> object = kernel.getServices().find(PluginParametersClient::kName);
+    ASSERT_TRUE(object.has_value());
+    const PluginParametersClient parameters(*object);
+
+    const Variant studio = parameters.get("studio");
+    const Variant* region = studio.find("region");
+    const Variant* zoom = studio.find("zoom");
+    ASSERT_NE(region, nullptr);
+    ASSERT_NE(zoom, nullptr);
+    EXPECT_EQ(region->getString(), "eu");
+    EXPECT_EQ(zoom->getNumber(), 2.5);
+    EXPECT_TRUE(parameters.get("maps").getKeys().empty());
+
+    try {
+        static_cast<void>(parameters.get("camera"));
+        FAIL() << "A plugin without an engine part had parameters.";
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_NOT_FOUND);
+    }
 }
 
 } // namespace haylen::core

@@ -113,7 +113,7 @@ A plugin whose SDK reads a variable of the environment while the app is develope
 
 ## Secret parameters
 
-A parameter with `secret` set to `true` holds a secret, such as the token of a service that receives symbols. Its value comes only from the environment variable that its `environment` names, and it reaches only the `secrets` of the `start` of the extensions of the plugin. It never reaches a generated project, a package, the list of plugins of a product or the Lua API of the plugin: `haylen.json` cannot give it, a contribution cannot name it in a placeholder, and the terminal and the log of the command show it masked wherever the extension writes it.
+A parameter with `secret` set to `true` holds a secret, such as the token of a service that receives symbols. Its value comes only from the environment variable that its `environment` names, and it reaches the `secrets` of the `start` of the extensions of the plugin, and the engine part of the plugin only when its `engine` is `true`, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) describe. It never reaches a package, the list of plugins of a product or the Lua API of the plugin: `haylen.json` cannot give it, a contribution cannot name it in a placeholder, and the terminal and the log of the command show it masked wherever the extension writes it.
 
 ```json
 {

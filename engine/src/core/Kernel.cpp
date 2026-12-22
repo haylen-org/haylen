@@ -15,6 +15,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/LogService.hpp"
 #include "core/kernel/MemoryService.hpp"
+#include "core/kernel/PluginParametersService.hpp"
 #include "core/kernel/PluginScope.hpp"
 #include "core/kernel/PluginsService.hpp"
 #include "core/kernel/ProcessService.hpp"
@@ -33,6 +34,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
 #include "haylen/core/MemoryClient.hpp"
+#include "haylen/core/PluginParametersClient.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProcessClient.hpp"
@@ -64,6 +66,7 @@ struct Kernel::State {
     Applications applications;
     std::unique_ptr<PluginScope> scope;
     Program program;
+    PluginParametersService pluginParameters{program};
 
     // The providers of content keys leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
     content::KeyProvidersService keyProviders;
@@ -95,6 +98,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
     services.set(MemoryClient::kName, state->memory.getObject());
     services.set(PluginsClient::kName, state->plugins.getObject());
     services.set(ProcessClient::kName, state->process.getObject());
+    services.set(PluginParametersClient::kName, state->pluginParameters.getObject());
     services.set(BackgroundTasksClient::kName, state->backgroundTasksService.getObject());
     services.set(content::KeyProvidersClient::kName, state->keyProviders.getObject());
     services.set(content::StoresClient::kName, state->stores.getObject());

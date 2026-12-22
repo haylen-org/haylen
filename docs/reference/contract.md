@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 235 of the contract.
+The engine follows version 236 of the contract.
 
 ## The context ai
 
@@ -1870,6 +1870,16 @@ In Lua: The process outlives every Lua state that its engines run, and a script 
 | --- | --- | --- | --- | --- |
 | `exit(status: i32, reason: string)` | Nothing | `any` | `invalid`, `unsupported` | Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns. |
 | `holdEngine(reason: string, owner: owner)` | Nothing | `any` | `invalid`, `stale` | Keeps an engine running until the owner ends, and starts one when none runs, such as for the car display of CarPlay, a media service that a car connects to or a message from a watch. The engine runs while a hold or a window lasts, also without a window, and the app reads the reason of the oldest hold that lasts as the reason it started. A hold never keeps a process that the system ends. |
+
+### `haylen.core.PluginParameters`
+
+A singleton service. The values of the parameters of the plugins whose engine parts the program of the process holds, which the kernel provides from the start of the process, before any package opens, so a plugin of the process reads them in its start as a plugin of an engine does. The C++ layer calls it through `core::PluginParametersClient` and implements it through `core::PluginParametersProvider`.
+
+In Lua: The Lua of a plugin reads its parameters through the handle that `bridge.plugin` returns.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `get(plugin: string)` | `variant` | `any` | `notFound` | Returns the values of the parameters of a plugin, a map of each name to its value over the defaults of `plugin.json`, with the secret parameters that the plugin ships in the program of the app, and an empty map for a plugin without parameters. |
 
 ### `haylen.core.Lifetimes`
 

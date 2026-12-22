@@ -132,7 +132,7 @@ class DesktopFixture:
     def resolve(self, app: Path, target: str, configuration: Configuration = Configuration.DEBUG, architectures: tuple[str, ...] | None = None, profile: str | None = None) -> ResolvedProduct:
         manifest = AppManifest.load(app, profile)
         source = PluginSource(manifest.folder, PluginLock.load(manifest.folder), self.context.process, self.context.terminal)
-        resolver = ProjectResolver(self.registry, PluginResolver(manifest, source), SdkSelector(self.sdks, ToolingFixture.REVISION))
+        resolver = ProjectResolver(self.registry, PluginResolver(manifest, source), SdkSelector(self.sdks, ToolingFixture.REVISION), self.context.environment)
         return resolver.resolve(ProductRequest(app, target, configuration, Configuration.RELEASE, architectures, profile=profile))
 
     @staticmethod

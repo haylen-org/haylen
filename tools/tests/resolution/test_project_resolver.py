@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -278,6 +279,27 @@ class ProjectResolverTest:
             ("studio", ("haylen_plugin_studio_process",), ("haylen.platform.Clipboard", "haylen.core.Executor")),
             ("maps", ("haylen_plugin_maps",), ()),
         ]
+
+    def test_an_engine_part_takes_the_parameters_of_its_plugin_and_the_secrets_that_reach_it(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"camera-kit": {"parameters": {"zoom": 3}}}})
+        parameters = {
+            "zoom": {"type": "number", "description": "The zoom.", "default": 2},
+            "mode": {"type": "string", "description": "The mode.", "default": "photo"},
+            "key": {"type": "string", "description": "The key of the client.", "secret": True, "environment": "CAMERA_KIT_KEY", "engine": True},
+            "uploadToken": {"type": "string", "description": "The token of the uploads.", "secret": True, "environment": "CAMERA_KIT_UPLOADS"},
+        }
+        camera = fixture.plugin(app, "camera-kit", {"parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}, "parameters": parameters})
+        (camera / "engine").mkdir()
+        (camera / "engine" / "CMakeLists.txt").write_text("", encoding="utf-8")
+        monkeypatch.setitem(fixture.context.environment, "CAMERA_KIT_KEY", "client-key")
+        monkeypatch.setitem(fixture.context.environment, "CAMERA_KIT_UPLOADS", "upload-token")
+
+        project = fixture.resolve(app).primary
+
+        assert project.engine_parts[0].values() == {"zoom": 3, "mode": "photo", "key": "client-key"}
+        assert "client-key" not in json.dumps(project.describe(), default=str)
 
     def test_takes_the_prebuilt_slices_of_each_architecture_and_refuses_another_contract_and_other_bytes(self, tmp_path):
         fixture = ToolingFixture(tmp_path)

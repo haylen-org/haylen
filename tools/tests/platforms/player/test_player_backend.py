@@ -82,7 +82,12 @@ class PlayerBackendTest:
         PlayerBackendTest.RecordedRun.commands = []
         app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
         engine = {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}
-        fixture.plugin(app, "camera-kit", ["macos", "windows", "linux"], [], {"engine/CMakeLists.txt": ""}, None, engine)
+        parameters = {
+            "zoom": {"type": "number", "description": "The zoom of the camera.", "default": 2},
+            "key": {"type": "string", "description": "The key of the client of the service.", "secret": True, "environment": "CAMERA_KIT_KEY", "engine": True},
+        }
+        fixture.plugin(app, "camera-kit", ["macos", "windows", "linux"], [], {"engine/CMakeLists.txt": ""}, parameters, engine)
+        monkeypatch.setitem(fixture.context.environment, "CAMERA_KIT_KEY", "client-key")
         backend = PlayerBackend(fixture.context)
         product = fixture.resolve(app, "player")
 
@@ -91,7 +96,10 @@ class PlayerBackendTest:
         library = HostNativeLibraries.SHARED_LIBRARIES[product.primary.platform].format(name="haylen-plugin-camera-kit")
 
         assert PlayerBackendTest.built == [("haylen-plugin-camera-kit", 'the engine part of the plugin "camera-kit"')]
-        assert json.loads(listed.read_text(encoding="utf-8")) == {"plugins": [{"id": "camera-kit", "library": library, "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": []}]}
+        assert json.loads(listed.read_text(encoding="utf-8")) == {
+            "plugins": [{"id": "camera-kit", "library": library, "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": [], "parameters": {"zoom": 2, "key": "client-key"}}]
+        }
+        assert "client-key" not in "".join(path.read_text(encoding="utf-8", errors="replace") for path in prepared.folders.package.rglob("*") if path.is_file())
         assert (listed.parent / library).is_file()
         backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030")))
         command = PlayerBackendTest.RecordedRun.commands[0][0]

@@ -158,12 +158,13 @@
                 "platforms": {"$ref": "#/$defs/platforms"},
                 "required": {"type": "boolean"},
                 "default": {},
-                "secret": {"type": "boolean", "description": "Whether the value is a secret, such as a token of a service, which comes only from the environment variable that environment names and reaches only the tool extensions of the plugin."},
-                "environment": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "The environment variable that holds the value of a secret parameter."}
+                "secret": {"type": "boolean", "description": "Whether the value is a secret, such as a token of a service, which comes only from the environment variable that environment names and reaches the tool extensions of the plugin, and its engine part when engine is true."},
+                "environment": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "The environment variable that holds the value of a secret parameter."},
+                "engine": {"type": "boolean", "description": "Whether the value of a secret parameter also reaches the engine part of the plugin, compiled into the program of the app and never written into its package, which suits only a key that a client of the service holds."}
             },
             "if": {"required": ["secret"], "properties": {"secret": {"const": true}}},
             "then": {"required": ["environment"], "properties": {"type": {"const": "string"}}, "not": {"required": ["default"]}},
-            "else": {"not": {"required": ["environment"]}}
+            "else": {"not": {"anyOf": [{"required": ["environment"]}, {"required": ["engine"]}]}}
         },
         "parameterTest": {
             "type": "object",

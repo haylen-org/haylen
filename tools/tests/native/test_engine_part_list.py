@@ -1,8 +1,14 @@
+import re
 from pathlib import Path
+from types import MappingProxyType
 
+import pytest
+
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.app_manifest import AppManifest
 from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.engine_part import EnginePart
+from haylen.model.plugin_parameter import PluginParameter
 from haylen.native.engine_part_list import EnginePartList
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -43,6 +49,38 @@ class EnginePartListTest:
             '{"studio-clipboard", &haylen_plugin_studio_clipboard_process, haylen::core::PluginDefinition::Scope::Process, kStudioClipboardChooses}, {"timer", &haylen_plugin_timer}, {"timer", &haylen_plugin_timer_process, haylen::core::PluginDefinition::Scope::Process}'
             in source
         )
+
+    def test_hands_each_part_the_values_of_its_parameters_with_the_secrets_that_reach_it(self, tmp_path):
+        secret = PluginParameter("key", "string", "The key of the client.", None, False, False, None, "CAMERA_KIT_KEY", True)
+        camera = EnginePart(
+            "camera-kit",
+            "haylen_plugin_camera_kit",
+            None,
+            Path("/plugins/camera-kit/engine"),
+            None,
+            (),
+            parameters=MappingProxyType({"label": 'Say "hi"'}),
+            secrets=(EnginePart.Secret("key", secret, "client-key"),),
+        )
+        timer = EnginePart("timer", "haylen_plugin_timer", "haylen_plugin_timer_process", Path("/plugins/timer/engine"), None, (), parameters=MappingProxyType({"period": 2}))
+
+        source = EnginePartList.source((camera, timer), (), EnginePartListTest.cpp_app(tmp_path))
+
+        assert '    static constexpr std::string_view kCameraKitParameters{"{\\"key\\":\\"client-key\\",\\"label\\":\\"Say \\\\\\"hi\\\\\\"\\"}"};' in source
+        assert '{"camera-kit", &haylen_plugin_camera_kit, haylen::core::PluginDefinition::Scope::Engine, {}, kCameraKitParameters}' in source
+        assert (
+            '{"timer", &haylen_plugin_timer, haylen::core::PluginDefinition::Scope::Engine, {}, kTimerParameters}, {"timer", &haylen_plugin_timer_process, haylen::core::PluginDefinition::Scope::Process, {}, kTimerParameters}'
+            in source
+        )
+
+    def test_a_required_secret_that_the_environment_lacks_stops_the_list(self, tmp_path):
+        secret = PluginParameter("key", "string", "The key of the client.", None, True, False, None, "CAMERA_KIT_KEY", True)
+        camera = EnginePart("camera-kit", "haylen_plugin_camera_kit", None, Path("/plugins/camera-kit/engine"), None, (), secrets=(EnginePart.Secret("key", secret, None),))
+
+        with pytest.raises(
+            InvalidManifestError, match=re.escape('The secret parameter "key" of the plugin "camera-kit" takes its value from the environment variable "CAMERA_KIT_KEY", which is not set.')
+        ):
+            EnginePartList.source((camera,), (), EnginePartListTest.cpp_app(tmp_path))
 
     def test_declares_every_entry_with_the_export_macro_of_the_contract(self, tmp_path):
         declarations = [line for line in EnginePartList.source(EnginePartListTest.PARTS, (), EnginePartListTest.cpp_app(tmp_path)).splitlines() if line.startswith('extern "C"')]

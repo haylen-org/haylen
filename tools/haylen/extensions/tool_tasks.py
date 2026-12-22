@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.tool_protocol import ToolProtocol
 from haylen.core.errors.build_error import BuildError
-from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -64,13 +63,9 @@ class ToolTasks:
         for name, parameter in extension.plugin.manifest.parameters.items():
             if not parameter.secret:
                 continue
-            value = self.context.environment.get(parameter.environment)
-            if value:
+            value = parameter.secret_value(name, extension.plugin.id, self.context.environment)
+            if value is not None:
                 found[name] = value
-            elif parameter.required:
-                raise InvalidManifestError(
-                    f'The secret parameter "{name}" of the plugin "{extension.plugin.id}" takes its value from the environment variable "{parameter.environment}", which is not set. Set it before you run the command.'
-                )
         return found
 
     def answer(self, extension: ToolExtension, line: str, secrets: Mapping[str, str], ended: dict[str, object]) -> bool:

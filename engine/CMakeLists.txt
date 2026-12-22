@@ -412,6 +412,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/kernel/LifetimesService.cpp
   src/core/kernel/LogService.cpp
   src/core/kernel/MemoryService.cpp
+  src/core/kernel/PluginParametersService.cpp
   src/core/kernel/PluginScope.cpp
   src/core/kernel/PluginsService.cpp
   src/core/kernel/ProcessService.cpp

@@ -9,7 +9,7 @@ from haylen.model.resolved_product import ResolvedProduct
 
 
 class ProductInputs:
-    """Hashes everything a preparation reads from the app and its plugins: the resolved product, the files of the package, the folders of the plugins, the C++ sources of the app and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
+    """Hashes everything a preparation reads from the app and its plugins: the resolved product, the secret parameters that reach the engine parts of the plugins, which the description of the product leaves out, the files of the package, the folders of the plugins, the C++ sources of the app and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
 
     IGNORED = frozenset({".DS_Store", ".git", "build", ".gradle", ".cxx", ".kotlin"})
     # The folders of a plugin that a development run reloads or runs itself: its Lua API, its content and its tool extensions.
@@ -19,6 +19,9 @@ class ProductInputs:
     def digest(product: ResolvedProduct) -> str:
         hashed = hashlib.sha256()
         hashed.update(json.dumps(product.describe(), sort_keys=True, default=str).encode())
+        for part in product.primary.engine_parts:
+            for secret in part.secrets:
+                hashed.update(f"secret:{part.id}:{secret.name}".encode() + b"\0" + (secret.value or "").encode() + b"\0")
         files = dict(product.package.files())
         for plugin in product.plugins:
             files |= ProductInputs.folder(f"plugin:{plugin.id}", plugin.folder)

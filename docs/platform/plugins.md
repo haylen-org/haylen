@@ -2177,6 +2177,30 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_my_plugin(const HaylenKernel* ke
 
 The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ namespace of the plugin, the id with underscores. It requires the services `haylen.core.Log`, `haylen.core.Lifetimes`, `haylen.platform.BridgeHandlers` and `haylen.platform.NativeReplies`, and `haylen.platform.NativeCalls` as an optional one, answers `<id>.echo` as the [desktop part](#the-desktop-part) where no native part in the language of the platform runs, and hooks the stage `haylen.stage.update`, where it writes a line to the log once the first frame of each engine updated, so a new plugin shows its engine part working from its first run.
 
+### The parameters of an engine part
+
+An engine part reads the values of the parameters of its plugin through `get` of `haylen.core.PluginParameters`, which the kernel provides from the start of the process, so a part of the process scope reads them in its start before any package opens, as a part of the engine scope does. The answer is a map of each name to its value, the value of `haylen.json` or the `default` of `plugin.json`, with the parameters that apply to the platform of the build, and an empty map for a plugin without parameters. A plugin that the app does not list fails with `notFound`. The values travel with the entry of the part, in the `HaylenAppPlugins.cpp` of the generated project of every backend and in the list of `--plugins` of the desktop player and `haylen-headless`, so they never come from the package, which a protected release keeps encrypted.
+
+```cpp
+// plugins/my-plugin/engine/MyPluginEngine.cpp
+HaylenResult MyPluginEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
+    auto* engine = static_cast<MyPluginEngine*>(self);
+    const auto* table = static_cast<const HaylenCorePluginParametersTable*>(engine->parameters.table);
+    HaylenVariant values{};
+    const HaylenResult found = table->get(engine->parameters.self, MyPluginEngine::text("my-plugin"), &values, error);
+    if (found != HAYLEN_RESULT_OK) {
+        return found;
+    }
+
+    for (size_t index = 0; index < values.value.map.count; ++index) {
+        engine->read(values.value.map.keys[index], values.value.map.values[index]);
+    }
+    return HAYLEN_RESULT_OK;
+}
+```
+
+A [secret parameter](../reference/plugin-json.md#parameters) whose `engine` is `true` reaches the engine part too, with the value of its environment variable when the app builds, such as the key of a client of a service that the part calls. Its value is compiled into the program of the app and written into the list of the desktop player in the build folder of the app, and it never reaches the package, the `haylen-plugins.json` of a product, `haylen project inspect` or the Lua API of the plugin. A required one that the environment lacks stops the build that writes the program or the list with the name of the variable, and a changed value prepares the project again. Whoever holds the binary of an app can read what it holds, so only a key that every client of the service holds belongs there, never a key of a server.
+
 ### Native handles and the main thread
 
 The engine part reaches the window of the app as its system knows it through `haylen.platform.NativeHandles`, such as to open a child dialog, a tray icon or a menu of the Dock. Its `get` answers on any thread with the system of the window and the handles that the system has, and with `none` while the app has no window:

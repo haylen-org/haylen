@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c87a8f74183e21798d50b3d861f65f9eab33ffe088c887657831131a80ea439a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fe4e32286b1e8cb90ea2122c70db6959bc37923eb8a0c716cc1f54a213fa5017`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -567,6 +567,15 @@ typedef struct HaylenCoreProcessTable {
     // Keeps an engine running until the owner ends, and starts one when none runs, such as for the car display of CarPlay, a media service that a car connects to or a message from a watch. The engine runs while a hold or a window lasts, also without a window, and the app reads the reason of the oldest hold that lasts as the reason it started. A hold never keeps a process that the system ends.
     HaylenResult (*holdEngine)(void* self, HaylenString reason, HaylenOwner owner, HaylenError* error);
 } HaylenCoreProcessTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCorePluginParametersTable`.
+static const char HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE[] = "haylen.core.PluginParameters";
+
+// The values of the parameters of the plugins whose engine parts the program of the process holds, which the kernel provides from the start of the process, before any package opens, so a plugin of the process reads them in its start as a plugin of an engine does.
+typedef struct HaylenCorePluginParametersTable {
+    // Returns the values of the parameters of a plugin, a map of each name to its value over the defaults of `plugin.json`, with the secret parameters that the plugin ships in the program of the app, and an empty map for a plugin without parameters.
+    HaylenResult (*get)(void* self, HaylenString plugin, HaylenVariant* result, HaylenError* error);
+} HaylenCorePluginParametersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreLifetimesTable`.
 static const char HAYLEN_CORE_LIFETIMES_SERVICE[] = "haylen.core.Lifetimes";

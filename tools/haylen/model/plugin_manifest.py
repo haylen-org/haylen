@@ -160,7 +160,7 @@ class PluginManifest:
                     problems.append(f'Contribution {index + 1} of "contributions" names the parameter "{name}" in "${{{name}}}", which "parameters" does not declare.')
                 elif self.parameters[name].secret:
                     problems.append(
-                        f'Contribution {index + 1} of "contributions" names the secret parameter "{name}" in "${{{name}}}", whose value reaches only the tool extensions of the plugin. Read it in an extension instead.'
+                        f'Contribution {index + 1} of "contributions" names the secret parameter "{name}" in "${{{name}}}", whose value never reaches a generated project. Read it in a tool extension or in the engine part of the plugin instead.'
                     )
 
         if self.id in self.dependencies:
