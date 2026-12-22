@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -86,7 +87,7 @@ class SurfaceRunner final {
     // Hands the surface the input that arrived since the last frame: the queued events and the pointers that the app handed it.
     void handleInput();
 
-    // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys and which builds the elements of screen readers while `describing` and the surface of a render target is no decoration.
+    // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys. A surface that is no decoration builds the elements of screen readers: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
     void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing);
 
     // Lays out and draws the GUIs of the surface in the order of their layers into its target. A surface of an output that does not show draws nothing.
@@ -94,6 +95,9 @@ class SurfaceRunner final {
 
     // Performs an action of a screen reader on an element of the last frame of the surface, and returns whether the surface holds the element.
     bool perform(const platform::Accessibility::Request& request);
+
+    // Empties the tree of the GUIs on the output of the surface, which screen readers then no longer find in its window, once the surface ended.
+    void endTree();
 
     // Adds the elements of the last frame of a surface of a render target to the tree of the screen, at the places where the app shows the target on the screen, while it shows there.
     void showOnScreen(AccessibilityTree& screen, const Backend& screenBackend) const;
@@ -110,11 +114,15 @@ class SurfaceRunner final {
     // The pane of the GUIs of a surface.
     static constexpr Panes::Id kGuisPane = Panes::makeId("surface");
 
+    // Hands the platform the tree of the GUIs on the output in the pixels of its target, which are the UI units of the surface times its scale.
+    void publishTree();
+
     // The viewport of the surface maps its pixels onto itself, so the backend takes the scale of the surface as the design units of one UI unit.
     void updateViewport();
 
     std::shared_ptr<Surface> surface;
     core::Lifetime lifetime;
+    platform::Accessibility& accessibility;
     Panes panes;
     ItemStack items;
     Backend backend;
@@ -134,6 +142,7 @@ class SurfaceRunner final {
     double elapsed = 0.0;
     bool drawing = false;
     bool keys = false;
+    std::optional<std::uint32_t> publishedOutput;
 };
 
 } // namespace haylen::ui

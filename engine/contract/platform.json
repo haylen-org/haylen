@@ -1033,8 +1033,9 @@
         },
         {
           "name": "Update",
-          "documentation": "The elements that changed since the last update.",
+          "documentation": "The elements of the tree of the window of the app or of an output that changed since the last update of that tree.",
           "fields": [
+            {"name": "output", "type": "u32", "documentation": "The id of the output whose window holds the tree, or 0 for the window of the app. The bounds of the elements of an output lie in the pixels of its target, which the platform places where the window of the output shows the target."},
             {"name": "elements", "type": "list<struct<Element>>", "documentation": "The elements that are new or changed, each one whole."},
             {"name": "removed", "type": "list<u64>", "documentation": "The ids of the elements that went away, with every element under them."},
             {"name": "replaces", "type": "bool", "documentation": "Whether the update holds every element of the tree, so the platform drops each element that it does not name."},
@@ -1045,11 +1046,13 @@
       "functions": [
         {
           "name": "isWanted",
-          "documentation": "Answers whether the platform wants the tree now, such as while a screen reader runs, which the engine reads once per frame.",
+          "documentation": "Answers whether the platform wants the tree of the window of the app or of an output now, such as while a screen reader runs and the window of the output holds elements, which the engine reads once per frame for the window and for every output that shows a GUI.",
           "thread": "frame",
           "errors": [],
-          "parameters": [],
-          "returns": {"type": "bool", "documentation": "Whether the engine builds the tree and hands over its changes."}
+          "parameters": [
+            {"name": "output", "type": "u32", "documentation": "The id of the output, or 0 for the window of the app."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the engine builds the tree of the window or of the output and hands over its changes."}
         },
         {
           "name": "update",

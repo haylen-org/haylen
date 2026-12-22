@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e1cd79a8acc897d5a889ea2fb382b398736c38bea35c6e9b2e709d6711792971`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `15fb0c647fd2b8ca2153deca617699eaf6392c6cfc6fe4bed99a1f07869d0a54`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class AccessibilityProvider {
         return {};
     }
 
-    [[nodiscard]] virtual bool isWanted() noexcept = 0;
+    [[nodiscard]] virtual bool isWanted(std::uint32_t output) noexcept = 0;
     virtual void update(const AccessibilityClient::Update& update) = 0;
     virtual void announce(std::string_view text, AccessibilityClient::Live live) noexcept = 0;
 
@@ -49,8 +49,8 @@ class AccessibilityProvider {
     AccessibilityProvider() = default;
 
   private:
-    static bool isWantedEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "isWanted", {}}, [&]() noexcept { return static_cast<AccessibilityProvider*>(self)->isWanted(); });
+    static bool isWantedEntry(void* self, uint32_t output) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "isWanted", {}}, [&]() noexcept { return static_cast<AccessibilityProvider*>(self)->isWanted(output); });
     }
 
     static HaylenResult updateEntry(void* self, const HaylenPlatformAccessibilityUpdate* update, HaylenError* error) noexcept {

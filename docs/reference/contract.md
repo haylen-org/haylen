@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 189 of the contract.
+The engine follows version 190 of the contract.
 
 ## The context ai
 
@@ -5366,7 +5366,7 @@ In Lua: the module `haylen.accessibility` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `isWanted()` | `bool` | `frame` | None | Answers whether the platform wants the tree now, such as while a screen reader runs, which the engine reads once per frame. |
+| `isWanted(output: u32)` | `bool` | `frame` | None | Answers whether the platform wants the tree of the window of the app or of an output now, such as while a screen reader runs and the window of the output holds elements, which the engine reads once per frame for the window and for every output that shows a GUI. |
 | `update(update: struct<Update>)` | Nothing | `frame` | `invalid`, `unsupported` | Hands the platform the elements that changed since the last update, which the engine sends only while the platform wants the tree and only when something changed. It fails with `invalid` for an element without an id or under an element that the tree lacks, and with `unsupported` for what the screen reader of the platform does not take. |
 | `announce(text: string, live: enum<Live>)` | Nothing | `frame` | None | Asks the screen reader to say a text that no element holds, such as a message of the app. |
 
@@ -5469,10 +5469,11 @@ An element of the interface as a screen reader sees it, which an update hands ov
 
 #### The struct `Accessibility.Update` of platform
 
-The elements that changed since the last update.
+The elements of the tree of the window of the app or of an output that changed since the last update of that tree.
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `output` | `u32` | The id of the output whose window holds the tree, or 0 for the window of the app. The bounds of the elements of an output lie in the pixels of its target, which the platform places where the window of the output shows the target. |
 | `elements` | `list<struct<Element>>` | The elements that are new or changed, each one whole. |
 | `removed` | `list<u64>` | The ids of the elements that went away, with every element under them. |
 | `replaces` | `bool` | Whether the update holds every element of the tree, so the platform drops each element that it does not name. |

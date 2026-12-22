@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2d84f5a96c3adcb448c0a615c15ff5aa0fb06d4ca1db09cdf809e59b88145633`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fe2c2a86e0a23f565dbd739d842909522ca6f9dacdde323ff6aa160aefea92fe`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -344,9 +344,10 @@ typedef struct HaylenPlatformAccessibilityElement {
 // The id of the type of `HaylenPlatformAccessibilityElement`, the hash of `haylen.platform.Accessibility.Element`.
 static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_ELEMENT_TYPE = 0xA6756F718CDEF8F5ULL;
 
-// The elements that changed since the last update.
+// The elements of the tree of the window of the app or of an output that changed since the last update of that tree.
 typedef struct HaylenPlatformAccessibilityUpdate {
     HaylenStruct header;
+    uint32_t output;
     const HaylenPlatformAccessibilityElement* elements;
     size_t elementsCount;
     const uint64_t* removed;
@@ -1426,8 +1427,8 @@ static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Acc
 
 // The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine.
 typedef struct HaylenPlatformAccessibilityTable {
-    // Answers whether the platform wants the tree now, such as while a screen reader runs, which the engine reads once per frame.
-    bool (*isWanted)(void* self);
+    // Answers whether the platform wants the tree of the window of the app or of an output now, such as while a screen reader runs and the window of the output holds elements, which the engine reads once per frame for the window and for every output that shows a GUI.
+    bool (*isWanted)(void* self, uint32_t output);
     // Hands the platform the elements that changed since the last update, which the engine sends only while the platform wants the tree and only when something changed. It fails with `invalid` for an element without an id or under an element that the tree lacks, and with `unsupported` for what the screen reader of the platform does not take.
     HaylenResult (*update)(void* self, const HaylenPlatformAccessibilityUpdate* update, HaylenError* error);
     // Asks the screen reader to say a text that no element holds, such as a message of the app.

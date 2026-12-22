@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `aab50f615d599556a8e3f7cdf3b51cf08ceaaf13aff4b72272d4e850ae8bf0d7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fc7fc5bdc70560d54b3ec9600048e953012d37da6a793855d7b41c78f9092d6a`.
 #pragma once
 
 #include <array>
@@ -35,7 +35,8 @@ class AccessibilityClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::AccessibilityClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.isWanted();
+            const auto output = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.isWanted(output);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -183,6 +184,11 @@ class AccessibilityClientBinding final {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::AccessibilityClient::Update result;
+        lua_getfield(L, table, "output");
+        if (!lua_isnil(L, -1)) {
+            result.output = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
         lua_getfield(L, table, "elements");
         if (!lua_isnil(L, -1)) {
             result.elements = readPlatformAccessibilityElementList(L, -1, storage);

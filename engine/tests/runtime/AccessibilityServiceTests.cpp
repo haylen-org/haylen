@@ -134,6 +134,20 @@ class AccessibilityServiceTest : public ::testing::Test {
     }
 };
 
+// A platform that holds no elements in the windows of outputs never wants their trees and refuses an update of one.
+TEST_F(AccessibilityServiceTest, RefusesTheTreeOfAnOutputOnAPlatformWithoutThem) {
+    EXPECT_TRUE(reader.isWanted(0));
+    EXPECT_FALSE(reader.isWanted(3));
+    try {
+        reader.update({.output = 3, .replaces = true});
+        FAIL() << "The update of the tree of an output went through.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+    }
+
+    EXPECT_EQ(shows, 0U);
+}
+
 TEST_F(AccessibilityServiceTest, PlacesEveryElementByTheContentOfItsParent) {
     constexpr std::uint32_t kClips = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::ClipsChildren);
     const std::vector<AccessibilityClient::Element> tree{

@@ -6893,7 +6893,7 @@ A readable and writable color that the target clears to before the GUIs draw.
 
 #### surface.decorative
 
-A readable and writable boolean, `false` at first, or the `decorative` option of `ui.newSurface`. A decorative surface gives [screen readers](accessibility.md#screen-readers) no elements, such as a picture that only decorates a wall of a 3D world.
+A readable and writable boolean, `false` at first, or the `decorative` option of `ui.newSurface`. A decorative surface gives [screen readers](accessibility.md#screen-readers) no elements, on the screen or in the window of its output, such as a picture that only decorates a wall of a 3D world.
 
 #### surface.screenCorners
 

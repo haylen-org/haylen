@@ -111,8 +111,9 @@ class Device : public NativeWindow {
         float seconds = 0.0F;
     };
 
-    // A tree of accessible elements the engine handed the platform, with how many elements the update that made it changed.
+    // A tree of accessible elements the engine handed the platform for the window or an output, with how many elements the update that made it changed.
     struct AccessibilityTree {
+        std::uint32_t output = 0;
         std::vector<AccessibilityElement> elements;
         std::uint64_t focused = 0;
         std::size_t changed = 0;
@@ -284,7 +285,7 @@ class Device : public NativeWindow {
     void recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint);
     [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font);
-    void showAccessibilityTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
+    void showAccessibilityTree(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     // Adds the children of an element in the order that a reader moves through them, each with its bounds on the screen, and their children after each.
     static void addAccessibilityElements(const AccessibilityElements& elements, std::uint64_t parent, std::vector<AccessibilityElement>& placed);
     void announce(std::string_view text, bool interrupt);
@@ -395,9 +396,13 @@ class Device : public NativeWindow {
     // clang-format off
     AccessibilityService screenReader{
         [this] { return accessibilityWanted; },
-        [this](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { showAccessibilityTree(elements, changes); },
+        [this](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { showAccessibilityTree(0, elements, changes); },
         [this](std::string_view text, bool interrupt) { announce(text, interrupt); },
-        AccessibilityService::LiveRegions::Platform
+        AccessibilityService::LiveRegions::Platform,
+        {
+            .wanted = [this](std::uint32_t) { return accessibilityWanted; },
+            .show = [this](std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { showAccessibilityTree(output, elements, changes); },
+        }
     };
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
     cldr::Formatter formatter;

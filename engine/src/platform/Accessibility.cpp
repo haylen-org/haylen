@@ -10,18 +10,61 @@
 
 namespace haylen::platform {
 
-Accessibility::Accessibility(core::EventBus& bus, AccessibilityClient reader, SystemStateClient state) : events(bus), screenReader(reader), reports(state), revision(state.getRevision()), settings(SystemStateService::fromContract(state.getAccessibilitySettings())), treeWanted(reader.isWanted()) {}
+Accessibility::Accessibility(core::EventBus& bus, AccessibilityClient reader, SystemStateClient state) : events(bus), screenReader(reader), reports(state), revision(state.getRevision()), settings(SystemStateService::fromContract(state.getAccessibilitySettings())), treeWanted(reader.isWanted(0)) {}
 
 void Accessibility::publish(std::span<const AccessibilityElement> tree, std::uint64_t focusedElement) {
-    if (focusedElement == focused && std::ranges::equal(tree, elements)) {
+    take(window, tree, focusedElement);
+}
+
+bool Accessibility::isOutputTreeWanted(std::uint32_t output) noexcept {
+    return treeEnabled || (screenReader.isPresent() && screenReader.isWanted(output));
+}
+
+void Accessibility::publishOutput(std::uint32_t output, std::span<const AccessibilityElement> tree, std::uint64_t focusedElement) {
+    Tree* found = findOutput(output);
+    if (found == nullptr) {
+        outputs.push_back(std::make_unique<Tree>());
+        found = outputs.back().get();
+        found->output = output;
+    }
+
+    take(*found, tree, focusedElement);
+}
+
+// An output whose GUIs went away hands the screen reader an empty tree, so its window holds no elements that nothing answers.
+void Accessibility::endOutput(std::uint32_t output) {
+    Tree* found = findOutput(output);
+    if (found == nullptr) {
         return;
     }
 
-    elements.assign(tree.begin(), tree.end());
-    focused = focusedElement;
-    if (screenReader.isPresent()) {
-        send();
+    if (screenReader.isPresent() && !found->delivered.empty()) {
+        screenReader.update({.output = output, .replaces = true});
     }
+
+    std::erase_if(outputs, [found](const std::unique_ptr<Tree>& tree) { return tree.get() == found; });
+}
+
+std::span<const AccessibilityElement> Accessibility::getOutputElements(std::uint32_t output) const noexcept {
+    const Tree* found = findOutput(output);
+    return found != nullptr ? std::span<const AccessibilityElement>(found->elements) : std::span<const AccessibilityElement>{};
+}
+
+void Accessibility::take(Tree& tree, std::span<const AccessibilityElement> elements, std::uint64_t focusedElement) {
+    if (focusedElement == tree.focused && std::ranges::equal(elements, tree.elements)) {
+        return;
+    }
+
+    tree.elements.assign(elements.begin(), elements.end());
+    tree.focused = focusedElement;
+    if (screenReader.isPresent()) {
+        send(tree);
+    }
+}
+
+Accessibility::Tree* Accessibility::findOutput(std::uint32_t output) const noexcept {
+    const auto found = std::ranges::find(outputs, output, [](const std::unique_ptr<Tree>& tree) { return tree->output; });
+    return found != outputs.end() ? found->get() : nullptr;
 }
 
 void Accessibility::announce(std::string_view text, bool interrupt) {
@@ -56,7 +99,7 @@ bool Accessibility::pump() {
         }
     }
 
-    const bool wanted = screenReader.isWanted();
+    const bool wanted = screenReader.isWanted(0);
     const bool wish = wanted != treeWanted;
     treeWanted = wanted;
 
@@ -66,32 +109,32 @@ bool Accessibility::pump() {
 
 // Each element goes with its whole box in the content of its parent, which starts where the box of the parent starts less how far the parent scrolled, so a scroll changes the offset of the area that scrolls and none of the elements under it. The screen reader cuts each element to what the ancestors that clip their children show.
 // The screen reader receives the whole tree the first time, and then only the elements that changed, in their place among the children of their parent and in the content of their parent, with the ids of the elements that went away.
-void Accessibility::send() {
-    indices.clear();
-    for (std::size_t index = 0; index < elements.size(); ++index) {
-        indices.emplace_back(elements[index].id, index);
+void Accessibility::send(Tree& tree) {
+    tree.indices.clear();
+    for (std::size_t index = 0; index < tree.elements.size(); ++index) {
+        tree.indices.emplace_back(tree.elements[index].id, index);
     }
 
-    std::ranges::sort(indices);
-    childCounts.assign(elements.size(), 0);
+    std::ranges::sort(tree.indices);
+    tree.childCounts.assign(tree.elements.size(), 0);
     std::uint32_t rootCount = 0;
 
-    sent.clear();
-    for (const AccessibilityElement& element : elements) {
-        const std::optional<std::size_t> parent = findIndex(element.parent);
+    tree.sent.clear();
+    for (const AccessibilityElement& element : tree.elements) {
+        const std::optional<std::size_t> parent = findIndex(tree, element.parent);
         math::Vec2 content{};
         if (parent) {
-            const AccessibilityElement& around = elements[*parent];
+            const AccessibilityElement& around = tree.elements[*parent];
             content = {around.box.x - around.offset.x, around.box.y - around.offset.y};
         }
 
         const math::Rect2D bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
-        const std::uint32_t order = parent ? childCounts[*parent]++ : rootCount++;
+        const std::uint32_t order = parent ? tree.childCounts[*parent]++ : rootCount++;
         const AccessibilityElement::TextRuns& text = element.text;
         const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
-        const auto [entry, added] = delivered.try_emplace(element.id);
+        const auto [entry, added] = tree.delivered.try_emplace(element.id);
         Delivered& last = entry->second;
-        if (!replacing && !added && isSame(last, described)) {
+        if (!tree.replacing && !added && isSame(last, described)) {
             continue;
         }
 
@@ -109,28 +152,28 @@ void Accessibility::send() {
         last.live = element.live;
         last.nativeView = element.nativeView;
         last.text = element.text;
-        sent.push_back(AccessibilityClient::Element::toC(described));
+        tree.sent.push_back(AccessibilityClient::Element::toC(described));
     }
 
-    removed.clear();
-    for (auto entry = delivered.begin(); entry != delivered.end();) {
-        if (findIndex(entry->first)) {
+    tree.removed.clear();
+    for (auto entry = tree.delivered.begin(); entry != tree.delivered.end();) {
+        if (findIndex(tree, entry->first)) {
             ++entry;
             continue;
         }
 
-        removed.push_back(entry->first);
-        entry = delivered.erase(entry);
+        tree.removed.push_back(entry->first);
+        entry = tree.delivered.erase(entry);
     }
 
-    const bool replaces = std::exchange(replacing, false);
-    screenReader.update({.elements = sent, .removed = replaces ? std::span<const std::uint64_t>{} : std::span<const std::uint64_t>(removed), .replaces = replaces, .focused = focused});
+    const bool replaces = std::exchange(tree.replacing, false);
+    screenReader.update({.output = tree.output, .elements = tree.sent, .removed = replaces ? std::span<const std::uint64_t>{} : std::span<const std::uint64_t>(tree.removed), .replaces = replaces, .focused = tree.focused});
 }
 
 // The ids of the elements sorted with their places, which the next tree reuses, so finding a parent allocates nothing.
-std::optional<std::size_t> Accessibility::findIndex(std::uint64_t id) const noexcept {
-    const auto found = std::ranges::lower_bound(indices, id, {}, &std::pair<std::uint64_t, std::size_t>::first);
-    if (found == indices.end() || found->first != id) {
+std::optional<std::size_t> Accessibility::findIndex(const Tree& tree, std::uint64_t id) noexcept {
+    const auto found = std::ranges::lower_bound(tree.indices, id, {}, &std::pair<std::uint64_t, std::size_t>::first);
+    if (found == tree.indices.end() || found->first != id) {
         return std::nullopt;
     }
 

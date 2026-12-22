@@ -272,8 +272,8 @@ std::vector<std::uint8_t> Device::readSystemFont(const SystemFont& font) {
 }
 
 // The device keeps the whole tree that the screen reader holds after each update, so tests read what a screen reader reads.
-void Device::showAccessibilityTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
-    AccessibilityTree tree{.focused = changes.focused, .changed = changes.changed.size()};
+void Device::showAccessibilityTree(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    AccessibilityTree tree{.output = output, .focused = changes.focused, .changed = changes.changed.size()};
     addAccessibilityElements(*elements, 0, tree.elements);
     accessibilityTrees.push_back(std::move(tree));
 }

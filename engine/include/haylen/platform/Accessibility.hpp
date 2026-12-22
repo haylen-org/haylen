@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -77,14 +78,22 @@ class Accessibility final {
         return treeEnabled;
     }
 
+    // Whether the UI builds the tree of the GUIs on an output this frame: while the platform wants the tree in the window of the output, or while the app turned the trees on.
+    [[nodiscard]] bool isOutputTreeWanted(std::uint32_t output) noexcept;
+
     // Takes the tree the UI built this frame, with the id of the element that holds the focus or 0, and hands the screen reader of the platform the elements that changed since the last tree it received, the whole tree the first time.
     void publish(std::span<const AccessibilityElement> tree, std::uint64_t focused);
     [[nodiscard]] std::span<const AccessibilityElement> getElements() const noexcept {
-        return elements;
+        return window.elements;
     }
     [[nodiscard]] std::uint64_t getFocused() const noexcept {
-        return focused;
+        return window.focused;
     }
+
+    // Takes the tree of the GUIs on an output, in the pixels of the target of the output, as `publish` takes the tree of the window, and empties it once no GUI shows there. The elements of an output that has no tree are empty.
+    void publishOutput(std::uint32_t output, std::span<const AccessibilityElement> tree, std::uint64_t focused);
+    void endOutput(std::uint32_t output);
+    [[nodiscard]] std::span<const AccessibilityElement> getOutputElements(std::uint32_t output) const noexcept;
 
     // Asks the screen reader to say a text, after what it says now or interrupting it. Throws `std::invalid_argument` for an empty text.
     void announce(std::string_view text, bool interrupt);
@@ -116,8 +125,23 @@ class Accessibility final {
         AccessibilityElement::TextRuns text;
     };
 
-    void send();
-    [[nodiscard]] std::optional<std::size_t> findIndex(std::uint64_t id) const noexcept;
+    // A tree of the window or of an output: the elements of the last frame with the element that holds the focus, what the screen reader received of them, and the storage that the next frame reuses, so a tree like the last allocates nothing.
+    struct Tree {
+        std::uint32_t output = 0;
+        std::vector<AccessibilityElement> elements;
+        std::uint64_t focused = 0;
+        std::vector<HaylenPlatformAccessibilityElement> sent;
+        std::vector<std::pair<std::uint64_t, std::size_t>> indices;
+        std::vector<std::uint32_t> childCounts;
+        std::unordered_map<std::uint64_t, Delivered> delivered;
+        std::vector<std::uint64_t> removed;
+        bool replacing = true;
+    };
+
+    void take(Tree& tree, std::span<const AccessibilityElement> elements, std::uint64_t focusedElement);
+    void send(Tree& tree);
+    [[nodiscard]] Tree* findOutput(std::uint32_t output) const noexcept;
+    [[nodiscard]] static std::optional<std::size_t> findIndex(const Tree& tree, std::uint64_t id) noexcept;
     [[nodiscard]] static bool isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept;
 
     core::EventBus& events;
@@ -125,14 +149,8 @@ class Accessibility final {
     SystemStateClient reports;
     std::uint64_t revision = 0;
     AccessibilitySettings settings;
-    std::vector<AccessibilityElement> elements;
-    std::uint64_t focused = 0;
-    std::vector<HaylenPlatformAccessibilityElement> sent;
-    std::vector<std::pair<std::uint64_t, std::size_t>> indices;
-    std::vector<std::uint32_t> childCounts;
-    std::unordered_map<std::uint64_t, Delivered> delivered;
-    std::vector<std::uint64_t> removed;
-    bool replacing = true;
+    Tree window;
+    std::vector<std::unique_ptr<Tree>> outputs;
     bool treeWanted = false;
     bool treeEnabled = false;
     std::mutex mutex;

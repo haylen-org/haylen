@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `208867bf4f6cf40d769a701e2a3b2565f7746a6946e613e571f1052651c5d6b8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c74ec94f76d4e6dae788d6956fc86d409366de855ecefed68ad98d9b08b4e544`.
 #pragma once
 
 #include <array>
@@ -155,8 +155,9 @@ class AccessibilityClient final {
         }
     };
 
-    // The elements that changed since the last update.
+    // The elements of the tree of the window of the app or of an output that changed since the last update of that tree.
     struct Update {
+        std::uint32_t output{};
         std::span<const HaylenPlatformAccessibilityElement> elements{};
         std::span<const uint64_t> removed{};
         bool replaces{};
@@ -167,6 +168,7 @@ class AccessibilityClient final {
             HaylenPlatformAccessibilityUpdate result{};
             result.header.type = HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE;
             result.header.next = value.next;
+            result.output = value.output;
             result.elements = value.elements.data();
             result.elementsCount = value.elements.size();
             result.removed = value.removed.data();
@@ -177,6 +179,7 @@ class AccessibilityClient final {
         }
         [[nodiscard]] static Update fromC(const HaylenPlatformAccessibilityUpdate& value) noexcept {
             Update result;
+            result.output = value.output;
             result.elements = value.elementsCount == 0 ? std::span<const HaylenPlatformAccessibilityElement>() : std::span<const HaylenPlatformAccessibilityElement>(value.elements, value.elementsCount);
             result.removed = value.removedCount == 0 ? std::span<const uint64_t>() : std::span<const uint64_t>(value.removed, value.removedCount);
             result.replaces = value.replaces;
@@ -199,11 +202,11 @@ class AccessibilityClient final {
         return {table, self};
     }
 
-    [[nodiscard]] bool isWanted() const noexcept {
+    [[nodiscard]] bool isWanted(std::uint32_t output) const noexcept {
         if (table == nullptr) {
             return {};
         }
-        return table->isWanted(self);
+        return table->isWanted(self, output);
     }
 
     void update(const AccessibilityClient::Update& update) const {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -26,7 +27,7 @@
 namespace haylen::ui {
 
 // A surface shows no native views, which only the system composes on the window, so the nodes of the views that show in layers draw their placeholders there.
-SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme) : surface(std::move(shown)), lifetime(std::move(owner)), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
+SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme) : surface(std::move(shown)), lifetime(std::move(owner)), accessibility(engine.getAccessibility()), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
     layers.add(guiLayer);
     context = std::make_unique<Context>(backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
     context->setTheme(theme);
@@ -77,12 +78,14 @@ void SurfaceRunner::handleInput() {
     guiLayer->advance(elapsed);
 }
 
-// A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus. Only a surface of a render target, which the app shows on the screen, builds elements for the tree of the screen.
+// A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus.
 void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing) {
     drawing = surface->getTarget().isValid();
     keys = holdsKeys;
+    const std::shared_ptr<platform::Output>& output = surface->getOutput();
+    const bool wanted = output ? accessibility.isOutputTreeWanted(output->getId()) : describing;
     AccessibilityTree& tree = context->getAccessibility();
-    tree.setEnabled(drawing && describing && !surface->isDecorative() && !surface->getOutput());
+    tree.setEnabled(drawing && wanted && !surface->isDecorative());
     tree.beginFrame();
     if (!drawing) {
         return;
@@ -146,11 +149,39 @@ void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Ren
     context->endPane();
     focus.endDraw();
     guiLayer->endShowing(context->getFrame());
-    if (context->getAccessibility().isEnabled()) {
-        context->getAccessibility().endFrame(keys ? focus.getFocusedTarget() : 0);
+    AccessibilityTree& tree = context->getAccessibility();
+    if (tree.isEnabled()) {
+        tree.endFrame(keys ? focus.getFocusedTarget() : 0);
+        publishTree();
+    } else {
+        endTree();
     }
 
     backend.renderInto(renderer, surface->getTarget(), surface->getClearColor());
+}
+
+void SurfaceRunner::publishTree() {
+    const std::shared_ptr<platform::Output>& output = surface->getOutput();
+    if (!output) {
+        return;
+    }
+
+    const float scale = surface->getScale();
+    const std::span<platform::AccessibilityElement> elements = context->getAccessibility().getElements();
+    for (platform::AccessibilityElement& element : elements) {
+        element.bounds = {element.bounds.x * scale, element.bounds.y * scale, element.bounds.width * scale, element.bounds.height * scale};
+        element.box = {element.box.x * scale, element.box.y * scale, element.box.width * scale, element.box.height * scale};
+        element.offset = element.offset * scale;
+    }
+
+    accessibility.publishOutput(output->getId(), elements, context->getAccessibility().getFocused());
+    publishedOutput = output->getId();
+}
+
+void SurfaceRunner::endTree() {
+    if (const std::optional<std::uint32_t> output = std::exchange(publishedOutput, std::nullopt)) {
+        accessibility.endOutput(*output);
+    }
 }
 
 bool SurfaceRunner::perform(const platform::Accessibility::Request& request) {

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <limits>
@@ -57,6 +58,23 @@ class SurfaceTest : public ::testing::Test, public test::UiFixture {
     // The button of the tree of screen readers with the label, as the platform received it.
     [[nodiscard]] std::optional<platform::AccessibilityElement> findButton(std::string_view label) {
         for (const platform::AccessibilityElement& element : getEngine().getAccessibility().getElements()) {
+            if (element.role == platform::AccessibilityElement::Role::Button && element.label == label) {
+                return element;
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    // The button with the label in the last tree of the window of an output that the platform received.
+    [[nodiscard]] std::optional<platform::AccessibilityElement> findOutputButton(std::uint32_t output, std::string_view label) {
+        const auto& trees = getFixture().device().getAccessibilityTrees();
+        const auto last = std::ranges::find(trees.rbegin(), trees.rend(), output, [](const auto& tree) { return tree.output; });
+        if (last == trees.rend()) {
+            return std::nullopt;
+        }
+
+        for (const platform::AccessibilityElement& element : last->elements) {
             if (element.role == platform::AccessibilityElement::Role::Button && element.label == label) {
                 return element;
             }
@@ -152,11 +170,20 @@ TEST_F(SurfaceTest, ShowsAGuiOnAnOutputWithTheInputOfItsWindow) {
 
     EXPECT_EQ(getLastEvent().id + ":" + getLastEvent().name, "two:click");
 
-    // The GUIs leave the surface once its output closes.
+    // The window of the output holds the elements of its GUIs in the pixels of its target, two for each point of the output.
+    getFixture().device().setAccessibilityTreeWanted(true);
+    frames(2);
+    const std::optional<platform::AccessibilityElement> button = findOutputButton(output->getId(), "Two");
+    ASSERT_TRUE(button.has_value());
+    const math::Rect2D bounds = getBounds(*gui, "two");
+    EXPECT_EQ(button->box, (math::Rect2D{bounds.x * 2.0F, bounds.y * 2.0F, bounds.width * 2.0F, bounds.height * 2.0F}));
+
+    // The GUIs leave the surface once its output closes, and the window of the output holds no elements.
     getEngine().getOutputs().close(*output);
     frames(2);
     EXPECT_TRUE(surface->isClosed());
     EXPECT_FALSE(getUi().isMounted(*gui));
+    EXPECT_FALSE(findOutputButton(output->getId(), "Two").has_value());
 }
 
 // A surface checks its shape before it makes its target.

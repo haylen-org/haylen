@@ -847,6 +847,7 @@ void Ui::endSurfaces() {
 
         ui::Surface* surface = runner->getSurface().get();
         surface->close();
+        runner->endTree();
         for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
             if (entry.surface == surface) {
                 ended.push_back(entry.gui);

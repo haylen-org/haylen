@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "haylen/platform/AccessibilityProvider.hpp"
 #include "platform/AccessibilityElements.hpp"
@@ -24,21 +26,31 @@ class AccessibilityService final : public AccessibilityProvider {
         Said,
     };
 
-    AccessibilityService(Wanted wanted, Show show, Say say, LiveRegions liveRegions);
+    // The trees of the GUIs on outputs, which a platform that holds elements in the windows of its outputs reads: whether it wants the tree of an output, and the changes of that tree.
+    struct OutputTrees {
+        std::function<bool(std::uint32_t output)> wanted;
+        std::function<void(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes)> show;
+    };
 
-    [[nodiscard]] bool isWanted() noexcept override;
+    // Serves the tree of the window through the functions of the screen reader, and the trees of outputs through `outputTrees` where the platform holds elements in their windows, so a platform without them never wants the tree of an output.
+    AccessibilityService(Wanted wanted, Show show, Say say, LiveRegions liveRegions, OutputTrees outputTrees = {});
+
+    [[nodiscard]] bool isWanted(std::uint32_t output) noexcept override;
     void update(const AccessibilityClient::Update& update) override;
     void announce(std::string_view text, AccessibilityClient::Live live) noexcept override;
 
   private:
-    void sayTold(const AccessibilityElements::Changes& changes);
+    void sayTold(const AccessibilityElements& tree, const AccessibilityElements::Changes& changes);
+    [[nodiscard]] std::shared_ptr<AccessibilityElements>& getOutput(std::uint32_t output);
 
     Wanted wantsTree;
     Show showTree;
     Say sayText;
     LiveRegions regions;
+    OutputTrees outputs;
     std::string told;
     std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
+    std::vector<std::pair<std::uint32_t, std::shared_ptr<AccessibilityElements>>> outputElements;
 };
 
 } // namespace haylen::platform

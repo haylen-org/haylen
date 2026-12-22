@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5382c2bc73c5c4a8666b01c0d13449eb558a6dbe9b54f07ce532f4a9ea5da7f3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38a0049c143a30a66cc51c2cfe727c25f784b9d08cbe78f24b4c47b7507ffdc2`.
 #pragma once
 
 #include <cstddef>
@@ -27,12 +27,13 @@ class ScriptedAccessibility final : public haylen::platform::AccessibilityProvid
         return getObject();
     }
 
-    [[nodiscard]] bool isWanted() noexcept override {
+    [[nodiscard]] bool isWanted(std::uint32_t output) noexcept override {
         bool result{};
         try {
             // clang-format off
             runMethod("isWanted", [&](lua_State* L) {
-                callMethod(L, 0, 1);
+                haylen::lua::Stack::push(L, output);
+                callMethod(L, 1, 1);
                 result = haylen::lua::Stack::read<bool>(L, -1);
             });
             // clang-format on
@@ -115,7 +116,9 @@ class ScriptedAccessibility final : public haylen::platform::AccessibilityProvid
     }
 
     static void pushPlatformAccessibilityUpdate(lua_State* L, const haylen::platform::AccessibilityClient::Update& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
+        haylen::lua::Stack::push(L, value.output);
+        lua_setfield(L, -2, "output");
         pushPlatformAccessibilityElementList(L, value.elements);
         lua_setfield(L, -2, "elements");
         pushU64List(L, value.removed);
