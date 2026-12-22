@@ -1,0 +1,65 @@
+import re
+from pathlib import Path
+
+import pytest
+
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.native.product_binary import ProductBinary
+from tests.support.native_binaries import NativeBinaries
+
+
+class ProductBinaryTest:
+    """The check of the prebuilt binaries that plugins put into products, before any product exists."""
+
+    ARM64 = 0x0100000C
+    X86_64 = 0x01000007
+
+    @staticmethod
+    def check(tmp_path: Path, data: bytes, system: str, architecture: str, minimum: str | None = None, name: str = "libvendor.so") -> None:
+        path = tmp_path / name
+        path.write_bytes(data)
+        ProductBinary.check(path, system, architecture, minimum, '"productLibrary" "vendor"')
+
+    @pytest.mark.parametrize(
+        ("data", "system", "architecture", "minimum"),
+        [
+            (NativeBinaries.loaded(183, 16384), "android", "arm64-v8a", None),
+            (NativeBinaries.loaded(40, 4096), "android", "armeabi-v7a", None),
+            (NativeBinaries.loaded(62, 4096), "linux", "x86_64", None),
+            (NativeBinaries.pe(0xAA64), "windows", "arm64", None),
+            (NativeBinaries.macho([ARM64, X86_64], (13, 0, 0)), "macos", "x86_64", "13.0"),
+            (NativeBinaries.archive([("vendor.o", b"\0asm\1\0\0\0")]), "web", "wasm32", None),
+        ],
+    )
+    def test_a_binary_of_the_architecture_and_system_of_the_target_passes(self, tmp_path: Path, data: bytes, system: str, architecture: str, minimum: str | None):
+        ProductBinaryTest.check(tmp_path, data, system, architecture, minimum)
+
+    @pytest.mark.parametrize(
+        ("data", "system", "architecture", "minimum", "message"),
+        [
+            (NativeBinaries.loaded(183, 4096), "android", "arm64-v8a", None, "aligns its loaded segments to pages smaller than 16 KB"),
+            (NativeBinaries.loaded(62, 16384), "android", "arm64-v8a", None, 'runs on another machine than the architecture "arm64-v8a"'),
+            (NativeBinaries.loaded(62, 4096, ".llvmbc"), "linux", "x86_64", None, "holds the intermediate code of a compiler"),
+            (NativeBinaries.pe(0x8664), "windows", "arm64", None, 'runs on another machine than the architecture "arm64"'),
+            (NativeBinaries.macho([X86_64]), "ios", "arm64", "15.0", 'holds no code of the architecture "arm64"'),
+            (NativeBinaries.macho([ARM64], (17, 0, 0)), "ios", "arm64", "15.0", "runs on 17.0.0 or newer, and the app runs on 15.0"),
+            (NativeBinaries.macho([ARM64], bitcode=True), "ios", "arm64", None, "holds the intermediate code of a compiler"),
+            (b"BC\xc0\xde", "linux", "x86_64", None, "holds the intermediate code of a compiler"),
+            (b"Plain text.", "linux", "x86_64", None, "is no binary of a system that Haylen knows"),
+            (NativeBinaries.archive([("vendor.o", b"BC\xc0\xde")]), "web", "wasm32", None, "holds the intermediate code of a compiler"),
+            (NativeBinaries.archive([("vendor.o", b"\x7fELF")]), "web", "wasm32", None, "holds an object that is no WebAssembly"),
+            (NativeBinaries.loaded(62, 4096), "web", "wasm32", None, "is an ELF file, while the web takes static archives of WebAssembly objects"),
+        ],
+    )
+    def test_a_binary_that_cannot_run_in_the_product_is_refused_with_its_reason(self, tmp_path: Path, data: bytes, system: str, architecture: str, minimum: str | None, message: str):
+        with pytest.raises(InvalidManifestError, match=re.escape(message)) as refusal:
+            ProductBinaryTest.check(tmp_path, data, system, architecture, minimum)
+        assert '"productLibrary" "vendor"' in refusal.value.message
+
+    def test_a_framework_is_checked_through_its_binary(self, tmp_path: Path):
+        framework = tmp_path / "Vendor.framework"
+        framework.mkdir()
+        (framework / "Vendor").write_bytes(NativeBinaries.macho([ProductBinaryTest.X86_64]))
+
+        with pytest.raises(InvalidManifestError, match=re.escape('holds no code of the architecture "arm64"')):
+            ProductBinary.check(framework, "ios", "arm64", None, '"productLibrary" "Vendor.framework"')

@@ -60,6 +60,23 @@ class ElfFile:
         except ElfFile.DAMAGED as error:
             raise self.damaged() from error
 
+    def machine(self) -> str:
+        """The machine that the file runs on as ELF names it, such as `EM_AARCH64` or `EM_X86_64`."""
+        return str(self.elf["e_machine"])
+
+    def load_alignments(self) -> list[int]:
+        """The alignment of every segment that the dynamic linker loads, which a system of larger memory pages needs at least as large as a page."""
+        try:
+            return [int(segment["p_align"]) for segment in self.elf.iter_segments() if segment["p_type"] == "PT_LOAD"]
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
+    def section_names(self) -> set[str]:
+        try:
+            return {section.name for section in self.elf.iter_sections()}
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
     def needed_libraries(self) -> set[str]:
         """The libraries that the entries `DT_NEEDED` of the dynamic section name, which the dynamic linker loads with the file."""
         try:

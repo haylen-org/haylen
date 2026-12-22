@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from haylen.core.frozen import Frozen
 from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
@@ -119,12 +120,14 @@ class WebContributions:
                 "JSON files of the folder .well-known of the site by their names, such as apple-app-site-association and assetlinks.json, which associate the domain with the apps of the stores.",
             ),
         )
-        return MappingProxyType(
-            {
-                name: ContributionType(name=name, platforms=WebContributions.PLATFORMS, schema=Frozen.freeze(schema), identity=identity, merge=merge, description=description)
-                for name, schema, identity, merge, description in entries
-            }
-        )
+        types = {
+            name: ContributionType(name=name, platforms=WebContributions.PLATFORMS, schema=Frozen.freeze(schema), identity=identity, merge=merge, description=description)
+            for name, schema, identity, merge, description in entries
+        }
+        # A page starts the app itself, so the web takes no helper executable and no launcher.
+        product = CoreContributions.product_types(WebContributions.PLATFORMS, "the runtime of the page links in")
+        types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
+        return MappingProxyType(types)
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

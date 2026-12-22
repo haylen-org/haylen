@@ -87,6 +87,9 @@ class AndroidContributions:
             for name, fields, required, identity, merge, description in entries
         }
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(AndroidContributions.PLATFORMS, "joins the intent filters of the link activity of the app")
+        # Android starts an app through its activity alone, so it takes no helper executable and no launcher.
+        product = CoreContributions.product_types(AndroidContributions.PLATFORMS, "Android places in the jniLibs folder of its ABI")
+        types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
         return types
 
     @staticmethod

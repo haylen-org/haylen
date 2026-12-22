@@ -6,10 +6,14 @@ from haylen.core.repository import Repository
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.resolved_project import ResolvedProject
+from haylen.native.product_binary import ProductBinary
 
 
 class ProductContributions:
-    """The binaries and files that the plugins of a project put into its product, the contributions `productLibrary`, `helperExecutable`, `productFile`, `launcher` and `license`, with the file of each for the one architecture of the project. The resolution checks them once, so every backend places files that exist."""
+    """The binaries and files that the plugins of a project put into its product, the contributions `productLibrary`, `helperExecutable`, `productFile`, `launcher` and `license`, with the file of each for the one architecture of the project. The resolution checks them once, so every backend places files that exist and binaries that run on its target."""
+
+    # The bundles of Apple platforms that a binary may be, which are folders.
+    BUNDLES = frozenset({".framework", ".xcframework"})
 
     @dataclass(frozen=True)
     class Placed:
@@ -21,9 +25,12 @@ class ProductContributions:
 
     @staticmethod
     def check(project: ResolvedProject) -> None:
-        """Fails on a binary without a file for the architecture of the project, a file that does not exist and a launcher that names no helper executable of its plugin."""
+        """Fails on a binary without a file for the architecture of the project, a file that does not exist, a binary that `ProductBinary` refuses for the target and a launcher that names no helper executable of its plugin. The backend of an Apple platform checks the slice that it takes of an xcframework, which only it tells apart."""
+        target = project.target
         for kind in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.HELPER_EXECUTABLE):
-            ProductContributions.binaries(project, kind)
+            for binary in ProductContributions.binaries(project, kind):
+                if binary.source.suffix != ".xcframework":
+                    ProductBinary.check(binary.source, target.system, target.architecture, target.minimum_system_version, ProductContributions.title(kind, binary))
         ProductContributions.files(project)
         ProductContributions.licenses(project)
         ProductContributions.launcher(project)
@@ -80,11 +87,16 @@ class ProductContributions:
     @staticmethod
     def source(contribution: MergedContribution, kind: str, relative: str) -> Path:
         path = contribution.folders[0] / relative
-        if not path.is_file():
+        if not path.is_file() and not (path.suffix in ProductContributions.BUNDLES and path.is_dir()):
             raise InvalidManifestError(
                 f'The "{kind}" of {ProductContributions.owners(contribution)} names the file `{Repository.shown(path)}`, which does not exist. Check its path in {ProductContributions.origins(contribution)}, relative to the plugin folder.'
             )
         return path
+
+    @staticmethod
+    def title(kind: str, placed: ProductContributions.Placed) -> str:
+        owners = " and ".join(f'the plugin "{owner}"' for owner in placed.owners)
+        return f'"{kind}" "{placed.name}" of {owners}'
 
     @staticmethod
     def owners(contribution: MergedContribution) -> str:

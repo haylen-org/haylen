@@ -26,6 +26,7 @@ from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.web.web_contributions import WebContributions
 from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_splash import WebSplash
+from haylen.resolution.product_contributions import ProductContributions
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,7 @@ class WebProject:
         files[WebSiteFiles.MANIFEST] = ((json.dumps(self.manifest(), indent=4) + "\n").encode(), None)
         for name, content in self.well_known_files().items():
             files[f"{WebProject.WELL_KNOWN}/{name}"] = ((json.dumps(content, indent=4) + "\n").encode(), None)
+        files |= self.product_files(files)
 
         splash = WebSplash.of(self.product)
         files[splash.file] = (splash.logo.read_bytes(), None)
@@ -253,8 +255,21 @@ class WebProject:
                 parts[plugin.id]["userActivation"] = activation
         return parts, files
 
+    def product_files(self, files: dict[str, tuple[bytes, int | None]]) -> dict[str, tuple[bytes, int | None]]:
+        """The files and the licenses that plugins put into the site, the licenses under `licenses/`, which never take a file that the site holds or the folder of the runtime."""
+        placed: dict[str, tuple[bytes, int | None]] = {}
+        primary = self.product.primary
+        for item in ProductContributions.files(primary):
+            if item.name in files or item.name.split("/", 1)[0] in (WebProject.RUNTIME, "licenses"):
+                owners = " and ".join(f'the plugin "{owner}"' for owner in item.owners)
+                raise InvalidManifestError(f'The "productFile" "{item.name}" of {owners} takes a path that the site holds itself. Give it another destination.')
+            placed[item.name] = (item.source.read_bytes(), None)
+        for notice in ProductContributions.licenses(primary):
+            placed[f"licenses/{notice.name}{notice.source.suffix or '.txt'}"] = (notice.source.read_bytes(), None)
+        return placed
+
     def cmake(self) -> str:
-        """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK with the engine parts of the plugins."""
+        """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK with the engine parts and the libraries of the plugins."""
         sdk = self.product.primary.sdk.file("cmake")
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
         lists = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}" "${{CMAKE_CURRENT_LIST_DIR}}/{LinkedLibraryList.FILE}"'
@@ -266,6 +281,7 @@ class WebProject:
             f"set(haylen_DIR {CMakeApp.text(sdk.as_posix())})",
             "find_package(haylen CONFIG REQUIRED)",
             *CMakeApp.lines(self.product.app, "haylen", CMakeApp.text(self.content.as_posix()), bootstrap, lists, {self.product.primary.target.architecture: self.product.primary.engine_parts}),
+            *(f"target_link_libraries(haylen PRIVATE {CMakeApp.text(library.source.as_posix())})" for library in ProductContributions.libraries(self.product.primary)),
         ]
         return "\n".join([*lines, ""])
 

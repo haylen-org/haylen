@@ -27,6 +27,7 @@ from haylen.platforms.android.android_manifest_file import AndroidManifestFile
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
+from haylen.platforms.android.android_product_files import AndroidProductFiles
 from haylen.platforms.android.android_splash import AndroidSplash
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.java_properties import JavaProperties
@@ -97,6 +98,10 @@ class AndroidProject:
         files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode()
         files[AndroidNativeBuild.LINKED_LIBRARIES] = LinkedLibraryList.source({}).encode()
         files |= self.native.prebuilt_files()
+        for destination, source in AndroidProductFiles.files(self.product).items():
+            if destination in files:
+                raise InvalidManifestError(f'A plugin places "{destination}" in the Android project, which a native library of the app or another plugin places too. Give one of them another name.')
+            files[destination] = source
         for destination, source in self.plugins.files().items():
             if destination in files:
                 raise InvalidContributionError(f'A plugin places "{destination}" in the Android project, which the project generates itself. Place the file at another path.')

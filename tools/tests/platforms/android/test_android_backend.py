@@ -30,6 +30,9 @@ class AndroidBackendTest:
             "android.manifestPlaceholder",
             "android.mavenRepository",
             "android.projectFile",
+            "license",
+            "productFile",
+            "productLibrary",
             "urlScheme",
         ]
         assert registry.plugin_parts() == {"android": frozenset({"android"}), "engine": frozenset({"android"})}

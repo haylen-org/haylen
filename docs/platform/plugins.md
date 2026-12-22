@@ -154,6 +154,7 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - A `file` parameter whose file does not exist.
 - Two contributions that conflict, such as one key of `Info.plist` with two values.
 - A [product contribution](../reference/plugin-json.md#product-contributions) whose file does not exist or has no file for the architecture of the target, and a `launcher` that names no helper executable of its plugin.
+- A prebuilt library or helper that does not run in the product of the target: a file of another system or architecture, a file that holds the intermediate code of a compiler, a Mach-O file built for a newer system than the app, and a 64-bit Android library whose loaded segments align to pages smaller than 16 KB.
 - A plugin whose `platforms` leave out the platform of the target.
 - A plugin of a git repository or an archive that `haylen.lock` does not pin, in a Release build.
 - An archive whose SHA-256 differs from its pin in `haylen.lock`.

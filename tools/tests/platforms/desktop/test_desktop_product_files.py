@@ -9,18 +9,19 @@ from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
+from tests.support.native_binaries import NativeBinaries
 
 
 class DesktopProductFilesTest:
     """The libraries, helper executables, files, licenses and launcher that plugins put into the product of a Windows or Linux app through the contributions of the core."""
 
-    FILES: ClassVar[dict[str, str]] = {
-        "vendor/libvendor.so": "library",
-        "vendor/vendor.dll": "library",
-        "vendor/helper": "helper",
-        "vendor/helper.exe": "helper",
-        "vendor/servers.json": "{}",
-        "vendor/LICENSE": "License.",
+    FILES: ClassVar[dict[str, str]] = {"vendor/servers.json": "{}", "vendor/LICENSE": "License."}
+    BINARIES: ClassVar[dict[str, bytes]] = {
+        "vendor/libvendor.so": NativeBinaries.loaded(62, 4096),
+        "vendor/vendor.dll": NativeBinaries.pe(0x8664),
+        "vendor/helper": NativeBinaries.loaded(62, 4096),
+        "vendor/helper.exe": NativeBinaries.pe(0x8664),
+        "vendor/arm64.so": NativeBinaries.loaded(183, 4096),
     }
 
     @pytest.fixture
@@ -31,7 +32,9 @@ class DesktopProductFilesTest:
     def prepare(fixture: DesktopFixture, contributions: list[dict], target: str) -> tuple[Path, Path, str]:
         """Prepares an app with the plugin `vendor` of the contributions, and returns the folder of the native libraries, the folder of the other files and `app.cmake`."""
         app = fixture.app({"plugins": {"vendor": {}}}, "vendor-app")
-        fixture.plugin(app, "vendor", ["windows", "linux"], contributions, DesktopProductFilesTest.FILES)
+        plugin = fixture.plugin(app, "vendor", ["windows", "linux"], contributions, DesktopProductFilesTest.FILES)
+        for relative, data in DesktopProductFilesTest.BINARIES.items():
+            (plugin / relative).write_bytes(data)
         product = fixture.resolve(app, target)
         folders = DesktopFixture.folders(product)
         project = DesktopBackend(fixture.context).prepare(product, folders).project
@@ -48,7 +51,7 @@ class DesktopProductFilesTest:
         ]
         native, files, values = DesktopProductFilesTest.prepare(fixture, contributions, target)
 
-        assert (native / library).read_text(encoding="utf-8") == "library"
+        assert (native / library).read_bytes() == DesktopProductFilesTest.BINARIES[f"vendor/{library}"]
         assert (files / f"vendor-{helper}").stat().st_mode & 0o111
         assert (files / "vendor" / "servers.json").is_file()
         assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
@@ -65,8 +68,10 @@ class DesktopProductFilesTest:
         [
             ("linux", {"type": "productLibrary", "name": "libvendor.so", "files": {"riscv64": "vendor/libvendor.so"}}, 'has no file for the architecture "'),
             ("linux", {"type": "productLibrary", "name": "libvendor.so", "file": "vendor/missing.so"}, "which does not exist"),
+            ("linux", {"type": "productLibrary", "name": "libvendor.so", "files": {"x86_64": "vendor/arm64.so"}}, 'runs on another machine than the architecture "x86_64"'),
+            ("windows", {"type": "productLibrary", "name": "vendor.dll", "file": "vendor/libvendor.so"}, "is an ELF file, while Windows takes PE files"),
             ("linux", {"type": "launcher", "executable": "vendor-helper"}, 'which is no "helperExecutable" of the plugin'),
-            ("windows", {"type": "helperExecutable", "name": "vendor-helper", "file": "vendor/helper"}, "is no Windows executable"),
+            ("windows", {"type": "helperExecutable", "name": "vendor-helper", "file": "vendor/helper.exe"}, "is no Windows executable"),
             ("linux", {"type": "productFile", "file": "vendor/servers.json", "destination": "app/servers.json"}, 'since the app takes "app"'),
             (
                 "linux",

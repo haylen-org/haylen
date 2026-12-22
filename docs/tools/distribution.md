@@ -594,6 +594,10 @@ A `launcher` names a helper executable of its plugin that starts the app, such a
 {"type": "launcher", "platforms": ["windows", "linux"], "executable": "vendor-launcher.exe"}
 ```
 
+### Files of plugins on Android and the web
+
+The Android backend copies each `productLibrary` of an ABI into `jniLibs/<abi>/` of the generated project, so the APK carries it where `System.loadLibrary` finds it, and every `productFile` and `license` among the assets of the APK, the licenses in `licenses/`. A 64-bit library aligns its loaded segments to pages of 16 KB, which Google Play requires, or the resolution stops with the flag of the linker that aligns them. The web backend links each `productLibrary`, a static archive of WebAssembly objects, into the runtime of the page and copies every `productFile` and `license` into the site, the licenses in `licenses/`. Android and the web start no process of their own, so they declare no `helperExecutable` or `launcher`.
+
 ### Links on Windows and Linux
 
 An app opens from a link of a URL scheme that the `urlScheme` contributions of its plugins declare, as the [types of the core](../reference/plugin-json.md#types-of-the-core) describe. Windows and Linux start a new process of the app for every link, with the link after the option `--link`. That process hands the link to the instance of the app that runs already and ends, so the app that runs hears the link as [`linkOpened`](../lua-api/events.md#app-and-plugins), and a process without a running instance plays the app with the link. The shell of Windows reads a link as an address before it starts the app, so a link without a path gains a slash before its query, and `my-game://open?level=3` reaches the app as `my-game://open/?level=3`. An app therefore reads the parts of its links, such as the host and the query, instead of comparing their text.

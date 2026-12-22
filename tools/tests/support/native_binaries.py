@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 class NativeBinaries:
-    """Writes the smallest binaries that the verification of Android apps reads: a class file with native methods, an Android library that holds such classes, and ELF files: any sections, or a shared library whose dynamic symbol table defines some symbols and needs others and whose dynamic section needs some libraries."""
+    """Writes the smallest binaries that the verification of Android apps and the check of prebuilt product binaries read: a class file with native methods, an Android library that holds such classes, ELF files with any sections, a shared library whose dynamic symbol table defines some symbols and needs others and whose dynamic section needs some libraries, or a file of one loaded segment, a PE file and a Mach-O file."""
 
     NATIVE = 0x0100
     PUBLIC = 0x0001
@@ -106,3 +106,45 @@ class NativeBinaries:
         entry_format = "<qQ" if wide else "<iI"
         dynamic = b"".join(struct.pack(entry_format, NativeBinaries.NEEDED, offsets[name]) for name in libraries) + struct.pack(entry_format, 0, 0)
         return NativeBinaries.sections([(".dynstr", NativeBinaries.STRINGS, strings, 0), (".dynsym", NativeBinaries.DYNAMIC_SYMBOLS, table, 1), (".dynamic", NativeBinaries.DYNAMIC, dynamic, 1)], wide)
+
+    @staticmethod
+    def loaded(machine: int, alignment: int, section: str | None = None) -> bytes:
+        """A 64-bit ELF file in little endian for an ELF machine number, such as 62 for x86-64 or 183 for AArch64, with one loaded segment of this alignment and, when `section` names one, that section."""
+        body = NativeBinaries.sections([(section, 1, b"code", 0)] if section else [])
+        program = struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, len(body), len(body), alignment)
+        header = bytearray(body[:64])
+        struct.pack_into("<H", header, 18, machine)
+        struct.pack_into("<Q", header, 32, len(body))
+        struct.pack_into("<H", header, 54, len(program))
+        struct.pack_into("<H", header, 56, 1)
+        return bytes(header) + body[64:] + program
+
+    @staticmethod
+    def pe(machine: int) -> bytes:
+        """The headers of a PE file for a machine number, such as 0x8664 for x64 or 0xAA64 for ARM64."""
+        return b"MZ" + bytes(0x3A) + struct.pack("<I", 0x40) + b"PE\0\0" + struct.pack("<H", machine) + bytes(18)
+
+    @staticmethod
+    def macho(cpus: Sequence[int], minimum: tuple[int, int, int] = (11, 0, 0), bitcode: bool = False) -> bytes:
+        """A 64-bit Mach-O file of one slice for each processor type, a fat file for several, whose slices record the oldest system version and hold the segment of intermediate code of LLVM when `bitcode` says so."""
+        version = (minimum[0] << 16) | (minimum[1] << 8) | minimum[2]
+        commands = struct.pack("<IIIIII", 0x32, 24, 1, version, version, 0)
+        if bitcode:
+            commands += struct.pack("<II16sQQQQiiII", 0x19, 72, b"__LLVM", 0, 0, 0, 0, 0, 0, 0, 0)
+        thin = [struct.pack("<IiiIIIII", 0xFEEDFACF, cpu, 0, 6, 2 if bitcode else 1, len(commands), 0, 0) + commands for cpu in cpus]
+        if len(thin) == 1:
+            return thin[0]
+        offset = 8 + 20 * len(thin)
+        entries = b""
+        for cpu, slice_bytes in zip(cpus, thin, strict=True):
+            entries += struct.pack(">iiIII", cpu, 0, offset, len(slice_bytes), 0)
+            offset += len(slice_bytes)
+        return struct.pack(">II", 0xCAFEBABE, len(thin)) + entries + b"".join(thin)
+
+    @staticmethod
+    def archive(members: Sequence[tuple[str, bytes]]) -> bytes:
+        """A static archive of the common format of `ar` with these members, each a name and its content."""
+        data = b"!<arch>\n"
+        for name, content in members:
+            data += f"{name + '/':<16}{0:<12}{0:<6}{0:<6}{644:<8}{len(content):<10}`\n".encode() + content + (b"\n" if len(content) % 2 else b"")
+        return data

@@ -110,7 +110,15 @@ The core names these types. It reads `minimumSystemVersion` itself on every plat
 
 ### Product contributions
 
-The core names the types that put prebuilt binaries and files of a plugin into the product, which each backend that declares them places where its system finds them. The desktop backend declares them for Windows and Linux, as the [distribution guide](../tools/distribution.md#files-of-plugins-on-windows-and-linux) describes. A binary gives one `file` for every architecture, or `files` with the file of each architecture by its name, such as `x86_64`, `arm64` or `arm64-v8a`, and a target without its file stops the resolution. Every path lies inside the plugin folder, and the resolution checks that each file exists.
+The core names the types that put prebuilt binaries and files of a plugin into the product, which each backend that declares them places where its system finds them:
+
+| Platform | Types | Place |
+| --- | --- | --- |
+| Windows and Linux | Every type | As the [distribution guide](../tools/distribution.md#files-of-plugins-on-windows-and-linux) describes. |
+| Android | `productLibrary`, `productFile` and `license` | Each library in `jniLibs/<abi>/` of the APK, where the linker of Android finds it, and the files and the licenses among the assets of the APK, the licenses in `licenses/`. The folders `app` and `licenses` of the assets belong to the app. |
+| Web | `productLibrary`, `productFile` and `license` | Each library, a static archive of WebAssembly objects, linked into the runtime of the page, and the files and the licenses in the site, the licenses in `licenses/`. A file never takes a path that the site holds, such as `index.html`. |
+
+A binary gives one `file` for every architecture, or `files` with the file of each architecture by its name, such as `x86_64`, `arm64` or `arm64-v8a`, and a target without its file stops the resolution. Every path lies inside the plugin folder, and the resolution checks that each file exists and that each binary runs in the product of the target: an ELF file on Linux and Android, a PE file on Windows, a Mach-O file on Apple platforms and a static archive of WebAssembly objects on the web, of the architecture of the target, without the intermediate code of a compiler, on Apple platforms on the oldest system of the app, and on Android with every loaded segment of a 64-bit library aligned to pages of 16 KB, which Google Play requires. Each refusal names the plugin and the file.
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
