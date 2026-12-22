@@ -1219,10 +1219,13 @@ struct Renderer3D::State {
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
     static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 23> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
-    // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
+    // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for, of a source whose coverage hook cuts its points, which every draw asks for too, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
+    static constexpr std::string_view kCoverageFeature = "coverage";
+    static constexpr std::string_view kLightingFeature = "lighting";
     static constexpr std::size_t kViewDepthSlot = 14;
     static constexpr std::size_t kViewDepthSamplerSlot = 11;
+    static constexpr std::size_t kViewNormalsSlot = 9;
 
     // The vertex buffers and attributes of a pipeline of a mesh: those of the mesh, and the stream of the records of the instances after them.
     struct VertexInputs {
@@ -2070,9 +2073,15 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         }
     }
 
-    // A source whose variants write the depth of the points that its hook moves writes it in every pass.
+    // A source whose variants write the depth of the points that its hook moves writes it in every pass, a source whose variants cut its points by its coverage hook cuts them in every pass, and a source whose variants reflect the lights by its light hook does so wherever it is lit.
     if (std::ranges::find(declared, kFragmentDepth) != declared.end()) {
         asked.push_back(kFragmentDepth);
+    }
+    if (std::ranges::find(declared, kCoverageFeature) != declared.end()) {
+        asked.push_back(kCoverageFeature);
+    }
+    if (std::ranges::find(declared, kLightingFeature) != declared.end() && std::ranges::find(asked, "lit") != asked.end()) {
+        asked.push_back(kLightingFeature);
     }
 
     std::vector<std::string_view> features;
@@ -6645,8 +6654,10 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.textures[kIndirectSlot] = view.indirect.isValid() ? view.indirect.get() : black;
     }
 
+    // A soft surface reads the depth and the normals of the G-buffer through the sampler of single texels.
     if ((bits & kSoftBit) != 0) {
         bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
+        bindings.textures[kViewNormalsSlot] = view.surfaceNormals.get();
         bindings.samplers[kViewDepthSamplerSlot] = clusterSampler;
     }
 

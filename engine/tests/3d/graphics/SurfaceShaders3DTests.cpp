@@ -382,6 +382,28 @@ TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
     EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));
 }
 
+// A surface shader with a coverage hook and a light hook declares their features in its variants, and the renderer asks for `coverage` in every pass and for `lighting` in its lit draws, so it draws lit with shadows and in the shadow maps with the variants it declares.
+TEST_F(SurfaceShaders3DTest, DrawsASurfaceWithItsCoverageAndLightHooksInEveryPass) {
+    fixture.package().setFile("content/shaders/hooked.shader", test::MaterialShaders::read("surface-hooked"));
+    const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/hooked.shader");
+    const std::vector<std::string_view> features = shader.getFeatures();
+    EXPECT_NE(std::ranges::find(features, "coverage"), features.end());
+    EXPECT_NE(std::ranges::find(features, "lighting"), features.end());
+
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.shader = shader})}}));
+    static_cast<void>(world->addLight({.direction = math::Vec3{0.3F, -1.0F, -0.2F}.getNormalized(), .castsShadows = true}));
+    camera.position = {0.0F, 0.0F, 4.0F};
+    renderWorldEachFrame();
+    ASSERT_NO_THROW(fixture.frames(2));
+
+    int draws = 0;
+    for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+        draws += pass.draws;
+    }
+
+    EXPECT_GE(draws, 2) << "The surface draws in its view and in the shadow map of the sun.";
+}
+
 // A surface shader that writes the depth of the points it moves draws with the variants of `fragdepth` in every pass, and its draws take the rows of the matrix of the pass that give the w and the depth of a point and the eye of the pass: the camera of the view, and the direction of the sun along the parallel rays of its shadow map.
 TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfEachPass) {
     fixture.package().setFile("content/shaders/moved.shader", test::MaterialShaders::read("surface-moved"));

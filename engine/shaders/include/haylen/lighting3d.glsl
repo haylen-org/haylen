@@ -927,6 +927,20 @@ vec2 haylen_reflect_rectangle(vec3 n, vec3 v, vec3 p, float alpha, vec3 corners[
     return amplitude.xy * haylen_integrate_rectangle(inverse * frame, p, corners);
 }
 
+#ifdef HAYLEN_LIGHTING
+// The light that the `haylen_light` hook of a surface shader reflects toward the eye from one light, which `haylen/surface3d.glsl` defines after the hooks of the source.
+vec3 haylen_surface_light(vec3 direction, vec3 color, vec3 attenuation);
+#endif
+
+// The light that the surface reflects toward the eye from one light along `l`, of the color, held back by the attenuation of its distance, its cone and its shadows: by the shading model of the surface, or by the `haylen_light` hook of a surface shader whose variants take the feature `lighting`.
+vec3 haylen_direct_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, vec3 color, vec3 attenuation) {
+#ifdef HAYLEN_LIGHTING
+    return haylen_surface_light(l, color, attenuation);
+#else
+    return haylen_reflect_light(lobes, n, v, l) * (color * attenuation);
+#endif
+}
+
 // The light of a rectangle light, whose luminance reaches the point from every point of its lit side: the reflection of GGX, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine, and with the layers the retroreflection of the base, the light of the thin film at a head-on view and the reflection of the clear coat over them. A rectangle light reflects the highlight of a stretched surface as wide along every direction and leaves the sheen unlit.
 vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
     vec4 place = haylen_light_position(index);
@@ -968,7 +982,13 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
     float ratio = distance / place.w;
     float ratio2 = ratio * ratio;
     float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
+#ifdef HAYLEN_LIGHTING
+    // The hook of a surface shader takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
+    vec3 to_center = normalize(center - p);
+    return haylen_surface_light(to_center, haylen_light_color(index).rgb, vec3(kHaylenPi * diffuse / max(dot(n, to_center), 1e-3) * window * window));
+#else
     return lit * (haylen_light_color(index).rgb * window * window);
+#endif
 }
 
 #ifdef HAYLEN_OCCLUSION
@@ -1013,7 +1033,7 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     }
 #endif
     vec3 color = light_color.rgb;
-    vec3 lit = haylen_reflect_light(lobes, n, v, l) * (color * shaded);
+    vec3 lit = haylen_direct_light(lobes, n, v, l, color, shaded);
 #ifdef HAYLEN_EXTENSIONS
     // The light behind a scattering surface passes through it whatever shadow its own body casts, over the thickness that the shadows of the light measure.
     if (fade > 0.0 && dot(n, l) < 0.0 && max(max(lobes.scatter_color.r, lobes.scatter_color.g), lobes.scatter_color.b) > 0.0) {
@@ -1106,7 +1126,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
             lit *= haylen_contact_share(index);
 #endif
             lit = mix(vec3(1.0), lit, haylen_light_color(index).a);
-            direct += haylen_reflect_light(lobes, n, v, -direction.xyz) * (color * lit);
+            direct += haylen_direct_light(lobes, n, v, -direction.xyz, color, lit);
 #ifdef HAYLEN_EXTENSIONS
             if (dot(n, direction.xyz) > 0.0 && max(max(lobes.scatter_color.r, lobes.scatter_color.g), lobes.scatter_color.b) > 0.0) {
                 float through = lobes.scatter_thickness;

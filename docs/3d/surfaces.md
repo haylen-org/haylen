@@ -161,7 +161,7 @@ The options of the material still decide how the surface draws: its model, lit o
 
 The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows with the soft filters of their lights and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps with the moments of the variance filters and the transmittance of transparent surfaces, soft surfaces, the blended surfaces of views that clear only their depth, skinned and morphed meshes, the mask of [outlines](rendering.md#outlines) and every one of them again for the passes that draw both eyes of an XR session at once, but the shadow maps, whose casters of planar shadows they take without the moments and the transmittance. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once, except the variants of the [features of 3D](rendering.md#features-of-3d) that the app leaves out, which the tooling never compiles.
 
-A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `extensions`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `caustics`, `occlusion`, `transmission`, `additive`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `preskinned`, `outline`, `stereo` and `fragdepth`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `ray_direction`, the lights, the light of the screen, the depth that a soft surface fades over and the light behind a transmissive surface follow the eye that draws each pixel, so a source that leaves it out of its `@variants surface3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. The function `haylen_draw_eye_index()` gives the eye that sees each pixel, 0 for the left and 1 for the right, the eye of its view in a pass of two views and the [`stereoEye`](cameras.md#panoramas-around-the-view) of the camera otherwise, so a shader that reads a stereo image picks the half of that eye. The features `pcss` and `moments` read the [soft shadow filters](rendering.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](rendering.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. The feature `caustics` with `caster` and `transmittance` brightens that light where a volume focuses it, for a material with [caustics](rendering.md#caustics), and the contract declares its variants with the normals and tangents of the mesh, which bend the light. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `extensions`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `caustics`, `occlusion`, `transmission`, `additive`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `preskinned`, `outline`, `stereo`, `fragdepth`, `coverage` and `lighting`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `ray_direction`, the lights, the light of the screen, the depth that a soft surface fades over and the light behind a transmissive surface follow the eye that draws each pixel, so a source that leaves it out of its `@variants surface3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. The function `haylen_draw_eye_index()` gives the eye that sees each pixel, 0 for the left and 1 for the right, the eye of its view in a pass of two views and the [`stereoEye`](cameras.md#panoramas-around-the-view) of the camera otherwise, so a shader that reads a stereo image picks the half of that eye. The features `pcss` and `moments` read the [soft shadow filters](rendering.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](rendering.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. The feature `caustics` with `caster` and `transmittance` brightens that light where a volume focuses it, for a material with [caustics](rendering.md#caustics), and the contract declares its variants with the normals and tangents of the mesh, which bend the light. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
 
 ```glsl
 // Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
@@ -228,9 +228,70 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 A surface that writes its depth turns off the early depth test of the GPU for its pixels, so its mesh should stay close around the shape. The renderer gives it the depth of the pass, its distance along the camera and the eye of the pass through the draw, and a source that leaves `fragdepth` out keeps the depth of its mesh.
 
+## Coverage and light hooks
+
+Two more hooks let a source cut its shape and light it its own way. A source turns each one on by declaring its feature in its `@variants surface3d` lines, and the renderer then asks for that feature in every draw of the source, as it does for `fragdepth`.
+
+| Hook | Feature | What it does |
+| --- | --- | --- |
+| `float haylen_coverage(HaylenFragment f)` | `coverage` | Gives how much of each point the surface covers. A point under one half draws in no pass, so the cut holds in the shadows, the depth prepass, the G-buffer and the light of every material, opaque ones too, before the surface hook runs. |
+| `vec3 haylen_light(HaylenFragment f, HaylenSurface s, HaylenLight light)` | `lighting` | Gives the light that the surface reflects toward the eye from one direct light, in place of the standard model. It runs for every sun, point, spot and rectangle light that reaches the point, and only in the lit variants, so its feature goes next to `lit`. |
+
+The struct `HaylenLight` holds the `direction` from the point toward the light, the `color` of the light times its intensity in linear light, and the `attenuation`, the share of the light that its distance, its cone and its shadows leave, tinted by the surfaces that let light through. A rectangle light reaches the hook from its middle, with the light that its whole area gives the point. The light of the sky, of the environment, of baked light and of the screen keeps the standard model, so a cartoon surface still sits in the light of its scene:
+
+```glsl
+@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+layout(binding=6) uniform toon_material {
+    vec4 toon_color;
+};
+
+// Cuts a round hole in the middle of the texture coordinates.
+float haylen_coverage(HaylenFragment f) {
+    return length(f.uv - 0.5) > 0.2 ? 1.0 : 0.0;
+}
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = toon_color.rgb;
+}
+
+// Lights the surface in two bands, lit and shaded.
+vec3 haylen_light(HaylenFragment f, HaylenSurface s, HaylenLight light) {
+    float band = dot(s.normal, light.direction) > 0.3 ? 1.0 : 0.25;
+    return s.base_color * light.color * light.attenuation * band;
+}
+@end
+
+@variants surface3d (coverage) [normal] [uv]
+@variants surface3d (lit) (lighting) (coverage) [normal] [uv] [shadows] [occlusion]
+@variants surface3d (gbuffer) (coverage) [normal] [uv] [motion]
+@variants surface3d (caster) (coverage) [uv]
+```
+
+The library `haylen/brdf3d.glsl` gives a light hook the terms of the standard model, such as the distribution of GGX and the Fresnel term of Schlick, as [shaders](../graphics/shaders.md) describe, so a hook can change one term and keep the others.
+
+## Reading the scene
+
+A hook can read what the opaque surfaces of its view drew behind each pixel, which the G-buffer of the view keeps:
+
+| Function | Variants | What it gives |
+| --- | --- | --- |
+| `float haylen_scene_distance()` | `soft`, `transmission` | The distance in meters along the camera of the opaque surface behind the pixel, or -1 where only the sky lies behind it. |
+| `vec3 haylen_scene_normal()` | `soft` | The normal in the world of the opaque surface behind the pixel. |
+| `vec2 haylen_scene_place()` | `transmission` | The place of the pixel on the view, from 0 at the top-left corner to 1 at the bottom-right one. |
+| `vec3 haylen_scene_color(vec2 place)` | `transmission` | The light of the view behind the surface at a place, in linear light. |
+
+A blended surface with `softDistance` reads the distance and the normal, as a decal that follows the ground behind it does, and a transmissive surface reads the distance and the light behind it, as a heat haze that shifts the scene does.
+
 ## Soft and additive surfaces
 
-A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads, and its hook reads that depth too with `haylen_scene_distance()`, the distance in meters along the camera of the opaque surface behind the pixel, or -1 where only the sky lies behind it, which only the variants of `soft` declare. Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.`
+A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads, and its hook reads that depth too with `haylen_scene_distance()`, the distance in meters along the camera of the opaque surface behind the pixel, or -1 where only the sky lies behind it, with the other reads of [the scene](#reading-the-scene). Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.`
 
 A surface that sets `additive` in its hook adds that share of its light to what lies behind it instead of covering it, so fire, sparks and magic glow without a second material.
 

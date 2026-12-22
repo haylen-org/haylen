@@ -3922,6 +3922,52 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
     EXPECT_GT(lightAt(-2.0F), 0.1F) << "The square casts its shadow from where its vertex hook moved it from.";
 }
 
+// An opaque surface whose coverage hook cuts half of it and whose vertex hook moves it shows and casts the shadow of the half it keeps where it moved it, and its light hook takes the place of the standard light, so a sun that reaches its face at 45 degrees gives it the base color times the color of the sun, where the standard model would give it the cosine of that angle.
+TEST_P(GpuRenderer3DTest, ShadesAndCutsASurfaceByItsHooks) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+
+    // A square of 2 meters facing up whose coverage hook keeps its half of the smaller x.
+    graphics3d::MeshData3D squareData;
+    squareData.positions = {{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, -1.0F}, {-1.0F, 0.0F, -1.0F}};
+    squareData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    squareData.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    squareData.indices = {0, 1, 2, 0, 2, 3};
+    graphics3d::Material3D::Options options{.doubleSided = true};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getHookedSurfaceShader());
+    graphics3d::Material3D hooked = graphics3d::Material3D::create(options);
+    const std::array tint{0.1F, 0.1F, 0.1F, 1.0F};
+    const std::array push{1.0F, 0.0F, 0.0F, 0.0F};
+    hooked.set("test_tint", tint);
+    hooked.set("test_push", push);
+    const graphics3d::Mesh3D square = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), squareData);
+    static_cast<void>(world->add({.mesh = square, .materials = {hooked}, .transform = math::Mat4::compose({-3.5F, 2.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const graphics::Image image = readScene();
+
+    // The kept half lies from -3.5 to -2.5 once moved, and the sun moves its shadow 2 meters along x, from -1.5 to -0.5.
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    // clang-format off
+    const auto lightAt = [&](math::Vec3 point) {
+        const math::Vec3 pixel = camera.project(point, destination);
+        return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+    };
+    // clang-format on
+    EXPECT_NEAR(lightAt({-3.0F, 2.0F, 0.0F}), 0.1F * math::Math::kPi, kLightTolerance) << "The light hook gives the base color times the color of the sun.";
+    EXPECT_LT(lightAt({-1.0F, 0.0F, 0.0F}), 0.01F);
+    EXPECT_GT(lightAt({0.0F, 0.0F, 0.0F}), 0.1F) << "The half that the coverage hook cuts casts a shadow.";
+    EXPECT_GT(lightAt({-2.0F, 0.0F, 0.0F}), 0.1F) << "The square casts its shadow from where its vertex hook moved it from.";
+}
+
 // A surface shader and a raw shader that march the ray of the view to a sphere inside their mesh write the depth of the sphere, so a wall that cuts the sphere covers the part of the sphere behind it, which the front face of the mesh, in front of the wall, would show otherwise.
 TEST_P(GpuRenderer3DTest, WritesTheDepthOfThePointsThatAShaderMarchesTo) {
     for (const auto& [kind, shader] : getMarchedSphereShaders()) {
