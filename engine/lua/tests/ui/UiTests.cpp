@@ -412,7 +412,8 @@ TEST_F(UiTest, SwitchesThemesAndReadsInputCapture) {
     EXPECT_EQ(fixture.lua("ui.setTheme('light') return ui.theme()"), "light");
     EXPECT_NE(fixture.lua("ui.setTheme('marble')").find("no theme named \"marble\""), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
-    EXPECT_EQ(fixture.lua("local kinds = ui.kinds() return #kinds .. ' ' .. kinds[1]"), "81 accordion");
+    // The kinds of the engine and the model view of the 3D graphics plugin, which every test program links.
+    EXPECT_EQ(fixture.lua("return table.concat(ui.kinds(), ' ')"), "accordion alert avatar badge busyIndicator button card carousel chart checkbox chip circularProgress codeEditor collection colorField column combo commandPalette contextMenu dataGrid datePicker dialog divider emptyState filePreview filterField form formField grid icon image imageButton imageView inspector keyCapture label list menuButton modelView3d nativeView numberField pageHeader panel playArea progress radioGroup rangeSlider richText richTextEditor row runtimeView safeArea scroll secretField sectionTitle segmentedControl settingsActions settingsForm settingsRow slider slotGrid soundView spacer splitter stack statusIndicator stepper table tabs textArea textEditor textField timePicker timeline toggle touchButton touchStick tree treeTable videoView window");
     EXPECT_NE(fixture.lua("ui.loadTheme('themes/none.json')").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'pixel', fontFiles = {pixel = 'fonts/none.ttf'}}, 'dark')").find("error: "), std::string::npos);
 }
