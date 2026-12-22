@@ -129,6 +129,11 @@ void Device::createFrames() {
 // A format takes the kind of image that `makeImage` makes of it only with every use that `makeImage` gives that kind: a texture is sampled and copied into, a render target is drawn into, sampled, copied into and read back, and a depth stencil image is drawn into, sampled and copied into. The sample counts of a format are the ones the GPU takes for its attachments of that use. A format generates its mip levels where the GPU blits from and into its images and filters it linearly, since the levels come from linear blits.
 void Device::fillCapabilities() {
     const VkPhysicalDeviceLimits& limits = context->getProperties().limits;
+    if (limits.minUniformBufferOffsetAlignment > kUniformBufferAlignment) {
+        throw std::runtime_error(std::format("The Vulkan driver of \"{}\" aligns uniform buffers to {} bytes, more than the {} bytes that Vulkan allows.", getAdapterName(), limits.minUniformBufferOffsetAlignment, kUniformBufferAlignment));
+    }
+
+    uniformAlignment = static_cast<std::size_t>(limits.minUniformBufferOffsetAlignment);
     capabilities.maxImageSize = static_cast<int>(limits.maxImageDimension2D);
     capabilities.maxArrayLayers = static_cast<int>(limits.maxImageArrayLayers);
     capabilities.maxVolumeSize = static_cast<int>(limits.maxImageDimension3D);
@@ -2623,9 +2628,8 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 // Each block names the buffer of the ring that holds its bytes, so the blocks applied before the ring moved to another buffer stay where they are.
-UploadMemory::Arena::Allocation Device::allocateUniform(std::size_t index, VkDeviceSize size) {
-    const VkDeviceSize alignment = context->getProperties().limits.minUniformBufferOffsetAlignment;
-    const UploadMemory::Arena::Allocation allocation = uniforms.allocate(size, alignment);
+UploadMemory::Arena::Allocation Device::allocateUniform(std::size_t index, std::size_t size) {
+    const UploadMemory::Arena::Allocation allocation = uniforms.allocate(size, uniformAlignment);
     setUniformBlock(index, allocation.memory->buffer, allocation.offset);
     return allocation;
 }
@@ -2835,7 +2839,7 @@ void Device::bindUniforms() {
     for (std::size_t index = 0; index < program.uniformBlocks.size(); ++index) {
         if ((bound.uniformMask & (1U << index)) == 0) {
             const UploadMemory::Arena::Allocation allocation = allocateUniform(index, program.uniformBlocks[index].size);
-            std::memset(allocation.data, 0, static_cast<std::size_t>(program.uniformBlocks[index].size));
+            std::memset(allocation.data, 0, program.uniformBlocks[index].size);
         }
     }
 

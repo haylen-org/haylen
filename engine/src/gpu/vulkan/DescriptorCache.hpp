@@ -38,7 +38,7 @@ class DescriptorCache final {
 
     struct UniformBlock {
         std::uint32_t binding = 0;
-        VkDeviceSize size = 0;
+        std::uint32_t size = 0;
 
         friend bool operator==(const UniformBlock&, const UniformBlock&) = default;
     };

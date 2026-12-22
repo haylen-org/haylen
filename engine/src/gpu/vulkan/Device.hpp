@@ -504,7 +504,7 @@ class Device final : public gpu::Device {
     void prepareDispatch(AccessState::Barrier barrier);
     void useImage(Image image, int mipLevel, Accesses access, AccessState::Barrier& barrier);
     void bindUniforms();
-    [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, VkDeviceSize size);
+    [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, std::size_t size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
 
     std::unique_ptr<Instance> instance;
@@ -522,6 +522,8 @@ class Device final : public gpu::Device {
     UploadMemory uniformMemory;
     UploadMemory::Arena staging;
     UploadMemory::Arena uniforms;
+    // The alignment of the offsets of uniform blocks in the arena, which Vulkan bounds by `kUniformBufferAlignment`.
+    std::size_t uniformAlignment = 0;
     ReadbackQueue readbacks;
     std::shared_ptr<PreparedModules> prepared;
     const VolkDeviceTable& vk;
