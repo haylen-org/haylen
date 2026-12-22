@@ -102,6 +102,7 @@ class GltfBinding final {
 
     static int graphField(lua_State* L);
     static int readAccessor(lua_State* L);
+    static int readDoubles(lua_State* L);
     static int readUnsigned(lua_State* L);
     static int decodeImage(lua_State* L);
     static int decodeImageAsync(lua_State* L);

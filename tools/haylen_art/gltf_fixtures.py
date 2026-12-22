@@ -742,6 +742,28 @@ class GltfFixtures:
         files["node-metadata.glb"] = builder.glb()
 
     @staticmethod
+    def float64_file(files: dict) -> None:
+        """Adds a triangle about the radius of the Earth away from the origin, whose positions and the times and translations of its animation hold doubles through the extension of doubles, with digits that a float loses."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_accessor_float64"]
+        builder.document["extensionsRequired"] = ["KHR_accessor_float64"]
+        radius = 6378137.0
+        positions = [(radius + 0.125, 0.0, 0.0), (radius + 1.125, 0.0, 0.0), (radius + 0.125, 1.0, 0.0)]
+        attributes = {
+            "POSITION": builder.accessor(positions, "double", "VEC3", target=GltfBuilder.ARRAY_BUFFER),
+            "NORMAL": builder.accessor([(0.0, 0.0, 1.0)] * 3, "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER, bounds=False),
+        }
+        indices = builder.accessor([0, 1, 2], "unsignedShort", "SCALAR", target=GltfBuilder.ELEMENT_ARRAY_BUFFER)
+        mesh = builder.add("meshes", {"name": "Far", "primitives": [{"attributes": attributes, "indices": indices}]})
+        builder.add("nodes", {"name": "Far", "mesh": mesh})
+        builder.add("scenes", {"nodes": [0]})
+        times = builder.accessor([0.0, 0.5, 1.0], "double", "SCALAR")
+        moves = builder.accessor([(0.0, 0.0, 0.0), (0.000001, 0.0, 0.0), (0.000002, 0.0, 0.0)], "double", "VEC3", bounds=False)
+        sampler = {"input": times, "output": moves}
+        builder.add("animations", {"name": "Drift", "samplers": [sampler], "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}]})
+        files["float64.glb"] = builder.glb()
+
+    @staticmethod
     def stream(name: str) -> bytes:
         """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
         return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
@@ -922,6 +944,7 @@ class GltfFixtures:
         GltfFixtures.retroreflection_file(files)
         GltfFixtures.material_variants_file(files)
         GltfFixtures.node_metadata_file(files)
+        GltfFixtures.float64_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)
         GltfFixtures.draco_file(files)

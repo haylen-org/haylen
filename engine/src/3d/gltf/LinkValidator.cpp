@@ -13,7 +13,7 @@ using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 using Type = Accessor::Type;
 
-LinkValidator::LinkValidator(Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()) {}
+LinkValidator::LinkValidator(Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()), doubles(std::ranges::find(target.extensionsRequired, "KHR_accessor_float64") != target.extensionsRequired.end()) {}
 
 void LinkValidator::validate(Document& document, const Diagnostics& diagnostics) {
     LinkValidator validator(document, diagnostics);
@@ -484,13 +484,14 @@ void LinkValidator::useAccessorView(std::size_t accessor, ViewUse use, const std
     }
 }
 
-// The formats of `KHR_mesh_quantization` count only in a file that uses the extension, and the message lists only the formats that the file may give.
+// The formats of `KHR_mesh_quantization` count only in a file that uses the extension, a file that requires `KHR_accessor_float64` may give doubles wherever floats go, and the message lists only the formats that the file may give.
 void LinkValidator::requireFormat(std::size_t accessor, std::initializer_list<Format> formats, const std::string& owner, std::span<const Format> quantizedFormats) const {
     const Accessor& found = document.accessors[accessor];
     const std::span<const Format> extra = quantized ? quantizedFormats : std::span<const Format>();
     for (const std::span<const Format> list : {std::span<const Format>(formats.begin(), formats.size()), extra}) {
         for (const Format& format : list) {
-            if (format.type == found.type && format.componentType == found.componentType && format.normalized == found.normalized) {
+            const bool doubled = doubles && format.componentType == Accessor::ComponentType::Float && found.componentType == Accessor::ComponentType::Double;
+            if (format.type == found.type && (format.componentType == found.componentType || doubled) && format.normalized == found.normalized) {
                 return;
             }
         }
@@ -500,6 +501,9 @@ void LinkValidator::requireFormat(std::size_t accessor, std::initializer_list<Fo
     for (const std::span<const Format> list : {std::span<const Format>(formats.begin(), formats.size()), extra}) {
         for (const Format& format : list) {
             accepted += (accepted.empty() ? "" : ", ") + FormatNames::describeFormat(format.type, format.componentType, format.normalized);
+            if (doubles && format.componentType == Accessor::ComponentType::Float) {
+                accepted += ", " + FormatNames::describeFormat(format.type, Accessor::ComponentType::Double, false);
+            }
         }
     }
 

@@ -318,6 +318,15 @@ TEST_F(Model3DTest, PlacesTheVisibilityOfNodesAndKeepsTheMetadataOfTheFile) {
     EXPECT_TRUE(load("cube.glb").getMetadata().is_null());
 }
 
+// A model of a file of doubles takes them as the floats that the GPU and the animators work in, its mesh around the radius of the Earth and its clip.
+TEST_F(Model3DTest, TakesTheDoublesOfItsFileAsFloats) {
+    const Model3D model = load("float64.glb");
+    ASSERT_EQ(model.getMeshes().size(), 1U);
+    EXPECT_EQ(model.getMeshes()[0].getBox().max, (math::Vec3{6378138.0F, 1.0F, 0.0F}));
+    ASSERT_EQ(model.getClips().size(), 1U);
+    EXPECT_EQ(model.getClips()[0]->getDuration(), 1.0F);
+}
+
 // A copy of a model shows the materials of a variant of its file and goes back to the materials of the file, a material that the app gave its mesh stays, and the copy keeps its variant when the file reloads.
 TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
     const Model3D model = load("material-variants.glb");

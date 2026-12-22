@@ -83,6 +83,7 @@ class FormatNames final {
     // Names a type of accessor and a type of its components as the format writes them, such as `VEC3` of unsigned shorts, for messages.
     [[nodiscard]] static std::string describeFormat(Accessor::Type type, Accessor::ComponentType componentType, bool normalized);
 
+    [[nodiscard]] static bool isFloating(Accessor::ComponentType componentType) noexcept;
     [[nodiscard]] static double getLowest(Accessor::ComponentType componentType) noexcept;
     [[nodiscard]] static double getHighest(Accessor::ComponentType componentType) noexcept;
 
@@ -102,7 +103,7 @@ class FormatNames final {
     [[nodiscard]] static bool isImageTypeEnabled(std::string_view mimeType, const std::vector<std::string>& extensionsUsed);
 
   private:
-    static const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 6> kComponentTypes;
+    static const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 7> kComponentTypes;
     static const std::array<std::pair<std::uint64_t, Sampler::Filter>, 6> kFilters;
     static const std::array<std::pair<std::uint64_t, Sampler::Wrap>, 3> kWraps;
     static const std::array<std::pair<std::string_view, std::string_view>, 3> kImageExtensions;

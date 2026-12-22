@@ -33,7 +33,7 @@ AccessorView::AccessorView(const Document& document, std::size_t accessorIndex) 
             fail(ReadError::Problem::InvalidSparseIndices, std::format("has a sparse part that replaces {} elements of its {}", sparseCount, accessor->count));
         }
 
-        if (sparse.indicesComponentType == Accessor::ComponentType::Float) {
+        if (sparse.indicesComponentType == Accessor::ComponentType::Float || sparse.indicesComponentType == Accessor::ComponentType::Double) {
             fail(ReadError::Problem::AccessorFormat, "has sparse indices that are not integers");
         }
 
@@ -112,6 +112,7 @@ double AccessorView::normalize(Accessor::ComponentType componentType, double sto
         return stored / 65535.0;
     case Accessor::ComponentType::UnsignedInt:
     case Accessor::ComponentType::Float:
+    case Accessor::ComponentType::Double:
         return stored;
     }
     return stored;

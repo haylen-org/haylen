@@ -538,6 +538,28 @@ TEST_F(ReaderTest, ReadsTheQuantizedAttributes) {
     EXPECT_EQ(attribute(document, "TEXCOORD_0"), attribute(reference, "TEXCOORD_0"));
 }
 
+// The accessors of `KHR_accessor_float64` hold doubles wherever floats go, in the positions of a triangle as far away as the radius of the Earth and in the keyframes of its animation, which read with every digit as doubles and rounded as floats.
+TEST_F(ReaderTest, ReadsTheDoublesOfItsAccessors) {
+    const Document document = read("float64.glb");
+    const std::optional<std::size_t> positions = document.meshes.at(0).primitives.at(0).findAttribute("POSITION");
+    ASSERT_TRUE(positions);
+    EXPECT_EQ(document.accessors[*positions].componentType, Accessor::ComponentType::Double);
+    EXPECT_EQ(document.accessors[*positions].max, (std::vector<double>{6378138.125, 1.0, 0.0}));
+
+    const std::vector<double> exact = AccessorReader::readDoubles(document, *positions);
+    ASSERT_EQ(exact.size(), 9U);
+    EXPECT_EQ(exact[0], 6378137.125);
+    EXPECT_EQ(exact[3], 6378138.125);
+    const std::vector<float> rounded = AccessorReader::readFloats(document, *positions);
+    ASSERT_EQ(rounded.size(), 9U);
+    EXPECT_EQ(rounded[0], 6378137.0F);
+
+    const Animation::Sampler& sampler = document.animations.at(0).samplers.at(0);
+    EXPECT_EQ(document.accessors[sampler.input].componentType, Accessor::ComponentType::Double);
+    EXPECT_EQ(AccessorReader::readDoubles(document, sampler.input), (std::vector<double>{0.0, 0.5, 1.0}));
+    EXPECT_EQ(AccessorReader::readDoubles(document, sampler.output)[3], 0.000001);
+}
+
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");

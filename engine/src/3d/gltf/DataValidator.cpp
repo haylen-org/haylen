@@ -46,7 +46,7 @@ void DataValidator::collect() {
             }
 
             const std::optional<std::size_t> colors = primitive.findAttribute("COLOR_0");
-            if (colors && document.accessors[*colors].componentType == Accessor::ComponentType::Float) {
+            if (colors && FormatNames::isFloating(document.accessors[*colors].componentType)) {
                 checks[*colors].colors = "the colors of " + owner;
             }
 
@@ -112,7 +112,7 @@ void DataValidator::fail(Problem problem, std::size_t accessor, std::uint64_t el
 void DataValidator::validateAccessor(std::size_t accessor) const {
     const Accessor& found = document.accessors[accessor];
     const Checks& check = checks[accessor];
-    const bool floats = found.componentType == Accessor::ComponentType::Float;
+    const bool floats = FormatNames::isFloating(found.componentType);
     const bool bounded = !found.min.empty() || !found.max.empty();
     const bool needed = floats || bounded || !check.indices.empty() || !check.times.empty() || !check.rotations.empty() || !check.inverseBindMatrices.empty();
     if (!needed) {

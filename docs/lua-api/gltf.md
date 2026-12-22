@@ -115,7 +115,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 
 | Field | Names |
 | --- | --- |
-| `componentType`, `indicesComponentType` | `'byte'`, `'unsignedByte'`, `'short'`, `'unsignedShort'`, `'unsignedInt'`, `'float'` |
+| `componentType`, `indicesComponentType` | `'byte'`, `'unsignedByte'`, `'short'`, `'unsignedShort'`, `'unsignedInt'`, `'float'`, `'double'` |
 | `type` of an accessor | `'scalar'`, `'vec2'`, `'vec3'`, `'vec4'`, `'mat2'`, `'mat3'`, `'mat4'` |
 | `mode` | `'points'`, `'lines'`, `'lineLoop'`, `'lineStrip'`, `'triangles'`, `'triangleStrip'`, `'triangleFan'` |
 | `magFilter`, `minFilter` | `'nearest'`, `'linear'`, `'nearestMipmapNearest'`, `'linearMipmapNearest'`, `'nearestMipmapLinear'`, `'linearMipmapLinear'` |
@@ -204,6 +204,18 @@ local positions = document:readAccessor(document.meshes[1].primitives[1].attribu
 print(#positions / 3)
 ```
 
+### document:readDoubles(accessor)
+
+Reads an accessor table of the document as a list of numbers in double precision, in the order of `document:readAccessor`, so the doubles of a file that requires `KHR_accessor_float64`, such as the positions of a large world, keep every digit that a float would lose.
+
+```lua
+local gltf = require('haylen.gltf')
+
+local document = gltf.read('maps/city.glb')
+local positions = document:readDoubles(document.meshes[1].primitives[1].attributes.POSITION)
+print(positions[1], positions[2], positions[3])
+```
+
 ### document:readUnsigned(accessor)
 
 Reads an accessor of unsigned integers that are not normalized, such as indices or joints, as a list of integers. Another accessor raises `The function that reads unsigned integers takes an accessor of unsigned integers that are not normalized.`.
@@ -263,4 +275,5 @@ A file that breaks a rule of glTF 2.0 raises the sentence of the reader, which n
 - An unknown option of `gltf.addExtension` raises `Unknown option "<key>".`.
 - A `read` option that is no function raises `The option "read" of "gltf.addExtension" takes a function.`.
 - A table that is not an object of the list that a method takes, or that belongs to another document, raises `The argument 2 is not a table of the list "<list>" of this document.`.
-- An accessor of more numbers than the reader holds from one accessor, which only a file of a buffer near the limit of its bytes holds, raises `The accessor <index> of the glTF file "<path>" gives more values than the <bytes> bytes of numbers that the reader holds from one accessor. Split the model into smaller files.` from `document:readAccessor` and `document:readUnsigned`.
+- An accessor of more numbers than the reader holds from one accessor, which only a file of a buffer near the limit of its bytes holds, raises `The accessor <index> of the glTF file "<path>" gives more values than the <bytes> bytes of numbers that the reader holds from one accessor. Split the model into smaller files.` from `document:readAccessor`, `document:readDoubles` and `document:readUnsigned`.
+- An accessor of doubles that holds a number beyond the range of a float raises `The accessor <index> of the glTF file "<path>" holds a double beyond the range of a float, which the GPU takes. Keep its values within the range of a float, about 3.4e38, or read the accessor with "readDoubles".` from `document:readAccessor`.

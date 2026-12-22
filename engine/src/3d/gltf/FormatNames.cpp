@@ -5,13 +5,14 @@
 
 namespace haylen::gltf {
 
-const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 6> FormatNames::kComponentTypes{{
+const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 7> FormatNames::kComponentTypes{{
     {5120, Accessor::ComponentType::Byte},
     {5121, Accessor::ComponentType::UnsignedByte},
     {5122, Accessor::ComponentType::Short},
     {5123, Accessor::ComponentType::UnsignedShort},
     {5125, Accessor::ComponentType::UnsignedInt},
     {5126, Accessor::ComponentType::Float},
+    {5130, Accessor::ComponentType::Double},
 }};
 
 const std::array<std::pair<std::uint64_t, Sampler::Filter>, 6> FormatNames::kFilters{{
@@ -83,9 +84,16 @@ std::string FormatNames::describeFormat(Accessor::Type type, Accessor::Component
     case Accessor::ComponentType::Float:
         component = "floats";
         break;
+    case Accessor::ComponentType::Double:
+        component = "doubles";
+        break;
     }
 
     return "\"" + std::string(typeName) + "\" of " + std::string(component);
+}
+
+bool FormatNames::isFloating(Accessor::ComponentType componentType) noexcept {
+    return componentType == Accessor::ComponentType::Float || componentType == Accessor::ComponentType::Double;
 }
 
 double FormatNames::getLowest(Accessor::ComponentType componentType) noexcept {
@@ -96,6 +104,8 @@ double FormatNames::getLowest(Accessor::ComponentType componentType) noexcept {
         return std::numeric_limits<std::int16_t>::lowest();
     case Accessor::ComponentType::Float:
         return std::numeric_limits<float>::lowest();
+    case Accessor::ComponentType::Double:
+        return std::numeric_limits<double>::lowest();
     case Accessor::ComponentType::UnsignedByte:
     case Accessor::ComponentType::UnsignedShort:
     case Accessor::ComponentType::UnsignedInt:
@@ -118,6 +128,8 @@ double FormatNames::getHighest(Accessor::ComponentType componentType) noexcept {
         return std::numeric_limits<std::uint32_t>::max();
     case Accessor::ComponentType::Float:
         return std::numeric_limits<float>::max();
+    case Accessor::ComponentType::Double:
+        return std::numeric_limits<double>::max();
     }
     return 0.0;
 }

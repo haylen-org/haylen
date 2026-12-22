@@ -12,7 +12,7 @@
 
 namespace haylen::gltf {
 
-// A typed view into the data of a buffer view: `count` elements of one type, such as a 3D vector, whose components share one component type. An accessor without a buffer view holds zeros, and a sparse accessor replaces some of its elements with the values that its sparse part lists.
+// A typed view into the data of a buffer view: `count` elements of one type, such as a 3D vector, whose components share one component type, where doubles come only from a file that requires `KHR_accessor_float64`. An accessor without a buffer view holds zeros, and a sparse accessor replaces some of its elements with the values that its sparse part lists.
 struct Accessor {
     enum class ComponentType : std::uint8_t {
         Byte,
@@ -21,6 +21,7 @@ struct Accessor {
         UnsignedShort,
         UnsignedInt,
         Float,
+        Double,
     };
 
     enum class Type : std::uint8_t {
@@ -69,6 +70,8 @@ struct Accessor {
         case ComponentType::UnsignedInt:
         case ComponentType::Float:
             return 4;
+        case ComponentType::Double:
+            return 8;
         }
         return 4;
     }
@@ -132,7 +135,7 @@ struct Accessor {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::gltf::Accessor::ComponentType> : EnumTable<haylen::gltf::Accessor::ComponentType> {
-    static constexpr std::array<Entry, 6> kNames{{{"byte", Value::Byte}, {"unsignedByte", Value::UnsignedByte}, {"short", Value::Short}, {"unsignedShort", Value::UnsignedShort}, {"unsignedInt", Value::UnsignedInt}, {"float", Value::Float}}};
+    static constexpr std::array<Entry, 7> kNames{{{"byte", Value::Byte}, {"unsignedByte", Value::UnsignedByte}, {"short", Value::Short}, {"unsignedShort", Value::UnsignedShort}, {"unsignedInt", Value::UnsignedInt}, {"float", Value::Float}, {"double", Value::Double}}};
 };
 
 template <> struct EnumNames<haylen::gltf::Accessor::Type> : EnumTable<haylen::gltf::Accessor::Type> {

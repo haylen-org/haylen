@@ -18,6 +18,7 @@ class GltfBuilder:
         "unsignedShort": ("H", 2, 5123),
         "unsignedInt": ("I", 4, 5125),
         "float": ("f", 4, 5126),
+        "double": ("d", 8, 5130),
     }
     # The components and the rows of a column of each accessor type.
     TYPES: ClassVar[dict[str, tuple[int, ...]]] = {"SCALAR": (1, 1), "VEC2": (2, 2), "VEC3": (3, 3), "VEC4": (4, 4), "MAT2": (4, 2), "MAT3": (9, 3), "MAT4": (16, 4)}
@@ -35,9 +36,9 @@ class GltfBuilder:
         items.append(item)
         return len(items) - 1
 
-    def view(self, data: bytes, stride: int | None = None, target: int | None = None) -> int:
-        """Appends bytes to the buffer, on a boundary of four bytes, as a new buffer view."""
-        while len(self.binary) % 4:
+    def view(self, data: bytes, stride: int | None = None, target: int | None = None, alignment: int = 4) -> int:
+        """Appends bytes to the buffer, on a boundary of four bytes or of the alignment that its components need, as a new buffer view."""
+        while len(self.binary) % alignment:
             self.binary.append(0)
         view = {"buffer": 0, "byteOffset": len(self.binary), "byteLength": len(data)}
         if stride is not None:
@@ -72,7 +73,7 @@ class GltfBuilder:
     def accessor(self, values: list, component: str, kind: str, normalized: bool = False, target: int | None = None, bounds: bool = True, view: int | None = None) -> int:
         """Appends an accessor of the values, in a buffer view of its own unless one is named, with the exact bounds of its data."""
         if view is None:
-            view = self.view(GltfBuilder.pack(values, component, kind), target=target)
+            view = self.view(GltfBuilder.pack(values, component, kind), target=target, alignment=max(4, GltfBuilder.COMPONENTS[component][1]))
         accessor = {"bufferView": view, "componentType": GltfBuilder.COMPONENTS[component][2], "count": len(values), "type": kind}
         if normalized:
             accessor["normalized"] = True

@@ -232,6 +232,9 @@ void DracoDecoder::fillAttribute(const draco::Mesh& mesh, const Fill& fill, std:
     case Component::Float:
         writeAttribute<float>(mesh, fill, target);
         break;
+    case Component::Double:
+        writeAttribute<double>(mesh, fill, target);
+        break;
     }
 }
 

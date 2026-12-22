@@ -65,6 +65,14 @@ TEST_F(GltfTest, ReadsTheFlagsOfNodesAndThePacketsOfMetadata) {
     EXPECT_EQ(fixture.lua("return #boxes.xmpPackets .. ' ' .. boxes.xmpPackets[2]['dc:title'] .. ' ' .. boxes.asset.extensions.KHR_xmp_json_ld.packet"), "2 Locked box 0");
 }
 
+// The doubles of `KHR_accessor_float64` name their component type and read with every digit, while a float buffer rounds them.
+TEST_F(GltfTest, ReadsTheDoublesOfItsAccessors) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') far = gltf.read('float64.glb') positions = far.meshes[1].primitives[1].attributes.POSITION");
+    EXPECT_EQ(fixture.lua("local exact = far:readDoubles(positions) return positions.componentType .. ' ' .. #exact .. ' ' .. string.format('%.3f', exact[1])"), "double 9 6378137.125");
+    EXPECT_EQ(fixture.lua("return string.format('%.3f', far:readAccessor(positions)[1])"), "6378137.000");
+}
+
 // The accessors of a document read into float buffers and sequences of integers, and its images decode on the frame thread and on the task pool.
 TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     test::LuaFixture fixture(files());

@@ -81,6 +81,8 @@ class LinkValidator final {
     std::vector<std::optional<std::size_t>> attributeViewAccessors;
     // Whether the file uses `KHR_mesh_quantization`, whose formats its attributes may take.
     bool quantized = false;
+    // Whether the file requires `KHR_accessor_float64`, whose doubles go wherever floats go.
+    bool doubles = false;
 };
 
 } // namespace haylen::gltf

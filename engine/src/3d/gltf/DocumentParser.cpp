@@ -298,6 +298,10 @@ void DocumentParser::readAccessors() {
         }
 
         accessor.componentType = *component;
+        if (accessor.componentType == Accessor::ComponentType::Double && !isRequired("KHR_accessor_float64")) {
+            diagnostics.invalid(Problem::UndeclaredExtension, owner + " stores doubles, which only a file that lists the extension \"KHR_accessor_float64\" in \"extensionsRequired\" holds");
+        }
+
         accessor.count = readInteger(require(object, "count", owner), "count", owner, 1, std::numeric_limits<std::uint64_t>::max());
         const std::string type = readString(object, "type", owner);
         const std::optional<Accessor::Type> found = FormatNames::AccessorTypes::fromName(type);
@@ -307,7 +311,7 @@ void DocumentParser::readAccessors() {
 
         accessor.type = *found;
         accessor.normalized = readBool(object, "normalized", owner);
-        if (accessor.normalized && (accessor.componentType == Accessor::ComponentType::Float || accessor.componentType == Accessor::ComponentType::UnsignedInt)) {
+        if (accessor.normalized && (FormatNames::isFloating(accessor.componentType) || accessor.componentType == Accessor::ComponentType::UnsignedInt)) {
             diagnostics.invalid(Problem::InvalidValue, owner + " is normalized, which only bytes and shorts may be");
         }
 
@@ -362,6 +366,11 @@ void DocumentParser::readAccessors() {
                 const double number = readNumber(value, key, owner);
                 if (accessor.componentType == Accessor::ComponentType::Float) {
                     bounds.push_back(static_cast<double>(readFloat(value, key, owner)));
+                    continue;
+                }
+
+                if (accessor.componentType == Accessor::ComponentType::Double) {
+                    bounds.push_back(number);
                     continue;
                 }
 
@@ -1732,6 +1741,10 @@ std::string_view DocumentParser::describeType(const core::Json& value) noexcept 
 
 bool DocumentParser::isUsed(std::string_view extension) const noexcept {
     return std::ranges::find(document.extensionsUsed, extension) != document.extensionsUsed.end();
+}
+
+bool DocumentParser::isRequired(std::string_view extension) const noexcept {
+    return std::ranges::find(document.extensionsRequired, extension) != document.extensionsRequired.end();
 }
 
 } // namespace haylen::gltf

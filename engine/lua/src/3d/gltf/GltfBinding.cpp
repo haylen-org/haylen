@@ -443,6 +443,13 @@ int GltfBinding::readAccessor(lua_State* L) {
     return 1;
 }
 
+int GltfBinding::readDoubles(lua_State* L) {
+    const Document& document = lua::Userdata::check<Document>(L, 1);
+    const std::size_t accessor = checkObject(L, 2, "accessors", document.accessors.size());
+    lua::Stack::push(L, haylen::gltf::AccessorReader::readDoubles(document, accessor));
+    return 1;
+}
+
 int GltfBinding::readUnsigned(lua_State* L) {
     const Document& document = lua::Userdata::check<Document>(L, 1);
     const std::size_t accessor = checkObject(L, 2, "accessors", document.accessors.size());
@@ -1093,6 +1100,7 @@ void GltfBinding::install(lua_State* L) {
     lua::ClassBuilder<ExtensionReader>(L).install();
     lua::ClassBuilder<Document> builder(L);
     builder.function("readAccessor", &lua::Binding::native<&readAccessor>);
+    builder.function("readDoubles", &lua::Binding::native<&readDoubles>);
     builder.function("readUnsigned", &lua::Binding::native<&readUnsigned>);
     builder.function("decodeImage", &lua::Binding::native<&decodeImage>);
     builder.function("decodeImageAsync", &lua::Binding::native<&decodeImageAsync>);

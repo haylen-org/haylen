@@ -58,6 +58,9 @@ class AccessorView final {
         case Accessor::ComponentType::Float:
             walk<float>(visit);
             break;
+        case Accessor::ComponentType::Double:
+            walk<double>(visit);
+            break;
         }
     }
 

@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <cstring>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <vector>
@@ -9,6 +11,7 @@
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/io/Package.hpp"
 #include "support/GltfFiles.hpp"
 
 namespace haylen::gltf {
@@ -44,6 +47,19 @@ TEST_F(AccessorReaderTest, RefusesAccessorsOfAnotherKind) {
     const Document document = triangle();
     EXPECT_THROW((void)AccessorReader::readUnsigned(document, 0), std::invalid_argument);
     EXPECT_THROW((void)AccessorReader::readFloats(document, 3), std::out_of_range);
+}
+
+// A double beyond the range of a float reads as a double and refuses to become one of the floats that the GPU takes.
+TEST_F(AccessorReaderTest, RefusesFloatsOfDoublesBeyondTheirRange) {
+    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset("float64.glb"));
+    constexpr double kHuge = 1.0e39;
+    std::memcpy(file.binary.data() + file.document["bufferViews"][0]["byteOffset"].get<std::size_t>(), &kHuge, sizeof(kHuge));
+    file.document["accessors"][0]["max"][0] = kHuge;
+
+    const Document document = Reader::read(test::GltfFiles::glb(file), "models/float64.glb");
+    EXPECT_EQ(AccessorReader::readDoubles(document, 0)[0], kHuge);
+    EXPECT_EQ(problemOf([&document] { (void)AccessorReader::readFloats(document, 0); }), ReadError::Problem::InvalidValue);
 }
 
 // A document that code changed after the reader checked it never reads outside its bytes, and each mistake is a read error of the file with its problem: an accessor past its buffer view, a buffer view past its buffer, a buffer view or a buffer that the document lacks, sparse indices that do not grow or pass the count, and a count beyond the bytes of a buffer.

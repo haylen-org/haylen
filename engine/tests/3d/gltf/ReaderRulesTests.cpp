@@ -346,6 +346,16 @@ TEST_F(ReaderRulesTest, RefusesStreamsOfMeshoptimizerThatBreakTheirRules) {
     EXPECT_EQ(meshopt(withoutQuantization), Problem::AccessorFormat);
 }
 
+// Doubles come only from a file that requires `KHR_accessor_float64`, are never normalized and go only where floats go.
+TEST_F(ReaderRulesTest, RefusesDoublesThatBreakTheirRules) {
+    const auto doubles = [](const Change& change) { return problemOfFile("float64.glb", change); };
+    EXPECT_EQ(doubles([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(doubles([](test::GltfFiles::File& file) { file.document.erase("extensionsRequired"); }), Problem::UndeclaredExtension);
+    EXPECT_EQ(doubles([](test::GltfFiles::File& file) { file.document["accessors"][0]["normalized"] = true; }), Problem::InvalidValue);
+    EXPECT_EQ(doubles([](test::GltfFiles::File& file) { file.document["meshes"][0]["primitives"][0]["indices"] = 3; }), Problem::AccessorFormat);
+    EXPECT_EQ(doubles([](test::GltfFiles::File& file) { file.document["accessors"][0]["max"][0] = 6378138.0; }), Problem::BoundsMismatch);
+}
+
 // The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.
 TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     // clang-format off

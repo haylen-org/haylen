@@ -131,6 +131,7 @@ class DocumentParser final {
     [[noreturn]] void wrongType(std::string_view key, const std::string& owner, std::string_view expected) const;
     [[nodiscard]] static std::string_view describeType(const core::Json& value) noexcept;
     [[nodiscard]] bool isUsed(std::string_view extension) const noexcept;
+    [[nodiscard]] bool isRequired(std::string_view extension) const noexcept;
 
     const core::Json& root;
     const Source& source;
