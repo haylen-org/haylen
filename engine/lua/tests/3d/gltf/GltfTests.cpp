@@ -40,6 +40,15 @@ TEST_F(GltfTest, ReadsADocumentAsAGraphOfTables) {
     EXPECT_NE(fixture.lua("document.nodes = {}").find("has no writable property \"nodes\""), std::string::npos);
 }
 
+// A buffer view that a stream of meshoptimizer fills keeps its stream in `compression`, its fallback buffer holds decoded bytes, and a primitive of Draco keeps the buffer view of its data and the id of each attribute in `draco`.
+TEST_F(GltfTest, ReadsTheCompressionOfBufferViewsAndPrimitives) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') meshopt = gltf.read('mesh-meshopt.glb') draco = gltf.read('mesh-draco.glb')");
+    EXPECT_EQ(fixture.lua("local compression = meshopt.bufferViews[2].compression return compression.extension .. ' ' .. compression.mode .. ' ' .. compression.filter .. ' ' .. compression.count .. ' ' .. tostring(compression.buffer == meshopt.buffers[1])"), "EXT_meshopt_compression attributes octahedral 24 true");
+    EXPECT_EQ(fixture.lua("return meshopt.buffers[2].storage .. ' ' .. tostring(meshopt.bufferViews[4].compression.mode)"), "decoded triangles");
+    EXPECT_EQ(fixture.lua("local primitive = draco.meshes[1].primitives[1] return primitive.draco.attributes.POSITION .. ' ' .. primitive.draco.attributes.NORMAL .. ' ' .. tostring(primitive.draco.bufferView == draco.bufferViews[1]) .. ' ' .. draco.buffers[#draco.buffers].storage"), "0 2 true decoded");
+}
+
 // The accessors of a document read into float buffers and sequences of integers, and its images decode on the frame thread and on the task pool.
 TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     test::LuaFixture fixture(files());

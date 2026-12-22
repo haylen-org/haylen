@@ -5,6 +5,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -131,6 +132,25 @@ TEST_F(Model3DTest, ReadsTheTransmissionAndThicknessTexturesAsMaps) {
     EXPECT_EQ(glass.options.thicknessMap.layer, 1);
     ASSERT_TRUE(glass.maps.has_value());
     EXPECT_EQ(glass.maps->count, 2);
+}
+
+// The meshes that meshoptimizer and Draco compress and the attributes that quantization packs into integers read as the same cube of 24 vertices and 12 triangles, whose positions span the box of the file.
+TEST_F(Model3DTest, ReadsCompressedAndQuantizedMeshes) {
+    const std::vector<std::pair<std::string, float>> files{{"mesh-meshopt.glb", 0.5F}, {"mesh-meshopt-khr.glb", 0.5F}, {"mesh-draco.glb", 0.5F}, {"mesh-quantized.glb", 1.0F}};
+    for (const auto& [path, half] : files) {
+        SCOPED_TRACE(path);
+        const ModelData3D data = read(path);
+        ASSERT_EQ(data.meshes.size(), 1U);
+        const MeshData3D& mesh = data.meshes[0].data;
+        EXPECT_EQ(mesh.positions.size(), 24U);
+        EXPECT_EQ(mesh.indices.size(), 36U);
+        EXPECT_NEAR(mesh.box.min.x, -half, 0.001F);
+        EXPECT_NEAR(mesh.box.max.y, half, 0.001F);
+        EXPECT_NEAR(mesh.box.max.z, half, 0.001F);
+        for (const math::Vec3& normal : mesh.normals) {
+            EXPECT_NEAR(normal.getLength(), 1.0F, 0.01F);
+        }
+    }
 }
 
 // Primitives of points and lines are counted and left out, and the triangles, strips and fans become the submeshes of their mesh.

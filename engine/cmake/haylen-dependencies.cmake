@@ -402,11 +402,19 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# The library `meshoptimizer` simplifies the meshes of 3D into levels of detail, orders their triangles and vertices for the GPU and splits them into meshlets for `graphics3d::MeshTools3D`.
+# The library `meshoptimizer` simplifies the meshes of 3D into levels of detail, orders their triangles and vertices for the GPU and splits them into meshlets for `graphics3d::MeshTools3D`, and decodes the buffer views of glTF files that the extensions `EXT_meshopt_compression` and `KHR_meshopt_compression` compress for `gltf::Reader`.
 CPMAddPackage(
   NAME meshoptimizer
   URL "https://github.com/zeux/meshoptimizer/archive/refs/tags/v1.3.tar.gz"
   URL_HASH SHA256=ca4f47d451201593904b9e3067fa54b65db94bc34ab5173864950862b748a145
+  DOWNLOAD_ONLY YES
+)
+
+# The decoder of Draco decodes the meshes of glTF files that the extension `KHR_draco_mesh_compression` compresses, for `gltf::Reader`. The engine compiles only the sources that decode meshes, with the features of the default build of Draco, and no app carries its encoder.
+CPMAddPackage(
+  NAME draco
+  URL "https://github.com/google/draco/archive/refs/tags/1.5.9.tar.gz"
+  URL_HASH SHA256=5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148
   DOWNLOAD_ONLY YES
 )
 
@@ -676,6 +684,58 @@ add_library(haylen-meshoptimizer STATIC ${meshoptimizer_sources})
 target_include_directories(haylen-meshoptimizer SYSTEM PUBLIC "${meshoptimizer_SOURCE_DIR}/src")
 haylen_disable_warnings(haylen-meshoptimizer)
 
+# The sources of Draco that decode meshes, which its own build lists among the sources of the decoder.
+add_library(haylen-draco-decoder STATIC
+  "${draco_SOURCE_DIR}/src/draco/attributes/attribute_octahedron_transform.cc"
+  "${draco_SOURCE_DIR}/src/draco/attributes/attribute_quantization_transform.cc"
+  "${draco_SOURCE_DIR}/src/draco/attributes/attribute_transform.cc"
+  "${draco_SOURCE_DIR}/src/draco/attributes/geometry_attribute.cc"
+  "${draco_SOURCE_DIR}/src/draco/attributes/point_attribute.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/attributes_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/kd_tree_attributes_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_attribute_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_attribute_decoders_controller.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_integer_attribute_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_normal_attribute_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_quantization_attribute_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/adaptive_rans_bit_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/direct_bit_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/rans_bit_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/symbol_bit_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/decode.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/draco_compression_options.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/entropy/shannon_entropy.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/entropy/symbol_decoding.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_edgebreaker_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_edgebreaker_decoder_impl.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_sequential_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/point_cloud/algorithms/dynamic_integer_points_kd_tree_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/point_cloud/algorithms/float_points_tree_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/point_cloud/point_cloud_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/point_cloud/point_cloud_kd_tree_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/point_cloud/point_cloud_sequential_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/bit_utils.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/data_buffer.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/decoder_buffer.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/divide.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/draco_types.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/hash_utils.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/options.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/quantization_utils.cc"
+  "${draco_SOURCE_DIR}/src/draco/mesh/corner_table.cc"
+  "${draco_SOURCE_DIR}/src/draco/mesh/mesh.cc"
+  "${draco_SOURCE_DIR}/src/draco/mesh/mesh_attribute_corner_table.cc"
+  "${draco_SOURCE_DIR}/src/draco/metadata/geometry_metadata.cc"
+  "${draco_SOURCE_DIR}/src/draco/metadata/metadata.cc"
+  "${draco_SOURCE_DIR}/src/draco/metadata/metadata_decoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/point_cloud/point_cloud.cc"
+)
+# The build of Draco writes the header of its features when it configures, so the engine writes the one of the default build of Draco.
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/draco/draco/draco_features.h" CONTENT "#pragma once\n#define DRACO_POINT_CLOUD_COMPRESSION_SUPPORTED\n#define DRACO_MESH_COMPRESSION_SUPPORTED\n#define DRACO_NORMAL_ENCODING_SUPPORTED\n#define DRACO_STANDARD_EDGEBREAKER_SUPPORTED\n#define DRACO_PREDICTIVE_EDGEBREAKER_SUPPORTED\n#define DRACO_BACKWARDS_COMPATIBILITY_SUPPORTED\n#define DRACO_ATTRIBUTE_INDICES_DEDUPLICATION_SUPPORTED\n#define DRACO_ATTRIBUTE_VALUES_DEDUPLICATION_SUPPORTED\n")
+target_include_directories(haylen-draco-decoder SYSTEM PUBLIC "${draco_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/draco")
+haylen_disable_warnings(haylen-draco-decoder)
+
 # The unwrap runs on the job system of the engine, so xatlas starts no threads of its own, which also keeps it building where a page runs one thread.
 add_library(haylen-xatlas STATIC "${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp")
 target_include_directories(haylen-xatlas SYSTEM PUBLIC "${xatlas_SOURCE_DIR}/source/xatlas")
@@ -689,7 +749,7 @@ target_link_libraries(haylen-basis-transcoder PRIVATE libzstd_static)
 target_compile_definitions(haylen-basis-transcoder PRIVATE BASISD_SUPPORT_PVRTC1=0 BASISD_SUPPORT_PVRTC2=0 BASISD_SUPPORT_ATC=0 BASISD_SUPPORT_FXT1=0 BASISD_SUPPORT_ETC2_EAC_RG11=0)
 haylen_disable_warnings(haylen-basis-transcoder)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas haylen-basis-transcoder)
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-xatlas haylen-basis-transcoder)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

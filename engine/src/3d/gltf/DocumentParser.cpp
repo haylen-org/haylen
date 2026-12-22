@@ -191,8 +191,12 @@ void DocumentParser::readBuffers() {
         }
 
         total += buffer.byteLength;
+        buffer.extensions = readExtensions(object, owner);
         const std::optional<std::string> uri = readOptionalString(object, "uri", owner);
-        if (!uri) {
+        if (isFallback(buffer.extensions, owner)) {
+            // A fallback buffer holds only what the compressed streams of its buffer views decode into, so the reader loads none of its bytes.
+            buffer.storage = Buffer::Storage::Decoded;
+        } else if (!uri) {
             if (index != 0 || !source.glb) {
                 diagnostics.invalid(Problem::MissingProperty, owner + " names no URI, which only the first buffer of a GLB file may leave out to take the binary chunk");
             }
@@ -224,7 +228,6 @@ void DocumentParser::readBuffers() {
         }
 
         buffer.extras = readExtras(object);
-        buffer.extensions = readExtensions(object, owner);
         document.buffers.push_back(std::move(buffer));
     }
 }
@@ -262,6 +265,7 @@ void DocumentParser::readBufferViews() {
 
         view.extras = readExtras(object);
         view.extensions = readExtensions(object, owner);
+        view.compression = readCompression(view.extensions, owner);
         document.bufferViews.push_back(std::move(view));
     }
 }
@@ -556,6 +560,101 @@ void DocumentParser::readTextures() {
 
         document.textures.push_back(std::move(texture));
     }
+}
+
+bool DocumentParser::isFallback(const core::Json& extensions, const std::string& owner) const {
+    for (const std::string_view name : FormatNames::kMeshoptExtensions) {
+        const core::Json* extension = findExtension(extensions, name, owner);
+        if (extension != nullptr && readBool(*extension, "fallback", "the extension \"" + std::string(name) + "\" of " + owner)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::optional<BufferView::Compression> DocumentParser::readCompression(const core::Json& extensions, const std::string& owner) const {
+    std::optional<BufferView::Compression> found;
+    for (const std::string_view name : FormatNames::kMeshoptExtensions) {
+        const core::Json* object = findExtension(extensions, name, owner);
+        if (object == nullptr) {
+            continue;
+        }
+
+        if (found) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " compresses its bytes through both \"EXT_meshopt_compression\" and \"KHR_meshopt_compression\", while it takes one");
+        }
+
+        const std::string stream = "the compressed stream of " + owner;
+        BufferView::Compression compression;
+        compression.extension = std::string(name);
+        compression.buffer = readIndex(*object, "buffer", stream, counts.buffers, "buffer");
+        compression.byteOffset = readOptionalInteger(*object, "byteOffset", stream, 0, std::numeric_limits<std::uint64_t>::max()).value_or(0);
+        compression.byteLength = readInteger(require(*object, "byteLength", stream), "byteLength", stream, 1, std::numeric_limits<std::uint64_t>::max());
+        compression.byteStride = static_cast<std::uint32_t>(readInteger(require(*object, "byteStride", stream), "byteStride", stream, 1, 256));
+        compression.count = readInteger(require(*object, "count", stream), "count", stream, 1, std::numeric_limits<std::uint64_t>::max());
+        const std::string mode = readString(*object, "mode", stream);
+        const std::optional<BufferView::Compression::Mode> modeValue = FormatNames::CompressionModes::fromName(mode);
+        if (!modeValue) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("mode", stream) + " holds \"" + mode + "\", which is none of \"ATTRIBUTES\", \"TRIANGLES\" and \"INDICES\"");
+        }
+
+        compression.mode = *modeValue;
+        const std::string filter = readOptionalString(*object, "filter", stream).value_or("NONE");
+        const std::optional<BufferView::Compression::Filter> filterValue = FormatNames::CompressionFilters::fromName(filter);
+        if (!filterValue) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("filter", stream) + " holds \"" + filter + "\", which is none of \"NONE\", \"OCTAHEDRAL\", \"QUATERNION\", \"EXPONENTIAL\" and \"COLOR\"");
+        }
+
+        compression.filter = *filterValue;
+        found = std::move(compression);
+    }
+
+    return found;
+}
+
+std::optional<Mesh::Primitive::Draco> DocumentParser::readDraco(const Mesh::Primitive& primitive, const std::string& owner) const {
+    const core::Json* object = findExtension(primitive.extensions, "KHR_draco_mesh_compression", owner);
+    if (object == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string data = "the Draco data of " + owner;
+    Mesh::Primitive::Draco draco;
+    draco.bufferView = readIndex(*object, "bufferView", data, counts.bufferViews, "buffer view");
+    const core::Json& attributes = require(*object, "attributes", data);
+    if (!attributes.is_object() || attributes.empty()) {
+        wrongType("attributes", data, "an object that gives the id of each attribute");
+    }
+
+    for (const auto& [name, value] : attributes.items()) {
+        const std::uint64_t id = readInteger(value, name, Diagnostics::key("attributes", data), 0, std::numeric_limits<std::uint32_t>::max());
+        if (!primitive.findAttribute(name)) {
+            diagnostics.invalid(Problem::InvalidAttribute, data + " gives the attribute \"" + name + "\", which " + owner + " lacks");
+        }
+
+        draco.attributes.push_back(Mesh::Primitive::Draco::Attribute{.name = name, .id = static_cast<std::uint32_t>(id)});
+    }
+
+    // Draco data holds its triangles one by one, which the reader turns into a list of triangles.
+    if (primitive.mode != Mesh::Primitive::Mode::Triangles && primitive.mode != Mesh::Primitive::Mode::TriangleStrip) {
+        diagnostics.invalid(Problem::InvalidValue, owner + " compresses its mesh through \"KHR_draco_mesh_compression\", whose data holds triangles, but draws neither a list nor a strip of triangles");
+    }
+
+    if (!primitive.indices) {
+        diagnostics.invalid(Problem::MissingProperty, owner + " compresses its mesh through \"KHR_draco_mesh_compression\" but names no indices, which the triangles of its Draco data fill");
+    }
+
+    return draco;
+}
+
+const core::Json* DocumentParser::findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const {
+    const core::Json* extension = extensions.is_object() ? find(extensions, name) : nullptr;
+    if (extension != nullptr && !extension->is_object()) {
+        wrongType(name, Diagnostics::key("extensions", owner), "an object");
+    }
+
+    return extension;
 }
 
 std::optional<Material::TextureInfo> DocumentParser::readTextureInfo(const core::Json& object, std::string_view key, const std::string& owner) {
@@ -860,6 +959,7 @@ Mesh::Primitive DocumentParser::readPrimitive(const core::Json& object, const st
 
     primitive.extras = readExtras(object);
     primitive.extensions = readExtensions(object, owner);
+    primitive.draco = readDraco(primitive, owner);
     return primitive;
 }
 

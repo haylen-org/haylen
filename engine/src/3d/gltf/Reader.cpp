@@ -9,8 +9,10 @@
 #include "3d/gltf/DataValidator.hpp"
 #include "3d/gltf/Diagnostics.hpp"
 #include "3d/gltf/DocumentParser.hpp"
+#include "3d/gltf/DracoDecoder.hpp"
 #include "3d/gltf/GlbContainer.hpp"
 #include "3d/gltf/LinkValidator.hpp"
+#include "3d/gltf/MeshoptDecoder.hpp"
 #include "3d/gltf/UriResolver.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
@@ -199,7 +201,10 @@ void Reader::loadResources() {
 
 Document Reader::finish() {
     loadResources();
-    DataValidator::validate(document, Diagnostics(document.file));
+    const Diagnostics diagnostics(document.file);
+    MeshoptDecoder::decode(document, diagnostics);
+    DracoDecoder::decode(document, limits, diagnostics);
+    DataValidator::validate(document, diagnostics);
     return std::move(document);
 }
 
@@ -228,6 +233,9 @@ void Reader::loadBuffer(Buffer& buffer, std::size_t index) {
     }
     case Buffer::Storage::File:
         buffer.data = readFile(buffer.path, owner, std::numeric_limits<std::uint64_t>::max(), buffer.byteLength);
+        break;
+    case Buffer::Storage::Decoded:
+        buffer.data.assign(static_cast<std::size_t>(buffer.byteLength), 0);
         break;
     case Buffer::Storage::BufferView:
         break;

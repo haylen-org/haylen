@@ -140,6 +140,7 @@ class GltfBinding final {
     static void fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMaterialLayers(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& mesh);
+    static void fillDraco(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::Draco& draco);
     static void fillNode(lua_State* L, int graph, const haylen::gltf::Node& node);
     static void fillSampler(lua_State* L, const haylen::gltf::Sampler& sampler);
     static void fillSkin(lua_State* L, int graph, const haylen::gltf::Skin& skin);

@@ -5,7 +5,7 @@ from typing import ClassVar
 
 
 class GltfBuilder:
-    """Builds glTF 2.0 files with the Python standard library alone, for the test files of the reader of the engine: one buffer whose buffer views each start on a boundary of four bytes, accessors whose bounds are the exact bounds of their data, and the JSON of the other objects, written as a GLB file, as a `.gltf` file with its buffer beside it or as a `.gltf` file with its buffer and images in `data:` URIs."""
+    """Builds glTF 2.0 files with the Python standard library alone, for the test files of the reader of the engine: one buffer whose buffer views each start on a boundary of four bytes, besides the fallback buffers of compressed streams, accessors whose bounds are the exact bounds of their data, and the JSON of the other objects, written as a GLB file, as a `.gltf` file with its buffer beside it or as a `.gltf` file with its buffer and images in `data:` URIs."""
 
     GLB_MAGIC = 0x46546C67
     JSON_CHUNK = 0x4E4F534A
@@ -27,6 +27,7 @@ class GltfBuilder:
     def __init__(self) -> None:
         self.document = {"asset": {"version": "2.0", "generator": "Haylen test files"}}
         self.binary = bytearray()
+        self.fallbacks: list[dict] = []
 
     def add(self, key: str, item: dict) -> int:
         """Appends an object to a list of the document and returns its index."""
@@ -82,6 +83,11 @@ class GltfBuilder:
             accessor["max"] = [max(element[index] for element in stored) for index in range(len(stored[0]))]
         return self.add("accessors", accessor)
 
+    def fallback(self, byte_length: int, extension: str) -> int:
+        """Appends a fallback buffer of compressed streams without a URI, which holds only what its buffer views decode into, and returns its index."""
+        self.fallbacks.append({"byteLength": byte_length, "extensions": {extension: {"fallback": True}}})
+        return len(self.fallbacks)
+
     def image(self, data: bytes, mime_type: str) -> int:
         """Appends an image held in a buffer view."""
         return self.add("images", {"bufferView": self.view(data), "mimeType": mime_type})
@@ -93,7 +99,7 @@ class GltfBuilder:
             buffer = {"byteLength": len(self.binary)}
             if uri is not None:
                 buffer["uri"] = uri
-            document["buffers"] = [buffer]
+            document["buffers"] = [buffer, *json.loads(json.dumps(self.fallbacks))]
         return document
 
     @staticmethod

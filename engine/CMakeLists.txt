@@ -1362,19 +1362,21 @@ haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delau
     src/2d/navigation/delaunay/NavTile2D.cpp
     src/2d/navigation/delaunay/TileGrid2D.cpp
 )
-haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp SOURCES
+haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp LIBRARIES haylen-meshoptimizer haylen-draco-decoder SOURCES
     src/3d/gltf/AccessorReader.cpp
     src/3d/gltf/AccessorView.cpp
     src/3d/gltf/DataValidator.cpp
     src/3d/gltf/Diagnostics.cpp
     src/3d/gltf/Document.cpp
     src/3d/gltf/DocumentParser.cpp
+    src/3d/gltf/DracoDecoder.cpp
     src/3d/gltf/Extensions.cpp
     src/3d/gltf/FormatNames.cpp
     src/3d/gltf/GlbContainer.cpp
     src/3d/gltf/GltfPlugin.cpp
     src/3d/gltf/LinkValidator.cpp
     src/3d/gltf/Mesh.cpp
+    src/3d/gltf/MeshoptDecoder.cpp
     src/3d/gltf/Node.cpp
     src/3d/gltf/Reader.cpp
     src/3d/gltf/UriResolver.cpp

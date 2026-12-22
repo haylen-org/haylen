@@ -694,6 +694,122 @@ class GltfFixtures:
         files["transmission-volume.glb"] = builder.glb()
 
     @staticmethod
+    def stream(name: str) -> bytes:
+        """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
+        return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
+
+    @staticmethod
+    def compressed_view(builder: GltfBuilder, extension: str, stream: bytes, target: tuple[int, int], layout: tuple[int, int, str, str], kind: int) -> int:
+        """Appends a buffer view of `target`, a fallback buffer and an offset in it, whose bytes decode from a stream of meshoptimizer in the binary chunk, with the stride, the count, the mode and the filter of `layout`."""
+        stride, count, mode, filter_name = layout
+        # The stream takes its place in the binary chunk as a buffer view would, though only the extension names it.
+        source = builder.view(stream)
+        compressed = builder.document["bufferViews"].pop(source)
+        description = {"buffer": 0, "byteOffset": compressed["byteOffset"], "byteLength": compressed["byteLength"], "byteStride": stride, "count": count, "mode": mode}
+        if filter_name != "NONE":
+            description["filter"] = filter_name
+        view = {"buffer": target[0], "byteOffset": target[1], "byteLength": stride * count, "target": kind, "extensions": {extension: description}}
+        if kind == GltfBuilder.ARRAY_BUFFER:
+            view["byteStride"] = stride
+        return builder.add("bufferViews", view)
+
+    @staticmethod
+    def meshopt_file(files: dict) -> None:
+        """Adds the cube whose buffer views decode from streams of `EXT_meshopt_compression` into a fallback buffer: its positions in version 0 of the vertex codec, its normals as signed bytes through the octahedral filter, which `KHR_mesh_quantization` lets a normal hold, its texture coordinates as normalized unsigned shorts and its indices through the codec of triangles."""
+        builder = GltfBuilder()
+        extensions = ["EXT_meshopt_compression", "KHR_mesh_quantization"]
+        builder.document["extensionsUsed"] = extensions
+        builder.document["extensionsRequired"] = extensions
+        cube = GltfFixtures.cube()
+        fallback = builder.fallback(288 + 96 + 96 + 72, "EXT_meshopt_compression")
+        vertices = GltfBuilder.ARRAY_BUFFER
+        positions = GltfFixtures.compressed_view(builder, "EXT_meshopt_compression", GltfFixtures.stream("cube-positions-v0.meshopt"), (fallback, 0), (12, 24, "ATTRIBUTES", "NONE"), vertices)
+        normals = GltfFixtures.compressed_view(
+            builder, "EXT_meshopt_compression", GltfFixtures.stream("cube-normals-octahedral.meshopt"), (fallback, 288), (4, 24, "ATTRIBUTES", "OCTAHEDRAL"), vertices
+        )
+        texcoords = GltfFixtures.compressed_view(builder, "EXT_meshopt_compression", GltfFixtures.stream("cube-texcoords.meshopt"), (fallback, 384), (4, 24, "ATTRIBUTES", "NONE"), vertices)
+        indices = GltfFixtures.compressed_view(
+            builder, "EXT_meshopt_compression", GltfFixtures.stream("cube-triangles.meshopt"), (fallback, 480), (2, 36, "TRIANGLES", "NONE"), GltfBuilder.ELEMENT_ARRAY_BUFFER
+        )
+        attributes = {
+            "POSITION": builder.accessor(cube["positions"], "float", "VEC3", view=positions),
+            "NORMAL": builder.accessor(cube["normals"], "byte", "VEC3", normalized=True, bounds=False, view=normals),
+            "TEXCOORD_0": builder.accessor(cube["uvs"], "unsignedShort", "VEC2", normalized=True, bounds=False, view=texcoords),
+        }
+        primitive = {"attributes": attributes, "indices": builder.accessor(cube["indices"], "unsignedShort", "SCALAR", view=indices)}
+        builder.add("nodes", {"mesh": builder.add("meshes", {"primitives": [primitive]})})
+        builder.add("scenes", {"nodes": [0]})
+        files["mesh-meshopt.glb"] = builder.glb()
+
+    @staticmethod
+    def meshopt_version_file(files: dict) -> None:
+        """Adds the cube whose buffer views decode from streams of `KHR_meshopt_compression`: its positions in version 1 of the vertex codec, its colors, the normals turned into colors, through the color filter, and its indices through the codec of index sequences."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_meshopt_compression"]
+        builder.document["extensionsRequired"] = ["KHR_meshopt_compression"]
+        cube = GltfFixtures.cube()
+        fallback = builder.fallback(288 + 96 + 72, "KHR_meshopt_compression")
+        vertices = GltfBuilder.ARRAY_BUFFER
+        positions = GltfFixtures.compressed_view(builder, "KHR_meshopt_compression", GltfFixtures.stream("cube-positions-v1.meshopt"), (fallback, 0), (12, 24, "ATTRIBUTES", "NONE"), vertices)
+        colors = GltfFixtures.compressed_view(builder, "KHR_meshopt_compression", GltfFixtures.stream("cube-colors.meshopt"), (fallback, 288), (4, 24, "ATTRIBUTES", "COLOR"), vertices)
+        indices = GltfFixtures.compressed_view(
+            builder, "KHR_meshopt_compression", GltfFixtures.stream("cube-indices.meshopt"), (fallback, 384), (2, 36, "INDICES", "NONE"), GltfBuilder.ELEMENT_ARRAY_BUFFER
+        )
+        attributes = {
+            "POSITION": builder.accessor(cube["positions"], "float", "VEC3", view=positions),
+            "COLOR_0": builder.add("accessors", {"bufferView": colors, "componentType": 5121, "normalized": True, "count": 24, "type": "VEC4"}),
+        }
+        primitive = {"attributes": attributes, "indices": builder.accessor(cube["indices"], "unsignedShort", "SCALAR", view=indices)}
+        builder.add("nodes", {"mesh": builder.add("meshes", {"primitives": [primitive]})})
+        builder.add("scenes", {"nodes": [0]})
+        files["mesh-meshopt-khr.glb"] = builder.glb()
+
+    @staticmethod
+    def draco_file(files: dict) -> None:
+        """Adds the cube whose positions, texture coordinates, normals and indices decode from the Draco data of `KHR_draco_mesh_compression`, with the ids 0, 1 and 2 that the encoder of Draco gave its attributes, and accessors without buffer views."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_draco_mesh_compression"]
+        builder.document["extensionsRequired"] = ["KHR_draco_mesh_compression"]
+        data = builder.view(GltfFixtures.stream("cube.drc"))
+        attributes = {
+            "POSITION": builder.add("accessors", {"componentType": 5126, "count": 24, "type": "VEC3", "min": [-0.5, -0.5, -0.5], "max": [0.5, 0.5, 0.5]}),
+            "NORMAL": builder.add("accessors", {"componentType": 5126, "count": 24, "type": "VEC3"}),
+            "TEXCOORD_0": builder.add("accessors", {"componentType": 5126, "count": 24, "type": "VEC2"}),
+        }
+        indices = builder.add("accessors", {"componentType": 5123, "count": 36, "type": "SCALAR"})
+        draco = {"bufferView": data, "attributes": {"POSITION": 0, "TEXCOORD_0": 1, "NORMAL": 2}}
+        primitive = {"attributes": attributes, "indices": indices, "extensions": {"KHR_draco_mesh_compression": draco}}
+        builder.add("nodes", {"mesh": builder.add("meshes", {"primitives": [primitive]})})
+        builder.add("scenes", {"nodes": [0]})
+        files["mesh-draco.glb"] = builder.glb()
+
+    @staticmethod
+    def quantized_file(files: dict) -> None:
+        """Adds the cube with the attributes that `KHR_mesh_quantization` allows: positions as shorts that are not normalized, twice the size of the cube with a node that scales them by one half, normals and tangents as normalized signed bytes and texture coordinates as unsigned bytes that are not normalized, each vertex on a boundary of four bytes."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_mesh_quantization"]
+        builder.document["extensionsRequired"] = ["KHR_mesh_quantization"]
+        cube = GltfFixtures.cube()
+        vertices = GltfBuilder.ARRAY_BUFFER
+        positions = [tuple(round(2 * value) for value in point) for point in cube["positions"]]
+        normals = [tuple(round(127 * value) for value in normal) for normal in cube["normals"]]
+        tangents = [tuple(round(127 * value) for value in tangent) for tangent in cube["tangents"]]
+        texcoords = [tuple(round(value) for value in uv) for uv in cube["uvs"]]
+        position_view = builder.view(b"".join(struct.pack("<3hxx", *point) for point in positions), stride=8, target=vertices)
+        normal_view = builder.view(b"".join(struct.pack("<3bx", *normal) for normal in normals), stride=4, target=vertices)
+        texcoord_view = builder.view(b"".join(struct.pack("<2Bxx", *uv) for uv in texcoords), stride=4, target=vertices)
+        attributes = {
+            "POSITION": builder.accessor(positions, "short", "VEC3", view=position_view),
+            "NORMAL": builder.accessor(normals, "byte", "VEC3", normalized=True, bounds=False, view=normal_view),
+            "TANGENT": builder.accessor(tangents, "byte", "VEC4", normalized=True, target=vertices, bounds=False),
+            "TEXCOORD_0": builder.accessor(texcoords, "unsignedByte", "VEC2", bounds=False, view=texcoord_view),
+        }
+        primitive = {"attributes": attributes, "indices": builder.accessor(cube["indices"], "unsignedShort", "SCALAR", target=GltfBuilder.ELEMENT_ARRAY_BUFFER)}
+        builder.add("nodes", {"mesh": builder.add("meshes", {"primitives": [primitive]}), "scale": [0.5, 0.5, 0.5]})
+        builder.add("scenes", {"nodes": [0]})
+        files["mesh-quantized.glb"] = builder.glb()
+
+    @staticmethod
     def invalid_files(files: dict) -> None:
         """Adds the broken files that the reader must refuse, each with the one mistake its name says."""
         cube = GltfFixtures.textured_cube().glb()
@@ -755,6 +871,10 @@ class GltfFixtures:
         GltfFixtures.webp_file(files)
         GltfFixtures.basisu_file(files)
         GltfFixtures.transmission_file(files)
+        GltfFixtures.meshopt_file(files)
+        GltfFixtures.meshopt_version_file(files)
+        GltfFixtures.draco_file(files)
+        GltfFixtures.quantized_file(files)
         GltfFixtures.invalid_files(files)
         return files
 

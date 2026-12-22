@@ -1,9 +1,11 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,6 +45,14 @@ class LinkValidator final {
         bool indexed = false;
     };
 
+    // The formats that `KHR_mesh_quantization` adds to the attributes of meshes and of morph targets.
+    static constexpr std::array<Format, 8> kQuantizedPositions{{{Accessor::Type::Vec3, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedByte, false}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedByte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, true}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedShort, false}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedShort, true}}};
+    static constexpr std::array<Format, 4> kQuantizedMorphPositions{{{Accessor::Type::Vec3, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, true}}};
+    static constexpr std::array<Format, 2> kQuantizedDirections{{{Accessor::Type::Vec3, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, true}}};
+    static constexpr std::array<Format, 2> kQuantizedTangents{{{Accessor::Type::Vec4, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec4, Accessor::ComponentType::Short, true}}};
+    static constexpr std::array<Format, 6> kQuantizedTexcoords{{{Accessor::Type::Vec2, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec2, Accessor::ComponentType::UnsignedByte, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Short, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Short, true}, {Accessor::Type::Vec2, Accessor::ComponentType::UnsignedShort, false}}};
+    static constexpr std::array<Format, 2> kQuantizedMorphTexcoords{{{Accessor::Type::Vec2, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Short, false}}};
+
     LinkValidator(Document& target, const Diagnostics& documentDiagnostics);
 
     void validateMeshes();
@@ -55,7 +65,7 @@ class LinkValidator final {
 
     void useView(std::size_t view, ViewUse use, const std::string& owner);
     void useAccessorView(std::size_t accessor, ViewUse use, const std::string& owner);
-    void requireFormat(std::size_t accessor, std::initializer_list<Format> formats, const std::string& owner) const;
+    void requireFormat(std::size_t accessor, std::initializer_list<Format> formats, const std::string& owner, std::span<const Format> quantizedFormats = {}) const;
     void requireNoStrideOrTarget(std::size_t accessor, const std::string& owner, bool allowTarget) const;
 
     // Returns nothing for an application-specific attribute, whose name starts with an underscore.
@@ -69,6 +79,8 @@ class LinkValidator final {
     const Diagnostics& diagnostics;
     std::vector<ViewUse> viewUses;
     std::vector<std::optional<std::size_t>> attributeViewAccessors;
+    // Whether the file uses `KHR_mesh_quantization`, whose formats its attributes may take.
+    bool quantized = false;
 };
 
 } // namespace haylen::gltf

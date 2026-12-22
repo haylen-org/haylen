@@ -19,6 +19,8 @@ struct Buffer {
         File,
         DataUri,
         BufferView,
+        // Bytes that the reader decodes from compressed data of the file: a fallback buffer of compressed streams, which holds only what its buffer views decode into, and the buffer after the buffers of the file that holds the meshes that Draco decoded.
+        Decoded,
     };
 
     std::string name;
@@ -41,7 +43,7 @@ struct Buffer {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::gltf::Buffer::Storage> : EnumTable<haylen::gltf::Buffer::Storage> {
-    static constexpr std::array<Entry, 4> kNames{{{"glb", Value::Glb}, {"file", Value::File}, {"dataUri", Value::DataUri}, {"bufferView", Value::BufferView}}};
+    static constexpr std::array<Entry, 5> kNames{{{"glb", Value::Glb}, {"file", Value::File}, {"dataUri", Value::DataUri}, {"bufferView", Value::BufferView}, {"decoded", Value::Decoded}}};
 };
 
 } // namespace haylen::core

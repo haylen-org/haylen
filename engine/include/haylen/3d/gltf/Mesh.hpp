@@ -34,12 +34,24 @@ struct Mesh {
             TriangleFan,
         };
 
+        // The mesh of the extension `KHR_draco_mesh_compression` that the attributes and the indices of the primitive decode from: the buffer view of its Draco data and the id that the data gives each attribute it holds.
+        struct Draco {
+            struct Attribute {
+                std::string name;
+                std::uint32_t id = 0;
+            };
+
+            std::size_t bufferView = 0;
+            std::vector<Attribute> attributes;
+        };
+
         // The attributes in the order of their names.
         std::vector<Attribute> attributes;
         std::optional<std::size_t> indices;
         std::optional<std::size_t> material;
         Mode mode = Mode::Triangles;
         std::vector<std::vector<Attribute>> targets;
+        std::optional<Draco> draco;
         core::Json extras;
         core::Json extensions;
 

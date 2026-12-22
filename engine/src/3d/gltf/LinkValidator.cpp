@@ -13,7 +13,7 @@ using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 using Type = Accessor::Type;
 
-LinkValidator::LinkValidator(Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()) {}
+LinkValidator::LinkValidator(Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()) {}
 
 void LinkValidator::validate(Document& document, const Diagnostics& diagnostics) {
     LinkValidator validator(document, diagnostics);
@@ -161,14 +161,16 @@ void LinkValidator::validateAttributes(const std::vector<Mesh::Attribute>& attri
             if (accessor.componentType == Component::UnsignedInt) {
                 diagnostics.invalid(Problem::AccessorFormat, attributeOwner + " holds unsigned integers, which no attribute takes");
             }
-        } else if (semantic->base == "POSITION" || semantic->base == "NORMAL" || (semantic->base == "TANGENT" && morph)) {
-            requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, attributeOwner);
+        } else if (semantic->base == "POSITION") {
+            requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, attributeOwner, morph ? std::span<const Format>(kQuantizedMorphPositions) : std::span<const Format>(kQuantizedPositions));
+        } else if (semantic->base == "NORMAL" || (semantic->base == "TANGENT" && morph)) {
+            requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, attributeOwner, kQuantizedDirections);
         } else if (semantic->base == "TANGENT") {
-            requireFormat(attribute.accessor, {{Type::Vec4, Component::Float, false}}, attributeOwner);
+            requireFormat(attribute.accessor, {{Type::Vec4, Component::Float, false}}, attributeOwner, kQuantizedTangents);
         } else if (semantic->base == "TEXCOORD" && morph) {
-            requireFormat(attribute.accessor, {kVec2Float, {Type::Vec2, Component::Byte, true}, {Type::Vec2, Component::Short, true}, {Type::Vec2, Component::UnsignedByte, true}, {Type::Vec2, Component::UnsignedShort, true}}, attributeOwner);
+            requireFormat(attribute.accessor, {kVec2Float, {Type::Vec2, Component::Byte, true}, {Type::Vec2, Component::Short, true}, {Type::Vec2, Component::UnsignedByte, true}, {Type::Vec2, Component::UnsignedShort, true}}, attributeOwner, kQuantizedMorphTexcoords);
         } else if (semantic->base == "TEXCOORD") {
-            requireFormat(attribute.accessor, {kVec2Float, {Type::Vec2, Component::UnsignedByte, true}, {Type::Vec2, Component::UnsignedShort, true}}, attributeOwner);
+            requireFormat(attribute.accessor, {kVec2Float, {Type::Vec2, Component::UnsignedByte, true}, {Type::Vec2, Component::UnsignedShort, true}}, attributeOwner, kQuantizedTexcoords);
         } else if (semantic->base == "COLOR" && morph) {
             requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}, {Type::Vec3, Component::Byte, true}, {Type::Vec3, Component::Short, true}, {Type::Vec3, Component::UnsignedByte, true}, {Type::Vec3, Component::UnsignedShort, true}, {Type::Vec4, Component::Float, false}, {Type::Vec4, Component::Byte, true}, {Type::Vec4, Component::Short, true}, {Type::Vec4, Component::UnsignedByte, true}, {Type::Vec4, Component::UnsignedShort, true}}, attributeOwner);
         } else if (semantic->base == "COLOR") {
@@ -482,17 +484,23 @@ void LinkValidator::useAccessorView(std::size_t accessor, ViewUse use, const std
     }
 }
 
-void LinkValidator::requireFormat(std::size_t accessor, std::initializer_list<Format> formats, const std::string& owner) const {
+// The formats of `KHR_mesh_quantization` count only in a file that uses the extension, and the message lists only the formats that the file may give.
+void LinkValidator::requireFormat(std::size_t accessor, std::initializer_list<Format> formats, const std::string& owner, std::span<const Format> quantizedFormats) const {
     const Accessor& found = document.accessors[accessor];
-    for (const Format& format : formats) {
-        if (format.type == found.type && format.componentType == found.componentType && format.normalized == found.normalized) {
-            return;
+    const std::span<const Format> extra = quantized ? quantizedFormats : std::span<const Format>();
+    for (const std::span<const Format> list : {std::span<const Format>(formats.begin(), formats.size()), extra}) {
+        for (const Format& format : list) {
+            if (format.type == found.type && format.componentType == found.componentType && format.normalized == found.normalized) {
+                return;
+            }
         }
     }
 
     std::string accepted;
-    for (const Format& format : formats) {
-        accepted += (accepted.empty() ? "" : ", ") + FormatNames::describeFormat(format.type, format.componentType, format.normalized);
+    for (const std::span<const Format> list : {std::span<const Format>(formats.begin(), formats.size()), extra}) {
+        for (const Format& format : list) {
+            accepted += (accepted.empty() ? "" : ", ") + FormatNames::describeFormat(format.type, format.componentType, format.normalized);
+        }
     }
 
     diagnostics.invalid(Problem::AccessorFormat, "accessor " + std::to_string(accessor) + ", " + owner + ", holds " + FormatNames::describeFormat(found.type, found.componentType, found.normalized) + ", while it takes " + accepted);

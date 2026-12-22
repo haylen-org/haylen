@@ -19,12 +19,39 @@ struct BufferView {
         ElementArrayBuffer,
     };
 
+    // The stream of the extension `EXT_meshopt_compression` or `KHR_meshopt_compression` that the bytes of the view decode from: `count` elements of `byteStride` bytes, compressed in a range of a buffer by the codec of its mode and decoded through its filter.
+    struct Compression {
+        enum class Mode : std::uint8_t {
+            Attributes,
+            Triangles,
+            Indices,
+        };
+
+        enum class Filter : std::uint8_t {
+            None,
+            Octahedral,
+            Quaternion,
+            Exponential,
+            Color,
+        };
+
+        std::string extension;
+        std::size_t buffer = 0;
+        std::uint64_t byteOffset = 0;
+        std::uint64_t byteLength = 0;
+        std::uint32_t byteStride = 0;
+        std::uint64_t count = 0;
+        Mode mode = Mode::Attributes;
+        Filter filter = Filter::None;
+    };
+
     std::string name;
     std::size_t buffer = 0;
     std::uint64_t byteOffset = 0;
     std::uint64_t byteLength = 0;
     std::optional<std::uint32_t> byteStride;
     std::optional<Target> target;
+    std::optional<Compression> compression;
     core::Json extras;
     core::Json extensions;
 };
@@ -35,6 +62,14 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::gltf::BufferView::Target> : EnumTable<haylen::gltf::BufferView::Target> {
     static constexpr std::array<Entry, 2> kNames{{{"arrayBuffer", Value::ArrayBuffer}, {"elementArrayBuffer", Value::ElementArrayBuffer}}};
+};
+
+template <> struct EnumNames<haylen::gltf::BufferView::Compression::Mode> : EnumTable<haylen::gltf::BufferView::Compression::Mode> {
+    static constexpr std::array<Entry, 3> kNames{{{"attributes", Value::Attributes}, {"triangles", Value::Triangles}, {"indices", Value::Indices}}};
+};
+
+template <> struct EnumNames<haylen::gltf::BufferView::Compression::Filter> : EnumTable<haylen::gltf::BufferView::Compression::Filter> {
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"octahedral", Value::Octahedral}, {"quaternion", Value::Quaternion}, {"exponential", Value::Exponential}, {"color", Value::Color}}};
 };
 
 } // namespace haylen::core

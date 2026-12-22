@@ -39,7 +39,7 @@ A read runs in three steps, so the files beside a document can come onto the dev
 
 1. **Open** reads the container and the JSON, and checks the shape of every object and the links between objects. It lists the files beside the document that its buffers and images name.
 2. **Load** reads the buffers and the images: the binary chunk of a GLB file by range, the files beside a `.gltf` file, and the `data:` URIs. It checks that each image holds the format it names.
-3. **Finish** checks the data of every accessor in one pass and hands the document out.
+3. **Finish** decodes the compressed buffer views and meshes, checks the data of every accessor in one pass and hands the document out.
 
 Opening and loading read files, so they belong on the I/O pool, and finishing is CPU work for the task pool. The function `gltf.readAsync` of Lua runs the steps that way. It brings the file onto the device, opens it on the I/O pool, brings the files beside it, loads them on the I/O pool and finishes on the task pool, and its promise resolves on the frame thread. The function `gltf.read` runs the steps at once on the frame thread, and fails for a file that is not on the device yet, as a synchronous load always does.
 
@@ -109,7 +109,7 @@ The reader treats every byte as hostile. It checks every offset, size and count 
 
 ## Extensions
 
-Extensions add to glTF. The list `extensionsUsed` of a file names every extension it uses, and `extensionsRequired` names the ones it cannot load without. The reader knows the extensions `EXT_texture_webp` and `KHR_texture_basisu`, whose texture names a WebP image or a KTX2 image of Basis Universal besides its fallback, `KHR_texture_transform`, whose offset, rotation and scale move the texture coordinates of a texture, the extensions of the layers of materials `KHR_materials_clearcoat`, `KHR_materials_specular`, `KHR_materials_sheen`, `KHR_materials_iridescence`, `KHR_materials_anisotropy`, `KHR_materials_dispersion` and `KHR_materials_diffuse_transmission`, which become the layers of a material as the [rendering guide](rendering.md#layers-of-materials) explains, the extensions of the surface of materials `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, `KHR_materials_volume` and `KHR_materials_unlit`, the extension of the lights `KHR_lights_punctual`, whose directional, point and spot lights the nodes place, and the extensions of physics `KHR_physics_rigid_bodies` and `KHR_implicit_shapes` in the drafts of 20 January 2026, whose bodies, shapes and joints the [3D physics](physics.md#physics-of-gltf-files) adds to a world. glTF 2.1 makes those shapes a part of the core of the format, and the reader takes them there once glTF 2.1 is released. A file that requires any other extension fails with a sentence that names it, and a file that requires `EXT_texture_avif` fails with a sentence that names the AVIF image format, which Haylen does not read. An extension that a file uses without requiring it keeps its JSON in the `extensions` of each object, where an app reads it.
+Extensions add to glTF. The list `extensionsUsed` of a file names every extension it uses, and `extensionsRequired` names the ones it cannot load without. The reader knows the extensions of compressed geometry `EXT_meshopt_compression`, `KHR_meshopt_compression` and `KHR_draco_mesh_compression`, which [compressed meshes](#compressed-meshes) explains, `KHR_mesh_quantization`, whose attributes hold integers where the core of glTF holds floats, the extensions `EXT_texture_webp` and `KHR_texture_basisu`, whose texture names a WebP image or a KTX2 image of Basis Universal besides its fallback, `KHR_texture_transform`, whose offset, rotation and scale move the texture coordinates of a texture, the extensions of the layers of materials `KHR_materials_clearcoat`, `KHR_materials_specular`, `KHR_materials_sheen`, `KHR_materials_iridescence`, `KHR_materials_anisotropy`, `KHR_materials_dispersion` and `KHR_materials_diffuse_transmission`, which become the layers of a material as the [rendering guide](rendering.md#layers-of-materials) explains, the extensions of the surface of materials `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, `KHR_materials_volume` and `KHR_materials_unlit`, the extension of the lights `KHR_lights_punctual`, whose directional, point and spot lights the nodes place, and the extensions of physics `KHR_physics_rigid_bodies` and `KHR_implicit_shapes` in the drafts of 20 January 2026, whose bodies, shapes and joints the [3D physics](physics.md#physics-of-gltf-files) adds to a world. glTF 2.1 makes those shapes a part of the core of the format, and the reader takes them there once glTF 2.1 is released. A file that requires any other extension fails with a sentence that names it, and a file that requires `EXT_texture_avif` fails with a sentence that names the AVIF image format, which Haylen does not read. An extension that a file uses without requiring it keeps its JSON in the `extensions` of each object, where an app reads it.
 
 An app or a plugin that reads an extension itself adds its name with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options), and from then on a file that requires it reads like any other, with the JSON of the extension in the `extensions` of each object that carries it. The name leaves when its owner ends, so the files that require it fail again. An extension of AVIF images cannot be added, since no image of it would decode. A plugin that turns the JSON of its extension into objects of its own gives the extension a reader, which runs after every read for each object that carries it, so the app finds those objects in the document and never parses the JSON itself.
 
@@ -127,6 +127,31 @@ end
 ```
 
 Images are PNG and JPEG files as glTF 2.0 defines them. A file that uses `EXT_texture_webp` adds WebP images, which decode like the others through the image decoder of the engine. A file that uses `KHR_texture_basisu` adds KTX2 images of Basis Universal, which a model reads in place of the fallback and transcodes to the best compressed format that the device samples, as the [rendering guide](../graphics/rendering.md#textures-of-basis-universal) explains. A map of a layer of a material, such as a clearcoat map, packs the pixels of its images into one texture array, so its KTX2 image transcodes to its pixels.
+
+## Compressed meshes
+
+A mesh of many vertices takes much less room when its file compresses it, and the reader decodes it in the finishing step, on the task pool, so the document holds the same accessors that an uncompressed file gives:
+
+- **Streams of meshoptimizer.** The extensions `EXT_meshopt_compression` and `KHR_meshopt_compression` compress the bytes of a buffer view, its vertices, its triangles or a sequence of indices, through the codecs of meshoptimizer and filters that store normals, rotations, colors and other values in fewer bits. The stream lies in another buffer view, and the bytes it decodes into usually lie in a fallback buffer, which the file gives a length and no bytes. The reader loads no bytes of a fallback buffer and decodes every stream into its place. `KHR_meshopt_compression` adds version 1 of the codec of vertices and the color filter.
+- **Meshes of Draco.** The extension `KHR_draco_mesh_compression` compresses the attributes and the triangles of a primitive together. The reader decodes the Draco data of each buffer view once and writes the values into one new buffer after the buffers of the file, with a buffer view for each accessor, so the indices of the file stay what they were. A primitive drawn as a strip of triangles becomes a list, since Draco keeps its triangles one by one.
+- **Quantized attributes.** The extension `KHR_mesh_quantization` lets positions, normals, tangents and texture coordinates hold bytes and shorts, normalized or not. Their values read as the numbers they store, and the bounds of the file name those numbers too, so the transform of the node scales them back to meters.
+
+A buffer that holds decoded bytes has the storage `decoded`, a buffer view keeps its stream in `compression` and a primitive keeps its Draco data in `draco`. A stream or a Draco mesh that breaks a rule of its extension or does not decode fails like any broken file, with the buffer view or the primitive it belongs to:
+
+```lua
+local gltf = require('haylen.gltf')
+
+local document = gltf.read('models/city.glb')
+local primitive = document.meshes[1].primitives[1]
+if primitive.draco then
+    print('Draco data in buffer view ' .. primitive.draco.bufferView.index)
+end
+for _, view in ipairs(document.bufferViews) do
+    if view.compression then
+        print(view.index, view.compression.mode, view.compression.filter)
+    end
+end
+```
 
 ## From C++
 
@@ -173,4 +198,4 @@ So the rules of the data cost one linear pass, which runs on the task pool and n
 
 ## Testing
 
-The test files of the reader live in `engine/tests/data/gltf/content/`, made for the project by the module `haylen_art.gltf_fixtures` of `tools/haylen_art`: a cube in each of the three forms, a cylinder, an icosphere, a hierarchy with a mirrored node and instances, a skinned character, morph targets, cameras with a light, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, a texture of a WebP image and one of a KTX2 image of Basis Universal, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core and the broken files under `invalid/`. The command `uv run python -m haylen_art.gltf_fixtures --check` fails when a file differs from what the tool writes. The fuzzer `haylen-gltf-fuzzer` of `haylen engine fuzz` starts from these files and also fuzzes the binary chunk and the `data:` URIs of documents whose shape is fixed.
+The test files of the reader live in `engine/tests/data/gltf/content/`, made for the project by the module `haylen_art.gltf_fixtures` of `tools/haylen_art`: a cube in each of the three forms, a cylinder, an icosphere, a hierarchy with a mirrored node and instances, a skinned character, morph targets, cameras with a light, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, a texture of a WebP image and one of a KTX2 image of Basis Universal, the cube compressed by the streams of each extension of meshoptimizer and by Draco, from the streams in `engine/tests/data/gltf/streams/` that the encoders of meshoptimizer and Draco made, the cube of quantized attributes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core and the broken files under `invalid/`. The command `uv run python -m haylen_art.gltf_fixtures --check` fails when a file differs from what the tool writes. The fuzzer `haylen-gltf-fuzzer` of `haylen engine fuzz` starts from these files and also fuzzes the binary chunk and the `data:` URIs of documents whose shape is fixed.

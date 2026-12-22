@@ -647,6 +647,34 @@ void GltfBinding::fillBufferView(lua_State* L, int graph, const haylen::gltf::Bu
     set(L, "byteLength", view.byteLength);
     set(L, "byteStride", view.byteStride);
     set(L, "target", view.target);
+    if (!view.compression) {
+        return;
+    }
+
+    const haylen::gltf::BufferView::Compression& compression = *view.compression;
+    lua_createtable(L, 0, 8);
+    set(L, "extension", compression.extension);
+    setReference(L, graph, "buffer", "buffers", compression.buffer);
+    set(L, "byteOffset", compression.byteOffset);
+    set(L, "byteLength", compression.byteLength);
+    set(L, "byteStride", compression.byteStride);
+    set(L, "count", compression.count);
+    set(L, "mode", compression.mode);
+    set(L, "filter", compression.filter);
+    lua_setfield(L, -2, "compression");
+}
+
+void GltfBinding::fillDraco(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::Draco& draco) {
+    lua_createtable(L, 0, 2);
+    setReference(L, graph, "bufferView", "bufferViews", draco.bufferView);
+    lua_createtable(L, 0, static_cast<int>(draco.attributes.size()));
+    for (const haylen::gltf::Mesh::Primitive::Draco::Attribute& attribute : draco.attributes) {
+        lua_pushinteger(L, static_cast<lua_Integer>(attribute.id));
+        lua_setfield(L, -2, attribute.name.c_str());
+    }
+
+    lua_setfield(L, -2, "attributes");
+    lua_setfield(L, -2, "draco");
 }
 
 void GltfBinding::fillCamera(lua_State* L, const haylen::gltf::Camera& camera) {
@@ -825,6 +853,10 @@ void GltfBinding::fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& me
         }
 
         lua_setfield(L, -2, "targets");
+        if (primitive.draco) {
+            fillDraco(L, graph, *primitive.draco);
+        }
+
         setJson(L, "extras", primitive.extras);
         setJson(L, "extensions", primitive.extensions);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));

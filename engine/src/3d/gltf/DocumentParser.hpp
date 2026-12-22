@@ -72,6 +72,12 @@ class DocumentParser final {
     void readAnimations();
     void readScenes();
 
+    // Tells whether a buffer is a fallback buffer of the compressed streams of `EXT_meshopt_compression` or `KHR_meshopt_compression`.
+    [[nodiscard]] bool isFallback(const core::Json& extensions, const std::string& owner) const;
+    [[nodiscard]] std::optional<BufferView::Compression> readCompression(const core::Json& extensions, const std::string& owner) const;
+    [[nodiscard]] std::optional<Mesh::Primitive::Draco> readDraco(const Mesh::Primitive& primitive, const std::string& owner) const;
+    // Returns the object of an extension among the extensions of an object, or null when the object lacks it.
+    [[nodiscard]] const core::Json* findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const;
     [[nodiscard]] Accessor::Sparse readSparse(const core::Json& object, const std::string& owner);
     [[nodiscard]] std::optional<Material::TextureInfo> readTextureInfo(const core::Json& object, std::string_view key, const std::string& owner);
     [[nodiscard]] std::optional<Material::TextureTransform> readTextureTransform(const core::Json& extensions, const std::string& owner);

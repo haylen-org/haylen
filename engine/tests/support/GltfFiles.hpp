@@ -29,6 +29,9 @@ class GltfFiles final {
     // A triangle of three vertices at (0, 0, 0), (1, 0, 0) and (0, 1, 0) facing positive `z`, in buffer views 0 for positions, 1 for normals and 2 for unsigned short indices, read by accessors 0, 1 and 2 of the one primitive of mesh 0, which node 0 of scene 0 places.
     [[nodiscard]] static File triangle();
 
+    // Splits a GLB file into its document and its binary chunk, so a test changes them and packs them again.
+    [[nodiscard]] static File unpack(std::span<const std::uint8_t> glb);
+
     // Packs a document and its binary chunk as a GLB file, with the JSON padded by spaces and the binary chunk by zeros, and without a binary chunk when the bytes are empty.
     [[nodiscard]] static std::vector<std::uint8_t> glb(const core::Json& document, std::span<const std::uint8_t> binary);
     [[nodiscard]] static std::vector<std::uint8_t> glb(const File& file);

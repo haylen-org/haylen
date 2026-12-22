@@ -4,6 +4,8 @@
 #include <cstring>
 #include <string>
 
+#include "3d/gltf/Diagnostics.hpp"
+#include "3d/gltf/GlbContainer.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
 
@@ -96,19 +98,19 @@ std::vector<std::uint8_t> GltfFiles::glb(const core::Json& document, std::span<c
 
     std::vector<std::uint8_t> chunks;
     appendWord(chunks, static_cast<std::uint32_t>(json.size()));
-    appendWord(chunks, 0x4E4F534AU);
+    appendWord(chunks, gltf::GlbContainer::kJsonChunk);
     chunks.insert(chunks.end(), json.begin(), json.end());
     if (!binary.empty()) {
         std::vector<std::uint8_t> padded(binary.begin(), binary.end());
         pad(padded, 0);
         appendWord(chunks, static_cast<std::uint32_t>(padded.size()));
-        appendWord(chunks, 0x004E4942U);
+        appendWord(chunks, gltf::GlbContainer::kBinaryChunk);
         chunks.insert(chunks.end(), padded.begin(), padded.end());
     }
 
     std::vector<std::uint8_t> file;
-    appendWord(file, 0x46546C67U);
-    appendWord(file, 2);
+    appendWord(file, gltf::GlbContainer::kMagic);
+    appendWord(file, gltf::GlbContainer::kVersion);
     appendWord(file, static_cast<std::uint32_t>(12 + chunks.size()));
     file.insert(file.end(), chunks.begin(), chunks.end());
     return file;
@@ -116,6 +118,25 @@ std::vector<std::uint8_t> GltfFiles::glb(const core::Json& document, std::span<c
 
 std::vector<std::uint8_t> GltfFiles::glb(const File& file) {
     return glb(file.document, file.binary);
+}
+
+GltfFiles::File GltfFiles::unpack(std::span<const std::uint8_t> glb) {
+    // clang-format off
+    const gltf::GlbContainer::ReadAt read = [glb](std::uint64_t offset, std::span<std::uint8_t> target) {
+        std::memcpy(target.data(), glb.data() + offset, target.size());
+    };
+    // clang-format on
+    const gltf::GlbContainer::Layout layout = gltf::GlbContainer::parse(glb.size(), read, glb.size(), gltf::Diagnostics("test.glb"));
+    const std::span<const std::uint8_t> json = glb.subspan(static_cast<std::size_t>(layout.json.offset), static_cast<std::size_t>(layout.json.length));
+
+    File file;
+    file.document = core::Json::parse(json.begin(), json.end());
+    if (layout.binary) {
+        const std::span<const std::uint8_t> binary = glb.subspan(static_cast<std::size_t>(layout.binary->offset), static_cast<std::size_t>(layout.binary->length));
+        file.binary.assign(binary.begin(), binary.end());
+    }
+
+    return file;
 }
 
 } // namespace haylen::test

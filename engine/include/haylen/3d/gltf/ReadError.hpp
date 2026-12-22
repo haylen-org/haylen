@@ -47,6 +47,7 @@ class ReadError final : public std::runtime_error {
         Misaligned,
         AccessorFormat,
         UsageConflict,
+        CompressedData,
 
         // Meshes, nodes, skins, animations, cameras and lights.
         InvalidAttribute,

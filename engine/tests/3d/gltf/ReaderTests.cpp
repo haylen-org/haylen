@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -30,6 +32,30 @@ class ReaderTest : public ::testing::Test {
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view path) {
         return package().readAsset(path);
+    }
+
+    // The values of an attribute of the one primitive of a file, as floats.
+    [[nodiscard]] static std::vector<float> attribute(const Document& document, std::string_view name) {
+        const std::optional<std::size_t> accessor = document.meshes.at(0).primitives.at(0).findAttribute(name);
+        EXPECT_TRUE(accessor.has_value()) << name;
+        return accessor ? AccessorReader::readFloats(document, *accessor) : std::vector<float>();
+    }
+
+    // The corners of the triangles of the one primitive of a cube, each its position, normal and texture coordinates in thousandths, in order, so two files that number their vertices differently compare equal.
+    [[nodiscard]] static std::vector<std::array<int, 8>> corners(const Document& document) {
+        const std::vector<float> positions = attribute(document, "POSITION");
+        const std::vector<float> normals = attribute(document, "NORMAL");
+        const std::vector<float> texcoords = attribute(document, "TEXCOORD_0");
+        std::vector<std::array<int, 8>> found;
+        for (const std::uint32_t index : AccessorReader::readUnsigned(document, *document.meshes.at(0).primitives.at(0).indices)) {
+            const std::array<float, 8> values{positions.at(index * 3), positions.at(index * 3 + 1), positions.at(index * 3 + 2), normals.at(index * 3), normals.at(index * 3 + 1), normals.at(index * 3 + 2), texcoords.at(index * 2), texcoords.at(index * 2 + 1)};
+            std::array<int, 8> corner{};
+            std::ranges::transform(values, corner.begin(), [](float value) { return static_cast<int>(std::lround(value * 1000.0F)); });
+            found.push_back(corner);
+        }
+
+        std::ranges::sort(found);
+        return found;
     }
 };
 
@@ -382,6 +408,66 @@ TEST_F(ReaderTest, ReadsTheKtx2ImageOfItsExtension) {
     EXPECT_EQ(texture.source, 0U);
     EXPECT_EQ(texture.extensions.at("KHR_texture_basisu").at("source"), 1);
     EXPECT_EQ(document.images.at(1).mimeType, "image/ktx2");
+}
+
+// The buffer views of streams of meshoptimizer decode into their fallback buffer, which the file leaves without bytes, and give the data of the cube that no stream compresses: positions in version 0 of the vertex codec, normals of signed bytes through the octahedral filter and indices of triangles.
+TEST_F(ReaderTest, DecodesTheStreamsOfMeshoptimizer) {
+    const Document reference = read("cube.glb");
+    const Document document = read("mesh-meshopt.glb");
+    ASSERT_EQ(document.buffers.size(), 2U);
+    EXPECT_EQ(document.buffers[1].storage, Buffer::Storage::Decoded);
+    ASSERT_TRUE(document.bufferViews.at(1).compression.has_value());
+    EXPECT_EQ(document.bufferViews[1].compression->filter, BufferView::Compression::Filter::Octahedral);
+    EXPECT_EQ(document.bufferViews.at(3).compression->mode, BufferView::Compression::Mode::Triangles);
+    for (const std::string_view name : {"POSITION", "NORMAL", "TEXCOORD_0"}) {
+        EXPECT_EQ(attribute(document, name), attribute(reference, name)) << name;
+    }
+
+    EXPECT_EQ(AccessorReader::readUnsigned(document, *document.meshes[0].primitives[0].indices), AccessorReader::readUnsigned(reference, *reference.meshes[0].primitives[0].indices));
+}
+
+// The streams of `KHR_meshopt_compression` decode in version 1 of the vertex codec, their colors through the color filter, here the normals of the cube made colors, and their indices through the codec of index sequences.
+TEST_F(ReaderTest, DecodesTheSecondVersionOfTheStreamsOfMeshoptimizer) {
+    const Document reference = read("cube.glb");
+    const Document document = read("mesh-meshopt-khr.glb");
+    EXPECT_EQ(document.bufferViews.at(1).compression->filter, BufferView::Compression::Filter::Color);
+    EXPECT_EQ(attribute(document, "POSITION"), attribute(reference, "POSITION"));
+    EXPECT_EQ(AccessorReader::readUnsigned(document, *document.meshes[0].primitives[0].indices), AccessorReader::readUnsigned(reference, *reference.meshes[0].primitives[0].indices));
+
+    const std::vector<float> colors = attribute(document, "COLOR_0");
+    const std::vector<float> normals = attribute(reference, "NORMAL");
+    ASSERT_EQ(colors.size(), 24U * 4U);
+    for (std::size_t vertex = 0; vertex < 24; ++vertex) {
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            EXPECT_NEAR(colors[vertex * 4 + channel], normals[vertex * 3 + channel] * 0.5F + 0.5F, 2.0F / 255.0F);
+        }
+
+        EXPECT_NEAR(colors[vertex * 4 + 3], 1.0F, 2.0F / 255.0F);
+    }
+}
+
+// A mesh of Draco decodes into a buffer after the buffers of the file, with a buffer view for each of its accessors, and gives the triangles of the cube that nothing compresses, though Draco numbers their vertices in another order.
+TEST_F(ReaderTest, DecodesTheMeshesOfDraco) {
+    const Document document = read("mesh-draco.glb");
+    EXPECT_EQ(document.buffers.back().storage, Buffer::Storage::Decoded);
+    const Mesh::Primitive& primitive = document.meshes.at(0).primitives.at(0);
+    ASSERT_TRUE(primitive.draco.has_value());
+    EXPECT_EQ(primitive.draco->attributes.size(), 3U);
+    EXPECT_EQ(primitive.mode, Mesh::Primitive::Mode::Triangles);
+    EXPECT_TRUE(document.accessors[*primitive.indices].bufferView.has_value());
+    EXPECT_EQ(corners(document), corners(read("cube.glb")));
+}
+
+// The attributes that `KHR_mesh_quantization` allows read as the numbers they store: positions of shorts as whole numbers, twice the cube that a node scales by one half, normals of normalized signed bytes as unit vectors and texture coordinates of unsigned bytes as whole numbers.
+TEST_F(ReaderTest, ReadsTheQuantizedAttributes) {
+    const Document reference = read("cube.glb");
+    const Document document = read("mesh-quantized.glb");
+    EXPECT_EQ(document.accessors[*document.meshes.at(0).primitives.at(0).findAttribute("POSITION")].componentType, Accessor::ComponentType::Short);
+    std::vector<float> doubled = attribute(reference, "POSITION");
+    std::ranges::transform(doubled, doubled.begin(), [](float value) { return value * 2.0F; });
+    EXPECT_EQ(attribute(document, "POSITION"), doubled);
+    EXPECT_EQ(attribute(document, "NORMAL"), attribute(reference, "NORMAL"));
+    EXPECT_EQ(attribute(document, "TEXCOORD_0"), attribute(reference, "TEXCOORD_0"));
 }
 
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.

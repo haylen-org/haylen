@@ -63,6 +63,15 @@ class ReaderRulesTest : public ::testing::Test {
         return std::nullopt;
     }
 
+    // The problem of a test file of the package after a change, which a test expects to break one rule.
+    [[nodiscard]] static std::optional<Problem> problemOfFile(std::string_view path, const Change& change) {
+        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset(path));
+        change(file);
+        const std::optional<Failure> found = failure(test::GltfFiles::glb(file), path);
+        return found ? std::optional(found->problem) : std::nullopt;
+    }
+
     // Writes a float of the binary chunk at a byte offset.
     static void setFloat(test::GltfFiles::File& file, std::size_t offset, float value) {
         std::memcpy(file.binary.data() + offset, &value, sizeof(value));
@@ -148,11 +157,11 @@ TEST_F(ReaderRulesTest, RefusesExtensionsItCannotRead) {
         };
     };
     // clang-format on
-    EXPECT_EQ(problemOf(requiring("KHR_draco_mesh_compression")), Problem::UnsupportedExtension);
     EXPECT_EQ(messageOf(requiring("KHR_materials_pbrSpecularGlossiness")), "The glTF file \"models/triangle.glb\" requires the extension \"KHR_materials_pbrSpecularGlossiness\", which Haylen does not support. Export the model again without that extension.");
     EXPECT_EQ(problemOf(requiring("EXT_texture_avif")), Problem::UnsupportedImageFormat);
     EXPECT_EQ(problemOf(requiring("EXT_texture_webp")), std::nullopt);
     EXPECT_EQ(problemOf(requiring("KHR_texture_basisu")), std::nullopt);
+    EXPECT_EQ(problemOf(requiring("KHR_mesh_quantization")), std::nullopt);
     EXPECT_EQ(problemOf(requiring("KHR_physics_rigid_bodies")), std::nullopt);
     EXPECT_EQ(problemOf(requiring("KHR_implicit_shapes")), std::nullopt);
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["extensionsRequired"] = {"EXT_texture_webp"}; }), Problem::UndeclaredExtension);
@@ -305,6 +314,54 @@ TEST_F(ReaderRulesTest, RefusesAttributesThatBreakTheirRules) {
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["materials"] = {{{"normalTexture", {{"index", 0}, {"texCoord", 1}}}}}; file.document["textures"] = core::Json::array({core::Json::object()}); file.document["meshes"][0]["primitives"][0]["material"] = 0; }),
               // clang-format on
               Problem::InvalidAttribute);
+}
+
+// The compressed streams of meshoptimizer obey the rules of their extensions, the fallback buffer holds only what streams decode into, and the attributes take the formats of `KHR_mesh_quantization` only in a file that uses it.
+TEST_F(ReaderRulesTest, RefusesStreamsOfMeshoptimizerThatBreakTheirRules) {
+    // clang-format off
+    const auto stream = [](std::size_t view, std::string key, core::Json value) {
+        return [view, key, value](test::GltfFiles::File& file) {
+            file.document["bufferViews"][view]["extensions"]["EXT_meshopt_compression"][key] = value;
+        };
+    };
+    // clang-format on
+    const auto meshopt = [](const Change& change) { return problemOfFile("mesh-meshopt.glb", change); };
+    EXPECT_EQ(meshopt([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(meshopt(stream(0, "byteStride", 16)), Problem::InvalidByteStride);
+    EXPECT_EQ(meshopt(stream(0, "count", 23)), Problem::CompressedData);
+    EXPECT_EQ(meshopt(stream(0, "byteLength", 8)), Problem::CompressedData);
+    EXPECT_EQ(meshopt(stream(0, "buffer", 1)), Problem::UsageConflict);
+    EXPECT_EQ(meshopt(stream(0, "mode", "STRIP")), Problem::InvalidValue);
+    EXPECT_EQ(meshopt(stream(1, "filter", "QUATERNION")), Problem::InvalidValue);
+    EXPECT_EQ(meshopt(stream(1, "filter", "COLOR")), Problem::InvalidValue);
+    EXPECT_EQ(meshopt(stream(3, "mode", "ATTRIBUTES")), Problem::InvalidByteStride);
+    EXPECT_EQ(meshopt([](test::GltfFiles::File& file) { file.document["bufferViews"][2].erase("extensions"); }), Problem::UsageConflict);
+    EXPECT_EQ(meshopt([](test::GltfFiles::File& file) { file.binary[file.document["bufferViews"][0]["extensions"]["EXT_meshopt_compression"]["byteOffset"].get<std::size_t>()] = 0xA1; }), Problem::CompressedData);
+    // clang-format off
+    const auto withoutQuantization = [](test::GltfFiles::File& file) {
+        file.document["extensionsUsed"] = {"EXT_meshopt_compression"};
+        file.document["extensionsRequired"] = {"EXT_meshopt_compression"};
+    };
+    // clang-format on
+    EXPECT_EQ(meshopt(withoutQuantization), Problem::AccessorFormat);
+}
+
+// The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.
+TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
+    // clang-format off
+    const auto primitive = [](std::function<void(core::Json&)> change) {
+        return [change](test::GltfFiles::File& file) {
+            change(file.document["meshes"][0]["primitives"][0]);
+        };
+    };
+    // clang-format on
+    const auto draco = [](const Change& change) { return problemOfFile("mesh-draco.glb", change); };
+    EXPECT_EQ(draco(primitive([](core::Json& found) { found["extensions"]["KHR_draco_mesh_compression"]["attributes"]["NORMAL"] = 7; })), Problem::CompressedData);
+    EXPECT_EQ(draco(primitive([](core::Json& found) { found["extensions"]["KHR_draco_mesh_compression"]["attributes"]["COLOR_0"] = 1; })), Problem::InvalidAttribute);
+    EXPECT_EQ(draco(primitive([](core::Json& found) { found["mode"] = 0; })), Problem::InvalidValue);
+    EXPECT_EQ(draco(primitive([](core::Json& found) { found.erase("indices"); })), Problem::MissingProperty);
+    EXPECT_EQ(draco([](test::GltfFiles::File& file) { file.document["accessors"][3]["count"] = 33; }), Problem::CompressedData);
+    EXPECT_EQ(draco([](test::GltfFiles::File& file) { std::ranges::fill(file.binary, std::uint8_t{0}); }), Problem::CompressedData);
 }
 
 // The count of vertices fits the mode that joins them.

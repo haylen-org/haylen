@@ -51,6 +51,18 @@ class FormatNames final {
         static constexpr std::array<Entry, 3> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}}};
     };
 
+    // The modes of the compressed streams of buffer views, such as `TRIANGLES`.
+    class CompressionModes final : public core::EnumTable<BufferView::Compression::Mode, CompressionModes> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"ATTRIBUTES", Value::Attributes}, {"TRIANGLES", Value::Triangles}, {"INDICES", Value::Indices}}};
+    };
+
+    // The filters of the compressed streams of buffer views, such as `OCTAHEDRAL`.
+    class CompressionFilters final : public core::EnumTable<BufferView::Compression::Filter, CompressionFilters> {
+      public:
+        static constexpr std::array<Entry, 5> kNames{{{"NONE", Value::None}, {"OCTAHEDRAL", Value::Octahedral}, {"QUATERNION", Value::Quaternion}, {"EXPONENTIAL", Value::Exponential}, {"COLOR", Value::Color}}};
+    };
+
     // The interpolations of the samplers of animations, such as `CUBICSPLINE`.
     class Interpolations final : public core::EnumTable<animation::Interpolation, Interpolations> {
       public:
@@ -80,6 +92,9 @@ class FormatNames final {
         std::string_view mimeType;
         std::string_view format;
     };
+
+    // The extensions that compress the bytes of buffer views with the codecs of meshoptimizer, the one of several vendors and the one of Khronos, which adds version 1 of the vertex codec and the color filter.
+    static constexpr std::array<std::string_view, 2> kMeshoptExtensions{"EXT_meshopt_compression", "KHR_meshopt_compression"};
 
     static constexpr std::array<ImageSource, 2> kImageSources{{{"EXT_texture_webp", "image/webp", "WebP"}, {"KHR_texture_basisu", "image/ktx2", "KTX2"}}};
 

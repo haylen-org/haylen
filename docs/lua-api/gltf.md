@@ -126,7 +126,9 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'` |
 | `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
 | `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
-| `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'` |
+| `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'`, `'decoded'` |
+| `mode` of the `compression` of a buffer view | `'attributes'`, `'triangles'`, `'indices'` |
+| `filter` | `'none'`, `'octahedral'`, `'quaternion'`, `'exponential'`, `'color'` |
 
 ## Document
 
@@ -151,8 +153,8 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `skins` | list | Skins, each `{index, name, inverseBindMatrices, skeleton, joints}`, with an accessor, a node and a list of nodes. |
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
-| `bufferViews` | list | Buffer views, each `{index, name, buffer, byteOffset, byteLength, byteStride, target}`. |
-| `buffers` | list | Buffers, each `{index, name, storage, uri, path, byteLength}`. |
+| `bufferViews` | list | Buffer views, each `{index, name, buffer, byteOffset, byteLength, byteStride, target, compression}`. The `compression` of a view whose bytes decode from a stream of `EXT_meshopt_compression` or `KHR_meshopt_compression` is `{extension, buffer, byteOffset, byteLength, byteStride, count, mode, filter}`, the range of the stream and the elements it decodes into. The views of the accessors of meshes of Draco come after the views of the file. |
+| `buffers` | list | Buffers, each `{index, name, storage, uri, path, byteLength}`. A fallback buffer of compressed streams has the storage `'decoded'`, as does the buffer after the buffers of the file that holds the meshes of Draco. |
 | `extensionsUsed` | list | The names of the extensions the file uses. |
 | `extensionsRequired` | list | The names of the extensions the file needs. |
 | `extras` | any | The `extras` of the document. |
@@ -164,7 +166,7 @@ A node is `{index, name, children, parent, camera, light, mesh, skin, matrix, tr
 
 ### Meshes
 
-A mesh is `{index, name, primitives, weights}`, with the default morph `weights`. Each primitive is `{attributes, indices, material, mode, targets, extras, extensions}`: `attributes` maps each attribute name, such as `POSITION` or `TEXCOORD_1`, to its accessor, `indices` is an accessor or nil, `material` a material or nil for the default material, and `targets` a list of morph targets, each mapping attribute names to accessors.
+A mesh is `{index, name, primitives, weights}`, with the default morph `weights`. Each primitive is `{attributes, indices, material, mode, targets, draco, extras, extensions}`: `attributes` maps each attribute name, such as `POSITION` or `TEXCOORD_1`, to its accessor, `indices` is an accessor or nil, `material` a material or nil for the default material, and `targets` a list of morph targets, each mapping attribute names to accessors. The `draco` of a primitive that `KHR_draco_mesh_compression` compresses is `{bufferView, attributes}`, the buffer view of its Draco data and the id that the data gives each attribute name, and its accessors read the decoded values.
 
 ### Materials
 
