@@ -248,6 +248,77 @@ std::string Device::getAdapterName() const {
     return adapterName;
 }
 
+Device::NativeImage Device::getNativeImage(Image image) const {
+    const ImageRecord& record = images.get(image.id);
+    return {.handle = reinterpret_cast<std::uintptr_t>(record.resource.Get()), .format = static_cast<std::uint32_t>(Formats::getResourceFormat(record.description.format))};
+}
+
+Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
+    return {.handle = reinterpret_cast<std::uintptr_t>(buffers.get(buffer.id).buffer.Get())};
+}
+
+// The context orders every command and tracks how every resource is used, so the scope moves nothing and records through the context of the device. Native code may set any state of the context, so the scope ends by clearing it, and a pass then gets back its targets, its viewport and its scissor, while the next draws bind their state again.
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    rules.beginNativeScope(uses, [this](Image image) { return findImage(image); }, [this](Buffer buffer) { return findBuffer(buffer); });
+    openFrame();
+    if (!rules.isPassOpen()) {
+        return {.commands = reinterpret_cast<std::uintptr_t>(context.Get())};
+    }
+
+    if (skipping) {
+        return {};
+    }
+
+    NativeScope inside = describeNativePass();
+    inside.commands = reinterpret_cast<std::uintptr_t>(context.Get());
+    return inside;
+}
+
+void Device::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    const bool insidePass = rules.isPassOpen();
+    rules.endNativeScope(left);
+    if (insidePass && skipping) {
+        return;
+    }
+
+    context->ClearState();
+    bound = {};
+    blendColor = {};
+    stencilReference = 0;
+    if (!insidePass) {
+        return;
+    }
+
+    context->OMSetRenderTargets(pass.colorCount, pass.colors.data(), pass.depthStencil);
+    setViewportAndScissor(pass.width, pass.height);
+}
+
+// The views of the pass name the formats it draws in, which a swapchain of extended range draws in too.
+Device::NativeScope Device::describeNativePass() const {
+    NativeScope inside{.samples = pass.samples};
+    if (pass.colorCount > 0) {
+        D3D11_RENDER_TARGET_VIEW_DESC color{};
+        pass.colors[0]->GetDesc(&color);
+        inside.colorFormat = static_cast<std::uint32_t>(color.Format);
+    }
+
+    if (pass.depthStencil != nullptr) {
+        D3D11_DEPTH_STENCIL_VIEW_DESC depth{};
+        pass.depthStencil->GetDesc(&depth);
+        inside.depthFormat = static_cast<std::uint32_t>(depth.Format);
+    }
+
+    return inside;
+}
+
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer->getSeconds();
 }
@@ -1249,7 +1320,10 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         context->DiscardView(pass.depthStencil);
     }
 
-    setViewportAndScissor(chain.swapchain->getSize().width, chain.swapchain->getSize().height);
+    pass.width = chain.swapchain->getSize().width;
+    pass.height = chain.swapchain->getSize().height;
+    pass.samples = swapchainSampleCount;
+    setViewportAndScissor(pass.width, pass.height);
 }
 
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
@@ -1293,6 +1367,10 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         }
     }
 
+    const Image sampled = desc.colors.empty() ? desc.depthStencil->image : desc.colors.front().image;
+    pass.width = extent.width;
+    pass.height = extent.height;
+    pass.samples = images.get(sampled.id).description.sampleCount;
     context->OMSetRenderTargets(pass.colorCount, pass.colors.data(), pass.depthStencil);
     setViewportAndScissor(extent.width, extent.height);
 }

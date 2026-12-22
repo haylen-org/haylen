@@ -1011,6 +1011,37 @@ class Device {
         std::string missing{};
     };
 
+    // The object of the graphics API behind an image of the device, its format and the state it rests in between the calls of the device: a `VkImage` with its `VkFormat` and its `VkImageLayout` on Vulkan, an `ID3D12Resource` with its `DXGI_FORMAT` and its `D3D12_RESOURCE_STATES` on Direct3D 12, an `ID3D11Resource` with its `DXGI_FORMAT` on Direct3D 11, an `id<MTLTexture>` with its `MTLPixelFormat` on Metal, the name of a texture or of a renderbuffer of a multisampled image with its internal format on OpenGL, OpenGL ES and WebGL2, and a `WGPUTexture` with its `WGPUTextureFormat` on WebGPU, where the APIs without states rest in 0. A view stands for the object of the image it views, with its own format on the APIs whose views keep one, and a frame of video that a browser hands as an external texture has no texture, so its handle is 0 on WebGPU. The id and the format of the image stand in for both on the null device.
+    struct NativeImage {
+        std::uint64_t handle = 0;
+        std::uint32_t format = 0;
+        std::uint32_t state = 0;
+    };
+
+    // The object of the graphics API behind a buffer of the device, the bytes before the buffer in it and the state it rests in between the calls of the device: a `VkBuffer` on Vulkan, an `ID3D12Resource` with its `D3D12_RESOURCE_STATES` on Direct3D 12, an `ID3D11Buffer` on Direct3D 11, an `id<MTLBuffer>` on Metal, the name of a buffer on OpenGL, OpenGL ES and WebGL2 and a `WGPUBuffer` on WebGPU, where the APIs without states rest in 0. A buffer that shares a native buffer with others starts at its offset. On Direct3D 12, a buffer that the device never writes between passes shares a resource that promotes from the common state on its own for what reads it, so it rests in 0 and its uses move nothing.
+    struct NativeBuffer {
+        std::uint64_t handle = 0;
+        std::uint64_t offset = 0;
+        std::uint32_t state = 0;
+    };
+
+    // An image or a buffer of the device that the commands of a native scope use, and the state of the graphics API that the scope asks for it as it begins or leaves it in as it ends: a `VkImageLayout` on Vulkan and a `D3D12_RESOURCE_STATES` on Direct3D 12, while every other API ignores the state.
+    struct NativeUse {
+        Image image{};
+        Buffer buffer{};
+        std::uint32_t state = 0;
+    };
+
+    // What a native scope hands the code that records into it: the object that records commands, a `VkCommandBuffer` on Vulkan, an `ID3D12GraphicsCommandList` on Direct3D 12, the `ID3D11DeviceContext` of the device on Direct3D 11, an `id<MTLCommandBuffer>` on Metal and a `WGPUCommandEncoder` on WebGPU, while OpenGL, OpenGL ES and WebGL2 record through their context, which is current on the frame thread. Inside a pass, the encoder of the pass, an `id<MTLRenderCommandEncoder>` on Metal and a `WGPURenderPassEncoder` on WebGPU, where the other APIs record the pass into the commands themselves, the target of the pass, the `VkRenderPass` of Vulkan, 0 where its passes render dynamically, the `D3D12_CPU_DESCRIPTOR_HANDLE` of the render target view of the first color of Direct3D 12 and the framebuffer of OpenGL, OpenGL ES and WebGL2, and the native formats of the first color and of the depth and the samples of the pass, so the code makes pipelines that draw into it, where the default framebuffer of a window names no format on OpenGL, OpenGL ES and WebGL2. Outside a pass the fields after the commands are 0, and every field is 0 where the frame records nothing, such as on a lost device or in a swapchain pass whose window shows nothing, where the code records nothing either.
+    struct NativeScope {
+        std::uint64_t commands = 0;
+        std::uint64_t encoder = 0;
+        std::uint64_t target = 0;
+        std::uint32_t colorFormat = 0;
+        std::uint32_t depthFormat = 0;
+        int samples = 0;
+    };
+
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
     enum class ReadbackLayout : std::uint8_t {
         Rgba8,
@@ -1035,6 +1066,14 @@ class Device {
 
     // The objects of the graphics API that the device draws with, which a runtime that draws with the same GPU takes, such as the XR runtime of the system.
     [[nodiscard]] virtual NativeHandles getNativeHandles() const noexcept = 0;
+
+    // The native object of an image or a buffer, which a plugin reads to work on it through the graphics API, such as a plugin that scales the image of a frame. Throws `ContractError` of the rule `MissingObject` for an object that does not exist.
+    [[nodiscard]] virtual NativeImage getNativeImage(Image image) const = 0;
+    [[nodiscard]] virtual NativeBuffer getNativeBuffer(Buffer buffer) const = 0;
+
+    // A native scope hands a plugin the commands of the frame, between passes or inside the pass that is open, so the plugin records commands of the graphics API itself, such as a pass of an SDK that scales the image of a frame or the draws of an interface. Between passes the device first ends what it records and makes every write of the frame visible to the scope, and moves each image and buffer that `uses` names into the state it asks for, while inside a pass the scope names none and keeps the attachments of the pass. Between the two calls every call that records, a pass, a draw, a dispatch, a write, a copy, a readback, a debug group or the commit, breaks the contract, and `endNativeScope` takes back the states that the scope left the images and buffers of its uses in, which name each of them once, makes every write of the scope visible to what follows and returns them to their resting states. A pass then goes on as it began, with the viewport and the scissor over its attachments, the default stencil reference and blend color and no pipeline or bindings. Throws `ContractError` of the rule `NativeScope` for a scope inside a scope, a bundle or a compute pass, for uses inside a pass, for an image or a buffer that `uses` names twice and for an end that leaves a use out or names one that the scope did not use, of the rule `MissingObject` for an object that does not exist, and with validation, on Direct3D 12, for a state that the debug layer finds the resource not in.
+    [[nodiscard]] virtual NativeScope beginNativeScope(std::span<const NativeUse> uses) = 0;
+    virtual void endNativeScope(std::span<const NativeUse> left) = 0;
 
     // The name of the GPU as its API reports it, or an empty text where it reports none.
     [[nodiscard]] virtual std::string getAdapterName() const = 0;

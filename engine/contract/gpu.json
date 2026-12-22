@@ -177,14 +177,95 @@
           "errors": ["unsupported"],
           "parameters": [],
           "returns": {"type": "enum<CaptureTool>", "documentation": "The capture tool."}
+        }
+      ]
+    },
+    {
+      "name": "NativeInterop",
+      "kind": "singleton",
+      "documentation": "The objects of the graphics API behind the GPU device and its images and buffers, and the native scopes that hand a plugin the commands of the frame, so a plugin records commands of the graphics API itself, such as an SDK that scales the image of a frame, a runtime of XR or the draws of a middleware of interfaces. An image or a buffer is named by the id that the services of the engine hand plugins with it. A scope between passes moves each image and buffer that it uses into the state of the graphics API that it asks for and takes back the states that the plugin leaves them in, while a scope inside a pass, such as the pass that the composer hands a frame source in `composite`, uses none and keeps the attachments of the pass. The states are a `VkImageLayout` on Vulkan and a `D3D12_RESOURCE_STATES` on Direct3D 12, and every other graphics API ignores them.",
+      "lua": {"reason": "The objects and the commands of a graphics API are reached only by native code, which no script runs."},
+      "absent": "This app has no GPU device.",
+      "structs": [
+        {
+          "name": "Image",
+          "documentation": "The native object of an image and the state it rests in between the calls of the device.",
+          "fields": [
+            {"name": "handle", "type": "u64", "documentation": "A `VkImage` on Vulkan, an `ID3D12Resource` on Direct3D 12, an `ID3D11Resource` on Direct3D 11, an `id<MTLTexture>` on Metal, the name of a texture, or of a renderbuffer of a multisampled image, on OpenGL, OpenGL ES and WebGL2, and a `WGPUTexture` on WebGPU, where a frame of video that a browser hands as an external texture has none and is 0. A view stands for the object of the image it views."},
+            {"name": "format", "type": "u32", "documentation": "The `VkFormat`, `DXGI_FORMAT`, `MTLPixelFormat`, internal format of OpenGL or `WGPUTextureFormat` of the image."},
+            {"name": "state", "type": "u32", "documentation": "The `VkImageLayout` or the `D3D12_RESOURCE_STATES` that the image rests in, or 0 on the graphics APIs without states."}
+          ]
         },
         {
-          "name": "getNativeHandles",
+          "name": "Buffer",
+          "documentation": "The native object of a buffer, where the buffer starts in it and the state it holds.",
+          "fields": [
+            {"name": "handle", "type": "u64", "documentation": "A `VkBuffer` on Vulkan, an `ID3D12Resource` on Direct3D 12, an `ID3D11Buffer` on Direct3D 11, an `id<MTLBuffer>` on Metal, the name of a buffer on OpenGL, OpenGL ES and WebGL2 and a `WGPUBuffer` on WebGPU."},
+            {"name": "offset", "type": "u64", "documentation": "The bytes before the buffer in the native object, which it shares with other buffers or with the copies of earlier frames."},
+            {"name": "state", "type": "u32", "documentation": "The `D3D12_RESOURCE_STATES` of the buffer on Direct3D 12, where a buffer that the device never writes between passes promotes from the common state on its own and holds 0, and 0 on every other graphics API."}
+          ]
+        },
+        {
+          "name": "Use",
+          "documentation": "An image or a buffer that a native scope uses, with the state that the scope asks for it as it begins or leaves it in as it ends.",
+          "fields": [
+            {"name": "image", "type": "u64", "documentation": "The id of the image, or 0 for a buffer."},
+            {"name": "buffer", "type": "u64", "documentation": "The id of the buffer, or 0 for an image."},
+            {"name": "state", "type": "u32", "documentation": "The `VkImageLayout` or the `D3D12_RESOURCE_STATES`, where the state the object rests in moves nothing, and 0 on every other graphics API."}
+          ]
+        },
+        {
+          "name": "Scope",
+          "documentation": "What a native scope hands the plugin. Every field is 0 where the frame records nothing, such as on a lost device or in a pass into a window that shows nothing, where the plugin records nothing either.",
+          "fields": [
+            {"name": "commands", "type": "u64", "documentation": "What records the commands: a `VkCommandBuffer` on Vulkan, an `ID3D12GraphicsCommandList` on Direct3D 12, the `ID3D11DeviceContext` of the device on Direct3D 11, an `id<MTLCommandBuffer>` on Metal and a `WGPUCommandEncoder` on WebGPU, while OpenGL, OpenGL ES and WebGL2 record through their context, which is current on the frame thread, and hold 0."},
+            {"name": "encoder", "type": "u64", "documentation": "Inside a pass, the `id<MTLRenderCommandEncoder>` of Metal or the `WGPURenderPassEncoder` of WebGPU that records the pass, and 0 elsewhere."},
+            {"name": "target", "type": "u64", "documentation": "Inside a pass, the `VkRenderPass` of Vulkan, 0 where its passes render dynamically, the `D3D12_CPU_DESCRIPTOR_HANDLE` of the render target view of the first color of Direct3D 12 and the framebuffer of OpenGL, OpenGL ES and WebGL2, and 0 elsewhere."},
+            {"name": "colorFormat", "type": "u32", "documentation": "Inside a pass, the native format of its first color, which the default framebuffer of a window names none of on OpenGL, OpenGL ES and WebGL2."},
+            {"name": "depthFormat", "type": "u32", "documentation": "Inside a pass, the native format of its depth, or 0 for a pass without one."},
+            {"name": "samples", "type": "u32", "documentation": "Inside a pass, the samples of each of its pixels."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getHandles",
           "documentation": "Returns the objects of the graphics API that the device draws with, which stay the same while the device lives.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
           "returns": {"type": "struct<NativeHandles>", "documentation": "The handles, whose fields that the graphics API does not have are 0."}
+        },
+        {
+          "name": "getImage",
+          "documentation": "Returns the native object of an image, its format and the state it rests in.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [{"name": "image", "type": "u64", "documentation": "The id of the image, which fails with `stale` once the image is gone."}],
+          "returns": {"type": "struct<Image>", "documentation": "The native image."}
+        },
+        {
+          "name": "getBuffer",
+          "documentation": "Returns the native object of a buffer, where the buffer starts in it and the state it holds, which changes as the frame records.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [{"name": "buffer", "type": "u64", "documentation": "The id of the buffer, which fails with `stale` once the buffer is gone."}],
+          "returns": {"type": "struct<Buffer>", "documentation": "The native buffer."}
+        },
+        {
+          "name": "beginScope",
+          "documentation": "Begins a native scope between the passes of the frame or inside the pass that is open. Between passes the device first ends what it records and makes every write of the frame visible to the scope, and moves each use into the state it asks for. Until `endScope`, every call of the engine that records, such as a pass, a draw or a copy, breaks the rules of the device. It fails with `invalid` for a scope inside a scope, a bundle or a compute pass, for uses inside a pass and for an image or a buffer that `uses` names twice or that names neither or both, and with `stale` for an image or a buffer that is gone.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [{"name": "uses", "type": "list<struct<Use>>", "documentation": "The images and buffers that the scope uses with the states it asks for, none inside a pass."}],
+          "returns": {"type": "struct<Scope>", "documentation": "What records the commands of the scope."}
+        },
+        {
+          "name": "endScope",
+          "documentation": "Ends the native scope, makes every write of the scope visible to what follows and returns each use to the state it rests in. A pass then goes on as it began, with the viewport and the scissor over its attachments, the default stencil reference and blend color and no pipeline or bindings. It fails with `invalid` without a scope, for an end that leaves out a use of the scope or names one that the scope did not use, and with validation on Direct3D 12 for a state that the debug layer finds a resource not in.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [{"name": "left", "type": "list<struct<Use>>", "documentation": "Each use of the scope once, with the state the plugin left it in."}]
         }
       ]
     }

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -83,6 +84,8 @@ class FrameRules final {
         pipeline.reset();
         computePass.reset();
         computePipeline.reset();
+        nativeScope.reset();
+        nativeUses.clear();
     }
 
     // Throws `ContractError` of the rule `PassOrder` for a pass or a compute pass that is open, and of the rule `Dispatch` on a device without `Capabilities::compute`.
@@ -157,6 +160,50 @@ class FrameRules final {
 
     // Throws what `dispatch` throws for the pass, the pipeline and the bindings, and of the rule `Dispatch` for arguments past the end of the buffer, for arguments that `BufferRules::checkIndirectDispatch` refuses and for the hazard of a buffer that the dispatch writes through its bindings.
     void dispatchIndirect(Device::Buffer handle, const BufferRules::Description& buffer, std::size_t offset);
+
+    // Throws `ContractError` of the rule `NativeScope` for a native scope that is open or that begins inside a bundle or a compute pass, for uses inside a pass and for a use that names an image and a buffer, neither, or one that another use names, and of the rule `MissingObject` for an image or a buffer that does not exist. A scope between passes counts every image and buffer it uses as written by the frame that records, stands between its passes like a compute pass, and a scope inside a pass keeps the pass open for when it ends. The functions `findImage` and `findBuffer` take an object and return its description, or null for one that does not exist.
+    template <typename FindImage, typename FindBuffer> void beginNativeScope(std::span<const Device::NativeUse> uses, const FindImage& findImage, const FindBuffer& findBuffer) {
+        if (nativeScope || computePass || isRecordingBundle() || (pass && !uses.empty())) {
+            throw ContractError(ContractError::Rule::NativeScope);
+        }
+
+        for (std::size_t index = 0; index < uses.size(); ++index) {
+            const Device::NativeUse& use = uses[index];
+            if (use.image.isValid() == use.buffer.isValid() || findUse(uses.first(index), use)) {
+                throw ContractError(ContractError::Rule::NativeScope);
+            }
+
+            if (use.image.isValid()) {
+                (void)ObjectRules::require(findImage(use.image));
+                noteWritten(frameImages, use.image.id);
+            } else {
+                (void)ObjectRules::require(findBuffer(use.buffer));
+                noteWritten(frameBuffers, use.buffer.id);
+            }
+        }
+
+        nativeUses.assign(uses.begin(), uses.end());
+        nativeScope = NativeScopeState{.insidePass = pass.has_value()};
+        if (!pass) {
+            interrupted = false;
+            ++passes;
+            lastPassSwapchain = false;
+        }
+    }
+
+    // Throws `ContractError` of the rule `NativeScope` without a native scope, and for states that leave out an image or a buffer that the scope used, name one twice or name one that it did not use. A scope inside a pass leaves the pass without a pipeline and its bindings.
+    void endNativeScope(std::span<const Device::NativeUse> left);
+
+    // Throws `ContractError` of the rule `NativeScope` when the validation of the graphics API found an image or a buffer in another state than the one that the end of a native scope declares.
+    static void requireDeclaredState(bool held) {
+        if (!held) {
+            throw ContractError(ContractError::Rule::NativeScope);
+        }
+    }
+
+    [[nodiscard]] bool isNativeScopeOpen() const noexcept {
+        return nativeScope.has_value();
+    }
 
     // Throws `ContractError` of the rule `PassOrder` without a pass, or with a pass or a compute pass when the rule is given, for the calls that only a pass or only the time between passes takes.
     void requirePass() const;
@@ -283,6 +330,14 @@ class FrameRules final {
     void endCapture();
 
   private:
+    // The native scope that is open and whether it began inside a pass, whose uses `nativeUses` keeps.
+    struct NativeScopeState {
+        bool insidePass = false;
+    };
+
+    // Whether a use among `uses` names the image or the buffer of `use`.
+    [[nodiscard]] static bool findUse(std::span<const Device::NativeUse> uses, const Device::NativeUse& use) noexcept;
+
     // A mip level and a layer of an image that a pass draws or resolves into.
     struct Subresource {
         Device::Image image{};
@@ -413,6 +468,9 @@ class FrameRules final {
     // The buffers that the dispatches write at the writable storage slots of the last compute bindings, which no indirect dispatch reads its arguments from, and the images they write at the storage image slots.
     std::array<Device::Buffer, Device::kMaxStorageBuffers> writtenBuffers{};
     std::array<Device::Image, Device::kMaxStorageImages> storedImages{};
+
+    std::optional<NativeScopeState> nativeScope;
+    std::vector<Device::NativeUse> nativeUses;
 
     // The ids of the buffers and the images that the frame that records wrote, which no readback reads before the commit of the frame.
     std::vector<std::uint64_t> frameBuffers;

@@ -61,6 +61,10 @@ class Device final : public gpu::Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
@@ -475,6 +479,8 @@ class Device final : public gpu::Device {
     WGPUComputePassEncoder computePass = nullptr;
     int passWidth = 0;
     int passHeight = 0;
+    // The formats and the samples of the pass that is open, which a native scope inside it hands over.
+    NativeScope nativePass{};
     std::uint64_t currentPipeline = 0;
     Bindings bindings;
     std::array<UniformBlock, kMaxBlocks> uniforms{};

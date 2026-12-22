@@ -40,6 +40,9 @@ class EncoderState final {
     // Gives the viewport and the scissor back the whole attachment, as a new pass has them.
     void resetViewport();
 
+    // Forgets what the encoder bound and sets the viewport, the scissor, the rasterizer, the stencil reference and the blend color that a pass begins with, after native commands recorded into the encoder.
+    void restore();
+
     void setPipeline(id<MTLRenderPipelineState> state);
     void setDepthStencil(id<MTLDepthStencilState> state);
     void setRasterizer(MTLCullMode cull, MTLWinding winding, float depthBias, float depthBiasSlope);

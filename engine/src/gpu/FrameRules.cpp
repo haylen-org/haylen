@@ -91,16 +91,52 @@ PipelineRules::Targets FrameRules::endBundle() {
     return targets;
 }
 
+// Every call that records breaks the contract while a native scope is open, since the commands belong to the scope.
 void FrameRules::requirePass() const {
+    if (nativeScope) {
+        throw ContractError(ContractError::Rule::NativeScope);
+    }
+
     if (!pass) {
         throw ContractError(ContractError::Rule::PassOrder);
     }
 }
 
 void FrameRules::requireNoPass(ContractError::Rule broken) const {
+    if (nativeScope) {
+        throw ContractError(ContractError::Rule::NativeScope);
+    }
+
     if (isInsidePass()) {
         throw ContractError(broken);
     }
+}
+
+void FrameRules::endNativeScope(std::span<const Device::NativeUse> left) {
+    if (!nativeScope || left.size() != nativeUses.size()) {
+        throw ContractError(ContractError::Rule::NativeScope);
+    }
+
+    for (std::size_t index = 0; index < left.size(); ++index) {
+        const Device::NativeUse& use = left[index];
+        if (!findUse(nativeUses, use) || findUse(left.first(index), use)) {
+            throw ContractError(ContractError::Rule::NativeScope);
+        }
+    }
+
+    if (nativeScope->insidePass) {
+        pipeline.reset();
+        bindingsApplied = false;
+        appliedBlocks = 0;
+        bufferBlocks = 0;
+    }
+
+    nativeScope.reset();
+    nativeUses.clear();
+}
+
+bool FrameRules::findUse(std::span<const Device::NativeUse> uses, const Device::NativeUse& use) noexcept {
+    return std::ranges::any_of(uses, [&use](const Device::NativeUse& other) { return use.image.isValid() ? other.image == use.image : other.buffer == use.buffer; });
 }
 
 // A compute pass stands between the passes of a frame like an offscreen pass, so a multisampled window keeps no color across it.
@@ -433,6 +469,10 @@ void FrameRules::requireDrawInputs(const PipelineRules::Description& applied) co
 
 // A group pushed inside a pass or a compute pass closes in that pass, and one pushed between passes closes between passes, the way every graphics API nests them.
 void FrameRules::pushDebugGroup(std::string_view name) {
+    if (nativeScope) {
+        throw ContractError(ContractError::Rule::NativeScope);
+    }
+
     if (isRecordingBundle()) {
         throw ContractError(ContractError::Rule::Bundle);
     }
@@ -446,6 +486,10 @@ void FrameRules::pushDebugGroup(std::string_view name) {
 }
 
 void FrameRules::popDebugGroup() {
+    if (nativeScope) {
+        throw ContractError(ContractError::Rule::NativeScope);
+    }
+
     if (isRecordingBundle()) {
         throw ContractError(ContractError::Rule::Bundle);
     }

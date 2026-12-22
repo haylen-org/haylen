@@ -18,7 +18,7 @@ void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequiremen
         {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &handles},
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &calls},
         {HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE, &viewMakers},
-        {HAYLEN_GPU_DEVICE_SERVICE, &gpu},
+        {HAYLEN_GPU_NATIVE_INTEROP_SERVICE, &gpu},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
         requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
@@ -165,7 +165,7 @@ std::uint64_t NativeDemoServices::getGpuAdapter() const {
 
     HaylenGpuNativeHandles device{};
     device.header.type = HAYLEN_GPU_NATIVE_HANDLES_TYPE;
-    static_cast<const HaylenGpuDeviceTable*>(gpu.table)->getNativeHandles(gpu.self, &device);
+    static_cast<const HaylenGpuNativeInteropTable*>(gpu.table)->getHandles(gpu.self, &device);
     return device.adapter;
 }
 

@@ -280,6 +280,134 @@ std::string Device::getAdapterName() const {
     return adapterName;
 }
 
+// A view stands for the resource of the image it views, which rests in the state of that image.
+Device::NativeImage Device::getNativeImage(Image image) const {
+    const ImageRecord& viewing = images.get(image.id);
+    const ImageRecord& record = viewing.description.isView() ? images.get(viewing.description.viewed.id) : viewing;
+    return {.handle = reinterpret_cast<std::uintptr_t>(record.resource.Get()), .format = static_cast<std::uint32_t>(Formats::getResourceFormat(record.description.format)), .state = static_cast<std::uint32_t>(record.home)};
+}
+
+// A buffer that the device writes between passes holds the state that the list of the frame gave it, and every other buffer shares a resource that promotes from the common state on its own for what reads it.
+Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
+    const BufferRecord& record = buffers.get(buffer.id);
+    const D3D12_RESOURCE_STATES state = isWrittenBetweenPasses(record.description) ? getListState(record) : D3D12_RESOURCE_STATE_COMMON;
+    return {.handle = reinterpret_cast<std::uintptr_t>(record.resource.Get()), .offset = record.range.offset, .state = static_cast<std::uint32_t>(state)};
+}
+
+// Between passes the scope records into the list of the passes after a barrier over every unordered access, with each image of its uses moved out of the state it rests in and each buffer that the device writes between passes out of its state in the list. Inside a pass it records into the render pass, whose targets stay bound. With validation, the debug layer checks that every resource is in the state that the scope says it leaves it in.
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    rules.beginNativeScope(uses, [this](Image image) { return findImage(image); }, [this](Buffer buffer) { return findBuffer(buffer); });
+    openFrame();
+    const auto list = reinterpret_cast<std::uintptr_t>(commands.Get());
+    if (rules.isPassOpen()) {
+        if (skipping) {
+            return {};
+        }
+
+        NativeScope inside = pass.native;
+        inside.commands = list;
+        return inside;
+    }
+
+    moveNativeUses(uses, false);
+    return {.commands = list};
+}
+
+void Device::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    const bool insidePass = rules.isPassOpen();
+    rules.endNativeScope(left);
+    if (insidePass && skipping) {
+        return;
+    }
+
+    if (!insidePass) {
+        checkNativeStates(left);
+        moveNativeUses(left, true);
+    }
+
+    restoreListState();
+    if (insidePass) {
+        setViewportAndScissor(pass.width, pass.height);
+    }
+}
+
+// The uses name each resource once, and a view moves the whole resource of the image it views. The list keeps the state that each buffer held before the scope, which no call of the device changes while the scope is open, and the buffer returns to it.
+void Device::moveNativeUses(std::span<const NativeUse> uses, bool leaving) {
+    nativeBarriers.clear();
+    D3D12_RESOURCE_BARRIER everyWrite{};
+    everyWrite.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+    nativeBarriers.push_back(everyWrite);
+
+    for (const NativeUse& use : uses) {
+        const auto asked = static_cast<D3D12_RESOURCE_STATES>(use.state);
+        if (use.image.isValid()) {
+            const ImageRules::Description& description = images.get(use.image.id).description;
+            const ImageRecord& record = images.get(description.isView() ? description.viewed.id : use.image.id);
+            if (asked != record.home) {
+                nativeBarriers.push_back(leaving ? makeTransition(record.resource.Get(), asked, record.home) : makeTransition(record.resource.Get(), record.home, asked));
+            }
+            continue;
+        }
+
+        BufferRecord& record = buffers.get(use.buffer.id);
+        if (!isWrittenBetweenPasses(record.description)) {
+            continue;
+        }
+
+        const D3D12_RESOURCE_STATES held = getListState(record);
+        setListState(record, held);
+        if (asked != held) {
+            nativeBarriers.push_back(leaving ? makeTransition(record.resource.Get(), asked, held) : makeTransition(record.resource.Get(), held, asked));
+        }
+    }
+
+    commands->ResourceBarrier(static_cast<UINT>(nativeBarriers.size()), nativeBarriers.data());
+}
+
+// The debug layer knows the state that each resource is in at this point of the list only while validation is on, and a native scope that leaves an image or a buffer that the device moves in another state than it says breaks the contract, while the other buffers promote and decay on their own.
+void Device::checkNativeStates(std::span<const NativeUse> uses) {
+    if (infoQueue == nullptr) {
+        return;
+    }
+
+    ComPtr<ID3D12DebugCommandList> debugList;
+    if (FAILED(commands.As(&debugList))) {
+        return;
+    }
+
+    for (const NativeUse& use : uses) {
+        ID3D12Resource* resource = nullptr;
+        if (use.image.isValid()) {
+            const ImageRules::Description& description = images.get(use.image.id).description;
+            resource = images.get(description.isView() ? description.viewed.id : use.image.id).resource.Get();
+        } else if (const BufferRecord& record = buffers.get(use.buffer.id); isWrittenBetweenPasses(record.description)) {
+            resource = record.resource.Get();
+        } else {
+            continue;
+        }
+
+        FrameRules::requireDeclaredState(debugList->AssertResourceState(resource, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, use.state) != FALSE);
+    }
+}
+
+// Native code may set anything the list holds, so the list takes the heaps, the blend factor and the stencil reference of the device again, and the next draws and dispatches bind their state again.
+void Device::restoreListState() {
+    bound = {};
+    setHeaps();
+    blendColor = {};
+    stencilReference = 0;
+    commands->OMSetBlendFactor(blendColor.data());
+    commands->OMSetStencilRef(stencilReference);
+}
+
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer->getSeconds();
 }
@@ -1505,7 +1633,10 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     depth.StencilEndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
 
     commands->BeginRenderPass(1, &color, &depth, D3D12_RENDER_PASS_FLAG_NONE);
-    setViewportAndScissor(chain.swapchain->getSize().width, chain.swapchain->getSize().height);
+    pass.width = chain.swapchain->getSize().width;
+    pass.height = chain.swapchain->getSize().height;
+    pass.native = {.target = color.cpuDescriptor.ptr, .colorFormat = static_cast<std::uint32_t>(swapchainColor), .depthFormat = static_cast<std::uint32_t>(depthFormat), .samples = pipelineSampleCount};
+    setViewportAndScissor(pass.width, pass.height);
 }
 
 // The subresources that the pass draws and resolves into leave the state that shaders read for the pass, the two planes of a depth stencil image with a stencil each, and the barriers that bring them back wait for its end, so its draws sample the other mip levels and layers of the same images. A multisampled color resolves as its render pass ends, which tile GPUs do without writing the samples back to memory, and a multisampled depth that resolves keeps its samples past the render pass for `resolveDepth`, whatever its store says.
@@ -1583,6 +1714,22 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     }
 
     commands->BeginRenderPass(static_cast<UINT>(desc.colors.size()), colors.data(), desc.depthStencil ? &depth : nullptr, D3D12_RENDER_PASS_FLAG_NONE);
+    pass.width = extent.width;
+    pass.height = extent.height;
+    pass.native = {};
+    if (!desc.colors.empty()) {
+        const ImageRules::Description& first = images.get(desc.colors.front().image.id).description;
+        pass.native.target = colors.front().cpuDescriptor.ptr;
+        pass.native.colorFormat = static_cast<std::uint32_t>(Formats::getViewFormat(first.format));
+        pass.native.samples = first.sampleCount;
+    }
+
+    if (desc.depthStencil) {
+        const ImageRules::Description& depthImage = images.get(desc.depthStencil->image.id).description;
+        pass.native.depthFormat = static_cast<std::uint32_t>(Formats::getDepthFormat(depthImage.format));
+        pass.native.samples = depthImage.sampleCount;
+    }
+
     setViewportAndScissor(extent.width, extent.height);
 }
 

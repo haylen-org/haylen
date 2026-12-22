@@ -96,6 +96,43 @@ NativeHandles NullDevice::getNativeHandles() const noexcept {
     return {};
 }
 
+Device::NativeImage NullDevice::getNativeImage(Image image) const {
+    const ImageRules::Description& description = getImage(image);
+    return {.handle = image.id, .format = static_cast<std::uint32_t>(description.format)};
+}
+
+Device::NativeBuffer NullDevice::getNativeBuffer(Buffer buffer) const {
+    (void)ObjectRules::require(findBuffer(buffer));
+    return {.handle = buffer.id};
+}
+
+// What the scope wrote is visible to every use after it, as the barrier of a real device makes it, so the accesses of what it used start again.
+Device::NativeScope NullDevice::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    rules.beginNativeScope(uses, [this](Image image) { return findImage(image); }, [this](Buffer buffer) { return findBuffer(buffer); });
+    for (const NativeUse& use : uses) {
+        if (use.buffer.isValid()) {
+            getBuffer(use.buffer).access = {};
+        } else {
+            std::ranges::fill(images.get(use.image.id).levels, AccessState{});
+        }
+    }
+
+    ++currentFrame.nativeScopes;
+    return {};
+}
+
+void NullDevice::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.endNativeScope(left);
+}
+
 std::string NullDevice::getAdapterName() const {
     return {};
 }
@@ -316,6 +353,11 @@ const BufferRules::Description* NullDevice::bindBuffer(Buffer buffer) noexcept {
 
     state->stream.bind(frame);
     return &state->description;
+}
+
+const BufferRules::Description* NullDevice::findBuffer(Buffer buffer) const noexcept {
+    const BufferState* state = buffers.find(buffer.id);
+    return state == nullptr ? nullptr : &state->description;
 }
 
 const SamplerRules::Description* NullDevice::findSampler(Sampler sampler) const noexcept {

@@ -61,6 +61,10 @@ class Device final : public gpu::Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
@@ -219,6 +223,7 @@ class Device final : public gpu::Device {
         int width = 0;
         int height = 0;
         Gl::Uint framebuffer = 0;
+        bool srgb = false;
         std::array<ColorAttachment, kMaxColorTargets> colors{};
         std::size_t colorCount = 0;
         std::optional<DepthStencilAttachment> depthStencil;
@@ -297,6 +302,8 @@ class Device final : public gpu::Device {
     void endWindowFrame() noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
+    void applyPassDefaults();
+    [[nodiscard]] NativeScope describeNativePass() const;
     void beginSwapchainPass(const PassDesc& desc);
     void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void loadAttachments();

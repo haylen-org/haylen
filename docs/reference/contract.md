@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 215 of the contract.
+The engine follows version 216 of the contract.
 
 ## The context ai
 
@@ -2444,7 +2444,6 @@ In Lua: Scripts read the graphics API, the capabilities and the capture tool of 
 | `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs, whose code of a shader package it reads. |
 | `getCapabilities()` | `struct<Capabilities>` | `frame` | None | Returns what the device can do. |
 | `getCaptureTool()` | `enum<CaptureTool>` | `frame` | `unsupported` | Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`. |
-| `getNativeHandles()` | `struct<NativeHandles>` | `frame` | None | Returns the objects of the graphics API that the device draws with, which stay the same while the device lives. |
 
 #### The struct `Device.Capabilities` of gpu
 
@@ -2489,6 +2488,65 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
 | `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
+
+### `haylen.gpu.NativeInterop`
+
+A singleton service. The objects of the graphics API behind the GPU device and its images and buffers, and the native scopes that hand a plugin the commands of the frame, so a plugin records commands of the graphics API itself, such as an SDK that scales the image of a frame, a runtime of XR or the draws of a middleware of interfaces. An image or a buffer is named by the id that the services of the engine hand plugins with it. A scope between passes moves each image and buffer that it uses into the state of the graphics API that it asks for and takes back the states that the plugin leaves them in, while a scope inside a pass, such as the pass that the composer hands a frame source in `composite`, uses none and keeps the attachments of the pass. The states are a `VkImageLayout` on Vulkan and a `D3D12_RESOURCE_STATES` on Direct3D 12, and every other graphics API ignores them. The C++ layer calls it through `gpu::NativeInteropClient` and implements it through `gpu::NativeInteropProvider`.
+
+Without a provider: This app has no GPU device.
+
+In Lua: The objects and the commands of a graphics API are reached only by native code, which no script runs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getHandles()` | `struct<NativeHandles>` | `frame` | None | Returns the objects of the graphics API that the device draws with, which stay the same while the device lives. |
+| `getImage(image: u64)` | `struct<Image>` | `frame` | `stale`, `unsupported` | Returns the native object of an image, its format and the state it rests in. |
+| `getBuffer(buffer: u64)` | `struct<Buffer>` | `frame` | `stale`, `unsupported` | Returns the native object of a buffer, where the buffer starts in it and the state it holds, which changes as the frame records. |
+| `beginScope(uses: list<struct<Use>>)` | `struct<Scope>` | `frame` | `invalid`, `stale`, `unsupported` | Begins a native scope between the passes of the frame or inside the pass that is open. Between passes the device first ends what it records and makes every write of the frame visible to the scope, and moves each use into the state it asks for. Until `endScope`, every call of the engine that records, such as a pass, a draw or a copy, breaks the rules of the device. It fails with `invalid` for a scope inside a scope, a bundle or a compute pass, for uses inside a pass and for an image or a buffer that `uses` names twice or that names neither or both, and with `stale` for an image or a buffer that is gone. |
+| `endScope(left: list<struct<Use>>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Ends the native scope, makes every write of the scope visible to what follows and returns each use to the state it rests in. A pass then goes on as it began, with the viewport and the scissor over its attachments, the default stencil reference and blend color and no pipeline or bindings. It fails with `invalid` without a scope, for an end that leaves out a use of the scope or names one that the scope did not use, and with validation on Direct3D 12 for a state that the debug layer finds a resource not in. |
+
+#### The struct `NativeInterop.Image` of gpu
+
+The native object of an image and the state it rests in between the calls of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handle` | `u64` | A `VkImage` on Vulkan, an `ID3D12Resource` on Direct3D 12, an `ID3D11Resource` on Direct3D 11, an `id<MTLTexture>` on Metal, the name of a texture, or of a renderbuffer of a multisampled image, on OpenGL, OpenGL ES and WebGL2, and a `WGPUTexture` on WebGPU, where a frame of video that a browser hands as an external texture has none and is 0. A view stands for the object of the image it views. |
+| `format` | `u32` | The `VkFormat`, `DXGI_FORMAT`, `MTLPixelFormat`, internal format of OpenGL or `WGPUTextureFormat` of the image. |
+| `state` | `u32` | The `VkImageLayout` or the `D3D12_RESOURCE_STATES` that the image rests in, or 0 on the graphics APIs without states. |
+
+#### The struct `NativeInterop.Buffer` of gpu
+
+The native object of a buffer, where the buffer starts in it and the state it holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handle` | `u64` | A `VkBuffer` on Vulkan, an `ID3D12Resource` on Direct3D 12, an `ID3D11Buffer` on Direct3D 11, an `id<MTLBuffer>` on Metal, the name of a buffer on OpenGL, OpenGL ES and WebGL2 and a `WGPUBuffer` on WebGPU. |
+| `offset` | `u64` | The bytes before the buffer in the native object, which it shares with other buffers or with the copies of earlier frames. |
+| `state` | `u32` | The `D3D12_RESOURCE_STATES` of the buffer on Direct3D 12, where a buffer that the device never writes between passes promotes from the common state on its own and holds 0, and 0 on every other graphics API. |
+
+#### The struct `NativeInterop.Use` of gpu
+
+An image or a buffer that a native scope uses, with the state that the scope asks for it as it begins or leaves it in as it ends.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `u64` | The id of the image, or 0 for a buffer. |
+| `buffer` | `u64` | The id of the buffer, or 0 for an image. |
+| `state` | `u32` | The `VkImageLayout` or the `D3D12_RESOURCE_STATES`, where the state the object rests in moves nothing, and 0 on every other graphics API. |
+
+#### The struct `NativeInterop.Scope` of gpu
+
+What a native scope hands the plugin. Every field is 0 where the frame records nothing, such as on a lost device or in a pass into a window that shows nothing, where the plugin records nothing either.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `commands` | `u64` | What records the commands: a `VkCommandBuffer` on Vulkan, an `ID3D12GraphicsCommandList` on Direct3D 12, the `ID3D11DeviceContext` of the device on Direct3D 11, an `id<MTLCommandBuffer>` on Metal and a `WGPUCommandEncoder` on WebGPU, while OpenGL, OpenGL ES and WebGL2 record through their context, which is current on the frame thread, and hold 0. |
+| `encoder` | `u64` | Inside a pass, the `id<MTLRenderCommandEncoder>` of Metal or the `WGPURenderPassEncoder` of WebGPU that records the pass, and 0 elsewhere. |
+| `target` | `u64` | Inside a pass, the `VkRenderPass` of Vulkan, 0 where its passes render dynamically, the `D3D12_CPU_DESCRIPTOR_HANDLE` of the render target view of the first color of Direct3D 12 and the framebuffer of OpenGL, OpenGL ES and WebGL2, and 0 elsewhere. |
+| `colorFormat` | `u32` | Inside a pass, the native format of its first color, which the default framebuffer of a window names none of on OpenGL, OpenGL ES and WebGL2. |
+| `depthFormat` | `u32` | Inside a pass, the native format of its depth, or 0 for a pass without one. |
+| `samples` | `u32` | Inside a pass, the samples of each of its pixels. |
 
 ## The context graphics
 

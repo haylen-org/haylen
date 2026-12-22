@@ -66,6 +66,10 @@ class Device final : public gpu::Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
@@ -321,6 +325,10 @@ class Device final : public gpu::Device {
         UINT storageLevelCount = 0;
         std::array<ID3D12Resource*, kMaxStorageBuffers + kMaxStorageImages> unorderedAccesses{};
         UINT unorderedAccessCount = 0;
+        // The size of the pass and what a native scope inside it hands over: the view of its first color, the formats it draws in and its samples.
+        int width = 0;
+        int height = 0;
+        NativeScope native{};
     };
 
     static void enableDebugLayers(bool validation);
@@ -374,6 +382,9 @@ class Device final : public gpu::Device {
     void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void resolveDepth();
     void setViewportAndScissor(int width, int height);
+    void moveNativeUses(std::span<const NativeUse> uses, bool leaving);
+    void checkNativeStates(std::span<const NativeUse> uses);
+    void restoreListState();
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makeTextureView(ID3D12Resource& resource, const ImageRules::Description& description);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makePlaneView(ID3D12Resource& resource, DXGI_FORMAT format, UINT plane);
@@ -496,6 +507,8 @@ class Device final : public gpu::Device {
     bool skipping = false;
     std::array<float, 4> blendColor{};
     UINT stencilReference = 0;
+    // The barriers that move the uses of a native scope.
+    std::vector<D3D12_RESOURCE_BARRIER> nativeBarriers;
     std::string markerText;
     // The footprints of the pixels that a copy stages and the barriers of the layers of a mip level that a generation draws into, which keep their storage, so writing the same images and generating their mip levels every frame allocates nothing.
     std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> footprints;

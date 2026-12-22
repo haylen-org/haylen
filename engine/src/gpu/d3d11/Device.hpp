@@ -60,6 +60,10 @@ class Device final : public gpu::Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
@@ -309,6 +313,9 @@ class Device final : public gpu::Device {
         ID3D11DepthStencilView* depthStencil = nullptr;
         bool discardDepthStencil = false;
         bool labeled = false;
+        int width = 0;
+        int height = 0;
+        int samples = 1;
     };
 
     // The swapchain of a surface, the window or one that `addSurface` made, with the views that its passes draw into and whether the frame drew into it. The window keeps its place while it has no surface, and a surface makes its swapchain once it has pixels.
@@ -342,6 +349,7 @@ class Device final : public gpu::Device {
     void releaseChain(SurfaceChain& chain);
     void unbindTextures();
     void setViewportAndScissor(int width, int height);
+    [[nodiscard]] NativeScope describeNativePass() const;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);

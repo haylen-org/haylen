@@ -7,7 +7,7 @@
 
 namespace haylen::gpu {
 
-// A call that breaks the contract of `gpu::Device`, such as a draw outside a pass or a buffer that does not exist, which only a bug of the engine or of a port makes. Its message tells the person to report it, and the rule that the call breaks is a value for the code that checks the contract, never part of the message. A call that would race with the GPU names its hazard with the label of the pass and the label of the buffer or image it reaches, for the code and the person that fix it.
+// A call that breaks the contract of `gpu::Device`, such as a draw outside a pass or a buffer that does not exist, which only a bug of the engine, of a port or of a plugin that records native commands makes. Its message tells the person to report it, and the rule that the call breaks is a value for the code that checks the contract, never part of the message. A call that would race with the GPU names its hazard with the label of the pass and the label of the buffer or image it reaches, for the code and the person that fix it.
 class ContractError final : public std::logic_error {
   public:
     enum class Rule : std::uint8_t {
@@ -35,6 +35,7 @@ class ContractError final : public std::logic_error {
         DebugGroup,
         Capture,
         Context,
+        NativeScope,
     };
 
     // The race that a call would start: a read of what a command wrote before anything makes it visible, a write over what the same command or pass writes, a draw that samples what its pass draws into, and an access past the end of a buffer or an image.

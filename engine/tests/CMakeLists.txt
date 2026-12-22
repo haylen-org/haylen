@@ -300,6 +300,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ExternalTextureTests.cpp
   graphics/FrameComposerTests.cpp
   graphics/FrameSourcesTests.cpp
+  graphics/NativeInteropTests.cpp
   graphics/GradientTests.cpp
   graphics/RenderGraphTests.cpp
   graphics/GizmoInputTests.cpp

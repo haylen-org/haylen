@@ -28,6 +28,22 @@ gpu::NativeHandles OffscreenSwapchain::getNativeHandles() const noexcept {
     return device->getNativeHandles();
 }
 
+gpu::Device::NativeImage OffscreenSwapchain::getNativeImage(Image image) const {
+    return device->getNativeImage(image);
+}
+
+gpu::Device::NativeBuffer OffscreenSwapchain::getNativeBuffer(Buffer buffer) const {
+    return device->getNativeBuffer(buffer);
+}
+
+gpu::Device::NativeScope OffscreenSwapchain::beginNativeScope(std::span<const NativeUse> uses) {
+    return device->beginNativeScope(uses);
+}
+
+void OffscreenSwapchain::endNativeScope(std::span<const NativeUse> left) {
+    device->endNativeScope(left);
+}
+
 std::string OffscreenSwapchain::getAdapterName() const {
     return device->getAdapterName();
 }

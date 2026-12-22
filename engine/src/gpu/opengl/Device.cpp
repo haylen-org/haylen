@@ -469,6 +469,81 @@ std::string Device::getAdapterName() const {
     return adapterName;
 }
 
+Device::NativeImage Device::getNativeImage(Image image) const {
+    const ImageRecord& record = images.get(image.id);
+    return {.handle = record.name, .format = record.pixel.internalFormat};
+}
+
+Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
+    return {.handle = buffers.get(buffer.id).name};
+}
+
+// The scope records through the context, which holds the framebuffer of the pass that is open. Native code may change any state of the context, so the scope ends with the state cache sending every state again and with a barrier over every kind of access, which orders the writes of image units and storage blocks of the scope before what reads them later.
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    rules.beginNativeScope(uses, [this](Image image) { return findImage(image); }, [this](Buffer buffer) { return findBuffer(buffer); });
+    beginFrame();
+    if (!rules.isPassOpen()) {
+        return {};
+    }
+
+    if (pass.skipped) {
+        return {};
+    }
+
+    return describeNativePass();
+}
+
+void Device::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    const bool insidePass = rules.isPassOpen();
+    rules.endNativeScope(left);
+    if (insidePass && pass.skipped) {
+        return;
+    }
+
+    if (gl.getFeatures().compute) {
+        gl.memoryBarrier(Gl::kAllBarrierBits);
+    }
+
+    state.reset();
+    applied = nullptr;
+    appliedUnits = 0;
+    drawUnits.fill({});
+    if (!insidePass) {
+        return;
+    }
+
+    state.setRowsFlipped(!pass.upright);
+    state.bindDrawFramebuffer(pass.framebuffer);
+    state.setFramebufferSrgb(pass.srgb);
+    applyPassDefaults();
+}
+
+// The default framebuffer of a window names no format, so a pass into the swapchain hands formats of 0 and the samples of the surface.
+Device::NativeScope Device::describeNativePass() const {
+    NativeScope inside{.target = pass.framebuffer, .samples = pass.swapchain ? surfaceSamples : 1};
+    if (pass.colorCount > 0) {
+        const ImageRecord& color = images.get(pass.colors.front().image.id);
+        inside.colorFormat = color.pixel.internalFormat;
+        inside.samples = color.description.sampleCount;
+    }
+
+    if (pass.depthStencil) {
+        const ImageRecord& depth = images.get(pass.depthStencil->image.id);
+        inside.depthFormat = depth.pixel.internalFormat;
+        inside.samples = depth.description.sampleCount;
+    }
+
+    return inside;
+}
+
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer.getSeconds();
 }
@@ -1240,6 +1315,10 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
         pass.grouped = true;
     }
 
+    applyPassDefaults();
+}
+
+void Device::applyPassDefaults() {
     state.setViewport({.x = 0, .y = 0, .width = pass.width, .height = pass.height});
     state.setScissorTest(false);
     state.applyStencilReference(0);
@@ -1288,6 +1367,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 
     timer.beginPass();
+    pass.framebuffer = framebuffer;
     state.bindDrawFramebuffer(framebuffer);
     state.setFramebufferSrgb(false);
 
@@ -1340,6 +1420,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     const ImageRecord* first = desc.colors.empty() ? nullptr : &images.get(desc.colors.front().image.id);
     const bool external = first != nullptr && first->description.framebuffer;
     pass.framebuffer = external ? first->name : framebuffers.get(key, desc.label);
+    pass.srgb = srgb;
     timer.beginPass();
     state.bindDrawFramebuffer(pass.framebuffer);
     state.setFramebufferSrgb(srgb);

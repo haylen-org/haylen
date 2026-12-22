@@ -110,6 +110,7 @@ class NullDevice final : public Device {
         std::vector<PassRecord> passes;
         std::vector<BarrierRecord> barriers;
         int computePasses = 0;
+        int nativeScopes = 0;
         int dispatches = 0;
         int imageWrites = 0;
         std::size_t imageWriteBytes = 0;
@@ -133,6 +134,12 @@ class NullDevice final : public Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+
+    // The id of an image or a buffer stands in for its native object and the format of an image for its native format, and every object rests in the state 0. A native scope hands no commands, since the device records none.
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
@@ -433,6 +440,7 @@ class NullDevice final : public Device {
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);
     [[nodiscard]] const BufferState& getBuffer(Buffer buffer) const;
     [[nodiscard]] const BufferRules::Description* bindBuffer(Buffer buffer) noexcept;
+    [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
     [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] const ImageRules::Description& getImage(Image image) const;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `d181ed6fcb0cb42c168a40a4d70c7f25874f4c2302b3dc17e344834df3056600`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `a7fa3ba7a7a69f64e9a20a7f9eec741d65022e972048e80dae2718dd2b0f9301`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -92,6 +92,53 @@ typedef struct HaylenGpuDeviceCapabilities {
 // The id of the type of `HaylenGpuDeviceCapabilities`, the hash of `haylen.gpu.Device.Capabilities`.
 static const uint64_t HAYLEN_GPU_DEVICE_CAPABILITIES_TYPE = 0xC35E0F1D9D0ECBA0ULL;
 
+// The native object of an image and the state it rests in between the calls of the device.
+typedef struct HaylenGpuNativeInteropImage {
+    HaylenStruct header;
+    uint64_t handle;
+    uint32_t format;
+    uint32_t state;
+} HaylenGpuNativeInteropImage;
+
+// The id of the type of `HaylenGpuNativeInteropImage`, the hash of `haylen.gpu.NativeInterop.Image`.
+static const uint64_t HAYLEN_GPU_NATIVE_INTEROP_IMAGE_TYPE = 0xCFA90366F7A9992DULL;
+
+// The native object of a buffer, where the buffer starts in it and the state it holds.
+typedef struct HaylenGpuNativeInteropBuffer {
+    HaylenStruct header;
+    uint64_t handle;
+    uint64_t offset;
+    uint32_t state;
+} HaylenGpuNativeInteropBuffer;
+
+// The id of the type of `HaylenGpuNativeInteropBuffer`, the hash of `haylen.gpu.NativeInterop.Buffer`.
+static const uint64_t HAYLEN_GPU_NATIVE_INTEROP_BUFFER_TYPE = 0xADE1C9F6091840EAULL;
+
+// An image or a buffer that a native scope uses, with the state that the scope asks for it as it begins or leaves it in as it ends.
+typedef struct HaylenGpuNativeInteropUse {
+    HaylenStruct header;
+    uint64_t image;
+    uint64_t buffer;
+    uint32_t state;
+} HaylenGpuNativeInteropUse;
+
+// The id of the type of `HaylenGpuNativeInteropUse`, the hash of `haylen.gpu.NativeInterop.Use`.
+static const uint64_t HAYLEN_GPU_NATIVE_INTEROP_USE_TYPE = 0x55E6CEA428FE3513ULL;
+
+// What a native scope hands the plugin. Every field is 0 where the frame records nothing, such as on a lost device or in a pass into a window that shows nothing, where the plugin records nothing either.
+typedef struct HaylenGpuNativeInteropScope {
+    HaylenStruct header;
+    uint64_t commands;
+    uint64_t encoder;
+    uint64_t target;
+    uint32_t colorFormat;
+    uint32_t depthFormat;
+    uint32_t samples;
+} HaylenGpuNativeInteropScope;
+
+// The id of the type of `HaylenGpuNativeInteropScope`, the hash of `haylen.gpu.NativeInterop.Scope`.
+static const uint64_t HAYLEN_GPU_NATIVE_INTEROP_SCOPE_TYPE = 0x2AA9E9DD9FBE19B4ULL;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGpuDeviceTable`.
 static const char HAYLEN_GPU_DEVICE_SERVICE[] = "haylen.gpu.Device";
 
@@ -105,9 +152,24 @@ typedef struct HaylenGpuDeviceTable {
     void (*getCapabilities)(void* self, HaylenGpuDeviceCapabilities* result);
     // Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`.
     HaylenResult (*getCaptureTool)(void* self, uint32_t* result, HaylenError* error);
-    // Returns the objects of the graphics API that the device draws with, which stay the same while the device lives.
-    void (*getNativeHandles)(void* self, HaylenGpuNativeHandles* result);
 } HaylenGpuDeviceTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGpuNativeInteropTable`.
+static const char HAYLEN_GPU_NATIVE_INTEROP_SERVICE[] = "haylen.gpu.NativeInterop";
+
+// The objects of the graphics API behind the GPU device and its images and buffers, and the native scopes that hand a plugin the commands of the frame, so a plugin records commands of the graphics API itself, such as an SDK that scales the image of a frame, a runtime of XR or the draws of a middleware of interfaces. An image or a buffer is named by the id that the services of the engine hand plugins with it. A scope between passes moves each image and buffer that it uses into the state of the graphics API that it asks for and takes back the states that the plugin leaves them in, while a scope inside a pass, such as the pass that the composer hands a frame source in `composite`, uses none and keeps the attachments of the pass. The states are a `VkImageLayout` on Vulkan and a `D3D12_RESOURCE_STATES` on Direct3D 12, and every other graphics API ignores them.
+typedef struct HaylenGpuNativeInteropTable {
+    // Returns the objects of the graphics API that the device draws with, which stay the same while the device lives.
+    void (*getHandles)(void* self, HaylenGpuNativeHandles* result);
+    // Returns the native object of an image, its format and the state it rests in.
+    HaylenResult (*getImage)(void* self, uint64_t image, HaylenGpuNativeInteropImage* result, HaylenError* error);
+    // Returns the native object of a buffer, where the buffer starts in it and the state it holds, which changes as the frame records.
+    HaylenResult (*getBuffer)(void* self, uint64_t buffer, HaylenGpuNativeInteropBuffer* result, HaylenError* error);
+    // Begins a native scope between the passes of the frame or inside the pass that is open. Between passes the device first ends what it records and makes every write of the frame visible to the scope, and moves each use into the state it asks for. Until `endScope`, every call of the engine that records, such as a pass, a draw or a copy, breaks the rules of the device. It fails with `invalid` for a scope inside a scope, a bundle or a compute pass, for uses inside a pass and for an image or a buffer that `uses` names twice or that names neither or both, and with `stale` for an image or a buffer that is gone.
+    HaylenResult (*beginScope)(void* self, const HaylenGpuNativeInteropUse* uses, size_t usesCount, HaylenGpuNativeInteropScope* result, HaylenError* error);
+    // Ends the native scope, makes every write of the scope visible to what follows and returns each use to the state it rests in. A pass then goes on as it began, with the viewport and the scissor over its attachments, the default stencil reference and blend color and no pipeline or bindings. It fails with `invalid` without a scope, for an end that leaves out a use of the scope or names one that the scope did not use, and with validation on Direct3D 12 for a state that the debug layer finds a resource not in.
+    HaylenResult (*endScope)(void* self, const HaylenGpuNativeInteropUse* left, size_t leftCount, HaylenError* error);
+} HaylenGpuNativeInteropTable;
 
 #ifdef __cplusplus
 }

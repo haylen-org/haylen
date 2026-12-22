@@ -1170,6 +1170,51 @@ TEST_F(NullDeviceTest, BalancesDebugGroupsWithinTheirPasses) {
     EXPECT_NO_THROW(device.commit());
 }
 
+// A native scope stands between passes with the images and buffers it uses, or inside a pass without any, and every call that records waits for its end, which names each use once, while a pass goes on after it without its pipeline.
+TEST_F(NullDeviceTest, ChecksTheNativeScopesBetweenAndInsidePasses) {
+    NullDevice device;
+    const Device::Image target = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    const Device::Buffer buffer = device.makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Dynamic, .label = "vertices"});
+    const Device::NativeImage native = device.getNativeImage(target);
+    EXPECT_EQ(native.handle, target.id);
+    EXPECT_EQ(native.format, static_cast<std::uint32_t>(Device::PixelFormat::Rgba8));
+    EXPECT_EQ(device.getNativeBuffer(buffer).handle, buffer.id);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.getNativeImage(Device::Image{target.id + 1000}); }), gpu::ContractError::Rule::MissingObject);
+
+    const std::array<Device::NativeUse, 2> uses{{{.image = target}, {.buffer = buffer}}};
+    const std::array<Device::NativeUse, 2> twice{{{.image = target}, {.image = target}}};
+    const std::array<Device::NativeUse, 1> neither{{{}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope(twice); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope(neither); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { device.endNativeScope({}); }), gpu::ContractError::Rule::NativeScope);
+
+    (void)device.beginNativeScope(uses);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope({}); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({}); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { device.pushDebugGroup("inside"); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { device.commit(); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { device.endNativeScope(std::span(uses).first(1)); }), gpu::ContractError::Rule::NativeScope);
+    const std::array<Device::NativeUse, 2> swapped{{uses[1], uses[0]}};
+    device.endNativeScope(swapped);
+
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Program program = device.makeProgram({.label = "plain"});
+    const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = targets, .label = "plain"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+    device.beginPass({.colors = colors});
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope(uses); }), gpu::ContractError::Rule::NativeScope);
+    device.applyPipeline(pipeline);
+    (void)device.beginNativeScope({});
+    EXPECT_EQ(test::ContractRule::of([&] { device.draw(0, 3, 1); }), gpu::ContractError::Rule::NativeScope);
+    device.endNativeScope({});
+    EXPECT_EQ(test::ContractRule::of([&] { device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
+    device.applyPipeline(pipeline);
+    EXPECT_NO_THROW(device.draw(0, 3, 1));
+    device.endPass();
+    device.commit();
+    EXPECT_EQ(device.getLastFrame().nativeScopes, 2);
+}
+
 // The swapchains hold the extended range that the options of the device ask for, which the null device shows nowhere and so always makes.
 TEST_F(NullDeviceTest, TakesTheRangeThatItsOptionsAskFor) {
     NullDevice device;

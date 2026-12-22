@@ -1139,6 +1139,61 @@ void Device::generateMipmaps(Image image) {
     }
 }
 
+// A view has no texture of its own and stands for the texture of the image it views, and a frame that the browser hands as an external texture has none, so its handle is 0.
+Device::NativeImage Device::getNativeImage(Image image) const {
+    const ImageRecord& viewing = images.get(image.id);
+    const ImageRecord& record = viewing.description.isView() ? images.get(viewing.description.viewed.id) : viewing;
+    return {.handle = reinterpret_cast<std::uintptr_t>(record.texture), .format = static_cast<std::uint32_t>(Conversions::toTextureFormat(viewing.description.format))};
+}
+
+Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
+    return {.handle = reinterpret_cast<std::uintptr_t>(buffers.get(buffer.id).buffer)};
+}
+
+// WebGPU tracks how every texture and buffer is used, so the scope moves nothing. Inside a pass the scope records into the encoder of the pass, which then gets back the viewport, the scissor, the stencil reference and the blend constant that a pass begins with, and the device binds its pipeline and groups again at the next draw.
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    rules.beginNativeScope(uses, [this](Image image) { return findImage(image); }, [this](Buffer buffer) { return findBuffer(buffer); });
+    openEncoder();
+    if (!rules.isPassOpen()) {
+        return {.commands = reinterpret_cast<std::uintptr_t>(encoder)};
+    }
+
+    if (pass == nullptr) {
+        return {};
+    }
+
+    NativeScope inside = nativePass;
+    inside.commands = reinterpret_cast<std::uintptr_t>(encoder);
+    inside.encoder = reinterpret_cast<std::uintptr_t>(pass);
+    return inside;
+}
+
+void Device::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    const bool insidePass = rules.isPassOpen();
+    rules.endNativeScope(left);
+    if (!insidePass || pass == nullptr) {
+        return;
+    }
+
+    const WGPUColor transparent{.r = 0.0, .g = 0.0, .b = 0.0, .a = 0.0};
+    wgpuRenderPassEncoderSetViewport(pass, 0.0F, 0.0F, static_cast<float>(passWidth), static_cast<float>(passHeight), 0.0F, 1.0F);
+    wgpuRenderPassEncoderSetScissorRect(pass, 0, 0, static_cast<std::uint32_t>(passWidth), static_cast<std::uint32_t>(passHeight));
+    wgpuRenderPassEncoderSetStencilReference(pass, 0);
+    wgpuRenderPassEncoderSetBlendConstant(pass, &transparent);
+    bound = {};
+    blocksDirty = true;
+    imagesDirty = true;
+    currentPipeline = 0;
+}
+
 void Device::openEncoder() {
     if (encoder == nullptr) {
         encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
@@ -1264,6 +1319,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     passWidth = chain->getWidth();
     passHeight = chain->getHeight();
+    nativePass = {.colorFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(chain->getFormat())), .depthFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(Swapchain::kDepthFormat)), .samples = swapchainSamples};
 }
 
 const ImageRules::Description* Device::findImage(Image image) const noexcept {
@@ -1310,6 +1366,18 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     passWidth = extent.width;
     passHeight = extent.height;
+    nativePass = {};
+    if (!desc.colors.empty()) {
+        const ImageRules::Description& color = images.get(desc.colors.front().image.id).description;
+        nativePass.colorFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(color.format));
+        nativePass.samples = color.sampleCount;
+    }
+
+    if (desc.depthStencil) {
+        const ImageRules::Description& depthImage = images.get(desc.depthStencil->image.id).description;
+        nativePass.depthFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(depthImage.format));
+        nativePass.samples = depthImage.sampleCount;
+    }
 }
 
 // A swapchain pass of a frame without a canvas to draw into records nothing.

@@ -1080,6 +1080,54 @@ std::string Device::getAdapterName() const {
     return native->device.name.UTF8String;
 }
 
+Device::NativeImage Device::getNativeImage(Image image) const {
+    const id<MTLTexture> texture = native->images.get(image.id).texture;
+    return {.handle = reinterpret_cast<std::uintptr_t>((__bridge void*)texture), .format = static_cast<std::uint32_t>(texture.pixelFormat)};
+}
+
+Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
+    const Native::BufferEntry& entry = native->buffers.get(buffer.id);
+    return {.handle = reinterpret_cast<std::uintptr_t>((__bridge void*)entry.buffer), .offset = native->getRegionOffset(entry)};
+}
+
+// Metal tracks the uses of the resources of the device between encoders, so a scope between passes records its own encoders after the encoder of a swapchain pass that waits ends, and its images and buffers keep no state.
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    native->rules.beginNativeScope(uses, [this](Image image) { return native->findImage(image); }, [this](Buffer buffer) { return native->findBuffer(buffer); });
+    openFrame();
+    const std::uint64_t commands = reinterpret_cast<std::uintptr_t>((__bridge void*)native->commands);
+    if (!native->rules.isPassOpen()) {
+        endPendingPass();
+        return {.commands = commands};
+    }
+
+    const id<MTLRenderCommandEncoder> encoder = native->encoder.get();
+    if (encoder == nil) {
+        return {};
+    }
+
+    const id<MTLTexture> color = native->passDesc.colorAttachments[0].texture;
+    const id<MTLTexture> depth = native->passDesc.depthAttachment.texture;
+    const id<MTLTexture> first = color != nil ? color : depth;
+    return {.commands = commands, .encoder = reinterpret_cast<std::uintptr_t>((__bridge void*)encoder), .colorFormat = static_cast<std::uint32_t>(color.pixelFormat), .depthFormat = static_cast<std::uint32_t>(depth.pixelFormat), .samples = static_cast<int>(first.sampleCount)};
+}
+
+void Device::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.endNativeScope(left);
+    if (native->rules.isPassOpen() && native->encoder.get() != nil) {
+        native->encoder.restore();
+        native->applied = {};
+        native->bindingsApplied = false;
+    }
+}
+
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     const double seconds = native->signals->gpuSeconds.load(std::memory_order_relaxed);
     return seconds > 0.0 ? std::optional<double>(seconds) : std::nullopt;

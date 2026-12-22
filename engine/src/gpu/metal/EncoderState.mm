@@ -26,6 +26,17 @@ void EncoderState::end() {
     }
 }
 
+void EncoderState::restore() {
+    begin(encoder, width, height);
+    [encoder setViewport:viewport];
+    [encoder setScissorRect:scissor];
+    [encoder setCullMode:rasterizer.cull];
+    [encoder setFrontFacingWinding:rasterizer.winding];
+    [encoder setDepthBias:rasterizer.depthBias slopeScale:rasterizer.depthBiasSlope clamp:0.0F];
+    [encoder setStencilReferenceValue:stencilReference];
+    [encoder setBlendColorRed:blendColor.r green:blendColor.g blue:blendColor.b alpha:blendColor.a];
+}
+
 void EncoderState::resetViewport() {
     setViewport(MTLViewport{.originX = 0.0, .originY = 0.0, .width = static_cast<double>(width), .height = static_cast<double>(height), .znear = 0.0, .zfar = 1.0});
     setScissor(MTLScissorRect{.x = 0, .y = 0, .width = static_cast<NSUInteger>(width), .height = static_cast<NSUInteger>(height)});

@@ -44,6 +44,10 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
     [[nodiscard]] bool isLost() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] Buffer makeBuffer(const BufferDesc& desc) override;
     [[nodiscard]] Image makeImage(const ImageDesc& desc) override;
     [[nodiscard]] Sampler makeSampler(const SamplerDesc& desc) override;

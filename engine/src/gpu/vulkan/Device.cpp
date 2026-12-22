@@ -395,6 +395,105 @@ std::string Device::getAdapterName() const {
     return context->getProperties().deviceName;
 }
 
+// A view stands for the image it views, whose layout is the one of the whole image.
+Device::NativeImage Device::getNativeImage(Image image) const {
+    const ImageRecord& viewing = images.get(image.id);
+    const ImageRecord& record = viewing.description.isView() ? images.get(viewing.description.viewed.id) : viewing;
+    return {.handle = Context::toHandle(record.image), .format = static_cast<std::uint32_t>(viewing.format), .state = static_cast<std::uint32_t>(record.restLayout)};
+}
+
+Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
+    const BufferRecord& record = buffers.get(buffer.id);
+    return {.handle = Context::toHandle(record.buffer), .offset = record.stride * record.current};
+}
+
+// Inside a pass the scope records into its rendering. Between passes it records after the rendering of a swapchain pass ends, and buffers and the mip levels of storage images start their accesses again, since the barriers around the scope make every write visible.
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+    if (isLost()) {
+        return {};
+    }
+
+    rules.beginNativeScope(uses, [this](Image image) { return findImage(image); }, [this](Buffer buffer) { return findBuffer(buffer); });
+    if (!ensureFrame()) {
+        return {};
+    }
+
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    if (rules.isPassOpen()) {
+        if (pass.skipped) {
+            return {};
+        }
+
+        NativeScope inside = pass.native;
+        inside.commands = Context::toHandle(commands);
+        return inside;
+    }
+
+    endSwapchainRendering();
+    moveNativeImages(uses, false);
+    for (const NativeUse& use : uses) {
+        if (use.buffer.isValid()) {
+            buffers.get(use.buffer.id).access = {};
+            continue;
+        }
+
+        const ImageRules::Description& description = images.get(use.image.id).description;
+        ImageRecord& record = images.get(description.isView() ? description.viewed.id : use.image.id);
+        std::ranges::fill(record.levels, AccessState{});
+    }
+
+    return {.commands = Context::toHandle(commands)};
+}
+
+void Device::endNativeScope(std::span<const NativeUse> left) {
+    if (isLost()) {
+        return;
+    }
+
+    const bool insidePass = rules.isPassOpen();
+    rules.endNativeScope(left);
+    if (!ensureFrame()) {
+        return;
+    }
+
+    if (!insidePass) {
+        moveNativeImages(left, true);
+        return;
+    }
+
+    if (pass.skipped) {
+        return;
+    }
+
+    resetDrawState();
+    applyPassDefaults();
+}
+
+void Device::moveNativeImages(std::span<const NativeUse> uses, bool leaving) {
+    imageBarriers.clear();
+    for (const NativeUse& use : uses) {
+        if (!use.image.isValid()) {
+            continue;
+        }
+
+        const ImageRecord& viewing = images.get(use.image.id);
+        const ImageRecord& record = viewing.description.isView() ? images.get(viewing.description.viewed.id) : viewing;
+        const auto scoped = static_cast<VkImageLayout>(use.state);
+        if (scoped == record.restLayout) {
+            continue;
+        }
+
+        const ImageRules::Description& description = record.description;
+        const VkImageSubresourceRange range{.aspectMask = record.aspects, .baseMipLevel = 0, .levelCount = static_cast<std::uint32_t>(description.mipLevels), .baseArrayLayer = static_cast<std::uint32_t>(record.layer), .layerCount = ImageLayouts::getBarrierLayers(description.type, static_cast<std::uint32_t>(description.layers))};
+        const VkImageLayout from = leaving ? scoped : record.restLayout;
+        const VkImageLayout to = leaving ? record.restLayout : scoped;
+        imageBarriers.push_back({.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT, .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = record.image, .subresourceRange = range});
+    }
+
+    const VkMemoryBarrier memory{.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
+    vk.vkCmdPipelineBarrier(frames[frameIndex].graphics, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &memory, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
+}
+
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return gpuFrameSeconds;
 }
@@ -2296,6 +2395,11 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
         pass.labeled = true;
     }
 
+    applyPassDefaults();
+}
+
+void Device::applyPassDefaults() {
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
     const VkViewport viewport{.x = 0.0F, .y = static_cast<float>(pass.extent.height), .width = static_cast<float>(pass.extent.width), .height = -static_cast<float>(pass.extent.height), .minDepth = 0.0F, .maxDepth = 1.0F};
     const VkRect2D scissor{.offset = {0, 0}, .extent = pass.extent};
     const std::array<float, 4> blendColor{};
@@ -2485,6 +2589,7 @@ void Device::beginRendering(const PassTarget& target) {
     const VkCommandBuffer commands = frames[frameIndex].graphics;
     const VkRect2D area{.offset = {0, 0}, .extent = target.extent};
     pass.extent = target.extent;
+    pass.native = {.colorFormat = target.colorCount > 0 ? static_cast<std::uint32_t>(target.colors[0].format) : 0U, .depthFormat = target.hasDepth ? static_cast<std::uint32_t>(target.depth.format) : 0U, .samples = static_cast<int>(target.colorCount > 0 ? target.colors[0].samples : target.depth.samples)};
 
     if (dynamicRendering) {
         std::array<VkRenderingAttachmentInfo, kMaxColorTargets> colors{};
@@ -2543,6 +2648,7 @@ void Device::beginRendering(const PassTarget& target) {
     }
 
     const VkRenderPass renderPass = renderPasses.getRenderPass(key);
+    pass.native.target = Context::toHandle(renderPass);
     const VkFramebuffer framebuffer = renderPasses.getFramebuffer(renderPass, std::span(views.data(), count), target.extent);
     const VkRenderPassBeginInfo info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, .pNext = nullptr, .renderPass = renderPass, .framebuffer = framebuffer, .renderArea = area, .clearValueCount = count, .pClearValues = clears.data()};
     vk.vkCmdBeginRenderPass(commands, &info, VK_SUBPASS_CONTENTS_INLINE);

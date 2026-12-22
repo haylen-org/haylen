@@ -57,6 +57,22 @@ NativeHandles EmbeddedDevice::getNativeHandles() const noexcept {
     return host.getNativeHandles();
 }
 
+Device::NativeImage EmbeddedDevice::getNativeImage(Image image) const {
+    return host.getNativeImage(image);
+}
+
+Device::NativeBuffer EmbeddedDevice::getNativeBuffer(Buffer buffer) const {
+    return host.getNativeBuffer(buffer);
+}
+
+Device::NativeScope EmbeddedDevice::beginNativeScope(std::span<const NativeUse> uses) {
+    return host.beginNativeScope(uses);
+}
+
+void EmbeddedDevice::endNativeScope(std::span<const NativeUse> left) {
+    host.endNativeScope(left);
+}
+
 Device::Buffer EmbeddedDevice::makeBuffer(const BufferDesc& desc) {
     return host.makeBuffer(desc);
 }

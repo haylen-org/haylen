@@ -85,6 +85,10 @@ class Device final : public gpu::Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
+    [[nodiscard]] NativeImage getNativeImage(Image image) const override;
+    [[nodiscard]] NativeBuffer getNativeBuffer(Buffer buffer) const override;
+    [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
+    void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
@@ -432,6 +436,8 @@ class Device final : public gpu::Device {
         std::size_t transitionCount = 0;
         // Whether a map of density shades the pass, whose pipelines are then the twins that such passes take.
         bool foveated = false;
+        // The render pass, 0 under dynamic rendering, the formats of the first color and of the depth and the samples of the pass, which a native scope inside it hands over.
+        NativeScope native{};
     };
 
     // What the draws of a pass bound so far, so a draw sends only what changed, with the layout of the pipeline that is bound, the one of its program or of a conversion of its frames. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a chunk of the uniform arena or a uniform buffer of the bindings.
@@ -527,6 +533,12 @@ class Device final : public gpu::Device {
     void endRendering();
     void endSwapchainRendering();
     void resetDrawState() noexcept;
+
+    // Sets the viewport, the scissor, the blend color and the stencil reference that a pass begins with.
+    void applyPassDefaults();
+
+    // Moves every image that a native scope uses between the layout it rests in and the layout of the scope, the way in as the scope begins and the way out as it ends, in one barrier that also makes every write before it visible to every access after it.
+    void moveNativeImages(std::span<const NativeUse> uses, bool leaving);
     [[nodiscard]] static bool sharesUniforms(const ProgramRecord& first, const ProgramRecord& second) noexcept;
     void bindVertexBuffers();
     void bindIndexBuffer();
