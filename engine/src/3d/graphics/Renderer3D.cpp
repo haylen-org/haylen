@@ -837,7 +837,11 @@ struct Renderer3D::State {
     static constexpr std::size_t kShadowSlot = 5;
     static constexpr std::size_t kLightDataSlot = 6;
     static constexpr std::size_t kLightSamplerSlot = 6;
-    static constexpr std::size_t kTransmittanceSlot = 7;
+    static constexpr std::size_t kShadowLayersSlot = 7;
+
+    // The layers of the image over the shadow atlas: the transmittance map of transparent casters and the moments of the variance filters, which share one texture unit.
+    static constexpr int kTransmittanceLayer = 0;
+    static constexpr int kMomentsLayer = 1;
 
     // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a vector of each of its two layers, which take the first rows of the data image of the lights on the portable tier.
     static constexpr int kLtcSide = 64;
@@ -861,9 +865,8 @@ struct Renderer3D::State {
     static constexpr std::size_t kReflectionsSlot = 11;
     static constexpr std::size_t kIndirectSlot = 12;
 
-    // The slots of the soft filters of the shadows: the atlas again, whose depths the percentage-closer soft shadows read one by one, and the moments of the variance filters, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen and those depths, and the sampler that blends texels serves the moments.
+    // The slot of the atlas again, whose depths the percentage-closer soft shadows read one by one, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen, those depths and the transmittance map, and the sampler that blends texels serves the moments.
     static constexpr std::size_t kShadowDepthsSlot = 15;
-    static constexpr std::size_t kShadowMomentsSlot = 16;
     static constexpr std::size_t kNearestSamplerSlot = 8;
     static constexpr std::size_t kLinearSamplerSlot = 9;
 
@@ -1189,7 +1192,7 @@ struct Renderer3D::State {
     [[nodiscard]] int writeClusterHalves(View& view, int rows);
     void cacheShadows();
     void prepareShadows();
-    void prepareMoments();
+    void prepareShadowLayers();
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeDirectories(WorldBuffer& buffer, const RenderWorld3D& world);
@@ -1206,7 +1209,7 @@ struct Renderer3D::State {
     [[nodiscard]] static AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
     void clearTile(const math::Rect2D& pixels);
     void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
-    void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
+    void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
     [[nodiscard]] MomentsScratch& getMomentsScratch(int size);
     [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
@@ -1312,8 +1315,7 @@ struct Renderer3D::State {
     std::optional<gpu::Device::PixelFormat> shadowFormat;
     graphics::GpuObject<gpu::Device::Image> shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
-    graphics::GpuObject<gpu::Device::Image> shadowMoments;
-    graphics::GpuObject<gpu::Device::Image> shadowTransmittance;
+    graphics::GpuObject<gpu::Device::Image> shadowLayers;
     std::array<MomentsScratch, 6> momentsScratch;
     std::optional<graphics::Shader> tilesShader;
     bool shadowsWarned = false;
@@ -3756,23 +3758,19 @@ void Renderer3D::State::prepareShadows() {
         prepareBlackTexel();
     }
 
-    if (moments) {
-        prepareMoments();
-    }
-
-    // The transmittance map lies over the shadow atlas at half its size, as the moments do, and the lit surfaces read it only in the tiles whose transparent casters drew their part of it.
-    if (transparent && !shadowTransmittance.isValid()) {
-        shadowTransmittance = device.own(device.getGpu().makeImage({.width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .format = kTransmittanceFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-transmittance3d"}));
+    if (moments || transparent) {
+        prepareShadowLayers();
     }
 }
 
-// The atlas of the moments lies over the shadow atlas at half its size, so a tile reads its moments at the texture coordinates of its depths.
-void Renderer3D::State::prepareMoments() {
-    if (shadowMoments.isValid()) {
+// The transmittance map and the moments lie over the shadow atlas at half its size, so a tile reads them at the texture coordinates of its depths, as two layers of one image of half floats, which the lit surfaces read through one texture unit. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it.
+void Renderer3D::State::prepareShadowLayers() {
+    static_assert(kTransmittanceFormat == kMomentsFormat);
+    if (shadowLayers.isValid()) {
         return;
     }
 
-    shadowMoments = device.own(device.getGpu().makeImage({.width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d"}));
+    shadowLayers = device.own(device.getGpu().makeImage({.type = gpu::Device::TextureType::Array, .width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .layers = 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadow-layers3d"}));
 }
 
 // The black texel takes the place of an image of the light of the screen that no effect of a view writes.
@@ -4117,7 +4115,7 @@ void Renderer3D::State::drawCascadeTransmittance(const View& leader) {
         return;
     }
 
-    const gpu::Device::ColorAttachment color{.image = shadowTransmittance.get(), .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+    const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-pass"});
     ++stats.passes;
     for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
@@ -4226,7 +4224,7 @@ void Renderer3D::State::drawLocalShadows() {
     // The tiles with transparent casters draw their parts of the transmittance map before the cache marks them drawn.
     const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !entry.tile.transparent.empty(); });
     if (transparent) {
-        const gpu::Device::ColorAttachment color{.image = shadowTransmittance.get(), .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+        const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
         composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-tiles-pass"});
         ++stats.passes;
         for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -4391,15 +4389,15 @@ void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span
 
     const auto size = static_cast<float>(side);
     const math::Rect2D placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
-    blurMoments(scratch.moments.get(), scratch.blurred.get(), {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
-    blurMoments(scratch.blurred.get(), shadowMoments.get(), placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
+    blurMoments(scratch.moments.get(), scratch.blurred.get(), 0, {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
+    blurMoments(scratch.blurred.get(), shadowLayers.get(), kMomentsLayer, placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
 }
 
-// One pass of the blur writes the pixels of the destination, keeping the rest of an atlas, and each pixel reads the pixels of the source around its place past the first pixel of the destination. The settings hold the step between lookups, the radius and 1 for the moments of the variance filter, whose two parts of each moment the blur adds and splits again.
-void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin) {
+// One pass of the blur writes the pixels of the destination at its layer, keeping the rest of the layers over the atlas, and each pixel reads the pixels of the source around its place past the first pixel of the destination. The settings hold the step between lookups, the radius and 1 for the moments of the variance filter, whose two parts of each moment the blur adds and splits again.
+void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin) {
     gpu::Device& gpu = device.getGpu();
-    const bool atlas = destination == shadowMoments.get();
-    const gpu::Device::ColorAttachment color{.image = destination, .load = atlas ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
+    const bool atlas = destination == shadowLayers.get();
+    const gpu::Device::ColorAttachment color{.image = destination, .layer = layer, .load = atlas ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-moments3d-blur-pass"});
     ++stats.passes;
     gpu.applyViewport(pixels);
@@ -5595,12 +5593,8 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.textures[kShadowSlot] = atlas;
         bindings.samplers[kShadowSlot] = shadowSampler.get();
         bindings.textures[kShadowDepthsSlot] = atlas;
-        bindings.textures[kTransmittanceSlot] = shadowTransmittance.isValid() ? shadowTransmittance.get() : blackTexel.get();
+        bindings.textures[kShadowLayersSlot] = shadowLayers.isValid() ? shadowLayers.get() : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
-    }
-
-    if ((bits & kMomentsBit) != 0) {
-        bindings.textures[kShadowMomentsSlot] = shadowMoments.get();
     }
 
     // The images of reflections and indirect light read through the sampler of single texels, and an image that no effect of the view writes is the black texel, which a transmissive surface also reads for the occlusion of a view without effects, whose lights read none of it.

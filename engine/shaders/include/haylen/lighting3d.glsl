@@ -103,12 +103,8 @@ layout(binding=8) uniform sampler haylen_nearest_sampler;
 @sample_type haylen_shadow_depths depth
 layout(binding=15) uniform texture2D haylen_shadow_depths;
 
-// The transmittance map of the shadows, half floats over the atlas at half its size with the same texture coordinates, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha.
-layout(binding=7) uniform texture2D haylen_shadow_transmittance;
-#endif
-#if defined(HAYLEN_MOMENTS) && !defined(HAYLEN_CASTER)
-// The moments of the depths of the tiles of the variance filters, at half the size of the shadow atlas with the same texture coordinates: the depth and its square, or the two warped depths and their squares of the exponential variance filter.
-layout(binding=16) uniform texture2D haylen_shadow_moments;
+// Two layers of half floats over the atlas at half its size with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter.
+layout(binding=7) uniform texture2DArray haylen_shadow_layers;
 #endif
 #ifdef HAYLEN_OCCLUSION
 // The occlusion image of the view, the share of the light of the sky that reaches each pixel in its red channel and the shares of the direct light of the lights with contact shadows in the others, which the effects of the view wrote at its size.
@@ -486,7 +482,7 @@ vec3 haylen_shadow_tint(vec2 place, float depth, vec2 slope) {
     vec3 tint = vec3(0.0);
     for (int y = 0; y < 2; ++y) {
         for (int x = 0; x < 2; ++x) {
-            vec4 stored = texelFetch(sampler2D(haylen_shadow_transmittance, haylen_nearest_sampler), ivec2(base) + ivec2(x, y), 0);
+            vec4 stored = texelFetch(sampler2DArray(haylen_shadow_layers, haylen_nearest_sampler), ivec3(ivec2(base) + ivec2(x, y), 0), 0);
             float behind = reversed ? stored.a - depth : depth - stored.a;
             float weight = (x == 0 ? 1.0 - share.x : share.x) * (y == 0 ? 1.0 - share.y : share.y);
             tint += (behind > climb ? stored.rgb : vec3(1.0)) * weight;
@@ -623,7 +619,7 @@ float haylen_chebyshev(vec2 moments, float depth, float least, float bleed) {
 
 // The variance filter reads the blurred moments of the depths at the point, each kept in two parts that add up, and the exponential one compares the depth warped up and down, whose sharper falls keep less light from leaking.
 float haylen_filter_moments(vec2 place, float depth, bool exponential) {
-    vec4 moments = textureLod(sampler2D(haylen_shadow_moments, haylen_linear_sampler), place, 0.0);
+    vec4 moments = textureLod(sampler2DArray(haylen_shadow_layers, haylen_linear_sampler), vec3(place, 1.0), 0.0);
     if (!exponential) {
         return haylen_chebyshev(moments.xy + moments.zw, depth, kHaylenMinVariance, kHaylenVarianceBleed);
     }
