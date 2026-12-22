@@ -11,7 +11,7 @@
 
 namespace haylen::platform::sdl {
 
-// A window of the dummy video driver of SDL, whose drawable the cap of its pixel density halves, so a pixel of the framebuffer spans two units of the coordinates of the window.
+// A window of the dummy video driver of SDL without a listener of the width of its drawable, whose drawable the cap of its pixel density halves, so a pixel of the framebuffer spans two units of the coordinates of the window.
 class TextInputTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -39,7 +39,7 @@ class TextInputTest : public ::testing::Test {
         return {.id = 7, .bounds = {50.0F, 20.0F, 100.0F, 40.0F}, .caret = {70.0F, 30.0F, 1.0F, 20.0F}};
     }
 
-    Window window;
+    Window window{nullptr};
 };
 
 TEST_F(TextInputTest, TellsSdlTheLineOfTheCaretInTheCoordinatesOfTheWindow) {
