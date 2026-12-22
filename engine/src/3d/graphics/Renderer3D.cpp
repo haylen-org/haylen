@@ -450,11 +450,11 @@ struct Renderer3D::State {
     // An environment that the materials of the draws of a view reflect in place of the environment of the view, with its bake of the frame and the lights block of the view with the reflection of that environment, in a buffer of its own that the lit draws of those materials bind, and whether a draw of the frame lists it.
     struct ReflectionEnvironment {
         lighting3d::Environment3D environment;
-        std::optional<EnvironmentBaker3D::Bake> bake;
+        std::optional<EnvironmentBaker3D::Bake> bake{};
         bool listed = false;
-        LightsBlock lights;
-        graphics::Buffer buffer;
-        std::optional<LightsBlock> written;
+        LightsBlock lights{};
+        graphics::Buffer buffer{};
+        std::optional<LightsBlock> written{};
     };
 
     // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
