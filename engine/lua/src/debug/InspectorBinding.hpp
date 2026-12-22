@@ -1,5 +1,7 @@
 #pragma once
 
+#include "haylen/debug/Inspector.hpp"
+
 struct lua_State;
 
 namespace haylen::lua::debug {
@@ -20,6 +22,7 @@ class InspectorBinding final {
     static int setPicking(lua_State* L);
     static int picking(lua_State* L);
     static int selected(lua_State* L);
+    static void pushMetadata(lua_State* L, const haylen::debug::Inspector::Metadata& metadata);
 };
 
 } // namespace haylen::lua::debug

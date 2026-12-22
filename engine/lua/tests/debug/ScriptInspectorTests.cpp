@@ -22,7 +22,7 @@ class ScriptInspectorTest : public ::testing::Test {
   protected:
     struct Gauge {
         static void describe(haylen::core::TypeBuilder<Gauge>& type) {
-            type.name("TestGauge").field<&Gauge::level>("level", {.flags = {.inspect = true}});
+            type.name("TestGauge").field<&Gauge::level>("level", {.flags = {.inspect = true}, .unit = "liters", .group = "Tank", .hint = "How full the tank is."});
         }
 
         double level = 0.5;
@@ -106,6 +106,7 @@ TEST_F(ScriptInspectorTest, ListsTheNativeObjectsThatCppWatches) {
     fixture.engine().getService<haylen::debug::DebugPlugin>().watch("gauge", gauge, gauge.lifetime.getLifetime());
     EXPECT_EQ(fixture.lua("return describe('objects')"), "gauge:TestGauge::open");
     EXPECT_EQ(fixture.lua("return describe('objects.gauge')"), "level:number:0.5:edit");
+    EXPECT_EQ(fixture.lua("local level = debugging.inspect('objects.gauge')[1] return level.group .. ' ' .. level.hint .. ' ' .. level.unit .. ' ' .. tostring(level.options)"), "Tank How full the tank is. liters nil");
     EXPECT_EQ(fixture.lua("return run('set objects.gauge.level 0.75')"), "true Set \"objects.gauge.level\".");
     EXPECT_DOUBLE_EQ(gauge.level, 0.75);
 }

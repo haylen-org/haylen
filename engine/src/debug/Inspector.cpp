@@ -6,6 +6,35 @@
 
 namespace haylen::debug {
 
+void Inspector::Metadata::clear() noexcept {
+    group.clear();
+    hint.clear();
+    unit.clear();
+    options.clear();
+}
+
+core::Json Inspector::describeEntry(const Entry& entry) {
+    core::Json described{{"key", entry.key}, {"type", entry.type}, {"value", entry.value}, {"editable", entry.editable}, {"expandable", entry.expandable}};
+    const Metadata& metadata = entry.metadata;
+    if (!metadata.group.empty()) {
+        described["group"] = metadata.group;
+    }
+
+    if (!metadata.hint.empty()) {
+        described["hint"] = metadata.hint;
+    }
+
+    if (!metadata.unit.empty()) {
+        described["unit"] = metadata.unit;
+    }
+
+    if (!metadata.options.empty()) {
+        described["options"] = metadata.options;
+    }
+
+    return described;
+}
+
 std::vector<std::string> Inspector::splitPath(std::string_view path) {
     std::vector<std::string> keys;
     std::size_t start = 0;

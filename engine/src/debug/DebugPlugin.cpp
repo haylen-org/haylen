@@ -637,7 +637,7 @@ void DebugPlugin::answerInspection(const std::vector<std::string>& path, const s
         debug::Inspector::Listing listing;
         inspector.list(path, listing);
         for (const debug::Inspector::Entry& entry : listing.entries) {
-            entries.push_back({{"key", entry.key}, {"type", entry.type}, {"value", entry.value}, {"expandable", entry.expandable}});
+            entries.push_back(debug::Inspector::describeEntry(entry));
         }
     } catch (const std::exception& error) {
         reply(false, {{"code", "invalidPath"}, {"message", error.what()}});

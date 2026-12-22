@@ -949,6 +949,10 @@ Returns the values at a path of the inspector, such as `'watched.player'`, or it
 | `value` | The value as text. |
 | `editable` | Whether the inspector edits the value. |
 | `expandable` | Whether the value holds values to list. |
+| `group` | The group of a property of a native object that its type gives, such as `Motion`, or `nil`. |
+| `hint` | The sentence that the type of a native object gives a property, or `nil`. |
+| `unit` | The unit of a property of a native object, such as `meters`, or `nil`. |
+| `options` | The names of the values of an enum property of a native object, in order, or `nil`. |
 
 A missing root raises `The inspector has no root "<name>". Its roots are "watched", "scenes", "autoloads", "globals", "selected" and "objects".`. A missing native object raises `The inspector watches no object named "<name>".`. A path through a value that holds nothing raises `The value at "<path>" is of the type "<type>", which holds no "<key>".`. A path that ends at a value with nothing to list raises `The value at "<path>" is of the type "<type>", which holds nothing to list.`.
 

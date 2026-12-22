@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/debug/Picking.hpp"
 
 namespace haylen::debug {
@@ -16,12 +17,23 @@ class Inspector final {
     static constexpr std::size_t kMaxEntries = 200;
     static constexpr std::size_t kMaxValueText = 120;
 
+    // What the type registry tells of a property, its group, its hint, its unit and the names of the values of an enum, which an entry of another value leaves empty.
+    struct Metadata {
+        std::string group;
+        std::string hint;
+        std::string unit;
+        std::vector<std::string> options;
+
+        void clear() noexcept;
+    };
+
     struct Entry {
         std::string key;
         std::string type;
         std::string value;
         bool editable = false;
         bool expandable = false;
+        Metadata metadata{};
     };
 
     // The entries of a listing and the storage that lists them, which a reader keeps so that listing the same values again allocates nothing.
@@ -53,6 +65,9 @@ class Inspector final {
 
     // Splits a path such as `watched.player.speed` into its keys.
     [[nodiscard]] static std::vector<std::string> splitPath(std::string_view path);
+
+    // Describes an entry as the object `{key, type, value, editable, expandable}` that tools read, with the `group`, `hint`, `unit` and `options` of a property that has them.
+    [[nodiscard]] static core::Json describeEntry(const Entry& entry);
 
     // Joins keys into a path such as `watched.player.speed`, or adds one key to the end of a path in the storage it holds.
     [[nodiscard]] static std::string joinPath(std::span<const std::string> path);

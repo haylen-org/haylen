@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -43,7 +44,7 @@ int InspectorBinding::inspect(lua_State* L) {
     lua_createtable(L, static_cast<int>(entries.size()), 0);
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const haylen::debug::Inspector::Entry& entry = entries[index];
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 9);
         lua::Stack::push(L, entry.key);
         lua_setfield(L, -2, "key");
         lua::Stack::push(L, entry.type);
@@ -54,10 +55,39 @@ int InspectorBinding::inspect(lua_State* L) {
         lua_setfield(L, -2, "editable");
         lua::Stack::push(L, entry.expandable);
         lua_setfield(L, -2, "expandable");
+        pushMetadata(L, entry.metadata);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
     return 1;
+}
+
+// Sets the fields of what the type registry tells of a property on the table at the top of the stack, leaving out the ones it does not tell.
+void InspectorBinding::pushMetadata(lua_State* L, const haylen::debug::Inspector::Metadata& metadata) {
+    if (!metadata.group.empty()) {
+        lua::Stack::push(L, metadata.group);
+        lua_setfield(L, -2, "group");
+    }
+
+    if (!metadata.hint.empty()) {
+        lua::Stack::push(L, metadata.hint);
+        lua_setfield(L, -2, "hint");
+    }
+
+    if (!metadata.unit.empty()) {
+        lua::Stack::push(L, metadata.unit);
+        lua_setfield(L, -2, "unit");
+    }
+
+    if (!metadata.options.empty()) {
+        lua_createtable(L, static_cast<int>(metadata.options.size()), 0);
+        for (std::size_t index = 0; index < metadata.options.size(); ++index) {
+            lua::Stack::push(L, metadata.options[index]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+        }
+
+        lua_setfield(L, -2, "options");
+    }
 }
 
 int InspectorBinding::setInspectorVisible(lua_State* L) {

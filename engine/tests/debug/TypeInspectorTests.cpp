@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -26,7 +28,8 @@ class TypeInspectorTest : public ::testing::Test {
       public:
         static void describe(core::TypeBuilder<Probe>& type) {
             type.name("TestProbe");
-            type.property<&Probe::getSpeed, &Probe::setSpeed>("speed", {.flags = {.animate = true, .inspect = true}});
+            type.property<&Probe::getSpeed, &Probe::setSpeed>("speed", {.flags = {.animate = true, .inspect = true}, .unit = "meters per second", .group = "Motion", .hint = "How fast the probe moves."});
+            type.field<&Probe::mode>("mode", {.flags = {.inspect = true}});
             type.field<&Probe::name>("name", {.flags = {.inspect = true}});
             type.field<&Probe::alive>("alive", {.flags = {.inspect = true}});
             type.property<&Probe::getPosition>("position", {.flags = {.inspect = true}});
@@ -49,6 +52,7 @@ class TypeInspectorTest : public ::testing::Test {
 
         std::string name = "Scout";
         bool alive = true;
+        core::ProcessMode mode = core::ProcessMode::Pausable;
         int secret = 7;
         core::LifetimeSource lifetime;
 
@@ -89,11 +93,23 @@ class TypeInspectorTest : public ::testing::Test {
 TEST_F(TypeInspectorTest, ListsTheInspectedPropertiesOfWatchedObjects) {
     EXPECT_EQ(describe(""), "objects:objects:1 object:open");
     EXPECT_EQ(describe("objects"), "probe:TestProbe::open");
-    EXPECT_EQ(describe("objects.probe"), "alive:boolean:true:edit name:string:Scout:edit position:vec2:(1, 2.5) speed:number:2.5:edit");
+    EXPECT_EQ(describe("objects.probe"), "alive:boolean:true:edit mode:enum:pausable:edit name:string:Scout:edit position:vec2:(1, 2.5) speed:number:2.5:edit");
 
     EXPECT_THROW((void)describe("objects.ghost"), std::invalid_argument);
     EXPECT_THROW((void)describe("objects.probe.speed"), std::invalid_argument);
     EXPECT_THROW((void)describe("scenes"), std::invalid_argument);
+}
+
+TEST_F(TypeInspectorTest, DescribesTheGroupHintUnitAndOptionsOfProperties) {
+    (void)describe("objects.probe");
+    ASSERT_EQ(listing.entries.size(), 5U);
+    const core::Json mode = Inspector::describeEntry(listing.entries[1]);
+    EXPECT_EQ(mode, (core::Json{{"key", "mode"}, {"type", "enum"}, {"value", "pausable"}, {"editable", true}, {"expandable", false}, {"options", {"inherit", "pausable", "whenPaused", "always", "disabled"}}}));
+    const core::Json speed = Inspector::describeEntry(listing.entries[4]);
+    EXPECT_EQ(speed, (core::Json{{"key", "speed"}, {"type", "number"}, {"value", "2.5"}, {"editable", true}, {"expandable", false}, {"group", "Motion"}, {"hint", "How fast the probe moves."}, {"unit", "meters per second"}}));
+
+    (void)describe("objects");
+    EXPECT_EQ(Inspector::describeEntry(listing.entries.front()), (core::Json{{"key", "probe"}, {"type", "TestProbe"}, {"value", ""}, {"editable", false}, {"expandable", true}}));
 }
 
 TEST_F(TypeInspectorTest, EditsPropertiesFromTextThroughTheirSetters) {

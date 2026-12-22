@@ -237,7 +237,7 @@ scene.push(Play)
 
 The console reaches the same values as text, which suits a device without a pointer: `inspect watched.player` lists them, and `set watched.player.speed 300` changes one.
 
-A plugin of any language reaches them through the service `haylen.debug.Inspector` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebuginspector) lists: `list` answers the entries of a path as a JSON array of `{key, type, value, editable, expandable}`, `set` changes a value from text and `setVisible` shows the window. Where the inspector is off, outside development and without `debug.console`, each call fails with `unsupported`, and a path that leads nowhere or a value that its setter refuses fails with `invalid`.
+A plugin of any language reaches them through the service `haylen.debug.Inspector` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebuginspector) lists: `list` answers the entries of a path as a JSON array of `{key, type, value, editable, expandable}`, with the `group`, `hint`, `unit` and `options` of a property whose type gives them, `set` changes a value from text and `setVisible` shows the window. Where the inspector is off, outside development and without `debug.console`, each call fails with `unsupported`, and a path that leads nowhere or a value that its setter refuses fails with `invalid`.
 
 ```cpp
 const auto inspector = engine.getClient<debug::InspectorClient>();

@@ -34,7 +34,7 @@ std::string_view InspectorService::list(std::string_view path) {
 
     core::Json entries = core::Json::array();
     for (const Inspector::Entry& entry : listing.entries) {
-        entries.push_back({{"key", entry.key}, {"type", entry.type}, {"value", entry.value}, {"editable", entry.editable}, {"expandable", entry.expandable}});
+        entries.push_back(Inspector::describeEntry(entry));
     }
 
     listed = entries.dump();

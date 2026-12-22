@@ -145,8 +145,9 @@ class TypeDescriptor final {
         [[nodiscard]] std::string_view getEnumName(std::int64_t value) const;
         [[nodiscard]] std::optional<std::int64_t> findEnumValue(std::string_view value) const;
 
-        // Returns the names of every value of an enum property in the order of its table, or no names for a property of another kind.
+        // Returns the names of every value of an enum property in the order of its table, or no names for a property of another kind, and the name at one place of that order, or an empty name past its end.
         [[nodiscard]] std::vector<std::string_view> getEnumNames() const;
+        [[nodiscard]] std::string_view getEnumNameAt(std::size_t index) const;
 
         // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, null for a nullable property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
         [[nodiscard]] Variant read(const void* object) const;

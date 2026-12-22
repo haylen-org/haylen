@@ -80,15 +80,15 @@ void TypeDescriptor::Property::setDefaultValue(const Variant& value) {
 
 std::vector<std::string_view> TypeDescriptor::Property::getEnumNames() const {
     std::vector<std::string_view> names;
-    if (access.enumNameAt == nullptr) {
-        return names;
-    }
-
-    for (std::string_view found = access.enumNameAt(0); !found.empty(); found = access.enumNameAt(names.size())) {
+    for (std::string_view found = getEnumNameAt(0); !found.empty(); found = getEnumNameAt(names.size())) {
         names.push_back(found);
     }
 
     return names;
+}
+
+std::string_view TypeDescriptor::Property::getEnumNameAt(std::size_t index) const {
+    return access.enumNameAt != nullptr ? access.enumNameAt(index) : std::string_view();
 }
 
 Variant TypeDescriptor::Property::read(const void* object) const {

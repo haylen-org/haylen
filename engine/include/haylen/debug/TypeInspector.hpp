@@ -48,6 +48,7 @@ class TypeInspector final : public Inspector::Provider {
     void listProperties(const Watched& watched, Inspector::Listing& listing) const;
     [[nodiscard]] static const core::TypeDescriptor::Property& findInspected(const Watched& watched, std::string_view name);
     static void describe(const core::TypeDescriptor::Property& property, const core::Variant& value, Inspector::Entry& entry);
+    static void describeMetadata(const core::TypeDescriptor::Property& property, Inspector::Metadata& metadata);
     static void describeValue(const core::TypeDescriptor::Property& property, const core::Variant& value, std::string& text);
     template <typename Number> static void appendNumber(std::string& text, Number value);
     static void appendTuple(std::string& text, std::initializer_list<float> values);

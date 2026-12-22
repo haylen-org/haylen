@@ -168,6 +168,7 @@ void TypeInspector::listObjects(Inspector::Listing& listing) const {
         entry.value.clear();
         entry.editable = false;
         entry.expandable = true;
+        entry.metadata.clear();
     }
 
     std::ranges::sort(listing.entries, {}, &Inspector::Entry::key);
@@ -222,6 +223,24 @@ void TypeInspector::describe(const core::TypeDescriptor::Property& property, con
     describeValue(property, value, entry.value);
     entry.editable = isEditable(property);
     entry.expandable = false;
+    describeMetadata(property, entry.metadata);
+}
+
+// The names of an enum are copied into the strings that the entry keeps, so listing the same property again allocates nothing.
+void TypeInspector::describeMetadata(const core::TypeDescriptor::Property& property, Inspector::Metadata& metadata) {
+    metadata.group.assign(property.getGroup());
+    metadata.hint.assign(property.getHint());
+    metadata.unit.assign(property.getUnit());
+    std::size_t count = 0;
+    for (std::string_view name = property.getEnumNameAt(0); !name.empty(); name = property.getEnumNameAt(++count)) {
+        if (count == metadata.options.size()) {
+            metadata.options.emplace_back();
+        }
+
+        metadata.options[count].assign(name);
+    }
+
+    metadata.options.resize(count);
 }
 
 void TypeInspector::describeValue(const core::TypeDescriptor::Property& property, const core::Variant& value, std::string& text) {

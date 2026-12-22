@@ -332,6 +332,7 @@ void ScriptInspector::describe(lua_State* L, int index, bool editable, haylen::d
     const bool primitive = type == LUA_TNUMBER || type == LUA_TBOOLEAN || type == LUA_TSTRING;
     entry.editable = editable && primitive;
     entry.expandable = type == LUA_TTABLE || type == LUA_TUSERDATA;
+    entry.metadata.clear();
 }
 
 void ScriptInspector::describeValue(lua_State* L, int index, std::string& text) {
