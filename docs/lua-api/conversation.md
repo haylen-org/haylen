@@ -28,6 +28,42 @@ local talk = conversation.newConversation({
 print(talk:start('start').line.text) -- Halt, Traveler.
 ```
 
+### conversation.addFunction(name, function, options)
+
+Adds a function that the [expressions](#expressions) of every conversation call by `name`, and returns a [`Connection`](events.md) whose `disconnect` removes it. The `name` holds letters, digits, `_` and `.`, starts with a letter and is not taken by another function, such as `inventory.count`. The function receives the values of the arguments of a call in order and returns the value of the call, a value that a variable holds. A call of a function that no plugin or script adds raises an error when its expression runs. The function leaves with its owner.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the owner of the code that runs | The owner whose end removes the function. |
+
+```lua
+local conversation = require('haylen.conversation')
+
+local bag = {lamp = 1}
+conversation.addFunction('inventory.count', function(item)
+    return bag[item] or 0
+end, {owner = self})
+-- A step of a file: {"text": "You carry a lamp.", "if": "inventory.count('lamp') > 0"}
+```
+
+### conversation.addStepType(key, run, options)
+
+Adds a kind of [step](#steps) that every conversation names by `key`, and returns a [`Connection`](events.md) whose `disconnect` removes it. The `key` is the id of a plugin or of the app, a dot and a word, such as `camera.shot`, and no other kind takes it. A step of the kind holds the key with its arguments, any JSON value, next to an optional `if`. When the walk reaches it, the function `run` receives the arguments and the variables of the walk, and returns a table of the variables that the step sets, or `nil`. A walk that reaches a step of a kind that no plugin or script adds raises an error. The kind leaves with its owner.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the owner of the code that runs | The owner whose end removes the kind. |
+
+```lua
+local conversation = require('haylen.conversation')
+
+conversation.addStepType('camera.shot', function(arguments, variables)
+    camera.focus(arguments.target)
+    return {shots = (variables.shots or 0) + 1}
+end, {owner = self})
+-- A step of a file: {"camera.shot": {"target": "smith"}, "if": "not intro"}
+```
+
 ### Loading
 
 A `.conversation` file loads as an asset of the type `conversation`, which is a [`Conversation`](#conversation). The function [`assets.load`](assets.md#assetsloadpath-type-options) reads the file at once. The function [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options) reads and checks it on a worker thread. The asset takes no options, so any option raises `Unknown option "<key>".`. A Lua table in the same format becomes a conversation with [`conversation.newConversation`](#conversationnewconversationdocument).
@@ -103,7 +139,7 @@ A walk goes through a node like this:
 
 #### Steps
 
-Each step is an object of one kind. The first of the keys `text`, `command`, `set` and `jump` that the step holds decides its kind, in that order. Every step may also have `if`, an [expression](#expressions) that must be true for the step to run. A key that the kind does not take is an error, so one step cannot both show a line and run a command.
+Each step is an object of one kind. The first of the keys `text`, `command`, `set` and `jump` that the step holds decides its kind, in that order. A step without them that holds one key with a dot inside it, such as `camera.shot`, is a step of a kind that a plugin or the app adds with [`conversation.addStepType`](#conversationaddsteptypekey-run-options). Every step may also have `if`, an [expression](#expressions) that must be true for the step to run. A key that the kind does not take is an error, so one step cannot both show a line and run a command.
 
 | Kind | Keys | What it does |
 | --- | --- | --- |
@@ -111,6 +147,7 @@ Each step is an object of one kind. The first of the keys `text`, `command`, `se
 | Command | `command`, `arguments`, `if` | Hands the name and the arguments to the listeners of the [`command`](#events) event, such as to give an item or play a sound. |
 | Set | `set`, `if` | Sets variables, each to the value of an expression. |
 | Jump | `jump`, `if` | Goes on at once at the first step of another node. The steps after the jump do not run. |
+| Added | The key of the kind, `if` | Runs the kind with the value of its key and sets the variables that the kind answers. |
 
 The keys of each kind:
 
@@ -176,6 +213,7 @@ The `if` of a step or a choice and the values of `set` are expressions. They rea
 | Comparisons | `==`, `~=` or its other spelling `!=`, `<`, `<=`, `>` and `>=`. |
 | Logic | `and`, `or` and `not`. |
 | Grouping | `(` and `)`. |
+| Calls | `inventory.count('lamp')`, `quests.done()`. A name before `(` calls the function of that name that a plugin or the app adds with [`conversation.addFunction`](#conversationaddfunctionname-function-options), with its arguments separated by commas. |
 
 These rules decide the value of an expression:
 
@@ -204,7 +242,7 @@ A mistake names the document and the key of the mistake, and the load or `conver
 | `The key "nodes" of <document> needs at least one node by name, not {}.` | The `nodes` are empty. |
 | `The key "<key>" of <document> has the unknown key "<name>". It takes <keys>.` | The document, a node, a step or a choice holds a key that it does not take, such as `colour`. |
 | `The key "<key>" of <document> leads to the node "<target>", which the conversation does not have.` | A `next` or a `jump` names a node that does not exist. |
-| `The key "<key>" of <document> has none of "text", "command", "set" and "jump".` | A step has no kind. |
+| `The key "<key>" of <document> has none of "text", "command", "set" and "jump", nor the key of a kind of step that a plugin adds, such as "camera.shot".` | A step has no kind. |
 | `The key "<key>" of <document> needs a text or a list of texts to pick from, not <value>.` | The `text` of a line is not a text or a list of texts that is not empty. |
 | `The key "<key>" of <document> needs the name of a command, not "".` | The `command` is empty. |
 | `The key "<key>" of <document> needs an expression, a number or a boolean, not <value>.` | A value of `set` is `null`, a list or an object. |
@@ -221,6 +259,7 @@ An expression that cannot be read gives one of these errors, which the messages 
 | `The expression "<text>" has a number it cannot read at character <number>.` | A number is broken. |
 | `The expression "<text>" has "<word>" where a value belongs at character <number>.` | A word or a sign stands where a value belongs, such as `gold > and`. |
 | `The expression "<text>" has text after its end.` | Something follows a whole expression, such as `gold 5` or a second comparison. |
+| `The expression "<text>" has a comma outside the arguments of a call at character <number>.` | A comma stands outside the parentheses of a call, such as `(1, 2)`. |
 
 ```lua
 local conversation = require('haylen.conversation')
@@ -537,6 +576,12 @@ These messages are raised by the functions and methods. The [file errors](#file-
 | Message | Cause |
 | --- | --- |
 | `The conversation has no node "<node>".` | The method `talk:start` names a node that does not exist. |
+| `The conversation calls the function "<name>", which no plugin or script adds.` | An expression calls a function that nothing adds, or whose owner ended. |
+| `The node "<node>" of the conversation has a step of the kind "<key>", which no plugin or script adds.` | A walk reaches a step of a kind that nothing adds, or whose owner ended. |
+| `The kind of step "<key>" of conversations answered <value>, where it answers a map of the variables it sets or nothing.` | The function of a kind of step returns something other than a table or `nil`. |
+| `A function of conversations needs a name of letters, digits, "_" and "." that starts with a letter, such as "quests.done", not "<name>".` | The function `conversation.addFunction` received another name. |
+| `A kind of step of conversations needs a key of the id of its plugin, a dot and a word, such as "camera.shot", not "<key>".` | The function `conversation.addStepType` received another key. |
+| `Another function of conversations takes the name "<name>".`, or `Another kind of step of conversations takes the name "<key>".` | The name or the key is taken. |
 | `The variables of a conversation are an object of values by name.` | The option `variables` of `talk:start` is a list or not a table. |
 | `The option "seed" of "start" is invalid: <reason>.` | The option `seed` of `talk:start` is not an integer. |
 | `The saved conversation does not fit this conversation: <reason>.` | The save of `talk:restore` is broken or belongs to another conversation. |

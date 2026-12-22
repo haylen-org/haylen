@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/conversation/Conversation.hpp"
+#include "haylen/conversation/Extensions.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/Variant.hpp"
@@ -38,8 +40,8 @@ class ConversationState final {
 
     core::Signal<std::string_view, const core::Json&> commanded;
 
-    // The variables start from the defaults of the conversation, with the given values over them.
-    ConversationState(std::shared_ptr<const Conversation> graph, const core::Json& values, std::uint64_t seed);
+    // The variables start from the defaults of the conversation, with the given values over them. The expressions call the functions of the extensions, and the steps of added kinds run through them, so the extensions outlive the state.
+    ConversationState(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& values, std::uint64_t seed);
 
     ConversationState(const ConversationState&) = delete;
     ConversationState& operator=(const ConversationState&) = delete;
@@ -81,7 +83,7 @@ class ConversationState final {
     [[nodiscard]] core::Json save() const;
 
     // Rebuilds a state from `save`, and throws `std::invalid_argument` when the save does not fit the conversation.
-    [[nodiscard]] static std::shared_ptr<ConversationState> restore(std::shared_ptr<const Conversation> graph, const core::Json& saved);
+    [[nodiscard]] static std::shared_ptr<ConversationState> restore(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& saved);
 
   private:
     // Steps that run in a row without a line, such as jumps in a loop, end the walk with an error past this count.
@@ -91,10 +93,14 @@ class ConversationState final {
     void run();
     void offerChoices();
     [[nodiscard]] core::Json lookup(std::string_view name) const;
+    [[nodiscard]] core::Json call(std::string_view name, std::span<const core::Json> arguments) const;
+    [[nodiscard]] core::Json evaluate(const Expression& expression) const;
+    void runAdded(const Conversation::Step& action);
     [[nodiscard]] bool allows(const std::optional<Expression>& condition) const;
     [[nodiscard]] static core::Json readList(const core::Json& saved, const char* key);
 
     std::shared_ptr<const Conversation> conversation;
+    const Extensions& extensions;
     core::Json variables;
     std::vector<std::int64_t> visits;
     std::vector<std::string> chosen;

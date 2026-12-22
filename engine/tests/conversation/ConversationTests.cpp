@@ -4,6 +4,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -12,14 +13,20 @@
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/conversation/ConversationState.hpp"
 #include "haylen/conversation/Expression.hpp"
+#include "haylen/conversation/Extensions.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::conversation {
 
 class ConversationTest : public ::testing::Test {
   protected:
     static constexpr std::string_view kFile = "dialogue/smith.conversation";
+
+    // The functions and kinds of steps that the walks of a test reach.
+    Extensions extensions;
 
     [[nodiscard]] static std::shared_ptr<const Conversation> read(const char* text) {
         const haylen::core::Json document = haylen::core::Json::parse(text);
@@ -74,7 +81,15 @@ class ConversationTest : public ::testing::Test {
     // clang-format on
 };
 
-TEST(ExpressionTest, EvaluatesWithTheTruthOfLua) {
+class ExpressionTest : public ::testing::Test {
+  protected:
+    // Answers the calls of expressions that call no function.
+    [[nodiscard]] static haylen::core::Json noCall(std::string_view name, std::span<const haylen::core::Json>) {
+        throw std::logic_error("The expression calls \"" + std::string(name) + "\", which the test does not add.");
+    }
+};
+
+TEST_F(ExpressionTest, EvaluatesWithTheTruthOfLua) {
     // clang-format off
     const auto lookup = [](std::string_view name) -> haylen::core::Json {
         if (name == "gold") {
@@ -88,15 +103,15 @@ TEST(ExpressionTest, EvaluatesWithTheTruthOfLua) {
         return name == "title" ? haylen::core::Json("Sir") : haylen::core::Json();
     };
     // clang-format on
-    EXPECT_EQ(Expression::parse("gold - 10 * 2").evaluate(lookup), 10);
-    EXPECT_EQ(Expression::parse("(gold - 10) / 4").evaluate(lookup), 5.0);
-    EXPECT_EQ(Expression::parse("-gold + 1").evaluate(lookup), -29);
-    EXPECT_TRUE(Expression::parse("gold >= 30 and visits.greeting == 2").test(lookup));
-    EXPECT_TRUE(Expression::parse("missing == nil and not missing").test(lookup));
-    EXPECT_TRUE(Expression::parse("title == 'Sir' or order").test(lookup));
-    EXPECT_FALSE(Expression::parse("title ~= \"Sir\"").test(lookup));
-    EXPECT_TRUE(Expression::parse("0").test(lookup)) << "Zero is true, as in Lua.";
-    EXPECT_EQ(Expression::parse("missing or 5").evaluate(lookup), 5);
+    EXPECT_EQ(Expression::parse("gold - 10 * 2").evaluate(lookup, noCall), 10);
+    EXPECT_EQ(Expression::parse("(gold - 10) / 4").evaluate(lookup, noCall), 5.0);
+    EXPECT_EQ(Expression::parse("-gold + 1").evaluate(lookup, noCall), -29);
+    EXPECT_TRUE(Expression::parse("gold >= 30 and visits.greeting == 2").test(lookup, noCall));
+    EXPECT_TRUE(Expression::parse("missing == nil and not missing").test(lookup, noCall));
+    EXPECT_TRUE(Expression::parse("title == 'Sir' or order").test(lookup, noCall));
+    EXPECT_FALSE(Expression::parse("title ~= \"Sir\"").test(lookup, noCall));
+    EXPECT_TRUE(Expression::parse("0").test(lookup, noCall)) << "Zero is true, as in Lua.";
+    EXPECT_EQ(Expression::parse("missing or 5").evaluate(lookup, noCall), 5);
 
     // clang-format off
     const auto refusal = [](const char* text) {
@@ -113,21 +128,21 @@ TEST(ExpressionTest, EvaluatesWithTheTruthOfLua) {
     EXPECT_EQ(refusal("(gold"), "The expression \"(gold\" misses a closing parenthesis at character 6.");
     EXPECT_EQ(refusal("gold 5"), "The expression \"gold 5\" has text after its end.");
     EXPECT_EQ(refusal("'open"), "The expression \"'open\" has a string that is not closed at character 1.");
-    EXPECT_THROW((void)Expression::parse("title + 1").evaluate(lookup), std::invalid_argument);
+    EXPECT_THROW((void)Expression::parse("title + 1").evaluate(lookup, noCall), std::invalid_argument);
 }
 
 // Integers keep every digit and wrap around past 64 bits, and longer whole numbers are floats, as in Lua.
-TEST(ExpressionTest, ReadsAndComputesIntegersAsLuaDoes) {
+TEST_F(ExpressionTest, ReadsAndComputesIntegersAsLuaDoes) {
     const Expression::Lookup lookup = [](std::string_view) { return haylen::core::Json(); };
-    EXPECT_EQ(Expression::parse("9007199254740993").evaluate(lookup), 9007199254740993);
-    EXPECT_EQ(Expression::parse("9223372036854775807 + 1").evaluate(lookup), std::numeric_limits<std::int64_t>::min());
-    EXPECT_EQ(Expression::parse("-(0 - 9223372036854775807 - 1)").evaluate(lookup), std::numeric_limits<std::int64_t>::min());
-    EXPECT_EQ(Expression::parse("4294967296 * 4294967296").evaluate(lookup), 0);
-    EXPECT_EQ(Expression::parse("99999999999999999999").evaluate(lookup), 1e20);
+    EXPECT_EQ(Expression::parse("9007199254740993").evaluate(lookup, noCall), 9007199254740993);
+    EXPECT_EQ(Expression::parse("9223372036854775807 + 1").evaluate(lookup, noCall), std::numeric_limits<std::int64_t>::min());
+    EXPECT_EQ(Expression::parse("-(0 - 9223372036854775807 - 1)").evaluate(lookup, noCall), std::numeric_limits<std::int64_t>::min());
+    EXPECT_EQ(Expression::parse("4294967296 * 4294967296").evaluate(lookup, noCall), 0);
+    EXPECT_EQ(Expression::parse("99999999999999999999").evaluate(lookup, noCall), 1e20);
 }
 
 // Reading and evaluating keep their place in lists instead of recursing, so an expression of any depth stays within the smallest native stack, the one of a Windows thread.
-TEST(ExpressionTest, ReadsAndEvaluatesExpressionsOfAnyDepth) {
+TEST_F(ExpressionTest, ReadsAndEvaluatesExpressionsOfAnyDepth) {
     const Expression::Lookup lookup = [](std::string_view) { return haylen::core::Json(); };
     constexpr int kLevels = 100000;
     std::string negations;
@@ -139,21 +154,21 @@ TEST(ExpressionTest, ReadsAndEvaluatesExpressionsOfAnyDepth) {
         chain += " + 1";
     }
 
-    EXPECT_EQ(Expression::parse(std::string(kLevels, '(') + "1" + std::string(kLevels, ')')).evaluate(lookup), 1);
-    EXPECT_EQ(Expression::parse(negations + "nil").evaluate(lookup), false);
-    EXPECT_EQ(Expression::parse(minuses + "1").evaluate(lookup), 1);
-    EXPECT_EQ(Expression::parse(chain).evaluate(lookup), kLevels + 1);
+    EXPECT_EQ(Expression::parse(std::string(kLevels, '(') + "1" + std::string(kLevels, ')')).evaluate(lookup, noCall), 1);
+    EXPECT_EQ(Expression::parse(negations + "nil").evaluate(lookup, noCall), false);
+    EXPECT_EQ(Expression::parse(minuses + "1").evaluate(lookup, noCall), 1);
+    EXPECT_EQ(Expression::parse(chain).evaluate(lookup, noCall), kLevels + 1);
 }
 
 // Operators bind as in Lua, a comparison takes no second comparison beside it and `not` begins only a whole condition.
-TEST(ExpressionTest, BindsOperatorsAsLuaDoes) {
+TEST_F(ExpressionTest, BindsOperatorsAsLuaDoes) {
     const Expression::Lookup lookup = [](std::string_view) { return haylen::core::Json(); };
-    EXPECT_EQ(Expression::parse("not 1 == 2").evaluate(lookup), true);
-    EXPECT_EQ(Expression::parse("not nil and false").evaluate(lookup), false);
-    EXPECT_EQ(Expression::parse("2 - 3 - 4 * -2 / 4").evaluate(lookup), 1.0);
-    EXPECT_EQ(Expression::parse("1 < 2 and 2 < 3 or false").evaluate(lookup), true);
-    EXPECT_EQ(Expression::parse("1 < (2 < 3 and 4)").evaluate(lookup), true);
-    EXPECT_EQ(Expression::parse("false and 1 + 'a' or 5").evaluate(lookup), 5);
+    EXPECT_EQ(Expression::parse("not 1 == 2").evaluate(lookup, noCall), true);
+    EXPECT_EQ(Expression::parse("not nil and false").evaluate(lookup, noCall), false);
+    EXPECT_EQ(Expression::parse("2 - 3 - 4 * -2 / 4").evaluate(lookup, noCall), 1.0);
+    EXPECT_EQ(Expression::parse("1 < 2 and 2 < 3 or false").evaluate(lookup, noCall), true);
+    EXPECT_EQ(Expression::parse("1 < (2 < 3 and 4)").evaluate(lookup, noCall), true);
+    EXPECT_EQ(Expression::parse("false and 1 + 'a' or 5").evaluate(lookup, noCall), 5);
 
     // clang-format off
     const auto refusal = [](std::string_view text) -> std::string {
@@ -175,6 +190,25 @@ TEST(ExpressionTest, BindsOperatorsAsLuaDoes) {
     EXPECT_EQ(refusal("1 +"), "The expression \"1 +\" ends where a value belongs at character 4.");
 }
 
+TEST_F(ExpressionTest, CallsFunctionsWithTheValuesOfTheirArguments) {
+    const Expression::Lookup lookup = [](std::string_view name) { return name == "gold" ? haylen::core::Json(30) : haylen::core::Json(); };
+    // clang-format off
+    const Expression::Call call = [](std::string_view name, std::span<const haylen::core::Json> arguments) {
+        if (name == "inventory.count") {
+            return haylen::core::Json(arguments.size() == 1 && arguments[0] == "lamp" ? 2 : 0);
+        }
+
+        return haylen::core::Json(static_cast<std::int64_t>(arguments.size()));
+    };
+    // clang-format on
+    EXPECT_EQ(Expression::parse("inventory.count('lamp') + 1").evaluate(lookup, call), 3);
+    EXPECT_EQ(Expression::parse("count() + count(1, (2), gold - 1, count(gold))").evaluate(lookup, call), 4);
+    EXPECT_TRUE(Expression::parse("not inventory.count('rope') and gold > 10").test(lookup, call));
+    EXPECT_THROW((void)Expression::parse("missing(1)").evaluate(lookup, noCall), std::logic_error);
+    EXPECT_THROW((void)Expression::parse("(1, 2)"), std::invalid_argument);
+    EXPECT_THROW((void)Expression::parse("count(1,)"), std::invalid_argument);
+}
+
 TEST_F(ConversationTest, NamesTheFileAndTheKeyOfAMistake) {
     EXPECT_EQ(refusal(R"({"nodes": {}})"), "The key \"nodes\" of \"dialogue/smith.conversation\" needs at least one node by name, not {}.");
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"next": "b"}}})"), "The key \"nodes.a.next\" of \"dialogue/smith.conversation\" leads to the node \"b\", which the conversation does not have.");
@@ -188,7 +222,7 @@ TEST_F(ConversationTest, NamesTheFileAndTheKeyOfAMistake) {
 }
 
 TEST_F(ConversationTest, WalksLinesConditionsChoicesAndCommands) {
-    ConversationState state(read(kSmith), haylen::core::Json{{"gold", 15}}, 7);
+    ConversationState state(read(kSmith), extensions, haylen::core::Json{{"gold", 15}}, 7);
     state.start("greeting");
     ASSERT_TRUE(state.getLine());
     EXPECT_EQ(lineOf(state).text, "smith.hello");
@@ -234,8 +268,8 @@ TEST_F(ConversationTest, WalksLinesConditionsChoicesAndCommands) {
 TEST_F(ConversationTest, PicksTheSameVariantsForTheSameSeedAndStopsLoops) {
     const std::shared_ptr<const Conversation> rumors = read(R"({"nodes": {"a": {"steps": [{"text": ["one", "two", "three", "four"]}], "next": "a"}}})");
     // clang-format off
-    const auto walk = [&rumors](std::uint64_t seed) {
-        ConversationState state(rumors, haylen::core::Json(), seed);
+    const auto walk = [this, &rumors](std::uint64_t seed) {
+        ConversationState state(rumors, extensions, haylen::core::Json(), seed);
         state.start("a");
         std::string picked;
         for (int index = 0; index < 12; ++index) {
@@ -249,13 +283,13 @@ TEST_F(ConversationTest, PicksTheSameVariantsForTheSameSeedAndStopsLoops) {
     EXPECT_EQ(walk(3), walk(3));
     EXPECT_NE(walk(3), walk(4));
 
-    ConversationState loop(read(R"({"nodes": {"a": {"steps": [{"jump": "b"}]}, "b": {"steps": [{"jump": "a"}]}}})"), haylen::core::Json(), 1);
+    ConversationState loop(read(R"({"nodes": {"a": {"steps": [{"jump": "b"}]}, "b": {"steps": [{"jump": "a"}]}}})"), extensions, haylen::core::Json(), 1);
     EXPECT_THROW(loop.start("a"), std::logic_error);
     EXPECT_THROW(loop.start("nowhere"), std::invalid_argument);
 }
 
 TEST_F(ConversationTest, StartsAgainWithoutTheChoicesAndTheLineOfTheNodeItLeft) {
-    ConversationState state(read(R"({"nodes": {"ask": {"steps": [{"text": "question"}], "choices": [{"text": "yes"}, {"text": "no"}, {"text": "maybe"}]}, "pick": {"choices": [{"text": "only", "next": "ask"}]}}})"), haylen::core::Json(), 1);
+    ConversationState state(read(R"({"nodes": {"ask": {"steps": [{"text": "question"}], "choices": [{"text": "yes"}, {"text": "no"}, {"text": "maybe"}]}, "pick": {"choices": [{"text": "only", "next": "ask"}]}}})"), extensions, haylen::core::Json(), 1);
     state.start("ask");
     state.advance();
     ASSERT_EQ(state.getChoices().size(), 3U);
@@ -272,7 +306,7 @@ TEST_F(ConversationTest, StartsAgainWithoutTheChoicesAndTheLineOfTheNodeItLeft) 
 
 // A listener may advance the state, and the commands of the steps it runs reach the app after the ones that waited before them.
 TEST_F(ConversationTest, DeliversCommandsInOrderWhenAListenerAdvances) {
-    ConversationState state(read(R"({"nodes": {"a": {"steps": [{"command": "first"}, {"command": "second"}, {"text": "x"}, {"command": "third"}, {"text": "y"}]}}})"), haylen::core::Json(), 1);
+    ConversationState state(read(R"({"nodes": {"a": {"steps": [{"command": "first"}, {"command": "second"}, {"text": "x"}, {"command": "third"}, {"text": "y"}]}}})"), extensions, haylen::core::Json(), 1);
     state.start("a");
     std::vector<std::string> heard;
     // clang-format off
@@ -293,13 +327,13 @@ TEST_F(ConversationTest, DeliversCommandsInOrderWhenAListenerAdvances) {
 
 TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
     const std::shared_ptr<const Conversation> smith = read(kSmith);
-    ConversationState state(smith, haylen::core::Json(), 11);
+    ConversationState state(smith, extensions, haylen::core::Json(), 11);
     state.start("greeting");
     state.advance();
     state.choose(1);
     const haylen::core::Json saved = state.save();
 
-    const std::shared_ptr<ConversationState> restored = ConversationState::restore(smith, haylen::core::Json::parse(saved.dump()));
+    const std::shared_ptr<ConversationState> restored = ConversationState::restore(smith, extensions, haylen::core::Json::parse(saved.dump()));
     EXPECT_EQ(restored->save(), saved);
     EXPECT_EQ(lineOf(*restored).text, lineOf(state).text);
     state.advance();
@@ -309,7 +343,47 @@ TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
 
     haylen::core::Json broken = saved;
     broken["node"] = "forge";
-    EXPECT_THROW((void)ConversationState::restore(smith, broken), std::invalid_argument);
+    EXPECT_THROW((void)ConversationState::restore(smith, extensions, broken), std::invalid_argument);
+}
+
+TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) {
+    // clang-format off
+    const std::shared_ptr<const Conversation> chest = read(R"json({
+        "variables": {"opened": false},
+        "nodes": {
+            "chest": {
+                "steps": [
+                    {"text": "chest.locked", "if": "not inventory.has('key')"},
+                    {"inventory.take": {"item": "key"}, "if": "inventory.has('key')"},
+                    {"text": "chest.open", "if": "opened"}
+                ]
+            }
+        }
+    })json");
+    // clang-format on
+    haylen::core::LifetimeSource owner;
+    bool holdsKey = true;
+    const haylen::core::Connection has = extensions.addFunction("inventory.has", [&holdsKey](std::span<const haylen::core::Json> arguments) { return haylen::core::Json(holdsKey && arguments.size() == 1 && arguments[0] == "key"); }, owner.getLifetime());
+    // clang-format off
+    const haylen::core::Connection take = extensions.addStepType("inventory.take", [&holdsKey](const haylen::core::Json& arguments, const haylen::core::Json& variables) {
+        holdsKey = arguments.at("item") != "key";
+        return variables.at("opened") == false ? haylen::core::Json{{"opened", true}} : haylen::core::Json();
+    }, owner.getLifetime());
+    // clang-format on
+
+    ConversationState state(chest, extensions, haylen::core::Json(), 1);
+    state.start("chest");
+    EXPECT_EQ(lineOf(state).text, "chest.open");
+    EXPECT_FALSE(holdsKey);
+    EXPECT_THROW((void)extensions.addFunction("inventory.has", [](std::span<const haylen::core::Json>) { return haylen::core::Json(); }, {}), std::invalid_argument);
+    EXPECT_THROW((void)extensions.addStepType("take", [](const haylen::core::Json&, const haylen::core::Json&) { return haylen::core::Json(); }, {}), std::invalid_argument);
+
+    owner.end();
+    EXPECT_FALSE(has.isConnected());
+    EXPECT_FALSE(take.isConnected());
+    ConversationState after(chest, extensions, haylen::core::Json(), 1);
+    EXPECT_THROW(after.start("chest"), std::invalid_argument);
+    EXPECT_NE(refusal(R"({"nodes": {"a": {"steps": [{"take": 1}]}}})").find("nor the key of a kind of step that a plugin adds"), std::string::npos);
 }
 
 } // namespace haylen::conversation

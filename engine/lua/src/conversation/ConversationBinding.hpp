@@ -6,7 +6,9 @@
 
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/conversation/ConversationState.hpp"
+#include "haylen/conversation/Extensions.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -35,6 +37,10 @@ class ConversationBinding final {
 
   private:
     static constexpr std::array<std::string_view, 2> kStartFields{"variables", "seed"};
+    static constexpr std::array<std::string_view, 1> kExtensionOptions{"owner"};
+
+    [[nodiscard]] static const haylen::conversation::Extensions& getExtensions(lua_State* L);
+    [[nodiscard]] static lua::Reference makeAdapter(lua_State* L, int function, const char* method, int (*adapter)(lua_State*));
 
     static void pushState(lua_State* L, std::shared_ptr<haylen::conversation::ConversationState> state);
     static void pushText(lua_State* L, const std::string& key, const haylen::core::Variant& arguments);
@@ -42,6 +48,10 @@ class ConversationBinding final {
 
     static int open(lua_State* L);
     static int create(lua_State* L);
+    static int addFunction(lua_State* L);
+    static int addStepType(lua_State* L);
+    static int callFunction(lua_State* L);
+    static int runStep(lua_State* L);
     static int start(lua_State* L);
     static int restore(lua_State* L);
     static int texts(lua_State* L);

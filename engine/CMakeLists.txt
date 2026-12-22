@@ -364,6 +364,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/conversation/ConversationState.cpp
   src/conversation/ConversationsService.cpp
   src/conversation/Expression.cpp
+  src/conversation/Extensions.cpp
+  src/conversation/FunctionsService.cpp
+  src/conversation/StepTypesService.cpp
   src/core/AppConfig.cpp
   src/core/AppIdentifier.cpp
   src/core/AppError.cpp

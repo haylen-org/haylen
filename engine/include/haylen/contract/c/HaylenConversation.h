@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `67a1384a12bd637d536bbe9c75eea11c03a168621dd540c37c067fd10f3b4a99`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `e58eba519a605cad7329ce2739ea9cc2afe9913833375a92896f9edd70b49a65`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -51,6 +51,18 @@ typedef struct HaylenConversationConversationsCommand {
 // The id of the type of `HaylenConversationConversationsCommand`, the hash of `haylen.conversation.Conversations.Command`.
 static const uint64_t HAYLEN_CONVERSATION_CONVERSATIONS_COMMAND_TYPE = 0x76D4ACF1E15878C8ULL;
 
+// A function that a plugin or a script adds to the expressions of conversations, which a condition or an assignment calls by its name with its arguments in parentheses, such as `quests.done("find-key")` or `has("lamp", 2)`.
+typedef struct HaylenConversationFunctionTable {
+    // Answers a call of the function.
+    HaylenResult (*call)(void* self, HaylenVariant arguments, HaylenVariant* result, HaylenError* error);
+} HaylenConversationFunctionTable;
+
+// A kind of step that a plugin or a script adds to conversations, which a step names by the key of the type with its arguments, such as `{"camera.shot": {"target": "smith"}}`, next to an optional `if`. The walk runs the step in its place, and the type sets variables of the walk by its answer.
+typedef struct HaylenConversationStepTypeTable {
+    // Runs a step of the type.
+    HaylenResult (*run)(void* self, HaylenVariant arguments, HaylenVariant variables, HaylenVariant* result, HaylenError* error);
+} HaylenConversationStepTypeTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenConversationConversationsTable`.
 static const char HAYLEN_CONVERSATION_CONVERSATIONS_SERVICE[] = "haylen.conversation.Conversations";
 
@@ -81,6 +93,28 @@ typedef struct HaylenConversationConversationsTable {
     // Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The text stays valid until the next call of the service.
     HaylenResult (*save)(void* self, HaylenHandle walk, HaylenString* result, HaylenError* error);
 } HaylenConversationConversationsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenConversationFunctionsTable`.
+static const char HAYLEN_CONVERSATION_FUNCTIONS_SERVICE[] = "haylen.conversation.Functions";
+
+// The functions that plugins and scripts add to the expressions of conversations, which every walk calls by their names while their owners last.
+typedef struct HaylenConversationFunctionsTable {
+    // Adds a function under a name of letters, digits, `_` and `.` that starts with a letter, such as `quests.done`, under an owner whose end removes it. Fails with `invalid` for another name and for a name that another function takes.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject function, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a function, so an expression that calls it fails with a sentence that names it.
+    HaylenResult (*remove)(void* self, HaylenHandle function, HaylenError* error);
+} HaylenConversationFunctionsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenConversationStepTypesTable`.
+static const char HAYLEN_CONVERSATION_STEP_TYPES_SERVICE[] = "haylen.conversation.StepTypes";
+
+// The kinds of steps that plugins and scripts add to conversations, which a step names by their keys while their owners last.
+typedef struct HaylenConversationStepTypesTable {
+    // Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot`, under an owner whose end removes it. Fails with `invalid` for a key without a dot and for a key that another kind takes.
+    HaylenResult (*add)(void* self, HaylenString key, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a kind of step, so a walk that reaches a step of it fails with a sentence that names its key.
+    HaylenResult (*remove)(void* self, HaylenHandle type, HaylenError* error);
+} HaylenConversationStepTypesTable;
 
 #ifdef __cplusplus
 }

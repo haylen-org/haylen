@@ -25,7 +25,7 @@ HaylenHandle ConversationsService::create(std::string_view document, std::string
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The variables of a walk through a conversation are a map of their values by their names.");
     }
 
-    auto state = std::make_shared<ConversationState>(std::move(conversation), values, options.seed);
+    auto state = std::make_shared<ConversationState>(std::move(conversation), extensions, values, options.seed);
     try {
         state->start(node);
     } catch (const std::logic_error& error) {
@@ -39,7 +39,7 @@ HaylenHandle ConversationsService::restore(std::string_view document, std::strin
     std::shared_ptr<const Conversation> conversation = read(document);
     try {
         const core::Json state = core::JsonReader::parseSubject(saved, "saved walk through a conversation");
-        return add(ConversationState::restore(std::move(conversation), state), owner);
+        return add(ConversationState::restore(std::move(conversation), extensions, state), owner);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

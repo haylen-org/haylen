@@ -3,11 +3,15 @@
 #include <memory>
 #include <string_view>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/conversation/Conversation.hpp"
+#include "haylen/conversation/FunctionsClient.hpp"
+#include "haylen/conversation/StepTypesClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Kernel.hpp"
 
 namespace haylen::conversation {
 
@@ -15,11 +19,16 @@ void ConversationPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.conversation");
     definition.setName("Conversation");
     definition.provide(*this);
+    definition.provide(extensions);
     definition.provide(ConversationsClient::kName, conversations.getObject());
+    definition.provide(FunctionsClient::kName, functions.getObject());
+    definition.provide(StepTypesClient::kName, stepTypes.getObject());
 }
 
 void ConversationPlugin::start(core::Engine& engine) {
     conversations.start(engine);
+    functions.start(engine.getKernel().getLifetimes());
+    stepTypes.start(engine.getKernel().getLifetimes());
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<conversation::Conversation>, std::shared_ptr<conversation::Conversation>, conversation::Conversation>({
         .name = "conversation",

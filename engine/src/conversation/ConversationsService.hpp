@@ -20,9 +20,11 @@ class Engine;
 
 namespace haylen::conversation {
 
-// The provider of `haylen.conversation.Conversations`, which runs the walks of plugins through conversations by their handles. A walk ends once it is released or its owner ends.
+// The provider of `haylen.conversation.Conversations`, which runs the walks of plugins through conversations by their handles, with the functions and the kinds of steps of the extensions of the plugin. A walk ends once it is released or its owner ends.
 class ConversationsService final : public ConversationsProvider {
   public:
+    explicit ConversationsService(const Extensions& added) noexcept : extensions(added) {}
+
     // Takes the engine, whose kernel turns the owners of the contract into lifetimes, once the plugin starts.
     void start(core::Engine& owner) noexcept {
         engine = &owner;
@@ -64,6 +66,7 @@ class ConversationsService final : public ConversationsProvider {
     // Turns a value of a plugin into JSON, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for an object of the app, which a conversation cannot hold.
     [[nodiscard]] static core::Json toJson(const core::Variant& value);
 
+    const Extensions& extensions;
     core::Engine* engine = nullptr;
     std::map<HaylenHandle, std::unique_ptr<Walk>> walks;
     HaylenHandle next = 1;

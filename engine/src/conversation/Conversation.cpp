@@ -103,7 +103,17 @@ Conversation::Step Conversation::readStep(const core::JsonReader& value) const {
         return step;
     }
 
-    value.failBecause("has none of \"text\", \"command\", \"set\" and \"jump\".");
+    // A step of a kind that a plugin adds holds the key of the kind, which has a dot inside it, beside an optional condition.
+    for (const auto& [key, item] : value.getValue().items()) {
+        if (key != "if" && key.find('.') != std::string::npos && value.size() == (step.condition ? 2U : 1U)) {
+            step.kind = Step::Kind::Added;
+            step.type = key;
+            step.arguments = item;
+            return step;
+        }
+    }
+
+    value.failBecause("has none of \"text\", \"command\", \"set\" and \"jump\", nor the key of a kind of step that a plugin adds, such as \"camera.shot\".");
 }
 
 // A line shows one text, or one that a seeded generator picks from a list.

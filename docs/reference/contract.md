@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 223 of the contract.
+The engine follows version 224 of the contract.
 
 ## The context ai
 
@@ -1276,6 +1276,26 @@ The branching conversations of the app, which the built-in plugin `haylen.conver
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.conversation`.
 
+### `haylen.conversation.Function`
+
+An interface. A function that a plugin or a script adds to the expressions of conversations, which a condition or an assignment calls by its name with its arguments in parentheses, such as `quests.done("find-key")` or `has("lamp", 2)`. The C++ layer calls it through `conversation::FunctionClient` and implements it through `conversation::FunctionProvider`.
+
+In Lua: the module `haylen.conversation` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `call(arguments: variant)` | `variant` | `frame` | `invalid`, `failed` | Answers a call of the function. |
+
+### `haylen.conversation.StepType`
+
+An interface. A kind of step that a plugin or a script adds to conversations, which a step names by the key of the type with its arguments, such as `{"camera.shot": {"target": "smith"}}`, next to an optional `if`. The walk runs the step in its place, and the type sets variables of the walk by its answer. The C++ layer calls it through `conversation::StepTypeClient` and implements it through `conversation::StepTypeProvider`.
+
+In Lua: the module `haylen.conversation` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(arguments: variant, variables: variant)` | `variant` | `frame` | `invalid`, `failed` | Runs a step of the type. |
+
 ### `haylen.conversation.Conversations`
 
 A singleton service. The walks through conversations, each one read from the text of a `.conversation` document and ended by `release` or the end of its owner. The C++ layer calls it through `conversation::ConversationsClient` and implements it through `conversation::ConversationsProvider`.
@@ -1332,6 +1352,28 @@ A command of the app that a walk ran.
 | --- | --- | --- |
 | `name` | `string` | The name of the command. |
 | `arguments` | `variant` | The arguments of the command as the document writes them, or null for none. |
+
+### `haylen.conversation.Functions`
+
+A registry service. The functions that plugins and scripts add to the expressions of conversations, which every walk calls by their names while their owners last. The C++ layer calls it through `conversation::FunctionsClient` and implements it through `conversation::FunctionsProvider`.
+
+In Lua: the module `haylen.conversation` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, function: object<Function>, owner: owner)` | `handle<Function>` | `frame` | `invalid`, `stale` | Adds a function under a name of letters, digits, `_` and `.` that starts with a letter, such as `quests.done`, under an owner whose end removes it. Fails with `invalid` for another name and for a name that another function takes. |
+| `remove(function: handle<Function>)` | Nothing | `frame` | `stale` | Removes a function, so an expression that calls it fails with a sentence that names it. |
+
+### `haylen.conversation.StepTypes`
+
+A registry service. The kinds of steps that plugins and scripts add to conversations, which a step names by their keys while their owners last. The C++ layer calls it through `conversation::StepTypesClient` and implements it through `conversation::StepTypesProvider`.
+
+In Lua: the module `haylen.conversation` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(key: string, type: object<StepType>, owner: owner)` | `handle<StepType>` | `frame` | `invalid`, `stale` | Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot`, under an owner whose end removes it. Fails with `invalid` for a key without a dot and for a key that another kind takes. |
+| `remove(type: handle<StepType>)` | Nothing | `frame` | `stale` | Removes a kind of step, so a walk that reaches a step of it fails with a sentence that names its key. |
 
 ## The context core
 

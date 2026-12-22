@@ -124,6 +124,19 @@ scene.push({
 
 Keep game rules in the game and the shape of the talk in the file. The file decides who says what and which branch follows. The game decides what an item does, so a command names an action, and the listener carries it out.
 
+Functions and kinds of steps let the writing ask the game and act on it in its own words. A function that the app or a plugin adds with [`conversation.addFunction`](../lua-api/conversation.md#conversationaddfunctionname-function-options) answers expressions, such as `inventory.count('lamp') > 0`, so a condition reads the state of the game at the moment it runs. A kind of step that [`conversation.addStepType`](../lua-api/conversation.md#conversationaddsteptypekey-run-options) adds runs in its place in the walk, such as `{"camera.shot": {"target": "smith"}}`, and sets variables by its answer. Plugins of any language add them through `haylen.conversation.Functions` and `haylen.conversation.StepTypes` of the [plugin contract](../reference/contract.md), and C++ adds them to the service `conversation::Extensions`.
+
+```lua
+local conversation = require('haylen.conversation')
+
+conversation.addFunction('inventory.count', function(item)
+    return #player.items[item]
+end, {owner = self})
+conversation.addStepType('inventory.give', function(arguments)
+    player.give(arguments.item)
+end, {owner = self})
+```
+
 ## Texts and translation
 
 The text of a line or a choice is a key of the [localization](localization.md) catalog. When the catalog has no such key, the text shows as it is written. So a writer can draft with plain sentences, and translators turn them into keys later. The property [`talk.texts`](../lua-api/conversation.md#talktexts) lists every text of a conversation once, every variant included, which gives translators the full list to work from.

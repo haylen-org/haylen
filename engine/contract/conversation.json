@@ -4,6 +4,67 @@
   "luaModules": [
     "haylen.conversation"
   ],
+  "interfaces": [
+    {
+      "name": "Function",
+      "documentation": "A function that a plugin or a script adds to the expressions of conversations, which a condition or an assignment calls by its name with its arguments in parentheses, such as `quests.done(\"find-key\")` or `has(\"lamp\", 2)`.",
+      "lua": {"module": "haylen.conversation"},
+      "functions": [
+        {
+          "name": "call",
+          "documentation": "Answers a call of the function.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "arguments",
+              "type": "variant",
+              "documentation": "The list of the values of the arguments in order, which is empty for a call without arguments."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The value of the call, a value that a variable holds: null, a boolean, a number, a text, a list or a map."
+          }
+        }
+      ]
+    },
+    {
+      "name": "StepType",
+      "documentation": "A kind of step that a plugin or a script adds to conversations, which a step names by the key of the type with its arguments, such as `{\"camera.shot\": {\"target\": \"smith\"}}`, next to an optional `if`. The walk runs the step in its place, and the type sets variables of the walk by its answer.",
+      "lua": {"module": "haylen.conversation"},
+      "functions": [
+        {
+          "name": "run",
+          "documentation": "Runs a step of the type.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "arguments",
+              "type": "variant",
+              "documentation": "The value of the key of the step as the document writes it."
+            },
+            {
+              "name": "variables",
+              "type": "variant",
+              "documentation": "The map of the variables of the walk."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "A map of the variables that the step sets, or null for none."
+          }
+        }
+      ]
+    }
+  ],
   "services": [
     {
       "name": "Conversations",
@@ -341,6 +402,112 @@
             "type": "string",
             "documentation": "The JSON text of the state."
           }
+        }
+      ]
+    },
+    {
+      "name": "Functions",
+      "kind": "registry",
+      "documentation": "The functions that plugins and scripts add to the expressions of conversations, which every walk calls by their names while their owners last.",
+      "lua": {"module": "haylen.conversation"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a function under a name of letters, digits, `_` and `.` that starts with a letter, such as `quests.done`, under an owner whose end removes it. Fails with `invalid` for another name and for a name that another function takes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that expressions call."
+            },
+            {
+              "name": "function",
+              "type": "object<Function>",
+              "documentation": "The function."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the function, or 0 for a function that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Function>",
+            "documentation": "The handle of the function, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a function, so an expression that calls it fails with a sentence that names it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "function",
+              "type": "handle<Function>",
+              "documentation": "The handle of the function."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "StepTypes",
+      "kind": "registry",
+      "documentation": "The kinds of steps that plugins and scripts add to conversations, which a step names by their keys while their owners last.",
+      "lua": {"module": "haylen.conversation"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot`, under an owner whose end removes it. Fails with `invalid` for a key without a dot and for a key that another kind takes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "key",
+              "type": "string",
+              "documentation": "The key that steps name the kind by."
+            },
+            {
+              "name": "type",
+              "type": "object<StepType>",
+              "documentation": "The kind of step."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<StepType>",
+            "documentation": "The handle of the kind, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind of step, so a walk that reaches a step of it fails with a sentence that names its key.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "handle<StepType>",
+              "documentation": "The handle of the kind."
+            }
+          ]
         }
       ]
     }

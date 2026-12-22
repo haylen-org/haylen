@@ -7,8 +7,15 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 #include <utility>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/conversation/Extensions.hpp"
+#include "haylen/conversation/FunctionClient.hpp"
+#include "haylen/conversation/FunctionsClient.hpp"
+#include "haylen/conversation/StepTypeClient.hpp"
+#include "haylen/conversation/StepTypesClient.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -18,12 +25,16 @@
 #include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/conversation/ScriptedFunctionProvider.hpp"
+#include "haylen/lua/conversation/ScriptedStepTypeProvider.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::conversation {
@@ -79,7 +90,7 @@ int ConversationBinding::start(lua_State* L) {
         }
     }
 
-    auto state = std::make_shared<haylen::conversation::ConversationState>(graph, values, seed);
+    auto state = std::make_shared<haylen::conversation::ConversationState>(graph, getExtensions(L), values, seed);
     state->start(node);
     pushState(L, std::move(state));
     return 1;
@@ -88,7 +99,7 @@ int ConversationBinding::start(lua_State* L) {
 // Resumes a walk with `conversation:restore(saved)` from what `state:save()` returned.
 int ConversationBinding::restore(lua_State* L) {
     const std::shared_ptr<haylen::conversation::Conversation>& graph = lua::Userdata::checkShared<haylen::conversation::Conversation>(L, 1);
-    pushState(L, haylen::conversation::ConversationState::restore(graph, lua::JsonConverter::read(L, 2)));
+    pushState(L, haylen::conversation::ConversationState::restore(graph, getExtensions(L), lua::JsonConverter::read(L, 2)));
     return 1;
 }
 
@@ -223,9 +234,99 @@ int ConversationBinding::on(lua_State* L) {
     return 1;
 }
 
+const haylen::conversation::Extensions& ConversationBinding::getExtensions(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<haylen::conversation::Extensions>();
+}
+
+// Adds a function of expressions with `addFunction(name, function[, {owner}])`, which receives the values of the arguments of a call and returns its value, and returns the connection that removes it.
+int ConversationBinding::addFunction(lua_State* L) {
+    const auto name = lua::Stack::read<std::string_view>(L, 1);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kExtensionOptions});
+    HaylenOwner owner = 0;
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    auto function = std::make_unique<ScriptedFunctionProvider>();
+    function->bindTable(makeAdapter(L, 2, "call", &callFunction));
+    const haylen::conversation::FunctionClient object(function->getProvidedObject());
+
+    lua::ContractValues::Storage storage;
+    storage.keepProvider(std::move(function));
+    storage.keepUntilEnd(L, owner);
+    try {
+        (void)lua::Runtime::getEngine(L).getClient<haylen::conversation::FunctionsClient>().add(name, object, owner);
+    } catch (...) {
+        connection.disconnect();
+        throw;
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+// Adds a kind of step with `addStepType(key, run[, {owner}])`, whose function receives the arguments of a step and the variables of the walk and returns a table of the variables it sets or nil, and returns the connection that removes it.
+int ConversationBinding::addStepType(lua_State* L) {
+    const auto key = lua::Stack::read<std::string_view>(L, 1);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kExtensionOptions});
+    HaylenOwner owner = 0;
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    auto type = std::make_unique<ScriptedStepTypeProvider>();
+    type->bindTable(makeAdapter(L, 2, "run", &runStep));
+    const haylen::conversation::StepTypeClient object(type->getProvidedObject());
+
+    lua::ContractValues::Storage storage;
+    storage.keepProvider(std::move(type));
+    storage.keepUntilEnd(L, owner);
+    try {
+        (void)lua::Runtime::getEngine(L).getClient<haylen::conversation::StepTypesClient>().add(key, object, owner);
+    } catch (...) {
+        connection.disconnect();
+        throw;
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+// The provider calls the method of a table, so the function of the script becomes the method of a table that drops the table it is called with.
+lua::Reference ConversationBinding::makeAdapter(lua_State* L, int function, const char* method, int (*adapter)(lua_State*)) {
+    lua_createtable(L, 0, 1);
+    lua_pushvalue(L, function);
+    lua_pushcclosure(L, adapter, 1);
+    lua_setfield(L, -2, method);
+    lua::Reference table(L, -1);
+    lua_pop(L, 1);
+    return table;
+}
+
+// Calls the function of a script with the values of the list of arguments, after the table that the provider passes first.
+int ConversationBinding::callFunction(lua_State* L) {
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const auto count = static_cast<int>(lua_rawlen(L, 2));
+    luaL_checkstack(L, count + 1, "too many arguments");
+    lua_pushvalue(L, lua_upvalueindex(1));
+    for (int index = 1; index <= count; ++index) {
+        lua_rawgeti(L, 2, index);
+    }
+
+    lua_call(L, count, 1);
+    return 1;
+}
+
+// Calls the function of a script with the arguments of the step and the variables of the walk, after the table that the provider passes first.
+int ConversationBinding::runStep(lua_State* L) {
+    lua_pushvalue(L, lua_upvalueindex(1));
+    lua_pushvalue(L, 2);
+    lua_pushvalue(L, 3);
+    lua_call(L, 2, 1);
+    return 1;
+}
+
 int ConversationBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newConversation", &lua::Binding::native<&create>},
+        {"addFunction", &lua::Binding::native<&addFunction>},
+        {"addStepType", &lua::Binding::native<&addStepType>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);

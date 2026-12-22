@@ -15,7 +15,7 @@
 
 namespace haylen::conversation {
 
-// The graph of a branching conversation, read once from JSON and never changed: named nodes, each with steps that show lines, run commands of the app, set variables or jump to other nodes, followed by choices or the next node. Every step and choice may have a condition. A line names its text by a key of the localization catalog, or holds the text itself, and a list of texts makes a variant that a seeded generator picks. `ConversationState` walks the graph.
+// The graph of a branching conversation, read once from JSON and never changed: named nodes, each with steps that show lines, run commands of the app, set variables, jump to other nodes or run a kind of step that a plugin or the app adds, followed by choices or the next node. Every step and choice may have a condition. A line names its text by a key of the localization catalog, or holds the text itself, and a list of texts makes a variant that a seeded generator picks. `ConversationState` walks the graph.
 class Conversation final {
   public:
     struct Step {
@@ -24,6 +24,7 @@ class Conversation final {
             Command,
             Set,
             Jump,
+            Added,
         };
 
         Kind kind = Kind::Line;
@@ -32,6 +33,7 @@ class Conversation final {
         std::vector<std::string> texts;
         std::vector<std::string> tags;
         std::string command;
+        std::string type;
         core::Json arguments;
         std::vector<std::pair<std::string, Expression>> assignments;
         std::size_t target = 0;

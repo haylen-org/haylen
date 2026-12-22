@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2223bfa0f8e8233c2a3ccaac0ef1bb4a3fb62b26f54c5dd452a9dacead319b35`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe21e9f3d60cec1ecebd3e912a2c306022a1a60b180458a4d9727b320d1d1d7a`.
 #pragma once
 
 #include <array>
@@ -20,6 +20,8 @@
 #include "haylen/lua/audio/ScriptedInputProvider.hpp"
 #include "haylen/lua/audio/ScriptedSessionProvider.hpp"
 #include "haylen/lua/conversation/ScriptedConversationsProvider.hpp"
+#include "haylen/lua/conversation/ScriptedFunctionsProvider.hpp"
+#include "haylen/lua/conversation/ScriptedStepTypesProvider.hpp"
 #include "haylen/lua/core/ScriptedAppConfigProvider.hpp"
 #include "haylen/lua/core/ScriptedEventsProvider.hpp"
 #include "haylen/lua/core/ScriptedPluginsProvider.hpp"
@@ -124,6 +126,12 @@ class ScriptedProviders final {
         }
         if (service == "haylen.conversation.Conversations") {
             return std::make_unique<haylen::lua::conversation::ScriptedConversationsProvider>();
+        }
+        if (service == "haylen.conversation.Functions") {
+            return std::make_unique<haylen::lua::conversation::ScriptedFunctionsProvider>();
+        }
+        if (service == "haylen.conversation.StepTypes") {
+            return std::make_unique<haylen::lua::conversation::ScriptedStepTypesProvider>();
         }
         if (service == "haylen.core.Plugins") {
             return std::make_unique<haylen::lua::core::ScriptedPluginsProvider>();

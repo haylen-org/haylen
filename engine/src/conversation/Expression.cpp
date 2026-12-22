@@ -25,8 +25,8 @@ Expression Expression::parse(std::string_view text) {
     return expression;
 }
 
-bool Expression::test(const Lookup& lookup) const {
-    return isTrue(evaluate(lookup));
+bool Expression::test(const Lookup& lookup, const Call& call) const {
+    return isTrue(evaluate(lookup, call));
 }
 
 bool Expression::isTrue(const core::Json& value) noexcept {
@@ -42,8 +42,8 @@ double Expression::number(const core::Json& value, std::string_view operation) c
 }
 
 // Each term is visited from a list instead of a recursion, so an expression of any depth evaluates within any native stack. The value of every evaluated operand waits in a list until its operator takes it, and `and` and `or` evaluate their right operand only when the left one does not settle them.
-core::Json Expression::evaluate(const Lookup& lookup) const {
-    std::vector<Visit> visits{{.index = root, .stage = Visit::Stage::Enter}};
+core::Json Expression::evaluate(const Lookup& lookup, const Call& call) const {
+    std::vector<Visit> visits{{.index = root, .stage = Visit::Stage::Enter, .argument = 0}};
     std::vector<core::Json> values;
     while (!visits.empty()) {
         const Visit visit = visits.back();
@@ -55,9 +55,26 @@ core::Json Expression::evaluate(const Lookup& lookup) const {
             continue;
         }
 
+        // A call evaluates its arguments one after another and then hands their values to the function.
+        if (term.kind == Kind::Call) {
+            const std::size_t done = visit.stage == Visit::Stage::Enter ? 0 : visit.argument + 1;
+            if (done < term.arguments.size()) {
+                visits.back() = {.index = visit.index, .stage = Visit::Stage::Left, .argument = done};
+                visits.push_back({.index = term.arguments[done], .stage = Visit::Stage::Enter, .argument = 0});
+                continue;
+            }
+
+            visits.pop_back();
+            const std::size_t first = values.size() - term.arguments.size();
+            core::Json answer = call(term.operation, std::span<const core::Json>(values).subspan(first));
+            values.resize(first);
+            values.push_back(std::move(answer));
+            continue;
+        }
+
         if (visit.stage == Visit::Stage::Enter) {
             visits.back().stage = Visit::Stage::Left;
-            visits.push_back({.index = term.left, .stage = Visit::Stage::Enter});
+            visits.push_back({.index = term.left, .stage = Visit::Stage::Enter, .argument = 0});
             continue;
         }
 
@@ -76,13 +93,13 @@ core::Json Expression::evaluate(const Lookup& lookup) const {
             }
 
             values.pop_back();
-            visits.back() = {.index = term.right, .stage = Visit::Stage::Enter};
+            visits.back() = {.index = term.right, .stage = Visit::Stage::Enter, .argument = 0};
             continue;
         }
 
         if (visit.stage == Visit::Stage::Left) {
             visits.back().stage = Visit::Stage::Right;
-            visits.push_back({.index = term.right, .stage = Visit::Stage::Enter});
+            visits.push_back({.index = term.right, .stage = Visit::Stage::Enter, .argument = 0});
             continue;
         }
 
@@ -166,7 +183,7 @@ std::size_t Expression::Reader::read() {
         if (!operation.empty()) {
             const int level = getLevel(operation);
             reduce(level);
-            pending.push_back({.kind = Kind::Binary, .operation = operation, .level = level, .parenthesis = false, .compared = false});
+            pending.push_back({.kind = Kind::Binary, .operation = operation, .level = level, .parenthesis = false, .compared = false, .first = 0});
             const bool logical = level == kOrLevel || level == kAndLevel;
             compared = !logical && (compared || level == kComparisonLevel);
             readOperand(logical);
@@ -175,6 +192,12 @@ std::size_t Expression::Reader::read() {
 
         if (parentheses == 0) {
             break;
+        }
+
+        if (takeSymbol(",")) {
+            takeComma();
+            readOperand(true);
+            continue;
         }
 
         if (!takeSymbol(")")) {
@@ -191,12 +214,12 @@ std::size_t Expression::Reader::read() {
 void Expression::Reader::readOperand(bool allowsNot) {
     while (true) {
         if (allowsNot && takeWord("not")) {
-            pending.push_back({.kind = Kind::Not, .operation = {}, .level = kNotLevel, .parenthesis = false, .compared = false});
+            pending.push_back({.kind = Kind::Not, .operation = {}, .level = kNotLevel, .parenthesis = false, .compared = false, .first = 0});
             continue;
         }
 
         if (takeSymbol("-")) {
-            pending.push_back({.kind = Kind::Negate, .operation = {}, .level = kNegateLevel, .parenthesis = false, .compared = false});
+            pending.push_back({.kind = Kind::Negate, .operation = {}, .level = kNegateLevel, .parenthesis = false, .compared = false, .first = 0});
             allowsNot = false;
             continue;
         }
@@ -208,11 +231,21 @@ void Expression::Reader::readOperand(bool allowsNot) {
         }
 
         if (takeSymbol("(")) {
-            pending.push_back({.kind = Kind::Binary, .operation = {}, .level = 0, .parenthesis = true, .compared = compared});
+            pending.push_back({.kind = Kind::Binary, .operation = {}, .level = 0, .parenthesis = true, .compared = compared, .first = 0});
             ++parentheses;
             compared = false;
             allowsNot = true;
             continue;
+        }
+
+        if (openCall()) {
+            if (!takeSymbol(")")) {
+                allowsNot = true;
+                continue;
+            }
+
+            closeParenthesis();
+            return;
         }
 
         operands.push_back(readValue());
@@ -271,21 +304,67 @@ void Expression::Reader::reduce(int level) {
         pending.pop_back();
 
         if (applied.kind != Kind::Binary) {
-            operands.back() = add({.kind = applied.kind, .operation = {}, .value = {}, .left = operands.back(), .right = 0});
+            operands.back() = add({.kind = applied.kind, .operation = {}, .value = {}, .left = operands.back(), .right = 0, .arguments = {}});
             continue;
         }
 
         const std::size_t right = operands.back();
         operands.pop_back();
-        operands.back() = add({.kind = Kind::Binary, .operation = std::move(applied.operation), .value = {}, .left = operands.back(), .right = right});
+        operands.back() = add({.kind = Kind::Binary, .operation = std::move(applied.operation), .value = {}, .left = operands.back(), .right = right, .arguments = {}});
     }
 }
 
+// The parenthesis of a call turns the operands since its first argument into the arguments of the call.
 void Expression::Reader::closeParenthesis() {
     reduce(0);
-    compared = pending.back().compared;
+    Pending closed = std::move(pending.back());
     pending.pop_back();
+    compared = closed.compared;
     --parentheses;
+    if (closed.kind != Kind::Call) {
+        return;
+    }
+
+    const auto first = static_cast<std::ptrdiff_t>(closed.first);
+    std::vector<std::size_t> arguments(operands.begin() + first, operands.end());
+    operands.resize(closed.first);
+    operands.push_back(add({.kind = Kind::Call, .operation = std::move(closed.operation), .value = {}, .left = 0, .right = 0, .arguments = std::move(arguments)}));
+}
+
+// A name followed by an open parenthesis opens a call, whose arguments the reader reads as the operands of a parenthesis.
+bool Expression::Reader::openCall() {
+    const std::size_t start = position;
+    if (std::isalpha(static_cast<unsigned char>(text[position])) == 0 && text[position] != '_') {
+        return false;
+    }
+
+    std::size_t end = position;
+    while (end < text.size() && (std::isalnum(static_cast<unsigned char>(text[end])) != 0 || text[end] == '_' || text[end] == '.')) {
+        ++end;
+    }
+
+    const std::string_view name = text.substr(start, end - start);
+    position = end;
+    if (name == "not" || name == "and" || name == "or" || name == "true" || name == "false" || name == "nil" || !takeSymbol("(")) {
+        position = start;
+        return false;
+    }
+
+    pending.push_back({.kind = Kind::Call, .operation = std::string(name), .level = 0, .parenthesis = true, .compared = compared, .first = operands.size()});
+    ++parentheses;
+    compared = false;
+    return true;
+}
+
+// A comma ends one argument of the innermost call and starts the next.
+void Expression::Reader::takeComma() {
+    reduce(0);
+    if (pending.empty() || pending.back().kind != Kind::Call) {
+        --position;
+        throw fail("has a comma outside the arguments of a call");
+    }
+
+    compared = false;
 }
 
 std::size_t Expression::Reader::readValue() {
@@ -298,7 +377,7 @@ std::size_t Expression::Reader::readValue() {
 
         std::string value(text.substr(position + 1, end - position - 1));
         position = end + 1;
-        return add({.kind = Kind::Literal, .operation = {}, .value = std::move(value), .left = 0, .right = 0});
+        return add({.kind = Kind::Literal, .operation = {}, .value = std::move(value), .left = 0, .right = 0, .arguments = {}});
     }
 
     if (std::isdigit(static_cast<unsigned char>(first)) != 0) {
@@ -314,7 +393,7 @@ std::size_t Expression::Reader::readValue() {
         // Whole numbers that fit 64 bits are integers with every digit, and longer ones stay floats, as in Lua.
         std::int64_t whole = 0;
         const bool integral = digits.find_first_of(".eE") == std::string_view::npos && std::from_chars(digits.data(), digits.data() + digits.size(), whole).ec == std::errc{};
-        return add({.kind = Kind::Literal, .operation = {}, .value = integral ? core::Json(whole) : core::Json(value), .left = 0, .right = 0});
+        return add({.kind = Kind::Literal, .operation = {}, .value = integral ? core::Json(whole) : core::Json(value), .left = 0, .right = 0, .arguments = {}});
     }
 
     if (std::isalpha(static_cast<unsigned char>(first)) != 0 || first == '_') {
@@ -326,11 +405,11 @@ std::size_t Expression::Reader::readValue() {
 
         const std::string_view name = text.substr(start, position - start);
         if (name == "true" || name == "false") {
-            return add({.kind = Kind::Literal, .operation = {}, .value = name == "true", .left = 0, .right = 0});
+            return add({.kind = Kind::Literal, .operation = {}, .value = name == "true", .left = 0, .right = 0, .arguments = {}});
         }
 
         if (name == "nil") {
-            return add({.kind = Kind::Literal, .operation = {}, .value = nullptr, .left = 0, .right = 0});
+            return add({.kind = Kind::Literal, .operation = {}, .value = nullptr, .left = 0, .right = 0, .arguments = {}});
         }
 
         if (name == "and" || name == "or" || name == "not") {
@@ -338,7 +417,7 @@ std::size_t Expression::Reader::readValue() {
             throw fail(std::format("has \"{}\" where a value belongs", name));
         }
 
-        return add({.kind = Kind::Name, .operation = {}, .value = std::string(name), .left = 0, .right = 0});
+        return add({.kind = Kind::Name, .operation = {}, .value = std::string(name), .left = 0, .right = 0, .arguments = {}});
     }
 
     throw fail(std::format("has \"{}\" where a value belongs", first));

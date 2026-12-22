@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `abd2f646824e0d27025ccfbc4f753856bb00066bd055aa69d950552b93855cd3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `986902538061ec0a3469aea9b3d5f9476548c3b0abd9710e235f6d058827880e`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,10 @@
 #include "haylen/lua/audio/SoundClientBinding.hpp"
 #include "haylen/lua/audio/TapClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
+#include "haylen/lua/conversation/FunctionClientBinding.hpp"
+#include "haylen/lua/conversation/FunctionsClientBinding.hpp"
+#include "haylen/lua/conversation/StepTypeClientBinding.hpp"
+#include "haylen/lua/conversation/StepTypesClientBinding.hpp"
 #include "haylen/lua/core/AppConfigClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTaskClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTasksClientBinding.hpp"
@@ -203,6 +207,10 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::audio::RecordingClientBinding::kMetatable, haylen::lua::audio::RecordingClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SinkClientBinding::kMetatable, haylen::lua::audio::SinkClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::conversation::FunctionsClientBinding::kMetatable, haylen::lua::conversation::FunctionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::conversation::StepTypesClientBinding::kMetatable, haylen::lua::conversation::StepTypesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::conversation::FunctionClientBinding::kMetatable, haylen::lua::conversation::FunctionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::conversation::StepTypeClientBinding::kMetatable, haylen::lua::conversation::StepTypeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::PluginsClientBinding::kMetatable, haylen::lua::core::PluginsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::AppConfigClientBinding::kMetatable, haylen::lua::core::AppConfigClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::LogClientBinding::kMetatable, haylen::lua::core::LogClientBinding::getMethods());
@@ -355,6 +363,12 @@ class ContractClients final {
 
     // What a plugin file gives to contribute to the registry of the name, or nothing for a name that is no registry whose `add` takes an owner.
     [[nodiscard]] static std::optional<Contribution> findContribution(std::string_view registry) noexcept {
+        if (registry == "haylen.conversation.Functions") {
+            return Contribution{.parameters = kConversationFunctions, .owner = 2};
+        }
+        if (registry == "haylen.conversation.StepTypes") {
+            return Contribution{.parameters = kConversationStepTypes, .owner = 2};
+        }
         if (registry == "haylen.core.Snapshots") {
             return Contribution{.parameters = kCoreSnapshots, .owner = 2};
         }
@@ -461,6 +475,8 @@ class ContractClients final {
     }
 
   private:
+    static constexpr std::array<std::string_view, 3> kConversationFunctions{"name", "function", "owner"};
+    static constexpr std::array<std::string_view, 3> kConversationStepTypes{"key", "type", "owner"};
     static constexpr std::array<std::string_view, 3> kCoreSnapshots{"name", "part", "owner"};
     static constexpr std::array<std::string_view, 3> kCoreBackgroundTasks{"task", "description", "owner"};
     static constexpr std::array<std::string_view, 4> kCoreStageHooks{"stage", "placement", "hook", "owner"};

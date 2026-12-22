@@ -47,6 +47,28 @@ TEST(ConversationTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwner) 
     EXPECT_NE(fixture.lua("talk:start('start'):setVariable('gold', print)").find("A function cannot be converted to JSON."), std::string::npos);
 }
 
+TEST(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatScriptsAdd) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        conversation = require('haylen.conversation')
+        items = {lamp = 2}
+        hasItem = conversation.addFunction('inventory.count', function(item) return items[item] or 0 end)
+        conversation.addStepType('inventory.give', function(arguments, variables)
+            items[arguments.item] = (items[arguments.item] or 0) + 1
+            return {given = variables.given + 1}
+        end)
+        talk = conversation.newConversation({variables = {given = 0}, nodes = {start = {steps = {
+            {['inventory.give'] = {item = 'rope'}, ['if'] = "inventory.count('lamp') > 1"},
+            {text = 'Done.'}
+        }}}})
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("local walk = talk:start('start') return walk.variables.given .. ' ' .. items.rope .. ' ' .. walk.line.text"), "1 1 Done.");
+    EXPECT_NE(fixture.lua("hasItem:disconnect() talk:start('start')").find("The conversation calls the function \"inventory.count\", which no plugin or script adds."), std::string::npos);
+    EXPECT_NE(fixture.lua("conversation.addStepType('give', function() end)").find("A kind of step of conversations needs a key of the id of its plugin, a dot and a word"), std::string::npos);
+}
+
 TEST(ConversationTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepItAlive) {
     test::LuaFixture fixture;
     // clang-format off

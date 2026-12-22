@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -10,7 +11,7 @@
 
 namespace haylen::conversation {
 
-ConversationState::ConversationState(std::shared_ptr<const Conversation> graph, const core::Json& values, std::uint64_t seed) : conversation(std::move(graph)), variables(conversation->getVariables()), visits(conversation->getNodes().size(), 0), random(seed) {
+ConversationState::ConversationState(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& values, std::uint64_t seed) : conversation(std::move(graph)), extensions(added), variables(conversation->getVariables()), visits(conversation->getNodes().size(), 0), random(seed) {
     if (!values.is_null() && !values.is_object()) {
         throw std::invalid_argument("The variables of a conversation are an object of values by name.");
     }
@@ -116,12 +117,15 @@ void ConversationState::run() {
             break;
         case Conversation::Step::Kind::Set:
             for (const auto& [name, expression] : action.assignments) {
-                variables[name] = expression.evaluate([this](std::string_view key) { return lookup(key); });
+                variables[name] = evaluate(expression);
             }
 
             break;
         case Conversation::Step::Kind::Jump:
             enter(action.target);
+            break;
+        case Conversation::Step::Kind::Added:
+            runAdded(action);
             break;
         }
     }
@@ -153,7 +157,39 @@ core::Json ConversationState::lookup(std::string_view name) const {
 }
 
 bool ConversationState::allows(const std::optional<Expression>& condition) const {
-    return !condition || condition->test([this](std::string_view key) { return lookup(key); });
+    return !condition || Expression::isTrue(evaluate(*condition));
+}
+
+core::Json ConversationState::evaluate(const Expression& expression) const {
+    return expression.evaluate([this](std::string_view key) { return lookup(key); }, [this](std::string_view name, std::span<const core::Json> arguments) { return call(name, arguments); });
+}
+
+core::Json ConversationState::call(std::string_view name, std::span<const core::Json> arguments) const {
+    const Extensions::Function* function = extensions.findFunction(name);
+    if (function == nullptr) {
+        throw std::invalid_argument(std::format("The conversation calls the function \"{}\", which no plugin or script adds.", name));
+    }
+
+    return (*function)(arguments);
+}
+
+// A step of an added kind sets the variables that its answer names, and a kind that left with its owner fails the walk with its key.
+void ConversationState::runAdded(const Conversation::Step& action) {
+    const Extensions::StepType* type = extensions.findStepType(action.type);
+    if (type == nullptr) {
+        throw std::invalid_argument(std::format("The node \"{}\" of the conversation has a step of the kind \"{}\", which no plugin or script adds.", conversation->getNode(node).name, action.type));
+    }
+
+    const core::Json changes = (*type)(action.arguments, variables);
+    if (changes.is_null()) {
+        return;
+    }
+
+    if (!changes.is_object()) {
+        throw std::invalid_argument(std::format("The kind of step \"{}\" of conversations answered {}, where it answers a map of the variables it sets or nothing.", action.type, changes.dump()));
+    }
+
+    variables.update(changes);
 }
 
 core::Variant ConversationState::getArguments() const {
@@ -217,9 +253,9 @@ core::Json ConversationState::save() const {
     return {{"node", conversation->getNode(node).name}, {"step", step}, {"started", started}, {"finished", finished}, {"variables", variables}, {"visits", std::move(visited)}, {"chosen", chosen}, {"line", std::move(shown)}, {"choices", std::move(offered)}, {"random", std::vector<std::string>{std::to_string(state[0]), std::to_string(state[1]), std::to_string(state[2]), std::to_string(state[3])}}};
 }
 
-std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<const Conversation> graph, const core::Json& saved) {
+std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& saved) {
     try {
-        auto restored = std::make_shared<ConversationState>(std::move(graph), core::Json(), 0);
+        auto restored = std::make_shared<ConversationState>(std::move(graph), added, core::Json(), 0);
         ConversationState& state = *restored;
         const std::optional<std::size_t> found = state.conversation->findNode(saved.at("node").get<std::string>());
         if (!found) {
