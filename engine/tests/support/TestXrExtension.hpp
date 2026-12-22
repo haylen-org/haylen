@@ -18,7 +18,7 @@
 
 namespace haylen::test {
 
-// An extension of XR named `test` that a test adds as a plugin adds its extension. For the runtime `test` it asks for the feature `plane-detection`, which it requires, and the feature `hand-tracking`. Once a session starts it reads the handle `test.session`, and in every frame it publishes the right hand, pinching halfway with its joints 0.01 meters apart along x, the floor as a plane of 2 by 2 meters, a mesh of one triangle and the persistent anchor `kitchen`, or fails the frame once a test asks it to.
+// An extension of XR named `test` that a test adds as a plugin adds its extension. For the runtime `test` it asks for the feature `planeDetection`, which it requires, and the feature `handTracking`. Once a session starts it reads the handle `test.session`, and in every frame it publishes the right hand, pinching halfway with its joints 0.01 meters apart along x, the floor as a plane of 2 by 2 meters, a mesh of one triangle and the persistent anchor `kitchen`, or fails the frame once a test asks it to.
 class TestXrExtension final : public xr::ExtensionProvider {
   public:
     [[nodiscard]] std::string_view getName() noexcept override {
@@ -30,8 +30,8 @@ class TestXrExtension final : public xr::ExtensionProvider {
             return;
         }
 
-        const HaylenXrExtensionFeature planes = xr::ExtensionClient::Feature::toC({.name = "plane-detection", .required = true});
-        const HaylenXrExtensionFeature hands = xr::ExtensionClient::Feature::toC({.name = "hand-tracking", .required = false});
+        const HaylenXrExtensionFeature planes = xr::ExtensionClient::Feature::toC({.name = "planeDetection", .required = true});
+        const HaylenXrExtensionFeature hands = xr::ExtensionClient::Feature::toC({.name = "handTracking", .required = false});
         features.write(features.user, &planes);
         features.write(features.user, &hands);
     }

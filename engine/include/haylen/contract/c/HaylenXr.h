@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `173189ea15992fcf931d94e0c4653c43e694c68fbb0f9d0e46077461e418e0df`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `42c3e2b0e2c1d309f168b0cf8758a81735431979b712890edb8088e98515aad0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -304,7 +304,7 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*pulse)(void* self, uint64_t input, float strength, float seconds, HaylenError* error);
     // Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for.
     uint32_t (*getFeatureCount)(void* self);
-    // Returns a feature that the runtime enabled for the session, by the name of the runtime, such as `hand-tracking` of WebXR.
+    // Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`.
     HaylenResult (*getFeature)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
     // Returns how many ways of mixing the views with the world the device of the session offers.
     uint32_t (*getBlendModeCount)(void* self);

@@ -5402,8 +5402,10 @@ class HaylenPageXr {
         return 1;
     }
 
+    // The engine names the features of WebXR in camelCase, such as "handTracking" for "hand-tracking".
     enabledFeatures(id) {
-        return this.sessions.get(id)?.session?.enabledFeatures?.join(",") ?? "";
+        const features = this.sessions.get(id)?.session?.enabledFeatures ?? [];
+        return features.map((name) => name.replace(/-([a-z])/g, (dash, letter) => letter.toUpperCase())).join(",");
     }
 
     blendMode(id) {

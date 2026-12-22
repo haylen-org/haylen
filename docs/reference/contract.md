@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 153 of the contract.
+The engine follows version 154 of the contract.
 
 ## The context ai
 
@@ -7372,7 +7372,7 @@ In Lua: the module `haylen.xr` reaches it.
 | `getInputProfile(index: u32)` | `string` | `frame` | `invalid` | Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it. |
 | `pulse(input: u64, strength: f32, seconds: f32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Runs the motor of a source of input for a while, where a strength of 0 stops it. |
 | `getFeatureCount()` | `u32` | `frame` | None | Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for. |
-| `getFeature(index: u32)` | `string` | `frame` | `invalid` | Returns a feature that the runtime enabled for the session, by the name of the runtime, such as `hand-tracking` of WebXR. |
+| `getFeature(index: u32)` | `string` | `frame` | `invalid` | Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`. |
 | `getBlendModeCount()` | `u32` | `frame` | None | Returns how many ways of mixing the views with the world the device of the session offers. |
 | `getOfferedBlendMode(index: u32)` | `enum<BlendMode>` | `frame` | `invalid` | Returns a way of mixing the views with the world that the device of the session offers. |
 | `getBlendMode()` | `enum<BlendMode>` | `frame` | None | Returns how the device mixes the views of the frames with the world. |
@@ -7722,7 +7722,7 @@ A feature of a runtime that an extension needs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `name` | `string` | The name of the feature as the runtime knows it, such as the extension `XR_EXT_hand_tracking` of OpenXR or the feature `hand-tracking` of WebXR. |
+| `name` | `string` | The camelCase name of the feature in the engine, such as `handTracking`, which each runtime turns into its own name, such as the feature `hand-tracking` of WebXR. |
 | `required` | `bool` | Whether the session fails to open without it, while a feature that is not required is used where the runtime has it. |
 
 ### `haylen.xr.Runtimes`

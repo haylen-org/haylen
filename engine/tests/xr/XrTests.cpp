@@ -170,10 +170,10 @@ TEST_F(XrTest, AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack) {
     const core::ScopedConnection heardPlanes(engine.getEvents().on<Xr::PlaneChanged>([&planes](const Xr::PlaneChanged& changed, core::EventBus::Event&) { planes.push_back(changed); }));
     const core::ScopedConnection heardHands(engine.getEvents().on<Xr::HandChanged>([&hands](const Xr::HandChanged& changed, core::EventBus::Event&) { hands.push_back(changed); }));
 
-    request(engine, {.mode = Session::Mode::ImmersiveAr, .optional = {"anchors", "hand-tracking"}});
+    request(engine, {.mode = Session::Mode::ImmersiveAr, .optional = {"anchors", "handTracking"}});
     ASSERT_TRUE(runtime.request.has_value());
-    EXPECT_EQ(runtime.request->required, (std::vector<std::string>{"plane-detection"}));
-    EXPECT_EQ(runtime.request->optional, (std::vector<std::string>{"anchors", "hand-tracking"}));
+    EXPECT_EQ(runtime.request->required, (std::vector<std::string>{"planeDetection"}));
+    EXPECT_EQ(runtime.request->optional, (std::vector<std::string>{"anchors", "handTracking"}));
     EXPECT_EQ(extension.starts, 1);
     EXPECT_EQ(extension.native, test::TestXrRuntime::kNativeSession);
 

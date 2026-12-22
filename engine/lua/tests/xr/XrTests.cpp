@@ -246,7 +246,7 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
     ASSERT_NE(provided, nullptr);
     provided->report(haylen::xr::Session::State::Focused);
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.planes") == "1"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(session.features, ' ') .. ', ' .. table.concat(session.blendModes, ' ') .. ', ' .. session.blendMode"), "plane-detection hand-tracking, opaque additive alphaBlend, opaque");
+    EXPECT_EQ(fixture.lua("return table.concat(session.features, ' ') .. ', ' .. table.concat(session.blendModes, ' ') .. ', ' .. session.blendMode"), "planeDetection handTracking, opaque additive alphaBlend, opaque");
     fixture.runLua("session.blendMode = 'alphaBlend'");
     EXPECT_EQ(fixture.lua("return session.blendMode"), "alphaBlend");
     EXPECT_EQ(fixture.lua("local left, right = session.hands[1], session.hands[2] return left.handedness .. ' ' .. tostring(left.tracked) .. ' ' .. right.handedness .. ' ' .. right.pinch .. ' ' .. tostring(right.joints.littleTip.position) .. ' ' .. string.format('%.3f', right.joints.wrist.radius)"), "left false right 0.5 Vec3(0.25, 1.0, -0.3) 0.008");

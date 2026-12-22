@@ -444,7 +444,7 @@
         },
         {
           "name": "getFeature",
-          "documentation": "Returns a feature that the runtime enabled for the session, by the name of the runtime, such as `hand-tracking` of WebXR.",
+          "documentation": "Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`.",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [{"name": "index", "type": "u32", "documentation": "The feature, from 0 to the count of `getFeatureCount`."}],
@@ -721,7 +721,7 @@
           "name": "Feature",
           "documentation": "A feature of a runtime that an extension needs.",
           "fields": [
-            {"name": "name", "type": "string", "documentation": "The name of the feature as the runtime knows it, such as the extension `XR_EXT_hand_tracking` of OpenXR or the feature `hand-tracking` of WebXR."},
+            {"name": "name", "type": "string", "documentation": "The camelCase name of the feature in the engine, such as `handTracking`, which each runtime turns into its own name, such as the feature `hand-tracking` of WebXR."},
             {"name": "required", "type": "bool", "documentation": "Whether the session fails to open without it, while a feature that is not required is used where the runtime has it."}
           ]
         }
