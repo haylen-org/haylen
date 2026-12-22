@@ -85,6 +85,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::renderOrder>(type, "renderOrder", {.range = order, .group = "Render", .hint = "The order of the surface among the surfaces of its queue, from the lowest."});
     describeOption<&Options::flatShading>(type, "flatShading", {.group = "Render", .hint = "Whether a lit surface shows each face with the normal of its plane."});
     describeOption<&Options::dither>(type, "dither", {.group = "Render", .hint = "Whether the light of the surface takes a noise that hides the bands of a smooth gradient."});
+    describeOption<&Options::reactive>(type, "reactive", {.group = "Render", .hint = "Whether a blended surface writes its alpha into the reactive mask that an upscaler reads."});
 
     describeOption<&Options::imageLayout>(type, "imageLayout", {.group = "Projection", .hint = "Whether each eye reads the whole of every texture or its half of a stereo image, side by side or top and bottom."});
     describeOption<&Options::projection>(type, "projection", {.group = "Projection", .hint = "Whether the textures read the texture coordinates of the mesh or the planes of the world or of the mesh."});

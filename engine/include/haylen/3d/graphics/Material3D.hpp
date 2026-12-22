@@ -195,6 +195,9 @@ class Material3D final {
         bool flatShading = false;
         bool dither = false;
 
+        // Whether a blended surface writes its alpha into the reactive mask of the views whose antialiasing reads it, such as an upscaler of a GPU vendor, which then trusts the history of the pixels it covers less, so smoke, sparks and glass that move apart from the surfaces behind them leave no trails. A blended surface that moves with what lies behind it, such as a decal or a film of water on the ground, turns it off.
+        bool reactive = true;
+
         // The distances from the camera in meters over which the standard surface fades out, whole at the start and gone at the end, so a start below the end fades it as it goes away, as far grass does, and a start past the end as it comes near, as a wall between the camera and a character does. Equal distances, the default, keep it whole. A surface that fades takes the alpha mode `Hashed` or `Blend`, which draw the alpha that the fade lowers.
         float fadeStart = 0.0F;
         float fadeEnd = 0.0F;

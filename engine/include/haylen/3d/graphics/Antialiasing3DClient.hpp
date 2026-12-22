@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `629cab6bc4e0a546d68908b5b013a72e9586b98854ac7786304de962a6cb5452`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fecc87736717149f71c52390a83e19bca447554d3d870dcc3067759b5b5e0b1e`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,8 @@ class Antialiasing3DClient final {
     struct Needs {
         bool motion{};
         bool jitter{};
+        bool reactive{};
+        bool color{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DAntialiasing3DNeeds toC(const Needs& value) noexcept {
@@ -28,12 +30,16 @@ class Antialiasing3DClient final {
             result.header.next = value.next;
             result.motion = value.motion;
             result.jitter = value.jitter;
+            result.reactive = value.reactive;
+            result.color = value.color;
             return result;
         }
         [[nodiscard]] static Needs fromC(const HaylenGraphics3DAntialiasing3DNeeds& value) noexcept {
             Needs result;
             result.motion = value.motion;
             result.jitter = value.jitter;
+            result.reactive = value.reactive;
+            result.color = value.color;
             result.next = value.header.next;
             return result;
         }
@@ -59,6 +65,10 @@ class Antialiasing3DClient final {
         haylen::math::Mat4 projection{};
         bool history{};
         std::uint64_t stillFrames{};
+        float exposure{};
+        std::uint64_t autoExposure{};
+        std::uint64_t reactive{};
+        std::uint64_t color{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DAntialiasing3DFrame toC(const Frame& value) noexcept {
@@ -83,6 +93,10 @@ class Antialiasing3DClient final {
             result.projection = haylen::core::ContractValues::toC(value.projection);
             result.history = value.history;
             result.stillFrames = value.stillFrames;
+            result.exposure = value.exposure;
+            result.autoExposure = value.autoExposure;
+            result.reactive = value.reactive;
+            result.color = value.color;
             return result;
         }
         [[nodiscard]] static Frame fromC(const HaylenGraphics3DAntialiasing3DFrame& value) noexcept {
@@ -105,6 +119,10 @@ class Antialiasing3DClient final {
             result.projection = haylen::core::ContractValues::fromC(value.projection);
             result.history = value.history;
             result.stillFrames = value.stillFrames;
+            result.exposure = value.exposure;
+            result.autoExposure = value.autoExposure;
+            result.reactive = value.reactive;
+            result.color = value.color;
             result.next = value.header.next;
             return result;
         }

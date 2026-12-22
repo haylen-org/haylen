@@ -58,6 +58,25 @@ class Graphics3DContractTest : public ::testing::Test {
         Antialiasing3DClient::Frame last;
     };
 
+    // An upscaler of a plugin that asks for the reactive mask and the colors of the view, keeps the last frame it smoothed and hands the light back as it is.
+    class UpscalingAntialiasing final : public Antialiasing3DProvider {
+      public:
+        [[nodiscard]] Antialiasing3DClient::Needs getNeeds() override {
+            return {.motion = true, .jitter = true, .reactive = true, .color = true};
+        }
+
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t) override {
+            return {};
+        }
+
+        [[nodiscard]] Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) override {
+            frames.push_back(frame);
+            return {.light = frame.light};
+        }
+
+        std::vector<Antialiasing3DClient::Frame> frames;
+    };
+
     void SetUp() override {
         ASSERT_TRUE(fixture.readShaders3D());
         camera.position = {0.0F, 1.0F, 4.0F};
@@ -161,6 +180,44 @@ TEST_F(Graphics3DContractTest, SmoothsTheViewsOfItsCamerasWithTheAntialiasingOfA
     camera.antialiasing = "temporal";
     fixture.frames(1);
     EXPECT_EQ(method.runs, 2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// An upscaler of a plugin reads the exposure of the camera, the automatic exposure that the view applied in the frame before, the reactive mask that the blended surfaces of reactive materials draw their alpha into and the colors that the view keeps before anything draws over it.
+TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAViewToAnUpscalerOfAPlugin) {
+    Material3D::Options smoke{.alphaMode = Material3D::AlphaMode::Blend};
+    Material3D::Options decal = smoke;
+    decal.reactive = false;
+    const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create(smoke)}, .layers = 1}));
+    static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create(decal)}, .layers = 1}));
+
+    UpscalingAntialiasing method;
+    const HaylenHandle added = fixture.engine().getClient<Antialiasings3DClient>().add("upscaler", method.getClient(), 0);
+    camera.antialiasing = "upscaler";
+    camera.exposure = 0.5F;
+    camera.autoExposure = Camera3D::AutoExposure{};
+    fixture.frames(2);
+    ASSERT_EQ(method.frames.size(), 2U);
+
+    const Antialiasing3DClient::Frame& first = method.frames[0];
+    const Antialiasing3DClient::Frame& second = method.frames[1];
+    EXPECT_EQ(first.autoExposure, 0U);
+    EXPECT_NE(second.autoExposure, 0U);
+    EXPECT_FLOAT_EQ(second.exposure, camera.getAppliedExposure());
+    EXPECT_NE(second.reactive, 0U);
+    EXPECT_NE(second.color, 0U);
+    EXPECT_EQ(second.color, first.color);
+
+    int reactiveDraws = 0;
+    for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
+        if (pass.format == gpu::Device::PixelFormat::R8) {
+            reactiveDraws += pass.draws;
+        }
+    }
+
+    EXPECT_EQ(reactiveDraws, 1);
+    fixture.engine().getClient<Antialiasings3DClient>().remove(added);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

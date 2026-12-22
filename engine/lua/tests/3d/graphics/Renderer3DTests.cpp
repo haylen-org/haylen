@@ -310,11 +310,11 @@ TEST_F(Renderer3DTest, DrawsTheInstancesOfThePassesOfTheViews) {
 TEST_F(Renderer3DTest, TakesTheRenderStateOfAMaterial) {
     // clang-format off
     fixture.runLua(R"(
-        glow = graphics3d.newMaterial({alphaMode = 'blend', blend = 'custom', blendEquation = {colorOperation = 'maximum', destinationColor = 'one'}, depthTest = 'always', depthBias = 2, colorWrite = {alpha = false}, renderOrder = -3, tags = {'water'}, flatShading = true, dither = true})
+        glow = graphics3d.newMaterial({alphaMode = 'blend', blend = 'custom', blendEquation = {colorOperation = 'maximum', destinationColor = 'one'}, depthTest = 'always', depthBias = 2, colorWrite = {alpha = false}, renderOrder = -3, tags = {'water'}, flatShading = true, dither = true, reactive = false})
     )");
     // clang-format on
     EXPECT_EQ(lua("return glow.blend .. ' ' .. glow.depthTest .. ' ' .. glow.renderOrder .. ' ' .. glow.tags[1]"), "custom always -3 water");
-    EXPECT_EQ(lua("return glow.blendEquation.colorOperation .. ' ' .. glow.blendEquation.destinationColor .. ' ' .. tostring(glow.colorWrite.alpha) .. ' ' .. tostring(glow.colorWrite.red)"), "maximum one false true");
+    EXPECT_EQ(lua("return glow.blendEquation.colorOperation .. ' ' .. glow.blendEquation.destinationColor .. ' ' .. tostring(glow.colorWrite.alpha) .. ' ' .. tostring(glow.colorWrite.red) .. ' ' .. tostring(glow.reactive)"), "maximum one false true false");
     fixture.runLua("glow.blend = 'additive'");
     EXPECT_EQ(lua("return glow.blend"), "additive");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");

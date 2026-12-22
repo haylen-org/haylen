@@ -787,6 +787,46 @@ camera.antialiasing = 'sharp'
 
 A view holds still while it draws the same camera, instances, lights, meshes, materials and pixels of the textures it reads, and a change of any of them starts the gathering over. Setting a light, the options of a material or a value of its shader to what it already holds is no change, so an app that sets them in every frame, such as a lamp that follows an object that stands still, keeps its view still. The [camera controls](cameras.md#camera-controls) land their cameras exactly where they ease to, so a view that a control moves holds still once nothing moves the control. A view that reads a render target, whose pixels the GPU may draw in any frame, never holds still. While a view holds still and its effects keep their results, as [history and motion](#history-and-motion) describes, temporal antialiasing gathers the plain average of the frames without clipping its history, and once it gathered 64 frames, eight times every offset of the jitter, the view keeps that image while it holds still and draws without jitter, so a still view shows a still image and the effects of the lens, which read its depth, hold still with it. An app that redraws on change keeps drawing until then. The counter `settledViews3D` of the rendering statistics of [`debug.stats()`](../lua-api/debug.md#debugstats) counts the views of the last frame that settled: they hold still, and their effects and their antialiasing gathered every frame they need, so the next frames draw the same image while nothing changes. A view whose camera has an `autoExposure` counts once it gathered, while its exposure may still move toward the one that its scene takes, which the view measures on the GPU without waiting for it. A tool that compares the frames of a still view waits until it counts every view of `views3D`. The counter `stillViews3D` counts the views that held still since the frame before, so a view that never settles while it counts there still gathers, and a view that never counts there moves in every frame, such as one whose app turns an object. The jitter of a view and the noise of its effects follow the count of the frames that the view drew, from its first frame, so a view draws the same sequence of frames whatever the engine drew before it, and two runs of the same scene give the same images. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own. In a view that clears only its depth and keeps the light that adds to what lies behind it, the frame hands the method that light in `additive`, with `additiveOutput` for its result, and the method smooths it as it smooths the light and returns it next to the light, as the built-in methods do. A method that jitters and stops settling while the view holds still shows the image it kept, and the view draws without jitter until something changes.
 
+### The frame data of upscalers
+
+An upscaler or a frame generation of a maker of GPUs reads more of a view than its light. A method of `Antialiasing3D` asks for it through its needs, and the frame of its `render` names every image as an id of `haylen.gpu.NativeInterop`:
+
+- The motion of each pixel and the depth of the G-buffer, with `motion`, and a jitter of its own in every frame, with `jitter`.
+- The exposure: the light already carries the exposure of the camera, which the frame gives in `exposure`, and a view whose camera adapts its exposure names in `autoExposure` the image of one texel that holds in stops the automatic exposure that its output applied in the frame before, the exposure that the method tone maps its history with, since the view measures the exposure of the frame only after the method smoothed its light.
+- The reactive mask, with `reactive`: once the surfaces of the view drew, the view draws the alpha of every blended surface whose material keeps `reactive` on into an image of one byte, tested against the depth of its opaque surfaces, so each pixel holds how much smoke, sparks, glass and particles cover it, and the upscaler trusts the history of those pixels less. A blended surface that moves with what lies behind it, such as a decal, turns `reactive` off in its material.
+- The colors of the view without the GUI, with `color`: once the output of the view drew, the view lands its colors into an image of its own of the size of its area, encoded for the display, as it lands them on the screen before any canvas or GUI draws over it, and keeps the image until it draws again, so a presenter that generates frames reads it with the image of the screen, as [presenters](../graphics/rendering.md#presenters) describe.
+
+```cpp
+class Upscaler final : public haylen::graphics3d::Antialiasing3D {
+  public:
+    Support getSupport(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {};
+    }
+
+    Needs getNeeds(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {.motion = true, .jitter = true, .reactive = true, .color = true};
+    }
+
+    haylen::math::Vec2 getJitter(std::uint64_t frame) const override {
+        return middleware.jitter(frame);
+    }
+
+    // The light, the depth, the motion, the reactive mask and the exposure of the view go to the middleware, which writes the output.
+    Result render(const Frame& frame) override {
+        middleware.upscale(frame.light, frame.depth, frame.motion, frame.reactive, frame.autoExposure, frame.exposure, frame.output);
+        middleware.keepColors(frame.view, frame.color);
+        return {.light = frame.output};
+    }
+
+    std::vector<std::string> getTileChanges(int) const override {
+        return {"The upscaler smooths each tile of a capture as a whole view."};
+    }
+
+  private:
+    Middleware middleware;
+};
+```
+
 ## Resolution scale
 
 The `resolutionScale` of a camera sets how many pixels its view draws against the pixels of its area, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down before its output, which is supersampling: every edge, thin line and shimmering detail smooths as if each pixel held the square of the scale in samples, at the cost of drawing that many more pixels. It fits captures, stills and small screens. Below 1 the view draws fewer pixels and stretches them over its area, which saves time on a slow device at the cost of a softer image. Each pixel of the area averages the pixels of the view that it spans, through one lookup between them for each pixel it spans along each side, so a scale of 2 averages exactly two by two pixels.
@@ -1379,7 +1419,7 @@ end)
 
 ## Plugins of any language
 
-Plugins of every language that calls C reach the renderer through five services of the plugin contract, which the 3D graphics plugin provides. `haylen.graphics3d.Materials3D` makes materials under an owner from the bytes of a surface shader or a raw shader, or with the standard surface and its base color, metal, roughness, light and alpha, and sets the uniforms of their shaders by name. `haylen.graphics3d.Passes3D` adds [passes](#passes) that draw with those materials, `haylen.graphics3d.PostEffects3D` adds [post materials](#post-materials) from the bytes of a shader with their stage and passes and sets their uniforms by name, and `haylen.graphics3d.ToneMappings3D` adds [tone mappings](#tone-mappings-of-an-app) from the bytes of a shader. `haylen.graphics3d.Antialiasings3D` adds antialiasing methods of plugins, such as the upscaler of a maker of GPUs, whose `render` receives the images of the light, the output, the depth and the motion of a view as ids of `haylen.gpu.NativeInterop` with the jitter, the matrices of the camera and the history of the view, records its work through the native scopes of that service and returns the image that holds the smooth light. Each one takes a name, which a camera names in its chain, its tone mapping or its antialiasing as it names a built-in one, and an owner, whose end takes it out of the renderer. A shader that the renderer cannot run fails the call with the sentence that says why.
+Plugins of every language that calls C reach the renderer through five services of the plugin contract, which the 3D graphics plugin provides. `haylen.graphics3d.Materials3D` makes materials under an owner from the bytes of a surface shader or a raw shader, or with the standard surface and its base color, metal, roughness, light and alpha, and sets the uniforms of their shaders by name. `haylen.graphics3d.Passes3D` adds [passes](#passes) that draw with those materials, `haylen.graphics3d.PostEffects3D` adds [post materials](#post-materials) from the bytes of a shader with their stage and passes and sets their uniforms by name, and `haylen.graphics3d.ToneMappings3D` adds [tone mappings](#tone-mappings-of-an-app) from the bytes of a shader. `haylen.graphics3d.Antialiasings3D` adds antialiasing methods of plugins, such as the upscaler of a maker of GPUs, whose `render` receives the images of the light, the output, the depth, the motion, the automatic exposure, the reactive mask and the colors of a view as ids of `haylen.gpu.NativeInterop` with the jitter, the exposure, the matrices of the camera and the history of the view, as [the frame data of upscalers](#the-frame-data-of-upscalers) describes, records its work through the native scopes of that service and returns the image that holds the smooth light. Each one takes a name, which a camera names in its chain, its tone mapping or its antialiasing as it names a built-in one, and an owner, whose end takes it out of the renderer. A shader that the renderer cannot run fails the call with the sentence that says why.
 
 ```cpp
 #include "haylen/3d/graphics/PostEffects3DClient.hpp"

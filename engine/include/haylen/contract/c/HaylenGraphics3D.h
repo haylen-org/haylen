@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `f823781240f82f751d6cae91fd8fe589f89e605df0f3b2fea5af096b7ab030f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `af3dd3694cce7664cacb96733ca29c8406717e2b33a8d55de4632cfd7bc4d689`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -15,6 +15,8 @@ typedef struct HaylenGraphics3DAntialiasing3DNeeds {
     HaylenStruct header;
     bool motion;
     bool jitter;
+    bool reactive;
+    bool color;
 } HaylenGraphics3DAntialiasing3DNeeds;
 
 // The id of the type of `HaylenGraphics3DAntialiasing3DNeeds`, the hash of `haylen.graphics3d.Antialiasing3D.Needs`.
@@ -41,6 +43,10 @@ typedef struct HaylenGraphics3DAntialiasing3DFrame {
     HaylenMat4 projection;
     bool history;
     uint64_t stillFrames;
+    float exposure;
+    uint64_t autoExposure;
+    uint64_t reactive;
+    uint64_t color;
 } HaylenGraphics3DAntialiasing3DFrame;
 
 // The id of the type of `HaylenGraphics3DAntialiasing3DFrame`, the hash of `haylen.graphics3d.Antialiasing3D.Frame`.
@@ -125,6 +131,7 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     size_t tagsCount;
     bool flatShading;
     bool dither;
+    bool reactive;
 } HaylenGraphics3DMaterials3DOptions;
 
 // The id of the type of `HaylenGraphics3DMaterials3DOptions`, the hash of `haylen.graphics3d.Materials3D.Options`.

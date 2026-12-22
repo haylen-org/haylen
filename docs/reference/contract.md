@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 237 of the contract.
+The engine follows version 238 of the contract.
 
 ## The context ai
 
@@ -3427,6 +3427,8 @@ What the method reads of a view beyond its light.
 | --- | --- | --- |
 | `motion` | `bool` | Whether the view draws the motion of each pixel since the frame before into its G-buffer, which the frame names in `motion` with the depth image. |
 | `jitter` | `bool` | Whether the view offsets its samples in every frame by the jitter that `getJitter` returns. |
+| `reactive` | `bool` | Whether the view draws its reactive mask, which the frame names in `reactive`. |
+| `color` | `bool` | Whether the view keeps its colors in an image of its own, which the frame names in `color`. |
 
 #### The struct `Antialiasing3D.Frame` of graphics3d
 
@@ -3452,6 +3454,10 @@ The view that the method smooths. Images are the ids of `haylen.gpu.NativeIntero
 | `projection` | `mat4` | The projection of the camera without the jitter, of its left eye in a view of two eyes, with the depth range of the graphics API and the reversed depth of the renderer. |
 | `history` | `bool` | Whether the frames before show the same view, which is false in the first frame of a slot, after the view changed its size and after a cut of its camera. |
 | `stillFrames` | `u64` | The count of the frames in a row whose light changed only by the jitter, which a method may gather as one image. |
+| `exposure` | `f32` | The exposure that the light of the view already carries, the exposure of the camera. |
+| `autoExposure` | `u64` | The image of one texel whose red channel holds in stops the automatic exposure that the output of the view applied over `exposure` in the frame before, so the light times 2 to that power is the light that the view showed, where the camera adapts its exposure and a frame before measured it. |
+| `reactive` | `u64` | The reactive mask of the view, where the method asked for it, which holds in its red channel how much the blended surfaces of the materials that write it cover each pixel in front of its opaque surfaces, from 0 to 1. |
+| `color` | `u64` | The image of the colors of the view, where the method asked for it, as the view lands them on a clear destination of the size of its area, encoded for the display and before any canvas or GUI draws over the view, such as the image that a frame generation of a GPU vendor reads with the frame that the presenter presents. The view writes it once its output drew, after `render` returned, and keeps it until the slot draws again. |
 
 #### The struct `Antialiasing3D.Result` of graphics3d
 
@@ -3616,6 +3622,7 @@ How a material draws.
 | `tags` | `list<string>` | The names that the passes of `Passes3D` pick the surfaces they draw by. |
 | `flatShading` | `bool` | Whether a lit surface shows each face with the normal of its plane. |
 | `dither` | `bool` | Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient. |
+| `reactive` | `bool` | Whether a blended surface writes its alpha into the reactive mask of its view, which tells an upscaler where the light of a pixel changes without the motion of the surfaces behind it. |
 
 ### `haylen.graphics3d.Passes3D`
 

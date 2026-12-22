@@ -56,6 +56,7 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.tags = readTags(options.tags);
     made.flatShading = options.flatShading;
     made.dither = options.dither;
+    made.reactive = options.reactive;
 
     try {
         return materials.add(Material3D::create(made), engine->getKernel().getLifetimes().toLifetime(owner));

@@ -9,7 +9,7 @@ namespace haylen::graphics3d {
 
 ContractAntialiasing3D::ContractAntialiasing3D(Antialiasing3DClient value) : client(value) {
     const Antialiasing3DClient::Needs asked = client.getNeeds();
-    needs = {.motion = asked.motion, .jitter = asked.jitter};
+    needs = {.motion = asked.motion, .jitter = asked.jitter, .reactive = asked.reactive, .color = asked.color};
 }
 
 // A method of a plugin records the commands of the graphics API itself, so it runs wherever the device hands out its native objects.
@@ -50,6 +50,10 @@ Antialiasing3D::Result ContractAntialiasing3D::render(const Frame& frame) {
         .projection = projection,
         .history = frame.history,
         .stillFrames = frame.stillFrames,
+        .exposure = frame.exposure,
+        .autoExposure = frame.autoExposure.id,
+        .reactive = frame.reactive.id,
+        .color = frame.color.id,
     };
 
     const Antialiasing3DClient::Result result = client.render(sent);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `54ad16bc0cfdb03e2362b43a332faf182fd7fe12f01610f37e76001ba9e3e997`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ca98e149a8256b6b6017b68cc5a4271a592120b39a52cc44da848803cbd87243`.
 #pragma once
 
 #include <array>
@@ -167,6 +167,7 @@ class Materials3DClient final {
         std::span<const HaylenString> tags{};
         bool flatShading{};
         bool dither{};
+        bool reactive{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DOptions toC(const Options& value) noexcept {
@@ -194,6 +195,7 @@ class Materials3DClient final {
             result.tagsCount = value.tags.size();
             result.flatShading = value.flatShading;
             result.dither = value.dither;
+            result.reactive = value.reactive;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenGraphics3DMaterials3DOptions& value) noexcept {
@@ -218,6 +220,7 @@ class Materials3DClient final {
             result.tags = value.tagsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.tags, value.tagsCount);
             result.flatShading = value.flatShading;
             result.dither = value.dither;
+            result.reactive = value.reactive;
             result.next = value.header.next;
             return result;
         }

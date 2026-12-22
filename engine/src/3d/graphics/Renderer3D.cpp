@@ -646,6 +646,14 @@ struct Renderer3D::State {
         gpu::Device::PixelFormat antialiasedFormat = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::Image light;
 
+        // The images that an antialiasing which asks for them reads of the view: the reactive mask, into which the blended surfaces draw their alpha, of the size of the view, and the colors of the view, of the size of its area.
+        graphics::GpuObject<gpu::Device::Image> reactive;
+        int reactiveWidth = 0;
+        int reactiveHeight = 0;
+        graphics::GpuObject<gpu::Device::Image> colors;
+        int colorsWidth = 0;
+        int colorsHeight = 0;
+
         // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, and the image of that size that the light of a view of another size filters into before its output.
         int areaWidth = 1;
         int areaHeight = 1;
@@ -847,6 +855,12 @@ struct Renderer3D::State {
         Reveal,
         Caster,
         Outline,
+    };
+
+    // The images that the variants of the revealage draw the alpha of a blended surface into: the revealage of weighted transparency, which multiplies what it holds by 1 minus the alpha, and the reactive mask of an antialiasing, which takes the alpha over what it holds.
+    enum class Revealed : std::uint8_t {
+        Revealage,
+        Reactive,
     };
 
     // The blocks of the output program: the settings of its fragment stage, with the area that the view covers in pixels of the destination, and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
@@ -1219,6 +1233,9 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
     static constexpr std::uint64_t kOutlineKey = 1ULL << 52U;
 
+    // The pipelines of the reactive mask take the key of the revealage with a bit past the preskinned casters, which no pipeline of the revealage takes, since they draw the same variants with a blend of their own.
+    static constexpr std::uint64_t kReactiveKey = kRevealKey | (1ULL << 59U);
+
     // The pipelines of the views and of the depth prepass that draw in the pass of the blended surfaces of a view that keeps the light they add, into its light and that light, take a bit of their own past those keys.
     static constexpr std::uint64_t kAddsKey = 1ULL << 53U;
 
@@ -1395,6 +1412,8 @@ struct Renderer3D::State {
     [[nodiscard]] static math::Mat4 applyJitter(const math::Mat4& projection, math::Vec2 jitter, int width, int height) noexcept;
     [[nodiscard]] static bool drawsGBuffer(const View& view) noexcept;
     void prepareAntialiasing(View& view);
+    void prepareFrameData(View& view);
+    [[nodiscard]] gpu::Device::Image getAutoExposure(const View& view) const;
     void antialias(View& view);
     void rescale(View& view);
     void checkPostEffects(const Camera3D& camera) const;
@@ -1403,6 +1422,7 @@ struct Renderer3D::State {
     void prepareDisplayImages(View& view);
     void runPostEffects(View& view, PostEffect3D::Stage stage);
     void drawDisplay(View& view);
+    void keepColors(const View& view);
     void drawOutput(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
     void presentColors(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
     [[nodiscard]] gpu::Device::Bindings makeOutputBindings(const View& view);
@@ -1513,8 +1533,9 @@ struct Renderer3D::State {
     void resolveAdded(const View& view, DrawPass lastPass);
     [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const View& view, bool first, bool last) const;
     void drawWeighted(const View& view);
-    void drawRevealage(const View& view, const Draw& draw, Applied& applied);
-    [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view);
+    void drawReactive(const View& view);
+    void drawRevealage(const View& view, const Draw& draw, Applied& applied, Revealed revealed);
+    [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, Revealed revealed);
     void layWeighted(const View& view);
     void copyLight(const View& view);
     void applyTransmissionBlock(const View& view);
@@ -2766,6 +2787,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     }
 
     prepareAntialiasing(view);
+    prepareFrameData(view);
     preparePostEffects(view);
     prepareScreenShadows(view);
     if (!drawsGBuffer(view)) {
@@ -2846,6 +2868,8 @@ void Renderer3D::State::releaseSteps(View& view) {
     view.displayAdditive = {};
     view.antialiased = {};
     view.antialiasedAdditive = {};
+    view.reactive = {};
+    view.colors = {};
     view.scaled = {};
     view.scaledAdditive = {};
 }
@@ -2995,6 +3019,11 @@ void Renderer3D::State::findAntialiasing(View& view, const Camera3D& camera) {
         support = {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It follows the motion of the surfaces of the view, which needs their depth, and this device samples no depth image of the format of 3D views."};
     }
 
+    const gpu::Device::FormatSupport& mask = capabilities.getFormat(kRevealageFormat);
+    if (support.state == Antialiasing3D::Support::State::Supported && needs.reactive && !(mask.render && mask.blend)) {
+        support = {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It reads the reactive mask of the view, which its blended surfaces draw into an image of one byte with blending, and this device blends no such image."};
+    }
+
     if (support.state != Antialiasing3D::Support::State::Supported && reportsOnce(entry.value)) {
         core::Log::warning("The antialiasing of 3D views \"{}\" {} on this device. {}", camera.antialiasing, support.state == Antialiasing3D::Support::State::Fallback ? "runs another way" : "does not run", support.reason);
     }
@@ -3022,7 +3051,7 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
 
 // A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
+    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -3090,6 +3119,9 @@ void Renderer3D::State::findPostEffects(View& view) {
         view.postEffects.push_back(entry.value);
         view.postEntries.push_back(&effect);
     }
+
+    // A view whose antialiasing keeps its colors draws its output into the images of its display, which the image of its colors copies.
+    view.displays = view.displays || (view.antialiasing && view.antialiasingNeeds.color);
 }
 
 // The images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects, as those of the added light do in a view that keeps it. A view that keeps the light that only its effects add starts it as an image of its own.
@@ -3161,6 +3193,33 @@ void Renderer3D::State::prepareDisplayImages(View& view) {
     for (std::size_t index = 0; index < count; ++index) {
         view.displayAdditive[index] = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-display3d-added");
     }
+}
+
+// The colors of a view whose antialiasing keeps them land in an image of their own as the composite lands them on a clear destination, encoded for the display where no effect of the output encoded them, before any canvas or GUI draws over the view.
+void Renderer3D::State::keepColors(const View& view) {
+    if (!view.colors.isValid()) {
+        return;
+    }
+
+    preparePresentShader();
+    const bool encodes = !view.runsOutput && view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
+    const bool adds = encodes && view.additive.isValid();
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = view.light;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    if (adds) {
+        bindings.textures[1] = view.additive;
+        bindings.samplers[1] = bindings.samplers[0];
+    }
+
+    constexpr std::array<std::string_view, 1> kAdditive{"additive"};
+    const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
+    const int passViews = getViews(view);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
+    const PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
+    const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, colors, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-colors3d-pass", passViews);
+    ++stats.passes;
 }
 
 // A view with effects of the display draws its output into the first image of its display as linear colors of the display, which its effects of the display take, then encodes them into the other image for its effects of the output, and the composite copies the colors that the last effect returned into the destination. A view that keeps added light draws it alone into the images of its added light too, which the effects take as they take the added light of the lens, so the encoding and the copy take it apart from the colors that the surfaces cover. A view of two eyes tones the light of each eye into its layer, and its effects and its encoding draw both eyes at once in passes of two views.
@@ -3344,6 +3403,42 @@ void Renderer3D::State::rescale(View& view) {
     view.additive = view.scaledAdditive.get();
 }
 
+// The reactive mask and the image of the colors of a view keep the size of the view and of its area while its antialiasing reads them, and leave with it.
+void Renderer3D::State::prepareFrameData(View& view) {
+    const bool reactive = view.antialiasing && view.antialiasingNeeds.reactive;
+    if (!reactive) {
+        view.reactive = {};
+    } else if (!view.reactive.isValid() || view.reactiveWidth != view.width || view.reactiveHeight != view.height) {
+        view.reactiveWidth = view.width;
+        view.reactiveHeight = view.height;
+        view.reactive = makeStepImage(view, view.width, view.height, kRevealageFormat, "haylen-reactive3d");
+    }
+
+    const bool colors = view.antialiasing && view.antialiasingNeeds.color;
+    if (!colors) {
+        view.colors = {};
+    } else if (!view.colors.isValid() || view.colorsWidth != view.areaWidth || view.colorsHeight != view.areaHeight) {
+        view.colorsWidth = view.areaWidth;
+        view.colorsHeight = view.areaHeight;
+        view.colors = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-colors3d");
+    }
+}
+
+// The automatic exposure that the output of a view applied in the frame before, which the view measures again only once its antialiasing ran, or the exposure that the tiles of a capture hold, and none before a frame measured it.
+gpu::Device::Image Renderer3D::State::getAutoExposure(const View& view) const {
+    if (!view.adapts) {
+        return {};
+    }
+
+    const View& measured = view.eyeLayer == 1 ? views[*view.partner] : view;
+    if (measured.lockedExposure.isValid()) {
+        return measured.lockedExposure.getTexture().getResource()->getImage();
+    }
+
+    const graphics::RenderTarget& adapted = measured.adapted[measured.adaptedIndex];
+    return adapted.isValid() ? adapted.getTexture().getResource()->getImage() : gpu::Device::Image{};
+}
+
 // The image that the antialiasing of a view may write keeps the size and format of the view while they hold, and leaves with the antialiasing, as the one of the added light does in a view that keeps it.
 void Renderer3D::State::prepareAntialiasing(View& view) {
     if (!view.antialiasing) {
@@ -3400,6 +3495,10 @@ void Renderer3D::State::antialias(View& view) {
         .previousJitter = view.previousJitter,
         .history = view.history,
         .stillFrames = view.settledFrames,
+        .exposure = view.exposure,
+        .autoExposure = getAutoExposure(view),
+        .reactive = view.reactive.get(),
+        .color = view.colors.get(),
         .tile = view.tile,
     };
     const Antialiasing3D::Result result = view.antialiasing->render(input);
@@ -6435,7 +6534,34 @@ void Renderer3D::State::drawWeighted(const View& view) {
     for (const Draw& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (isWeighted(view, material, getDrawQueue(draw))) {
-            drawRevealage(view, draw, multiplied);
+            drawRevealage(view, draw, multiplied, Revealed::Revealage);
+        }
+    }
+
+    composer.endPass();
+}
+
+// The blended surfaces of a view whose antialiasing reads its reactive mask draw their alpha into it once the view drew its surfaces, the overlays aside, tested against the depth of its opaque surfaces in the G-buffer without writing it, so each pixel holds how much the blended surfaces in front of the opaque ones cover it. A material that keeps `reactive` off leaves its surfaces out.
+void Renderer3D::State::drawReactive(const View& view) {
+    if (!view.reactive.isValid()) {
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment mask{.image = view.reactive.get(), .load = gpu::Device::Load::Clear, .store = gpu::Device::Store::Store, .clear = math::Color::transparent()};
+    const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
+    composer.beginPass({.colors = std::span(&mask, 1), .depthStencil = depthAttachment, .label = "haylen-reactive3d-pass", .views = getViews(view)});
+    ++stats.passes;
+
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    Applied applied;
+    for (const Draw& draw : view.draws) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        if (getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && material.getOptions().reactive) {
+            drawRevealage(view, draw, applied, Revealed::Reactive);
         }
     }
 
@@ -6457,8 +6583,8 @@ void Renderer3D::State::applyTransmissionBlock(const View& view) {
     gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
 }
 
-// Draws the alpha of a weighted surface into the revealage with the variant of the revealage of its surface program.
-void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applied& applied) {
+// Draws the alpha of a blended surface into the revealage or the reactive mask with the variant of the revealage of its surface program.
+void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applied& applied, Revealed revealed) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -6471,7 +6597,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
 
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
     const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | getViewBits(view);
-    const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view);
+    const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view, revealed);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
             return;
@@ -6512,9 +6638,11 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     ++stats.drawCalls;
 }
 
-// The pipelines of the revealage live with the surface shader, one for each set of bits and count of samples, and multiply the revealage by 1 minus the alpha they draw, tested against the depth of the view without writing it.
-gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view) {
-    const std::uint64_t key = kRevealKey | bits | (static_cast<std::uint64_t>(view.samples) << 21U);
+// The pipelines of the revealage live with the surface shader, one for each set of bits and count of samples, and multiply the revealage by 1 minus the alpha they draw, tested against the depth of the view without writing it. Those of the reactive mask draw one sample, since the depth of the G-buffer they test against holds one, and lay the alpha over what the mask holds, so it holds 1 minus the product of 1 minus the alpha of every surface.
+gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, Revealed revealed) {
+    const bool reactive = revealed == Revealed::Reactive;
+    const int samples = reactive ? 1 : view.samples;
+    const std::uint64_t key = (reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -6523,7 +6651,8 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     using Factor = gpu::Device::BlendFactor;
-    const gpu::Device::ColorTarget color{.format = kRevealageFormat, .blend = {.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::OneMinusSourceColor, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::OneMinusSourceAlpha}};
+    const Factor source = reactive ? Factor::One : Factor::Zero;
+    const gpu::Device::ColorTarget color{.format = kRevealageFormat, .blend = {.enabled = true, .sourceColor = source, .destinationColor = Factor::OneMinusSourceColor, .sourceAlpha = source, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = false};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
@@ -6535,9 +6664,9 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
-        .sampleCount = view.samples,
+        .sampleCount = samples,
         .asynchronous = true,
-        .label = "haylen-reveal3d",
+        .label = reactive ? "haylen-reactive3d" : "haylen-reveal3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
 }
@@ -8908,6 +9037,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
 
     composer.pushDebugGroup("haylen-surfaces3d");
     state->drawView(view);
+    state->drawReactive(view);
     composer.popDebugGroup();
 
     // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
@@ -8931,6 +9061,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     state->runPostEffects(view, PostEffect3D::Stage::Lens);
     state->rescale(view);
     state->drawDisplay(view);
+    state->keepColors(view);
     composer.popDebugGroup();
 
     state->drawTargetDepth(view);

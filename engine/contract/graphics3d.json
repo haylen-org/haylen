@@ -420,6 +420,11 @@
               "name": "dither",
               "type": "bool",
               "documentation": "Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient."
+            },
+            {
+              "name": "reactive",
+              "type": "bool",
+              "documentation": "Whether a blended surface writes its alpha into the reactive mask of its view, which tells an upscaler where the light of a pixel changes without the motion of the surfaces behind it."
             }
           ]
         }
@@ -813,6 +818,16 @@
               "name": "jitter",
               "type": "bool",
               "documentation": "Whether the view offsets its samples in every frame by the jitter that `getJitter` returns."
+            },
+            {
+              "name": "reactive",
+              "type": "bool",
+              "documentation": "Whether the view draws its reactive mask, which the frame names in `reactive`."
+            },
+            {
+              "name": "color",
+              "type": "bool",
+              "documentation": "Whether the view keeps its colors in an image of its own, which the frame names in `color`."
             }
           ]
         },
@@ -909,6 +924,26 @@
               "name": "stillFrames",
               "type": "u64",
               "documentation": "The count of the frames in a row whose light changed only by the jitter, which a method may gather as one image."
+            },
+            {
+              "name": "exposure",
+              "type": "f32",
+              "documentation": "The exposure that the light of the view already carries, the exposure of the camera."
+            },
+            {
+              "name": "autoExposure",
+              "type": "u64",
+              "documentation": "The image of one texel whose red channel holds in stops the automatic exposure that the output of the view applied over `exposure` in the frame before, so the light times 2 to that power is the light that the view showed, where the camera adapts its exposure and a frame before measured it."
+            },
+            {
+              "name": "reactive",
+              "type": "u64",
+              "documentation": "The reactive mask of the view, where the method asked for it, which holds in its red channel how much the blended surfaces of the materials that write it cover each pixel in front of its opaque surfaces, from 0 to 1."
+            },
+            {
+              "name": "color",
+              "type": "u64",
+              "documentation": "The image of the colors of the view, where the method asked for it, as the view lands them on a clear destination of the size of its area, encoded for the display and before any canvas or GUI draws over the view, such as the image that a frame generation of a GPU vendor reads with the frame that the presenter presents. The view writes it once its output drew, after `render` returned, and keeps it until the slot draws again."
             }
           ]
         },
