@@ -58,6 +58,14 @@ class Material3D final {
         Planar,
     };
 
+    // The faces of the surface that cast the shadows of the lights: the faces it draws, the front faces alone, the back faces alone or both, so a mesh closed on every side can cast from its back faces and keep its lit faces from shadowing themselves, and a plane that the light sees from behind, such as a roof, still casts.
+    enum class ShadowFaces : std::uint8_t {
+        Auto,
+        Front,
+        Back,
+        Both,
+    };
+
     // How the textures of the standard surface read the surface: along the texture coordinates of the mesh, or projected on the three planes that face the axes of the world or of the mesh, blended by how squarely the surface faces each plane, so a texture covers terrain, cliffs and walls without the stretch of their texture coordinates, fixed in the world or moving with the mesh.
     enum class Projection : std::uint8_t {
         Uv,
@@ -191,6 +199,9 @@ class Material3D final {
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
+
+        // The faces of the surface that cast shadows, by default those it draws.
+        ShadowFaces shadowFaces = ShadowFaces::Auto;
 
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
         bool overlay = false;
@@ -340,6 +351,10 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::Projection> : EnumT
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> : EnumTable<haylen::graphics3d::Material3D::Refraction> {
     static constexpr std::array<Entry, 3> kNames{{{"thin", Value::Thin}, {"sphere", Value::Sphere}, {"planar", Value::Planar}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::ShadowFaces> : EnumTable<haylen::graphics3d::Material3D::ShadowFaces> {
+    static constexpr std::array<Entry, 4> kNames{{{"auto", Value::Auto}, {"front", Value::Front}, {"back", Value::Back}, {"both", Value::Both}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::DepthWrite> : EnumTable<haylen::graphics3d::Material3D::DepthWrite> {

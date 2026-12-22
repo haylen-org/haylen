@@ -33,6 +33,7 @@
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/ScreenShadows3D.hpp"
 #include "3d/graphics/SessionViews3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
@@ -115,6 +116,12 @@ struct Renderer3D::State {
         std::uint32_t copies = 1;
         std::uint32_t first = 0;
         std::uint32_t pass = 0;
+    };
+
+    // A light of a view that casts its shadows as volumes or onto a plane: its place among the lights of the world and its channel of the occlusion image, 1 for green, 2 for blue and 3 for alpha.
+    struct ScreenShadow {
+        std::size_t place = 0;
+        int channel = 1;
     };
 
     // A pass of the views that a view draws in its frame: its material, the layers of the instances it draws and whether it draws over every surface.
@@ -243,7 +250,7 @@ struct Renderer3D::State {
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
 
-    // The four vectors of a light that the mesh program reads, whose extra holds the first tile of its shadows plus 1 in its third number and the channel of the occlusion image of its contact shadows in its fourth.
+    // The four vectors of a light that the mesh program reads, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows in its fourth.
     struct LightRecord {
         std::array<float, 4> position{};
         std::array<float, 4> direction{};
@@ -592,6 +599,12 @@ struct Renderer3D::State {
         ViewEffect3D::Outputs outputs;
         std::array<ViewEffect3D::ContactLight, 3> contactLights{};
         std::size_t contactCount = 0;
+
+        // The lights that cast their shadows as volumes or onto a plane, with the stencil image that they mark their shadows in, and whether a light asked for them on a device that draws no such image.
+        std::array<ScreenShadow, 3> screenShadows{};
+        std::size_t screenShadowCount = 0;
+        bool screenShadowsRefused = false;
+        ScreenShadows3D screenStencil;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> surfaceDepths;
         std::size_t depthIndex = 0;
         graphics::GpuObject<gpu::Device::Image> surfaceNormals;
@@ -1009,7 +1022,9 @@ struct Renderer3D::State {
         RenderWorld3D::Instances instances;
         std::optional<MomentsBlock> moments{};
         float alphaNoise = -1.0F;
+        bool shadows = false;
         bool transmittance = false;
+        bool planar = false;
         Applied applied{};
     };
 
@@ -1315,6 +1330,11 @@ struct Renderer3D::State {
     void keepLight(const View& view);
     [[nodiscard]] static math::Vec3 turnIntoView(const math::Mat4& view, math::Vec3 vector, float w) noexcept;
     void assignContactShadows(View& view, std::size_t taken) const;
+    void assignScreenShadows(View& view, std::size_t taken) const;
+    void prepareScreenShadows(View& view);
+    void drawScreenShadows(View& view);
+    void drawShadowVolumes(const View& view, const RenderWorld3D::LightOptions& light);
+    void drawPlanarCasters(View& view, const RenderWorld3D::LightOptions& light);
     [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
     void drawView(const View& view);
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const;
@@ -1380,6 +1400,11 @@ struct Renderer3D::State {
     std::array<MomentsScratch, 6> momentsScratch;
     std::optional<graphics::Shader> tilesShader;
     bool shadowsWarned = false;
+
+    // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, their programs, and whether the log told that the device draws none.
+    std::optional<gpu::Device::PixelFormat> screenStencilFormat;
+    std::optional<graphics::Shader> screenShadowsShader;
+    bool screenShadowsWarned = false;
     bool momentsWarned = false;
     bool transmittanceWarned = false;
     bool localDrawn = false;
@@ -1485,6 +1510,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     }
 
     defaultSamples = getDefaultSamples(colorFormat);
+    screenStencilFormat = ScreenShadows3D::findFormat(capabilities);
 
     // The shadow atlas takes the first depth format that the device draws into, samples and blends the comparisons of, for soft edges, or else the first that it draws into and samples, on a device whose draws keep their comparisons beside the depths that the lit surfaces read.
     if (!capabilities.depthReadsBesideComparisons) {
@@ -2456,6 +2482,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
 
     prepareAntialiasing(view);
     preparePostEffects(view);
+    prepareScreenShadows(view);
     if (!drawsGBuffer(view)) {
         return;
     }
@@ -2493,7 +2520,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     keep(view.surfaceNormals, true, ViewEffect3D::kNormalsFormat, kTarget, "haylen-gbuffer3d-normals");
     keep(view.motion, motion, ViewEffect3D::kMotionFormat, kTarget, "haylen-gbuffer3d-motion");
     keep(view.previousLight, view.needs.previousLight, ViewEffect3D::kLightFormat, kTarget, "haylen-history3d");
-    keep(view.occlusion, !view.effects.empty(), ViewEffect3D::kOcclusionFormat, kTarget, "haylen-occlusion3d");
+    keep(view.occlusion, !view.effects.empty() || view.screenShadowCount > 0, ViewEffect3D::kOcclusionFormat, kTarget, "haylen-occlusion3d");
     keep(view.reflections, view.outputs.reflections, ViewEffect3D::kLightFormat, kTarget, "haylen-reflections3d");
     keep(view.indirect, view.outputs.indirect, ViewEffect3D::kLightFormat, kTarget, "haylen-indirect3d");
     // Without motion the view keeps one depth image, which the G-buffer then draws into, and without effects that read the light of the frame before it keeps none of it.
@@ -2507,7 +2534,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
         view.previousLight = {};
     }
 
-    if (view.effects.empty()) {
+    if (view.effects.empty() && view.screenShadowCount == 0) {
         view.occlusion = {};
     }
 
@@ -2686,9 +2713,9 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
+// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
+    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -3176,7 +3203,7 @@ const Renderer3D::State::ReflectionEnvironment* Renderer3D::State::findReflectio
     return found != view.reflectionEnvironments.end() && found->bake ? &*found : nullptr;
 }
 
-// Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
+// Skips the hidden and shadow only instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
 void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
@@ -3218,7 +3245,7 @@ void Renderer3D::State::cull(View& view) const {
 
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
         const RenderWorld3D::Batch& batch = instances.batches[place];
-        if (instances.visible[place] == 0 || (instances.layers[place] & sight.layers) == 0 || (batch.batched && batch.transforms.empty())) {
+        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (instances.layers[place] & sight.layers) == 0 || (batch.batched && batch.transforms.empty())) {
             continue;
         }
 
@@ -3363,6 +3390,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     }
 
     assignContactShadows(view, taken);
+    assignScreenShadows(view, taken);
 }
 
 const Camera3D& Renderer3D::State::getSightCamera(const View& view) noexcept {
@@ -3524,6 +3552,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     writeLights(view, taken);
     planShadows(view, taken);
     assignContactShadows(view, taken);
+    assignScreenShadows(view, taken);
 }
 
 // The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one.
@@ -3542,7 +3571,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
         LightRecord& record = view.lightRecords[index];
         record.position = {light.position.x, light.position.y, light.position.z, light.range};
         record.direction = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
-        record.color = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, 0.0F};
+        record.color = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, light.shadowIntensity};
         record.extra = getLightExtra(light);
     }
 
@@ -3592,6 +3621,39 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
             .channel = channel,
         };
         ++view.contactCount;
+    }
+}
+
+// The directional, spot and point lights that cast their shadows as volumes or onto a plane take the channels of the occlusion image that contact shadows leave, in the order of the view, or share the channel of their own contact shadows, so the first three lights of the view that take a channel cast them. The fourth extra of each holds its channel.
+void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const {
+    view.screenShadowCount = 0;
+    view.screenShadowsRefused = false;
+    const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+    std::size_t channels = view.contactCount;
+    for (std::size_t index = 0; index < taken; ++index) {
+        const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
+        const bool casting = light.type == RenderWorld3D::LightType::Directional || light.type == RenderWorld3D::LightType::Spot || light.type == RenderWorld3D::LightType::Point;
+        if (!light.castsShadows || !casting || light.shadowMethod == RenderWorld3D::ShadowMethod::Map) {
+            continue;
+        }
+
+        if (!screenStencilFormat) {
+            view.screenShadowsRefused = true;
+            continue;
+        }
+
+        float& channel = view.lightRecords[index].extra[3];
+        if (channel < 0.5F) {
+            if (channels == view.screenShadows.size()) {
+                continue;
+            }
+
+            ++channels;
+            channel = static_cast<float>(channels);
+        }
+
+        view.screenShadows[view.screenShadowCount] = {.place = view.lightCandidates[index].place, .channel = static_cast<int>(channel + 0.5F)};
+        ++view.screenShadowCount;
     }
 }
 
@@ -3784,7 +3846,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
         const bool casting = light.type == RenderWorld3D::LightType::Directional || light.type == RenderWorld3D::LightType::Spot || light.type == RenderWorld3D::LightType::Point;
-        if (!light.castsShadows || !casting) {
+        if (!light.castsShadows || !casting || light.shadowMethod != RenderWorld3D::ShadowMethod::Map) {
             continue;
         }
 
@@ -4488,7 +4550,7 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
-    CasterPass pass{.format = *shadowFormat, .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F)};
+    CasterPass pass{.format = *shadowFormat, .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
     if (moments) {
         const float exponential = tile.filter == RenderWorld3D::ShadowFilter::Evsm ? 1.0F : 0.0F;
@@ -4513,7 +4575,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
 
-    CasterPass pass{.format = kTransmittanceFormat, .samples = 1, .label = "haylen-transmittance3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .transmittance = true};
+    CasterPass pass{.format = kTransmittanceFormat, .samples = 1, .label = "haylen-transmittance3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .shadows = true, .transmittance = true};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
     for (const Draw& caster : casters) {
         drawCaster(pass, caster);
@@ -4526,7 +4588,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U);
+    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -5162,6 +5224,157 @@ gpu::Device::Pipeline Renderer3D::State::getTransitionPipeline(const graphics::F
     return transitionShader->keepPipeline(key, std::move(made));
 }
 
+// A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image warns once that their lights cast no shadows.
+void Renderer3D::State::prepareScreenShadows(View& view) {
+    if (view.screenShadowsRefused && !screenShadowsWarned) {
+        screenShadowsWarned = true;
+        core::Log::warning("This device draws no depth with stencil, which the volumes and planar shadows of lights need, so the lights of 3D views that cast their shadows as volumes or onto a plane cast none.");
+    }
+
+    if (view.screenShadowCount == 0) {
+        view.screenStencil.release();
+        return;
+    }
+
+    view.screenStencil.prepare(device, view.width, view.height, *screenStencilFormat);
+}
+
+// The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once.
+void Renderer3D::State::drawScreenShadows(View& view) {
+    if (view.screenShadowCount == 0) {
+        return;
+    }
+
+    if (!screenShadowsShader) {
+        screenShadowsShader = shaders.get("screenshadows3d");
+        screenShadowsShader->prepare(device);
+    }
+
+    const ScreenShadows3D::Target target{
+        .width = view.width,
+        .height = view.height,
+        .depth = view.surfaceDepths[view.depthIndex].get(),
+        .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
+        .reconstruction = makeReconstruction(view),
+        .occlusion = view.occlusion.get(),
+    };
+    const std::span<const ScreenShadow> casting(view.screenShadows.data(), view.screenShadowCount);
+    const bool contacts = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Green)) != 0;
+    if (!contacts) {
+        std::uint8_t channels = 0;
+        for (const ScreenShadow& shadow : casting) {
+            channels |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(shadow.channel));
+        }
+
+        view.screenStencil.fill(device, composer, *screenShadowsShader, target, static_cast<gpu::Device::ColorMask>(channels));
+        ++stats.passes;
+        ++stats.drawCalls;
+    }
+
+    const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+    const bool volumes = std::ranges::any_of(casting, [&](const ScreenShadow& shadow) { return lights[shadow.place].shadowMethod == RenderWorld3D::ShadowMethod::Volume; });
+    if (volumes) {
+        view.screenStencil.copyDepth(device, composer, *screenShadowsShader, target);
+        ++stats.passes;
+        ++stats.drawCalls;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    for (const ScreenShadow& shadow : casting) {
+        const RenderWorld3D::LightOptions& light = lights[shadow.place];
+        composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass"});
+        ++stats.passes;
+        gpu.applyViewport(pixels);
+        gpu.applyScissor(pixels);
+        std::optional<std::array<float, 4>> plane;
+        if (light.shadowMethod == RenderWorld3D::ShadowMethod::Volume) {
+            drawShadowVolumes(view, light);
+        } else {
+            drawPlanarCasters(view, light);
+            const math::Vec3 normal = turnIntoView(view.viewMatrix, light.shadowPlane.normal, 0.0F);
+            const math::Vec3 point = turnIntoView(view.viewMatrix, light.shadowPlane.normal * light.shadowPlane.distance, 1.0F);
+            plane = std::array<float, 4>{normal.x, normal.y, normal.z, -math::Vec3::dot(normal, point)};
+        }
+
+        composer.endPass();
+        const auto channel = static_cast<gpu::Device::ColorMask>(1U << static_cast<unsigned>(shadow.channel));
+        view.screenStencil.apply(device, composer, *screenShadowsShader, target, channel, plane);
+        ++stats.passes;
+        ++stats.drawCalls;
+    }
+}
+
+// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it.
+void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D::LightOptions& light) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::Pipeline pipeline = view.screenStencil.getVolumePipeline(device, *screenShadowsShader, view.logarithmicDepth, depth.reversedDepth);
+    gpu.applyPipeline(pipeline);
+    const bool positional = light.type != RenderWorld3D::LightType::Directional;
+    const math::Vec3 source = positional ? light.position : light.direction;
+    ScreenShadows3D::VolumeBlock block{
+        .viewProjection = view.block.viewProjection,
+        .light = {source.x, source.y, source.z, positional ? 1.0F : 0.0F},
+        .depthRow = view.block.depthRow,
+        .clipDepth = view.block.clipDepth,
+        .settings = {positional ? light.range : light.shadowDistance, depth.reversedDepth ? 1.0F : 0.0F, view.camera.farPlane, 0.0F},
+    };
+    if (view.logarithmicDepth) {
+        gpu.applyUniforms(ScreenShadows3D::kVolumeDepthBlock, std::as_bytes(std::span(&view.logDepth, 1)));
+    }
+
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
+        const std::optional<Mesh3D::ShadowVolume>& volume = instances.meshes[place].getShadowVolume();
+        if (!volume || !ShadowPlanner3D::isCasting(instances, place)) {
+            continue;
+        }
+
+        const math::Sphere3D& bounds = instances.bounds[place];
+        if (positional && math::Vec3::distance(bounds.center, light.position) > light.range + bounds.radius) {
+            continue;
+        }
+
+        gpu::Device::Bindings bindings;
+        bindings.vertexBuffers[0] = volume->vertices.getGpuBuffer();
+        bindings.indexBuffer = volume->indices.getGpuBuffer();
+        gpu.applyBindings(bindings);
+
+        const RenderWorld3D::Batch& batch = instances.batches[place];
+        const std::size_t copies = batch.batched ? batch.transforms.size() : 1;
+        for (std::size_t copy = 0; copy < copies; ++copy) {
+            const math::Mat4 model = batch.batched ? instances.transforms[place] * batch.transforms[copy] : instances.transforms[place];
+            block.model = model.values;
+            gpu.applyUniforms(ScreenShadows3D::kVolumeBlock, std::as_bytes(std::span(&block, 1)));
+            gpu.draw(0, static_cast<int>(volume->indexCount), 1);
+            ++stats.drawCalls;
+        }
+    }
+}
+
+// The casters of a planar shadow draw as they cast into the atlas, with every point flattened onto the shadow plane along the line from the light before the camera sees it, and mark the stencil wherever they land.
+void Renderer3D::State::drawPlanarCasters(View& view, const RenderWorld3D::LightOptions& light) {
+    const bool positional = light.type != RenderWorld3D::LightType::Directional;
+    const math::Vec4 source = positional ? math::Vec4::fromVec3(light.position, 1.0F) : math::Vec4::fromVec3(-light.direction, 0.0F);
+    const math::Mat4 flattening = ScreenShadows3D::getFlattening(light.shadowPlane, source);
+    CasterPass pass{.format = *screenStencilFormat, .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true};
+    pass.viewBlock.viewProjection = (math::Mat4{view.block.viewProjection} * flattening).values;
+    for (std::uint32_t place = 0; place < pass.instances.meshes.size(); ++place) {
+        if (!ShadowPlanner3D::isCasting(pass.instances, place)) {
+            continue;
+        }
+
+        const Mesh3D& mesh = pass.instances.meshes[place];
+        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(0);
+        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+            const Material3D& material = getMaterial(pass.instances.materials[place], submeshes[submesh].material);
+            if (planner.getCast(material) == ShadowPlanner3D::Cast::Depth) {
+                drawCaster(pass, {.place = place, .submesh = submesh});
+            }
+        }
+    }
+}
+
 // The effects run in the order that the camera names them, on the G-buffer of the view and the images of the frame before, and write the light of its screen, which its lit surfaces then read.
 void Renderer3D::State::runEffects(View& view) {
     view.settling = false;
@@ -5736,7 +5949,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 
     const View& leader = views[view.leader];
     const bool shadowed = leader.shadows.hasTiles();
-    const bool screen = view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None;
+    const bool screen = view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None || view.screenShadowCount > 0;
     const bool transmits = view.transmits && isTransmissive(material.getOptions());
     std::uint64_t bits = getPipelineBits(mesh, material, shadowed, transmits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
     if ((bits & kLitBit) != 0 && screen) {
@@ -6021,14 +6234,22 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     const bool doubleSided = (bits & ShadowPlanner3D::kDoubleSidedBit) != 0;
+    const bool backFaces = (bits & ShadowPlanner3D::kBackFacesBit) != 0;
     const bool moments = (bits & ShadowPlanner3D::kMomentsBit) != 0;
     const bool transmittance = (bits & ShadowPlanner3D::kTransmittanceBit) != 0;
+    const bool planar = (bits & ShadowPlanner3D::kPlanarBit) != 0;
     gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
     gpu::Device::ColorTarget color{.format = kMomentsFormat};
     if (transmittance) {
         const gpu::Device::BlendOperation nearest = depth.reversedDepth ? gpu::Device::BlendOperation::Maximum : gpu::Device::BlendOperation::Minimum;
         depthStencil = {};
         color = {.format = kTransmittanceFormat, .blend = {.enabled = true, .sourceColor = gpu::Device::BlendFactor::DestinationColor, .destinationColor = gpu::Device::BlendFactor::Zero, .sourceAlpha = gpu::Device::BlendFactor::One, .destinationAlpha = gpu::Device::BlendFactor::One, .alphaOperation = nearest}};
+    }
+
+    // A caster flattened onto a plane marks the stencil of the view wherever it lands, whatever lies in front of it, and a flattened face may turn either way.
+    if (planar) {
+        const gpu::Device::StencilFace marks{.pass = gpu::Device::StencilOperation::IncrementClamp};
+        depthStencil = {.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .stencilEnabled = true, .stencilFront = marks, .stencilBack = marks};
     }
 
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
@@ -6038,7 +6259,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         .indexType = mesh.getIndexType(),
         .colors = moments || transmittance ? std::span(&color, 1) : std::span<const gpu::Device::ColorTarget>{},
         .depthStencil = depthStencil,
-        .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
+        .cullMode = doubleSided || planar ? gpu::Device::CullMode::None : (backFaces ? gpu::Device::CullMode::Front : gpu::Device::CullMode::Back),
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = samples,
         .asynchronous = true,
@@ -7632,6 +7853,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
 
     composer.pushDebugGroup("haylen-effects3d");
     state->runEffects(view);
+    state->drawScreenShadows(view);
     composer.popDebugGroup();
 
     composer.pushDebugGroup("haylen-surfaces3d");

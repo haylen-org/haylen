@@ -52,7 +52,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
 | `outlines` | The [outlines](#outlines) of mesh instances and the [masks of effects](#masks-of-effects), which read the thin G-buffer, so an app that draws them declares `screenEffects` too. |
 | `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
-| `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces). |
+| `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces), and with `screenEffects` the [stencil volumes](#shadow-volumes) and [planar shadows](#planar-shadows). |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
 | `softShadows` | The `pcss`, `vsm` and `evsm` shadow filters of lights, with the `shadows` feature. |
 | `transmission` | Surfaces that let the light behind them through, with the depth of the thin G-buffer that they read. |
@@ -248,6 +248,69 @@ local world = graphics3d.renderWorld(nodesWorld)
 world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true})
 local redGlass = graphics3d.newMaterial({baseColor = {r = 1, g = 0.2, b = 0.2, a = 1}, transmission = 1, roughness = 0.05})
 local smoke = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.5, g = 0.5, b = 0.5, a = 0.4}, alphaMode = 'blend'})
+```
+
+### Shadow intensity
+
+A shadow of a real light is rarely black, since the sky and the walls around it light what it hides. The `shadowIntensity` of a light says how much of its light its shadows hold back, from 1, the default, which holds back all the light that a caster blocks, to 0, which casts no shadow at all. A value between them lets that share of the light through, so the sun of an overcast day casts soft gray shadows at 0.6 while the fill light of a stage keeps its shadows at 0.3 and never doubles the shadow of the key light. The intensity weighs the shadows of the shadow map, the transmittance map, the stencil volumes, the planar shadows and the contact shadows of the light alike, and a change of it draws no tile of the atlas again.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true, shadowIntensity = 0.6})
+local fill = world:addLight({type = 'spot', intensity = 20, position = m.vec3(3, 4, 2), direction = m.vec3(-1, -1, -0.5), range = 12, castsShadows = true})
+fill.shadowIntensity = 0.3
+```
+
+### Shadow casting
+
+Each surface casts the shadows of the lights through the faces that its material names in `shadowFaces`. The default `'auto'` takes the faces that the surface draws, the front faces alone or both faces of a material that is `doubleSided`. The value `'back'` casts from the back faces alone, so a mesh closed on every side casts from the side that faces away from the light, and its lit side never shadows itself however small the biases are. The value `'both'` casts from both faces of a surface that draws only one, such as a roof whose underside the sun sees from below, and `'front'` casts from the front faces of a surface that draws both, such as a leaf that should cast the thin shadow of one side.
+
+An instance with `shadowOnly` draws in no view and casts its shadows as any instance does, while its `castsShadows` is `true`. A character seen from its own eyes keeps the shadow of its body without its body in the way of the camera, and a simple shape stands in for the shadow of a detailed one that casts none. A ray of `world:raycast` reaches a shadow only instance only when it asks for hidden instances.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+local roof = graphics3d.newMaterial({baseColor = {r = 0.6, g = 0.3, b = 0.2, a = 1}, shadowFaces = 'both'})
+local body = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.capsule({radius = 0.3, height = 1.8})), materials = {graphics3d.newMaterial()}, shadowOnly = true})
+```
+
+### Shadow volumes
+
+The `shadowMethod` of a directional, spot or point light picks how it casts its shadows. The default `'map'` draws them through the shadow atlas, soft by the filters above, and two other methods draw hard shadows without the atlas. They take no tile of it and suit a scene that wants sharp shadows at any distance, such as the shadows of a stylized game or of a strong lamp in a dark room.
+
+A light whose method is `'volume'` casts stencil volumes, which give shadows exact to the pixel on every surface, at any distance and with no bias. Only the meshes made with the option `shadowVolume` cast them, since a volume needs a mesh closed on every side, whose every edge joins two triangles that face out. A mesh keeps its shadow volume when it is made: a copy of each triangle with its normal and a thin quad along each edge. Each frame the view draws the volume of each instance that casts shadows, whose faces that look away from the light move away from it, as far as the range of a spot or point light or the `shadowDistance` of a directional light, so the volume holds the space that the mesh hides from the light. The view counts in a stencil image the faces of the volumes that lie behind the surface of each pixel, its back faces up and its front faces down, so a pixel whose count is not 0 lies inside a volume, wherever the camera stands, inside a volume too. That stencil image holds the depth of the G-buffer of the view, which a view with such a light draws. A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made, and its instances cast no volume.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+local crate = graphics3d.newMesh(graphics3d.primitives.box(), {shadowVolume = true})
+world:add({mesh = crate, materials = {graphics3d.newMaterial()}, transform = m.compose({0, 0.5, 0})})
+world:addLight({type = 'point', intensity = 80, position = m.vec3(1, 3, 1), range = 12, castsShadows = true, shadowMethod = 'volume'})
+```
+
+### Planar shadows
+
+A light whose method is `'planar'` flattens every caster onto its `shadowPlane` along the lines from the light and marks the pixels that the flattened casters cover. Only the pixels whose surface lies on that plane take the shadow, so planar shadows fall on a floor or a table and on nothing else, which makes them the cheapest shadows of all, with no mesh to prepare: a skinned or morphed caster casts the shadow of its pose. The front side of the plane faces the light, and a caster that stands under the plane casts nothing that a person would expect, so the plane lies under the casters, such as the ground under a character.
+
+Volumes and planar shadows hold back the direct light of their light through a channel of the occlusion image of the view, which they share with the [contact shadows](#contact-shadows). So a view gives them to its first three lights that take such a channel, and a light that also asks for contact shadows keeps both in its one channel. They need the features `shadows` and `screenEffects` of `graphics3d.features`, and a device that draws no depth image with a stencil casts none of them and says so once in the log. The shadows of transparent surfaces and the filters of the atlas belong to shadow maps alone.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+world:addLight({type = 'directional', direction = m.vec3(-0.5, -2, -0.3), castsShadows = true, shadowMethod = 'planar', shadowPlane = m.plane3d(m.up(), 0)})
 ```
 
 ## The order of the draws

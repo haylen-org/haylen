@@ -114,7 +114,7 @@ The ambient and hemisphere lights reach every surface, so they fill the sides th
 
 ## Shadows
 
-A directional, spot or point light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits a particle or an object of the user interface. Blended and transmissive surfaces cast lighter shadows tinted by what they let through, as the [rendering guide](rendering.md#shadows-of-transparent-surfaces) explains.
+A directional, spot or point light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits a particle or an object of the user interface. Blended and transmissive surfaces cast lighter shadows tinted by what they let through, as the [rendering guide](rendering.md#shadows-of-transparent-surfaces) explains. The `shadowIntensity` of a light softens all of its shadows, the `shadowFaces` of a material picks the faces that cast, and an instance with `shadowOnly` casts its shadow without drawing, as the [rendering guide](rendering.md#shadow-casting) explains. A light whose `shadowMethod` is `'volume'` casts the shadows of the meshes made with `shadowVolume`, and one whose method is `'planar'` flattens every caster onto its `shadowPlane`, such as a floor, as the [rendering guide](rendering.md#planar-shadows) explains.
 
 ```lua
 local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1), castsShadows = true})
@@ -126,6 +126,8 @@ A light that casts shadows takes these options:
 
 | Option | Default | What it does |
 | --- | --- | --- |
+| `shadowMethod` | `'map'` | How the light casts: `'map'` through the shadow atlas with the filters below, `'volume'` through stencil volumes for hard shadows exact to the pixel, or `'planar'` flattened onto `shadowPlane`, the cheapest. The [rendering guide](rendering.md#shadow-volumes) compares them. |
+| `shadowPlane` | the plane `y = 0` | The plane that planar shadows fall on, with its front side toward the light. |
 | `shadowCascades` | `4` | The cascades of a directional light, from 1 to 4. Each cascade covers a part of the view, the nearest ones in more detail, so more cascades keep near shadows sharp up to a long distance. |
 | `shadowDistance` | `50` | The distance from the camera in meters where the shadows of a directional light fade out. A shorter distance gives sharper shadows. |
 | `shadowBias` | `1` | How far each point moves toward the light before it looks up its shadow, in texels of the shadow map. |
@@ -134,6 +136,7 @@ A light that casts shadows takes these options:
 | `sourceRadius` | `0.05` | The radius in meters of the source of a spot or point light, which widens the penumbra of `'pcss'`. |
 | `sourceAngle` | `0.0093` | The angle in radians that the source of a directional light covers in the sky, the size of the sun by default, which widens the penumbra of `'pcss'`, up to 0.5. |
 | `shadowBlur` | `2` | The radius in texels of the blur of the moments of `'vsm'` and `'evsm'`, from 0 to 8. |
+| `shadowIntensity` | `1` | How much light the shadows hold back, from 0 for none to 1 for all the light that a caster blocks. |
 
 The biases keep a surface from shadowing itself, which shows as stripes or dots, called shadow acne. Raise them when acne shows, and lower them when shadows start a little away from the objects that cast them. A spot light that casts shadows keeps its `outerConeAngle` below a right angle, since one shadow map covers its cone. The [rendering guide](rendering.md#shadows) explains how views draw shadows.
 
@@ -166,7 +169,7 @@ world:remove(marker)
 print(marker.valid) -- false
 ```
 
-The `castsShadows` of an instance, `true` by default, says whether it casts the shadows of the lights that cast them. The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
+The `castsShadows` of an instance, `true` by default, says whether it casts the shadows of the lights that cast them. The `shadowOnly` of an instance, `false` by default, keeps it out of every view while it still casts them. The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
 
 A light keeps its handle the same way: `world:removeLight` removes it, a removed light reads `valid` as `false`, and a later light never takes the handle of a removed one.
 

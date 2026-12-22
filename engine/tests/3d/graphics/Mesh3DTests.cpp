@@ -8,6 +8,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -15,6 +16,7 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -235,6 +237,25 @@ TEST_F(Mesh3DTest, RefusesASkinOrMorphTargetsItCannotDeform) {
 
     skinned.weights[1] = {};
     EXPECT_THROW((void)Mesh3D::create(device, skinned), std::invalid_argument);
+}
+
+// A closed mesh keeps its shadow volume: three copies of each triangle with its normal, the triangles themselves and a quad for each edge, the 12 triangles and 18 edges of a box, while an open mesh, a dynamic one and one without the option keep none.
+TEST_F(Mesh3DTest, KeepsTheShadowVolumeOfAClosedMesh) {
+    const Mesh3D box = Mesh3D::create(device, Primitives3D::box({}), {.shadowVolume = true});
+    const std::optional<Mesh3D::ShadowVolume>& volume = box.getShadowVolume();
+    ASSERT_TRUE(volume.has_value());
+    EXPECT_EQ(volume->vertices.getSize(), 36U * Mesh3D::kShadowVolumeStride);
+    EXPECT_EQ(volume->indexCount, 36U + (18U * 6U));
+    EXPECT_FALSE(Mesh3D::create(device, Primitives3D::box({})).getShadowVolume().has_value());
+
+    try {
+        static_cast<void>(Mesh3D::create(device, Primitives3D::plane({}), {.shadowVolume = true}));
+        ADD_FAILURE() << "An open mesh kept a shadow volume.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "A mesh that keeps a shadow volume must be closed, but an edge of it borders one triangle alone.");
+    }
+
+    EXPECT_THROW((void)Mesh3D::create(device, Primitives3D::box({}), {.dynamic = true, .shadowVolume = true}), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

@@ -22,6 +22,7 @@ void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::tint>("tint", {.flags = {.serialize = true, .animate = true, .inspect = true}});
     type.field<&Settings::layers>("layers", {.flags = saved});
     type.field<&Settings::castsShadows>("castsShadows", {.flags = saved});
+    type.field<&Settings::shadowOnly>("shadowOnly", {.flags = saved});
     type.field<&Settings::visible>("visible", {.flags = saved});
     type.field<&Settings::lodBias>("lodBias", {.flags = saved});
 }
@@ -291,7 +292,7 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
-    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .layers = settings.layers, .castsShadows = settings.castsShadows, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias});
+    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias});
     if (!entry.weights.empty()) {
         attached->setMorphWeights(*entry.instance, entry.weights);
     }
@@ -302,6 +303,7 @@ void MeshComponent3D::Pool::show(const Entry& entry) {
     attached->setTint(*entry.instance, settings.tint);
     attached->setLayers(*entry.instance, settings.layers);
     attached->setCastsShadows(*entry.instance, settings.castsShadows);
+    attached->setShadowOnly(*entry.instance, settings.shadowOnly);
     attached->setVisible(*entry.instance, settings.visible && entry.node.isWorldVisible());
     attached->setLodBias(*entry.instance, settings.lodBias);
 }

@@ -43,6 +43,9 @@ class Mesh3D final {
     struct Options {
         bool dynamic = false;
         bool pickable = false;
+
+        // Whether the mesh keeps the shadow volume that the lights whose shadow method is `Volume` extrude from it, built from its first level of detail, which a closed mesh that neither bends nor changes holds.
+        bool shadowVolume = false;
         Layout layout = Layout::Interleaved;
         const animation3d::SkinWeights3D* skinWeights = nullptr;
         const animation3d::MorphTargets3D* morphTargets = nullptr;
@@ -51,6 +54,16 @@ class Mesh3D final {
         std::optional<gpu::Device::IndexType> indexType{};
         std::string_view label{};
     };
+
+    // The shadow volume of a mesh: a vertex buffer of the position and the normal of the triangle of each vertex, three floats each, and an index buffer of 32 bits with the caps and the sides of the volume.
+    struct ShadowVolume {
+        graphics::Buffer vertices;
+        graphics::Buffer indices;
+        std::uint32_t indexCount = 0;
+    };
+
+    // The bytes of a vertex of a shadow volume.
+    static constexpr int kShadowVolumeStride = 24;
 
     // Where an attribute lies in the vertex buffers, in the format the programs read.
     struct Attribute {
@@ -105,7 +118,7 @@ class Mesh3D final {
 
     Mesh3D() = default;
 
-    // Validates the data and makes its buffers on the device, with the bounds of the data. The joints and weights of the data become a skin of 4 influences with weights that add up to one, and its morph targets keep the vertices they move. Throws `std::invalid_argument` as `MeshData3D::validate` does, for indices of 16 bits with more vertices than they reach, for skin weights or morph targets in the options of another count of vertices than the data or of data that holds its own, and for joints whose weights add up to 0. Throws `std::runtime_error` for a skin or morph targets on a device that samples no images of four floats, or larger than its images hold.
+    // Validates the data and makes its buffers on the device, with the bounds of the data. The joints and weights of the data become a skin of 4 influences with weights that add up to one, and its morph targets keep the vertices they move. Throws `std::invalid_argument` as `MeshData3D::validate` does, for indices of 16 bits with more vertices than they reach, for skin weights or morph targets in the options of another count of vertices than the data or of data that holds its own, for joints whose weights add up to 0, and for a shadow volume of a dynamic, skinned or morphed mesh or of a mesh that is not closed, whose edges must each join two triangles that run along it in opposite ways. Throws `std::runtime_error` for a skin or morph targets on a device that samples no images of four floats, or larger than its images hold.
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data, const Options& options);
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data);
 
@@ -114,6 +127,9 @@ class Mesh3D final {
     }
     [[nodiscard]] bool isDynamic() const noexcept;
     [[nodiscard]] bool isPickable() const noexcept;
+
+    // The shadow volume of a mesh made with the option `shadowVolume`, or nothing.
+    [[nodiscard]] const std::optional<ShadowVolume>& getShadowVolume() const noexcept;
 
     // Casts the ray, in the space of the mesh, against the triangles of its first level, and returns the nearest hit. Throws `std::logic_error` for a mesh that is not pickable.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
@@ -188,6 +204,7 @@ class Mesh3D final {
     void checkUpdate(const char* what) const;
     void buildPicking() const;
     void buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const;
+    void buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const;
 
     std::shared_ptr<State> state;
 };

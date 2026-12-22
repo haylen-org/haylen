@@ -34,6 +34,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -49,6 +50,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "support/AllocationTracker.hpp"
@@ -2692,6 +2694,30 @@ TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem
     camera.effects = {"occlusion"};
     fixture.frames(1);
     EXPECT_EQ(occlusion->contactLights, 0U);
+}
+
+// The lights that cast their shadows as volumes or onto a plane take no tile of the atlas: the view fills their channels of the occlusion image, copies the depth of its G-buffer for the volumes, and marks and lowers the shadows of each light in two passes, in a frame that repeats them without allocating more than an empty frame.
+TEST_F(Renderer3DTest, CastsVolumesAndPlanarShadowsThroughTheStencilOfTheViewWithoutAllocating) {
+    const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}), {.shadowVolume = true});
+    static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = placedAt({0.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Volume}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 4.0F, 0.0F}, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = math::Plane3D::fromNormal({0.0F, 1.0F, 0.0F}, -0.5F)}));
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) { getRenderer().render(world, camera); });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+
+    const std::vector<std::string> groups = getPassGroups();
+    EXPECT_EQ(std::ranges::count(groups, "haylen-view3d/haylen-effects3d"), 6);
+    EXPECT_EQ(std::ranges::count(groups, "haylen-view3d/haylen-shadows3d"), 0);
 }
 
 // An effect that the device cannot run stays out of the views and one that runs another way runs, and the log says each once why.

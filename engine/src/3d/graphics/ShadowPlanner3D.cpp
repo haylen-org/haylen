@@ -28,9 +28,16 @@ math::Rect2D ShadowPlanner3D::getLocalRegion() const noexcept {
     return {half, 0.0F, half, static_cast<float>(atlasHeight)};
 }
 
-std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept {
+std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows) noexcept {
     const Material3D::Options& options = material.getOptions();
-    std::uint32_t bits = options.doubleSided ? kDoubleSidedBit : 0U;
+    const Material3D::ShadowFaces faces = shadows ? options.shadowFaces : Material3D::ShadowFaces::Auto;
+    std::uint32_t bits = 0;
+    if (faces == Material3D::ShadowFaces::Both || (faces == Material3D::ShadowFaces::Auto && options.doubleSided)) {
+        bits |= kDoubleSidedBit;
+    } else if (faces == Material3D::ShadowFaces::Back) {
+        bits |= kBackFacesBit;
+    }
+
     const bool masked = options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed;
     if (masked) {
         bits |= kMaskBit;
@@ -253,7 +260,7 @@ void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, 
     plan.footprints.clear();
     for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
         const math::Sphere3D& bounds = instances.bounds[place];
-        if (instances.visible[place] == 0 || frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
+        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
             continue;
         }
 
@@ -467,7 +474,7 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
             }
 
             const bool transparent = cast == Cast::Transmittance;
-            const std::uint64_t key = makeKey(getCasterBits(mesh, material) | (transparent ? kTransmittanceBit : moments), mesh, material);
+            const std::uint64_t key = makeKey(getCasterBits(mesh, material, true) | (transparent ? kTransmittanceBit : moments), mesh, material);
             std::vector<Caster>& list = transparent ? tile.transparent : tile.casters;
             list.push_back({.key = key, .place = place, .submesh = submesh, .level = level});
             tile.hooked = tile.hooked || material.hasShader();

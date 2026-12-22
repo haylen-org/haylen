@@ -70,6 +70,7 @@ Mesh3D::Options Mesh3DBinding::readSettings(const lua::Options& fields, std::str
     Mesh3D::Options settings;
     fields.read("dynamic", settings.dynamic);
     fields.read("pickable", settings.pickable);
+    fields.read("shadowVolume", settings.shadowVolume);
     fields.read("layout", settings.layout);
     std::optional<gpu::Device::IndexType> indexType;
     fields.read("indexType", indexType);
@@ -445,6 +446,11 @@ int Mesh3DBinding::getAttributes(lua_State* L) {
     return 1;
 }
 
+int Mesh3DBinding::getShadowVolume(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Mesh3D>(L, 1).getShadowVolume().has_value());
+    return 1;
+}
+
 int Mesh3DBinding::getSubmeshes(lua_State* L) {
     pushSubmeshes(L, lua::Userdata::check<Mesh3D>(L, 1).getSubmeshes());
     return 1;
@@ -562,7 +568,7 @@ int Mesh3DBinding::getMorphTargetCount(lua_State* L) {
 }
 
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
 }
 
 } // namespace haylen::lua::graphics3d

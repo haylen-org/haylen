@@ -13,6 +13,7 @@
 #include <tuple>
 
 #include "3d/graphics/MeshDeformation3D.hpp"
+#include "3d/graphics/ShadowVolume3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
@@ -52,6 +53,7 @@ struct Mesh3D::State {
     math::Sphere3D sphere;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<Picking> picking;
+    std::optional<ShadowVolume> shadowVolume;
     Deformation deformation;
     std::vector<JointBounds> jointBounds;
     std::vector<float> morphReaches;
@@ -136,6 +138,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     }
 
     mesh.buildDeformation(device, data, options);
+    if (options.shadowVolume) {
+        mesh.buildShadowVolume(device, data, options);
+    }
+
     if (options.pickable) {
         state->picking = std::make_unique<Picking>();
         state->picking->positions = data.positions;
@@ -157,6 +163,24 @@ std::uint32_t Mesh3D::getId() const noexcept {
 
 std::uint32_t Mesh3D::getVersion() const noexcept {
     return state->version;
+}
+
+const std::optional<Mesh3D::ShadowVolume>& Mesh3D::getShadowVolume() const noexcept {
+    return state->shadowVolume;
+}
+
+// A shadow volume follows the triangles that the mesh was made with, so a mesh whose vertices move on the GPU or through updates keeps none.
+void Mesh3D::buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const {
+    if (options.dynamic || isSkinned() || hasMorphTargets()) {
+        throw std::invalid_argument("A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made. Make it without the option \"shadowVolume\".");
+    }
+
+    const ShadowVolume3D::Geometry geometry = ShadowVolume3D::build(data);
+    state->shadowVolume = ShadowVolume{
+        .vertices = device.createBuffer(std::as_bytes(std::span(geometry.vertices)), {.usage = {.vertex = true}, .label = options.label}),
+        .indices = device.createBuffer(std::as_bytes(std::span(geometry.indices)), {.usage = {.index = true}, .label = options.label}),
+        .indexCount = static_cast<std::uint32_t>(geometry.indices.size()),
+    };
 }
 
 bool Mesh3D::isDynamic() const noexcept {

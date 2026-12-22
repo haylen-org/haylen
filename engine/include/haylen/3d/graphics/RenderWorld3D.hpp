@@ -21,6 +21,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -54,6 +55,13 @@ class RenderWorld3D final {
         Evsm,
     };
 
+    // How a light casts its shadows. Shadow maps hold the depth of the casters as the light sees them and fall on every surface, soft by their filter. Stencil volumes extrude the silhouettes of the casters away from the light, through the meshes that keep a shadow volume, into hard shadows exact to the pixel on every surface, out to the range of a spot or point light or the shadow distance of a directional one. Planar shadows flatten the casters onto the shadow plane, into hard shadows that fall only on the surfaces that lie on that plane, such as a floor, the cheapest of the three. Volumes and planar shadows hold back the direct light of the light through a channel of the occlusion image of the view, which they share with contact shadows, so a view gives them to its first three lights that take such a channel.
+    enum class ShadowMethod : std::uint8_t {
+        Map,
+        Volume,
+        Planar,
+    };
+
     // The most cascades of the shadows of a directional light.
     static constexpr int kMaxShadowCascades = 4;
 
@@ -61,7 +69,7 @@ class RenderWorld3D final {
     static constexpr float kMaxShadowBlur = 8.0F;
     static constexpr float kMaxSourceAngle = 0.5F;
 
-    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer filters widen them away from where a caster meets a surface by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, which casts hard shadows at a size of 0, and the variance filters blur the moments of the depth over `shadowBlur` texels. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws.
+    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows by its shadow method, through stencil volumes, flattened onto its shadow plane, whose front side faces the light, or through shadow maps: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer filters widen them away from where a caster meets a surface by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, which casts hard shadows at a size of 0, and the variance filters blur the moments of the depth over `shadowBlur` texels. The shadow intensity says how much light its shadows hold back, from 0, which casts none, to 1, which holds back all the light that a caster blocks, so a softer value lets some of the light through, as the light of a cloudy sky or the fill of a stage does. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws.
     struct LightOptions {
         LightType type = LightType::Directional;
         math::Color color = math::Color::white();
@@ -73,6 +81,8 @@ class RenderWorld3D final {
         float innerConeAngle = 0.0F;
         float outerConeAngle = math::Math::kPi / 4.0F;
         bool castsShadows = false;
+        ShadowMethod shadowMethod = ShadowMethod::Map;
+        math::Plane3D shadowPlane{};
         int shadowCascades = 4;
         float shadowDistance = 50.0F;
         float shadowBias = 1.0F;
@@ -81,6 +91,7 @@ class RenderWorld3D final {
         float sourceRadius = 0.05F;
         float sourceAngle = 0.0093F;
         float shadowBlur = 2.0F;
+        float shadowIntensity = 1.0F;
         bool contactShadows = false;
         bool lensFlare = false;
         bool lightShafts = false;
@@ -103,7 +114,7 @@ class RenderWorld3D final {
     // The widest outline in points of the screen.
     static constexpr float kMaxOutlineWidth = 32.0F;
 
-    // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own between its least and most distance from the camera in meters, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise. The bias of the levels of detail scales the share of the view that the instance takes when the renderer picks its level, so a bias above 1 keeps the finer levels longer.
+    // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own between its least and most distance from the camera in meters, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise. An instance that is shadow only draws in no view and still casts the shadows it casts, as a stand-in of a character seen from its own eyes or a simple shape that casts the shadow of a detailed one does, and rays reach it only as they reach a hidden one. The bias of the levels of detail scales the share of the view that the instance takes when the renderer picks its level, so a bias above 1 keeps the finer levels longer.
     struct InstanceOptions {
         Mesh3D mesh{};
         std::vector<Material3D> materials{};
@@ -114,6 +125,7 @@ class RenderWorld3D final {
         // The value from 0 to 255 that the masks of the post chain of a camera compare, such as 1 for the parts of a level that an effect of the lens leaves out.
         std::uint8_t stencil = 0;
         bool castsShadows = true;
+        bool shadowOnly = false;
         bool visible = true;
         float minDistance = 0.0F;
         float maxDistance = std::numeric_limits<float>::infinity();
@@ -134,7 +146,7 @@ class RenderWorld3D final {
         std::uint32_t layers = 0xFFFFFFFFU;
     };
 
-    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones.
+    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only.
     struct RaycastOptions {
         std::uint32_t layers = 0xFFFFFFFFU;
         bool hidden = false;
@@ -185,6 +197,7 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> stencils;
         std::span<const std::uint8_t> castsShadows;
+        std::span<const std::uint8_t> shadowOnly;
         std::span<const std::uint8_t> visible;
         std::span<const std::uint32_t> slots;
         std::span<const std::uint32_t> generations;
@@ -230,6 +243,7 @@ class RenderWorld3D final {
     void setLayers(MeshInstance3D instance, std::uint32_t value);
     void setStencil(MeshInstance3D instance, std::uint8_t value);
     void setCastsShadows(MeshInstance3D instance, bool value);
+    void setShadowOnly(MeshInstance3D instance, bool value);
     void setVisible(MeshInstance3D instance, bool value);
 
     // Throws also for distances that are not numbers of 0 or more in order, of which the most may be infinite.
@@ -258,6 +272,7 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
     [[nodiscard]] std::uint8_t getStencil(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
+    [[nodiscard]] bool isShadowOnly(MeshInstance3D instance) const;
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
     [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
@@ -298,7 +313,7 @@ class RenderWorld3D final {
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
-    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle` or a blur outside 0 to `kMaxShadowBlur`.
+    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle`, a blur outside 0 to `kMaxShadowBlur`, a shadow intensity outside 0 to 1 or a shadow plane whose normal or distance is not finite or whose normal has a length of 0, and keeps the normal of the shadow plane at a length of 1.
     LightInstance3D addLight(const LightOptions& options);
 
     // Removes a light, and does nothing for a handle that names none.
@@ -464,6 +479,7 @@ class RenderWorld3D final {
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> stencils;
     std::vector<std::uint8_t> castsShadows;
+    std::vector<std::uint8_t> shadowOnly;
     std::vector<std::uint8_t> visible;
     std::vector<std::uint8_t> teleported;
     std::vector<math::Vec2> drawDistances;
@@ -501,6 +517,10 @@ class RenderWorld3D final {
 } // namespace haylen::graphics3d
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowMethod> : EnumTable<haylen::graphics3d::RenderWorld3D::ShadowMethod> {
+    static constexpr std::array<Entry, 3> kNames{{{"map", Value::Map}, {"volume", Value::Volume}, {"planar", Value::Planar}}};
+};
 
 template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowFilter> : EnumTable<haylen::graphics3d::RenderWorld3D::ShadowFilter> {
     static constexpr std::array<Entry, 4> kNames{{{"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};

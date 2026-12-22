@@ -39,6 +39,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     layers.push_back(options.layers);
     stencils.push_back(options.stencil);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
+    shadowOnly.push_back(options.shadowOnly ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
     teleported.push_back(0);
     drawDistances.push_back({options.minDistance, options.maxDistance});
@@ -92,6 +93,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     layers.pop_back();
     stencils.pop_back();
     castsShadows.pop_back();
+    shadowOnly.pop_back();
     visible.pop_back();
     teleported.pop_back();
     drawDistances.pop_back();
@@ -243,6 +245,10 @@ void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
     castsShadows[placeOf(instance)] = value ? 1 : 0;
 }
 
+void RenderWorld3D::setShadowOnly(MeshInstance3D instance, bool value) {
+    shadowOnly[placeOf(instance)] = value ? 1 : 0;
+}
+
 void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
     visible[placeOf(instance)] = value ? 1 : 0;
 }
@@ -352,7 +358,7 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray,
     float reach = ray.length;
     for (std::uint32_t place = 0; place < meshes.size(); ++place) {
         const Mesh3D& mesh = meshes[place];
-        if (!mesh.isPickable() || (layers[place] & options.layers) == 0 || (visible[place] == 0 && !options.hidden)) {
+        if (!mesh.isPickable() || (layers[place] & options.layers) == 0 || ((visible[place] == 0 || shadowOnly[place] != 0) && !options.hidden)) {
             continue;
         }
 
@@ -446,6 +452,10 @@ bool RenderWorld3D::isCastingShadows(MeshInstance3D instance) const {
     return castsShadows[placeOf(instance)] != 0;
 }
 
+bool RenderWorld3D::isShadowOnly(MeshInstance3D instance) const {
+    return shadowOnly[placeOf(instance)] != 0;
+}
+
 bool RenderWorld3D::isVisible(MeshInstance3D instance) const {
     return visible[placeOf(instance)] != 0;
 }
@@ -535,7 +545,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .outlines = outlines};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .outlines = outlines};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -791,6 +801,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     layers[to] = layers[from];
     stencils[to] = stencils[from];
     castsShadows[to] = castsShadows[from];
+    shadowOnly[to] = shadowOnly[from];
     visible[to] = visible[from];
     teleported[to] = teleported[from];
     drawDistances[to] = drawDistances[from];
@@ -1056,12 +1067,22 @@ RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value)
         throw std::invalid_argument(std::format("The shadow blur of a light must run from 0 to {} texels.", kMaxShadowBlur));
     }
 
+    if (!(value.shadowIntensity >= 0.0F && value.shadowIntensity <= 1.0F)) {
+        throw std::invalid_argument("The shadow intensity of a light must run from 0 to 1.");
+    }
+
     if (!(std::isfinite(value.size.x) && std::isfinite(value.size.y) && value.size.x > 0.0F && value.size.y > 0.0F)) {
         throw std::invalid_argument("The size of a light must be a finite width and height in meters above 0.");
     }
 
+    const float planeLength = value.shadowPlane.normal.getLength();
+    if (!(std::isfinite(planeLength) && planeLength > 0.0F && std::isfinite(value.shadowPlane.distance))) {
+        throw std::invalid_argument("The shadow plane of a light must have a finite normal longer than 0 and a finite distance.");
+    }
+
     LightOptions checked = value;
     checked.direction = value.direction / length;
+    checked.shadowPlane = math::Plane3D::fromNormal(value.shadowPlane.normal, value.shadowPlane.distance);
     if (value.type != LightType::Rectangle) {
         return checked;
     }

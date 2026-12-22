@@ -64,12 +64,12 @@ class RenderWorld3DBinding final {
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
 
-    static constexpr std::array<std::string_view, 12> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "stencil", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias", "outline"};
+    static constexpr std::array<std::string_view, 13> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "outline"};
     static constexpr std::array<std::string_view, 3> kOutlineFields{"color", "width", "hiddenOpacity"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
-    static constexpr std::array<std::string_view, 24> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "visible"};
+    static constexpr std::array<std::string_view, 27> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "visible"};
 
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
 

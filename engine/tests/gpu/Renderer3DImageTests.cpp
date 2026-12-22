@@ -48,6 +48,7 @@
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -1041,6 +1042,155 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
         EXPECT_LT(readAt(image, under), 0.01F) << static_cast<int>(type);
         EXPECT_GT(readAt(image, beside), 0.05F) << static_cast<int>(type);
         world->removeLight(lamp);
+    }
+}
+
+// The floor under a cube that floats over it, under the sun straight above and a spot light straight above: a shadow of intensity 1 keeps the floor dark, one of 0.5 lets half of the light that reaches the floor without the shadow through, and one of 0 lets all of it through.
+TEST_P(GpuRenderer3DTest, HoldsBackTheLightOfEachShadowByItsIntensity) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const auto readUnder = [&]() { return readLight(readScene(), static_cast<int>(under.x), static_cast<int>(under.y)); };
+
+    const std::array<graphics3d::RenderWorld3D::LightOptions, 2> lights{{
+        {.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}},
+        {.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F},
+    }};
+    for (const graphics3d::RenderWorld3D::LightOptions& options : lights) {
+        const graphics3d::LightInstance3D light = world->addLight(options);
+        const float unshadowed = readUnder();
+        ASSERT_GT(unshadowed, 0.05F) << static_cast<int>(options.type);
+        graphics3d::RenderWorld3D::LightOptions casting = options;
+        casting.castsShadows = true;
+        world->setLight(light, casting);
+        EXPECT_LT(readUnder(), 0.01F) << static_cast<int>(options.type);
+        for (const float intensity : {0.5F, 0.0F}) {
+            graphics3d::RenderWorld3D::LightOptions softened = world->getLight(light);
+            softened.shadowIntensity = intensity;
+            world->setLight(light, softened);
+            EXPECT_NEAR(readUnder(), unshadowed * (1.0F - intensity), kLightTolerance + 0.03F * unshadowed) << static_cast<int>(options.type) << " at " << intensity;
+        }
+
+        world->removeLight(light);
+    }
+}
+
+// A square that faces down floats over a lit floor under the sun straight above, which sees only its back face: the faces that its material draws and its front faces cast nothing, while its back faces and both faces keep the floor under it dark.
+TEST_P(GpuRenderer3DTest, CastsShadowsFromTheFacesThatTheMaterialNames) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    graphics3d::MeshData3D squareData;
+    squareData.positions = {{-1.0F, 1.5F, -1.0F}, {1.0F, 1.5F, -1.0F}, {1.0F, 1.5F, 1.0F}, {-1.0F, 1.5F, 1.0F}};
+    squareData.normals.assign(4, {0.0F, -1.0F, 0.0F});
+    squareData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D square = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), squareData);
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+
+    using Faces = graphics3d::Material3D::ShadowFaces;
+    for (const Faces faces : {Faces::Auto, Faces::Front, Faces::Back, Faces::Both}) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .shadowFaces = faces});
+        const graphics3d::MeshInstance3D placed = world->add({.mesh = square, .materials = {material}});
+        const float seen = readLight(readScene(), static_cast<int>(under.x), static_cast<int>(under.y));
+        if (faces == Faces::Back || faces == Faces::Both) {
+            EXPECT_LT(seen, 0.01F) << static_cast<int>(faces);
+        } else {
+            EXPECT_NEAR(seen, 0.216F, kLightTolerance) << static_cast<int>(faces);
+        }
+
+        world->remove(placed);
+    }
+}
+
+// A cube that is shadow only floats over a lit floor under the sun straight above: it keeps the floor under it dark, while no view draws it, so the floor behind where it would stand shows as lit as the floor beside it.
+TEST_P(GpuRenderer3DTest, CastsTheShadowOfAShadowOnlyInstanceWithoutDrawingIt) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {red}, .transform = math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .shadowOnly = true}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 cube = camera.project({0.0F, 2.0F, 0.0F}, destination);
+    const graphics::Image image = readScene();
+    EXPECT_LT(readLight(image, static_cast<int>(under.x), static_cast<int>(under.y)), 0.01F);
+    const math::Color behind = image.getPixel(static_cast<int>(cube.x), static_cast<int>(cube.y)).getLinear();
+    EXPECT_NEAR(behind.g, 0.216F, kLightTolerance);
+    EXPECT_NEAR(behind.r, behind.g, kLightTolerance);
+}
+
+// A closed cube that keeps a shadow volume floats over a lit floor under the sun straight above and under a spot light above it. Cast as a stencil volume and flattened onto the plane of the floor, its shadow keeps the floor under it dark and the floor beside it as lit as without the shadow, and half its intensity lets half the light through.
+TEST_P(GpuRenderer3DTest, CastsHardShadowsThroughStencilVolumesAndOntoAPlane) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}), {.shadowVolume = true}), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({2.0F, 0.0F, 0.0F}, destination);
+    const auto read = [&](math::Vec3 pixel) { return readLight(readScene(), static_cast<int>(pixel.x), static_cast<int>(pixel.y)); };
+
+    using Method = graphics3d::RenderWorld3D::ShadowMethod;
+    const std::array<graphics3d::RenderWorld3D::LightOptions, 2> lights{{
+        {.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}},
+        {.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F},
+    }};
+    for (const graphics3d::RenderWorld3D::LightOptions& options : lights) {
+        const graphics3d::LightInstance3D light = world->addLight(options);
+        const float unshadowed = read(under);
+        const float aside = read(beside);
+        ASSERT_GT(unshadowed, 0.05F) << static_cast<int>(options.type);
+        for (const Method method : {Method::Volume, Method::Planar}) {
+            graphics3d::RenderWorld3D::LightOptions casting = options;
+            casting.castsShadows = true;
+            casting.shadowMethod = method;
+            world->setLight(light, casting);
+            EXPECT_LT(read(under), 0.01F) << static_cast<int>(options.type) << " by " << static_cast<int>(method);
+            EXPECT_NEAR(read(beside), aside, kLightTolerance) << static_cast<int>(options.type) << " by " << static_cast<int>(method);
+            casting.shadowIntensity = 0.5F;
+            world->setLight(light, casting);
+            EXPECT_NEAR(read(under), unshadowed * 0.5F, kLightTolerance + 0.03F * unshadowed) << static_cast<int>(options.type) << " by " << static_cast<int>(method);
+        }
+
+        world->removeLight(light);
     }
 }
 

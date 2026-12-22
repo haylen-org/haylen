@@ -406,7 +406,16 @@ TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .sourceAngle = 1.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = 9.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowIntensity = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowIntensity = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 0.0F, 0.0F}, .distance = 1.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 1.0F, 0.0F}, .distance = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
     EXPECT_EQ(world.getLightCount(), 1U);
+
+    // The shadow plane keeps a normal of length 1, which scales its distance with it.
+    const LightInstance3D floor = world.addLight({.type = Type::Spot, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 2.0F, 0.0F}, .distance = -1.0F}});
+    EXPECT_FLOAT_EQ(world.getLight(floor).shadowPlane.normal.y, 1.0F);
+    EXPECT_FLOAT_EQ(world.getLight(floor).shadowPlane.distance, -0.5F);
 
     // Every instance casts shadows until it asks otherwise.
     const MeshInstance3D crate = addAt(0.0F);
@@ -414,6 +423,12 @@ TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     world.setCastsShadows(crate, false);
     EXPECT_FALSE(world.isCastingShadows(crate));
     EXPECT_EQ(world.getInstances().castsShadows[0], 0);
+
+    // An instance draws in the views until it asks to cast its shadows alone.
+    EXPECT_FALSE(world.isShadowOnly(crate));
+    world.setShadowOnly(crate, true);
+    EXPECT_TRUE(world.isShadowOnly(crate));
+    EXPECT_EQ(world.getInstances().shadowOnly[0], 1);
 }
 
 TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
@@ -443,6 +458,16 @@ TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
     const std::optional<RenderWorld3D::Hit> hidden = world.raycast(ray, {.hidden = true});
     ASSERT_TRUE(hidden.has_value());
     EXPECT_EQ(hidden->instance, near);
+
+    // A shadow only instance draws in no view, so a ray reaches it as it reaches a hidden one.
+    world.setVisible(near, true);
+    world.setShadowOnly(near, true);
+    const std::optional<RenderWorld3D::Hit> seen = world.raycast(ray, {});
+    ASSERT_TRUE(seen.has_value());
+    EXPECT_EQ(seen->instance, far);
+    const std::optional<RenderWorld3D::Hit> shadowOnly = world.raycast(ray, {.hidden = true});
+    ASSERT_TRUE(shadowOnly.has_value());
+    EXPECT_EQ(shadowOnly->instance, near);
 }
 
 // A ray meets the copies of a batch in the space of their instance and tells which copy it met, and an empty batch meets nothing.

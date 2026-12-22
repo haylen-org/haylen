@@ -35,6 +35,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         math::Color tint = math::Color::white();
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = true;
+        bool shadowOnly = false;
         bool visible = true;
         float lodBias = 1.0F;
 

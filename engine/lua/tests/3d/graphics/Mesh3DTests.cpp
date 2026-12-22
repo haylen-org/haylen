@@ -76,6 +76,13 @@ TEST_F(Mesh3DTest, AnswersWithClearSentencesForWrongMeshes) {
     EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, indices = {0, 1, 2}})").find("A list of the indices of a mesh counts its vertices from 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMesh(square):updateIndices({1, 2, 3})").find("Only a dynamic mesh takes new indices. Make the mesh with \"dynamic\" set to true."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, normals = {m.vec3(0, 0, 1)}})").find("The attribute \"normal\" of a mesh and its positions differ in count, 1 against 4."), std::string::npos);
+    EXPECT_NE(lua("square.shadowVolume = true graphics3d.newMesh(square)").find("A mesh that keeps a shadow volume must be closed, but an edge of it borders one triangle alone."), std::string::npos);
+}
+
+// A closed mesh keeps the shadow volume that lights cast through stencil volumes with, and a mesh without the option keeps none.
+TEST_F(Mesh3DTest, KeepsTheShadowVolumeOfAClosedMesh) {
+    fixture.runLua("closed = graphics3d.newMesh(graphics3d.primitives.box(), {shadowVolume = true}) plain = graphics3d.newMesh(graphics3d.primitives.box())");
+    EXPECT_EQ(lua("return tostring(closed.shadowVolume) .. ' ' .. tostring(plain.shadowVolume)"), "true false");
 }
 
 // The joints of each vertex count the joints of its skin from 0, as `MeshData3D:attribute` lists them, and their weights become shares that add up to one.

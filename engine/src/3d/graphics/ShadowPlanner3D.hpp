@@ -27,7 +27,7 @@ class ShadowPlanner3D final {
     static constexpr std::size_t kMaxLocalTiles = 128;
     static constexpr std::size_t kMaxTiles = kCascades + kMaxLocalTiles;
 
-    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out, the extensions of a masked standard surface whose alpha comes through them, and the projection of such a surface on a mesh without texture coordinates, which reads its base color texture along the projection.
+    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, back faces that cast alone, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out, the extensions of a masked standard surface whose alpha comes through them, and the projection of such a surface on a mesh without texture coordinates, which reads its base color texture along the projection, and the stencil of a view, which a caster flattened onto the plane of a planar shadow marks.
     static constexpr std::uint32_t kMaskBit = 1;
     static constexpr std::uint32_t kTextureBit = 2;
     static constexpr std::uint32_t kColorBit = 4;
@@ -40,6 +40,8 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kTangentBit = 1U << 17U;
     static constexpr std::uint32_t kExtensionsBit = 1U << 18U;
     static constexpr std::uint32_t kProjectedBit = 1U << 19U;
+    static constexpr std::uint32_t kBackFacesBit = 1U << 20U;
+    static constexpr std::uint32_t kPlanarBit = 1U << 21U;
 
     // The numbers of the filters of the shadows in the first number of the filter of a tile, which the lit surfaces read.
     static constexpr float kPcfMode = 0.0F;
@@ -162,8 +164,8 @@ class ShadowPlanner3D final {
         return maxSpotSize / 2;
     }
 
-    // The bits of the pipeline that a submesh casts its shadow with, and where it casts it: a surface of the overlay queue nowhere, a transmissive or blended one into the transmittance map, or on a device without the map into the atlas when it transmits and nowhere when it blends, and every other one into the atlas.
-    [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept;
+    // The bits of the pipeline that a submesh casts its shadow with, or draws the depth of a target with, which takes the faces that its material draws in place of those that cast shadows, and where it casts it: a surface of the overlay queue nowhere, a transmissive or blended one into the transmittance map, or on a device without the map into the atlas when it transmits and nowhere when it blends, and every other one into the atlas.
+    [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows) noexcept;
     [[nodiscard]] Cast getCast(const Material3D& material) const noexcept;
 
     // Whether the device draws the transmittance map.
@@ -190,10 +192,10 @@ class ShadowPlanner3D final {
     // Puts what the block holds for a tile at its place.
     static void setSlot(Block& block, std::size_t index, const Slot& slot) noexcept;
 
-  private:
     // Whether the instance at the place casts a shadow: a visible instance that casts shadows, and for a batched instance one with copies.
     [[nodiscard]] static bool isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
 
+  private:
     // The share of the cascades that follows the growth of the view by distance, against an even split, which keeps near shadows sharp.
     static constexpr float kSplitLambda = 0.75F;
 

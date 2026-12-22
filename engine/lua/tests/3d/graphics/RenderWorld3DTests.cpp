@@ -49,6 +49,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("other.overlay = true return tostring(material.overlay) .. ' ' .. tostring(graphics3d.newMaterial({overlay = true}).overlay)"), "true true");
     EXPECT_EQ(lua("return material.depthWrite .. ' ' .. graphics3d.newMaterial({alphaMode = 'hashed', depthWrite = 'prepass'}).depthWrite"), "auto prepass");
     EXPECT_EQ(lua("other.alphaMode = 'hashed' other.depthWrite = 'never' return material.alphaMode .. ' ' .. material.depthWrite"), "hashed never");
+    EXPECT_EQ(lua("other.shadowFaces = 'back' return material.shadowFaces .. ' ' .. graphics3d.newMaterial({shadowFaces = 'both'}).shadowFaces"), "back both");
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, ior = 1.33, thickness = 0.1, attenuationColor = {r = 0.5, g = 1, b = 1, a = 1}, attenuationDistance = 2}) glass.thickness = 0.2 return f(glass.transmission, glass.ior) .. ' ' .. f(glass.thickness, glass.attenuationDistance) .. ' ' .. f(glass.attenuationColor.r) .. ' ' .. tostring(graphics3d.newMaterial().attenuationDistance == math.huge)"), "1.00 1.33 0.20 2.00 0.50 true");
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, refraction = 'sphere'}) local default = graphics3d.newMaterial().refraction glass.refraction = 'planar' return default .. ' ' .. glass.refraction"), "thin planar");
     EXPECT_NE(lua("graphics3d.newMaterial({refraction = 'cube'})").find("cube"), std::string::npos);
@@ -110,6 +111,12 @@ TEST_F(RenderWorld3DTest, LightsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return lamp.shadowFilter .. ' ' .. sun.shadowFilter .. ' ' .. shade.shadowFilter .. ' ' .. f(lamp.shadowBlur, sun.sourceAngle, shade.sourceRadius, sun.sourceRadius)"), "vsm pcss evsm 4.00 0.02 0.20 0.05");
     fixture.runLua("crate = world:add({mesh = mesh, materials = {material}, castsShadows = false})");
     EXPECT_EQ(lua("local before = crate.castsShadows crate.castsShadows = true return tostring(before) .. ' ' .. tostring(crate.castsShadows)"), "false true");
+    fixture.runLua("stand = world:add({mesh = mesh, materials = {material}, shadowOnly = true}) lamp.shadowIntensity = 0.4 shade.shadowIntensity = 0");
+    EXPECT_EQ(lua("local before = stand.shadowOnly stand.shadowOnly = false return tostring(before) .. ' ' .. tostring(stand.shadowOnly) .. ' ' .. f(lamp.shadowIntensity, shade.shadowIntensity, sun.shadowIntensity)"), "true false 0.40 0.00 1.00");
+
+    fixture.runLua("floor = world:addLight({type = 'spot', castsShadows = true, shadowMethod = 'planar', shadowPlane = {normal = {0, 1, 0}, distance = -1}}) lamp.shadowMethod = 'volume'");
+    EXPECT_EQ(lua("return floor.shadowMethod .. ' ' .. lamp.shadowMethod .. ' ' .. sun.shadowMethod .. ' ' .. f(floor.shadowPlane.normal.y, floor.shadowPlane.distance)"), "planar volume map 1.00 -1.00");
+    fixture.runLua("world:removeLight(floor)");
 
     fixture.runLua("world:removeLight(shade) world:removeLight(lamp)");
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. tostring(lamp.valid) .. ' ' .. tostring(world:containsLight(lamp))"), "1 false false");
@@ -211,7 +218,9 @@ TEST_F(RenderWorld3DTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("world:addLight({castsShadows = true, shadowCascades = 6})").find("The shadows of a light take from 1 to 4 cascades."), std::string::npos);
     EXPECT_NE(lua("world:addLight({type = 'spot', outerConeAngle = math.pi / 2, castsShadows = true})").find("The outer angle of a spot light that casts shadows must stay below a right angle"), std::string::npos);
     EXPECT_NE(lua("world:addLight({castsShadows = true, shadowBlur = 20})").find("The shadow blur of a light must run from 0 to 8 texels."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({castsShadows = true, shadowIntensity = 2})").find("The shadow intensity of a light must run from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("world:addLight({shadowFilter = 'blurred'})").find("unknown value 'blurred'"), std::string::npos);
+    EXPECT_NE(lua("world:addLight({shadowMethod = 'rays'})").find("unknown value 'rays'"), std::string::npos);
     EXPECT_NE(lua("light = world:addLight() light.range = 0").find("The range of a light must be a finite number of meters above 0."), std::string::npos);
     EXPECT_NE(lua("world:removeLight(light) return light.color").find("The light is not in this render world, since it was removed or belongs to another world."), std::string::npos);
     EXPECT_NE(lua("world:remove(instance) return instance.transform").find("The mesh instance is not in this render world, since it was removed or belongs to another world."), std::string::npos);
