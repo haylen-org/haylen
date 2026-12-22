@@ -2166,7 +2166,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** No `main`: um material de Lua com um recurso que o app não lista falha com a frase que nomeia a chave, e o teste de GPU de mil materiais com os pipelines de um. Faltam as constantes de especialização e o cache intermediário, que mudam o compilador de shaders e chegam por um pin novo.
+- **Progress:** O compilador fixado (formato 13) declara constantes de especialização por feature (`@constant <feature> <NAME>`), com o leitor e o escritor do formato na engine. Falta o lado dos devices: Vulkan, Metal e WebGPU definem as constantes pela chave da variante, com o cache das variantes, os testes e os docs, na fila da linha de render depois do [KB-226](#kb-226).
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
