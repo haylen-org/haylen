@@ -1,5 +1,7 @@
 // The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. It reads the header of the lights and the depth image of the view that `haylen_view_lights3d` of `haylen/draw3d.glsl` declares, which the stage pastes before it. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
+@include haylen/brdf3d.glsl
 @block haylen_lighting3d
+@include_block haylen_brdf3d
 #ifdef HAYLEN_LIT
 // The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors one to a texel in the next 8 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
@@ -167,8 +169,6 @@ layout(binding=11) uniform sampler haylen_view_copy_sampler;
 #endif
 
 #ifdef HAYLEN_LIT
-const float kHaylenPi = 3.14159265;
-
 // A perfect mirror would reflect a light of no size as a point of endless brightness, so the highlight keeps the width of a roughness of about 0.045.
 const float kHaylenMinAlpha = 0.002;
 
@@ -184,20 +184,6 @@ float haylen_filter_roughness(float roughness, vec3 n) {
     float alpha = roughness * roughness;
     float widened = clamp(alpha * alpha + min(2.0 * variance, kHaylenMaxWidening), 0.0, 1.0);
     return sqrt(sqrt(widened));
-}
-
-float haylen_distribution_ggx(float n_dot_h, float alpha) {
-    float alpha2 = alpha * alpha;
-    float spread = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
-    return alpha2 / (kHaylenPi * spread * spread);
-}
-
-// The visibility term of Smith, correlated by height, which holds the denominator of the specular reflection.
-float haylen_visibility_smith(float n_dot_l, float n_dot_v, float alpha) {
-    float alpha2 = alpha * alpha;
-    float view_term = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - alpha2) + alpha2);
-    float light_term = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - alpha2) + alpha2);
-    return 0.5 / (view_term + light_term);
 }
 
 // The share of the light of a sky of one radiance around the surface that the reflection of GGX sends toward the eye, as a scale of the reflectance at normal incidence and a bias, from the integral over the hemisphere that the second layer of the table of the rectangle lights holds across the roughness and the angle of the view: the share that the reflection keeps and the share of it that Fresnel adds toward a grazing view.
@@ -281,9 +267,7 @@ struct HaylenLobes {
 };
 
 vec3 haylen_fresnel(HaylenLobes lobes, float v_dot_h) {
-    float grazing = 1.0 - v_dot_h;
-    float grazing2 = grazing * grazing;
-    vec3 fresnel = lobes.f0 + (lobes.f90 - lobes.f0) * (grazing2 * grazing2 * grazing);
+    vec3 fresnel = haylen_fresnel_schlick(lobes.f0, lobes.f90, v_dot_h);
 #ifdef HAYLEN_EXTENSIONS
     fresnel = mix(fresnel, lobes.film, lobes.iridescence);
 #endif
@@ -398,7 +382,7 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     // The reflection of GGX follows one bounce of the light, so a rough surface loses the light that bounces between its microfacets before it leaves. The reflection gives it back by the share that a white surface loses, tinted by the reflectance, as the multiple scattering of the microfacets does.
     float n_dot_v = max(dot(n, v), 1e-4);
     lobes.sky_share = haylen_reflect_sky(n_dot_v, roughness);
-    lobes.energy = 1.0 + lobes.f0 * (1.0 / max(lobes.sky_share.x + lobes.sky_share.y, 1e-4) - 1.0);
+    lobes.energy = haylen_multiple_scattering(lobes.f0, lobes.sky_share);
 #ifdef HAYLEN_EXTENSIONS
     lobes.iridescence = layers.iridescence;
     lobes.film = layers.iridescence > 0.0 ? haylen_film_reflectance(layers.iridescence_ior, layers.iridescence_thickness, n_dot_v, lobes.f0) : lobes.f0;

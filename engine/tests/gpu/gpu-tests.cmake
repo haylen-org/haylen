@@ -5,6 +5,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/2d/physics/DeterminismTests.cpp"
   "${haylen_tests_dir}/3d/physics/DeterminismTests.cpp"
   "${haylen_tests_dir}/gpu/BlendTests.cpp"
+  "${haylen_tests_dir}/gpu/Brdf3DTests.cpp"
   "${haylen_tests_dir}/gpu/BufferTests.cpp"
   "${haylen_tests_dir}/gpu/ComputeTests.cpp"
   "${haylen_tests_dir}/gpu/DepthStencilTests.cpp"
@@ -92,6 +93,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_libraries(haylen-gpu-tests PRIVATE X11::X11)
 endif()
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/conformance.glsl" SYMBOL getConformanceShader)
+# The terms of the reflection of the shader library of 3D compile into the programs that write them, so the tests compare each one with its formula.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/brdf-terms.glsl" SYMBOL getBrdfTermsShader)
 # The materials of the image tests compile into every variant of a material that the shader library declares, the way the tooling compiles the materials of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/scattered-sampling.glsl" SYMBOL getScatteredSamplingShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/backdrop-shift.glsl" SYMBOL getBackdropShiftShader)

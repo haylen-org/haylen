@@ -183,10 +183,11 @@ A draw that needs a variant the package lacks raises `The shader "<name>" has no
 
 ## Shapes that a ray marches through
 
-A surface shader can draw a shape that no mesh holds, such as a field of signed distances, a cloud of metaballs or a fractal, inside a simple mesh around it, such as a cube. Its hook marches from `world_position` along `ray_direction` until it reaches the shape, sets `position` to the point it reached and its normal there, and discards the pixels whose ray misses the shape. A source that declares `fragdepth` in every one of its `@variants surface3d` lines writes the depth of that point in every pass, so the shape meets other surfaces where it really lies, and its lights and its shadows take that point too. In a shadow map, `ray_direction` runs along the rays of the light, so the shape casts its own shadow and not the shadow of the mesh around it.
+A surface shader can draw a shape that no mesh holds, such as a field of signed distances, a cloud of metaballs or a fractal, inside a simple mesh around it, such as a cube. Its hook marches from `world_position` along `ray_direction` until it reaches the shape, which the block `haylen_march3d` of the [library of signed distances](../graphics/shaders.md#the-shader-library) does for the field that the source defines as `haylen_distance`, sets `position` to the point it reached and its normal there, and discards the pixels whose ray misses the shape. A source that declares `fragdepth` in every one of its `@variants surface3d` lines writes the depth of that point in every pass, so the shape meets other surfaces where it really lies, and its lights and its shadows take that point too. In a shadow map, `ray_direction` runs along the rays of the light, so the shape casts its own shadow and not the shadow of the mesh around it.
 
 ```glsl
 @include haylen/surface3d.glsl
+@include haylen/distance3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {
@@ -194,27 +195,28 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The center of the ball in the world and its radius in meters.
-layout(binding=6) uniform ball_material {
-    vec4 ball_sphere;
+// The center of the rounded box in the world, its half size and the radius of its edges in meters.
+layout(binding=6) uniform box_material {
+    vec4 box_center;
+    vec4 box_size;
 };
 
-void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
-    vec3 point = f.world_position;
-    for (int march = 0; march < 64; ++march) {
-        float gap = length(point - ball_sphere.xyz) - ball_sphere.w;
-        if (gap < 1e-4) {
-            break;
-        }
-        point += f.ray_direction * gap;
-    }
+@include_block haylen_distance3d
 
-    if (length(point - ball_sphere.xyz) - ball_sphere.w > 1e-3) {
+float haylen_distance(vec3 point) {
+    return haylen_sdf_round_box(point - box_center.xyz, box_size.xyz, box_size.w);
+}
+
+@include_block haylen_march3d
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    HaylenMarch march = haylen_march(f.world_position, f.ray_direction, 10.0);
+    if (!march.hit) {
         discard;
     }
 
-    s.position = point;
-    s.normal = normalize(point - ball_sphere.xyz);
+    s.position = march.point;
+    s.normal = haylen_distance_normal(march.point, 1e-3);
 }
 @end
 

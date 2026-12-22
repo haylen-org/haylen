@@ -428,6 +428,46 @@ void main() {
 @end
 ```
 
+The file `haylen/brdf3d.glsl` holds the terms of the reflection of light that every lit surface of 3D is made of, which the lights of the surface contract use and a program that lights by a model of its own pastes into its fragment stage with `@include_block haylen_brdf3d`. They read no texture and no buffer, and the GPU tests compare each one with its formula on every graphics API.
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `kHaylenPi` | `float` | The number pi. |
+| `haylen_distribution_ggx(float n_dot_h, float alpha)` | `float` | The distribution of microfacets of GGX at the cosine between the normal and the half vector, for a width `alpha` that is the roughness squared. |
+| `haylen_visibility_smith(float n_dot_l, float n_dot_v, float alpha)` | `float` | The visibility of Smith correlated by height, which holds the denominator of the specular reflection. |
+| `haylen_fresnel_schlick(vec3 f0, vec3 f90, float cosine)` | `vec3` | The reflectance of Schlick at the cosine between the view and the half vector, from `f0` at a head-on view to `f90` at a grazing one. |
+| `haylen_diffuse_lambert()` | `float` | The diffuse light of Lambert for each unit of the diffuse color, 1 over pi. |
+| `haylen_diffuse_burley(float n_dot_l, float n_dot_v, float l_dot_h, float roughness)` | `float` | The diffuse light of Burley for each unit of the diffuse color, which darkens a smooth surface and brightens a rough one at grazing angles. |
+| `haylen_multiple_scattering(vec3 f0, vec2 sky_share)` | `vec3` | The scale of the specular reflection that gives back the light that a rough surface loses between its microfacets, from the scale and the bias of the reflection of a sky of one radiance. |
+
+```glsl
+@include haylen/brdf3d.glsl
+
+@fs glossy_fs
+@include_block haylen_brdf3d
+in vec3 normal;
+in vec3 to_light;
+in vec3 to_eye;
+layout(location=0) out vec4 frag_color;
+
+void main() {
+    vec3 n = normalize(normal);
+    vec3 l = normalize(to_light);
+    vec3 v = normalize(to_eye);
+    vec3 h = normalize(l + v);
+    float n_dot_l = max(dot(n, l), 0.0);
+    float n_dot_v = max(dot(n, v), 1e-4);
+    float alpha = 0.3 * 0.3;
+    vec3 fresnel = haylen_fresnel_schlick(vec3(0.04), vec3(1.0), dot(v, h));
+    float specular = haylen_distribution_ggx(dot(n, h), alpha) * haylen_visibility_smith(n_dot_l, n_dot_v, alpha);
+    vec3 light = (vec3(0.8, 0.2, 0.1) * haylen_diffuse_burley(n_dot_l, n_dot_v, dot(l, h), 0.3) + fresnel * specular) * n_dot_l;
+    frag_color = vec4(light, 1.0);
+}
+@end
+```
+
+The file `haylen/distance3d.glsl` holds the fields of signed distances of 3D, shapes that no mesh holds, given at each point by their distance in meters to their surface, negative inside them. The block `haylen_distance3d` holds the distances of the common shapes around the origin, `haylen_sdf_sphere`, `haylen_sdf_box`, `haylen_sdf_round_box`, `haylen_sdf_capsule`, `haylen_sdf_cylinder`, `haylen_sdf_torus` and `haylen_sdf_plane`, and the ways to join two fields, `haylen_sdf_union`, `haylen_sdf_subtract`, `haylen_sdf_intersect` and `haylen_sdf_smooth_union`, whose seam fills over a distance in meters. The block `haylen_march3d` marches a ray through the field that the source defines as `float haylen_distance(vec3 point)` before it pastes the block: `haylen_march(vec3 origin, vec3 direction, float max_distance)` returns a `HaylenMarch` with `hit`, the `point` where the ray stopped and the `distance` it went, and `haylen_distance_normal(vec3 point, float step_size)` the normal of the field at a point, so a [surface shader that writes its depth](../3d/surfaces.md#shapes-that-a-ray-marches-through) draws the field inside a simple mesh.
+
 The file `haylen/output3d.glsl` holds the output of a 3D view, which every tone mapping of 3D builds on, those of the engine and those of apps, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. A tone mapping declares its program with the vertex stage `haylen_output3d_vs`, pastes `haylen_output3d_fragment` into its fragment stage, defines `vec3 haylen_tone_map(vec3 light)` and pastes `haylen_output3d_main` after it. Besides the functions of `haylen/tone3d.glsl`, the fragment block declares these names:
 
 | Name | Kind | Meaning |
