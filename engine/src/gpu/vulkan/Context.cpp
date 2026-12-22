@@ -14,12 +14,13 @@
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/Instance.hpp"
+#include "gpu/vulkan/RequestedFeatures.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::gpu::vulkan {
 
-Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Adapter preference, const DeviceRequirements* requirements) : instance(owner.getHandle()) {
-    const Candidate best = choose(surface, preference, requirements);
+Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests) : instance(owner.getHandle()) {
+    const Candidate best = choose(surface, preference, requests);
     physicalDevice = best.device;
     queueFamily = best.queueFamily;
     vkGetPhysicalDeviceProperties(physicalDevice, &properties);
@@ -33,7 +34,7 @@ Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Ada
 
     namesObjects = owner.hasDebugUtils() && !unnamed;
 
-    createDevice(requirements);
+    createDevice(requests);
     createAllocator();
 }
 
@@ -42,13 +43,14 @@ Context::~Context() {
     functions.vkDestroyDevice(device, nullptr);
 }
 
-// A runtime that makes the device names its GPU, which must still draw and present, and otherwise the device rates every GPU.
-Context::Candidate Context::choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, const DeviceRequirements* requirements) const {
-    if (requirements != nullptr && requirements->vulkan) {
-        const auto named = static_cast<VkPhysicalDevice>(requirements->vulkan->getPhysicalDevice(instance));
+// The owner of a request that makes the objects of Vulkan names its GPU, which must still draw and present, and otherwise the device rates every GPU.
+Context::Candidate Context::choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests) const {
+    const DeviceRequest::Vulkan* creator = requests.findVulkanCreator();
+    if (creator != nullptr && creator->getPhysicalDevice) {
+        const auto named = static_cast<VkPhysicalDevice>(creator->getPhysicalDevice(instance));
         const Candidate rated = rate(named, surface, preference);
         if (rated.score < 0) {
-            throw std::runtime_error(rated.avoided.empty() ? std::format("{} composes with a GPU that does not run Vulkan 1.1 or present to the window.", requirements->owner) : std::string(rated.avoided));
+            throw std::runtime_error(rated.avoided.empty() ? "The GPU that makes the Vulkan device does not run Vulkan 1.1 or present to the window." : std::string(rated.avoided));
         }
 
         return rated;
@@ -137,7 +139,7 @@ int Context::score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference)
     }
 }
 
-void Context::createDevice(const DeviceRequirements* requirements) {
+void Context::createDevice(DeviceRequestList& requests) {
     std::uint32_t count = 0;
     vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
     std::vector<VkExtensionProperties> available(count);
@@ -352,6 +354,10 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         *enabledTail = &enabledPresentId;
     }
 
+    addRequestedExtensions(requests, available, extensions);
+    RequestedFeatures requested(physicalDevice, requests);
+    requested.apply(enabled);
+
     const float priority = 1.0F;
     const VkDeviceQueueCreateInfo queueInfo{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .pNext = nullptr, .flags = 0, .queueFamilyIndex = queueFamily, .queueCount = 1, .pQueuePriorities = &priority};
     const VkDeviceCreateInfo info{
@@ -366,7 +372,7 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         .ppEnabledExtensionNames = extensions.data(),
         .pEnabledFeatures = nullptr,
     };
-    check(create(info, requirements), "create its logical device");
+    check(create(info, requests.findVulkanCreator()), "create its logical device");
     volkLoadDeviceTable(&functions, device);
     functions.vkGetDeviceQueue(device, queueFamily, 0, &queue);
 
@@ -378,15 +384,42 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     depthStencilFormat = hasFormatFeatures(VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
 }
 
-VkResult Context::create(const VkDeviceCreateInfo& info, const DeviceRequirements* requirements) {
-    if (requirements == nullptr || !requirements->vulkan) {
+VkResult Context::create(const VkDeviceCreateInfo& info, const DeviceRequest::Vulkan* creator) {
+    if (creator == nullptr || !creator->createDevice) {
         return vkCreateDevice(physicalDevice, &info, nullptr, &device);
     }
 
     void* made = nullptr;
-    const std::int32_t result = requirements->vulkan->createDevice(physicalDevice, &info, reinterpret_cast<DeviceRequirements::Vulkan::Function>(vkGetInstanceProcAddr), &made);
+    const std::int32_t result = creator->createDevice(physicalDevice, &info, reinterpret_cast<DeviceRequest::Vulkan::Function>(vkGetInstanceProcAddr), &made);
     device = static_cast<VkDevice>(made);
     return static_cast<VkResult>(result);
+}
+
+// A request whose device extensions the GPU lacks is refused before its features are checked, so an optional one adds neither, and the extensions that the device already turns on join once.
+void Context::addRequestedExtensions(DeviceRequestList& requests, std::span<const VkExtensionProperties> available, std::vector<const char*>& extensions) {
+    for (std::size_t index = 0; index < requests.size(); ++index) {
+        const DeviceRequest& request = requests.get(index);
+        if (!requests.isActive(index) || !request.vulkan) {
+            continue;
+        }
+
+        // clang-format off
+        const auto offered = [available](const std::string& name) {
+            return std::ranges::any_of(available, [&name](const VkExtensionProperties& extension) { return name == extension.extensionName; });
+        };
+        // clang-format on
+        const auto missing = std::ranges::find_if_not(request.vulkan->deviceExtensions, offered);
+        if (missing != request.vulkan->deviceExtensions.end()) {
+            requests.refuse(index, std::format("{} needs the extension \"{}\" of the Vulkan device, which this GPU does not offer.", request.owner, *missing));
+            continue;
+        }
+
+        for (const std::string& name : request.vulkan->deviceExtensions) {
+            if (std::ranges::none_of(extensions, [&name](const char* added) { return name == added; })) {
+                extensions.push_back(name.c_str());
+            }
+        }
+    }
 }
 
 // The allocator finds the functions of Vulkan itself through the two entry points of the loader.

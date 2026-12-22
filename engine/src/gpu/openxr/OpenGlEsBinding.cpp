@@ -19,7 +19,7 @@ const char* OpenGlEsBinding::getExtension() const noexcept {
 }
 
 // The context of the activity exists before the device, which then checks its version against the oldest that the runtime takes.
-DeviceRequirements OpenGlEsBinding::require(XrInstance instance, XrSystemId system) {
+DeviceRequest OpenGlEsBinding::require(XrInstance instance, XrSystemId system) {
     const auto getRequirements = load<PFN_xrGetOpenGLESGraphicsRequirementsKHR>(instance, "xrGetOpenGLESGraphicsRequirementsKHR");
     XrGraphicsRequirementsOpenGLESKHR needs{.type = XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR, .next = nullptr, .minApiVersionSupported = 0, .maxApiVersionSupported = 0};
     Results::check(getRequirements(instance, system, &needs), "tell the version of OpenGL ES that it takes");

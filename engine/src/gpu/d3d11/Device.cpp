@@ -39,11 +39,12 @@ using Microsoft::WRL::ComPtr;
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target, const DeviceOptions& options) {
     ComPtr<IDXGIFactory6> dxgiFactory = direct3d::Adapter::createFactory(options.validation);
+    DeviceRequestList requests(options.requests);
     std::string reasons;
-    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options)) {
+    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options, requests)) {
         const std::string name = direct3d::Adapter::getName(*card.Get());
         try {
-            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options);
+            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options, requests);
         } catch (const std::runtime_error& error) {
             reasons += std::format(" On \"{}\": {}", name, error.what());
         }
@@ -52,8 +53,8 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
     throw std::runtime_error(std::format("Direct3D 11 runs on no GPU of this machine.{}", reasons.empty() ? " Windows lists no GPU." : reasons));
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
-    createDevice(options.validation, direct3d::Adapter::getOldestLevel(options, D3D_FEATURE_LEVEL_11_0));
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options, DeviceRequestList& requests) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
+    createDevice(options.validation, requests);
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *device.Get());
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
@@ -90,11 +91,12 @@ Device::~Device() {
 }
 
 // Validation asks for the debug layer, which only the Graphics Tools of Windows bring, so a machine without them runs the device unvalidated and says so. The device asks for the feature levels from the newest down to the oldest that it takes.
-void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
+void Device::createDevice(bool validation, DeviceRequestList& requests) {
+    const D3D_FEATURE_LEVEL oldest = direct3d::Adapter::getOldestLevel(requests, D3D_FEATURE_LEVEL_11_0);
     static constexpr std::array<D3D_FEATURE_LEVEL, 2> kLevels{D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
     const auto levelCount = static_cast<UINT>(std::ranges::count_if(kLevels, [oldest](D3D_FEATURE_LEVEL level) { return level >= oldest; }));
     if (levelCount == 0) {
-        throw std::runtime_error("Direct3D 11 runs at no feature level that the runtime that draws with it takes.");
+        throw std::runtime_error("Direct3D 11 runs at no feature level that the required requests of the device take.");
     }
 
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
@@ -117,6 +119,8 @@ void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
     if (FAILED(made.As(&device)) || FAILED(immediate.As(&context))) {
         throw std::runtime_error("Windows lacks the runtime of Direct3D 11.4, which Windows 10 version 1703 and later have.");
     }
+
+    direct3d::Adapter::checkLevel(requests, device->GetFeatureLevel(), "Direct3D 11");
 
     D3D11_FEATURE_DATA_D3D11_OPTIONS options{};
     device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &options, sizeof(options));

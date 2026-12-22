@@ -350,7 +350,9 @@ A program that samples the frames of a stream names each texture that takes one 
 
 ### Runtimes that draw with the device
 
-A runtime that composes what the device draws on the same GPU, such as the [OpenXR runtime](../xr/openxr.md) of the system, needs two things of the device. Before the device exists, it names what the device must meet in the `requirements` of `gpu::DeviceOptions`, a `gpu::DeviceRequirements`: the name of the runtime for the sentences of the errors, the oldest version of the graphics API that it takes, the adapter of DXGI that Direct3D draws on, and on Vulkan the calls that make the instance and the device of Vulkan, so the runtime adds the extensions that it composes with. A device that cannot meet them throws `std::runtime_error` with a sentence that names the runtime, so the player tries the next graphics API of the app. Once the device exists, `getNativeHandles()` returns its objects as a `gpu::NativeHandles`, which the service `haylen.gpu.NativeInterop` of the plugin contract hands plugins of every language too through `getHandles`: the instance, the physical device, the device and the queue of Vulkan, the device and the queue of Direct3D, and the display, the configuration and the context of OpenGL with the window system that `gpu::Windowing` names. Its `adapter` names the GPU of the device, on which a producer makes the buffers of the [frames](#frames-of-buffers-of-the-platform) that the device imports: the LUID of the adapter of Windows on Direct3D and Vulkan, and the numbers of the DRM render node of Vulkan on Linux. A field that the graphics API does not have is 0.
+A runtime that composes what the device draws on the same GPU, such as the [OpenXR runtime](../xr/openxr.md) of the system, and a plugin that records with the device, such as an upscaler, need two things of the device. Before the device exists, each names what the device must meet in a `gpu::DeviceRequest` of the `requests` of `gpu::DeviceOptions`: the name of its owner for the sentences of the errors, whether it is required, the oldest version of the graphics API that it takes, the adapter of DXGI that Direct3D draws on, the libraries that load before the device, and on Vulkan the extensions of the instance and of the device, the layers, the features as the structs of Vulkan that hold them and the calls of an owner that makes the instance and the device of Vulkan itself, and on WebGPU the features that the device asks of its adapter. A device that cannot meet a required request throws `std::runtime_error` with a sentence that names its owner, so the player tries the next graphics API of the app, and a device that cannot meet an optional request starts without any part of it and tells its owner why. Every device meets them through one list, so a version, an adapter or a maker of the objects of Vulkan that two requests give differently refuses the later one the same way on every graphics API.
+
+Once the device exists, `getNativeHandles()` returns its objects as a `gpu::NativeHandles`, which the service `haylen.gpu.NativeInterop` of the plugin contract hands plugins of every language too through `getHandles`: the instance, the physical device, the device and the queue of Vulkan, the device and the queue of Direct3D, and the display, the configuration and the context of OpenGL with the window system that `gpu::Windowing` names. Its `adapter` names the GPU of the device, on which a producer makes the buffers of the [frames](#frames-of-buffers-of-the-platform) that the device imports: the LUID of the adapter of Windows on Direct3D and Vulkan, and the numbers of the DRM render node of Vulkan on Linux. A field that the graphics API does not have is 0.
 
 ```cpp
 const haylen::gpu::NativeHandles handles = engine.getClient<haylen::gpu::NativeInteropClient>().getHandles();
@@ -359,7 +361,36 @@ if (handles.api == haylen::gpu::Api::Vulkan) {
 }
 ```
 
-A runtime wraps the device of a graphics API through the registry `gpu::Devices`, as the section [writing a device](#writing-a-device) shows, and hands the device its options with the requirements before it makes the device under its wrapper.
+A runtime wraps the device of a graphics API through the registry `gpu::Devices`, as the section [writing a device](#writing-a-device) shows, and adds its request to the options before it makes the device under its wrapper.
+
+### The creation of the device
+
+The creation of the device is a stage of the process that plugins take part in through the registry `gpu::DeviceRequests`, which plugins of every language reach as the service `haylen.gpu.DeviceRequests` of the kernel. Before the player creates the device of each graphics API that it tries, it asks every requester, in the order they were added, for its request for that API, loads the libraries of the requests from the folders of the libraries of the app, and hands the device the requests with the options. A requester that asks nothing of an API answers nothing, and one whose request fails is left out with an error in the log. Once the device started or failed, the player tells each requester that asked something how it went, with `met`, `declined` or `failed` and the sentence that says why, so a plugin turns on its work only where the device met its request. A required request that an API cannot meet makes the player try the next API of the order of the app, and the requesters hear that API as `failed`.
+
+```cpp
+class UpscalerRequests final : public haylen::gpu::DeviceRequests::Requester {
+  public:
+    std::optional<haylen::gpu::DeviceRequest> request(haylen::gpu::Api api) override {
+        if (api != haylen::gpu::Api::Vulkan) {
+            return std::nullopt;
+        }
+
+        haylen::gpu::DeviceRequest asked{.owner = "The upscaler plugin", .required = false};
+        asked.vulkan.emplace().deviceExtensions = {"VK_KHR_push_descriptor"};
+        return asked;
+    }
+
+    void answer(haylen::gpu::Api api, Outcome outcome, const std::string& reason) override {
+        enabled = outcome == Outcome::Met;
+    }
+
+    bool enabled = false;
+};
+
+haylen::gpu::DeviceRequests::add(std::make_shared<UpscalerRequests>(), plugin.getLifetime());
+```
+
+A plugin of C writes the items of its request, the libraries, the extensions, the layers, the structs of the features of Vulkan and the features of WebGPU, into the sink of `request` of its `haylen.gpu.DeviceRequester`, and a requester that makes the objects of Vulkan itself answers `createVulkanInstance`, `getVulkanPhysicalDevice` and `createVulkanDevice` with the structs of Vulkan that the device made, which hold the extensions, the layers and the features of every request. A request names the features of Vulkan by the structs that the device itself chains, the struct of each extension and `VkPhysicalDeviceVulkan12Features`, since Vulkan refuses a chain that names one feature twice, which the validation layers report. Scripts never ask, since the device starts before any script of the app runs.
 
 ### Native scopes
 

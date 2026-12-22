@@ -3,7 +3,9 @@
 #include <array>
 #include <bit>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
@@ -24,6 +26,8 @@
 #include "graphics/ShaderResource.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
+#include "haylen/gpu/DeviceRequest.hpp"
+#include "haylen/gpu/NativeHandles.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
 #include "support/ContractRule.hpp"
@@ -56,7 +60,7 @@ class VulkanDeviceTest : public ::testing::Test {
 
     // The settings of a device under validation that records passes through dynamic rendering, where the GPU has it, or through render passes.
     [[nodiscard]] static Device::Settings validated(bool dynamicRendering) {
-        return {.validation = true, .adapter = DeviceOptions::Adapter::HighPerformance, .extendedRange = false, .displayP3 = false, .requirements = nullptr, .dynamicRendering = dynamicRendering};
+        return {.validation = true, .adapter = DeviceOptions::Adapter::HighPerformance, .extendedRange = false, .displayP3 = false, .requests = {}, .dynamicRendering = dynamicRendering};
     }
 
     [[nodiscard]] std::vector<std::uint8_t> read(gpu::Device::Image image) {
@@ -394,6 +398,48 @@ TEST(VulkanSwapchainTest, PresentsWithoutVerticalSyncOnlyWhereTheSurfaceOffersIt
     EXPECT_EQ(Swapchain::choosePresentMode(every, false), VK_PRESENT_MODE_MAILBOX_KHR);
     EXPECT_EQ(Swapchain::choosePresentMode(immediate, false), VK_PRESENT_MODE_IMMEDIATE_KHR);
     EXPECT_EQ(Swapchain::choosePresentMode(fifo, false), VK_PRESENT_MODE_FIFO_KHR);
+}
+
+// A device meets the extensions and the features that the requests of its owners ask for, starts without an optional request that asks for what the GPU lacks and tells its owner why, and does not start with such a required request, so the platform tries the next graphics API.
+TEST_F(VulkanDeviceTest, MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks) {
+    auto* const physicalDevice = reinterpret_cast<VkPhysicalDevice>(device->getNativeHandles().physicalDevice);
+    std::uint32_t count = 0;
+    vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
+    std::vector<VkExtensionProperties> available(count);
+    vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, available.data());
+    ASSERT_FALSE(available.empty());
+    device.reset();
+
+    // Every Vulkan device offers robust buffer access.
+    VkPhysicalDeviceFeatures2 robust{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = nullptr, .features = {}};
+    robust.features.robustBufferAccess = VK_TRUE;
+    std::vector<std::byte> features(sizeof(robust));
+    std::memcpy(features.data(), &robust, sizeof(robust));
+
+    std::string declined;
+    DeviceRequest offered{.owner = "The test plugin"};
+    offered.vulkan.emplace().deviceExtensions.emplace_back(available.front().extensionName);
+    offered.vulkan->features.push_back(features);
+    DeviceRequest wished{.owner = "The wishing plugin", .required = false};
+    wished.vulkan.emplace().deviceExtensions.emplace_back("VK_HAYLEN_impossible");
+    wished.onDeclined = [&declined](const std::string& reason) { declined = reason; };
+
+    Device::Settings settings = validated(true);
+    settings.requests = {std::make_shared<const DeviceRequest>(offered), std::make_shared<const DeviceRequest>(wished)};
+    device = std::make_unique<Device>(std::nullopt, settings);
+    EXPECT_EQ(declined, "The wishing plugin needs the extension \"VK_HAYLEN_impossible\" of the Vulkan device, which this GPU does not offer.");
+    device.reset();
+
+    DeviceRequest needed = wished;
+    needed.owner = "The needing plugin";
+    needed.required = true;
+    settings.requests = {std::make_shared<const DeviceRequest>(needed)};
+    try {
+        device = std::make_unique<Device>(std::nullopt, settings);
+        ADD_FAILURE() << "A device started without the extension that a required request needs.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The needing plugin needs the extension \"VK_HAYLEN_impossible\" of the Vulkan device, which this GPU does not offer.");
+    }
 }
 
 } // namespace haylen::gpu::vulkan

@@ -2,7 +2,7 @@
 
 namespace haylen::gpu::openxr {
 
-DeviceRequirements::Version Binding::toVersion(XrVersion version) noexcept {
+DeviceRequest::Version Binding::toVersion(XrVersion version) noexcept {
     return {.major = static_cast<int>(XR_VERSION_MAJOR(version)), .minor = static_cast<int>(XR_VERSION_MINOR(version))};
 }
 

@@ -19,6 +19,7 @@
 #include "core/kernel/PluginsService.hpp"
 #include "core/kernel/ProcessService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
+#include "gpu/DeviceRequestsService.hpp"
 #include "haylen/content/KeyProvidersClient.hpp"
 #include "haylen/content/StoresClient.hpp"
 #include "haylen/core/Applications.hpp"
@@ -35,11 +36,12 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProcessClient.hpp"
+#include "haylen/gpu/DeviceRequestsClient.hpp"
 
 namespace haylen::core {
 
 struct Kernel::State {
-    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes), keyProviders(lifetimes), stores(lifetimes) {}
+    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes), keyProviders(lifetimes), stores(lifetimes), deviceRequests(lifetimes) {}
 
     // A callback of the contract that fails where no caller hears it, such as a sink of the log or the end of an owner, reaches the frame thread of the engine that runs as the failure of a delivery of the process.
     [[nodiscard]] static std::function<void(std::exception_ptr)> toFrame(Kernel& kernel) {
@@ -67,6 +69,9 @@ struct Kernel::State {
     content::KeyProvidersService keyProviders;
     content::StoresService stores;
 
+    // The requesters of the GPU device leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
+    gpu::DeviceRequestsService deviceRequests;
+
     // The kinds of apps of the language runtimes leave before the plugins of the process go, so no app of a runtime that stopped starts.
     ApplicationsService applicationsService{applications, lifetimes};
     std::array<bool, 3> launched{};
@@ -93,6 +98,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
     services.set(BackgroundTasksClient::kName, state->backgroundTasksService.getObject());
     services.set(content::KeyProvidersClient::kName, state->keyProviders.getObject());
     services.set(content::StoresClient::kName, state->stores.getObject());
+    services.set(gpu::DeviceRequestsClient::kName, state->deviceRequests.getObject());
     services.set(ApplicationsClient::kName, state->applicationsService.getObject());
 }
 

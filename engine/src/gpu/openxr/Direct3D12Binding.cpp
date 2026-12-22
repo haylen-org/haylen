@@ -17,12 +17,12 @@ const char* Direct3D12Binding::getExtension() const noexcept {
 }
 
 // The runtime composes on the adapter of its headset, so the device draws there, at the oldest feature level that the runtime takes or a newer one.
-DeviceRequirements Direct3D12Binding::require(XrInstance instance, XrSystemId system) {
+DeviceRequest Direct3D12Binding::require(XrInstance instance, XrSystemId system) {
     const auto getRequirements = load<PFN_xrGetD3D12GraphicsRequirementsKHR>(instance, "xrGetD3D12GraphicsRequirementsKHR");
     XrGraphicsRequirementsD3D12KHR needs{.type = XR_TYPE_GRAPHICS_REQUIREMENTS_D3D12_KHR, .next = nullptr, .adapterLuid = {}, .minFeatureLevel = {}};
     Results::check(getRequirements(instance, system, &needs), "tell the adapter and the feature level of Direct3D 12 that it takes");
     const auto level = static_cast<unsigned>(needs.minFeatureLevel);
-    const DeviceRequirements::Version oldest{.major = static_cast<int>((level >> 12U) & 0xFU), .minor = static_cast<int>((level >> 8U) & 0xFU)};
+    const DeviceRequest::Version oldest{.major = static_cast<int>((level >> 12U) & 0xFU), .minor = static_cast<int>((level >> 8U) & 0xFU)};
     const std::uint64_t adapter = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(needs.adapterLuid.HighPart)) << 32U) | needs.adapterLuid.LowPart;
     return {.owner = std::string(kOwner), .oldest = oldest, .adapter = adapter};
 }

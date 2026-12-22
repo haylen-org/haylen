@@ -1,16 +1,18 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <vector>
 
 #include <volk.h>
 
 #include <vk_mem_alloc.h>
 
+#include "gpu/DeviceRequestList.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
-#include "haylen/gpu/DeviceRequirements.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -19,8 +21,8 @@ class Instance;
 // The GPU that a Vulkan device draws with: the physical device it picked, the logical device with its one queue for graphics, transfers and presentation, the table of its functions, the memory allocator, and what the GPU and its driver offer.
 class Context final {
   public:
-    // Picks the GPU that the adapter of the options asks for among those that run Vulkan 1.1 and present to the surface when one is given, or the GPU that the requirements of a runtime that makes the device name.
-    Context(const Instance& instance, VkSurfaceKHR surface, DeviceOptions::Adapter preference, const DeviceRequirements* requirements);
+    // Picks the GPU that the adapter of the options asks for among those that run Vulkan 1.1 and present to the surface when one is given, or the GPU that the owner of a request that makes the objects of Vulkan names, and makes the device with the extensions and the features that the requests ask for.
+    Context(const Instance& instance, VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests);
     ~Context();
     Context(const Context&) = delete;
     Context& operator=(const Context&) = delete;
@@ -170,9 +172,10 @@ class Context final {
 
     [[nodiscard]] static Candidate rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, DeviceOptions::Adapter preference);
     [[nodiscard]] static int score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference) noexcept;
-    [[nodiscard]] Candidate choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, const DeviceRequirements* requirements) const;
-    void createDevice(const DeviceRequirements* requirements);
-    [[nodiscard]] VkResult create(const VkDeviceCreateInfo& info, const DeviceRequirements* requirements);
+    [[nodiscard]] Candidate choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests) const;
+    void createDevice(DeviceRequestList& requests);
+    [[nodiscard]] VkResult create(const VkDeviceCreateInfo& info, const DeviceRequest::Vulkan* creator);
+    static void addRequestedExtensions(DeviceRequestList& requests, std::span<const VkExtensionProperties> available, std::vector<const char*>& extensions);
     void createAllocator();
 
     VkInstance instance = VK_NULL_HANDLE;

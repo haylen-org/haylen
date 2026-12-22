@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `089e79dae753e156eb97fc839b4a55cb7425bab5e270d1166c714afc4f6741e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `dce670b1e0e9ce60a5b1c58e3563ab77a703b9a7966676263ecf2935995675d0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -46,6 +46,69 @@ typedef struct HaylenGpuNativeHandles {
 
 // The id of the type of `HaylenGpuNativeHandles`, the hash of `haylen.gpu.NativeHandles`.
 static const uint64_t HAYLEN_GPU_NATIVE_HANDLES_TYPE = 0x52DFCAADD5633338ULL;
+
+// What an item of a request names.
+enum HaylenGpuDeviceRequesterItemKind { HAYLEN_GPU_DEVICE_REQUESTER_ITEM_KIND_LIBRARY = 0, HAYLEN_GPU_DEVICE_REQUESTER_ITEM_KIND_VULKAN_INSTANCE_EXTENSION = 1, HAYLEN_GPU_DEVICE_REQUESTER_ITEM_KIND_VULKAN_DEVICE_EXTENSION = 2, HAYLEN_GPU_DEVICE_REQUESTER_ITEM_KIND_VULKAN_LAYER = 3, HAYLEN_GPU_DEVICE_REQUESTER_ITEM_KIND_VULKAN_FEATURES = 4, HAYLEN_GPU_DEVICE_REQUESTER_ITEM_KIND_WEB_GPU_FEATURE = 5 };
+
+// How the device of a graphics API started with a request.
+enum HaylenGpuDeviceRequesterOutcome { HAYLEN_GPU_DEVICE_REQUESTER_OUTCOME_MET = 0, HAYLEN_GPU_DEVICE_REQUESTER_OUTCOME_DECLINED = 1, HAYLEN_GPU_DEVICE_REQUESTER_OUTCOME_FAILED = 2 };
+
+// What the requester asks of the device of a graphics API.
+typedef struct HaylenGpuDeviceRequesterRequest {
+    HaylenStruct header;
+    bool asks;
+    bool required;
+    uint32_t oldestMajor;
+    uint32_t oldestMinor;
+    uint64_t adapter;
+    bool makesVulkanObjects;
+} HaylenGpuDeviceRequesterRequest;
+
+// The id of the type of `HaylenGpuDeviceRequesterRequest`, the hash of `haylen.gpu.DeviceRequester.Request`.
+static const uint64_t HAYLEN_GPU_DEVICE_REQUESTER_REQUEST_TYPE = 0xD15C8C818BB415F1ULL;
+
+// An item of a request.
+typedef struct HaylenGpuDeviceRequesterItem {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenString name;
+    uint32_t value;
+    HaylenBytes data;
+} HaylenGpuDeviceRequesterItem;
+
+// The id of the type of `HaylenGpuDeviceRequesterItem`, the hash of `haylen.gpu.DeviceRequester.Item`.
+static const uint64_t HAYLEN_GPU_DEVICE_REQUESTER_ITEM_TYPE = 0x9DCE8FA2A7AC9F1FULL;
+
+// An object of Vulkan that the requester made.
+typedef struct HaylenGpuDeviceRequesterMade {
+    HaylenStruct header;
+    int32_t vkResult;
+    uint64_t handle;
+} HaylenGpuDeviceRequesterMade;
+
+// The id of the type of `HaylenGpuDeviceRequesterMade`, the hash of `haylen.gpu.DeviceRequester.Made`.
+static const uint64_t HAYLEN_GPU_DEVICE_REQUESTER_MADE_TYPE = 0xA6A4E6C56FDB93C5ULL;
+
+// What the requester makes the Vulkan instance with.
+typedef struct HaylenGpuDeviceRequesterVulkanInstanceOptions {
+    HaylenStruct header;
+    uint64_t info;
+    uint64_t getInstanceProcAddress;
+} HaylenGpuDeviceRequesterVulkanInstanceOptions;
+
+// The id of the type of `HaylenGpuDeviceRequesterVulkanInstanceOptions`, the hash of `haylen.gpu.DeviceRequester.VulkanInstanceOptions`.
+static const uint64_t HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_INSTANCE_OPTIONS_TYPE = 0x2F7A6F29B156E70AULL;
+
+// What the requester makes the Vulkan device with.
+typedef struct HaylenGpuDeviceRequesterVulkanDeviceOptions {
+    HaylenStruct header;
+    uint64_t physicalDevice;
+    uint64_t info;
+    uint64_t getInstanceProcAddress;
+} HaylenGpuDeviceRequesterVulkanDeviceOptions;
+
+// The id of the type of `HaylenGpuDeviceRequesterVulkanDeviceOptions`, the hash of `haylen.gpu.DeviceRequester.VulkanDeviceOptions`.
+static const uint64_t HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_DEVICE_OPTIONS_TYPE = 0xC76290F17AC2F75DULL;
 
 // What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
 typedef struct HaylenGpuDeviceCapabilities {
@@ -139,6 +202,22 @@ typedef struct HaylenGpuNativeInteropScope {
 // The id of the type of `HaylenGpuNativeInteropScope`, the hash of `haylen.gpu.NativeInterop.Scope`.
 static const uint64_t HAYLEN_GPU_NATIVE_INTEROP_SCOPE_TYPE = 0x2AA9E9DD9FBE19B4ULL;
 
+// Asks the GPU device for what its plugin needs before the device starts, such as the extensions of Vulkan that an upscaler records with, the adapter that an XR runtime composes on or a library that hooks the graphics API, and hears how the device started. The platform asks it before it creates the device of each graphics API that it tries, on the frame thread, and a plugin may load what it needs then, since its request runs right before the device. The engine lets the requester go once with `release`, and no call reaches it after that.
+typedef struct HaylenGpuDeviceRequesterTable {
+    // Answers what the requester asks of the device of a graphics API, writing the items of its request into the sink.
+    HaylenResult (*request)(void* self, uint32_t api, HaylenSink items, HaylenGpuDeviceRequesterRequest* result, HaylenError* error);
+    // Tells the requester how the device of a graphics API that it asked something of started.
+    HaylenResult (*answer)(void* self, uint32_t api, uint32_t outcome, HaylenString reason, HaylenError* error);
+    // Makes the Vulkan instance of the device, for a request that makes the objects of Vulkan.
+    HaylenResult (*createVulkanInstance)(void* self, const HaylenGpuDeviceRequesterVulkanInstanceOptions* options, HaylenGpuDeviceRequesterMade* result, HaylenError* error);
+    // Names the GPU that the Vulkan device draws with, for a request that makes the objects of Vulkan.
+    HaylenResult (*getVulkanPhysicalDevice)(void* self, uint64_t instance, uint64_t* result, HaylenError* error);
+    // Makes the Vulkan device, for a request that makes the objects of Vulkan.
+    HaylenResult (*createVulkanDevice)(void* self, const HaylenGpuDeviceRequesterVulkanDeviceOptions* options, HaylenGpuDeviceRequesterMade* result, HaylenError* error);
+    // Lets the requester go once it was removed and no device starts with its request anymore.
+    void (*release)(void* self);
+} HaylenGpuDeviceRequesterTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGpuDeviceTable`.
 static const char HAYLEN_GPU_DEVICE_SERVICE[] = "haylen.gpu.Device";
 
@@ -170,6 +249,17 @@ typedef struct HaylenGpuNativeInteropTable {
     // Ends the native scope, makes every write of the scope visible to what follows and returns each use to the state it rests in. A pass then goes on as it began, with the viewport and the scissor over its attachments, the default stencil reference and blend color and no pipeline or bindings. It fails with `invalid` without a scope, for an end that leaves out a use of the scope or names one that the scope did not use, and with validation on Direct3D 12 for a state that the debug layer finds a resource not in.
     HaylenResult (*endScope)(void* self, const HaylenGpuNativeInteropUse* left, size_t leftCount, HaylenError* error);
 } HaylenGpuNativeInteropTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGpuDeviceRequestsTable`.
+static const char HAYLEN_GPU_DEVICE_REQUESTS_SERVICE[] = "haylen.gpu.DeviceRequests";
+
+// The requesters that plugins of the process add, which the platform asks in the order they were added before it creates the GPU device of each graphics API that it tries, the stage of the creation of the device: a requester asks for extensions, features, layers, the adapter, a library that loads first or makes the objects of Vulkan itself, and a required request that a graphics API cannot meet makes the platform try the next API of the order of the app.
+typedef struct HaylenGpuDeviceRequestsTable {
+    // Adds a requester after the requesters added before it, under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenObject requester, HaylenString name, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a requester, so the devices that start from then on no longer ask it.
+    HaylenResult (*remove)(void* self, HaylenHandle requester, HaylenError* error);
+} HaylenGpuDeviceRequestsTable;
 
 #ifdef __cplusplus
 }

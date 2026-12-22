@@ -1,20 +1,27 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "gpu/DeviceRequestList.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
+#include "haylen/gpu/DeviceRequest.hpp"
+#include "haylen/gpu/DeviceRequests.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/GpuSurface.hpp"
@@ -35,6 +42,7 @@ class GraphicsStartupTest : public ::testing::Test {
         bool area = true;
         bool contextLost = false;
         bool detached = false;
+        std::map<gpu::Api, std::set<std::string>> extensions;
         std::vector<std::string> calls;
     };
 
@@ -90,18 +98,56 @@ class GraphicsStartupTest : public ::testing::Test {
             return !script.preparing.contains(api);
         }
 
-        [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions&) override {
+        [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) override {
             script.calls.push_back((surface.has_value() ? "create " : "create offscreen ") + name(api));
             if (script.refusedDevices.contains(api)) {
                 throw std::runtime_error("The device refused to start.");
             }
 
+            meet(options);
+
             return std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities(), api);
         }
 
       private:
+        // Meets the device extensions of Vulkan that the script lets the API offer, as a device meets the parts of a request that its graphics API has.
+        void meet(const gpu::DeviceOptions& options) {
+            gpu::DeviceRequestList requests(options.requests);
+            const std::set<std::string>& offered = script.extensions[api];
+            for (std::size_t index = 0; index < requests.size(); ++index) {
+                const gpu::DeviceRequest& request = requests.get(index);
+                const bool met = !request.vulkan || std::ranges::all_of(request.vulkan->deviceExtensions, [&offered](const std::string& extension) { return offered.contains(extension); });
+                if (!met) {
+                    requests.refuse(index, request.owner + " needs an extension that this device does not offer.");
+                }
+            }
+        }
+
         gpu::Api api;
         Script& script;
+    };
+
+    // A requester that asks every device for one device extension of Vulkan and writes down how each device started.
+    class RecordingRequester final : public gpu::DeviceRequests::Requester {
+      public:
+        RecordingRequester(std::string called, bool isRequired, std::string asked, std::vector<std::string>& answers) : owner(std::move(called)), required(isRequired), extension(std::move(asked)), heard(answers) {}
+
+        [[nodiscard]] std::optional<gpu::DeviceRequest> request(gpu::Api) override {
+            gpu::DeviceRequest made{.owner = owner, .required = required};
+            made.vulkan.emplace().deviceExtensions.push_back(extension);
+            return made;
+        }
+
+        void answer(gpu::Api answered, Outcome outcome, const std::string& reason) override {
+            const std::string told = owner + " " + name(answered) + " " + std::string(core::EnumNames<Outcome>::name(outcome));
+            heard.push_back(reason.empty() ? told : told + ": " + reason);
+        }
+
+      private:
+        std::string owner;
+        bool required;
+        std::string extension;
+        std::vector<std::string>& heard;
     };
 
     GraphicsStartupTest() : listener(core::Log::addListener([this](core::Log::Level level, std::string_view line) { record(level, line); })) {
@@ -253,6 +299,23 @@ TEST_F(GraphicsStartupTest, StartsTheDeviceOfAWindowWithoutItsDrawable) {
     ASSERT_NE(device, nullptr);
     EXPECT_EQ(device->getApi(), gpu::Api::OpenGl);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan", "open vulkan", "create offscreen vulkan", "close", "prepare openGl", "open openGl", "create openGl"}));
+}
+
+// The devices of each graphics API take the requests of the requesters of the process: a required request that an API cannot meet gives way to the next API, an optional one that the API that starts cannot meet is declined, and every requester hears how each device it asked something of started.
+TEST_F(GraphicsStartupTest, GivesTheDevicesTheRequestsOfTheRequestersOfTheProcess) {
+    script.extensions[gpu::Api::OpenGl] = {"needed"};
+    core::LifetimeSource requesters;
+    std::vector<std::string> heard;
+    gpu::DeviceRequests::add(std::make_shared<RecordingRequester>("The needing plugin", true, "needed", heard), requesters.getLifetime());
+    gpu::DeviceRequests::add(std::make_shared<RecordingRequester>("The wishing plugin", false, "impossible", heard), requesters.getLifetime());
+    const std::unique_ptr<gpu::Device> device = open();
+    ASSERT_NE(device, nullptr);
+    EXPECT_EQ(device->getApi(), gpu::Api::OpenGl);
+
+    const std::string refused = "The needing plugin needs an extension that this device does not offer.";
+    EXPECT_EQ(heard, (std::vector<std::string>{"The needing plugin vulkan failed: " + refused, "The wishing plugin vulkan failed: " + refused, "The needing plugin openGl met", "The wishing plugin openGl declined: The wishing plugin needs an extension that this device does not offer."}));
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_NE(warnings[0].find("The graphics API \"vulkan\" could not start. " + refused), std::string::npos);
 }
 
 } // namespace haylen::platform

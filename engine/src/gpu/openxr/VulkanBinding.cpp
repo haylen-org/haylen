@@ -18,7 +18,7 @@ const char* VulkanBinding::getExtension() const noexcept {
 }
 
 // The runtime makes the instance and the device of Vulkan from what the device asks for, adding the extensions that it composes with, and names the GPU of its headset, so the hooks keep the instance and the system of OpenXR.
-DeviceRequirements VulkanBinding::require(XrInstance instance, XrSystemId system) {
+DeviceRequest VulkanBinding::require(XrInstance instance, XrSystemId system) {
     const auto getRequirements = load<PFN_xrGetVulkanGraphicsRequirements2KHR>(instance, "xrGetVulkanGraphicsRequirements2KHR");
     XrGraphicsRequirementsVulkan2KHR needs{.type = XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN2_KHR, .next = nullptr, .minApiVersionSupported = 0, .maxApiVersionSupported = 0};
     Results::check(getRequirements(instance, system, &needs), "tell the version of Vulkan that it takes");
@@ -26,10 +26,10 @@ DeviceRequirements VulkanBinding::require(XrInstance instance, XrSystemId system
     const auto createInstance = load<PFN_xrCreateVulkanInstanceKHR>(instance, "xrCreateVulkanInstanceKHR");
     const auto getPhysicalDevice = load<PFN_xrGetVulkanGraphicsDevice2KHR>(instance, "xrGetVulkanGraphicsDevice2KHR");
     const auto createDevice = load<PFN_xrCreateVulkanDeviceKHR>(instance, "xrCreateVulkanDeviceKHR");
-    DeviceRequirements requirements{.owner = std::string(kOwner), .oldest = toVersion(needs.minApiVersionSupported)};
-    DeviceRequirements::Vulkan& vulkan = requirements.vulkan.emplace();
+    DeviceRequest request{.owner = std::string(kOwner), .oldest = toVersion(needs.minApiVersionSupported)};
+    DeviceRequest::Vulkan& vulkan = request.vulkan.emplace();
     // clang-format off
-    vulkan.createInstance = [instance, system, createInstance](const void* info, DeviceRequirements::Vulkan::Function getInstanceProcAddress, void** made) {
+    vulkan.createInstance = [instance, system, createInstance](const void* info, DeviceRequest::Vulkan::Function getInstanceProcAddress, void** made) {
         const XrVulkanInstanceCreateInfoKHR create{
             .type = XR_TYPE_VULKAN_INSTANCE_CREATE_INFO_KHR,
             .next = nullptr,
@@ -49,7 +49,7 @@ DeviceRequirements VulkanBinding::require(XrInstance instance, XrSystemId system
         Results::check(getPhysicalDevice(instance, &info, &physicalDevice), "name the GPU of its headset");
         return static_cast<void*>(physicalDevice);
     };
-    vulkan.createDevice = [instance, system, createDevice](void* physicalDevice, const void* info, DeviceRequirements::Vulkan::Function getInstanceProcAddress, void** made) {
+    vulkan.createDevice = [instance, system, createDevice](void* physicalDevice, const void* info, DeviceRequest::Vulkan::Function getInstanceProcAddress, void** made) {
         const XrVulkanDeviceCreateInfoKHR create{
             .type = XR_TYPE_VULKAN_DEVICE_CREATE_INFO_KHR,
             .next = nullptr,
@@ -65,7 +65,7 @@ DeviceRequirements VulkanBinding::require(XrInstance instance, XrSystemId system
         return static_cast<std::int32_t>(result);
     };
     // clang-format on
-    return requirements;
+    return request;
 }
 
 XrSession VulkanBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) {

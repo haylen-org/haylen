@@ -14,7 +14,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/gpu/Api.hpp"
-#include "haylen/gpu/DeviceRequirements.hpp"
+#include "haylen/gpu/DeviceRequest.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SystemRuntimeProvider.hpp"
 #include "runtime/RuntimePlugin.hpp"
@@ -52,9 +52,9 @@ class Runtime final : public haylen::xr::RuntimeProvider {
     [[nodiscard]] haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events, haylen::xr::TrackingClient tracking) override;
 
     // What the runtime needs of the device of the API before the device exists, or nothing where the app does not reach OpenXR or the runtime cannot draw with the device, whose reason the log tells.
-    [[nodiscard]] std::shared_ptr<const gpu::DeviceRequirements> require(gpu::Api api);
+    [[nodiscard]] std::shared_ptr<const gpu::DeviceRequest> require(gpu::Api api);
 
-    // Keeps the graphics API of the device that started with the requirements of the runtime, or nothing for a device that started without them.
+    // Keeps the graphics API of the device that started with the request of the runtime, or nothing for a device that started without them.
     void setDeviceApi(std::optional<gpu::Api> api) noexcept {
         deviceApi = api;
     }

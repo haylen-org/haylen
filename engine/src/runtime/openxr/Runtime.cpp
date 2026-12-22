@@ -62,7 +62,7 @@ Instance* Runtime::reach() {
     return instance.get();
 }
 
-std::shared_ptr<const gpu::DeviceRequirements> Runtime::require(gpu::Api api) {
+std::shared_ptr<const gpu::DeviceRequest> Runtime::require(gpu::Api api) {
     deviceFailure.clear();
     if (!Player::getOpeningConfig().xr.openXr) {
         return nullptr;
@@ -89,7 +89,7 @@ std::shared_ptr<const gpu::DeviceRequirements> Runtime::require(gpu::Api api) {
             return nullptr;
         }
 
-        return std::make_shared<const gpu::DeviceRequirements>(binding.require(reached->get(), *system));
+        return std::make_shared<const gpu::DeviceRequest>(binding.require(reached->get(), *system));
     } catch (const std::exception& error) {
         deviceFailure = error.what();
         core::Log::warning("{}", deviceFailure);

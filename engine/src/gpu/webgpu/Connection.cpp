@@ -52,6 +52,7 @@ Connection::Status Connection::request(const DeviceOptions& options) {
     }
 
     pending.reset(new Connection());
+    pending->requests = DeviceRequestList(options.requests);
     pending->instance = wgpuCreateInstance(nullptr);
     if (pending->instance == nullptr) {
         fail("The browser could not create a WebGPU instance.");
@@ -125,6 +126,13 @@ void Connection::requestDevice() {
         }
     }
 
+    try {
+        addRequestedFeatures();
+    } catch (const std::runtime_error& error) {
+        fail(error.what());
+        return;
+    }
+
     WGPUDeviceDescriptor descriptor = WGPU_DEVICE_DESCRIPTOR_INIT;
     descriptor.label = Conversions::toText("haylen-device");
     descriptor.requiredFeatureCount = features.size();
@@ -140,6 +148,25 @@ void Connection::requestDevice() {
     callback.mode = WGPUCallbackMode_AllowSpontaneous;
     callback.callback = &Connection::receiveDevice;
     wgpuAdapterRequestDevice(adapter, &descriptor, callback);
+}
+
+// A request whose features the adapter lacks is refused as a whole, so an optional one turns on none of them.
+void Connection::addRequestedFeatures() {
+    for (std::size_t index = 0; index < requests.size(); ++index) {
+        const DeviceRequest& request = requests.get(index);
+        const bool offered = std::ranges::all_of(request.webGpuFeatures, [this](std::uint32_t feature) { return wgpuAdapterHasFeature(adapter, static_cast<WGPUFeatureName>(feature)) != 0U; });
+        if (!offered) {
+            requests.refuse(index, std::format("{} needs a feature of WebGPU that the adapter of the browser does not offer.", request.owner));
+            continue;
+        }
+
+        for (const std::uint32_t asked : request.webGpuFeatures) {
+            const auto feature = static_cast<WGPUFeatureName>(asked);
+            if (std::ranges::find(features, feature) == features.end()) {
+                features.push_back(feature);
+            }
+        }
+    }
 }
 
 void Connection::receiveDevice(WGPURequestDeviceStatus result, WGPUDevice created, WGPUStringView message, void*, void*) {

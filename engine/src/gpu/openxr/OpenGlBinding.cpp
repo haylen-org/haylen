@@ -25,7 +25,7 @@ const char* OpenGlBinding::getExtension() const noexcept {
 }
 
 // The context of the window exists before the device, which then checks its version against the oldest that the runtime takes.
-DeviceRequirements OpenGlBinding::require(XrInstance instance, XrSystemId system) {
+DeviceRequest OpenGlBinding::require(XrInstance instance, XrSystemId system) {
     const auto getRequirements = load<PFN_xrGetOpenGLGraphicsRequirementsKHR>(instance, "xrGetOpenGLGraphicsRequirementsKHR");
     XrGraphicsRequirementsOpenGLKHR needs{.type = XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR, .next = nullptr, .minApiVersionSupported = 0, .maxApiVersionSupported = 0};
     Results::check(getRequirements(instance, system, &needs), "tell the version of OpenGL that it takes");

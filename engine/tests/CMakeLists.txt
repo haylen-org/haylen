@@ -284,6 +284,7 @@ set(HAYLEN_TEST_SOURCES
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
   debug/TypeInspectorTests.cpp
+  gpu/DeviceRequestsTests.cpp
   gpu/DevicesTests.cpp
   gpu/FrameArenaTests.cpp
   gpu/FrameCaptureTests.cpp

@@ -3,9 +3,10 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/gpu/DeviceRequirements.hpp"
+#include "haylen/gpu/DeviceRequest.hpp"
 
 namespace haylen::gpu {
 
@@ -29,11 +30,11 @@ struct DeviceOptions {
     // Whether the swapchains of the device show the colors of Display P3, whose red and green reach further than those of sRGB, with the curve of sRGB. A swapchain of standard range then takes encoded colors of Display P3, and one of extended range already holds them as colors of sRGB below 0 and above 1. A device whose system shows no Display P3 makes swapchains of sRGB, as `Device::getGamut` tells.
     bool displayP3 = false;
 
-    // Whether the device draws the sessions of the XR device of the system. The WebGPU device asks it of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU, and on Windows, Linux and Android the OpenXR runtime of the system hands the device its requirements when the app turns on `xr.openXr`. The devices of Apple platforms draw every session that the runtime of their platform opens.
+    // Whether the device draws the sessions of the XR device of the system. The WebGPU device asks it of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU, and on Windows, Linux and Android the OpenXR runtime of the system hands the device its request when the app turns on `xr.openXr`. The devices of Apple platforms draw every session that the runtime of their platform opens.
     bool xrCompatible = false;
 
-    // What a runtime that draws with the device asks of it before it exists, such as the XR runtime of the system, or none.
-    std::shared_ptr<const DeviceRequirements> requirements;
+    // What the owners that draw with the device ask of it before it exists, such as the XR runtime of the system and the plugins of `gpu::DeviceRequests`, in the order the platform gathered them.
+    std::vector<std::shared_ptr<const DeviceRequest>> requests;
 };
 
 } // namespace haylen::gpu

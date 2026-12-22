@@ -19,6 +19,7 @@
 #include "gpu/AccessState.hpp"
 #include "gpu/Accesses.hpp"
 #include "gpu/BufferRules.hpp"
+#include "gpu/DeviceRequestList.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
@@ -68,8 +69,8 @@ class Device final : public gpu::Device {
         // Asks for swapchains of eight bits a channel in the color space of Display P3 for a device of standard range, where the loader and the surface offer them.
         bool displayP3 = false;
 
-        // What a runtime that draws with the device asks of it, such as the XR runtime of the system, or none.
-        std::shared_ptr<const DeviceRequirements> requirements;
+        // What the owners that draw with the device ask of it, such as the XR runtime of the system.
+        std::vector<std::shared_ptr<const DeviceRequest>> requests;
 
         // Draws with dynamic rendering where the GPU has it. Turned off, the device records render passes on every GPU, which tests use to run that path where dynamic rendering exists.
         bool dynamicRendering = true;
@@ -557,6 +558,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, std::size_t size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
 
+    // The requests that the instance and the context meet while the device starts.
+    DeviceRequestList requests;
     std::unique_ptr<Instance> instance;
     // The captures of RenderDoc when RenderDoc launched the app.
     FrameCapture capture{renderdoc::Capturer::find(getRenderDocDevice()), renderdoc::Capturer::kMissing};

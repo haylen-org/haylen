@@ -15,7 +15,7 @@ namespace haylen::gpu::vulkan {
 std::once_flag Instance::loaderOpened;
 VkResult Instance::loaderResult = VK_ERROR_INITIALIZATION_FAILED;
 
-Instance::Instance(bool validation, const DeviceRequirements* requirements) {
+Instance::Instance(bool validation, DeviceRequestList& requests) {
     openLoader();
 
     if (loaderResult != VK_SUCCESS) {
@@ -31,7 +31,7 @@ Instance::Instance(bool validation, const DeviceRequirements* requirements) {
         throw std::runtime_error("The Vulkan loader of this machine is older than Vulkan 1.1, which the Vulkan device needs.");
     }
 
-    apiVersion = chooseApiVersion(loaderVersion, requirements);
+    apiVersion = chooseApiVersion(loaderVersion, requests);
 
     std::uint32_t count = 0;
     vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
@@ -73,6 +73,9 @@ Instance::Instance(bool validation, const DeviceRequirements* requirements) {
         layers.push_back(kValidationLayer);
     }
 
+    addRequested(requests, available, extensions, layers);
+    const DeviceRequest::Vulkan* creator = requests.findVulkanCreator();
+
     const VkApplicationInfo application{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pNext = nullptr, .pApplicationName = "Haylen", .applicationVersion = 0, .pEngineName = "Haylen", .engineVersion = 0, .apiVersion = apiVersion};
     const VkDebugUtilsMessengerCreateInfoEXT messengerInfo = describeMessenger();
     const VkInstanceCreateInfo info{
@@ -85,7 +88,7 @@ Instance::Instance(bool validation, const DeviceRequirements* requirements) {
         .enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
         .ppEnabledExtensionNames = extensions.data(),
     };
-    const VkResult result = create(info, requirements, handle);
+    const VkResult result = create(info, creator, handle);
     if (result != VK_SUCCESS) {
         throw std::runtime_error(std::format("The Vulkan instance could not be created ({}).", Conversions::describe(result)));
     }
@@ -115,29 +118,57 @@ void Instance::openLoader() {
     std::call_once(loaderOpened, [] { loaderResult = volkInitialize(); });
 }
 
-// The device runs up to Vulkan 1.3, from the oldest version that a runtime that draws with it takes.
-std::uint32_t Instance::chooseApiVersion(std::uint32_t loaderVersion, const DeviceRequirements* requirements) {
+// The device runs up to Vulkan 1.3, and a request that takes a newer version than the loader offers is refused.
+std::uint32_t Instance::chooseApiVersion(std::uint32_t loaderVersion, DeviceRequestList& requests) {
     const std::uint32_t chosen = std::min<std::uint32_t>(loaderVersion, VK_API_VERSION_1_3);
-    if (requirements == nullptr) {
-        return chosen;
-    }
-
-    const DeviceRequirements::Version& oldest = requirements->oldest;
-    const std::uint32_t needed = std::max(VK_MAKE_API_VERSION(0, oldest.major, oldest.minor, 0), VK_API_VERSION_1_1);
-    if (chosen < needed) {
-        throw std::runtime_error(std::format("{} takes Vulkan {}.{} or later, which the Vulkan loader of this machine does not offer.", requirements->owner, VK_API_VERSION_MAJOR(needed), VK_API_VERSION_MINOR(needed)));
-    }
-
+    const DeviceRequest::Version reached{.major = static_cast<int>(VK_API_VERSION_MAJOR(chosen)), .minor = static_cast<int>(VK_API_VERSION_MINOR(chosen))};
+    requests.requireVersion(reached, "Vulkan");
     return chosen;
 }
 
-VkResult Instance::create(const VkInstanceCreateInfo& info, const DeviceRequirements* requirements, VkInstance& made) {
-    if (requirements == nullptr || !requirements->vulkan) {
+// A request whose extensions or layers the loader lacks is refused as a whole, so an optional one adds none of them.
+void Instance::addRequested(DeviceRequestList& requests, std::span<const VkExtensionProperties> available, std::vector<const char*>& extensions, std::vector<const char*>& layers) {
+    for (std::size_t index = 0; index < requests.size(); ++index) {
+        const DeviceRequest& request = requests.get(index);
+        if (!requests.isActive(index) || !request.vulkan) {
+            continue;
+        }
+
+        const auto missingExtension = std::ranges::find_if(request.vulkan->instanceExtensions, [available](const std::string& name) { return !hasExtension(available, name.c_str()); });
+        if (missingExtension != request.vulkan->instanceExtensions.end()) {
+            requests.refuse(index, std::format("{} needs the extension \"{}\" of the Vulkan instance, which the Vulkan loader of this machine does not offer.", request.owner, *missingExtension));
+            continue;
+        }
+
+        const auto missingLayer = std::ranges::find_if(request.vulkan->layers, [](const std::string& name) { return !hasLayer(name.c_str()); });
+        if (missingLayer != request.vulkan->layers.end()) {
+            requests.refuse(index, std::format("{} needs the layer \"{}\" of Vulkan, which this machine does not have.", request.owner, *missingLayer));
+            continue;
+        }
+
+        for (const std::string& name : request.vulkan->instanceExtensions) {
+            addName(extensions, name.c_str());
+        }
+
+        for (const std::string& name : request.vulkan->layers) {
+            addName(layers, name.c_str());
+        }
+    }
+}
+
+void Instance::addName(std::vector<const char*>& names, const char* name) {
+    if (std::ranges::none_of(names, [name](const char* added) { return std::strcmp(added, name) == 0; })) {
+        names.push_back(name);
+    }
+}
+
+VkResult Instance::create(const VkInstanceCreateInfo& info, const DeviceRequest::Vulkan* creator, VkInstance& made) {
+    if (creator == nullptr || !creator->createInstance) {
         return vkCreateInstance(&info, nullptr, &made);
     }
 
     void* instance = nullptr;
-    const std::int32_t result = requirements->vulkan->createInstance(&info, reinterpret_cast<DeviceRequirements::Vulkan::Function>(vkGetInstanceProcAddr), &instance);
+    const std::int32_t result = creator->createInstance(&info, reinterpret_cast<DeviceRequest::Vulkan::Function>(vkGetInstanceProcAddr), &instance);
     made = static_cast<VkInstance>(instance);
     return static_cast<VkResult>(result);
 }

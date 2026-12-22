@@ -38,9 +38,8 @@ std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Sur
     }
 
     auto device = std::make_unique<Device>(flavour, *surface, options.validation);
-    if (options.requirements != nullptr) {
-        device->checkVersion(*options.requirements);
-    }
+    DeviceRequestList requests(options.requests);
+    device->checkVersion(flavour, requests);
 
     if (options.displayP3) {
         device->displayP3Asked = true;
@@ -51,13 +50,12 @@ std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Sur
     return device;
 }
 
-// The context exists before the device, so a version that the runtime that draws with it does not take fails the device, and the platform tries the next graphics API.
-void Device::checkVersion(const DeviceRequirements& requirements) const {
+// The context exists before the device, so a version that a required request does not take fails the device, and the platform tries the next graphics API.
+void Device::checkVersion(Api flavour, DeviceRequestList& requests) const {
     const Gl::Features& features = gl.getFeatures();
-    const DeviceRequirements::Version version{.major = features.majorVersion, .minor = features.minorVersion};
-    if (version < requirements.oldest) {
-        throw std::runtime_error(std::format("{} takes OpenGL {}.{} or later, and the context of the window runs version {}.{}.", requirements.owner, requirements.oldest.major, requirements.oldest.minor, version.major, version.minor));
-    }
+    const DeviceRequest::Version version{.major = features.majorVersion, .minor = features.minorVersion};
+    const char* named = flavour == Api::OpenGl ? "OpenGL" : flavour == Api::OpenGlEs ? "OpenGL ES" : "WebGL";
+    requests.requireVersion(version, named);
 }
 
 std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface) {

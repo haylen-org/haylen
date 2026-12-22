@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
+#include "gpu/DeviceRequestList.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
@@ -244,7 +245,7 @@ class Device final : public gpu::Device {
     };
 
     [[nodiscard]] static std::shared_ptr<Context> makeContext(Api flavour, const Surface& surface);
-    void checkVersion(const DeviceRequirements& requirements) const;
+    void checkVersion(Api flavour, DeviceRequestList& requests) const;
     [[nodiscard]] static std::uintptr_t toAddress(const void* pointer) noexcept;
     [[nodiscard]] static std::size_t readUniformAlignment(const Gl& functions);
     static void copyPixels(std::byte* destination, std::span<const std::byte> source, bool swapsRedBlue) noexcept;

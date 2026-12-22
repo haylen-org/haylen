@@ -371,6 +371,7 @@ The kernel provides these services, which no plugin removes:
 | `haylen.core.Memory` | Counts the memory that plugins allocate themselves by category, with its usage and its peak, which the statistics of the engine and `debug.stats` show. |
 | `haylen.core.Plugins` | The plugins of the set of the process and of the engine, in the order they start. |
 | `haylen.core.Process` | Ends the process while it launches, as [the early exit](#the-early-exit) describes. |
+| `haylen.gpu.DeviceRequests` | Adds the requesters of the GPU device under an owner, which the player asks for extensions, features, layers, the adapter and libraries before it creates the device of each graphics API, as [the creation of the device](../graphics/rhi.md#the-creation-of-the-device) describes. |
 
 Each engine provides these services to the plugins of the engine:
 

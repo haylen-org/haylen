@@ -19,6 +19,7 @@
 
 #include "core/WideText.hpp"
 #include "gpu/BufferRules.hpp"
+#include "gpu/DeviceRequestList.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
@@ -51,7 +52,7 @@ class Device final : public gpu::Device {
     static constexpr std::size_t kFramesInFlight = 2;
 
     // Starts the device on the first GPU that runs it, drawing into the surface or offscreen. Throws `std::runtime_error` saying why when no GPU of the machine runs it.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& target, const DeviceOptions& options);
+    [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& target, const DeviceOptions& options, DeviceRequestList& requests);
 
     Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options);
     ~Device() override;
@@ -334,7 +335,7 @@ class Device final : public gpu::Device {
         bool presented = false;
     };
 
-    void createDevice(bool validation, D3D_FEATURE_LEVEL oldest);
+    void createDevice(bool validation, DeviceRequestList& requests);
     void readCapabilities();
     void openFrame();
     void loseDevice(HRESULT reason);

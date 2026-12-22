@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 221 of the contract.
+The engine follows version 222 of the contract.
 
 ## The context ai
 
@@ -2441,6 +2441,96 @@ The objects of the graphics API that a GPU device draws with, as the API of the 
 | `visual` | `u64` | The id of the visual of X11 of GLX. |
 | `adapter` | `u64` | The GPU of the device, on which a producer makes the buffers of the frames that the device imports: the LUID of the adapter of Windows of Direct3D and Vulkan, its `LowPart` in the low 32 bits and its `HighPart` in the high 32 bits, and the major number of the DRM render node of Vulkan on Linux in the high 32 bits with its minor number in the low 32 bits, or 0 where the device names none. |
 
+### `haylen.gpu.DeviceRequester`
+
+An interface. Asks the GPU device for what its plugin needs before the device starts, such as the extensions of Vulkan that an upscaler records with, the adapter that an XR runtime composes on or a library that hooks the graphics API, and hears how the device started. The platform asks it before it creates the device of each graphics API that it tries, on the frame thread, and a plugin may load what it needs then, since its request runs right before the device. The engine lets the requester go once with `release`, and no call reaches it after that. The C++ layer calls it through `gpu::DeviceRequesterClient` and implements it through `gpu::DeviceRequesterProvider`.
+
+In Lua: A device starts before any script of the app runs, so only plugins of C and C++ ask for what it needs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `request(api: enum<Api>, items: sink<Item>)` | `struct<Request>` | `frame` | `failed` | Answers what the requester asks of the device of a graphics API, writing the items of its request into the sink. |
+| `answer(api: enum<Api>, outcome: enum<Outcome>, reason: string)` | Nothing | `frame` | `failed` | Tells the requester how the device of a graphics API that it asked something of started. |
+| `createVulkanInstance(options: struct<VulkanInstanceOptions>)` | `struct<Made>` | `frame` | `failed`, `unsupported` | Makes the Vulkan instance of the device, for a request that makes the objects of Vulkan. |
+| `getVulkanPhysicalDevice(instance: u64)` | `u64` | `frame` | `failed` | Names the GPU that the Vulkan device draws with, for a request that makes the objects of Vulkan. |
+| `createVulkanDevice(options: struct<VulkanDeviceOptions>)` | `struct<Made>` | `frame` | `failed`, `unsupported` | Makes the Vulkan device, for a request that makes the objects of Vulkan. |
+| `release()` | Nothing | `frame` | None | Lets the requester go once it was removed and no device starts with its request anymore. |
+
+#### The enum `DeviceRequester.ItemKind` of gpu
+
+What an item of a request names.
+
+| Value | Description |
+| --- | --- |
+| `library` | A library that the platform loads before it makes the device, by its name without the extension of the system, which the folders of the libraries of the app hold. |
+| `vulkanInstanceExtension` | An extension of the Vulkan instance, by its name. |
+| `vulkanDeviceExtension` | An extension of the Vulkan device, by its name. |
+| `vulkanLayer` | A layer of the Vulkan instance, by its name. |
+| `vulkanFeatures` | A struct of features of Vulkan in `data`, with its `sType`, a null `pNext` and `VK_TRUE` in every feature it needs, such as a `VkPhysicalDeviceVulkan12Features`. |
+| `webGpuFeature` | A feature of WebGPU, by its value of `WGPUFeatureName` in `value`. |
+
+#### The enum `DeviceRequester.Outcome` of gpu
+
+How the device of a graphics API started with a request.
+
+| Value | Description |
+| --- | --- |
+| `met` | The device started with everything the request asked. |
+| `declined` | The device started without the optional request, which it could not meet. |
+| `failed` | The device of the API did not start, for the request or another reason, so the platform tries the next graphics API. |
+
+#### The struct `DeviceRequester.Request` of gpu
+
+What the requester asks of the device of a graphics API.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `asks` | `bool` | Whether the requester asks anything of the device of the API, which `false` leaves the rest unread. |
+| `required` | `bool` | Whether the device starts only with everything the request asks, so a graphics API that cannot meet it gives way to the next one of the order of the app. An optional request that the device cannot meet leaves out every item of it. |
+| `oldestMajor` | `u32` | The major number of the oldest version of the graphics API that the requester takes: the feature level of Direct3D, the version of OpenGL or OpenGL ES or the version of Vulkan, or 0 for any. |
+| `oldestMinor` | `u32` | The minor number of that version. |
+| `adapter` | `u64` | The locally unique identifier of the adapter of DXGI that the devices of Direct3D draw with alone, or 0 for any. |
+| `makesVulkanObjects` | `bool` | Whether the requester makes the instance, picks the GPU and makes the device of Vulkan itself through `createVulkanInstance`, `getVulkanPhysicalDevice` and `createVulkanDevice`, which one requester of a device alone does. |
+
+#### The struct `DeviceRequester.Item` of gpu
+
+An item of a request.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ItemKind>` | What the item names. |
+| `name` | `string` | The name of a library, an extension or a layer. |
+| `value` | `u32` | The value of a feature of WebGPU. |
+| `data` | `bytes` | The struct of a group of features of Vulkan. |
+
+#### The struct `DeviceRequester.Made` of gpu
+
+An object of Vulkan that the requester made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vkResult` | `i32` | The `VkResult` of the call of Vulkan that made it. |
+| `handle` | `u64` | The handle of the object, or 0 when the call failed. |
+
+#### The struct `DeviceRequester.VulkanInstanceOptions` of gpu
+
+What the requester makes the Vulkan instance with.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `info` | `u64` | The address of the `VkInstanceCreateInfo` that the device made, with the extensions and the layers of every request. |
+| `getInstanceProcAddress` | `u64` | The address of `vkGetInstanceProcAddr` of the Vulkan loader. |
+
+#### The struct `DeviceRequester.VulkanDeviceOptions` of gpu
+
+What the requester makes the Vulkan device with.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `physicalDevice` | `u64` | The `VkPhysicalDevice` of the device. |
+| `info` | `u64` | The address of the `VkDeviceCreateInfo` that the device made, with the extensions and the features of every request. |
+| `getInstanceProcAddress` | `u64` | The address of `vkGetInstanceProcAddr` of the Vulkan loader. |
+
 ### `haylen.gpu.Device`
 
 A singleton service. The GPU device that draws every frame of the app, as the plugin `haylen.graphics` started it. A device that the engine replaces after a loss keeps its graphics API, so what this service answers stays the same while the app runs. The C++ layer calls it through `gpu::DeviceClient` and implements it through `gpu::DeviceProvider`.
@@ -2558,6 +2648,17 @@ What a native scope hands the plugin. Every field is 0 where the frame records n
 | `colorFormat` | `u32` | Inside a pass, the native format of its first color, which the default framebuffer of a window names none of on OpenGL, OpenGL ES and WebGL2. |
 | `depthFormat` | `u32` | Inside a pass, the native format of its depth, or 0 for a pass without one. |
 | `samples` | `u32` | Inside a pass, the samples of each of its pixels. |
+
+### `haylen.gpu.DeviceRequests`
+
+A registry service. The requesters that plugins of the process add, which the platform asks in the order they were added before it creates the GPU device of each graphics API that it tries, the stage of the creation of the device: a requester asks for extensions, features, layers, the adapter, a library that loads first or makes the objects of Vulkan itself, and a required request that a graphics API cannot meet makes the platform try the next API of the order of the app. The C++ layer calls it through `gpu::DeviceRequestsClient` and implements it through `gpu::DeviceRequestsProvider`.
+
+In Lua: A device starts before any script of the app runs, so only plugins of C and C++ ask for what it needs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(requester: object<DeviceRequester>, name: string, owner: owner)` | `handle<DeviceRequester>` | `frame` | `invalid`, `stale` | Adds a requester after the requesters added before it, under an owner whose end removes it. |
+| `remove(requester: handle<DeviceRequester>)` | Nothing | `frame` | `stale` | Removes a requester, so the devices that start from then on no longer ask it. |
 
 ## The context graphics
 

@@ -479,6 +479,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/TraceRecorder.cpp
   src/debug/TraceSpan.cpp
   src/debug/TypeInspector.cpp
+  src/gpu/ContractDeviceRequester.cpp
+  src/gpu/DeviceRequests.cpp
+  src/gpu/DeviceRequestsService.cpp
   src/gpu/EmbeddedDevice.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/Buffer.cpp

@@ -63,6 +63,7 @@ class LuaReachTest:
             "haylen/core/VariantHash.hpp": "The parts of the snapshots mix their values into the hashes of steps with it, and Lua reads those hashes through `snapshots.hash`.",
             "haylen/debug/TraceSpan.hpp": "Threads of C++ record their spans with it, and Lua records its scopes with `debug.beginScope` and `debug.endScope`.",
             "haylen/gpu/ContractError.hpp": "Only a bug of the engine or of a port breaks the contract of a GPU device, which Lua never calls.",
+            "haylen/gpu/DeviceRequests.hpp": "The player asks the requesters of the GPU device before any Lua runs.",
             "haylen/gpu/Devices.hpp": "The player picks the GPU device from it before any Lua runs.",
             "haylen/gpu/GlContext.hpp": "The platform hands its OpenGL context to the GPU devices of OpenGL.",
             "haylen/gpu/SurfaceTurn.hpp": "The GPU devices turn the passes of a turned swapchain with it.",

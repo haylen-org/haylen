@@ -3,6 +3,7 @@
 #include <d3d12sdklayers.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -40,11 +41,12 @@ using Microsoft::WRL::ComPtr;
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target, const DeviceOptions& options) {
     ComPtr<IDXGIFactory6> dxgiFactory = direct3d::Adapter::createFactory(options.validation);
+    DeviceRequestList requests(options.requests);
     std::string reasons;
-    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options)) {
+    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options, requests)) {
         const std::string name = direct3d::Adapter::getName(*card.Get());
         try {
-            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options);
+            return std::make_unique<Device>(dxgiFactory, std::move(card), target, options, requests);
         } catch (const std::runtime_error& error) {
             reasons += std::format(" On \"{}\": {}", name, error.what());
         }
@@ -74,8 +76,8 @@ void Device::enableDebugLayers(bool validation) {
     }
 }
 
-Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(options.validation), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
-    createDevice(options.validation, direct3d::Adapter::getOldestLevel(options, D3D_FEATURE_LEVEL_11_0));
+Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options, DeviceRequestList& requests) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(options.validation), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
+    createDevice(options.validation, requests);
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *queue.Get());
     captureFrames();
     readCapabilities();
@@ -122,11 +124,17 @@ Device::~Device() {
     chains.clear();
 }
 
-void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
+void Device::createDevice(bool validation, DeviceRequestList& requests) {
+    const D3D_FEATURE_LEVEL oldest = direct3d::Adapter::getOldestLevel(requests, D3D_FEATURE_LEVEL_11_0);
     enableDebugLayers(validation);
     HResult::check(D3D12CreateDevice(adapter.Get(), oldest, IID_PPV_ARGS(device.GetAddressOf())), "start Direct3D 12 at the feature level that it needs");
     adapterName = direct3d::Adapter::getName(*adapter.Get());
     adapterLuid = direct3d::Adapter::getLuid(*adapter.Get());
+
+    static constexpr std::array<D3D_FEATURE_LEVEL, 5> kLevels{D3D_FEATURE_LEVEL_12_2, D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_0, D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
+    D3D12_FEATURE_DATA_FEATURE_LEVELS levels{.NumFeatureLevels = static_cast<UINT>(kLevels.size()), .pFeatureLevelsRequested = kLevels.data(), .MaxSupportedFeatureLevel = oldest};
+    HResult::check(device->CheckFeatureSupport(D3D12_FEATURE_FEATURE_LEVELS, &levels, sizeof(levels)), "read the feature levels of the GPU");
+    direct3d::Adapter::checkLevel(requests, levels.MaxSupportedFeatureLevel, "Direct3D 12");
 
     D3D12_FEATURE_DATA_ROOT_SIGNATURE signature{.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_1};
     if (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_ROOT_SIGNATURE, &signature, sizeof(signature))) || signature.HighestVersion < D3D_ROOT_SIGNATURE_VERSION_1_1) {

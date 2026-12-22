@@ -9,7 +9,7 @@
 #include "gpu/openxr/Results.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/gpu/DeviceRequirements.hpp"
+#include "haylen/gpu/DeviceRequest.hpp"
 #include "haylen/gpu/NativeHandles.hpp"
 
 namespace haylen::gpu::openxr {
@@ -31,7 +31,7 @@ class Binding {
     [[nodiscard]] virtual const char* getExtension() const noexcept = 0;
 
     // Reads what the runtime needs of the device for the system, whose calls keep the instance, which outlives every device that the runtime draws with.
-    [[nodiscard]] virtual DeviceRequirements require(XrInstance instance, XrSystemId system) = 0;
+    [[nodiscard]] virtual DeviceRequest require(XrInstance instance, XrSystemId system) = 0;
 
     // Starts the session of the system on the device of the handles, with the structs of extensions that `next` chains to the struct of the graphics API.
     [[nodiscard]] virtual XrSession createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) = 0;
@@ -78,7 +78,7 @@ class Binding {
         return reinterpret_cast<std::uintptr_t>(pointer);
     }
 
-    [[nodiscard]] static DeviceRequirements::Version toVersion(XrVersion version) noexcept;
+    [[nodiscard]] static DeviceRequest::Version toVersion(XrVersion version) noexcept;
 
     // Starts a session with the struct of the graphics API that binds it to the device.
     [[nodiscard]] static XrSession create(XrInstance instance, XrSystemId system, const void* binding);
