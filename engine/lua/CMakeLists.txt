@@ -11,6 +11,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/animation/Skeleton2DBinding.cpp
   src/2d/animation/SpriteAnimator2DBinding.cpp
   src/2d/graphics/BoxBinding.cpp
+  src/2d/graphics/BufferDrawBinding.cpp
   src/2d/graphics/CameraBinding.cpp
   src/2d/graphics/CameraRig2DBinding.cpp
   src/2d/graphics/DistanceField2DBinding.cpp

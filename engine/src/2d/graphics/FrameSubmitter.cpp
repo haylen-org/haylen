@@ -54,7 +54,7 @@ FrameSubmitter::Matrix FrameSubmitter::projection(const math::Transform2D& view,
 }
 
 bool FrameSubmitter::isInstanced(const DrawItem& item) noexcept {
-    return (item.program == Program::Sprite || item.program == Program::Text || item.program == Program::PlainText || item.program == Program::Recolor || item.program == Program::Effect || item.program == Program::Shape || item.program == Program::Batch || item.program == Program::GradientText || item.program == Program::Box || item.program == Program::BoxShadow) && item.batch == nullptr;
+    return (item.program == Program::Sprite || item.program == Program::Text || item.program == Program::PlainText || item.program == Program::Recolor || item.program == Program::Effect || item.program == Program::Shape || item.program == Program::Batch || item.program == Program::GradientText || item.program == Program::Box || item.program == Program::BoxShadow) && item.batch == nullptr && item.bufferDraw < 0;
 }
 
 // The vector images and the shadow atlas of the frame reach the GPU with the dynamic textures, which the composer uploads once for every renderer.
@@ -393,9 +393,11 @@ void FrameSubmitter::appendCanvas(const std::vector<std::uint32_t>& order, bool 
 }
 
 void FrameSubmitter::append(const DrawItem& item) {
-    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .transform = item.transform, .tint = item.tint, .count = item.count, .cornerFirst = item.cornerFirst, .cornerCount = item.cornerCount, .features = item.features};
+    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .bufferDraw = item.bufferDraw, .transform = item.transform, .tint = item.tint, .count = item.count, .cornerFirst = item.cornerFirst, .cornerCount = item.cornerCount, .features = item.features};
 
-    if (item.program == Program::Mesh) {
+    if (item.bufferDraw >= 0) {
+        command.first = 0;
+    } else if (item.program == Program::Mesh) {
         command.first = static_cast<std::uint32_t>(state.uploadIndices.size());
         const auto first = state.indices.begin() + static_cast<std::ptrdiff_t>(item.first);
         FrameStorage::reserveFor(state.uploadIndices, state.uploadIndices.size() + item.count);
@@ -416,7 +418,7 @@ void FrameSubmitter::append(const DrawItem& item) {
         const bool sameCorners = previous.cornerFirst == command.cornerFirst && previous.cornerCount == command.cornerCount;
         const bool sameState = previous.program == command.program && previous.features == command.features && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement && sameCorners;
         const bool single = command.program == Program::ImageBlend || command.program == Program::Backdrop || command.program == Program::Metaball || command.program == Program::Glass || command.program == Program::DistanceField || command.program == Program::ShadowedDistanceField;
-        const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.first + previous.count == command.first;
+        const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.bufferDraw < 0 && command.bufferDraw < 0 && previous.first + previous.count == command.first;
         if (sameState && mergeable) {
             previous.count += command.count;
             return;
@@ -586,7 +588,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
     }
 }
 
-// Neighbouring lights that share a blend mode, a shape and whether they cast shadows draw as the instances of one call, in the order the app drew them, where only the lights with shadows take the program that reads the shadow map. A canvas whose draws take the lights alike skips the lights that miss its background and lights every pixel without reading what covers it.
+// Neighbouring lights that share a blend mode, a shape and whether they cast shadows draw as the instances of one call, in the order the app drew them, where only the lights with shadows take the program that reads the shadow map, and the lights of a light buffer draw as one call of their own. A canvas whose draws take the lights alike skips the lights that miss its background and lights every pixel without reading what covers it.
 void FrameSubmitter::renderLights(const Canvas& canvas, const LitTargets& targets) {
     beginOffscreenPass(targets.light, *canvas.options.ambientLight);
     const Matrix matrix = projection(canvas.view, canvas.viewSize);
@@ -604,8 +606,9 @@ void FrameSubmitter::renderLights(const Canvas& canvas, const LitTargets& target
         const lighting2d::Light& light = state.lights[first].light;
         const graphics::TextureResource& shape = getLightShape(light);
         const bool shadowed = state.lights[first].shadowRow >= 0;
+        const std::int32_t bufferDraw = state.lights[first].bufferDraw;
         std::size_t end = first + 1;
-        while (end < canvas.lightEnd && state.lights[end].light.blend == light.blend && &getLightShape(state.lights[end].light) == &shape && (state.lights[end].shadowRow >= 0) == shadowed && (!uniform || state.lights[end].light.affects(kBackgroundLightMask, kBackgroundLayer))) {
+        while (bufferDraw < 0 && end < canvas.lightEnd && state.lights[end].bufferDraw < 0 && state.lights[end].light.blend == light.blend && &getLightShape(state.lights[end].light) == &shape && (state.lights[end].shadowRow >= 0) == shadowed && (!uniform || state.lights[end].light.affects(kBackgroundLightMask, kBackgroundLayer))) {
             ++end;
         }
 
@@ -614,8 +617,8 @@ void FrameSubmitter::renderLights(const Canvas& canvas, const LitTargets& target
         state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(light.blend), PassTarget2D::LightMap, passLayout));
         gpu::Device::Bindings bindings;
         bindings.vertexBuffers[0] = state.quad.get();
-        bindings.vertexBuffers[1] = state.lightBuffer.get();
-        bindings.vertexOffsets[1] = static_cast<int>(first * sizeof(LightInstance));
+        bindings.vertexBuffers[1] = bufferDraw >= 0 ? state.bufferDraws[static_cast<std::size_t>(bufferDraw)].vertices.getGpuBuffer() : state.lightBuffer.get();
+        bindings.vertexOffsets[1] = bufferDraw >= 0 ? 0 : static_cast<int>(first * sizeof(LightInstance));
         bindings.textures[RendererState::kLightShape] = shape.getImage();
         bindings.textures[RendererState::kLightShadow] = state.shadowImage.get();
         bindings.samplers[RendererState::kLightShapeSampler] = shape.getSampler();
@@ -628,7 +631,13 @@ void FrameSubmitter::renderLights(const Canvas& canvas, const LitTargets& target
 
         state.getGpu().applyBindings(bindings);
         applyBlock(RendererState::kVertexBlock, vertex);
-        state.getGpu().draw(0, 4, static_cast<int>(end - first));
+        if (bufferDraw >= 0) {
+            const BufferDraw& draw = state.bufferDraws[static_cast<std::size_t>(bufferDraw)];
+            state.getGpu().drawIndirect({.arguments = draw.arguments.getGpuBuffer(), .offset = draw.offset});
+        } else {
+            state.getGpu().draw(0, 4, static_cast<int>(end - first));
+        }
+
         ++state.stats.drawCalls;
         first = end;
     }
@@ -1175,7 +1184,10 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
         const gpu::Device::Bindings bindings = makeBindings(command, shade, pass);
         state.getGpu().applyBindings(bindings);
 
-        if (command.program == Program::Mesh) {
+        if (command.bufferDraw >= 0) {
+            const BufferDraw& draw = state.bufferDraws[static_cast<std::size_t>(command.bufferDraw)];
+            state.getGpu().drawIndirect({.arguments = draw.arguments.getGpuBuffer(), .offset = draw.offset});
+        } else if (command.program == Program::Mesh) {
             state.getGpu().draw(static_cast<int>(command.first), static_cast<int>(command.count), 1);
         } else {
             const int corners = command.cornerCount > 0 ? static_cast<int>(command.cornerCount) : 4;
@@ -1225,7 +1237,13 @@ std::size_t FrameSubmitter::getStride(const Command& command) noexcept {
 // A program that reads several records of each instance reads each one after the first through another buffer of the same instances.
 gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const Shade& shade, PassTarget2D pass) {
     gpu::Device::Bindings bindings;
-    if (command.program == Program::Mesh) {
+    if (command.bufferDraw >= 0) {
+        const BufferDraw& draw = state.bufferDraws[static_cast<std::size_t>(command.bufferDraw)];
+        const bool mesh = command.program == Program::Mesh;
+        bindings.vertexBuffers[0] = mesh ? draw.vertices.getGpuBuffer() : state.quad.get();
+        bindings.vertexBuffers[1] = mesh ? gpu::Device::Buffer{} : draw.vertices.getGpuBuffer();
+        bindings.indexBuffer = mesh ? draw.indices.getGpuBuffer() : gpu::Device::Buffer{};
+    } else if (command.program == Program::Mesh) {
         bindings.vertexBuffers[0] = state.vertexBuffer.get();
         bindings.indexBuffer = state.indexBuffer.get();
     } else if (command.cornerCount > 0) {
@@ -1446,6 +1464,11 @@ std::optional<math::Rect2D> FrameSubmitter::getCommandBounds(const Command& comm
 
     if (command.batch != nullptr) {
         return command.batch->bounds;
+    }
+
+    // The GPU writes what a buffer draw covers, so the CPU cannot tell.
+    if (command.bufferDraw >= 0) {
+        return std::nullopt;
     }
 
     std::optional<math::Rect2D> bounds;

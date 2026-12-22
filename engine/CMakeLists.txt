@@ -114,10 +114,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/GpuInstance.cpp
   src/2d/graphics/GradientRamps.cpp
   src/2d/graphics/Graphics2DPlugin.cpp
+  src/2d/graphics/LightBuffer2D.cpp
   src/2d/graphics/LightInstance.cpp
   src/2d/graphics/Material.cpp
   src/2d/graphics/MaterialResource.cpp
   src/2d/graphics/Mesh.cpp
+  src/2d/graphics/MeshBuffer2D.cpp
   src/2d/graphics/NineSlice.cpp
   src/2d/graphics/NodeDrawer2D.cpp
   src/2d/graphics/NodeTextures2D.cpp
@@ -136,6 +138,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/SkeletonComponent2D.cpp
   src/2d/graphics/SkeletonRenderer2D.cpp
   src/2d/graphics/SpriteBatch.cpp
+  src/2d/graphics/SpriteBuffer2D.cpp
   src/2d/graphics/SpriteComponent2D.cpp
   src/2d/graphics/SpriteEffect.cpp
   src/2d/graphics/SpriteLayout.cpp

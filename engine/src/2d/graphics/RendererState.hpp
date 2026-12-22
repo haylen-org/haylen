@@ -13,6 +13,7 @@
 
 #include "2d/graphics/BlendDraw.hpp"
 #include "2d/graphics/BoxInstance.hpp"
+#include "2d/graphics/BufferDraw.hpp"
 #include "2d/graphics/Canvas.hpp"
 #include "2d/graphics/Command.hpp"
 #include "2d/graphics/DistanceFieldDraw.hpp"
@@ -207,6 +208,7 @@ struct RendererState {
     std::vector<std::uint8_t> uniformBytes;
     std::vector<graphics::TextureResource*> shadeTextures;
     std::vector<LightDraw> lights;
+    std::vector<BufferDraw> bufferDraws;
     std::vector<LightInstance> lightInstances;
     std::vector<lighting2d::ShadowMap::Segment> segments;
     std::vector<MetaballDraw> metaballs;

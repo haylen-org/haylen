@@ -94,6 +94,13 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawOccluder(occluder)`](#graphics2ddrawoccluderoccluder) | Nothing | [Lights](#lights) |
 | [`graphics2d.lightTexture()`](#graphics2dlighttexture) | The radial falloff texture of lights | [Lights](#lights) |
 | [`graphics2d.hdrLighting()`](#graphics2dhdrlighting) | Whether light maps hold light in floating point | [Lights](#lights) |
+| [`graphics2d.drawSpriteBuffer(texture, buffers, order)`](#graphics2ddrawspritebuffertexture-buffers-order) | Nothing | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
+| [`graphics2d.drawMeshBuffer(texture, buffers, order)`](#graphics2ddrawmeshbuffertexture-buffers-order) | Nothing | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
+| [`graphics2d.drawLightBuffer(buffers)`](#graphics2ddrawlightbufferbuffers) | Nothing | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
+| [`graphics2d.packSprite(texture, sprite)`](#graphics2dpackspritetexture-sprite) | The bytes of the record of a sprite | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
+| [`graphics2d.packMeshVertex(vertex)`](#graphics2dpackmeshvertexvertex) | The bytes of a vertex of a mesh | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
+| [`graphics2d.packLight(light)`](#graphics2dpacklightlight) | The bytes of the record of a light | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
+| [`graphics2d.pixelSize()`](#graphics2dpixelsize) | The length of a pixel of the destination | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
 | [`graphics2d.newMaterial(shader, uniforms)`](#graphics2dnewmaterialshader-uniforms) | A material | [Material](#material) |
 | [`graphics2d.stats()`](#graphics2dstats) | The counters of the renderer | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.drawn()`](#graphics2ddrawn) | The quads and text blocks of the open canvas | [Statistics and inspection](#statistics-and-inspection) |
@@ -1817,6 +1824,142 @@ local graphics2d = require('haylen.graphics2d')
 local glare = graphics2d.hdrLighting() and 3 or 1
 print('The sun shines with intensity ' .. glare)
 graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#FF202030', highDynamicRange = graphics2d.hdrLighting()})
+```
+
+### Buffers that the GPU writes
+
+A compute program of [`haylen.graphics`](graphics.md#computeprogram) can write sprites, meshes and lights into buffers, such as the particles of a simulation that runs on the GPU, and these functions draw them while the CPU never learns how many there are. Each draw reads its count from a draw record that a buffer of the usage `'indirect'` holds, which the same compute program writes, as the [RHI guide](../graphics/rhi.md#indirect-draws) explains. A buffer draw takes no part mask and no distortion, and the [rendering guide](../2d/graphics.md#buffers-that-the-gpu-writes) lays out the bytes of each record.
+
+#### graphics2d.drawSpriteBuffer(texture, buffers, order)
+
+Draws the sprites of a buffer on the texture in one draw call, in the [draw order](#draw-order) of `order`. The table `buffers` takes these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `instances` | `Buffer` | required | The records of the sprites, each 48 bytes as `graphics2d.packSprite` writes it, in a buffer of the usage `'vertex'`. |
+| `arguments` | `Buffer` | required | A buffer of the usage `'indirect'` that holds the draw record: four 32-bit counts, 4 corners, the count of sprites, 0 and 0. |
+| `offset` | integer | `0` | Where the draw record starts in `arguments`, a multiple of 4. |
+| `standingY` | number | `0` | The y that a canvas that sorts by y sorts the whole draw by. |
+
+A buffer of the wrong usage raises `The sprite records of a buffer draw lie in a buffer of the usage "vertex".` or `The draw arguments of a buffer draw lie in a buffer of the usage "indirect".`, a draw record past the end of its arguments raises `The draw record of a buffer draw takes 16 bytes of its arguments, from an offset that is a multiple of 4.`, a negative offset raises `The "offset" of "graphics2d.drawSpriteBuffer" must not be negative.`, and a part mask or a distortion raises `A sprite buffer draws without a part mask and without a distortion.`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local texture = graphics2d.lightTexture()
+local sprites = {
+    instances = graphics.newBuffer(graphics2d.packSprite(texture, {x = 100, y = 100, width = 64, height = 64}), {usage = {'vertex', 'storage'}, update = 'dynamic'}),
+    arguments = graphics.newBuffer(string.pack('<I4I4I4I4', 4, 1, 0, 0), {usage = {'indirect', 'storage'}, update = 'dynamic'}),
+}
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(graphics2d.newCamera())
+        graphics2d.drawSpriteBuffer(texture, sprites, {layer = 2})
+    end,
+})
+```
+
+#### graphics2d.drawMeshBuffer(texture, buffers, order)
+
+Draws the triangles of a mesh of a buffer on the texture, or in the plain colors of its vertices when the texture is `nil`, in one draw call. Its edges draw as the triangles give them, without the fade of `graphics2d.drawMesh`. The table `buffers` takes these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `vertices` | `Buffer` | required | The vertices, each 20 bytes as `graphics2d.packMeshVertex` writes it, in a buffer of the usage `'vertex'`. |
+| `indices` | `Buffer` | required | The 32-bit indices of the triangles, in a buffer of the usage `'index'`. |
+| `arguments` | `Buffer` | required | A buffer of the usage `'indirect'` that holds the draw record: five 32-bit counts, the count of indices, 1, the first index, a base added to each index and 0. |
+| `offset` | integer | `0` | Where the draw record starts in `arguments`, a multiple of 4. |
+| `standingY` | number | `0` | The y that a canvas that sorts by y sorts the whole draw by. |
+
+The errors name the role and the usage the same way, such as `The mesh indices of a buffer draw lie in a buffer of the usage "index".`, and its draw record takes 20 bytes.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+
+local corners = graphics2d.packMeshVertex({x = 0, y = 0}) .. graphics2d.packMeshVertex({x = 80, y = 0, color = '#FF4080'}) .. graphics2d.packMeshVertex({x = 0, y = 80})
+local mesh = {
+    vertices = graphics.newBuffer(corners, {usage = {'vertex'}}),
+    indices = graphics.newBuffer(string.pack('<I4I4I4', 0, 1, 2), {usage = {'index'}}),
+    arguments = graphics.newBuffer(string.pack('<I4I4I4I4I4', 3, 1, 0, 0, 0), {usage = {'indirect'}}),
+}
+
+graphics2d.beginWorld(graphics2d.newCamera())
+graphics2d.drawMeshBuffer(nil, mesh)
+```
+
+#### graphics2d.drawLightBuffer(buffers)
+
+Draws the lights of a buffer into the light map of the open lit canvas in one draw call, over the lights drawn before it. The table `buffers` takes these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `light` | [`Light`](lighting2d.md#light) or table | a point light | The light whose blend, texture, item mask and layers every record shares, which a point or spot light without shadows is. |
+| `lights` | `Buffer` | required | The records of the lights, each 144 bytes as `graphics2d.packLight` writes it, in a buffer of the usage `'vertex'`. |
+| `arguments` | `Buffer` | required | A buffer of the usage `'indirect'` that holds the draw record: four 32-bit counts, 4 corners, the count of lights, 0 and 0. |
+| `offset` | integer | `0` | Where the draw record starts in `arguments`, a multiple of 4. |
+
+It raises what `graphics2d.drawLight` raises outside a lit canvas, the errors of the buffers of `graphics2d.drawSpriteBuffer`, and `The lights of a light buffer are point or spot lights without shadows, since a canvas places directional lights and shadows for each light it draws.` for another `light`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+
+local lights = {
+    light = {radius = 120},
+    lights = graphics.newBuffer(graphics2d.packLight({x = 40, y = 40, radius = 120, color = '#FFFFB060'}), {usage = {'vertex'}}),
+    arguments = graphics.newBuffer(string.pack('<I4I4I4I4', 4, 1, 0, 0), {usage = {'indirect'}}),
+}
+
+graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#FF202030'})
+graphics2d.drawLightBuffer(lights)
+```
+
+#### graphics2d.packSprite(texture, sprite)
+
+Returns the 48 bytes of the record of a sprite on the texture as a string, which a buffer of sprites holds and a compute program can copy and change. The table `sprite` takes the [sprite fields](#sprite-fields) of `graphics2d.drawBatch`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local record = graphics2d.packSprite(graphics2d.lightTexture(), {x = 10, y = 20, width = 16, height = 16, color = '#FF8040'})
+print(#record)
+```
+
+#### graphics2d.packMeshVertex(vertex)
+
+Returns the 20 bytes of a vertex of a mesh as a string, from a table with the keys `x`, `y`, `u`, `v` and `color` of the vertices of [`graphics2d.drawMesh`](#graphics2ddrawmeshtexture-vertices-indices-order).
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local vertex = graphics2d.packMeshVertex({x = 10, y = 20, u = 0.5, v = 0.5, color = '#FFFFFF'})
+print(#vertex)
+```
+
+#### graphics2d.packLight(light)
+
+Returns the 144 bytes of the record of a point or spot light as a string, from a [`Light`](lighting2d.md#light) or a table with its keys. A directional light or a light with shadows raises `A light of a light buffer is a point or spot light without shadows, since a canvas places directional lights and shadows for each light it draws.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local record = graphics2d.packLight({type = 'spot', x = 0, y = 0, radius = 200, rotation = 1.2})
+print(#record)
+```
+
+#### graphics2d.pixelSize()
+
+Returns the length in the coordinates of the next draw of one pixel of the destination, through the transforms pushed on the canvas, so a compute program that writes a mesh can fade its edges over one pixel by hand. It needs an open canvas.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+graphics2d.beginWorld(graphics2d.newCamera())
+print('A pixel spans ' .. graphics2d.pixelSize() .. ' units')
 ```
 
 ### Statistics and inspection
@@ -4967,6 +5110,10 @@ These messages come from the functions and methods of the module, besides the er
 | Message | Cause |
 | --- | --- |
 | `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.` | A draw or a canvas query ran without an open canvas. |
+| `The <role> of a buffer draw lie in a buffer of the usage "<usage>".` | A buffer of `graphics2d.drawSpriteBuffer`, `graphics2d.drawMeshBuffer` or `graphics2d.drawLightBuffer` is missing or lacks the usage of its role. |
+| `The draw record of a buffer draw takes <bytes> bytes of its arguments, from an offset that is a multiple of 4.` | The draw record of a buffer draw does not fit its arguments, or its offset is no multiple of 4. |
+| `A sprite buffer draws without a part mask and without a distortion.` | The order of `graphics2d.drawSpriteBuffer` has a part mask or a distortion, and `graphics2d.drawMeshBuffer` raises the same for a mesh buffer. |
+| `A light of a light buffer is a point or spot light without shadows, since a canvas places directional lights and shadows for each light it draws.` | `graphics2d.packLight` took a directional light or a light with shadows, and `graphics2d.drawLightBuffer` raises the same for its `light`. |
 | `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` | The option `pick` of a draw holds another type while a pick runs. |
 | `A camera viewport needs a positive width and height.` | The viewport of the camera of a canvas is empty. |
 | `World canvases only support a clear color with lighting or post-processing.` | A world canvas without `ambientLight` or `postProcess` got a `clear` color. |

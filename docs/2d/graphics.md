@@ -716,6 +716,36 @@ scene.push({
 })
 ```
 
+## Buffers that the GPU writes
+
+Some draws never pass through the CPU: a compute program writes the sprites, the vertices of a mesh or the lights into buffers on the GPU, and the renderer draws them in one draw call whose count a draw record on the GPU holds, so the CPU never learns how many there are. The particles that simulate on the GPU draw this way. `Renderer2D::drawSpriteBuffer` takes a `SpriteBuffer2D`, `Renderer2D::drawMeshBuffer` a `MeshBuffer2D` and `Renderer2D::drawLightBuffer` a `LightBuffer2D`, which Lua reaches as [`graphics2d.drawSpriteBuffer`](../lua-api/graphics2d.md#buffers-that-the-gpu-writes) and its siblings. A buffer draw takes its place in the draw order like any other draw, takes no part mask and no distortion, and counts as covering the whole canvas for what reads behind it, such as glass, since the CPU cannot tell where it draws. Each draw record is the one that `gpu::Device::drawIndirect` reads, as the [RHI guide](../graphics/rhi.md#indirect-draws) explains: four 32-bit counts for sprites and lights, 4 corners, the count, 0 and 0, and five for a mesh, the indices, 1, the first index, a base added to each index and 0.
+
+The static `pack` of each buffer writes one record on the CPU, and a compute program that writes records follows the same bytes, all little-endian.
+
+| Record | Bytes | Layout |
+| --- | --- | --- |
+| Sprite | 48 | The position and the size as 2 floats each, the source as 4 shares of the texture in 16 bits each, left, top, right and bottom, the color and the flash as 4 bytes of red, green, blue and alpha from the lowest byte, the rotation as a float, 4 bytes of the flips with the range of a source past the texture in the first one and the shortening of the tilt in the fourth one, and the pivot as 2 floats. |
+| Mesh vertex | 20 | The position and the texture coordinates as 2 floats each, and the color as 4 bytes. |
+| Light | 144 | Nine groups of 4 floats: the center and the half size, the color times the intensity with the blend, the type, the range, the height and -1, the cone, the position with the item mask and the rotation, the layers, the color of shadows and two groups that a light without shadows leaves as `pack` wrote them. |
+
+A light buffer draws only point and spot lights without shadows, since a canvas places the shadows and the directional lights for each light it draws, and its `light` names the blend, the texture, the item mask and the layers that every record shares. A compute program that fades the edges of a mesh by hand reads the size of a pixel from `Renderer2D::getPixelSize`.
+
+```cpp
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/SpriteBuffer2D.hpp"
+#include "haylen/graphics/Device.hpp"
+
+void drawSwarm(haylen::graphics::Device& device, haylen::graphics2d::Renderer2D& renderer, const haylen::graphics::Texture& texture) {
+    const std::array<std::byte, haylen::graphics2d::SpriteBuffer2D::kRecordSize> first = haylen::graphics2d::SpriteBuffer2D::pack(texture, {.position = {10.0F, 10.0F}, .size = {8.0F, 8.0F}});
+    const std::array<std::uint32_t, 4> record{4, 1, 0, 0};
+    const haylen::graphics2d::SpriteBuffer2D sprites{
+        .instances = device.createBuffer(first, {.usage = {.vertex = true, .storage = true}, .update = haylen::graphics::Buffer::Update::Dynamic}),
+        .arguments = device.createBuffer(std::as_bytes(std::span(record)), {.usage = {.storage = true, .indirect = true}, .update = haylen::graphics::Buffer::Update::Dynamic}),
+    };
+    renderer.drawSpriteBuffer(texture, sprites);
+}
+```
+
 ## Nine-slices
 
 A nine-slice, `graphics2d::NineSlice` (`engine/include/haylen/2d/graphics/NineSlice.hpp`), is a texture with nine source rectangles, row by row from the top-left corner. It draws a frame of any size whose corners keep their shape. The method `NineSlice::fromBorders` cuts one source rectangle with fixed borders, and `NineSlice::fromPieces` takes nine separate rectangles, such as the pieces an atlas packs apart. In Lua, `graphics2d.newNineSlice(texture, {borders = ...})` or `{pieces = ...}` builds one.

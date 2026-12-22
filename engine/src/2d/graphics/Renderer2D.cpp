@@ -530,6 +530,65 @@ void Renderer2D::drawStatic(const StaticSpriteBatch& batch, const DrawOrder& ord
     state->stats.sprites += batch.size();
 }
 
+void Renderer2D::drawSpriteBuffer(const graphics::Texture& texture, const SpriteBuffer2D& sprites, const DrawOrder& order) {
+    if (order.partMask.isValid() || order.distortion > 0.0F) {
+        throw std::invalid_argument("A sprite buffer draws without a part mask and without a distortion.");
+    }
+
+    if (!texture.isValid()) {
+        throw std::invalid_argument("A sprite buffer draws with a texture.");
+    }
+
+    requireUsage(sprites.instances, &graphics::Buffer::Usage::vertex, "sprite records", "vertex");
+    requireRecord(sprites.arguments, sprites.offset, gpu::Device::kDrawArgumentsSize);
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    state->retain(texture);
+    const std::int32_t draw = addBufferDraw(sprites.instances, {}, sprites.arguments, sprites.offset);
+    DrawItem& item = state->addItem(Program::Sprite, order, texture.getResource().get(), sprites.standingY);
+    item.bufferDraw = draw;
+}
+
+void Renderer2D::drawMeshBuffer(const graphics::Texture& texture, const MeshBuffer2D& mesh, const DrawOrder& order) {
+    if (order.partMask.isValid() || order.distortion > 0.0F) {
+        throw std::invalid_argument("A mesh buffer draws without a part mask and without a distortion.");
+    }
+
+    requireUsage(mesh.vertices, &graphics::Buffer::Usage::vertex, "mesh vertices", "vertex");
+    requireUsage(mesh.indices, &graphics::Buffer::Usage::index, "mesh indices", "index");
+    requireRecord(mesh.arguments, mesh.offset, gpu::Device::kIndexedDrawArgumentsSize);
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    const graphics::Texture& used = texture.isValid() ? texture : state->white;
+    state->retain(used);
+    const std::int32_t draw = addBufferDraw(mesh.vertices, mesh.indices, mesh.arguments, mesh.offset);
+    DrawItem& item = state->addItem(Program::Mesh, order, used.getResource().get(), mesh.standingY);
+    item.bufferDraw = draw;
+}
+
+void Renderer2D::requireUsage(const graphics::Buffer& buffer, bool graphics::Buffer::Usage::* usage, std::string_view role, std::string_view name) {
+    if (!buffer.isValid() || !(buffer.getUsage().*usage)) {
+        throw std::invalid_argument(std::format("The {} of a buffer draw lie in a buffer of the usage \"{}\".", role, name));
+    }
+}
+
+void Renderer2D::requireRecord(const graphics::Buffer& arguments, std::size_t offset, std::size_t size) {
+    requireUsage(arguments, &graphics::Buffer::Usage::indirect, "draw arguments", "indirect");
+    if (offset % 4 != 0 || offset > arguments.getSize() || arguments.getSize() - offset < size) {
+        throw std::invalid_argument(std::format("The draw record of a buffer draw takes {} bytes of its arguments, from an offset that is a multiple of 4.", size));
+    }
+}
+
+std::int32_t Renderer2D::addBufferDraw(graphics::Buffer vertices, graphics::Buffer indices, graphics::Buffer arguments, std::size_t offset) {
+    const auto place = static_cast<std::int32_t>(state->bufferDraws.size());
+    FrameStorage::append(state->bufferDraws, {.vertices = std::move(vertices), .indices = std::move(indices), .arguments = std::move(arguments), .offset = offset});
+    return place;
+}
+
 void Renderer2D::drawNineSlice(const NineSlice& slice, const math::Rect2D& area, math::Color color, const DrawOrder& order, float borderScale) {
     if (!slice.isValid()) {
         throw std::invalid_argument("Cannot draw a nine-slice without a texture.");
@@ -784,6 +843,34 @@ void Renderer2D::drawLight(const lighting2d::Light& light) {
 
     FrameStorage::append(state->lights, {.light = light});
     ++state->stats.lights;
+}
+
+void Renderer2D::drawLightBuffer(const LightBuffer2D& lights) {
+    if (!state->getCanvas().isLit()) {
+        throw std::logic_error("Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.");
+    }
+
+    if (!state->transforms.empty()) {
+        throw std::logic_error("Lights take the coordinates of the canvas. Draw them outside \"pushTransform\".");
+    }
+
+    lights.light.validate();
+    if (lights.light.type == lighting2d::Light::Type::Directional || lights.light.shadows) {
+        throw std::invalid_argument("The lights of a light buffer are point or spot lights without shadows, since a canvas places directional lights and shadows for each light it draws.");
+    }
+
+    requireUsage(lights.lights, &graphics::Buffer::Usage::vertex, "light records", "vertex");
+    requireRecord(lights.arguments, lights.offset, gpu::Device::kDrawArgumentsSize);
+    if (!lights.light.enabled) {
+        return;
+    }
+
+    if (lights.light.texture.isValid()) {
+        state->retain(lights.light.texture);
+    }
+
+    const std::int32_t draw = addBufferDraw(lights.lights, {}, lights.arguments, lights.offset);
+    FrameStorage::append(state->lights, {.light = lights.light, .bufferDraw = draw});
 }
 
 void Renderer2D::drawOccluder(const lighting2d::Occluder& occluder) {
@@ -1707,6 +1794,10 @@ math::Rect2D Renderer2D::getCanvasBounds() const noexcept {
 float Renderer2D::getCanvasUnitSize() const {
     const Canvas& canvas = state->getCanvas();
     return 1.0F / std::sqrt(std::fabs(canvas.view.getDeterminant()));
+}
+
+float Renderer2D::getPixelSize() const {
+    return state->getPixelSize();
 }
 
 bool Renderer2D::isCanvasLit() const {

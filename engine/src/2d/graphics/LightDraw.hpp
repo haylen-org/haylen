@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "2d/lighting/ShadowMap.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 
@@ -10,6 +12,9 @@ struct LightDraw {
     lighting2d::Light light;
     int shadowRow = -1;
     lighting2d::ShadowMap::Axis axis{};
+
+    // The buffers of the lights that the GPU writes, in the buffer draws of the frame, where the light is the one that every record shares, or none.
+    std::int32_t bufferDraw = -1;
 };
 
 } // namespace haylen::graphics2d

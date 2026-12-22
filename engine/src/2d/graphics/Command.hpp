@@ -24,6 +24,7 @@ struct Command {
     std::uint32_t shade = 0;
     graphics::TextureResource* texture = nullptr;
     StaticBatchResource* batch = nullptr;
+    std::int32_t bufferDraw = -1;
     math::Transform2D transform{};
     math::Color tint = math::Color::white();
     std::uint32_t first = 0;

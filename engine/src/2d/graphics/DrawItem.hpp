@@ -30,6 +30,9 @@ struct DrawItem {
     graphics::TextureResource* texture = nullptr;
     StaticBatchResource* batch = nullptr;
 
+    // The buffers of a draw that the GPU writes, in the buffer draws of the frame, or none.
+    std::int32_t bufferDraw = -1;
+
     // The transform from the coordinates of the draw to those of its canvas, and the color its result multiplies by, which the transforms and tints pushed around it make.
     math::Transform2D transform{};
     math::Color tint = math::Color::white();

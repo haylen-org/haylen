@@ -479,6 +479,7 @@ void RendererState::resetFrame() {
     uniformBytes.clear();
     shadeTextures.clear();
     lights.clear();
+    bufferDraws.clear();
     segments.clear();
     metaballs.clear();
     distanceFields.clear();

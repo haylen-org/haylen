@@ -18,7 +18,9 @@
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
+#include "haylen/2d/graphics/LightBuffer2D.hpp"
 #include "haylen/2d/graphics/Mesh.hpp"
+#include "haylen/2d/graphics/MeshBuffer2D.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
@@ -26,6 +28,7 @@
 #include "haylen/2d/graphics/PostProcess.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/SpriteBuffer2D.hpp"
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/SpriteLayout.hpp"
@@ -257,6 +260,12 @@ class Renderer2D final : public graphics::FrameSource {
 
     // Draws a baked batch shifted by an offset in world units, which lets parallax layers reuse one batch. A baked batch takes no part mask.
     void drawStatic(const StaticSpriteBatch& batch, const DrawOrder& order = {}, math::Vec2 offset = {});
+
+    // Draws the sprites that the GPU wrote into the buffers on the texture in one draw call, whose count the draw record of the buffers holds. A buffer draw takes no part mask and no distortion, and covers the whole canvas for what reads behind it, such as glass. Throws `std::invalid_argument` for buffers of the wrong usage or a record past the end of the arguments.
+    void drawSpriteBuffer(const graphics::Texture& texture, const SpriteBuffer2D& sprites, const DrawOrder& order = {});
+
+    // Draws the mesh that the GPU wrote into the buffers on the texture, or in plain colors without one, in one draw call, as `drawSpriteBuffer` draws sprites.
+    void drawMeshBuffer(const graphics::Texture& texture, const MeshBuffer2D& mesh, const DrawOrder& order = {});
     void drawNineSlice(const NineSlice& slice, const math::Rect2D& area, math::Color color = math::Color::white(), const DrawOrder& order = {}, float borderScale = 1.0F);
 
     // Draws a vector image in the place, size and look of the sprite, whose texture and source come from the raster of the image at the scale it covers on the screen, made on the task pool and kept in the vector atlas of the renderer. A sprite without a size takes the size of the image. A vector image draws without a part mask.
@@ -296,6 +305,9 @@ class Renderer2D final : public graphics::FrameSource {
     // Lights and occluders belong to lit canvases, and a light draws in the order it was drawn over the lights before it. Disabled lights draw nothing. Both take the coordinates of the canvas, so they throw `std::logic_error` while a transform is pushed.
     void drawLight(const lighting2d::Light& light);
     void drawOccluder(const lighting2d::Occluder& occluder);
+
+    // Draws the lights that the GPU wrote into the buffers in one draw call, in the order of the lights drawn before and after it. Throws what `drawLight` throws, and `std::invalid_argument` for buffers of the wrong usage, a record past the end of the arguments, or a shared light that is directional or casts shadows.
+    void drawLightBuffer(const LightBuffer2D& lights);
 
     // Adds up a soft circle of the radius around every point into a field and draws the surface where the field reaches the threshold, which merges nearby circles into one smooth shape, such as a liquid made of particles.
     void drawMetaballs(std::span<const math::Vec2> points, float radius, const MetaballStyle& style = kDefaultMetaballs, const DrawOrder& order = {});
@@ -414,6 +426,9 @@ class Renderer2D final : public graphics::FrameSource {
     // Returns the length in canvas coordinates of one unit of the destination, a design unit on the screen or a pixel of a render target, so outlines keep their thickness at any zoom. It needs an active canvas.
     [[nodiscard]] float getCanvasUnitSize() const;
 
+    // Returns the length in the coordinates of the next draw of one pixel of the destination, through the transforms pushed on the canvas, so the edges that a buffer draw fades by hand stay one pixel wide. It needs an active canvas.
+    [[nodiscard]] float getPixelSize() const;
+
     // Tells whether the open canvas is lit, the only kind of canvas that takes lights. It needs an active canvas.
     [[nodiscard]] bool isCanvasLit() const;
 
@@ -456,6 +471,11 @@ class Renderer2D final : public graphics::FrameSource {
     // Adds a clip of the scissor of the GPU, a rectangle in canvas coordinates inside the clips around it.
     void openScissor(const math::Rect2D& rect);
     void addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges);
+
+    // Checks a buffer of a buffer draw, which serves the role with the usage, and the draw record of its arguments, then keeps the buffers for the frame and returns their place in it.
+    static void requireUsage(const graphics::Buffer& buffer, bool graphics::Buffer::Usage::* usage, std::string_view role, std::string_view name);
+    static void requireRecord(const graphics::Buffer& arguments, std::size_t offset, std::size_t size);
+    [[nodiscard]] std::int32_t addBufferDraw(graphics::Buffer vertices, graphics::Buffer indices, graphics::Buffer arguments, std::size_t offset);
 
     // Opens the canvas of a group over the open canvas, and closes it again, moving its draws ahead of those of the canvas it drew over, which then opens again, and returns its image.
     void openGroup(GroupScope scope);

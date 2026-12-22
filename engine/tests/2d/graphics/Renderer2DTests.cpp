@@ -22,10 +22,13 @@
 #include "2d/graphics/RendererState.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/LightBuffer2D.hpp"
+#include "haylen/2d/graphics/MeshBuffer2D.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
+#include "haylen/2d/graphics/SpriteBuffer2D.hpp"
 #include "haylen/2d/graphics/TextPath2D.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
@@ -1290,6 +1293,44 @@ TEST(Renderer2DTest, DrawsTextThatChangesEveryFrameWithoutAllocating) {
     const test::AllocationTracker tracker;
     fixture.frames(6);
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// Sprites, a mesh and lights that the GPU writes draw through the records of their buffers, each in one indirect draw of the pass it belongs to, and a buffer of the wrong usage or a record past the end of its arguments is refused before anything draws.
+TEST(Renderer2DTest, DrawsTheSpritesMeshesAndLightsOfBuffersThroughTheirDrawRecords) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
+    const std::array<std::byte, SpriteBuffer2D::kRecordSize> sprite = SpriteBuffer2D::pack(texture, {.position = {10.0F, 10.0F}, .size = {8.0F, 8.0F}});
+    const std::array<std::array<std::byte, MeshBuffer2D::kVertexSize>, 3> corners{MeshBuffer2D::pack({.position = {0.0F, 0.0F}}), MeshBuffer2D::pack({.position = {20.0F, 0.0F}}), MeshBuffer2D::pack({.position = {0.0F, 20.0F}})};
+    const std::array<std::uint32_t, 3> indices{0, 1, 2};
+    const std::array<std::byte, LightBuffer2D::kRecordSize> light = LightBuffer2D::pack({.position = {10.0F, 10.0F}, .radius = 40.0F});
+    const std::array<std::uint32_t, 4> quads{4, 1, 0, 0};
+    const std::array<std::uint32_t, 5> triangles{3, 1, 0, 0, 0};
+    const SpriteBuffer2D sprites{.instances = device.createBuffer(sprite, {.usage = {.vertex = true}}), .arguments = device.createBuffer(std::as_bytes(std::span(quads)), {.usage = {.indirect = true}})};
+    const MeshBuffer2D mesh{.vertices = device.createBuffer(std::as_bytes(std::span(corners)), {.usage = {.vertex = true}}), .indices = device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.index = true}}), .arguments = device.createBuffer(std::as_bytes(std::span(triangles)), {.usage = {.indirect = true}})};
+    const LightBuffer2D lights{.lights = device.createBuffer(light, {.usage = {.vertex = true}}), .arguments = sprites.arguments};
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
+
+    // clang-format off
+    (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
+        renderer.drawSpriteBuffer(texture, sprites);
+        renderer.drawMeshBuffer({}, mesh);
+        renderer.drawLightBuffer(lights);
+        EXPECT_THROW(renderer.drawSpriteBuffer(texture, {.instances = sprites.arguments, .arguments = sprites.arguments}), std::invalid_argument);
+        EXPECT_THROW(renderer.drawSpriteBuffer(texture, {.instances = sprites.instances, .arguments = sprites.arguments, .offset = 4}), std::invalid_argument);
+        EXPECT_THROW(renderer.drawLightBuffer({.light = {.type = lighting2d::Light::Type::Directional}, .lights = lights.lights, .arguments = lights.arguments}), std::invalid_argument);
+    });
+    // clang-format on
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    int indirect = 0;
+    for (const gpu::NullDevice::PassRecord& pass : gpu.getLastFrame().passes) {
+        indirect += pass.indirectDraws;
+    }
+
+    EXPECT_EQ(indirect, 3);
+    EXPECT_THROW((void)LightBuffer2D::pack({.shadows = true}), std::invalid_argument);
 }
 
 } // namespace haylen::graphics2d

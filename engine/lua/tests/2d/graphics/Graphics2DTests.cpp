@@ -231,6 +231,27 @@ TEST_F(Graphics2DTest, DrawsBatchesAndStaticBatches) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawBatch(hero, {{x = 0}}, {layr = 1})").find("Unknown option \"layr\""), std::string::npos);
 }
 
+// Sprites, meshes and lights that the GPU writes draw from the records that the pack functions make, and each draw names the usage that its buffers lack.
+TEST_F(Graphics2DTest, DrawsTheSpritesMeshesAndLightsOfBuffers) {
+    // clang-format off
+    lua(R"(
+        local corners = graphics2d.packMeshVertex({x = 0, y = 0}) .. graphics2d.packMeshVertex({x = 20, y = 0, u = 1}) .. graphics2d.packMeshVertex({x = 0, y = 20, v = 1, color = '#FF0000'})
+        light = graphics2d.packLight({x = 10, y = 10, radius = 40})
+        sprites = {instances = graphics.newBuffer(graphics2d.packSprite(hero, {x = 10, y = 10}), {usage = {'vertex'}}), arguments = graphics.newBuffer(string.pack('<I4I4I4I4', 4, 1, 0, 0), {usage = {'indirect'}})}
+        mesh = {vertices = graphics.newBuffer(corners, {usage = {'vertex'}}), indices = graphics.newBuffer(string.pack('<I4I4I4', 0, 1, 2), {usage = {'index'}}), arguments = graphics.newBuffer(string.pack('<I4I4I4I4I4', 3, 1, 0, 0, 0), {usage = {'indirect'}})}
+        lights = {light = {radius = 40}, lights = graphics.newBuffer(light, {usage = {'vertex'}}), arguments = sprites.arguments}
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return #graphics2d.packSprite(hero, {}) .. ' ' .. #graphics2d.packMeshVertex({}) .. ' ' .. #light"), "48 20 144");
+    EXPECT_EQ(render("graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#333333'}) graphics2d.drawSpriteBuffer(hero, sprites, {layer = 1}) graphics2d.drawMeshBuffer(nil, mesh) graphics2d.drawLightBuffer(lights) pixel = graphics2d.pixelSize()"), "nil");
+    EXPECT_EQ(lua("return tostring(pixel > 0)"), "true");
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.drawSpriteBuffer(hero, {instances = sprites.arguments, arguments = sprites.arguments})").find("The sprite records of a buffer draw lie in a buffer of the usage \"vertex\"."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.drawMeshBuffer(nil, {vertices = mesh.vertices, indices = mesh.indices, arguments = sprites.arguments})").find("The draw record of a buffer draw takes 20 bytes of its arguments"), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.drawSpriteBuffer(hero, {instances = sprites.instances, arguments = sprites.arguments, offset = -4})").find("The \"offset\" of \"graphics2d.drawSpriteBuffer\" must not be negative."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.drawSpriteBuffer(hero, {instances = sprites.instances, arguments = sprites.arguments, count = 1})").find("Unknown option \"count\""), std::string::npos);
+    EXPECT_NE(lua("graphics2d.packLight({type = 'directional'})").find("A light of a light buffer is a point or spot light without shadows"), std::string::npos);
+}
+
 TEST_F(Graphics2DTest, ControlsCameras) {
     lua("camera = graphics2d.newCamera()");
     EXPECT_EQ(lua("return camera.viewSize.x .. 'x' .. camera.viewSize.y .. ' ' .. camera.anchor .. ' ' .. camera.zoom.x"), "1920.0x1080.0 center 1.0");
