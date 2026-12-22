@@ -578,6 +578,7 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     described.desc.textures = described.textures;
     described.desc.samplers = described.samplers;
     described.desc.pairs = described.pairs;
+    described.desc.views = (program.requirements & ShaderPackage::kMultiviewRequirement) != 0 ? gpu::Device::kMultiviewViews : 1;
     described.desc.label = label;
 
     // The device of the headless platform runs no code, so a compute program reaches it with the entry of its stage alone.
@@ -713,6 +714,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
     made.compute = info.compute;
     made.workgroupSize = layout.workgroupSize;
+    made.views = described.desc.views;
     for (const Block& block : layout.blocks) {
         made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
         made.blocks.push_back(block.slot);

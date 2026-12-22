@@ -300,6 +300,69 @@ TEST_F(NullDeviceTest, ChecksTheAttachmentsOfPassesAndThePipelinesDrawnInThem) {
     device.commit();
 }
 
+// A pass of two views draws offscreen into two layers of arrays, or of cubes on a device with image views, only with the pipelines of programs of two views, which draw nowhere else, and the record of the pass keeps its views.
+TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
+    NullDevice device;
+    const Device::Image layers = device.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "layers"});
+    const Device::Image depth = device.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 2, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "depth"});
+    const Device::Image cube = device.makeImage({.type = Device::TextureType::Cube, .width = 8, .height = 8, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cube"});
+    const Device::Image flat = device.makeImage({.width = 8, .height = 8, .kind = Device::ImageKind::RenderTarget, .label = "flat"});
+
+    const std::array<Device::ColorAttachment, 1> both{{{.image = layers, .layer = 1}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = both, .views = 3}); }), gpu::ContractError::Rule::PassAttachments);
+    const std::array<Device::ColorAttachment, 1> pastTheEnd{{{.image = layers, .layer = 2}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = pastTheEnd, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    const std::array<Device::ColorAttachment, 1> flatColor{{{.image = flat}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = flatColor, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.views = 3, .label = "three"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.compute = {.entry = "main"}, .views = Device::kMultiviewViews, .label = "compute"}); }), gpu::ContractError::Rule::Program);
+    const Device::Program program = device.makeProgram({.views = Device::kMultiviewViews, .label = "views"});
+    const std::array<Device::ColorTarget, 1> targets{};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "swapchain"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = targets, .sampleCount = 4, .label = "samples"}); }), gpu::ContractError::Rule::Pipeline);
+    const Device::Pipeline views = device.makePipeline({.program = program, .colors = targets, .depthStencil = {.format = Device::PixelFormat::Depth32Float}, .label = "views"});
+    const Device::Pipeline single = device.makePipeline({.program = device.makeProgram({.label = "single"}), .colors = targets, .depthStencil = {.format = Device::PixelFormat::Depth32Float}, .label = "single"});
+
+    device.beginPass({.colors = both, .depthStencil = Device::DepthStencilAttachment{.image = depth}, .views = Device::kMultiviewViews});
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(single); }), gpu::ContractError::Rule::PassAttachments);
+    device.applyPipeline(views);
+    device.draw(0, 3, 1);
+    device.endPass();
+    device.beginPass({.colors = flatColor, .depthStencil = Device::DepthStencilAttachment{.image = device.makeImage({.width = 8, .height = 8, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "flat-depth"})}});
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(views); }), gpu::ContractError::Rule::PassAttachments);
+    device.endPass();
+    device.commit();
+    ASSERT_EQ(device.getLastFrame().passes.size(), 2U);
+    EXPECT_EQ(device.getLastFrame().passes.front().views, Device::kMultiviewViews);
+    EXPECT_EQ(device.getLastFrame().passes.back().views, 1);
+
+    const std::array<Device::ColorAttachment, 1> faces{{{.image = cube, .layer = 4}}};
+    EXPECT_NO_THROW(device.beginPass({.colors = faces, .views = Device::kMultiviewViews}));
+    device.endPass();
+    device.commit();
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.imageViews = false;
+    NullDevice withoutViews(Language::None, capabilities);
+    const Device::Image arrayed = withoutViews.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "arrayed"});
+    const Device::Image faced = withoutViews.makeImage({.type = Device::TextureType::Cube, .width = 8, .height = 8, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "faced"});
+    const std::array<Device::ColorAttachment, 1> arrayedColor{{{.image = arrayed}}};
+    const std::array<Device::ColorAttachment, 1> facedColor{{{.image = faced}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)withoutViews.beginPass({.colors = facedColor, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_NO_THROW(withoutViews.beginPass({.colors = arrayedColor, .views = Device::kMultiviewViews}));
+    withoutViews.endPass();
+
+    capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.multiview = false;
+    NullDevice oneView(Language::None, capabilities);
+    const Device::Image oneViewLayers = oneView.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "layers"});
+    const std::array<Device::ColorAttachment, 1> oneViewColor{{{.image = oneViewLayers}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)oneView.makeProgram({.views = Device::kMultiviewViews, .label = "views"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)oneView.beginPass({.colors = oneViewColor, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+}
+
 // An asynchronous pipeline that the device still compiles draws nothing, a pass applies it once it compiled, and the swapchain takes no asynchronous pipeline.
 TEST_F(NullDeviceTest, AppliesAnAsynchronousPipelineOnlyOnceItCompiled) {
     NullDevice device;

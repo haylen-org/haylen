@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -182,13 +183,22 @@ std::uint32_t Shader::getVersion() const {
 }
 
 // The programs of a shader go to the graveyard of the device that made them, once its contents change or its last handle goes.
-const Shader::Program& Shader::getProgram(Device& device, std::string_view program) const {
+const Shader::Program& Shader::getProgram(Device& device, std::string_view program, int views) const {
     ShaderResource& shader = getWritable();
     if (shader.graveyard.expired()) {
         shader.graveyard = device.state->graveyard;
     }
 
-    return shader.getProgram(device.getGpu(), device.getPreparations(), program);
+    const Program& made = shader.getProgram(device.getGpu(), device.getPreparations(), program);
+    if (made.views == views) {
+        return made;
+    }
+
+    if (made.views != 1) {
+        throw std::runtime_error(std::format("The shader \"{}\" draws the program \"{}\" only in passes of two views, since its vertex stage requires \"multiview\", and it is drawn in a pass of one view here. Draw it with a shader whose stages require no \"multiview\".", shader.name, program));
+    }
+
+    throw std::runtime_error(std::format("The shader \"{}\" draws the program \"{}\" in passes of one view, and it is drawn in a pass of {} views here. Declare \"@requires multiview\" in its vertex stage.", shader.name, program, views));
 }
 
 std::optional<int> Shader::findAttribute(Device& device, std::string_view program, std::string_view input) const {

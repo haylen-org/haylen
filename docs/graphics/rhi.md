@@ -173,6 +173,24 @@ Every device checks the transient rules whether its memory holds the image or no
 | OpenGL, OpenGL ES and WebGL2 | None, since `glBlitFramebuffer` resolves depth in a way that each driver chooses and no mode names. | Ordinary images, which the passes invalidate. |
 | WebGPU | None, since WebGPU has no depth resolve. | Textures that render alone, with no other usage. |
 
+### Passes of two views
+
+A pass of two views draws every draw once for each view, into a layer of each attachment for each view, such as the two eyes of a headset or two faces of a cube, so the GPU runs the work of the draw for both views in one go. Its `PassDesc` sets `views` to `Device::kMultiviewViews`, which is 2, and the layer of each attachment is the layer of the first view, with the second view in the layer after it. Only a device with `Capabilities::multiview` takes such a pass. Its attachments are layers of arrays, or of cubes and cube arrays on a device with `Capabilities::imageViews`, since OpenGL attaches the views of an array alone and reaches the faces of a cube through an array view of them. A pass of two views is offscreen, of one sample and without resolves, since multisampled images are flat, and its depth takes a later layer only with `Capabilities::depthLayers`.
+
+Only the pipelines of programs of two views draw in such a pass, and they draw nowhere else. The `ProgramDesc` of such a program sets `views` to 2, which the graphics context does for every program whose vertex stage declares `@requires multiview` in the [shader language](shaders.md#requirements), and its vertex stage reads `gl_ViewIndex`, such as the matrix of each eye from a uniform array.
+
+```cpp
+const gpu::Device::Image eyes = device.makeImage({.type = gpu::Device::TextureType::Array, .width = 1832, .height = 1920, .layers = 2, .kind = gpu::Device::ImageKind::RenderTarget, .label = "eyes"});
+const std::array<gpu::Device::ColorAttachment, 1> colors{{{.image = eyes, .layer = 0, .clear = math::Color::black()}}};
+device.beginPass({.colors = colors, .label = "eyes", .views = gpu::Device::kMultiviewViews});
+device.applyPipeline(stereo);
+device.applyUniforms(0, std::as_bytes(std::span(viewProjections)));
+device.draw(0, vertexCount, 1);
+device.endPass();
+```
+
+Each graphics API draws the views its own way. Vulkan sets the mask of the views in the rendering info or the render pass, OpenGL, OpenGL ES and WebGL2 attach the layers through `glFramebufferTextureMultiviewOVR`, and Metal draws every instance once for each view into the layer of its view through layered rendering, with the first view and the count of views in the vertex buffer 24, which the compiled vertex stage reads. Direct3D 12 draws the views of a pass through view instancing only with programs of shader model 6.1, which the compiler does not write yet, so Direct3D 11, Direct3D 12 and WebGPU, which has no views, report no capability, and a renderer draws one pass for each view there.
+
 ## Uploads
 
 Two calls bring data from the CPU into a frame:
@@ -501,7 +519,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `externalImages` | Whether `importImage` takes the textures of other owners, as the section [images of other owners](#images-of-other-owners) describes. |
 | `externalFramebuffers` | Whether `importImage` takes the framebuffers of other owners, which only OpenGL, OpenGL ES and WebGL2 have. |
 | `foveatedImages` | Whether `importImage` takes the foveation of the owner of a texture in `foveation` of `ExternalImage`, which only Metal has, on a GPU whose rasterization rate maps take one layer. Every other device refuses a foveation with `gpu::ContractError`. |
-| `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need. No device of the engine draws such passes yet, so every device reports `false`. |
+| `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need, as the section [passes of two views](#passes-of-two-views) describes. Vulkan has it with the feature `multiview`, Metal on the Apple5 and Mac2 families, OpenGL and OpenGL ES with `GL_OVR_multiview2`, WebGL2 with `OVR_multiview2`, and Direct3D 11, Direct3D 12 and WebGPU lack it. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
 
@@ -696,6 +714,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |
 | Range of depth | 0 to 1 | 0 to 1 | 0 to 1 | 0 to 1 with `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control`, -1 to 1 without | 0 to 1 with `GL_EXT_clip_control`, -1 to 1 without | 0 to 1 with `EXT_clip_control`, -1 to 1 without | 0 to 1 |
+| Passes of two views | The Apple5 and Mac2 families, through layered rendering | No | With the feature `multiview` | With `GL_OVR_multiview2` | With `GL_OVR_multiview2` | With `OVR_multiview2` | No |
 | Images of other owners | Textures, with the foveation of their owner | Textures | Textures | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
 | Frame capture | The frame capture of Metal in the Debug runs of `haylen app run` | PIX or RenderDoc on Direct3D 12, RenderDoc on Direct3D 11, when one launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | No | No |
 | Vertical sync off | On macOS and Mac Catalyst | Yes, with tearing where the display allows it | Mailbox or immediate where the surface offers them | Swap interval 0 | Swap interval 0 | The swap interval that SDL hands the page | No, the browser paces the canvas |

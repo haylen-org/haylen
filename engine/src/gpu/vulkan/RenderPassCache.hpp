@@ -17,7 +17,7 @@ namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The render passes and framebuffers of a device whose GPU lacks dynamic rendering. A render pass is made once for each choice of formats, sample counts, load and store actions and resolves, and a framebuffer once for each render pass, set of image views and size. The attachments keep their layouts through a pass, since the device moves them in and out of those layouts with barriers of its own. A pass that resolves its depth is made through the second version of render passes, which a GPU that resolves depth has, and every other pass through the first.
+// The render passes and framebuffers of a device whose GPU lacks dynamic rendering. A render pass is made once for each choice of formats, sample counts, load and store actions, resolves and views, and a framebuffer once for each render pass, set of image views and size. The attachments keep their layouts through a pass, since the device moves them in and out of those layouts with barriers of its own. A pass that resolves its depth is made through the second version of render passes, which a GPU that resolves depth has, and every other pass through the first.
 class RenderPassCache final {
   public:
     struct Attachment {
@@ -31,11 +31,12 @@ class RenderPassCache final {
         friend bool operator==(const Attachment&, const Attachment&) = default;
     };
 
-    // The color attachments, the formats of the images that resolve them or `VK_FORMAT_UNDEFINED` for none, the depth and stencil attachment, whose format is undefined when the pass has none, and the format of the image that resolves its depth by its mode, undefined for none.
+    // The color attachments, the formats of the images that resolve them or `VK_FORMAT_UNDEFINED` for none, the mask of the views that the pass draws, none for one view, the depth and stencil attachment, whose format is undefined when the pass has none, and the format of the image that resolves its depth by its mode, undefined for none.
     struct PassKey {
         std::array<Attachment, Device::kMaxColorTargets> colors{};
         std::array<VkFormat, Device::kMaxColorTargets> resolves{};
         std::uint32_t colorCount = 0;
+        std::uint32_t viewMask = 0;
         Attachment depth{};
         VkFormat depthResolve = VK_FORMAT_UNDEFINED;
         VkResolveModeFlagBits depthResolveMode = VK_RESOLVE_MODE_NONE;

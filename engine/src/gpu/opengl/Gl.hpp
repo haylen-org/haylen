@@ -321,6 +321,8 @@ class Gl final {
         bool compute = false;
         // Whether renderbuffers take their storage from images of EGL, such as the buffers that the compositor of Android shows.
         bool eglImage = false;
+        // Whether framebuffers draw several views at once into layers of an array texture, through `GL_OVR_multiview2` or the extension `OVR_multiview2` of WebGL2.
+        bool multiview = false;
     };
 
     // Loads every entry point of the flavour from the context, which must be current, and throws `std::runtime_error` when the context is older than the flavour needs or lacks one of them.
@@ -417,6 +419,7 @@ class Gl final {
     void (*bindFramebuffer)(Enum target, Uint framebuffer) = nullptr;
     void (*framebufferTexture2D)(Enum target, Enum attachment, Enum textureTarget, Uint texture, Int level) = nullptr;
     void (*framebufferTextureLayer)(Enum target, Enum attachment, Uint texture, Int level, Int layer) = nullptr;
+    void (*framebufferTextureMultiview)(Enum target, Enum attachment, Uint texture, Int level, Int baseView, Sizei views) = nullptr;
     void (*framebufferRenderbuffer)(Enum target, Enum attachment, Enum renderbufferTarget, Uint renderbuffer) = nullptr;
     Enum (*checkFramebufferStatus)(Enum target) = nullptr;
     void (*blitFramebuffer)(Int sourceX0, Int sourceY0, Int sourceX1, Int sourceY1, Int destinationX0, Int destinationY0, Int destinationX1, Int destinationY1, Bitfield mask, Enum filter) = nullptr;

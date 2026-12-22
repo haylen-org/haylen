@@ -29,6 +29,11 @@ Gl::Uint FramebufferCache::get(const Key& key, std::string_view label) {
 }
 
 void FramebufferCache::attach(Gl::Enum point, const Attachment& attachment) {
+    if (attachment.views != 1) {
+        gl.framebufferTextureMultiview(Gl::kDrawFramebuffer, point, attachment.name, attachment.mipLevel, attachment.layer, attachment.views);
+        return;
+    }
+
     switch (attachment.target) {
     case Gl::kRenderbuffer:
         gl.framebufferRenderbuffer(Gl::kDrawFramebuffer, point, Gl::kRenderbuffer, attachment.name);

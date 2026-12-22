@@ -20,6 +20,12 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
         throw ContractError(ContractError::Rule::Program);
     }
 
+    // A render program draws one view, or every view of a pass of several views on a device that draws them.
+    const bool multiview = desc.views == Device::kMultiviewViews && !compute && capabilities.multiview;
+    if (desc.views != 1 && !multiview) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
     for (const Device::BlockBinding& block : desc.blocks) {
         const bool read = compute ? block.stages.compute && !block.stages.vertex && !block.stages.fragment : (block.stages.vertex || block.stages.fragment) && !block.stages.compute;
         if (!read || block.slot < 0 || block.slot >= static_cast<int>(Device::kMaxBlocks) || block.size == 0 || block.size > capabilities.maxUniformBlockSize || block.binding < 0) {
@@ -213,7 +219,7 @@ void ProgramSlots::checkSets(const Device::ProgramDesc& desc, const Sets& sets) 
 }
 
 ProgramSlots::Description ProgramSlots::describe(const Device::ProgramDesc& desc) noexcept {
-    Description description{.compute = desc.isCompute()};
+    Description description{.compute = desc.isCompute(), .views = desc.views};
     for (const Device::BlockBinding& block : desc.blocks) {
         description.blocks |= 1U << static_cast<unsigned>(block.slot);
         description.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;

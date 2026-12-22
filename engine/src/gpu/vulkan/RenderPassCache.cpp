@@ -92,7 +92,9 @@ VkRenderPass RenderPassCache::makeRenderPass(const PassKey& key) const {
         return makeDepthResolvePass(key, std::span(attachments.data(), count), subpass);
     }
 
-    const VkRenderPassCreateInfo info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO, .pNext = nullptr, .flags = 0, .attachmentCount = count, .pAttachments = attachments.data(), .subpassCount = 1, .pSubpasses = &subpass, .dependencyCount = 0, .pDependencies = nullptr};
+    // A pass of several views draws each of them into the layer of its index in every attachment.
+    const VkRenderPassMultiviewCreateInfo multiview{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_MULTIVIEW_CREATE_INFO, .pNext = nullptr, .subpassCount = 1, .pViewMasks = &key.viewMask, .dependencyCount = 0, .pViewOffsets = nullptr, .correlationMaskCount = 0, .pCorrelationMasks = nullptr};
+    const VkRenderPassCreateInfo info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO, .pNext = key.viewMask != 0 ? &multiview : nullptr, .flags = 0, .attachmentCount = count, .pAttachments = attachments.data(), .subpassCount = 1, .pSubpasses = &subpass, .dependencyCount = 0, .pDependencies = nullptr};
     VkRenderPass pass = VK_NULL_HANDLE;
     Context::check(context.getFunctions().vkCreateRenderPass(context.getDevice(), &info, nullptr, &pass), "make a render pass");
     return pass;
@@ -126,7 +128,7 @@ VkRenderPass RenderPassCache::makeDepthResolvePass(const PassKey& key, std::span
         .pNext = &resolve,
         .flags = 0,
         .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
-        .viewMask = 0,
+        .viewMask = key.viewMask,
         .inputAttachmentCount = 0,
         .pInputAttachments = nullptr,
         .colorAttachmentCount = subpass.colorAttachmentCount,

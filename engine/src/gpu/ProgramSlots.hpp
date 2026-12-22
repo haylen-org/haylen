@@ -38,6 +38,7 @@ class ProgramSlots final {
     // What a device keeps of the slots of a program to check the draws and dispatches that read them: whether it is a compute program, the slots of its uniform blocks with the bytes of each, the slots of its storage buffers with the fewest bytes that each reads and those it writes, the slots of its storage images with what each takes, and the texture and sampler slots of each stage.
     struct Description {
         bool compute = false;
+        int views = 1;
         std::uint32_t blocks = 0;
         std::array<std::uint32_t, Device::kMaxBlocks> blockSizes{};
         std::uint32_t storageBuffers = 0;
@@ -82,7 +83,7 @@ class ProgramSlots final {
 
     ProgramSlots() = delete;
 
-    // Throws `ContractError` of the rule `Program` for a compute program that `checkCompute` refuses, storage images of a render program, a binding of a stage that the kind of the program lacks, a writable storage buffer of a render program, for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
+    // Throws `ContractError` of the rule `Program` for a compute program that `checkCompute` refuses, storage images of a render program, a program of other views than one, or than `Device::kMultiviewViews` for a render program on a device with `Capabilities::multiview`, a binding of a stage that the kind of the program lacks, a writable storage buffer of a render program, for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
     [[nodiscard]] static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Language language);
 
     // Throws `ContractError` of the rule `Program` for a binding number outside the range of its kind, and for two bindings of one kind and one stage at one number where the registers are distinct.

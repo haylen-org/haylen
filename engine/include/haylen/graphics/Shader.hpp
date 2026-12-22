@@ -75,7 +75,7 @@ class Shader final {
         std::string group;
     };
 
-    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws and dispatches fill and leave the others empty: its uniform blocks, its storage buffers, the storage images of a compute program, its textures, and every sampler it declares with the texture whose sampler it takes. A compute program runs in workgroups of the size of its code.
+    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws and dispatches fill and leave the others empty: its uniform blocks, its storage buffers, the storage images of a compute program, its textures, and every sampler it declares with the texture whose sampler it takes. A compute program runs in workgroups of the size of its code, and a render program draws in the passes of its views, two where its vertex stage requires `multiview` and one otherwise.
     struct Program {
         GpuObject<gpu::Device::Program> program;
         std::array<std::uint32_t, gpu::Device::kMaxBlocks> blockSizes{};
@@ -86,6 +86,7 @@ class Shader final {
         std::vector<std::pair<int, int>> samplers;
         bool compute = false;
         std::array<int, 3> workgroupSize{};
+        int views = 1;
     };
 
     Shader() = default;
@@ -142,8 +143,8 @@ class Shader final {
     // Grows every time the shader takes new contents.
     [[nodiscard]] std::uint32_t getVersion() const;
 
-    // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it, after the decode of its code that `request` starts, which it waits for when it has not finished. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, `ShaderPackageError` when its code does not decode, and `std::runtime_error` when the device rejects it.
-    [[nodiscard]] const Program& getProgram(Device& device, std::string_view program) const;
+    // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it, after the decode of its code that `request` starts, which it waits for when it has not finished. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, `ShaderPackageError` when its code does not decode, and `std::runtime_error` when the device rejects it or the program draws in passes of other views than the pass of the caller.
+    [[nodiscard]] const Program& getProgram(Device& device, std::string_view program, int views = 1) const;
 
     // Returns the location of the vertex input of the name in the program as the device reads it, or nothing when the program reads no such input there. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device.
     [[nodiscard]] std::optional<int> findAttribute(Device& device, std::string_view program, std::string_view input) const;

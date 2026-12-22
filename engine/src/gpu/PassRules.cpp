@@ -5,8 +5,13 @@
 
 namespace haylen::gpu {
 
-void PassRules::checkCount(const Device::PassDesc& desc) {
+void PassRules::checkCount(const Device::PassDesc& desc, const Device::Capabilities& capabilities) {
     if (desc.colors.size() > Device::kMaxColorTargets) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+
+    const bool multiview = desc.views == Device::kMultiviewViews && capabilities.multiview;
+    if (desc.views != 1 && !multiview) {
         throw ContractError(ContractError::Rule::PassAttachments);
     }
 }
@@ -50,7 +55,7 @@ void PassRules::checkDepthStencil(const Device::DepthStencilAttachment& depthSte
 
     checkLevel(image, depthStencil.mipLevel, depthStencil.layer, extent);
 
-    if (depthStencil.layer > 0 && !capabilities.depthLayers) {
+    if ((depthStencil.layer > 0 || extent.views != 1) && !capabilities.depthLayers) {
         throw ContractError(ContractError::Rule::PassAttachments);
     }
 
@@ -73,22 +78,33 @@ void PassRules::checkDepthStencil(const Device::DepthStencilAttachment& depthSte
     checkResolve(image, depthStencil.mipLevel, *resolve, depthStencil.resolveMipLevel, depthStencil.resolveLayer);
 }
 
-// Every attachment of a pass has the size of the first one at its mip level and its sample count.
+// Every attachment of a pass has the size of the first one at its mip level and its sample count, and a pass of several views draws into a layer for each view from the layer of the attachment.
 void PassRules::checkLevel(const ImageRules::Description& image, int mipLevel, int layer, Extent& extent) {
     if (mipLevel < 0 || mipLevel >= image.mipLevels) {
         throw ContractError(ContractError::Rule::PassAttachments);
     }
 
     const ImageInfo::Extent level = image.getLevelExtent(mipLevel);
-    if (layer < 0 || layer >= level.depth) {
+    if (layer < 0 || layer + extent.views > level.depth) {
         throw ContractError(ContractError::Rule::PassAttachments);
     }
 
     if (extent.width == 0) {
-        extent = {.width = level.width, .height = level.height, .sampleCount = image.sampleCount};
+        extent = {.width = level.width, .height = level.height, .sampleCount = image.sampleCount, .views = extent.views};
     }
 
     if (level.width != extent.width || level.height != extent.height || image.sampleCount != extent.sampleCount) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+}
+
+void PassRules::checkViews(const ImageRules::Description& image, const Extent& extent, const Device::Capabilities& capabilities) {
+    if (extent.views == 1) {
+        return;
+    }
+
+    const bool cube = image.type == Device::TextureType::Cube || image.type == Device::TextureType::CubeArray;
+    if (image.type != Device::TextureType::Array && !(cube && capabilities.imageViews)) {
         throw ContractError(ContractError::Rule::PassAttachments);
     }
 }

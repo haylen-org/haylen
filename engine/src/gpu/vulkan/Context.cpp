@@ -220,9 +220,10 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     VkPhysicalDevicePresentWaitFeaturesKHR presentWaitFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .pNext = nullptr, .presentWait = VK_FALSE};
     VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &presentWaitFeatures, .presentId = VK_FALSE};
     VkPhysicalDeviceDynamicRenderingFeatures renderingFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_FALSE};
-    VkPhysicalDeviceFeatures2 supported{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = nullptr, .features = {}};
+    VkPhysicalDeviceMultiviewFeatures multiviewFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_FALSE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
+    VkPhysicalDeviceFeatures2 supported{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &multiviewFeatures, .features = {}};
     const bool canRender = apiVersion >= VK_API_VERSION_1_3 || renderingExtension;
-    void** supportedTail = &supported.pNext;
+    void** supportedTail = &multiviewFeatures.pNext;
     if (canRender) {
         *supportedTail = &renderingFeatures;
         supportedTail = &renderingFeatures.pNext;
@@ -243,6 +244,8 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         std::erase_if(extensions, [](const char* name) { return std::strcmp(name, VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) == 0; });
     }
 
+    // The passes of several views of Vulkan 1.1 draw every view of a draw at once where the GPU has them.
+    multiview = multiviewFeatures.multiview == VK_TRUE;
     astcHdr = canAstcHdr && astcHdrFeatures.textureCompressionASTC_HDR == VK_TRUE;
     if (astcHdr && astcHdrExtension) {
         extensions.push_back(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME);
@@ -265,8 +268,14 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     VkPhysicalDevicePresentWaitFeaturesKHR enabledPresentWait{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .pNext = nullptr, .presentWait = VK_TRUE};
     VkPhysicalDevicePresentIdFeaturesKHR enabledPresentId{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &enabledPresentWait, .presentId = VK_TRUE};
     VkPhysicalDeviceDynamicRenderingFeatures enabledRendering{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_TRUE};
+    VkPhysicalDeviceMultiviewFeatures enabledMultiview{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_TRUE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
     VkPhysicalDeviceFeatures2 enabled{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = nullptr, .features = enabledFeatures};
     void** enabledTail = &enabled.pNext;
+    if (multiview) {
+        *enabledTail = &enabledMultiview;
+        enabledTail = &enabledMultiview.pNext;
+    }
+
     if (dynamicRendering) {
         *enabledTail = &enabledRendering;
         enabledTail = &enabledRendering.pNext;

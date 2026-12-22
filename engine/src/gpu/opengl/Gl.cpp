@@ -4,7 +4,21 @@
 #include <stdexcept>
 
 #if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
 #include <webgl/webgl2.h>
+
+// The browser offers the views of a framebuffer through the extension "OVR_multiview2" of WebGL2, which Emscripten neither lists nor binds, so the device turns it on and attaches through it itself.
+// clang-format off
+EM_JS(int, haylen_js_enables_webgl_multiview, (), {
+    const context = GL.currentContext.GLctx;
+    context.haylenMultiview = context.getExtension("OVR_multiview2");
+    return context.haylenMultiview ? 1 : 0;
+});
+
+EM_JS(void, haylen_js_framebuffer_texture_multiview, (std::uint32_t target, std::uint32_t attachment, std::uint32_t texture, std::int32_t level, std::int32_t baseView, std::int32_t views), {
+    GL.currentContext.GLctx.haylenMultiview.framebufferTextureMultiviewOVR(target, attachment, GL.textures[texture], level, baseView, views);
+});
+// clang-format on
 #endif
 
 namespace haylen::gpu::opengl {
@@ -91,6 +105,7 @@ void Gl::readFeatures() {
         features.textureView = true;
         features.multisampledTextures = true;
         features.compute = true;
+        features.multiview = hasExtension("GL_OVR_multiview2");
         return;
     }
 
@@ -112,6 +127,9 @@ void Gl::readFeatures() {
         features.bptc = hasExtension("GL_EXT_texture_compression_bptc");
         features.etc2 = hasExtension("GL_WEBGL_compressed_texture_etc");
         features.astc = hasExtension("GL_WEBGL_compressed_texture_astc");
+#if defined(__EMSCRIPTEN__)
+        features.multiview = haylen_js_enables_webgl_multiview() != 0;
+#endif
         return;
     }
 
@@ -123,6 +141,7 @@ void Gl::readFeatures() {
     features.astc = version >= 32 || hasExtension("GL_KHR_texture_compression_astc_ldr");
     features.astcHdr = hasExtension("GL_KHR_texture_compression_astc_hdr");
     features.borderClamp = version >= 32 || hasExtension("GL_EXT_texture_border_clamp") || hasExtension("GL_OES_texture_border_clamp");
+    features.multiview = hasExtension("GL_OVR_multiview2");
 
     // Cube arrays belong to OpenGL ES 3.2 alone, since the GLSL ES of a program that samples one is version 3.20, multisampled textures to OpenGL ES 3.1, whose GLSL ES 3.10 reads their samples, and views of textures come only with an extension of OpenGL ES 3.1.
     features.cubeArrays = version >= 32;
@@ -355,6 +374,16 @@ void Gl::loadOptional(GlContext& context) {
         bindSuffixed(context, textureView, "glTextureView", suffixes.textureView);
         features.textureView = textureView != nullptr;
     }
+
+    if (features.multiview && isWeb()) {
+#if defined(__EMSCRIPTEN__)
+        framebufferTextureMultiview = &haylen_js_framebuffer_texture_multiview;
+#endif
+    } else if (features.multiview) {
+        bindSuffixed(context, framebufferTextureMultiview, "glFramebufferTextureMultiviewOVR", "");
+    }
+
+    features.multiview = framebufferTextureMultiview != nullptr;
 
     if (features.multisampledTextures) {
         bindSuffixed(context, texStorage2DMultisample, "glTexStorage2DMultisample", "");

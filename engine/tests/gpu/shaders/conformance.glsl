@@ -125,6 +125,25 @@ void main() {
 }
 @end
 
+// Draws the instance of a pass of two views over the left or the right half of the target in the color of its view, at full strength for the first instance and at half for the second, with the corners of two triangles from arithmetic.
+@vs views_vs
+@requires multiview
+layout(binding=0) uniform views_params {
+    vec4 view_colors[2];
+};
+
+out vec4 tint;
+
+void main() {
+    int corner = gl_VertexIndex;
+    float x = float(corner == 1 || corner == 3 || corner == 4);
+    float y = float(corner == 2 || corner == 4 || corner == 5);
+    gl_Position = vec4(float(gl_InstanceIndex) + x - 1.0, y * 2.0 - 1.0, 0.0, 1.0);
+    float strength = gl_InstanceIndex == 0 ? 1.0 : 0.5;
+    tint = vec4(view_colors[gl_ViewIndex].rgb * strength, 1.0);
+}
+@end
+
 @fs plane_fs
 in vec4 tint;
 out vec4 frag_color;
@@ -358,6 +377,7 @@ void main() {
 @program tinted moved_vs tinted_fs
 @program plane plane_vs plane_fs
 @program depth plane_vs depth_fs
+@program views views_vs plane_fs
 @program textured fullscreen_vs textured_fs
 @program implicit fullscreen_vs implicit_fs
 @program array fullscreen_vs array_fs

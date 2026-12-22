@@ -398,6 +398,9 @@ class Device {
     static constexpr std::size_t kMaxStorageImages = 4;
     static constexpr std::size_t kMaxAttributes = 16;
 
+    // The views that a pass of several views draws at once, such as the two eyes of a headset, which the vertex stages of programs that require `multiview` read as `gl_ViewIndex`.
+    static constexpr int kMultiviewViews = 2;
+
     // The offsets of the uniform buffers that blocks read are multiples of this many bytes, the strictest alignment of the graphics APIs.
     static constexpr std::size_t kUniformBufferAlignment = 256;
 
@@ -484,7 +487,7 @@ class Device {
         // Whether programs whose fragment stages require `subgroups` run, with the basic, vote, arithmetic, ballot and shuffle functions of subgroups: Vulkan 1.1 devices that have them in fragment stages, Metal on GPUs of the families Apple 7 and Mac 2 and WebGPU with the feature `subgroups`, while Direct3D 11, Direct3D 12 with the shaders of shader model 5.0, OpenGL, OpenGL ES and WebGL2 lack them.
         bool subgroups = false;
 
-        // Whether programs whose vertex stages require `multiview` run, in passes that draw two views at once, which no device of the engine draws yet.
+        // Whether passes draw `kMultiviewViews` views at once with programs whose vertex stages require `multiview`: Vulkan, Metal on GPUs with layered rendering, OpenGL and OpenGL ES with `GL_OVR_multiview2` and WebGL2 with `OVR_multiview2`, while Direct3D 11, Direct3D 12, whose view instancing needs shaders of a newer shader model than the packages carry, and WebGPU lack them.
         bool multiview = false;
 
         // Whether the device draws into the textures that `importImage` takes, and into the framebuffers of an owner outside it, which only the devices of OpenGL, OpenGL ES and WebGL2 have.
@@ -657,7 +660,7 @@ class Device {
         std::string_view name{};
     };
 
-    // A render program runs its vertex and fragment stages, and a compute program its compute stage alone, in workgroups of the size that its code declares and that the program repeats, whose bindings all lie in the compute stage. Only a compute program takes storage images and writable storage buffers.
+    // A render program runs its vertex and fragment stages, and a compute program its compute stage alone, in workgroups of the size that its code declares and that the program repeats, whose bindings all lie in the compute stage. Only a compute program takes storage images and writable storage buffers. A render program whose vertex stage requires `multiview` draws `kMultiviewViews` views, on a device with `Capabilities::multiview`, and every other program one.
     struct ProgramDesc {
         StageCode vertex{};
         StageCode fragment{};
@@ -670,6 +673,7 @@ class Device {
         std::span<const TextureBinding> textures{};
         std::span<const SamplerBinding> samplers{};
         std::span<const TexturePair> pairs{};
+        int views = 1;
         std::string_view label{};
 
         [[nodiscard]] bool isCompute() const noexcept {
@@ -782,7 +786,7 @@ class Device {
         DepthResolve resolveMode = DepthResolve::SampleZero;
     };
 
-    // A pass draws into the swapchain of a surface when it names no attachment, the window for the surface 0 or a surface that `addSurface` made, clearing its color, depth and stencil as its loads say. The swapchain passes of a frame into one surface follow one another, since a device may present a surface once a pass into another surface leaves it. A swapchain pass that keeps the contents keeps the depth, the stencil and the multisampled color only when it directly follows the swapchain pass of the same surface whose contents it keeps, with no debug group pushed or popped and no write into a dynamic buffer or copy of buffers between them. After an offscreen pass, a debug group, such a write or a copy between them, a window of one sample keeps its color alone, and a multisampled window keeps no color, so a renderer of a multisampled window draws the offscreen passes of a frame before its swapchain passes.
+    // A pass draws into the swapchain of a surface when it names no attachment, the window for the surface 0 or a surface that `addSurface` made, clearing its color, depth and stencil as its loads say. The swapchain passes of a frame into one surface follow one another, since a device may present a surface once a pass into another surface leaves it. A swapchain pass that keeps the contents keeps the depth, the stencil and the multisampled color only when it directly follows the swapchain pass of the same surface whose contents it keeps, with no debug group pushed or popped and no write into a dynamic buffer or copy of buffers between them. After an offscreen pass, a debug group, such a write or a copy between them, a window of one sample keeps its color alone, and a multisampled window keeps no color, so a renderer of a multisampled window draws the offscreen passes of a frame before its swapchain passes. An offscreen pass of `kMultiviewViews` views draws each draw into the layer of every attachment and the layer after it, one for each view, so its attachments are layers of arrays, cubes or cube arrays of one sample without resolves, and only the pipelines of programs of as many views draw in it.
     struct PassDesc {
         std::span<const ColorAttachment> colors{};
         std::optional<DepthStencilAttachment> depthStencil{};
@@ -792,6 +796,7 @@ class Device {
         std::uint8_t clearStencil = 0;
         std::string_view label{};
         int surface = 0;
+        int views = 1;
     };
 
     // A uniform buffer that feeds the uniform block of a slot from an offset that is a multiple of `kUniformBufferAlignment`, with the bytes of the block from there.

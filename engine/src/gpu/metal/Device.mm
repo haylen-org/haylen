@@ -53,6 +53,9 @@ struct Device::Native {
     // Uniform blocks take the buffer indices from 0 of each stage and storage buffers the ones after the blocks of their stage, so vertex buffers take the ones after the most of both.
     static constexpr NSUInteger kFirstVertexBuffer = kMaxBlocks + kMaxStorageBuffers;
 
+    // The vertex buffer index where the programs of several views read the first view and the count of views, which the shader compiler gives them.
+    static constexpr NSUInteger kViewMaskBuffer = 24;
+
     // Every region of a stream buffer starts at a multiple of this many bytes, which every Metal GPU accepts as the offset of a vertex buffer and `kUniformBufferAlignment` asks of a uniform buffer.
     static constexpr std::size_t kRegionAlignment = 256;
 
@@ -75,7 +78,14 @@ struct Device::Native {
         BufferRules::Description description{};
     };
 
-    // An image or a view, whose texture is a texture view of Metal. An image keeps the ids of its views, which go with it, and a storage image of several mip levels a texture view of each level, which a storage image slot writes. An image of an owner outside the device draws into its slice `layer`, with the rate map of its foveation where its owner gives one.
+    // An array view of the layers that a pass of several views draws into from a layer of a mip level.
+    struct LayeredView {
+        int mipLevel = 0;
+        int layer = 0;
+        id<MTLTexture> texture = nil;
+    };
+
+    // An image or a view, whose texture is a texture view of Metal. An image keeps the ids of its views, which go with it, the array views through which the passes of several views draw into its layers, and a storage image of several mip levels a texture view of each level, which a storage image slot writes. An image of an owner outside the device draws into its slice `layer`, with the rate map of its foveation where its owner gives one.
     struct ImageEntry {
         id<MTLTexture> texture = nil;
         ImageRules::Description description{};
@@ -83,6 +93,7 @@ struct Device::Native {
         int layer = 0;
         id<MTLRasterizationRateMap> rateMap = nil;
         NSArray<id<MTLTexture>>* levels = nil;
+        std::vector<LayeredView> layered;
     };
 
     struct BlockSlot {
@@ -165,6 +176,7 @@ struct Device::Native {
         MTLIndexType indexType = MTLIndexTypeUInt16;
         NSUInteger indexSize = 0;
         std::size_t buffers = 0;
+        int views = 1;
     };
 
     // What the completion handlers of the command buffers report to the frame thread, which outlives a device whose last frames still run.
@@ -192,6 +204,7 @@ struct Device::Native {
     static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
     [[nodiscard]] static NSArray<id<MTLTexture>>* makeLevels(id<MTLTexture> texture);
+    [[nodiscard]] static id<MTLTexture> getLayeredView(ImageEntry& image, int mipLevel, int layer);
 
     [[nodiscard]] BufferEntry& requireBuffer(Buffer buffer);
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
@@ -378,6 +391,9 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     // The reductions and scans of SIMD groups that the subgroup functions become run on the GPUs of the families Apple 7 and Mac 2.
     made.subgroups = [metal supportsFamily:MTLGPUFamilyApple7] || [metal supportsFamily:MTLGPUFamilyMac2];
 
+    // The views of a pass draw as instances that write the layer of their view, which needs layered rendering, of the families Apple 5 and Mac 2.
+    made.multiview = [metal supportsFamily:MTLGPUFamilyApple5] || [metal supportsFamily:MTLGPUFamilyMac2];
+
     // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer.
     made.externalImages = true;
     made.foveatedImages = [metal supportsRasterizationRateMapWithLayerCount:1];
@@ -508,6 +524,24 @@ NSArray<id<MTLTexture>>* Device::Native::makeLevels(id<MTLTexture> texture) {
     }
 
     return made;
+}
+
+// The pass of several views draws into an array view of its layers, from the first slice of the view, so the layer that a vertex stage writes picks the view.
+id<MTLTexture> Device::Native::getLayeredView(ImageEntry& image, int mipLevel, int layer) {
+    const auto found = std::ranges::find_if(image.layered, [mipLevel, layer](const LayeredView& view) { return view.mipLevel == mipLevel && view.layer == layer; });
+    if (found != image.layered.end()) {
+        return found->texture;
+    }
+
+    const NSRange levels = NSMakeRange(static_cast<NSUInteger>(mipLevel), 1);
+    const NSRange slices = NSMakeRange(static_cast<NSUInteger>(image.layer + layer), static_cast<NSUInteger>(kMultiviewViews));
+    id<MTLTexture> view = [image.texture newTextureViewWithPixelFormat:image.texture.pixelFormat textureType:MTLTextureType2DArray levels:levels slices:slices];
+    if (view == nil) {
+        throw std::runtime_error(std::format("The GPU has no memory for a view of the layers {} to {} of an image.", layer, layer + kMultiviewViews - 1));
+    }
+
+    image.layered.push_back({.mipLevel = mipLevel, .layer = layer, .texture = view});
+    return view;
 }
 
 const ImageRules::Description* Device::Native::findImage(Image image) const noexcept {
@@ -1274,6 +1308,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
             MTLVertexBufferLayoutDescriptor* layout = vertices.layouts[Native::kFirstVertexBuffer + index];
             layout.stride = static_cast<NSUInteger>(desc.buffers[index].stride);
             layout.stepFunction = desc.buffers[index].perInstance ? MTLVertexStepFunctionPerInstance : MTLVertexStepFunctionPerVertex;
+            layout.stepRate = desc.buffers[index].perInstance ? static_cast<NSUInteger>(program.slots.views) : 1;
         }
 
         made.vertexDescriptor = vertices;
@@ -1562,6 +1597,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 
     MTLRenderPassDescriptor* pass = native->passDesc;
+    pass.renderTargetArrayLength = 0;
     const id<MTLTexture> drawable = chain.getDrawable().texture;
     const id<MTLTexture> multisample = chain.getMultisampleTexture();
     const MTLLoadAction colorLoad = desc.load == Load::Keep && multisample != nil ? MTLLoadActionClear : Formats::toLoadAction(desc.load);
@@ -1613,6 +1649,8 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     endPendingPass();
 
     MTLRenderPassDescriptor* pass = native->passDesc;
+    const bool layered = extent.views != 1;
+    pass.renderTargetArrayLength = layered ? static_cast<NSUInteger>(extent.views) : 0;
     for (std::size_t index = 0; index < kMaxColorTargets; ++index) {
         MTLRenderPassColorAttachmentDescriptor* color = pass.colorAttachments[index];
         color.texture = nil;
@@ -1623,11 +1661,11 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         }
 
         const ColorAttachment& attachment = desc.colors[index];
-        const Native::ImageEntry& image = native->requireImage(attachment.image);
+        Native::ImageEntry& image = native->requireImage(attachment.image);
         const bool volume = image.description.type == TextureType::Volume;
-        color.texture = image.texture;
-        color.level = static_cast<NSUInteger>(attachment.mipLevel);
-        color.slice = volume ? 0 : static_cast<NSUInteger>(image.layer + attachment.layer);
+        color.texture = layered ? Native::getLayeredView(image, attachment.mipLevel, attachment.layer) : image.texture;
+        color.level = layered ? 0 : static_cast<NSUInteger>(attachment.mipLevel);
+        color.slice = volume || layered ? 0 : static_cast<NSUInteger>(image.layer + attachment.layer);
         color.depthPlane = volume ? static_cast<NSUInteger>(attachment.layer) : 0;
         color.loadAction = Formats::toLoadAction(attachment.load);
         color.clearColor = Formats::toClearColor(attachment.clear);
@@ -1646,10 +1684,11 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     pass.stencilAttachment.texture = nil;
     if (desc.depthStencil) {
         const DepthStencilAttachment& attachment = *desc.depthStencil;
-        const Native::ImageEntry& image = native->requireImage(attachment.image);
-        const auto level = static_cast<NSUInteger>(attachment.mipLevel);
-        const auto slice = static_cast<NSUInteger>(image.layer + attachment.layer);
-        pass.depthAttachment.texture = image.texture;
+        Native::ImageEntry& image = native->requireImage(attachment.image);
+        const auto level = layered ? NSUInteger{0} : static_cast<NSUInteger>(attachment.mipLevel);
+        const auto slice = layered ? NSUInteger{0} : static_cast<NSUInteger>(image.layer + attachment.layer);
+        const id<MTLTexture> texture = layered ? Native::getLayeredView(image, attachment.mipLevel, attachment.layer) : image.texture;
+        pass.depthAttachment.texture = texture;
         pass.depthAttachment.level = level;
         pass.depthAttachment.slice = slice;
         pass.depthAttachment.loadAction = Formats::toLoadAction(attachment.depthLoad);
@@ -1665,7 +1704,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         }
 
         if (ImageInfo::hasStencil(image.description.format)) {
-            pass.stencilAttachment.texture = image.texture;
+            pass.stencilAttachment.texture = texture;
             pass.stencilAttachment.level = level;
             pass.stencilAttachment.slice = slice;
             pass.stencilAttachment.loadAction = Formats::toLoadAction(attachment.stencilLoad);
@@ -1717,7 +1756,8 @@ void Device::applyPipeline(Pipeline pipeline) {
     const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
     PipelineRules::requireCompiled(entry.compile);
     native->rules.applyPipeline(pipeline, entry.description);
-    native->applied = {.program = entry.program, .primitive = entry.primitive, .indexType = entry.indexType, .indexSize = entry.indexSize, .buffers = entry.buffers};
+    const int views = entry.description.program.views;
+    native->applied = {.program = entry.program, .primitive = entry.primitive, .indexType = entry.indexType, .indexSize = entry.indexSize, .buffers = entry.buffers, .views = views};
     native->bindingsApplied = false;
     if (native->encoder.get() == nil) {
         return;
@@ -1726,6 +1766,12 @@ void Device::applyPipeline(Pipeline pipeline) {
     native->encoder.setPipeline(entry.state);
     native->encoder.setDepthStencil(entry.depthStencil);
     native->encoder.setRasterizer(entry.cull, entry.winding, entry.depthBias, entry.depthBiasSlope);
+
+    // A program of several views draws every instance once for each view from the first one.
+    if (views != 1) {
+        const std::array<std::uint32_t, 2> viewMask{0, static_cast<std::uint32_t>(views)};
+        native->encoder.setBytes(Stage::Vertex, std::as_bytes(std::span(viewMask)), Native::kViewMaskBuffer);
+    }
 }
 
 // Bindings equal to the ones the pass applied last with the same pipeline change nothing, and the others reach Metal only where they differ from what the encoder holds.
@@ -1834,12 +1880,13 @@ void Device::draw(int first, int count, int instances) {
     }
 
     const Native::Applied& applied = native->applied;
+    const auto drawn = static_cast<NSUInteger>(instances) * static_cast<NSUInteger>(applied.views);
     if (applied.indexSize == 0) {
-        [encoder drawPrimitives:applied.primitive vertexStart:static_cast<NSUInteger>(first) vertexCount:static_cast<NSUInteger>(count) instanceCount:static_cast<NSUInteger>(instances)];
+        [encoder drawPrimitives:applied.primitive vertexStart:static_cast<NSUInteger>(first) vertexCount:static_cast<NSUInteger>(count) instanceCount:drawn];
         return;
     }
 
-    [encoder drawIndexedPrimitives:applied.primitive indexCount:static_cast<NSUInteger>(count) indexType:applied.indexType indexBuffer:native->indexBuffer indexBufferOffset:native->indexOffset + static_cast<NSUInteger>(first) * applied.indexSize instanceCount:static_cast<NSUInteger>(instances)];
+    [encoder drawIndexedPrimitives:applied.primitive indexCount:static_cast<NSUInteger>(count) indexType:applied.indexType indexBuffer:native->indexBuffer indexBufferOffset:native->indexOffset + static_cast<NSUInteger>(first) * applied.indexSize instanceCount:drawn];
 }
 
 void Device::endPass() {

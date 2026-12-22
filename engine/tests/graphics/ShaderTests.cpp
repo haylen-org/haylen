@@ -724,6 +724,32 @@ TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
     EXPECT_EQ(changeError([](Contents& changed) { sprite(changed).requirements = 4; }), Problem::Structure);
 }
 
+// A program whose vertex stage requires multiview draws two views on a device with them and only in the passes of two views of its caller, while a program without it draws in passes of one view alone.
+TEST_F(ShaderTest, DrawsAProgramThatRequiresMultiviewOnlyInPassesOfTwoViews) {
+    Contents contents = test::ShaderPackages::small();
+    sprite(contents).requirements = graphics::ShaderPackage::kMultiviewRequirement;
+    const graphics::Shader views = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    const graphics::Shader plain = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    test::EngineFixture fixture;
+    graphics::Device& graphics = fixture.engine().getGraphics();
+
+    EXPECT_EQ(views.getProgram(graphics, "sprite", gpu::Device::kMultiviewViews).views, gpu::Device::kMultiviewViews);
+    try {
+        (void)views.getProgram(graphics, "sprite");
+        ADD_FAILURE() << "A program of two views was drawn in a pass of one view.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The shader \"small\" draws the program \"sprite\" only in passes of two views, since its vertex stage requires \"multiview\", and it is drawn in a pass of one view here. Draw it with a shader whose stages require no \"multiview\".");
+    }
+
+    EXPECT_EQ(plain.getProgram(graphics, "sprite").views, 1);
+    try {
+        (void)plain.getProgram(graphics, "sprite", gpu::Device::kMultiviewViews);
+        ADD_FAILURE() << "A program of one view was drawn in a pass of two views.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The shader \"small\" draws the program \"sprite\" in passes of one view, and it is drawn in a pass of 2 views here. Declare \"@requires multiview\" in its vertex stage.");
+    }
+}
+
 // A package compiled without the language of the device names the program and the command that compiles it again, and only the programs with code in the language of the device start compiling ahead.
 TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));

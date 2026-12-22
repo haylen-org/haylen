@@ -201,6 +201,7 @@ void Device::readCapabilities() {
     capabilities.cubeArrays = features.cubeArrays;
     capabilities.depthLayers = depthLayers;
     capabilities.imageViews = features.textureView;
+    capabilities.multiview = features.multiview;
     capabilities.multisampledTextures = multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;
@@ -852,6 +853,11 @@ void Device::deleteImage(const ImageRecord& record) noexcept {
         return;
     }
 
+    for (const LayeredView& view : record.layered) {
+        gl.deleteTextures(1, &view.name);
+        state.forgetTexture(view.name);
+    }
+
     gl.deleteTextures(1, &record.name);
     state.forgetTexture(record.name);
 }
@@ -1055,14 +1061,33 @@ void Device::generateMipmaps(Image image) {
     gl.generateMipmap(record.target);
 }
 
-FramebufferCache::Attachment Device::toAttachment(Image image, int mipLevel, int layer) {
-    const ImageRecord& record = images.get(image.id);
-    return {.image = image.id, .name = record.name, .target = record.target, .mipLevel = mipLevel, .layer = layer + record.layer};
+// The views of a pass draw into the layers of an array texture, and into the faces of a cube or a cube array through an array view of them.
+FramebufferCache::Attachment Device::toAttachment(Image image, int mipLevel, int layer, int views) {
+    ImageRecord& record = images.get(image.id);
+    if (views != 1 && record.target != Gl::kTexture2dArray) {
+        return {.image = image.id, .name = getLayeredView(record, mipLevel, layer), .target = Gl::kTexture2dArray, .mipLevel = 0, .layer = 0, .views = views};
+    }
+
+    return {.image = image.id, .name = record.name, .target = record.target, .mipLevel = mipLevel, .layer = layer + record.layer, .views = views};
+}
+
+Gl::Uint Device::getLayeredView(ImageRecord& record, int mipLevel, int layer) {
+    const auto found = std::ranges::find_if(record.layered, [mipLevel, layer](const LayeredView& view) { return view.mipLevel == mipLevel && view.layer == layer; });
+    if (found != record.layered.end()) {
+        return found->name;
+    }
+
+    record.layered.reserve(record.layered.size() + 1);
+    Gl::Uint name = 0;
+    gl.genTextures(1, &name);
+    gl.textureView(name, Gl::kTexture2dArray, record.name, record.pixel.internalFormat, static_cast<Gl::Uint>(mipLevel), 1, static_cast<Gl::Uint>(layer), static_cast<Gl::Uint>(kMultiviewViews));
+    record.layered.push_back({.mipLevel = mipLevel, .layer = layer, .name = name});
+    return name;
 }
 
 Gl::Uint Device::getSingleFramebuffer(Image image, int mipLevel, int layer, std::string_view label) {
     FramebufferCache::Key key{.colorCount = 1};
-    key.colors[0] = toAttachment(image, mipLevel, layer);
+    key.colors[0] = toAttachment(image, mipLevel, layer, 1);
     return framebuffers.get(key, label);
 }
 
@@ -1190,12 +1215,13 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     pass.width = extent.width;
     pass.height = extent.height;
+    pass.views = extent.views;
 
     FramebufferCache::Key key{.colorCount = desc.colors.size()};
     bool srgb = false;
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& color = desc.colors[index];
-        key.colors[index] = toAttachment(color.image, color.mipLevel, color.layer);
+        key.colors[index] = toAttachment(color.image, color.mipLevel, color.layer, extent.views);
         pass.colors[index] = color;
         srgb = srgb || images.get(color.image.id).pixel.srgb;
     }
@@ -1205,7 +1231,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     if (desc.depthStencil) {
         const DepthStencilAttachment& depthStencil = *desc.depthStencil;
         const ImageRecord& record = images.get(depthStencil.image.id);
-        key.depthStencil = toAttachment(depthStencil.image, depthStencil.mipLevel, depthStencil.layer);
+        key.depthStencil = toAttachment(depthStencil.image, depthStencil.mipLevel, depthStencil.layer, extent.views);
         key.stencil = record.pixel.stencil;
         pass.depthStencil = depthStencil;
         pass.stencil = record.pixel.stencil;
@@ -1330,17 +1356,17 @@ bool Device::isClearedByDrawing(const ColorAttachment& color) {
         return true;
     }
 
-    return isLayerDrawnInto(record.target, color.layer);
+    return isLayerDrawnInto(record.target, color.layer, pass.views);
 }
 
 bool Device::isDepthStencilClearedByDrawing() {
-    return isLayerDrawnInto(images.get(pass.depthStencil->image.id).target, pass.depthStencil->layer);
+    return isLayerDrawnInto(images.get(pass.depthStencil->image.id).target, pass.depthStencil->layer, pass.views);
 }
 
-// Whether a pass reaches the layer of an attachment that `glFramebufferTextureLayer` attaches only by drawing, on a driver whose clears and blits reach the first layer whatever layer the framebuffer attaches, while the faces of a cube attach as targets of their own.
-bool Device::isLayerDrawnInto(Gl::Enum target, int layer) const noexcept {
+// Whether a pass reaches the layer of an attachment that `glFramebufferTextureLayer` attaches only by drawing, on a driver whose clears and blits reach the first layer whatever layer the framebuffer attaches, while the faces of a cube attach as targets of their own and the views of a pass of several views attach and clear together.
+bool Device::isLayerDrawnInto(Gl::Enum target, int layer, int views) const noexcept {
     const bool layered = target == Gl::kTexture2dArray || target == Gl::kTexture3d || target == Gl::kTextureCubeMapArray;
-    return laterLayersByDrawing && layered && layer > 0;
+    return laterLayersByDrawing && layered && layer > 0 && views == 1;
 }
 
 StateCache::Rectangle Device::toWindow(const math::Rect2D& pixels) const noexcept {
@@ -1565,7 +1591,7 @@ void Device::resolveAttachments() {
         const ImageRecord& record = images.get(color.resolve.id);
         const Gl::Uint target = getSingleFramebuffer(color.resolve, color.resolveMipLevel, color.resolveLayer, "haylen-resolve");
         resolved = true;
-        if (isLayerDrawnInto(record.target, color.resolveLayer)) {
+        if (isLayerDrawnInto(record.target, color.resolveLayer, 1)) {
             drawnResolve->resolve(pass.framebuffer, index, target, record.pixel.internalFormat, pass.width, pass.height);
             continue;
         }

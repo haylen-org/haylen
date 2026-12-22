@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,7 +23,7 @@ namespace haylen::gpu {
 // The order of the calls of a frame against the contract of `Device`, which every device follows the same way by calling it first in each of its entries: passes and compute passes open and close in turn, the swapchain passes into one surface follow one another and keep what a multisampled window drew only right after it, draws happen inside a pass with a pipeline of the attachments of the pass, the bindings its draws read and every uniform block of its program fed once, a draw reads only the indices and the instances that its buffers hold, no draw samples what its pass draws into, a dispatch happens inside a compute pass with a compute pipeline and the bindings it reads, where no texture samples what a storage image slot writes and no buffer that a program writes is bound twice, debug groups balance inside a pass and between passes, writes, copies, mipmaps and readbacks happen between passes, the images of a frame are written once before its passes, and captures begin and end in turn. A broken call throws `ContractError`, and nothing the rules keep allocates once a frame repeats the one before it.
 class FrameRules final {
   public:
-    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for attachments that `PassRules` refuses. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
+    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views and for attachments that `PassRules` refuses. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
     template <typename FindImage> PassRules::Extent beginPass(const Device::PassDesc& desc, const Device::Capabilities& capabilities, std::optional<int> surfaceSamples, const FindImage& findImage) {
         requireNoPass();
 
@@ -231,17 +232,20 @@ class FrameRules final {
         int layer = 0;
     };
 
-    // The pass that is open, with the attachments that its pipelines draw into, the mip levels and layers it draws or resolves into and how many debug groups were open when it began.
+    // The pass that is open, with the attachments that its pipelines draw into, the mip levels and layers it draws or resolves into and how many debug groups were open when it began. Each attachment draws a layer for each view of the pass, or one layer and the layer of its resolve.
     struct OpenPass {
         PipelineRules::Targets targets{};
-        std::array<Subresource, (Device::kMaxColorTargets * 2) + 2> drawn{};
+        std::array<Subresource, (Device::kMaxColorTargets + 1) * std::max(Device::kMultiviewViews, 2)> drawn{};
         std::size_t drawnCount = 0;
         std::size_t debugGroups = 0;
     };
 
     template <typename FindImage> static void describeOffscreenPass(const Device::PassDesc& desc, const PassRules::Extent& extent, OpenPass& opened, const FindImage& findImage) {
         for (const Device::ColorAttachment& color : desc.colors) {
-            opened.drawn[opened.drawnCount++] = {.image = color.image, .mipLevel = color.mipLevel, .layer = color.layer};
+            for (int view = 0; view < extent.views; ++view) {
+                opened.drawn[opened.drawnCount++] = {.image = color.image, .mipLevel = color.mipLevel, .layer = color.layer + view};
+            }
+
             if (color.resolve.isValid()) {
                 opened.drawn[opened.drawnCount++] = {.image = color.resolve, .mipLevel = color.resolveMipLevel, .layer = color.resolveLayer};
             }
@@ -251,7 +255,10 @@ class FrameRules final {
 
         if (desc.depthStencil) {
             const Device::DepthStencilAttachment& depthStencil = *desc.depthStencil;
-            opened.drawn[opened.drawnCount++] = {.image = depthStencil.image, .mipLevel = depthStencil.mipLevel, .layer = depthStencil.layer};
+            for (int view = 0; view < extent.views; ++view) {
+                opened.drawn[opened.drawnCount++] = {.image = depthStencil.image, .mipLevel = depthStencil.mipLevel, .layer = depthStencil.layer + view};
+            }
+
             if (depthStencil.resolve.isValid()) {
                 opened.drawn[opened.drawnCount++] = {.image = depthStencil.resolve, .mipLevel = depthStencil.resolveMipLevel, .layer = depthStencil.resolveLayer};
             }
@@ -260,6 +267,7 @@ class FrameRules final {
         }
 
         opened.targets.sampleCount = extent.sampleCount;
+        opened.targets.views = extent.views;
     }
 
     [[nodiscard]] static bool readsBlock(const ProgramSlots::Description& program, std::size_t slot) noexcept {

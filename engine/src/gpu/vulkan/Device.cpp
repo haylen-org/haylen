@@ -174,6 +174,7 @@ void Device::fillCapabilities() {
     capabilities.maxWorkgroupInvocations = static_cast<int>(limits.maxComputeWorkGroupInvocations);
     capabilities.maxWorkgroupCount = static_cast<int>(std::min({limits.maxComputeWorkGroupCount[0], limits.maxComputeWorkGroupCount[1], limits.maxComputeWorkGroupCount[2], static_cast<std::uint32_t>(std::numeric_limits<int>::max())}));
     capabilities.subgroups = context->hasSubgroups();
+    capabilities.multiview = context->hasMultiview();
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
         const auto format = static_cast<PixelFormat>(index);
         const VkFormat vulkanFormat = resolveFormat(format);
@@ -1654,10 +1655,11 @@ VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& 
     const std::array<VkDynamicState, 4> dynamicStates{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_BLEND_CONSTANTS, VK_DYNAMIC_STATE_STENCIL_REFERENCE};
     const VkPipelineDynamicStateCreateInfo dynamic{.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()), .pDynamicStates = dynamicStates.data()};
 
-    const VkPipelineRenderingCreateInfo rendering{.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .pNext = nullptr, .viewMask = 0, .colorAttachmentCount = colorCount, .pColorAttachmentFormats = colorFormats.data(), .depthAttachmentFormat = depthFormat, .stencilAttachmentFormat = Conversions::hasStencil(depthFormat) ? depthFormat : VK_FORMAT_UNDEFINED};
+    const std::uint32_t viewMask = getViewMask(program.slots.views);
+    const VkPipelineRenderingCreateInfo rendering{.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .pNext = nullptr, .viewMask = viewMask, .colorAttachmentCount = colorCount, .pColorAttachmentFormats = colorFormats.data(), .depthAttachmentFormat = depthFormat, .stencilAttachmentFormat = Conversions::hasStencil(depthFormat) ? depthFormat : VK_FORMAT_UNDEFINED};
     VkRenderPass compatible = VK_NULL_HANDLE;
     if (!dynamicRendering) {
-        RenderPassCache::PassKey key{.colorCount = colorCount};
+        RenderPassCache::PassKey key{.colorCount = colorCount, .viewMask = viewMask};
         for (std::uint32_t index = 0; index < colorCount; ++index) {
             key.colors[index] = {.format = colorFormats[index], .samples = samples};
         }
@@ -2136,21 +2138,22 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 }
 
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
-    PassTarget target{.colorCount = static_cast<std::uint32_t>(desc.colors.size()), .extent = {static_cast<std::uint32_t>(extent.width), static_cast<std::uint32_t>(extent.height)}};
+    const int views = extent.views;
+    PassTarget target{.colorCount = static_cast<std::uint32_t>(desc.colors.size()), .extent = {static_cast<std::uint32_t>(extent.width), static_cast<std::uint32_t>(extent.height)}, .viewMask = getViewMask(views)};
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& attachment = desc.colors[index];
         ImageRecord& record = images.get(attachment.image.id);
         AttachmentTarget& color = target.colors[index];
-        color = {.view = getAttachmentView(record, attachment.mipLevel, attachment.layer), .format = record.format, .samples = record.samples, .load = Conversions::toLoad(attachment.load), .store = Conversions::toStore(attachment.store)};
+        color = {.view = getAttachmentView(record, attachment.mipLevel, attachment.layer, views), .format = record.format, .samples = record.samples, .load = Conversions::toLoad(attachment.load), .store = Conversions::toStore(attachment.store)};
         color.clear.color = {{attachment.clear.r, attachment.clear.g, attachment.clear.b, attachment.clear.a}};
-        addTransition(record, attachment.mipLevel, attachment.layer, attachment.load == Load::Keep, false);
+        addTransition(record, attachment.mipLevel, attachment.layer, views, attachment.load == Load::Keep, false);
 
         if (attachment.resolve.isValid()) {
             ImageRecord& resolve = images.get(attachment.resolve.id);
-            color.resolveView = getAttachmentView(resolve, attachment.resolveMipLevel, attachment.resolveLayer);
+            color.resolveView = getAttachmentView(resolve, attachment.resolveMipLevel, attachment.resolveLayer, 1);
             color.resolveFormat = resolve.format;
             color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
-            addTransition(resolve, attachment.resolveMipLevel, attachment.resolveLayer, false, false);
+            addTransition(resolve, attachment.resolveMipLevel, attachment.resolveLayer, 1, false, false);
         }
     }
 
@@ -2158,7 +2161,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const DepthStencilAttachment& attachment = *desc.depthStencil;
         ImageRecord& record = images.get(attachment.image.id);
         target.hasDepth = true;
-        target.depth = {.view = getAttachmentView(record, attachment.mipLevel, attachment.layer), .format = record.format, .samples = record.samples, .load = Conversions::toLoad(attachment.depthLoad), .store = Conversions::toStore(attachment.depthStore), .stencilLoad = Conversions::toLoad(attachment.stencilLoad), .stencilStore = Conversions::toStore(attachment.stencilStore)};
+        target.depth = {.view = getAttachmentView(record, attachment.mipLevel, attachment.layer, views), .format = record.format, .samples = record.samples, .load = Conversions::toLoad(attachment.depthLoad), .store = Conversions::toStore(attachment.depthStore), .stencilLoad = Conversions::toLoad(attachment.stencilLoad), .stencilStore = Conversions::toStore(attachment.stencilStore)};
         target.depth.clear.depthStencil = {.depth = attachment.clearDepth, .stencil = attachment.clearStencil};
         if (storeKeptDepth && attachment.depthLoad == Load::Keep && !Conversions::hasStencil(record.format)) {
             target.depth.store = VK_ATTACHMENT_STORE_OP_STORE;
@@ -2168,15 +2171,15 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
 
         const bool keeps = attachment.depthLoad == Load::Keep || attachment.stencilLoad == Load::Keep;
         const bool resolves = attachment.resolve.isValid();
-        addTransition(record, attachment.mipLevel, attachment.layer, keeps, resolves);
+        addTransition(record, attachment.mipLevel, attachment.layer, views, keeps, resolves);
 
         // The depth resolves into its image when the pass ends, whatever the pass keeps of the multisampled depth.
         if (resolves) {
             ImageRecord& resolve = images.get(attachment.resolve.id);
-            target.depth.resolveView = getAttachmentView(resolve, attachment.resolveMipLevel, attachment.resolveLayer);
+            target.depth.resolveView = getAttachmentView(resolve, attachment.resolveMipLevel, attachment.resolveLayer, 1);
             target.depth.resolveFormat = resolve.format;
             target.depth.resolveMode = Conversions::toResolveMode(attachment.resolveMode);
-            addTransition(resolve, attachment.resolveMipLevel, attachment.resolveLayer, false, true);
+            addTransition(resolve, attachment.resolveMipLevel, attachment.resolveLayer, 1, false, true);
         }
     }
 
@@ -2196,8 +2199,8 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     beginRendering(target);
 }
 
-// An attachment whose contents the pass discards leaves its resting layout as undefined, which spares the GPU keeping them. Only the mip level and the layer that the pass draws into leave it, or the whole mip level of a volume, so the pass samples the others where they rest. A depth attachment that the pass resolves, or resolves into, is used in the stage of color attachments too, where Vulkan runs every resolve.
-void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, bool keeps, bool resolvesDepth) {
+// An attachment whose contents the pass discards leaves its resting layout as undefined, which spares the GPU keeping them. Only the mip level and the layers that the views of the pass draw into leave it, or the whole mip level of a volume, so the pass samples the others where they rest. A depth attachment that the pass resolves, or resolves into, is used in the stage of color attachments too, where Vulkan runs every resolve.
+void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, int views, bool keeps, bool resolvesDepth) {
     const bool depth = (record.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
     const bool volume = record.description.type == TextureType::Volume;
     const VkImageLayout attachmentLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -2205,7 +2208,7 @@ void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, b
     const VkAccessFlags resolveAccesses = resolvesDepth ? ImageLayouts::kResolveAccesses : 0U;
     pass.transitions[pass.transitionCount++] = {
         .image = record.image,
-        .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer + record.layer), .layerCount = ImageLayouts::getBarrierLayers(record.description.type, 1)},
+        .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer + record.layer), .layerCount = ImageLayouts::getBarrierLayers(record.description.type, static_cast<std::uint32_t>(views))},
         .attachmentLayout = attachmentLayout,
         .fromLayout = keeps ? record.restLayout : VK_IMAGE_LAYOUT_UNDEFINED,
         .restLayout = record.restLayout,
@@ -2214,20 +2217,26 @@ void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, b
     };
 }
 
-VkImageView Device::getAttachmentView(ImageRecord& record, int mipLevel, int layer) {
-    const auto found = std::ranges::find_if(record.attachmentViews, [mipLevel, layer](const AttachmentView& view) { return view.mipLevel == mipLevel && view.layer == layer; });
+// The attachment of a pass of several views is an array view of a layer for each view.
+VkImageView Device::getAttachmentView(ImageRecord& record, int mipLevel, int layer, int views) {
+    const auto found = std::ranges::find_if(record.attachmentViews, [mipLevel, layer, views](const AttachmentView& view) { return view.mipLevel == mipLevel && view.layer == layer && view.views == views; });
     if (found != record.attachmentViews.end()) {
         return found->view;
     }
 
-    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = record.image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = record.format, .components = {}, .subresourceRange = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer + record.layer), .layerCount = 1}};
+    const VkImageViewType type = views == 1 ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = record.image, .viewType = type, .format = record.format, .components = {}, .subresourceRange = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer + record.layer), .layerCount = static_cast<std::uint32_t>(views)}};
     VkImageView view = VK_NULL_HANDLE;
     record.attachmentViews.reserve(record.attachmentViews.size() + 1);
     Retired::Queue::Hold room = releases.hold();
     Context::check(vk.vkCreateImageView(context->getDevice(), &info, nullptr, &view), "make the view of an attachment");
     room.keep();
-    record.attachmentViews.push_back({.mipLevel = mipLevel, .layer = layer, .view = view});
+    record.attachmentViews.push_back({.mipLevel = mipLevel, .layer = layer, .views = views, .view = view});
     return view;
+}
+
+std::uint32_t Device::getViewMask(int views) noexcept {
+    return views == 1 ? 0U : (1U << static_cast<unsigned>(views)) - 1U;
 }
 
 void Device::beginRendering(const PassTarget& target) {
@@ -2248,13 +2257,13 @@ void Device::beginRendering(const PassTarget& target) {
         const VkRenderingAttachmentInfo depthInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .pNext = nullptr, .imageView = depth.view, .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, .resolveMode = depth.resolveMode, .resolveImageView = depth.resolveView, .resolveImageLayout = depthResolveLayout, .loadOp = depth.load, .storeOp = depth.store, .clearValue = depth.clear};
         const VkRenderingAttachmentInfo stencilInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .pNext = nullptr, .imageView = depth.view, .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, .resolveMode = VK_RESOLVE_MODE_NONE, .resolveImageView = VK_NULL_HANDLE, .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED, .loadOp = depth.stencilLoad, .storeOp = depth.stencilStore, .clearValue = depth.clear};
         const bool stencil = target.hasDepth && Conversions::hasStencil(depth.format);
-        const VkRenderingInfo info{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .pNext = nullptr, .flags = 0, .renderArea = area, .layerCount = 1, .viewMask = 0, .colorAttachmentCount = target.colorCount, .pColorAttachments = colors.data(), .pDepthAttachment = target.hasDepth ? &depthInfo : nullptr, .pStencilAttachment = stencil ? &stencilInfo : nullptr};
+        const VkRenderingInfo info{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .pNext = nullptr, .flags = 0, .renderArea = area, .layerCount = 1, .viewMask = target.viewMask, .colorAttachmentCount = target.colorCount, .pColorAttachments = colors.data(), .pDepthAttachment = target.hasDepth ? &depthInfo : nullptr, .pStencilAttachment = stencil ? &stencilInfo : nullptr};
         beginRenderingCommand(commands, &info);
         return;
     }
 
     // The attachments of a render pass come in the order of its creation: the colors, the images that resolve them, the depth and stencil image and the image that resolves its depth.
-    RenderPassCache::PassKey key{.colorCount = target.colorCount};
+    RenderPassCache::PassKey key{.colorCount = target.colorCount, .viewMask = target.viewMask};
     std::array<VkImageView, RenderPassCache::kMaxViews> views{};
     std::array<VkClearValue, RenderPassCache::kMaxViews> clears{};
     std::uint32_t count = 0;

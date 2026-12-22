@@ -10,6 +10,10 @@ void FrameRules::beginSwapchainPass(const Device::PassDesc& desc, std::optional<
         throw ContractError(ContractError::Rule::Surface);
     }
 
+    if (desc.views != 1) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+
     if (drewSurface(desc.surface) && lastSwapchainSurface != desc.surface) {
         throw ContractError(ContractError::Rule::Surface);
     }

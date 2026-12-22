@@ -118,7 +118,7 @@ void main() {
 @end
 ```
 
-A program with a requirement compiles only for the languages that have it: subgroups for Metal, WGSL and SPIR-V, and multiview for Metal, GLSL and SPIR-V. A device runs such a program only when `getCapabilities()` of its `gpu::Device` reports the capability, the fields `subgroups` and `multiview` of `graphics.capabilities()` in Lua, so an app checks them and draws another shader where they are false. A draw with such a program on a device that lacks the capability fails with a sentence that names the shader, the program and the field to check, and the device never compiles it ahead.
+A program with a requirement compiles only for the languages that have it: subgroups for Metal, WGSL and SPIR-V, and multiview for Metal, GLSL and SPIR-V. A program that requires multiview draws only in the passes of two views that the [RHI guide](rhi.md#passes-of-two-views) describes, so `Shader::getProgram` hands it only to a renderer that names two views, and the 2D and 3D renderers, which draw passes of one view, refuse it with a sentence that says so. A device runs such a program only when `getCapabilities()` of its `gpu::Device` reports the capability, the fields `subgroups` and `multiview` of `graphics.capabilities()` in Lua, so an app checks them and draws another shader where they are false. A draw with such a program on a device that lacks the capability fails with a sentence that names the shader, the program and the field to check, and the device never compiles it ahead.
 
 ```lua
 local graphics = require("haylen.graphics")

@@ -219,6 +219,7 @@ class Device final : public gpu::Device {
     struct AttachmentView {
         int mipLevel = 0;
         int layer = 0;
+        int views = 1;
         VkImageView view = VK_NULL_HANDLE;
     };
 
@@ -349,13 +350,14 @@ class Device final : public gpu::Device {
         VkResolveModeFlagBits resolveMode = VK_RESOLVE_MODE_NONE;
     };
 
-    // The attachments of a pass as both ways of recording passes take them.
+    // The attachments of a pass as both ways of recording passes take them, with the mask of its views, none for a pass of one view.
     struct PassTarget {
         std::array<AttachmentTarget, kMaxColorTargets> colors{};
         std::uint32_t colorCount = 0;
         AttachmentTarget depth{};
         bool hasDepth = false;
         VkExtent2D extent{};
+        std::uint32_t viewMask = 0;
     };
 
     // A part of an image that a pass moves out of its resting layout, and back once the pass ends, with the stages and the accesses that the pass uses it in.
@@ -441,7 +443,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] VkFormat resolveFormat(PixelFormat format) const noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] VkImageView makeSampleView(const ImageRecord& image, const ViewDesc& range);
-    [[nodiscard]] VkImageView getAttachmentView(ImageRecord& record, int mipLevel, int layer);
+    [[nodiscard]] VkImageView getAttachmentView(ImageRecord& record, int mipLevel, int layer, int views);
     [[nodiscard]] math::Rect2D getPassPixels(const math::Rect2D& window) const noexcept;
     void uploadLevels(const ImageRecord& record, std::span<const std::span<const std::byte>> levels);
     void clearImage(const ImageRecord& record);
@@ -459,7 +461,8 @@ class Device final : public gpu::Device {
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
     void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
-    void addTransition(const ImageRecord& record, int mipLevel, int layer, bool keeps, bool resolvesDepth);
+    void addTransition(const ImageRecord& record, int mipLevel, int layer, int views, bool keeps, bool resolvesDepth);
+    [[nodiscard]] static std::uint32_t getViewMask(int views) noexcept;
     void beginRendering(const PassTarget& target);
     void endRendering();
     void endSwapchainRendering();

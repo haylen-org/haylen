@@ -470,6 +470,62 @@ TEST_P(GpuPassTest, DrawsIntoMipLevelsAndLayers) {
     device().destroy(pipeline);
 }
 
+// A pass of two views draws every draw into two layers of an array at once, the first one where the pass starts, with the view and the instances that the vertex stage reads, and leaves the other layers as they were.
+TEST_P(GpuPassTest, DrawsTwoViewsIntoTwoLayersInOnePass) {
+    if (!capabilities().multiview) {
+        GTEST_SKIP() << "The device draws no pass of two views.";
+    }
+
+    const Device::Image layers = makeImage({.type = Device::TextureType::Array, .width = kSize, .height = kSize, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-views"});
+    const math::Color untouched{0.0F, 0.0F, 1.0F, 1.0F};
+    const std::array<Device::ColorAttachment, 1> first{{{.image = layers, .layer = 0, .clear = untouched}}};
+    device().beginPass({.colors = first});
+    device().endPass();
+
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline views = device().makePipeline({.program = program("views"), .colors = formats, .label = "haylen-test-views"});
+    const std::array<Device::ColorAttachment, 1> both{{{.image = layers, .layer = 1, .clear = math::Color::black()}}};
+    const std::array<float, 8> viewColors{1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 1.0F};
+    device().beginPass({.colors = both, .label = "haylen-test-views", .views = Device::kMultiviewViews});
+    device().applyPipeline(views);
+    device().applyUniforms(0, std::as_bytes(std::span(viewColors)));
+    device().draw(0, 6, 2);
+    device().endPass();
+    device().commit();
+
+    const Device::Image target = makeTarget(kSize, kSize);
+    const Device::Pipeline array = device().makePipeline({.program = program("array"), .colors = formats, .label = "haylen-test-array"});
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
+    const std::array<std::array<math::Color, 2>, 3> expected{{
+        {untouched, untouched},
+        {math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.5F, 0.0F, 0.0F, 1.0F}},
+        {math::Color{0.0F, 1.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.5F, 0.0F, 1.0F}},
+    }};
+    for (int layer = 0; layer < 3; ++layer) {
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+        const std::array<float, 4> lookup{0.0F, static_cast<float>(layer), 0.0F, 1.0F};
+        device().beginPass({.colors = colors});
+        device().applyPipeline(array);
+        Device::Bindings bindings;
+        bindings.textures[0] = layers;
+        bindings.samplers[0] = sampler;
+        device().applyBindings(bindings);
+        device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+        device().draw(0, 3, 1);
+        device().endPass();
+        device().commit();
+
+        const Pixels pixels = read(target, kSize, kSize);
+        const std::array<math::Color, 2>& halves = expected[static_cast<std::size_t>(layer)];
+        EXPECT_TRUE(isNear(pixels.at(1, 4), halves[0], 3)) << "Layer " << layer;
+        EXPECT_TRUE(isNear(pixels.at(6, 4), halves[1], 3)) << "Layer " << layer;
+    }
+
+    device().destroy(sampler);
+    device().destroy(array);
+    device().destroy(views);
+}
+
 // A pass that fails to begin, into an image that is not a render target or into more targets than a pass holds, leaves no pass open, so the next pass draws.
 TEST_P(GpuPassTest, OpensNoPassWhenAPassFailsToBegin) {
     const Device::Image dynamic = makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-dynamic"});

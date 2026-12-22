@@ -159,6 +159,13 @@ class Device final : public gpu::Device {
 
     // A multisampled image is a renderbuffer, whose target is `Gl::kRenderbuffer`, and the others are textures, with the format they are stored in. An image keeps the ids of its views, which go with it.
     // The name of a texture or a framebuffer of an owner outside the device, which the device never deletes, draws into the layer of its texture that the owner named.
+    // An array view of the faces of a cube or a cube array that a pass of several views draws into from a face of a mip level, since a framebuffer attaches the views of an array texture alone.
+    struct LayeredView {
+        int mipLevel = 0;
+        int layer = 0;
+        Gl::Uint name = 0;
+    };
+
     struct ImageRecord {
         Gl::Uint name = 0;
         Gl::Enum target = Gl::kTexture2d;
@@ -166,6 +173,7 @@ class Device final : public gpu::Device {
         ImageRules::Description description;
         std::vector<std::uint64_t> views{};
         int layer = 0;
+        std::vector<LayeredView> layered{};
     };
 
     struct SamplerRecord {
@@ -204,6 +212,7 @@ class Device final : public gpu::Device {
         bool stencil = false;
         bool grouped = false;
         int surface = 0;
+        int views = 1;
     };
 
     // A drawable beyond the window that the context of the device draws into, with the size of its pixels and of its window, the framebuffer that it draws into while its window shows it larger, whether the frame drew into it and whether the frame presented it.
@@ -244,7 +253,8 @@ class Device final : public gpu::Device {
     void uploadLayers(const ImageRecord& record, Gl::Enum target, int level, const ImageInfo::Extent& extent, std::uintptr_t source);
     void uploadRegion(const ImageRecord& record, const ImageWrite& write, std::uintptr_t source);
     void deleteImage(const ImageRecord& record) noexcept;
-    [[nodiscard]] FramebufferCache::Attachment toAttachment(Image image, int mipLevel, int layer);
+    [[nodiscard]] FramebufferCache::Attachment toAttachment(Image image, int mipLevel, int layer, int views);
+    [[nodiscard]] Gl::Uint getLayeredView(ImageRecord& record, int mipLevel, int layer);
     [[nodiscard]] Gl::Uint getSingleFramebuffer(Image image, int mipLevel, int layer, std::string_view label);
     [[nodiscard]] StateCache::Raster toRaster(const PipelineDesc& desc) const;
 
@@ -277,7 +287,7 @@ class Device final : public gpu::Device {
     void clearByDrawing();
     [[nodiscard]] bool isClearedByDrawing(const ColorAttachment& color);
     [[nodiscard]] bool isDepthStencilClearedByDrawing();
-    [[nodiscard]] bool isLayerDrawnInto(Gl::Enum target, int layer) const noexcept;
+    [[nodiscard]] bool isLayerDrawnInto(Gl::Enum target, int layer, int views) const noexcept;
     void resolveAttachments();
     void discardAttachments();
     void checkLost();

@@ -19,6 +19,11 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
         throw ContractError(ContractError::Rule::Pipeline);
     }
 
+    // A program of several views draws only into the layers of offscreen attachments of one sample.
+    if (program.views != 1 && (desc.swapchain || desc.sampleCount != 1)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
     Description description{.program = program, .bufferCount = desc.buffers.size(), .indexType = desc.indexType};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
         description.buffers[index] = desc.buffers[index];
@@ -36,6 +41,7 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
 
     targets.depthStencil = desc.depthStencil.format;
     targets.sampleCount = desc.sampleCount;
+    targets.views = program.views;
     return description;
 }
 

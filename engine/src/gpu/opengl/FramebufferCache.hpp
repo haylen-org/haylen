@@ -14,13 +14,14 @@ namespace haylen::gpu::opengl {
 // The framebuffer objects of the attachment sets that passes draw into and resolves copy into, made the first time a set comes and kept until one of its images is destroyed.
 class FramebufferCache final {
   public:
-    // An image attached at a mip level and a layer. The target is the one its texture binds to, or `Gl::kRenderbuffer` for a multisampled image.
+    // An image attached at a mip level and a layer, or at the layers of an array texture from that layer for each of several views. The target is the one its texture binds to, or `Gl::kRenderbuffer` for a multisampled image.
     struct Attachment {
         std::uint64_t image = 0;
         Gl::Uint name = 0;
         Gl::Enum target = Gl::kTexture2d;
         int mipLevel = 0;
         int layer = 0;
+        int views = 1;
 
         friend bool operator==(const Attachment&, const Attachment&) = default;
     };

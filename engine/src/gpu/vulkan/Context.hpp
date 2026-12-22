@@ -84,6 +84,11 @@ class Context final {
         return subgroups;
     }
 
+    // Whether passes draw several views at once, through the multiview of Vulkan 1.1.
+    [[nodiscard]] bool hasMultiview() const noexcept {
+        return multiview;
+    }
+
     [[nodiscard]] bool hasSwapchain() const noexcept {
         return swapchain;
     }
@@ -171,6 +176,7 @@ class Context final {
     bool dynamicRendering = false;
     bool astcHdr = false;
     bool subgroups = false;
+    bool multiview = false;
     bool swapchain = false;
     bool presentWait = false;
     bool displayTiming = false;

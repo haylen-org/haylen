@@ -37,6 +37,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
     capabilities.foveatedImages = true;
+    capabilities.multiview = true;
     capabilities.compute = true;
     capabilities.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageImages = static_cast<int>(kMaxStorageImages);
@@ -389,6 +390,7 @@ void NullDevice::recordPass(const PassDesc& desc) {
     record.load = firstColor ? desc.colors.front().load : desc.load;
     record.clear = firstColor ? desc.colors.front().clear : desc.clear;
     record.colors = desc.colors.size();
+    record.views = desc.views;
     record.format = firstColor ? std::optional(findImage(desc.colors.front().image)->format) : std::nullopt;
     record.masks.clear();
     record.draws = 0;

@@ -126,7 +126,7 @@ The renderer draws into the images of the runtime through render targets over th
 
 A headset shows a frame at every period of its frame rate, and when the app misses one it shows the frame before again, turned to the new pose of the head. The method `session:stats()` counts those missed periods, and the app keeps its frames on time by drawing fewer pixels: `session:requestViewScale(scale)` asks the runtime for smaller views, which the `scale` of each view tells once the runtime took it, and `session.foveation`, from 0 to 1, lowers the resolution at the edges of the views, which the lenses of the headset blur anyway. A runtime that keeps the size of its views or has no foveation, such as `inline`, raises its sentence.
 
-The eyes draw one after the other into their viewports, through one preparation of the world. No device of the engine draws both eyes in one draw through multiview yet, so the capability `multiview` of the device stays `false` on every graphics API, as the [RHI guide](../graphics/rhi.md#capabilities) lists.
+The eyes draw one after the other into their viewports, through one preparation of the world. The devices of Vulkan, Metal, OpenGL, OpenGL ES and WebGL2 draw both eyes in one draw through the [passes of two views](../graphics/rhi.md#passes-of-two-views), into the two layers of an array, while the 3D renderer still draws each eye in a pass of its own on every device.
 
 ## Composition layers
 
