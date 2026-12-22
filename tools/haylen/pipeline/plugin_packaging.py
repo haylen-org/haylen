@@ -8,27 +8,20 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
-from haylen.core.schema_validator import SchemaValidator
 from haylen.core.tooling_context import ToolingContext
-from haylen.core.version import Version
 from haylen.extensions.backend_registry import BackendRegistry
-from haylen.model.configuration import Configuration
 from haylen.model.operation import Operation
 from haylen.model.plugin_manifest import PluginManifest
 from haylen.model.plugin_part import PluginPart
 from haylen.model.prebuild_request import PrebuildRequest
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
-from haylen.model.selected_sdk import SelectedSdk
-from haylen.model.target import Target
 from haylen.resolution.app_plugins import AppPlugins
-from haylen.sdk.sdk_builder import SdkBuilder
-from haylen.sdk.sdk_catalog import SdkCatalog
-from haylen.sdk.sdk_selector import SdkSelector
+from haylen.sdk.release_sdks import ReleaseSdks
 
 
 @dataclass(frozen=True)
 class PluginPackaging:
-    """Writes the distributable copy of a plugin whose engine part ships as prebuilt binaries instead of its source: the files of the plugin without the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them. The backend of each target builds the binaries with the SDK of the current engine sources in its Release configuration, which the command builds first where no installed SDK holds it, and a later run for another target into the same folder adds its slices to the ones of the same plugin version and contract version."""
+    """Writes the distributable copy of a plugin whose engine part ships as prebuilt binaries instead of its source: the files of the plugin without the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them. The backend of each target builds the binaries with the SDK of the current engine sources in its Release configuration, which `ReleaseSdks` builds first where no installed SDK holds it, and a later run for another target into the same folder adds its slices to the ones of the same plugin version and contract version."""
 
     context: ToolingContext
     registry: BackendRegistry
@@ -66,7 +59,7 @@ class PluginPackaging:
                 plugin=manifest.folder,
                 source=manifest.folder / relative,
                 target=target,
-                architectures=self.architectures(target, architectures),
+                architectures=ReleaseSdks(self.context, self.registry).of(target, architectures),
                 folder=Repository.BUILD / "plugins" / manifest.id / target,
                 output=binaries.folder,
             )
@@ -91,33 +84,6 @@ class PluginPackaging:
         Folders.remove(folder)
         folder.mkdir(parents=True)
         return PrebuiltEnginePart(folder=folder.resolve(), contract=contract, id=manifest.id, version=manifest.version, entry=manifest.entry, slices=())
-
-    def architectures(self, target: str, requested: tuple[str, ...] | None) -> tuple[tuple[Target, SelectedSdk], ...]:
-        """The target and the SDK slice of every architecture that the binaries hold, the architectures that the target builds apps for by default unless the command names some, with the SDK of the Release configuration that the command builds first where no installed SDK holds it."""
-        description = self.registry.target(target)
-        built = description.target.architectures
-        names = requested or description.default_architectures
-        unknown = [name for name in names if name not in built]
-        if unknown:
-            raise InvalidOptionError(f'The target "{target}" builds for {SchemaValidator.choices(list(built))}, not for {SchemaValidator.choices(unknown, "and")}.')
-        targets = tuple(description.target.of_architecture(name) for name in names)
-        selector = self.selector()
-        missing = tuple(single.architecture for single in targets if selector.lacks(single, Configuration.RELEASE))
-        if missing:
-            SdkBuilder(self.context, self.registry).build(
-                (target,), Configuration.RELEASE, missing, None, "No installed SDK holds the engine of these sources for the target, so the command builds it once before the engine part."
-            )
-            selector = self.selector()
-
-        selected = []
-        for single in targets:
-            sdk = selector.select(single, Configuration.RELEASE, None, ())
-            floor = max(Version.parse(single.minimum_system_version), Version.parse(sdk.slice.minimum_system_version))
-            selected.append((single.of_architecture(single.architecture, floor.text), sdk))
-        return tuple(selected)
-
-    def selector(self) -> SdkSelector:
-        return SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), Repository.engine_revision())
 
     @staticmethod
     def copy(manifest: PluginManifest, relative: str, output: Path) -> None:

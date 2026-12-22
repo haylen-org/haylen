@@ -7,6 +7,7 @@ from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.selected_sdk import SelectedSdk
 from haylen.model.target import Target
+from haylen.native.desktop_project_options import DesktopProjectOptions
 from haylen.native.elf_static_part import ElfStaticPart
 from haylen.native.engine_part_symbols import EnginePartSymbols
 from haylen.native.host_native_libraries import HostNativeLibraries
@@ -25,11 +26,7 @@ class SharedEnginePart:
     def build(self, request: PrebuildRequest, target: Target, sdk: SelectedSdk) -> PrebuiltLibrary:
         folder = request.folder / f"shared-{target.architecture}"
         maps = PrefixMaps.of_plugin(sdk.manifest.folder, request.plugin, request.id, request.folder)
-        options: list[object] = [f"-Dhaylen_DIR={sdk.file('cmake').as_posix()}", maps.project_include(folder)]
-        if target.system == "macos":
-            options += [f"-DCMAKE_OSX_ARCHITECTURES={target.architecture}", f"-DCMAKE_OSX_DEPLOYMENT_TARGET={target.minimum_system_version}"]
-        compilers = LinuxToolchain.compilers() if target.system == "linux" else None
-        options += LinuxToolchain.cmake_options(compilers)
+        options, compilers = DesktopProjectOptions.of(target, sdk, maps, folder)
         name = f"haylen-plugin-{request.id}"
         output = LibraryBuild.build(self.context, request.source, name, f'{request.title} for "{target.system}" on "{target.architecture}"', folder, options, static=False, compilers=compilers)
 
