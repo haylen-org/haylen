@@ -20488,7 +20488,7 @@ O plugin `colyseus` registra no MessagePack da engine os tipos de extensão 0 e 
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 2
-- **Parent:** [KB-754 · Parâmetros das partes de engine dos plugins](#kb-754)
+- **Parent:** [KB-754 · A parte de engine de um plugin de processo lê os parâmetros do plugin quando o processo começa](#kb-754)
 
 #### Description
 
