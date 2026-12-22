@@ -29,9 +29,9 @@ namespace haylen::graphics3d {
 // Reads the glTF test files as models, makes them on the GPU through the asset type `model3d` and places them in a tree of 3D nodes.
 class Model3DTest : public ::testing::Test {
   protected:
-    [[nodiscard]] static ModelData3D read(const std::string& path) {
+    [[nodiscard]] static ModelData3D read(const std::string& path, const gpu::Device::Capabilities& device = {}) {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return ModelData3D::fromGltf(gltf::Reader::read(*files, path));
+        return ModelData3D::fromGltf(gltf::Reader::read(*files, path), device);
     }
 
     [[nodiscard]] static std::optional<std::size_t> findNode(const ModelData3D& data, const std::string& name) {
@@ -101,6 +101,23 @@ TEST_F(Model3DTest, ReadsTheTexturesOfMaterialsForTheirSlots) {
     EXPECT_EQ(data.textures[*material.metallicRoughnessTexture].options.colorSpace, graphics::Texture::ColorSpace::Linear);
 }
 
+// A texture of the extension of KTX2 images reads its image of Basis Universal in the best format that the device samples, and the map of a layer that reads it takes its pixels.
+TEST_F(Model3DTest, TranscodesTheKtx2ImagesOfTexturesForTheDevice) {
+    gpu::Device::Capabilities bc7;
+    bc7.getFormat(gpu::Device::PixelFormat::Bc7Srgb).sample = true;
+    const ModelData3D compressed = read("texture-basisu.glb", bc7);
+    ASSERT_EQ(compressed.textures.size(), 1U);
+    EXPECT_EQ(compressed.textures[0].image.getFormat(), gpu::Device::PixelFormat::Bc7Srgb);
+    EXPECT_EQ(read("texture-basisu.glb").textures[0].image.getFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
+
+    ASSERT_EQ(compressed.materials.size(), 1U);
+    const std::optional<MapTexture3D::Layers>& maps = compressed.materials[0].maps;
+    ASSERT_TRUE(maps.has_value());
+    EXPECT_EQ(maps->width, 8);
+    EXPECT_NEAR(static_cast<int>(maps->pixels[0]), 220, 8);
+    EXPECT_NEAR(static_cast<int>(maps->pixels[7 * 4 + 2]), 220, 8);
+}
+
 // Primitives of points and lines are counted and left out, and the triangles, strips and fans become the submeshes of their mesh.
 TEST_F(Model3DTest, LeavesOutPrimitivesOfPointsAndLines) {
     const ModelData3D data = read("primitive-modes.gltf");
@@ -129,7 +146,7 @@ TEST_F(Model3DTest, RefusesAMaterialThatMasksAndTransmits) {
     file.document["meshes"][0]["primitives"][0]["material"] = 0;
     const gltf::Document document = gltf::Reader::read(test::GltfFiles::glb(file), "models/glass.glb");
     try {
-        static_cast<void>(ModelData3D::fromGltf(document));
+        static_cast<void>(ModelData3D::fromGltf(document, gpu::Device::Capabilities{}));
         FAIL() << "A material that masks and transmits must be refused.";
     } catch (const gltf::ReadError& error) {
         EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::MaterialConflict);

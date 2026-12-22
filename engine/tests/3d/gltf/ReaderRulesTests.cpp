@@ -152,6 +152,7 @@ TEST_F(ReaderRulesTest, RefusesExtensionsItCannotRead) {
     EXPECT_EQ(messageOf(requiring("KHR_materials_pbrSpecularGlossiness")), "The glTF file \"models/triangle.glb\" requires the extension \"KHR_materials_pbrSpecularGlossiness\", which Haylen does not support. Export the model again without that extension.");
     EXPECT_EQ(problemOf(requiring("EXT_texture_avif")), Problem::UnsupportedImageFormat);
     EXPECT_EQ(problemOf(requiring("EXT_texture_webp")), std::nullopt);
+    EXPECT_EQ(problemOf(requiring("KHR_texture_basisu")), std::nullopt);
     EXPECT_EQ(problemOf(requiring("KHR_physics_rigid_bodies")), std::nullopt);
     EXPECT_EQ(problemOf(requiring("KHR_implicit_shapes")), std::nullopt);
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["extensionsRequired"] = {"EXT_texture_webp"}; }), Problem::UndeclaredExtension);
@@ -244,6 +245,7 @@ TEST_F(ReaderRulesTest, RefusesImagesOfTheWrongFormat) {
     EXPECT_EQ(problemOf(withImage(core::Json::object())), Problem::MissingProperty);
     EXPECT_EQ(problemOf(withImage({{"mimeType", "image/jpeg"}})), Problem::InvalidImage);
     EXPECT_EQ(problemOf(withImage({{"mimeType", "image/webp"}})), Problem::InvalidImage);
+    EXPECT_EQ(problemOf(withImage({{"mimeType", "image/ktx2"}})), Problem::InvalidImage);
     EXPECT_EQ(problemOf(withImage({{"mimeType", "image/png"}, {"uri", "data:image/png;base64,AAAA"}})), Problem::InvalidValue);
 
     // A buffer view that an image takes as a whole holds no vertices.

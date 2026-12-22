@@ -232,7 +232,7 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
 
     // Decoding for a linear texture bleeds, and decoding for mipmaps makes them.
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
-    EXPECT_EQ(graphics::TextureImage::decode(png, {.mipmaps = true}).getImage().getMipmaps().size(), 2U);
+    EXPECT_EQ(graphics::TextureImage::decode(png, {.mipmaps = true}, gpu::Device::Capabilities{}).getImage().getMipmaps().size(), 2U);
 }
 
 // An owner hands what a renderer made to the graveyard of the device, once, when it goes, and a moved owner hands it over only from its new place, while the device destroys it at the end of the frame.
@@ -317,8 +317,8 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
 
     // Decoding for a linear texture makes the smaller copies on the thread that decodes, and decoding for pixel art makes none.
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
-    EXPECT_EQ(graphics::TextureImage::decode(png, {.filter = kLinear}).getImage().getMipmaps().size(), 2U);
-    EXPECT_TRUE(graphics::TextureImage::decode(png, {}).getImage().getMipmaps().empty());
+    EXPECT_EQ(graphics::TextureImage::decode(png, {.filter = kLinear}, gpu::Device::Capabilities{}).getImage().getMipmaps().size(), 2U);
+    EXPECT_TRUE(graphics::TextureImage::decode(png, {}, gpu::Device::Capabilities{}).getImage().getMipmaps().empty());
 }
 
 // A texture holds colors of sRGB in the formats of images and of sRGB, and values as they are in the other formats, unless its options say otherwise, while an image of Display P3 becomes half floats of sRGB and only an image takes that color space.

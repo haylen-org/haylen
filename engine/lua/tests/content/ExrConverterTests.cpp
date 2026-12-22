@@ -92,7 +92,7 @@ class ExrConverterTest : public ::testing::Test {
         const std::string texturePath = (folder.getPath() / "sky.ktx2").generic_string();
         EXPECT_EQ(run({"texture", "--input", input, "--output", texturePath}), 0) << errors.str();
 
-        const graphics::TextureImage texture = graphics::TextureImage::decode(test::TestFiles::read(folder.getPath() / "sky.ktx2"), {}, "sky.ktx2");
+        const graphics::TextureImage texture = graphics::TextureImage::decode(test::TestFiles::read(folder.getPath() / "sky.ktx2"), {}, gpu::Device::Capabilities{}, "sky.ktx2");
         EXPECT_EQ(texture.getWidth(), width);
         EXPECT_EQ(texture.getHeight(), height);
         EXPECT_EQ(texture.getFormat(), gpu::Device::PixelFormat::Rgba16Float);

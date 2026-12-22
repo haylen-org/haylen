@@ -383,8 +383,8 @@ void GraphicsBinding::pushImageTexture(lua_State* L) {
     }
 
     const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 2, {kImageTextureFields});
-    const haylen::graphics::TextureImage image = haylen::graphics::TextureImage::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, options);
     haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
+    const haylen::graphics::TextureImage image = haylen::graphics::TextureImage::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, options, device.getGpu().getCapabilities());
     lua::Stack::push(L, dynamic ? device.createDynamicTexture(image.getImage(), options) : device.createTexture(image, options));
 }
 

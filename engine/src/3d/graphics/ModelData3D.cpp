@@ -15,10 +15,10 @@
 
 namespace haylen::graphics3d {
 
-ModelData3D ModelData3D::fromGltf(const gltf::Document& document) {
+ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device) {
     ModelData3D data;
     data.file = document.file;
-    GltfMaterial3D::Result materials = GltfMaterial3D::read(document);
+    GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.readSkins(document);

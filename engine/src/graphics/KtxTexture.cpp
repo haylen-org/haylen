@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "gpu/ImageInfo.hpp"
+#include "graphics/BasisTexture.hpp"
 
 namespace haylen::graphics {
 
@@ -15,8 +16,8 @@ bool KtxTexture::isKtx(std::span<const std::uint8_t> encoded) noexcept {
     return encoded.size() >= kIdentifier.size() && std::equal(kIdentifier.begin(), kIdentifier.end(), encoded.begin());
 }
 
-// The header names the format, the size, the layers, the faces, the levels and the supercompression, and the level index after it gives where each level lies and how long it is. A level holds every layer, then every face, then every slice, tightly packed in rows of blocks.
-KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file) {
+// The header names the format, the size, the layers, the faces, the levels and the supercompression, and the level index after it gives where each level lies and how long it is. A level holds every layer, then every face, then every slice, tightly packed in rows of blocks. A file of Basis Universal names no format, and its levels go to the transcoder once its size and shape are checked.
+KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, const gpu::Device::Capabilities& device, std::string_view file) {
     const std::string damaged = describe(file) + " is damaged, or it is not a KTX2 file.";
     if (!isKtx(encoded) || encoded.size() < kHeaderBytes) {
         throw std::runtime_error(damaged);
@@ -31,16 +32,6 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
     const std::uint32_t levelCount = std::max(readWord(encoded, 40), 1U);
     const std::uint32_t supercompression = readWord(encoded, 44);
 
-    const auto& formats = getFormats();
-    const auto found = std::ranges::find(formats, vulkanFormat, &std::pair<std::uint32_t, gpu::Device::PixelFormat>::first);
-    if (found == formats.end()) {
-        throw std::runtime_error(describe(file) + " holds the Vulkan format " + std::to_string(vulkanFormat) + ", which no texture of Haylen takes. Save it in a format of 8, 16 or 32 bits for each channel, or in a format of BC, ETC2, EAC or ASTC.");
-    }
-
-    if (supercompression != kNoSupercompression && supercompression != kZstandard) {
-        throw std::runtime_error(describe(file) + " is supercompressed in a way that Haylen does not read. Save it without supercompression or with Zstandard.");
-    }
-
     if (pixelWidth < 1 || pixelHeight < 1 || pixelWidth > static_cast<std::uint32_t>(maxSide) || pixelHeight > static_cast<std::uint32_t>(maxSide) || pixelDepth > static_cast<std::uint32_t>(maxSide)) {
         throw std::runtime_error(describe(file) + " of " + std::to_string(pixelWidth) + " by " + std::to_string(pixelHeight) + " pixels cannot be read. A texture of a KTX2 file has from 1 to " + std::to_string(maxSide) + " pixels on a side.");
     }
@@ -48,6 +39,26 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
     const bool cube = faceCount == 6;
     if ((faceCount != 1 && !cube) || (cube && (pixelWidth != pixelHeight || pixelDepth > 0)) || (pixelDepth > 0 && layerCount > 0) || layerCount > kMaxLayers) {
         throw std::runtime_error(damaged);
+    }
+
+    if (vulkanFormat == BasisTexture::kVulkanFormat) {
+        return BasisTexture::transcode(encoded, device, file);
+    }
+
+    const auto& formats = getFormats();
+    const auto found = std::ranges::find(formats, vulkanFormat, &std::pair<std::uint32_t, gpu::Device::PixelFormat>::first);
+    if (found == formats.end()) {
+        throw std::runtime_error(describe(file) + " holds the Vulkan format " + std::to_string(vulkanFormat) + ", which no texture of Haylen takes. Save it in a format of 8, 16 or 32 bits for each channel, in a format of BC, ETC2, EAC or ASTC, or in Basis Universal.");
+    }
+
+    // A file of ASTC HDR, which UASTC HDR 4x4 and ASTC HDR 6x6 of Basis Universal are, goes to the transcoder on a device that does not sample its format.
+    const bool astcHdr = found->second == gpu::Device::PixelFormat::Astc4x4Hdr || found->second == gpu::Device::PixelFormat::Astc6x6Hdr;
+    if (astcHdr && !device.getFormat(found->second).sample) {
+        return BasisTexture::transcode(encoded, device, file);
+    }
+
+    if (supercompression != kNoSupercompression && supercompression != kZstandard) {
+        throw std::runtime_error(describe(file) + " is supercompressed in a way that Haylen does not read. Save it without supercompression or with Zstandard.");
     }
 
     KtxTexture texture;

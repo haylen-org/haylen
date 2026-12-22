@@ -19,8 +19,8 @@ class TextureImage final {
   public:
     TextureImage() = default;
 
-    // Decodes an image as `Image::decode` does, bleeds its colors into its transparent pixels for a linear filter, and prepares it, decodes the linear light of a Radiance `.hdr` file, or reads the levels of a KTX2 file. Throws as `Image::decode` does, `std::runtime_error` for a KTX2 file that is damaged or holds what Haylen does not read, and `std::invalid_argument` for a Radiance file whose options name another color space than `Linear`.
-    [[nodiscard]] static TextureImage decode(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file = {});
+    // Decodes an image as `Image::decode` does, bleeds its colors into its transparent pixels for a linear filter, and prepares it, decodes the linear light of a Radiance `.hdr` file, or reads the levels of a KTX2 file, transcoding a file of Basis Universal to the best format that the device samples. Throws as `Image::decode` does, `std::runtime_error` for a KTX2 file that is damaged or holds what Haylen does not read, and `std::invalid_argument` for a Radiance file whose options name another color space than `Linear`.
+    [[nodiscard]] static TextureImage decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, std::string_view file = {});
 
     // Prepares a decoded image for the options, making its mipmaps when the options keep them and it lacks them.
     [[nodiscard]] static TextureImage prepare(Image image, Texture::Options options);
@@ -70,7 +70,7 @@ class TextureImage final {
 
   private:
     [[nodiscard]] static TextureImage prepareHdr(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file);
-    [[nodiscard]] static TextureImage prepareKtx(std::span<const std::uint8_t> encoded, std::string_view file);
+    [[nodiscard]] static TextureImage prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file);
     [[nodiscard]] static std::vector<std::uint16_t> toExtendedSrgb(const Image& level);
     [[nodiscard]] static const std::array<float, 256>& getDecodedBytes();
     [[nodiscard]] static std::array<float, 256> decodeBytes();

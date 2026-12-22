@@ -305,6 +305,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ColorLutTests.cpp
   graphics/ComputeProgramTests.cpp
   graphics/ScreenCanvasTests.cpp
+  graphics/BasisTextureTests.cpp
   graphics/TextureImageTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp

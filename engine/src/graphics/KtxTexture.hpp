@@ -14,7 +14,7 @@
 
 namespace haylen::graphics {
 
-// The texture of a KTX2 file: flat, an array, a cube, an array of cubes or a volume, in the format its Vulkan format names, with the mip levels it holds, each with every layer, face and slice of it, decompressed from Zstandard where the file holds it so.
+// The texture of a KTX2 file: flat, an array, a cube, an array of cubes or a volume, in the format its Vulkan format names or, for a file of Basis Universal, in the format it transcodes to, with the mip levels it holds, each with every layer, face and slice of it, decompressed from Zstandard where the file holds it so.
 class KtxTexture final {
   public:
     // The signature that starts a KTX2 file.
@@ -32,8 +32,8 @@ class KtxTexture final {
     // Tells whether the data starts with the signature of a KTX2 file.
     [[nodiscard]] static bool isKtx(std::span<const std::uint8_t> encoded) noexcept;
 
-    // Reads the data, checking every offset, length and count against the data and the size of each level against its format before it copies a byte. Throws `std::runtime_error` for a file that is damaged, holds a format or a supercompression that Haylen does not read or declares a side longer than the largest side, with the name of the file in the message when the data comes from one.
-    [[nodiscard]] static KtxTexture read(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file = {});
+    // Reads the data, checking every offset, length and count against the data and the size of each level against its format before it copies a byte, and transcodes a file of Basis Universal to the best format that the device samples. Throws `std::runtime_error` for a file that is damaged, holds a format or a supercompression that Haylen does not read or declares a side longer than the largest side, with the name of the file in the message when the data comes from one.
+    [[nodiscard]] static KtxTexture read(std::span<const std::uint8_t> encoded, int maxSide, const gpu::Device::Capabilities& device, std::string_view file = {});
 
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int width = 0;

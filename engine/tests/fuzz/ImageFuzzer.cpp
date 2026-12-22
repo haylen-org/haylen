@@ -27,7 +27,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
 
         if (haylen::graphics::KtxTexture::isKtx(encoded)) {
-            (void)haylen::graphics::KtxTexture::read(encoded, 1024);
+            (void)haylen::graphics::KtxTexture::read(encoded, 1024, haylen::gpu::Device::Capabilities{});
             return 0;
         }
 

@@ -292,6 +292,10 @@ std::string_view Reader::detectMimeType(std::span<const std::uint8_t> bytes) noe
         return "image/webp";
     }
 
+    if (holds(bytes, 0, "\xABKTX 20\xBB\r\n\x1A\n")) {
+        return "image/ktx2";
+    }
+
     return {};
 }
 

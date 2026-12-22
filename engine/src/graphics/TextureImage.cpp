@@ -14,13 +14,13 @@
 
 namespace haylen::graphics {
 
-TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
+TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, std::string_view file) {
     if (HdrImage::isHdr(encoded)) {
         return prepareHdr(encoded, options, file);
     }
 
     if (KtxTexture::isKtx(encoded)) {
-        return prepareKtx(encoded, file);
+        return prepareKtx(encoded, device, file);
     }
 
     Image image = Image::decode(encoded, Image::kMaxSide, file);
@@ -48,8 +48,8 @@ TextureImage TextureImage::prepareHdr(std::span<const std::uint8_t> encoded, Tex
 }
 
 // A KTX2 file holds what the GPU takes, so its levels reach the texture as they are, and a texture whose options keep mipmaps and whose file holds one level takes the others from the GPU.
-TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, std::string_view file) {
-    KtxTexture texture = KtxTexture::read(encoded, Image::kMaxSide, file);
+TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file) {
+    KtxTexture texture = KtxTexture::read(encoded, Image::kMaxSide, device, file);
     TextureImage prepared;
     prepared.width = texture.width;
     prepared.height = texture.height;

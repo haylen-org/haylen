@@ -1,0 +1,13 @@
+Builds the transcoder on the Zstandard library that the engine links, through its installed header, instead of the copy of Zstandard that Basis Universal bundles, so the engine holds one Zstandard.
+
+--- a/transcoder/basisu_transcoder.cpp
++++ b/transcoder/basisu_transcoder.cpp
+@@ -175,7 +175,7 @@
+ // If BASISD_SUPPORT_KTX2_ZSTD is 0, data compressed with Zstd cannot be loaded.
+ #if BASISD_SUPPORT_KTX2_ZSTD
+ 	// We only use these Zstd API's: ZSTD_decompress(), ZSTD_isError() and ZSTD_getFrameContentSize()
+-	#include "../zstd/zstd.h"
++	#include <zstd.h>
+ #endif
+ 
+ #if BASISD_SUPPORT_UASTC_HDR

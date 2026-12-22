@@ -67,6 +67,15 @@ class FormatNames final {
     [[nodiscard]] static double getLowest(Accessor::ComponentType componentType) noexcept;
     [[nodiscard]] static double getHighest(Accessor::ComponentType componentType) noexcept;
 
+    // An extension of textures that names an image of a format besides PNG and JPEG in its `source`, with the media type of that image and the name of its format for messages.
+    struct ImageSource {
+        std::string_view extension;
+        std::string_view mimeType;
+        std::string_view format;
+    };
+
+    static constexpr std::array<ImageSource, 2> kImageSources{{{"EXT_texture_webp", "image/webp", "WebP"}, {"KHR_texture_basisu", "image/ktx2", "KTX2"}}};
+
     // Tells whether a file may hold an image of a media type: PNG and JPEG always, and the formats of an extension that the file uses.
     [[nodiscard]] static bool isImageTypeEnabled(std::string_view mimeType, const std::vector<std::string>& extensionsUsed);
 

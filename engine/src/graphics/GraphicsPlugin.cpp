@@ -76,8 +76,8 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
         .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif", ".hdr", ".ktx2"},
         .options = {TextureAssetOptions::kKeys.begin(), TextureAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return TextureAssetOptions::write(TextureAssetOptions::read(options)); },
-        .decode = [](assets::Manager::Request& request) {
-            return TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), request.path);
+        .decode = [capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
+            return TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), capabilities, request.path);
         },
         .finalize = [&device](TextureImage image, const assets::Manager::Request& request) {
             const Texture texture = device.createTexture(image, TextureAssetOptions::read(request.options));
@@ -86,7 +86,7 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
         },
         .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
         .reload = [&device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
-            device.replaceTexture(Texture(resource), TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), request.path));
+            device.replaceTexture(Texture(resource), TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), device.getGpu().getCapabilities(), request.path));
         },
     }, getLifetime());
     // clang-format on

@@ -430,11 +430,16 @@ void LinkValidator::validateTextures() {
             }
         }
 
-        if (texture.extensions.is_object() && texture.extensions.contains("EXT_texture_webp")) {
-            const std::size_t image = texture.extensions.at("EXT_texture_webp").at("source").get<std::size_t>();
+        for (const FormatNames::ImageSource& kind : FormatNames::kImageSources) {
+            const std::string extension(kind.extension);
+            if (!texture.extensions.is_object() || !texture.extensions.contains(extension)) {
+                continue;
+            }
+
+            const std::size_t image = texture.extensions.at(extension).at("source").get<std::size_t>();
             const std::string& mimeType = document.images[image].mimeType;
-            if (!mimeType.empty() && mimeType != "image/webp") {
-                diagnostics.invalid(Problem::InvalidImage, owner + " takes image " + std::to_string(image) + " of the media type \"" + mimeType + "\" as its WebP image");
+            if (!mimeType.empty() && mimeType != kind.mimeType) {
+                diagnostics.invalid(Problem::InvalidImage, owner + " takes image " + std::to_string(image) + " of the media type \"" + mimeType + "\" as its " + std::string(kind.format) + " image");
             }
         }
     }

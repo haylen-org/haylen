@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -83,8 +84,8 @@ class ModelData3D final {
     // The primitives of points and lines of the file, which a model does not draw.
     std::size_t skippedPrimitives = 0;
 
-    // Builds the model of a document, decoding its images, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
-    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document);
+    // Builds the model of a document, decoding its images and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
+    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device);
 
   private:
     void readNodes(const gltf::Document& document);

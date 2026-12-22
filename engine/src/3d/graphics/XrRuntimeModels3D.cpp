@@ -81,9 +81,9 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
 
     const std::uint64_t id = entry.id;
     // clang-format off
-    jobs.run([bytes] {
+    jobs.run([bytes, capabilities = device.getGpu().getCapabilities()] {
         const gltf::Document document = gltf::Reader::read(*bytes, "controller.glb");
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document));
+        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
     }, [this, id](core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
         Entry* loaded = find(id);
         if (loaded == nullptr) {

@@ -740,6 +740,7 @@ A patched package, such as SDL, keys its place in the cache with `haylen_patched
 | MikkTSpace | commit `3e895b4` | zlib license. The tangents of the 3D meshes of `graphics3d::MeshData3D`, in the convention that normal maps are baked in, compiled from its one source as `haylen-mikktspace`. It publishes no releases, so it is pinned to a commit of its default branch. |
 | meshoptimizer | v1.3 | MIT license. The simplification of the levels of detail, the order of triangles and vertices for the GPU and the meshlets of `graphics3d::MeshTools3D`, compiled from its sources as `haylen-meshoptimizer`. |
 | xatlas | commit `f700c77` | MIT license. The charts of lightmaps that `graphics3d::MeshTools3D::unwrap` packs, compiled from its one source as `haylen-xatlas` with `XA_MULTITHREADED` at 0, since the unwrap runs on the job system of the engine and a page runs one thread. It publishes no releases, so it is pinned to a commit of its default branch. A patch includes the header `stdlib.h`, which its source uses for `realloc` and `qsort` and which the standard library of Emscripten does not bring in through another header. |
+| Basis Universal | v2_50 | Apache 2.0. Only its transcoder, whose one source compiles as `haylen-basis-transcoder` without the warnings of the engine and without the tables of PVRTC, ATC, FXT1 and the two channels of EAC, which no device of the engine samples. `graphics::BasisTexture` transcodes the KTX2 textures of Basis Universal with it, in ETC1S, UASTC, UASTC HDR 4x4, ASTC HDR 6x6 and UASTC HDR 6x6, into the compressed format that the device samples, with the [patch](#patches) of `engine/cmake/patches` that builds it on the Zstandard of the engine. |
 | zstd | v1.5.7 | A static library for compressed Tiled layers and for the chunks of protected content. |
 | libwebp | v1.6.0 | BSD 3-clause. Only its decoder, `webpdecoder`, without threads of its own, which `graphics::Image::decode` calls for still WebP images, lossy, lossless and with alpha, on every target, the web included. |
 | Monocypher | 4.0.3 | BSD 2-clause or CC0. The authenticated encryption (XChaCha20-Poly1305), the hashes and key derivation (BLAKE2b) and the manifest signatures (Ed25519) of protected content, compiled from its two sources as `haylen-monocypher`. It is audited, has no dependencies and builds the same on every target, the web included. This release fixes a timing leak of its signatures. |
@@ -954,6 +955,10 @@ Emdawnwebgpu, the port of Dawn that gives the web builds the WebGPU C API, keeps
 #### tinyexr-engine-zstd.patch
 
 TinyEXR brings a copy of Zstandard of its own in its folder `deps/zstd`, with every function renamed under the prefix `tinyexr_zstd_`, for the compression ZSTD of OpenEXR. The engine already links Zstandard, so a second copy would only grow the content tool. The patch includes the header of the Zstandard of the engine in `src/exr_zstd.c` and calls its functions, which do the same, so the library compiles without the copy and links `libzstd_static`.
+
+#### basis-universal-engine-zstd.patch
+
+The transcoder of Basis Universal includes the header of the copy of Zstandard that the project bundles in its folder `zstd`, for the KTX2 files whose levels Zstandard supercompresses. The engine already links Zstandard, so the patch includes the header of the Zstandard of the engine in `transcoder/basisu_transcoder.cpp`, and the library compiles without the copy and links `libzstd_static`.
 
 ### Choices that need no patch
 

@@ -656,6 +656,22 @@ class GltfFixtures:
         files["texture-webp.glb"] = builder.glb()
 
     @staticmethod
+    def basisu_file(files: dict) -> None:
+        """Adds a texture whose KTX2 image of ETC1S, made by the encoder of Basis Universal from 8 by 8 pixels of red on the left and blue on the right, replaces its PNG fallback through the extension `KHR_texture_basisu`, and a clearcoat map that reads the same texture."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_materials_clearcoat", "KHR_texture_basisu"]
+        ktx2 = (Repository.ENGINE / "tests" / "data" / "images" / "basis-opaque-etc1s.ktx2").read_bytes()
+        fallback = builder.image(GltfFixtures.checker(8, (220, 40, 40, 255), (40, 40, 220, 255)), "image/png")
+        image = builder.image(ktx2, "image/ktx2")
+        texture = builder.add("textures", {"source": fallback, "extensions": {"KHR_texture_basisu": {"source": image}}})
+        clearcoat = {"KHR_materials_clearcoat": {"clearcoatFactor": 1, "clearcoatTexture": {"index": texture}}}
+        builder.add("materials", {"pbrMetallicRoughness": {"baseColorTexture": {"index": texture}}, "extensions": clearcoat})
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), 0, "unsignedShort")
+        builder.add("nodes", {"mesh": mesh})
+        builder.add("scenes", {"nodes": [0]})
+        files["texture-basisu.glb"] = builder.glb()
+
+    @staticmethod
     def invalid_files(files: dict) -> None:
         """Adds the broken files that the reader must refuse, each with the one mistake its name says."""
         cube = GltfFixtures.textured_cube().glb()
@@ -715,6 +731,7 @@ class GltfFixtures:
         GltfFixtures.interleaved_file(files)
         GltfFixtures.samplers_file(files)
         GltfFixtures.webp_file(files)
+        GltfFixtures.basisu_file(files)
         GltfFixtures.invalid_files(files)
         return files
 

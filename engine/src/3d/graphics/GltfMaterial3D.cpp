@@ -17,8 +17,8 @@
 
 namespace haylen::graphics3d {
 
-GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document) {
-    GltfMaterial3D reader(document);
+GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document, const gpu::Device::Capabilities& device) {
+    GltfMaterial3D reader(document, device);
     for (std::size_t material = 0; material < document.materials.size(); ++material) {
         reader.result.materials.push_back(reader.readMaterial(material));
     }
@@ -164,7 +164,7 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
     std::vector<graphics::Image> decoded;
     decoded.reserve(images.size());
     for (const std::size_t image : images) {
-        decoded.push_back(document.decodeImage(image, graphics::Image::kMaxSide));
+        decoded.push_back(decodePixels(image));
     }
 
     std::vector<const graphics::Image*> layers;
@@ -174,6 +174,24 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
     }
 
     made.maps = MapTexture3D::pack(layers);
+}
+
+// The maps of the layers pack the pixels of their images, so a KTX2 image of Basis Universal transcodes to its pixels whatever the device samples.
+graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
+    if (document.images[image].mimeType != "image/ktx2") {
+        return document.decodeImage(image, graphics::Image::kMaxSide);
+    }
+
+    const std::string label = std::format("image {} of {}", image, document.file);
+    const graphics::TextureImage texture = graphics::TextureImage::decode(document.getImageBytes(image), {}, gpu::Device::Capabilities{}, label);
+    const bool pixels = texture.getFormat() == gpu::Device::PixelFormat::Rgba8 || texture.getFormat() == gpu::Device::PixelFormat::Rgba8Srgb;
+    if (!pixels || texture.getType() != gpu::Device::TextureType::Flat) {
+        throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The KTX2 image {} of the glTF file \"{}\" is a map of a layer of a material, which takes the pixels of one flat image of low dynamic range. Give the map a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.", image, document.file));
+    }
+
+    const std::vector<std::byte>& level = texture.getFileLevels().front();
+    const auto* first = reinterpret_cast<const std::uint8_t*>(level.data());
+    return {texture.getWidth(), texture.getHeight(), std::vector<std::uint8_t>(first, first + level.size())};
 }
 
 Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::TextureInfo>& info, std::vector<std::size_t>& images, const std::string& owner) const {
@@ -206,21 +224,23 @@ std::size_t GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info,
     options.colorSpace = colorSpace;
     const gltf::Image& source = document.images[image];
     std::string label = source.name.empty() ? std::format("{} image {}", document.file, image) : source.name;
-    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, label);
+    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, device, label);
     result.textures.push_back({.image = std::move(decoded), .options = options, .label = std::move(label)});
     textures.emplace(key, result.textures.size() - 1);
     return result.textures.size() - 1;
 }
 
-// A texture of the extension `EXT_texture_webp` reads its WebP image, which Haylen decodes on every platform, in place of its fallback, and the reader checked that the image exists.
+// A texture of the extension `KHR_texture_basisu` reads its KTX2 image, which reaches the GPU compressed, and one of `EXT_texture_webp` its WebP image, in place of their fallbacks, and the reader checked that the image exists.
 std::size_t GltfMaterial3D::findImage(std::size_t texture, const std::string& owner) const {
     const gltf::Texture& source = document.textures[texture];
-    if (source.extensions.is_object() && source.extensions.contains("EXT_texture_webp")) {
-        return source.extensions.at("EXT_texture_webp").at("source").get<std::size_t>();
+    for (const char* extension : {"KHR_texture_basisu", "EXT_texture_webp"}) {
+        if (source.extensions.is_object() && source.extensions.contains(extension)) {
+            return source.extensions.at(extension).at("source").get<std::size_t>();
+        }
     }
 
     if (!source.source) {
-        throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The texture {} that the {} reads names no image that Haylen reads. Give the texture a PNG, JPEG or WebP image in the tool that made the file.", texture, owner));
+        throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The texture {} that the {} reads names no image that Haylen reads. Give the texture a PNG, JPEG, WebP or KTX2 image in the tool that made the file.", texture, owner));
     }
 
     return *source.source;

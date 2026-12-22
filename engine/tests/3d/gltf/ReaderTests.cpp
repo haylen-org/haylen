@@ -362,6 +362,16 @@ TEST_F(ReaderTest, DecodesTheWebpImageOfItsExtension) {
     EXPECT_EQ(image.getPixel(0, 0).toRgba8(), math::Color::fromRgba8(220, 60, 40, 255).toRgba8());
 }
 
+// A texture of the extension of KTX2 images keeps its PNG fallback as its source and names its KTX2 image in its extension, whose bytes match its media type.
+TEST_F(ReaderTest, ReadsTheKtx2ImageOfItsExtension) {
+    const Document document = read("texture-basisu.glb");
+    EXPECT_EQ(document.extensionsUsed, (std::vector<std::string>{"KHR_materials_clearcoat", "KHR_texture_basisu"}));
+    const Texture& texture = document.textures.at(0);
+    EXPECT_EQ(texture.source, 0U);
+    EXPECT_EQ(texture.extensions.at("KHR_texture_basisu").at("source"), 1);
+    EXPECT_EQ(document.images.at(1).mimeType, "image/ktx2");
+}
+
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");

@@ -436,6 +436,19 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
+# The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and a patch builds it on the Zstandard of the engine instead of the copy that the project bundles.
+set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch")
+set(basis_universal_hash 216e49e1f4213d4bfa4afaa07527e16bac28533dddd444197d3aa19230ac130c)
+haylen_patched_package_key(basis_universal_cache_key ${basis_universal_hash} ${basis_universal_patches})
+CPMAddPackage(
+  NAME basis_universal
+  URL "https://github.com/BinomialLLC/basis_universal/archive/refs/tags/v2_50.tar.gz"
+  URL_HASH SHA256=${basis_universal_hash}
+  PATCHES ${basis_universal_patches}
+  CUSTOM_CACHE_KEY ${basis_universal_cache_key}
+  DOWNLOAD_ONLY YES
+)
+
 # Zstandard decompresses the layers of Tiled maps, and it compresses every chunk of protected content on its own, which keeps random access and decodes faster than the other codecs at a similar ratio.
 CPMAddPackage(
   NAME zstd
@@ -669,7 +682,14 @@ target_include_directories(haylen-xatlas SYSTEM PUBLIC "${xatlas_SOURCE_DIR}/sou
 target_compile_definitions(haylen-xatlas PRIVATE XA_MULTITHREADED=0)
 haylen_disable_warnings(haylen-xatlas)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas)
+add_library(haylen-basis-transcoder STATIC "${basis_universal_SOURCE_DIR}/transcoder/basisu_transcoder.cpp")
+target_include_directories(haylen-basis-transcoder SYSTEM PUBLIC "${basis_universal_SOURCE_DIR}/transcoder")
+target_link_libraries(haylen-basis-transcoder PRIVATE libzstd_static)
+# The engine transcodes only to the formats that its devices sample, so the tables of PVRTC, ATC, FXT1 and the two channels of EAC stay out of every app.
+target_compile_definitions(haylen-basis-transcoder PRIVATE BASISD_SUPPORT_PVRTC1=0 BASISD_SUPPORT_PVRTC2=0 BASISD_SUPPORT_ATC=0 BASISD_SUPPORT_FXT1=0 BASISD_SUPPORT_ETC2_EAC_RG11=0)
+haylen_disable_warnings(haylen-basis-transcoder)
+
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas haylen-basis-transcoder)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

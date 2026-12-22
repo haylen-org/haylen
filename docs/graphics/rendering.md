@@ -311,6 +311,31 @@ local stone = graphics.newTexture(256, 256, {format = format, levels = {blocks},
 print(stone.format, stone.width)
 ```
 
+### Textures of Basis Universal
+
+A KTX2 file of Basis Universal holds one texture that every device reads: the transcoder of Basis Universal turns it into a compressed format of the GPU while it loads on the worker pool, so an app ships one file instead of one for each family of GPUs. The asset `texture`, `graphics.newTexture` with the bytes of the file and the `KHR_texture_basisu` images of glTF models read it, with its mip levels, the layers of an array and the faces of a cube. Its encodings of low dynamic range are ETC1S, small and of modest quality, and UASTC, larger and close to BC7, and its encodings of high dynamic range are UASTC HDR 4x4, ASTC HDR 6x6 and UASTC HDR 6x6, for skies and light maps. A file of XUASTC or XUBC7 fails with a sentence that names the encodings that Haylen transcodes.
+
+Each texture takes the first format that the device samples, in this order:
+
+| Encoding | Formats |
+| --- | --- |
+| ETC1S or UASTC without alpha | `astc4x4`, `bc7`, `etc2Rgb8`, `bc1`, then `rgba8` |
+| ETC1S or UASTC with alpha | `astc4x4`, `bc7`, `etc2Rgba8`, `bc3`, then `rgba8` |
+| UASTC HDR 4x4 | `astc4x4Hdr`, `bc6hUfloat`, then `rgba16Float` |
+| ASTC HDR 6x6 or UASTC HDR 6x6 | `astc6x6Hdr`, `bc6hUfloat`, then `rgba16Float` |
+
+A texture whose file names the color space of sRGB takes the sRGB variant of its format. A device that samples none of the compressed formats takes the pixels uncompressed, as the last format of its row, which keeps the texture working at four or eight times the memory, and the log reports each such texture with the memory it takes. UASTC HDR 4x4 and ASTC HDR 6x6 are formats of ASTC HDR themselves, so a device that samples ASTC HDR reads their files as they are, and any other device transcodes them.
+
+```lua
+local assets = require('haylen.assets')
+
+-- The same file loads as ASTC on a phone, as BC7 on a desktop and as RGBA8 where neither exists.
+local crate = assets.texture('textures/crate.ktx2', {filter = 'linear'})
+print(crate.format, crate.width)
+```
+
+In C++, `graphics::TextureImage::decode` takes the `gpu::Device::Capabilities` of the device that the texture is for, which `graphics::Device::getGpu().getCapabilities()` gives, and transcodes for it.
+
 ## Render targets
 
 A render target, `graphics::RenderTarget`, is an image on the GPU that passes draw into and draws sample later, which `graphics.newRenderTarget` makes and `graphics::Device::createRenderTarget` in C++. Besides the filter and wrap of its textures, its options name its attachments, `graphics::RenderTarget::Options` in C++:

@@ -151,9 +151,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) {
+        .decode = [capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document));
+            return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
         },
         .finalize = [&device](std::shared_ptr<const ModelData3D> data, const assets::Manager::Request&) {
             return std::make_shared<Model3D>(createModel(device, *data));

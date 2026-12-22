@@ -60,9 +60,9 @@ int Model3DBinding::createAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name] {
+    engine.getJobs().run([bytes, name, capabilities = engine.getGraphics().getGpu().getCapabilities()] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document));
+        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));
