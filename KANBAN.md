@@ -14969,7 +14969,7 @@ Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de á
 - **Complexity:** 8
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-521](#kb-521), [KB-526](#kb-526)
-- **Progress:** No `main`: a contribuição `android.manifest` com atributos e filhos do `<application>` e da `HaylenActivity`, os serviços `haylen.platform.NativeHandles`, `MainThread` e `WindowsMessages` com os provedores da Apple, do Android, do Windows, do Linux e da página da web, e a contribuição `fileType` com o evento `fileOpened` em todos os backends. Faltam o contêiner compartilhado (`haylen.storage.SharedContainer`), `companionApp` e `appVariant`.
+- **Progress:** No `main`: a contribuição `android.manifest`, os serviços `NativeHandles`, `MainThread` e `WindowsMessages`, a contribuição `fileType` com `fileOpened`, o contêiner compartilhado `haylen.storage.SharedContainer` em toda plataforma com os grupos declarados em `storage.appGroups` e a contribuição `companionApp`. Falta `appVariant`, o App Clip do iOS com parte do conteúdo e o seu limite de tamanho, já que o Google Play Instant acabou.
 
 #### Description
 
@@ -15241,7 +15241,7 @@ Faz parte do [KB-365](#kb-365). Hoje o mixer só toca em streaming arquivos do p
 - **Complexity:** 7
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-530](#kb-530), [KB-531](#kb-531), [KB-536](#kb-536), [KB-538](#kb-538)
-- **Progress:** A parte de carro está no `main`: o formato `automotive` do Android com a sua checagem no `app verify` e os emuladores do Android Automotive OS e a unidade de cabeça de desktop em `haylen devices`. Falta a parte dos companheiros, depois do [KB-530](#kb-530).
+- **Progress:** No `main`: o formato `automotive`, os emuladores do carro, o app do relógio como alvo do watchOS embutido no app do iPhone, o módulo do Wear OS com o seu pacote, as checagens no `app verify` e os relógios pareados em `haylen devices`. Faltam `haylen app run` instalar o app no relógio pareado, a mensagem do relógio que acorda o app do celular e os testes de interface dos relógios.
 
 #### Description
 
