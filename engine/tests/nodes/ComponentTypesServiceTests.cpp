@@ -11,6 +11,7 @@
 
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -20,6 +21,7 @@
 #include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypeClient.hpp"
 #include "haylen/nodes/ComponentTypeProvider.hpp"
@@ -93,6 +95,37 @@ class ComponentTypesServiceTest : public ::testing::Test {
         int runs = 0;
     };
 
+    // A component type of 3D as a plugin of C writes one: it lifts the node of each component at its speed in meters per second, through the property `position` of the type `Node3D`, once for every tree.
+    class Lifter final : public ComponentTypeProvider {
+      public:
+        Lifter(core::TypesClient typesClient, std::uint32_t spinType) noexcept : types(typesClient), type(spinType) {}
+
+        [[nodiscard]] HaylenInstance create(const ComponentTypeClient::Component&) override {
+            spins.emplace_back();
+            return {.type = type, .pointer = &spins.back()};
+        }
+        void destroy(HaylenInstance) noexcept override {
+            ++destroyed;
+        }
+        void run(Phase, const ComponentTypeClient::Batch& batch) override {
+            for (std::size_t index = 0; index < batch.components.size(); ++index) {
+                const HaylenInstance node = batch.nodes[index];
+                const std::uint32_t position = types.findProperty(node.type, "position");
+                const float speed = static_cast<float>(static_cast<const Spin*>(batch.components[index].pointer)->speed);
+                const math::Vec3 lifted = types.read(node, position).getVec3() + math::Vec3{0.0F, speed * batch.seconds, 0.0F};
+                types.write(node, position, core::Variant::fromVec3(lifted));
+            }
+        }
+        [[nodiscard]] bool isAnimating(std::span<const HaylenInstance> components) noexcept override {
+            return !components.empty();
+        }
+
+        core::TypesClient types;
+        std::uint32_t type = 0;
+        std::deque<Spin> spins;
+        int destroyed = 0;
+    };
+
     void SetUp() override {
         fixture.frames(1);
         types = fixture.engine().getClient<core::TypesClient>();
@@ -119,6 +152,7 @@ class ComponentTypesServiceTest : public ::testing::Test {
     }
 
     static constexpr std::array<std::uint32_t, 1> kTwoD{2};
+    static constexpr std::array<std::uint32_t, 1> kThreeD{3};
     static constexpr std::array<std::uint32_t, 1> kUpdate{static_cast<std::uint32_t>(Phase::Update)};
 
     test::EngineFixture fixture;
@@ -166,6 +200,34 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
     EXPECT_EQ(spinner.destroyed, 2);
     EXPECT_EQ(plugin.getComponentTypes().find("spinner2d"), nullptr);
     EXPECT_EQ(resultOf([&] { componentTypes.remove(handle); }), HAYLEN_RESULT_STALE);
+}
+
+// A 3D component type of a plugin moves the nodes of a 3D tree through their registered type, as the built-in components of 3D do, and leaves with its owner.
+TEST_F(ComponentTypesServiceTest, AddsA3DComponentTypeThatLiftsItsNodes) {
+    Lifter lifter(types, addSpinType());
+    const HaylenOwner owner = lifetimes.create({});
+    (void)componentTypes.add("lifter3d", {.type = lifter.type, .dimensions = kThreeD, .phases = kUpdate}, lifter.getClient(), owner);
+
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
+    const std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find("lifter3d");
+    ASSERT_NE(type, nullptr);
+
+    nodes3d::Node3D crate = tree->add({});
+    crate.setPosition({1.0F, 0.0F, -2.0F});
+    (void)crate.addComponent(type, {{"speed", 3.0}});
+    tree->getComponents().run(Phase::Update, 0.5F);
+    EXPECT_EQ(crate.getPosition(), (math::Vec3{1.0F, 1.5F, -2.0F}));
+    EXPECT_TRUE(tree->getComponents().isAnimating());
+
+    // A 2D node does not take a type of 3D.
+    const std::shared_ptr<nodes2d::NodeTree2D> tree2D = world->getTree<nodes2d::NodeTree2D>();
+    EXPECT_THROW((void)tree2D->add({}).addComponent(type), std::invalid_argument);
+
+    lifetimes.end(owner);
+    EXPECT_EQ(lifter.destroyed, 1);
+    EXPECT_EQ(plugin.getComponentTypes().find("lifter3d"), nullptr);
 }
 
 TEST_F(ComponentTypesServiceTest, RefusesATypeWithoutDimensionsPhasesOrRegisteredValues) {
