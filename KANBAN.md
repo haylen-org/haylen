@@ -13916,7 +13916,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Complexity:** 7
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-502](#kb-502), [KB-503](#kb-503), [KB-504](#kb-504)
-- **Progress:** O registro `haylen.platform.NativeViewMakers` do contrato, as janelas filhas do Windows recortadas e esmaecidas pelo runtime, as vistas `stream` do Linux (eb8d553be) e as sobreposições do Direct3D pelo DirectComposition (0358007ce). Faltam as vistas de desktop do plugin de demonstração e o PLG-033, a ordem das janelas filhas que se cobrem igual à ordem da GUI, o manifesto do player que declara o Windows 8 ou mais novo para o esmaecimento, e o elemento de acessibilidade da janela filha dentro do elemento do seu nó.
+- **Progress:** As três correções do Windows estão no `main`: o manifesto da engine declara o Windows 10 e 11 e vale para o player e os apps C++, as vistas filhas seguem a ordem de desenho da GUI e cada sobreposição de Direct3D é uma janela filha transparente com o seu alvo de composição, e o Narrador lê a janela filha como o último filho do elemento do seu nó. Falta a demonstração das vistas no desktop com o PLG-033. Os limites das plataformas ficam documentados, a sincronia de quadros da Apple e do Android segue no [KB-708](#kb-708) e a compilação no MSVC fica para janeiro.
 
 #### Description
 
