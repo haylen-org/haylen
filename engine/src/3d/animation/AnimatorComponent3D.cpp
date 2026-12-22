@@ -21,7 +21,7 @@
 
 namespace haylen::animation3d {
 
-AnimatorComponent3D::AnimatorComponent3D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin) : ComponentType(types.add<Animator>()), animation(animationPlugin) {}
+AnimatorComponent3D::AnimatorComponent3D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin, core::JobSystem* jobSystem) : ComponentType(types.add<Animator>()), animation(animationPlugin), jobs(jobSystem) {}
 
 void AnimatorComponent3D::Animator::describe(core::TypeBuilder<Animator>& type) {
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
@@ -75,7 +75,6 @@ void AnimatorComponent3D::Pool::add(const nodes::Node& node) {
     auto animator = std::make_unique<Animator>();
     animator->node = nodes3d::Node3D::from(node);
     animator->animation = &animation;
-    animator->queue = queue;
     animators.push_back(std::move(animator));
 }
 
@@ -91,7 +90,6 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     auto animator = std::make_unique<Animator>();
     animator->node = nodes3d::Node3D::from(node);
     animator->animation = &animation;
-    animator->queue = queue;
     animator->clips = source.clips;
     animator->clip = source.clip;
     animator->options = source.options;
@@ -121,7 +119,10 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     made.setRootMotion(source.rootMotion);
 }
 
+// The blend nodes weigh the layers and the nodes, the tracks of plugins and the events take their values on the frame thread in the order of the animators, while the clips of each animator move and pose apart from the others, on the job system once there are enough of them.
 void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
+    const float deltaSeconds = batch.deltaSeconds;
+    moving.clear();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Animator& animator = *animators[index];
         const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
@@ -129,28 +130,85 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
+        moving.push_back(index);
+        if (animator.blendNode) {
+            animator.runBlend(deltaSeconds);
+        }
         if (animator.root) {
             animator.captureRoot();
         }
-        if (animator.player) {
-            animator.advanceSpeed(batch.deltaSeconds);
-            animator.player->update(batch.deltaSeconds);
-        }
+    }
 
-        animator.advanceFade(batch.deltaSeconds);
-        if (animator.blendNode) {
-            animator.runBlend(batch.deltaSeconds);
-        }
-        animator.advanceLayers(batch.deltaSeconds);
-        if (animator.pose) {
+    forEachMoving([this, deltaSeconds](std::size_t index) { animators[index]->advance(deltaSeconds); });
+    sharePoses();
+    // clang-format off
+    forEachMoving([this](std::size_t index) {
+        Animator& animator = *animators[index];
+        if (animator.pose && sources[index] == index) {
             animator.writeBones();
         }
+    });
+    forEachMoving([this](std::size_t index) {
+        if (sources[index] != index) {
+            *animators[index]->pose = *animators[sources[index]]->pose;
+        }
+    });
+    // clang-format on
+
+    for (const std::size_t index : moving) {
+        Animator& animator = *animators[index];
+        queue->pending.insert(queue->pending.end(), animator.passed.begin(), animator.passed.end());
+        animator.passed.clear();
         if (animator.root) {
-            animator.moveRoot(batch.deltaSeconds);
+            animator.moveRoot(deltaSeconds);
         }
         if (animator.player) {
             animator.writeNodes();
             animator.applyTracks();
+        }
+    }
+}
+
+void AnimatorComponent3D::Pool::forEachMoving(core::FunctionRef<void(std::size_t)> body) {
+    if (jobs == nullptr || moving.size() < kParallelAnimators) {
+        for (const std::size_t index : moving) {
+            body(index);
+        }
+        return;
+    }
+
+    // clang-format off
+    jobs->parallelFor(0, moving.size(), kParallelGrain, [this, body](std::size_t begin, std::size_t end) {
+        for (std::size_t at = begin; at < end; ++at) {
+            body(moving[at]);
+        }
+    });
+    // clang-format on
+}
+
+// Sorting the keys puts the animators that share a pose next to each other, the first of them before the others, without a search for each one.
+void AnimatorComponent3D::Pool::sharePoses() {
+    sources.resize(animators.size());
+    shared.clear();
+    for (const std::size_t index : moving) {
+        sources[index] = index;
+        const Animator& animator = *animators[index];
+        if (!animator.pose || !animator.isShareable()) {
+            continue;
+        }
+
+        std::size_t root = 0;
+        if (animator.root) {
+            const Animator3D::RootMotion& settings = animator.root->getSettings();
+            root = 1 + (settings.vertical ? 2 : 0) + (settings.rotation ? 4 : 0) + animator.root->getBone() * 8;
+        }
+        shared.push_back({.skeleton = animator.skeleton.get(), .clip = &animator.player->getClip(), .time = animator.player->getTime(), .root = root, .animator = index});
+    }
+
+    std::sort(shared.begin(), shared.end());
+    for (std::size_t at = 1; at < shared.size(); ++at) {
+        if (shared[at].posesLike(shared[at - 1])) {
+            sources[shared[at].animator] = sources[shared[at - 1].animator];
         }
     }
 }
@@ -333,13 +391,13 @@ void AnimatorComponent3D::Animator::crossFade(std::string name, const animation:
     bindRoot();
 }
 
-void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) const {
+void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) {
     // clang-format off
-    (void)played.eventFired.connect([events = queue.get(), held = listeners, started = &played](const animation::Event& event) {
-        events->pending.push_back({.listeners = held, .clip = started->getClipPointer(), .event = &event});
+    (void)played.eventFired.connect([events = &passed, held = listeners, started = &played](const animation::Event& event) {
+        events->push_back({.listeners = held, .clip = started->getClipPointer(), .event = &event});
     });
-    (void)played.completed.connect([events = queue.get(), held = listeners, started = &played](const animation::Event& ended) {
-        events->pending.push_back({.listeners = held, .clip = started->getClipPointer(), .event = nullptr, .time = ended.time});
+    (void)played.completed.connect([events = &passed, held = listeners, started = &played](const animation::Event& ended) {
+        events->push_back({.listeners = held, .clip = started->getClipPointer(), .event = nullptr, .time = ended.time});
     });
     // clang-format on
 }
@@ -529,6 +587,21 @@ void AnimatorComponent3D::Animator::bindLayer(Layer& layer) const {
             layer.boneTracks.push_back({.offset = layerClip.getValueOffset(index), .bone = *bone, .part = *part, .share = share});
         }
     }
+}
+
+void AnimatorComponent3D::Animator::advance(float deltaSeconds) {
+    if (player) {
+        advanceSpeed(deltaSeconds);
+        player->update(deltaSeconds);
+    }
+
+    advanceFade(deltaSeconds);
+    advanceLayers(deltaSeconds);
+}
+
+bool AnimatorComponent3D::Animator::isShareable() const noexcept {
+    const bool layered = std::ranges::any_of(layers, [](const Layer& layer) { return layer.player != nullptr; });
+    return player && !fading && !layered && (holding || !player->isFinished());
 }
 
 bool AnimatorComponent3D::Animator::isHeld() const noexcept {

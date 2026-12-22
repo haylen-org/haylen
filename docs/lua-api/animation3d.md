@@ -19,6 +19,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.clipFromMorphSequence(target, targetCount, options)`](#animation3dclipfrommorphsequencetarget-targetcount-options) | A clip that shows morph targets in turn | [Clip3D](#clip3d) |
 | [`animation3d.newClipPlayer(clip, options)`](#animation3dnewclipplayerclip-options) | A player of a clip | [ClipPlayer3D](#clipplayer3d) |
 | [`animation3d.animator(component)`](#animation3danimatorcomponent) | The handle of an animator component of a node | [Animator3D](#animator3d) |
+| [`animation3d.newAnimatorGroup()`](#animation3dnewanimatorgroup) | An empty group of animators | [AnimatorGroup3D](#animatorgroup3d) |
 | [`animation3d.newSkeleton(bones)`](#animation3dnewskeletonbones) | A skeleton of a list of bones | [Skeleton3D](#skeleton3d) |
 | [`animation3d.skeletonFromGltf(document, skin)`](#animation3dskeletonfromgltfdocument-skin) | The skeleton of a glTF skin | [Skeleton3D](#skeleton3d) |
 | [`animation3d.newPose(skeleton)`](#animation3dnewposeskeleton) | A pose at the rest pose | [Pose3D](#pose3d) |
@@ -504,6 +505,47 @@ scene.push({
 ```
 
 A [state graph](animation.md#stategraph) plays its states on an animator with `graph:newPlayer(animator)`. Its clips crossfade by the `fade` of each transition: the clip of the state before plays on without its events and gives way to the new clip over the fade, under the layers of the animator.
+
+## AnimatorGroup3D
+
+An `AnimatorGroup3D` holds animators that the app controls together, such as the dancers of a crowd or the parts of a machine. The clip, the pause, the speed, its changes, the loop mode, the holding of the last pose and the time that the group sets reach each of its animators at once. An animator that joins takes what the group set, and joins the clip of the group at the time of the first animator that plays it, so it moves in step. An animator whose component is gone leaves the group.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `animators` | list of Animator3D | read | The animators of the group, in the order they joined it. |
+| `clip` | string or nil | read and write | The clip that the group plays by name, or nil until it plays one. Setting it plays the clip from its start on every animator, and a name that an animator lacks raises `An animator of the group holds no clip named "<name>". Add the clip to every animator of the group first.` before any animator changes. |
+| `paused` | boolean or nil | read and write | Whether the animators hold their time, or nil until the group sets it. |
+| `speed` | number or nil | read and write | The speed of every animator, or nil until the group sets it. A speed that is not finite raises `The speed of an animator group is a finite number.`. |
+| `loop` | string or nil | read and write | `'loop'`, `'once'` or `'pingPong'` for every animator, or nil until the group sets it. |
+| `holding` | boolean or nil | read and write | Whether a clip of `'once'` of every animator holds its last pose once it ends, or nil until the group sets it. |
+| `time` | number or nil | read and write | The time of the first animator, which the others share while they move in step, or nil for an empty group. Setting it moves every animator, and a time that is not finite, below zero or past the clip of an animator raises `The time of an animator group must lie within the clip of each of its animators, from zero to its duration.`. |
+
+### animation3d.newAnimatorGroup()
+
+Returns an empty [`AnimatorGroup3D`](#animatorgroup3d).
+
+```lua
+local animation3d = require('haylen.animation3d')
+
+local band = animation3d.newAnimatorGroup()
+for _, musician in ipairs(musicians) do
+    band:add(musician)
+end
+band.clip = 'play'
+band:fadeSpeed(1.5, 2)
+```
+
+### group:add(animator)
+
+Adds an [`Animator3D`](#animator3d), which takes what the group set first. An animator of the group already raises `The animator is in the group already.`, a handle whose component is gone raises `An animator group takes the handle of an animator whose node still holds it.`, and what the animator raises for what the group set, such as a clip it lacks, keeps it out of the group.
+
+### group:remove(animator)
+
+Removes the animator, or does nothing for an animator that is not in the group.
+
+### group:fadeSpeed(speed, seconds)
+
+Moves the speed of every animator to `speed` over `seconds`, as [`animator:fadeSpeed`](#animatorfadespeedspeed-seconds) does, and makes it the speed of the group. A speed that is not finite raises `The speed of an animator group is a finite number.`, and seconds that are not finite or below zero raise `The seconds of a change of speed of an animator group are a finite number from zero.`.
 
 ## Skeleton3D
 

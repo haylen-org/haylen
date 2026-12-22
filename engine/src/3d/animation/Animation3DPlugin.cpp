@@ -29,7 +29,7 @@ Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNode
 Animation3DPlugin::~Animation3DPlugin() = default;
 
 void Animation3DPlugin::start(core::Engine& engine) {
-    animator = std::make_shared<AnimatorComponent3D>(engine.getTypes(), engine.getService<animation::AnimationPlugin>());
+    animator = std::make_shared<AnimatorComponent3D>(engine.getTypes(), engine.getService<animation::AnimationPlugin>(), &engine.getJobs());
     boneAttachment = std::make_shared<BoneAttachmentComponent3D>(engine.getTypes(), animator);
     nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(animator);

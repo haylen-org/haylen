@@ -348,6 +348,19 @@ function scene:update(seconds)
 end
 ```
 
+## Groups of animators
+
+An `AnimatorGroup3D` controls animators together, such as the dancers of a crowd that start a dance at once or the parts of a machine that stop together. What the group sets, its clip, pause, speed and its changes, loop mode, holding and time, reaches every animator of the group, and an animator that joins late takes it and joins the clip of the group at the time of the others, so the group moves in step. The [reference](../lua-api/animation3d.md#animatorgroup3d) lists its properties.
+
+```lua
+local crowd = animation3d.newAnimatorGroup()
+for _, dancer in ipairs(dancers) do
+    crowd:add(dancer)
+end
+crowd.clip = 'dance'
+crowd.paused = true
+```
+
 ## Script nodes
 
 A script node blends override layers of an animator by weights that code works out in every frame, such as a walk and a run by the speed of a character or four directions of a strafe by the direction it moves. `animator:addScriptNode(name, {inputs, evaluate}, {owner})` names its inputs, layers of the animator, and a function that the 3D animation plugin calls once in every frame, before the animators sample their clips, with the animator and the seconds of the frame. The function returns one weight for each input, or for two inputs the share of the second from 0 to 1, and the inputs blend by their shares of the sum over the pose below them. Since the layers override the pose one after another, the node gives each input its weight over the sum of its own and those of the inputs before it, so weights of 1 and 3 show a quarter of the first clip and three quarters of the second. The inputs blend exactly when they share a mask.
@@ -477,11 +490,11 @@ print(covered .. ' of ' .. #animation3d.faceExpressions .. ' expressions have a 
 
 ## Performance
 
-Sampling, posing, palettes, skinning and morphing run in C++, and nothing allocates once their buffers exist. The command `haylen engine bench --suite animation3d` measures a clip of 64 bones, a pose with its palette, a crowd of 500 characters of 64 joints on one thread and on the job system, and 10 thousand vertices skinned with matrices and with dual quaternions.
+Sampling, posing, palettes, skinning and morphing run in C++, and nothing allocates once their buffers exist. The animators of a tree move their clips and write their poses on the job system once 16 or more of them move, while their blend nodes, the nodes and tracks of plugins they move, their root motion and their events take their turns on the frame thread in the order of the animators, so no Lua runs on a worker. Animators that play one clip of one skeleton at the same time, without a crossfade or a layer, share one pose, which the first of them writes and the others copy, so a crowd that walks in step poses its skeleton once. The command `haylen engine bench --suite animation3d` measures a clip of 64 bones, a pose with its palette, a crowd of 500 characters of 64 joints on one thread and on the job system, and 10 thousand vertices skinned with matrices and with dual quaternions.
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player, while an `AnimatorGroup3D` controls many animators together. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
 
 ```cpp
 #include <memory>

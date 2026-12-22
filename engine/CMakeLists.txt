@@ -1383,6 +1383,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/Animation3DPlugin.cpp
     src/3d/animation/Animator3D.cpp
     src/3d/animation/AnimatorComponent3D.cpp
+    src/3d/animation/AnimatorGroup3D.cpp
     src/3d/animation/BoneAttachmentComponent3D.cpp
     src/3d/animation/Clip3D.cpp
     src/3d/animation/ClipPlayer3D.cpp

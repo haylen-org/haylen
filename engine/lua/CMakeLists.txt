@@ -384,6 +384,7 @@ haylen_add_plugin_module(haylen.gltf PLUGIN haylen.gltf CLASS haylen::lua::modul
 haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS haylen::lua::modules::Animation3DModule HEADER haylen/lua/modules/Animation3DModule.hpp SOURCES
   src/3d/animation/Animation3DBinding.cpp
   src/3d/animation/Animator3DBinding.cpp
+  src/3d/animation/AnimatorGroup3DBinding.cpp
   src/3d/animation/Clip3DBinding.cpp
   src/3d/animation/ClipPlayer3DBinding.cpp
   src/3d/animation/MorphTargets3DBinding.cpp

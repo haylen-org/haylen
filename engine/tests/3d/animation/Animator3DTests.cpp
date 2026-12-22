@@ -13,6 +13,7 @@
 
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/animation/AnimatorGroup3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
@@ -689,6 +690,81 @@ TEST_F(Animator3DTest, TurnsItsNodeAlongTheCurveOfTheClipOrLeavesTheMotionToTheA
     app.frames(1, 1.0 / 60.0);
     EXPECT_EQ(character.getPosition(), before);
     EXPECT_NEAR(animator.getRootDelta().turn, math::Math::kHalfPi / 60.0F, 1e-4F);
+}
+
+// A crowd moves its clips on the job system and shares the poses of the walkers in step, while its events reach the listeners in the order of the animators, and a frame of it allocates nothing.
+TEST_F(Animator3DTest, MovesACrowdOnTheJobSystemWithItsEventsInTheOrderOfItsAnimators) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const std::shared_ptr<const Skeleton3D> skeleton = arm();
+    std::vector<Track3D> tracks;
+    tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F}}));
+    const auto stride = std::make_shared<const Clip3D>(Clip3D({.name = "stride", .tracks = std::move(tracks), .events = {{.time = 0.25F, .name = "step"}}}));
+    std::vector<Animator3D> crowd;
+    std::vector<int> heard;
+    for (int walker = 0; walker < 24; ++walker) {
+        Animator3D& animator = crowd.emplace_back(addAnimator(tree->add({.name = "Walker" + std::to_string(walker)})));
+        animator.setSkeleton(skeleton);
+        animator.addClip(stride);
+        animator.setClip("stride");
+        if (walker % 2 == 1) {
+            animator.setTime(0.5F);
+        }
+        (void)animator.onEvent([&heard, walker](const animation::Event&) { heard.push_back(walker); });
+    }
+
+    // The walkers that started together reach as far as each other, and only those that passed the step heard it, in their order.
+    app.frames(18, 1.0 / 60.0);
+    for (std::size_t walker = 0; walker < crowd.size(); ++walker) {
+        EXPECT_NEAR(reachOf(crowd[walker]), walker % 2 == 0 ? 0.3F : 0.8F, 1e-3F);
+    }
+    EXPECT_EQ(heard, (std::vector<int>{0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22}));
+
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 10; ++frame) {
+        tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
+    }
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+TEST_F(Animator3DTest, ControlsAGroupOfAnimatorsTogether) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    std::vector<Animator3D> members;
+    for (const char* name : {"Lead", "Second", "Late"}) {
+        Animator3D& animator = members.emplace_back(addAnimator(tree->add({.name = name})));
+        animator.setSkeleton(arm());
+        animator.addClip(pace("walk", 1.0F));
+    }
+    members[0].addClip(pace("run", 0.5F));
+    members[1].addClip(pace("run", 0.5F));
+
+    AnimatorGroup3D group;
+    group.add(members[0]);
+    group.add(members[1]);
+    group.setClip("walk");
+    group.setSpeed(2.0F);
+    app.frames(15, 1.0 / 60.0);
+
+    // A late animator joins the clip of the group at its time and speed, so the three move in step.
+    group.add(members[2]);
+    EXPECT_NEAR(members[2].getTime(), 0.5F, 1e-4F);
+    app.frames(6, 1.0 / 60.0);
+    for (const Animator3D& animator : members) {
+        EXPECT_NEAR(reachOf(animator), 0.7F, 1e-3F);
+    }
+
+    // A clip that one animator lacks, a speed that is not finite and an animator of the group already change nothing.
+    EXPECT_THROW(group.setClip("run"), std::invalid_argument);
+    EXPECT_THROW(group.setSpeed(std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
+    EXPECT_THROW(group.add(members[0]), std::invalid_argument);
+    EXPECT_EQ(members[0].getClip(), "walk");
+    EXPECT_EQ(group.getSpeed(), 2.0F);
+
+    // A paused group holds every animator, and an animator whose component is gone leaves the group.
+    group.setPaused(true);
+    app.frames(6, 1.0 / 60.0);
+    EXPECT_NEAR(group.getTime().value_or(0.0F), 0.7F, 1e-4F);
+    componentOf(members[1]).remove();
+    EXPECT_EQ(group.getAnimators().size(), 2U);
 }
 
 TEST_F(Animator3DTest, KeepsItsLayersInStepAndLetsGoOfClipsThatEndWithoutHolding) {

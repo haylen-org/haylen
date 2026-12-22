@@ -178,6 +178,30 @@ TEST_F(Animator3DTest, CarriesItsNodeByTheRootMotion) {
     EXPECT_EQ(lua("animator.rootMotion = nil return tostring(animator.rootMotion)"), "nil");
 }
 
+// A group of animators plays, pauses and speeds its animators together, and an animator that joins late moves in step with them.
+TEST_F(Animator3DTest, ControlsAGroupOfAnimatorsTogether) {
+    // clang-format off
+    fixture.runLua(R"(
+        stride = animation3d.newClip({name = 'stride', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 1, 0, 0}})}})
+        other = animation3d.animator(tree:add({name = 'Other'}):addComponent('animator3d', {}))
+        for _, member in ipairs({animator, other}) do
+            member.skeleton = arm
+            member:addClip(stride)
+        end
+        group = animation3d.newAnimatorGroup()
+        group:add(animator)
+        group.loop = 'loop'
+        group.clip = 'stride'
+        group.speed = 2
+    )");
+    // clang-format on
+    fixture.frames(15);
+    EXPECT_EQ(lua("group:add(other) return string.format('%d %.2f %.2f %s %s', #group.animators, other.time, group.time, tostring(group.paused), group.loop)"), "2 0.50 0.50 nil loop");
+    EXPECT_EQ(lua("group.paused = true return tostring(other.paused)"), "true");
+    EXPECT_EQ(lua("local ok, message = pcall(function() group.clip = 'run' end) return message:match('An animator .*')"), "An animator of the group holds no clip named \"run\". Add the clip to every animator of the group first.");
+    EXPECT_EQ(lua("group:remove(other) return #group.animators"), "1");
+}
+
 // A script node blends layers by the weights that its function returns once in every frame, as a list or as the share of the second of two inputs, until its owner ends.
 TEST_F(Animator3DTest, BlendsLayersByTheWeightsOfScriptNodes) {
     // clang-format off

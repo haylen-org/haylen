@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -21,6 +22,8 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/StateGraph.hpp"
+#include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -34,7 +37,7 @@
 
 namespace haylen::animation3d {
 
-// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, hands the tracks of plugins their values, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
+// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, hands the tracks of plugins their values, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The clips of many animators move and pose on the job system, while the blend nodes, the nodes and the tracks of plugins take their values on the frame thread, and animators that pose one skeleton with one clip at one time share one pose of it. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
 class AnimatorComponent3D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
@@ -108,7 +111,6 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     struct Animator {
         nodes3d::Node3D node{};
         const animation::AnimationPlugin* animation = nullptr;
-        std::shared_ptr<Queue> queue{};
         std::vector<std::shared_ptr<const Clip3D>> clips{};
         std::string clip{};
         ClipPlayer3D::Options options{};
@@ -125,6 +127,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<PluginTrack> pluginTracks{};
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
+
+        // The events that the clips passed in the update, which the pool hands the queue in the order of its animators once they all moved, so the clips move on the job system.
+        std::vector<Pending> passed{};
 
         // The clip that the playing clip took over from in a crossfade, which plays on without reporting its events and gives way to the playing clip over the seconds of the fade along its curve, following the share of a pass of the playing clip when the fade syncs, with its tracks bound to bones and to nodes.
         std::unique_ptr<ClipPlayer3D> fading{};
@@ -241,6 +246,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place.
         void restoreFade(const Animator3D::State& state);
 
+        // Moves the clips, their fades and the weights of the layers by the time, which touches nothing but the animator, so animators move on the job system.
+        void advance(float deltaSeconds);
+
+        // Whether the pose of the update holds the playing clip alone, which animators of the same skeleton, clip, time and root motion share.
+        [[nodiscard]] bool isShareable() const noexcept;
+
         // Writes the values of the playing clip, of the clip that fades out and of the layers into the pose, and those of the playing clip and of the clip that fades out into the nodes of the tracks.
         void writeBones();
         void writeNodes() const;
@@ -256,7 +267,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         // Binds the root bone of the playing clip and of the clip that fades out.
         void bindRoot();
-        void connect(ClipPlayer3D& played) const;
+        void connect(ClipPlayer3D& played);
         void bindLayer(Layer& layer) const;
         void writeClip();
         void writeLayers();
@@ -273,7 +284,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const AnimatorComponent3D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)), animation(animatorType.animation) {}
+        Pool(const AnimatorComponent3D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)), animation(animatorType.animation), jobs(animatorType.jobs) {}
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -301,9 +312,52 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         }
 
       private:
+        // The animators of a run that share their pose: their key, whose first animator poses the skeleton for the others.
+        struct Shared {
+            const Skeleton3D* skeleton = nullptr;
+            const Clip3D* clip = nullptr;
+            float time = 0.0F;
+            std::size_t root = 0;
+            std::size_t animator = 0;
+
+            // Whether two animators pose the same, whichever animators they are.
+            [[nodiscard]] bool posesLike(const Shared& other) const noexcept {
+                return skeleton == other.skeleton && clip == other.clip && time == other.time && root == other.root;
+            }
+
+            // Orders the keys, and the animators of one key by their places in the pool.
+            friend bool operator<(const Shared& lhs, const Shared& rhs) noexcept {
+                if (lhs.skeleton != rhs.skeleton) {
+                    return std::less<>()(lhs.skeleton, rhs.skeleton);
+                }
+                if (lhs.clip != rhs.clip) {
+                    return std::less<>()(lhs.clip, rhs.clip);
+                }
+                if (lhs.time != rhs.time) {
+                    return lhs.time < rhs.time;
+                }
+                if (lhs.root != rhs.root) {
+                    return lhs.root < rhs.root;
+                }
+                return lhs.animator < rhs.animator;
+            }
+        };
+
+        // Runs the body over the moving animators, on the job system once there are enough of them.
+        void forEachMoving(core::FunctionRef<void(std::size_t)> body);
+
+        // Finds the animators whose pose another animator of the run already writes, and marks the source of each one.
+        void sharePoses();
+
         std::shared_ptr<Queue> queue;
         const animation::AnimationPlugin& animation;
+        core::JobSystem* jobs = nullptr;
         std::vector<std::unique_ptr<Animator>> animators;
+
+        // The animators that move in the run, and for each one the animator whose pose it copies, or its own index, which the next run reuses.
+        std::vector<std::size_t> moving;
+        std::vector<std::size_t> sources;
+        std::vector<Shared> shared;
     };
 
     // The pool and the state of the animator of a component.
@@ -312,8 +366,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Animator& animator;
     };
 
-    // Registers the values of an animator in the types of the engine, whose animators find the tracks and the blend nodes of plugins in the animation plugin.
-    AnimatorComponent3D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin);
+    // The fewest moving animators of a tree that move on the job system, and how many each chunk takes.
+    static constexpr std::size_t kParallelAnimators = 16;
+    static constexpr std::size_t kParallelGrain = 4;
+
+    // Registers the values of an animator in the types of the engine, whose animators find the tracks and the blend nodes of plugins in the animation plugin and move on the job system, or on the calling thread without one.
+    AnimatorComponent3D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin, core::JobSystem* jobSystem);
 
     // Finds the animator of a component of this type, with the errors of `nodes::ComponentStore::locate`.
     [[nodiscard]] static Target find(const nodes::Component& component);
@@ -338,6 +396,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
     std::shared_ptr<Queue> queue = std::make_shared<Queue>();
     const animation::AnimationPlugin& animation;
+    core::JobSystem* jobs = nullptr;
 };
 
 } // namespace haylen::animation3d
