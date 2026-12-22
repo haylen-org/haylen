@@ -13,7 +13,7 @@ from haylen.model.product_folders import ProductFolders
 
 @dataclass(frozen=True)
 class PackageLayout:
-    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, but no OpenEXR image, whose KTX2 texture the import cache of the app holds, with the shader packages that the tooling compiles from `content/shaders` and the index of the ids of the assets that it joins from the files `<asset>.id`, and no such file, and no file that an importer or a compiler of a tool extension converts, whose results under `processed` the package carries in its place, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, the package of an app of the kind of a language runtime holds the folder of its sources that the runtime names, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app. The package of a variant of the app, such as an App Clip, keeps only the assets that the variant names, besides every file outside the content."""
+    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, but no OpenEXR image, whose KTX2 texture the import cache of the app holds, with the shader packages that the tooling compiles from `content/shaders` and the index of the ids of the assets that it joins from the files `<asset>.id`, and no such file, and no file that an importer or a compiler of a tool extension converts, whose results under `processed` the package carries in its place, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, the package of an app of the kind of a language runtime holds `source` of the app, where the runtime names the folder of its sources, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app. The package of a variant of the app, such as an App Clip, keeps only the assets that the variant names, besides every file outside the content."""
 
     MANIFEST = "haylen.json"
     CONTENT = "content"
@@ -36,8 +36,8 @@ class PackageLayout:
     converted: frozenset[str] = frozenset()
     # The build profile whose plugins the package carries, which the development server reads the layout with again.
     profile: str | None = None
-    # The folders of the app that hold the sources of its language runtime, such as `scripts`.
-    languages: tuple[str, ...] = ()
+    # The kind of the language runtime of the app, whose sources lie in `source` of the app, such as `csharp`.
+    runtime: str | None = None
     # The asset paths of the files and folders that the package of a variant of the app keeps, or none for the package of the app, which keeps every asset.
     kept: tuple[str, ...] | None = None
 
@@ -47,11 +47,11 @@ class PackageLayout:
 
     @staticmethod
     def of_app(
-        app: AppManifest, plugins: Mapping[str, Path], shaders: Path | None = None, processed: Path | None = None, converted: frozenset[str] = frozenset(), languages: tuple[str, ...] = ()
+        app: AppManifest, plugins: Mapping[str, Path], shaders: Path | None = None, processed: Path | None = None, converted: frozenset[str] = frozenset(), runtime: str | None = None
     ) -> PackageLayout:
-        """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it, with the folder that holds the shader packages of 3D of a built product, the folder of the files that tool extensions wrote for it with the suffixes of the files that they convert and the folders of the sources of its language runtime."""
+        """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it, with the folder that holds the shader packages of 3D of a built product, the folder of the files that tool extensions wrote for it with the suffixes of the files that they convert and the kind of its language runtime."""
         profile = app.profile.name if app.profile is not None else None
-        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders, processed, converted, profile, languages)
+        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders, processed, converted, profile, runtime)
 
     def variant(self, app: AppManifest, kept: Sequence[str]) -> PackageLayout:
         """The layout of the package of a variant of the app, which keeps the assets that `kept` names, each a file or a folder, and those that the engine reads before any Lua runs: the splash logo and the folder of the languages of the section `localization`."""
@@ -89,9 +89,8 @@ class PackageLayout:
         roots = [(PackageLayout.MANIFEST, self.manifest), (PackageLayout.CONTENT, self.folder / PackageLayout.CONTENT)]
         if self.shaders is not None:
             roots.append((PackageLayout.SHADERS, self.shaders / PackageLayout.SHADERS))
-        if self.lua:
+        if self.lua or self.runtime is not None:
             roots.append((PackageLayout.SOURCE, self.folder / PackageLayout.SOURCE))
-        roots += [(language, self.folder / language) for language in self.languages]
         for identifier, plugin in self.plugins.items():
             roots.append((f"plugins/{identifier}/{PackageLayout.PLUGIN_MANIFEST}", plugin / PackageLayout.PLUGIN_MANIFEST))
             roots.append((f"plugins/{identifier}/{PackageLayout.CONTENT}", plugin / PackageLayout.CONTENT))

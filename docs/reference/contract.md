@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 208 of the contract.
+The engine follows version 209 of the contract.
 
 ## The context ai
 
@@ -2130,7 +2130,7 @@ What a kind of apps is.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `string` | The kind of the apps, as `kind` of their `haylen.json` names it, such as `csharp`. |
-| `entry` | `string` | The path of the entry of each app in its package, such as `scripts/main.tiny`, whose bytes `Application.start` receives. |
+| `entry` | `string` | The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. |
 
 ## The context debug
 

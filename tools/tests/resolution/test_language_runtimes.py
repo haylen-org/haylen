@@ -11,15 +11,15 @@ from tests.support.tooling_fixture import ToolingFixture
 
 class LanguageRuntimesTest:
     @staticmethod
-    def runtime(modes: list[str], entry: str = "scripts/main.tiny") -> dict:
-        contribution = {"type": "languageRuntime", "platforms": ["fake"], "kind": "tiny", "folder": "scripts", "extensions": [".tiny"], "entry": entry, "modes": modes}
+    def runtime(modes: list[str], entry: str = "source/tiny/main.tiny", folder: str = "source/tiny") -> dict:
+        contribution = {"type": "languageRuntime", "platforms": ["fake"], "kind": "tiny", "folder": folder, "extensions": [".tiny"], "entry": entry, "modes": modes}
         return {"platforms": ["fake"], "contributions": [contribution]}
 
     @staticmethod
-    def tiny_app(fixture: ToolingFixture, modes: list[str], entry: str = "scripts/main.tiny"):
+    def tiny_app(fixture: ToolingFixture, modes: list[str], entry: str = "source/tiny/main.tiny"):
         app = fixture.app({"kind": "tiny", "plugins": {"tiny": {}}})
-        (app / "scripts").mkdir()
-        (app / "scripts" / "main.tiny").write_text("log Hello\n", encoding="utf-8")
+        (app / "source" / "tiny").mkdir(parents=True)
+        (app / "source" / "tiny" / "main.tiny").write_text("log Hello\n", encoding="utf-8")
         fixture.plugin(app, "tiny", LanguageRuntimesTest.runtime(modes, entry))
         return app
 
@@ -33,7 +33,7 @@ class LanguageRuntimesTest:
 
         assert (manifest.kind, manifest.runtime, manifest.kind_name) == (AppKind.LUA, "tiny", "tiny")
         assert [contribution.field("kind") for contribution in resolved.primary.of_type("languageRuntime")] == ["tiny"]
-        assert "scripts/main.tiny" in resolved.package.files()
+        assert "source/tiny/main.tiny" in resolved.package.files()
         assert resolved.primary.describe()["kind"] == "tiny"
 
     def test_an_app_of_a_kind_that_no_plugin_runs_fails(self, tmp_path):
@@ -47,9 +47,18 @@ class LanguageRuntimesTest:
     def test_an_entry_outside_the_folder_of_the_runtime_fails(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
-        app = LanguageRuntimesTest.tiny_app(fixture, ["interpreted"], entry="main.tiny")
+        app = LanguageRuntimesTest.tiny_app(fixture, ["interpreted"], entry="source/main.tiny")
 
-        with pytest.raises(InvalidManifestError, match=re.escape('starts "main.tiny", which lies outside its folder "scripts".')):
+        with pytest.raises(InvalidManifestError, match=re.escape('starts "source/main.tiny", which lies outside its folder "source/tiny".')):
+            fixture.resolve(app)
+
+    def test_a_folder_of_sources_outside_the_source_of_the_app_fails(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = LanguageRuntimesTest.tiny_app(fixture, ["interpreted"])
+        fixture.plugin(app, "tiny", LanguageRuntimesTest.runtime(["interpreted"], entry="scripts/main.tiny", folder="scripts"))
+
+        with pytest.raises(UnsupportedTargetError, match=re.escape('The key "folder" has the value "scripts"')):
             fixture.resolve(app)
 
     def test_a_runtime_that_only_compiles_as_it_runs_needs_executable_memory(self, tmp_path):

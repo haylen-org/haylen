@@ -95,8 +95,9 @@ class ProjectResolver:
         if tuple(architectures) != description.default_architectures:
             identity += "-" + "-".join(architectures)
         folders = ProductFolders.of(app.folder, identity)
-        languages = LanguageRuntimes.folders(app, contributions)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, folders.shaders, folders.processed, ProjectResolver.converted(merged), languages)
+        plugin_folders = {plugin.id: plugin.folder for plugin in resolved.plugins}
+        kind = None if runtime is None else str(runtime.field("kind"))
+        package = PackageLayout.of_app(app, plugin_folders, folders.shaders, folders.processed, ProjectResolver.converted(merged), kind)
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 

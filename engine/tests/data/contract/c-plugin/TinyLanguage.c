@@ -131,7 +131,7 @@ static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, Hay
     memset(&description, 0, sizeof description);
     description.header.type = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
     description.kind = tinyText("tiny");
-    description.entry = tinyText("scripts/main.tiny");
+    description.entry = tinyText("source/tiny/main.tiny");
     application.table = &applicationTable;
     application.self = state;
     return applications->add(state->applications.self, &description, application, state->owner, &added, error);

@@ -2283,7 +2283,7 @@
             {
               "name": "entry",
               "type": "string",
-              "documentation": "The path of the entry of each app in its package, such as `scripts/main.tiny`, whose bytes `Application.start` receives."
+              "documentation": "The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives."
             }
           ]
         }

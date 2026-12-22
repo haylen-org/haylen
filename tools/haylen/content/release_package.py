@@ -51,7 +51,7 @@ class ReleasePackage:
         types = ProjectResolver.contribution_types(registry, platform)
         resolved = plugins.for_platform(loaded, platform, types, reads)
         merged = ContributionMerger(types).merge(resolved.contributions)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, languages=LanguageRuntimes.folders(app, merged))
+        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, runtime=LanguageRuntimes.kind(app, merged))
         return ReleasePackage(app, package, resolved.plugins, merged)
 
     @property

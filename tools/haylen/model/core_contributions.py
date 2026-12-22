@@ -285,7 +285,11 @@ class CoreContributions:
                     "not": {"enum": ["lua", "cpp"]},
                     "description": 'The kind of the apps that the runtime runs, which the "kind" of their "haylen.json" names, such as "csharp".',
                 },
-                "folder": {**CoreContributions.RELATIVE, "description": 'The folder of the package that holds the sources of an app of the kind, such as "scripts".'},
+                "folder": {
+                    "type": "string",
+                    "pattern": "^source(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$",
+                    "description": 'The folder inside "source" of the app that holds the sources of an app of the kind, such as "source/scripts".',
+                },
                 "extensions": {
                     "type": "array",
                     "minItems": 1,
@@ -293,7 +297,7 @@ class CoreContributions:
                     "items": {"type": "string", "pattern": "^\\.[A-Za-z0-9]+$"},
                     "description": 'The suffixes of the sources of the language, such as ".cs", which a release never ships as text.',
                 },
-                "entry": {**CoreContributions.RELATIVE, "description": 'The package path of the file that the runtime starts, inside the folder, such as "scripts/main.cs".'},
+                "entry": {**CoreContributions.RELATIVE, "description": 'The package path of the file that the runtime starts, inside the folder, such as "source/scripts/main.cs".'},
                 "modes": {
                     "type": "array",
                     "minItems": 1,

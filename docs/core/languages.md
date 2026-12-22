@@ -37,7 +37,7 @@ static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, Hay
     memset(&description, 0, sizeof description);
     description.header.type = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
     description.kind = (HaylenString){"tiny", 4};
-    description.entry = (HaylenString){"scripts/main.tiny", 17};
+    description.entry = (HaylenString){"source/tiny/main.tiny", 21};
     return applications->add(state->applications.self, &description, application, state->owner, &added, error);
 }
 ```
@@ -69,9 +69,9 @@ The plugin declares its runtime with a `languageRuntime` contribution in its `pl
     "type": "languageRuntime",
     "platforms": ["macos", "windows", "linux", "ios", "android", "web"],
     "kind": "tiny",
-    "folder": "scripts",
+    "folder": "source/tiny",
     "extensions": [".tiny"],
-    "entry": "scripts/main.tiny",
+    "entry": "source/tiny/main.tiny",
     "modes": ["interpreted"]
 }
 ```
@@ -79,7 +79,7 @@ The plugin declares its runtime with a `languageRuntime` contribution in its `pl
 The tooling reads the contribution on every platform:
 
 - An app of a kind that no plugin of the app declares stops the build with the kind and the kinds that its plugins declare.
-- The package of the app carries the `folder` of the runtime next to `content`, and the `entry` lies inside that folder.
+- The sources of an app lie in `source`, like the Lua modules of a Lua app, so the package of the app carries `source` and hot reload watches it. The `folder` of the runtime is a folder inside `source`, and the `entry` lies inside that folder.
 - The verification of a Release build fails when the product holds a file with one of the `extensions` of a runtime, since a release ships the sources of a language only inside its protected release.
 - A runtime whose `modes` hold only `justInTime` compiles the code of an app into machine code as it runs, so it needs the capability `executableMemory` of the system. A build for a target whose SDK lacks the capability, such as iOS, tvOS and visionOS, stops with the reason. A runtime that also interprets or compiles ahead of time runs there.
 
@@ -87,4 +87,4 @@ An app of the kind of a runtime builds as a Lua app does, through the player of 
 
 ## Testing a runtime
 
-The engine tests hold the runtime `c-tiny`, written in C11 in `engine/tests/data/contract/c-plugin/TinyLanguage.c`. It runs the lines of the entry `scripts/main.tiny` of an app of the kind `tiny`: `log <text>` writes the text to the log, and `fail <text>` fails the start of the app with the text, which the error screen shows. The tests `ApplicationsTest` play such apps on the headless platform through the registry.
+The engine tests hold the runtime `c-tiny`, written in C11 in `engine/tests/data/contract/c-plugin/TinyLanguage.c`. It runs the lines of the entry `source/tiny/main.tiny` of an app of the kind `tiny`: `log <text>` writes the text to the log, and `fail <text>` fails the start of the app with the text, which the error screen shows. The tests `ApplicationsTest` play such apps on the headless platform through the registry.

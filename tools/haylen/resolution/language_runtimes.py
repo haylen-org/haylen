@@ -9,7 +9,7 @@ from haylen.model.merged_contribution import MergedContribution
 
 
 class LanguageRuntimes:
-    """The language runtimes that the plugins of an app declare with `languageRuntime` contributions: the runtime of the kind of an app, the folder of the package that holds its sources and the suffixes of the sources of every runtime, which a release never ships as text."""
+    """The language runtimes that the plugins of an app declare with `languageRuntime` contributions: the runtime of the kind of an app, whose sources lie in a folder inside `source` of the app, and the suffixes of the sources of every runtime, which a release never ships as text."""
 
     @staticmethod
     def of_app(app: AppManifest, contributions: Iterable[MergedContribution]) -> MergedContribution | None:
@@ -45,10 +45,10 @@ class LanguageRuntimes:
         )
 
     @staticmethod
-    def folders(app: AppManifest, contributions: Iterable[MergedContribution]) -> tuple[str, ...]:
-        """The folder of the package that holds the sources of the kind of an app, which its package carries."""
+    def kind(app: AppManifest, contributions: Iterable[MergedContribution]) -> str | None:
+        """The kind of the language runtime of an app, whose package carries `source` of the app, or nothing for a Lua or a C++ app."""
         runtime = LanguageRuntimes.of_app(app, contributions)
-        return () if runtime is None else (str(runtime.field("folder")).rstrip("/"),)
+        return None if runtime is None else str(runtime.field("kind"))
 
     @staticmethod
     def sources(contributions: Iterable[MergedContribution]) -> dict[str, str]:

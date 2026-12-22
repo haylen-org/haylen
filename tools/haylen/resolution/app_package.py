@@ -17,7 +17,7 @@ class AppPackage:
 
     @staticmethod
     def read(context: ToolingContext, folder: Path, profile: str | None = None) -> PackageLayout:
-        """Reads the layout of the package of an app from its `haylen.json`, with the folder of every plugin it lists or that the build profile that `profile` names lists, wherever the plugin comes from, and the folder of the sources that the language runtime of its kind names."""
+        """Reads the layout of the package of an app from its `haylen.json`, with the folder of every plugin it lists or that the build profile that `profile` names lists, wherever the plugin comes from, and the kind of its language runtime, whose sources lie in `source`."""
         app = AppManifest.load(folder, profile)
         source = PluginSource(app.folder, PluginLock.load(app.folder), context.process, context.terminal)
         loaded = PluginResolver(app, source).load(Configuration.DEBUG)
@@ -27,4 +27,4 @@ class AppPackage:
             for contribution in manifest.contributions
             if contribution.type == CoreContributions.LANGUAGE_RUNTIME
         )
-        return PackageLayout.of_app(app, {manifest.id: manifest.folder for _, manifest in loaded}, languages=LanguageRuntimes.folders(app, runtimes))
+        return PackageLayout.of_app(app, {manifest.id: manifest.folder for _, manifest in loaded}, runtime=LanguageRuntimes.kind(app, runtimes))

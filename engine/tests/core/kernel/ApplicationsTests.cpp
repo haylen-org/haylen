@@ -53,7 +53,7 @@ class ApplicationsTest : public ::testing::Test {
 
     // The files of an app of the kind `tiny` whose entry holds the text.
     [[nodiscard]] static std::map<std::string, std::string> makeTinyApp(std::string entry) {
-        return {{"haylen.json", R"({"kind": "tiny"})"}, {"scripts/main.tiny", std::move(entry)}};
+        return {{"haylen.json", R"({"kind": "tiny"})"}, {"source/tiny/main.tiny", std::move(entry)}};
     }
 };
 
@@ -152,7 +152,7 @@ TEST_F(ApplicationsTest, ShowsWhichFileAnAppOfTheKindLacks) {
 
     const AppError* error = fixture.engine().getError();
     ASSERT_NE(error, nullptr);
-    EXPECT_NE(error->getMessage().find("scripts/main.tiny"), std::string::npos);
+    EXPECT_NE(error->getMessage().find("source/tiny/main.tiny"), std::string::npos);
 }
 
 TEST_F(ApplicationsTest, ShowsTheKindOfAnAppThatNoRuntimeOfTheProcessRuns) {
