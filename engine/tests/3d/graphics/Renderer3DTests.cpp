@@ -50,6 +50,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -3264,6 +3265,33 @@ TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEac
     ASSERT_GE(texels.size(), 8U);
     EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
     EXPECT_FLOAT_EQ(texels[7][0], 1.0F);
+}
+
+// A figure whose skin bends by dual quaternions takes the real and the dual part of the dual quaternion of each joint in its block, which its directory names as a negative texel, while the block of the frame before keeps the matrices it showed for the motion.
+TEST_F(Renderer3DTest, WritesThePaletteOfAFigureThatBendsByDualQuaternions) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D figure = world->add({.mesh = makeDeformed(), .materials = {material}, .transform = placedAt({0.0F, 0.0F, 0.0F})});
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(1);
+
+    const math::Quat turn = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.5F);
+    const std::array palette{math::Mat4::identity(), math::Mat4::compose({0.0F, 0.5F, 0.0F}, turn, {1.0F, 1.0F, 1.0F})};
+    world->setPalette(figure, palette);
+    world->setDualQuaternions(figure, true);
+    fixture.frames(1);
+    const std::vector<std::array<float, 4>> texels = getDeformTexels();
+    ASSERT_GE(texels.size(), 15U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{-8.0F, 1.0F, 14.0F, 7.0F}));
+    EXPECT_EQ(texels[8], (std::array<float, 4>{0.0F, 0.0F, 0.0F, 1.0F}));
+    EXPECT_EQ(texels[9], (std::array<float, 4>{0.0F, 0.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(texels[2], (std::array<float, 4>{0.0F, 1.0F, 0.0F, 0.0F}));
+
+    const math::DualQuat expected = math::DualQuat::fromRotationTranslation(turn, {0.0F, 0.5F, 0.0F});
+    const std::array<float, 8> bend{expected.real.x, expected.real.y, expected.real.z, expected.real.w, expected.dual.x, expected.dual.y, expected.dual.z, expected.dual.w};
+    for (std::size_t index = 0; index < bend.size(); ++index) {
+        EXPECT_NEAR(texels[11 + index / 4][index % 4], bend[index], 1e-5F);
+    }
 }
 
 // The directories of the deformed instances move when one leaves the image, and an instance that stays where it was takes its new directory in its record, while the plain instance that moves into the place of the one that left names none.

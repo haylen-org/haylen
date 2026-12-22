@@ -705,6 +705,24 @@ TEST_F(RenderWorld3DTest, GrowsTheBoundsOfABatchByTheDeformationOfItsMesh) {
     EXPECT_FLOAT_EQ(world.getBounds(instance).center.x, 10.0F);
 }
 
+// An instance that bends by dual quaternions refuses a palette that scales an axis of a joint to zero and keeps the palette it held, and a posed instance with such a joint cannot turn them on.
+TEST_F(RenderWorld3DTest, RefusesAJointScaledToZeroWhileItBendsByDualQuaternions) {
+    const MeshInstance3D instance = world.add({.mesh = makeDeformed(true, false), .materials = {material}, .dualQuaternions = true});
+    EXPECT_TRUE(world.hasDualQuaternions(instance));
+    EXPECT_EQ(world.getInstances().dualQuaternions[0], 1);
+
+    const std::array collapsed{math::Mat4::identity(), math::Mat4::compose({}, math::Quat::identity(), {1.0F, 0.0F, 1.0F})};
+    EXPECT_THROW(world.setPalette(instance, collapsed), std::invalid_argument);
+    EXPECT_EQ(world.getPalette(instance)[12 + 5], 1.0F);
+
+    const std::uint32_t version = world.getInstances().deformVersions[0];
+    world.setDualQuaternions(instance, false);
+    EXPECT_NE(world.getInstances().deformVersions[0], version);
+    world.setPalette(instance, collapsed);
+    EXPECT_THROW(world.setDualQuaternions(instance, true), std::invalid_argument);
+    EXPECT_FALSE(world.hasDualQuaternions(instance));
+}
+
 TEST_F(RenderWorld3DTest, RefusesPalettesAndWeightsItsMeshCannotTake) {
     const MeshInstance3D plain = addAt(0.0F);
     const MeshInstance3D skinned = world.add({.mesh = makeDeformed(true, false), .materials = {material}});

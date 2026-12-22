@@ -131,6 +131,9 @@ class RenderWorld3D final {
         float maxDistance = std::numeric_limits<float>::infinity();
         float lodBias = 1.0F;
         std::optional<Outline> outline{};
+
+        // Whether the skin of the mesh bends the instance by dual quaternions instead of matrices, which keeps the volume of twisted joints, such as a wrist or a shoulder, and holds no scale of the joints.
+        bool dualQuaternions = false;
     };
 
     // A rectangle that hides what lies behind it from the cameras whose layers share a bit with its own, such as a wall, a floor or a large rock, whose shape the app gives without a mesh and draws through instances of its own: the rectangle of `size` meters centered on the origin of the plane of `x` and `y` of its transform, which may scale, turn and move it. A camera skips every instance whose sphere lies wholly behind an occluder as seen from it, and an occluder hides from both of its sides. A rectangle covers no more than what it hides, so a wall with a door is two or three occluders around the door.
@@ -187,7 +190,7 @@ class RenderWorld3D final {
     // The floats of one instance in `writeTransforms`: the position and the rotation as `x`, `y`, `z` and `w`, the layout in which 3D physics bodies and 3D nodes hand over their transforms.
     static constexpr std::size_t kTransformFloats = 7;
 
-    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. The palette of each instance holds the rows of its matrices, 12 floats for each joint of the skin of its mesh, its morph weights one for each target of its mesh, and its deformation version changes with each of them, to a number that no other instance of the world took. The copies of a batch take the palette and the morph weights of their instance. A removal moves the last instance into the place it leaves.
+    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. The palette of each instance holds the rows of its matrices, 12 floats for each joint of the skin of its mesh, its morph weights one for each target of its mesh, and its deformation version changes with each of them and with the way its skin bends, to a number that no other instance of the world took, and 1 marks each place whose skin bends by dual quaternions. The copies of a batch take the palette and the morph weights of their instance. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
         std::span<const std::vector<Material3D>> materials;
@@ -208,6 +211,7 @@ class RenderWorld3D final {
         std::span<const std::vector<float>> palettes;
         std::span<const std::vector<float>> morphWeights;
         std::span<const std::uint32_t> deformVersions;
+        std::span<const std::uint8_t> dualQuaternions;
         std::span<const std::optional<Outline>> outlines;
     };
 
@@ -259,6 +263,9 @@ class RenderWorld3D final {
     // Bends an instance of a skinned mesh by the palette of a pose of a skin of at least as many joints as the skin of its mesh, as of the last `animation3d::Pose3D::computeModelMatrices` of the pose. Allocates nothing once the world posed a skin of as many joints. Throws as `setPalette` does, and as `animation3d::Skin3D::computePalette` does.
     void setPose(MeshInstance3D instance, const animation3d::Skin3D& skin, const animation3d::Pose3D& pose);
 
+    // Bends the instance by dual quaternions while its mesh has a skin, which the GPU takes from the rotation and the translation of the matrix of each joint of its palette, or by the matrices themselves, as `InstanceOptions::dualQuaternions` describes. Allocates nothing. Throws `std::invalid_argument` for a palette that scales an axis of a joint to zero, which no dual quaternion bends, and so do `setPalette` and `setPose` while the instance bends by dual quaternions.
+    void setDualQuaternions(MeshInstance3D instance, bool value);
+
     // Moves an instance of a mesh with morph targets by their weights, one for each target, which may be negative or above one as glTF allows. Every weight is 0 when an instance is added or takes another mesh. Allocates nothing. Throws also for a mesh without morph targets, another count of weights than its targets, and weights that are not finite.
     void setMorphWeights(MeshInstance3D instance, std::span<const float> value);
 
@@ -276,6 +283,7 @@ class RenderWorld3D final {
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
     [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
+    [[nodiscard]] bool hasDualQuaternions(MeshInstance3D instance) const;
     [[nodiscard]] const std::optional<Outline>& getOutline(MeshInstance3D instance) const;
 
     // How many instances draw an outline, so a renderer whose worlds draw none pays nothing for outlines.
@@ -465,6 +473,11 @@ class RenderWorld3D final {
     void placeDeformation(std::uint32_t place);
     static void checkTransform(const math::Mat4& value);
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
+
+    // Throws `std::invalid_argument` for a joint whose matrix scales an axis to zero in a palette of an instance that bends by dual quaternions, which holds no rotation for it.
+    static void checkAxes(math::Vec3 x, math::Vec3 y, math::Vec3 z);
+    static void checkMatrices(std::span<const math::Mat4> matrices);
+    static void checkRows(std::span<const float> rows);
     static void checkDrawDistance(float minDistance, float maxDistance);
     static void checkLodBias(float value);
     static void checkOutline(const std::optional<Outline>& value);
@@ -491,6 +504,7 @@ class RenderWorld3D final {
     std::vector<std::vector<float>> palettes;
     std::vector<std::vector<float>> morphWeights;
     std::vector<std::uint32_t> deformVersions;
+    std::vector<std::uint8_t> dualQuaternions;
     std::uint32_t lastDeformVersion = 0;
     Places deformed;
     std::vector<std::optional<Outline>> outlines;

@@ -300,6 +300,10 @@ TEST_F(RenderWorld3DTest, BendsAndMorphsTheInstancesOfSkinnedMeshes) {
     fixture.runLua("instance.morphWeights = {0.5} lifted = f(instance.morphWeights[1]) instance:writeMorphWeights(collections.newFloatBuffer(3, 0.25), 3)");
     EXPECT_EQ(lua("return lifted .. ' ' .. f(instance.morphWeights[1])"), "0.50 0.25");
 
+    // An instance bends by dual quaternions as an option and as a property, and a pose bends it alike.
+    fixture.runLua("bent = world:add({mesh = figure, materials = {material}, dualQuaternions = true}) bent:setPose(skin, pose) instance.dualQuaternions = true");
+    EXPECT_EQ(lua("return tostring(bent.dualQuaternions) .. ' ' .. tostring(instance.dualQuaternions)"), "true true");
+
     fixture.runLua("plain = world:add({mesh = mesh, materials = {material}})");
     EXPECT_NE(lua("plain:setPalette(read)").find("The mesh of the instance has no skin, so it takes no palette."), std::string::npos);
     EXPECT_NE(lua("plain.morphWeights = {1}").find("The mesh of the instance has no morph targets, so it takes no morph weights."), std::string::npos);

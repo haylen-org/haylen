@@ -39,6 +39,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         bool shadowOnly = false;
         bool visible = true;
         float lodBias = 1.0F;
+        bool dualQuaternions = false;
 
         static void describe(core::TypeBuilder<Settings>& type);
 

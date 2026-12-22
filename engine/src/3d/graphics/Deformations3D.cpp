@@ -7,8 +7,13 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/math/DualQuat.hpp"
+#include "haylen/math/Mat3.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -38,6 +43,7 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
         if (entry.version != instances.deformVersions[place]) {
             entry.shown = 1 - entry.shown;
             entry.version = instances.deformVersions[place];
+            entry.dualQuaternions[entry.shown] = instances.dualQuaternions[place] != 0;
             const int block = entry.first + 1 + entry.shown * entry.texels;
             writeBlock(texels, instances, place, block);
             markRows(block, entry.texels);
@@ -114,7 +120,8 @@ void Deformations3D::lay(const RenderWorld3D::Instances& instances, std::span<co
             const auto from = texels.begin() + static_cast<std::ptrdiff_t>(entry.first + 1) * 4;
             std::copy(from, from + static_cast<std::ptrdiff_t>(blockTexels) * 8, laid.begin() + static_cast<std::ptrdiff_t>(cursor + 1) * 4);
         } else {
-            entry = {.generation = instances.generations[slot], .texels = blockTexels, .version = instances.deformVersions[place]};
+            const bool dual = instances.dualQuaternions[place] != 0;
+            entry = {.generation = instances.generations[slot], .texels = blockTexels, .version = instances.deformVersions[place], .dualQuaternions = {dual, dual}};
             writeBlock(laid, instances, place, cursor + 1);
             writeBlock(laid, instances, place, cursor + 1 + blockTexels);
         }
@@ -134,14 +141,33 @@ void Deformations3D::writeBlock(std::span<float> values, const RenderWorld3D::In
     const auto start = values.begin() + static_cast<std::ptrdiff_t>(first) * 4;
     std::ranges::copy(palette, start);
     std::ranges::copy(weights, start + static_cast<std::ptrdiff_t>(palette.size()));
+    if (instances.dualQuaternions[place] != 0) {
+        writeDualQuaternions(values.subspan(static_cast<std::size_t>(first) * 4, palette.size()));
+    }
+}
+
+// The world keeps the matrices of a palette of dual quaternions clear of axes of length zero, so every rotation exists.
+void Deformations3D::writeDualQuaternions(std::span<float> rows) noexcept {
+    for (std::size_t joint = 0; joint < rows.size() / animation3d::Skin3D::kRowFloats; ++joint) {
+        float* row = rows.data() + joint * animation3d::Skin3D::kRowFloats;
+        const math::Vec3 x{row[0], row[4], row[8]};
+        const math::Vec3 y{row[1], row[5], row[9]};
+        const math::Vec3 z{row[2], row[6], row[10]};
+        const math::Mat3 axes = math::Mat3::fromColumns(x * (1.0F / x.getLength()), y * (1.0F / y.getLength()), z * (1.0F / z.getLength()));
+        const math::Quat rotation = math::Quat::fromMatrix(axes);
+        const math::DualQuat bend = math::DualQuat::fromRotationTranslation(rotation, {row[3], row[7], row[11]});
+        const std::array<float, animation3d::Skin3D::kRowFloats> written{bend.real.x, bend.real.y, bend.real.z, bend.real.w, bend.dual.x, bend.dual.y, bend.dual.z, bend.dual.w, 0.0F, 0.0F, 0.0F, 0.0F};
+        std::ranges::copy(written, row);
+    }
 }
 
 // The directory holds the first texels of the palette of this frame and of the frame before, and of the weights of both, which follow the palettes.
 void Deformations3D::writeDirectory(std::span<float> values, const Entry& entry, int joints, bool turned) noexcept {
+    const int beforeBlock = turned ? 1 - entry.shown : entry.shown;
     const int shown = entry.first + 1 + entry.shown * entry.texels;
-    const int before = turned ? entry.first + 1 + (1 - entry.shown) * entry.texels : shown;
-    values[0] = static_cast<float>(shown);
-    values[1] = static_cast<float>(before);
+    const int before = entry.first + 1 + beforeBlock * entry.texels;
+    values[0] = static_cast<float>(entry.dualQuaternions[entry.shown] ? -shown : shown);
+    values[1] = static_cast<float>(entry.dualQuaternions[beforeBlock] ? -before : before);
     values[2] = static_cast<float>(shown + joints * 3);
     values[3] = static_cast<float>(before + joints * 3);
 }

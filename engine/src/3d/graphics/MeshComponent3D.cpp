@@ -25,6 +25,7 @@ void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::shadowOnly>("shadowOnly", {.flags = saved});
     type.field<&Settings::visible>("visible", {.flags = saved});
     type.field<&Settings::lodBias>("lodBias", {.flags = saved});
+    type.field<&Settings::dualQuaternions>("dualQuaternions", {.flags = saved});
 }
 
 std::shared_ptr<RenderWorld3D> MeshComponent3D::Attachments::find(const nodes3d::NodeTree3D& tree) const {
@@ -334,7 +335,7 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
-    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias});
+    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .dualQuaternions = settings.dualQuaternions});
     if (!entry.weights.empty()) {
         attached->setMorphWeights(*entry.instance, entry.weights);
     }
@@ -348,6 +349,7 @@ void MeshComponent3D::Pool::show(const Entry& entry) {
     attached->setShadowOnly(*entry.instance, settings.shadowOnly);
     attached->setVisible(*entry.instance, settings.visible && entry.node.isWorldVisible());
     attached->setLodBias(*entry.instance, settings.lodBias);
+    attached->setDualQuaternions(*entry.instance, settings.dualQuaternions);
 }
 
 std::optional<nodes3d::Node3D> MeshComponent3D::Pool::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {

@@ -454,6 +454,7 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 | `shadowOnly` | boolean | `false` | Whether the instance draws in no view and only casts its shadows. |
 | `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
 | `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
+| `dualQuaternions` | boolean | `false` | Whether the skin of the mesh bends the instance by dual quaternions. |
 
 ### The environment component
 
@@ -2432,6 +2433,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
 | `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/render-worlds.md#draw-distances-and-levels-of-detail) explains. |
+| `dualQuaternions` | boolean | `false` | Whether the skin of its mesh bends it by dual quaternions instead of matrices, which keeps the volume of twisted joints and holds no scale of the joints, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) explains. |
 | `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, and `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default. It reads as that table or `nil`, and `false` or `nil` removes it. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
@@ -3699,6 +3701,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The mesh of the instance has no skin, so it takes no palette.` | Raised by `instance:setPose`, as its section explains. |
 | `The rows of the palette of the mesh instance take <count> values, while the buffer holds <count> from its first one.` | Raised by `instance:setPalette`, as its section explains. |
 | `The palette of a mesh instance must hold finite numbers.` | Raised by `instance:setPalette`, as its section explains. |
+| `A joint of the palette of a mesh instance that bends by dual quaternions scales an axis to zero, which holds no rotation. Bend the instance by matrices, or keep every joint at a scale above zero.` | An instance whose `dualQuaternions` is `true` takes a pose or a palette that scales an axis of a joint to zero, or a posed instance turns `dualQuaternions` on. |
 | `The mesh of the instance has no morph targets, so it takes no morph weights.` | Raised by `instance:writeMorphWeights`, as its section explains. |
 | `The intensity of a light must be a finite number of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The position of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |

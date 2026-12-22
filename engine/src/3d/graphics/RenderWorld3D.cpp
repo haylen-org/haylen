@@ -49,6 +49,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     palettes.emplace_back();
     morphWeights.emplace_back();
     deformVersions.push_back(0);
+    dualQuaternions.push_back(options.dualQuaternions ? 1 : 0);
     outlines.push_back(options.outline);
     outlinedCount += options.outline ? 1U : 0U;
     changed.entryOfPlace.push_back(Places::kAbsent);
@@ -103,6 +104,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     palettes.pop_back();
     morphWeights.pop_back();
     deformVersions.pop_back();
+    dualQuaternions.pop_back();
     outlines.pop_back();
     changed.entryOfPlace.pop_back();
     deformed.entryOfPlace.pop_back();
@@ -265,6 +267,20 @@ void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
     lodBiases[place] = value;
 }
 
+// The way the skin bends takes a new version, so the renderer sends the palette again in the form that the skin reads.
+void RenderWorld3D::setDualQuaternions(MeshInstance3D instance, bool value) {
+    const std::uint32_t place = placeOf(instance);
+    const std::uint8_t flag = value ? 1 : 0;
+    if (value) {
+        checkRows(palettes[place]);
+    }
+
+    if (dualQuaternions[place] != flag) {
+        dualQuaternions[place] = flag;
+        deformVersions[place] = ++lastDeformVersion;
+    }
+}
+
 void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const math::Mat4> value) {
     const std::uint32_t place = placeSkinned(instance, value.size());
     for (const math::Mat4& matrix : value) {
@@ -273,7 +289,12 @@ void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const math::Ma
         }
     }
 
-    animation3d::Skin3D::writeRows(value.first(meshes[place].getDeformation().jointCount), palettes[place]);
+    const std::span<const math::Mat4> taken = value.first(meshes[place].getDeformation().jointCount);
+    if (dualQuaternions[place] != 0) {
+        checkMatrices(taken);
+    }
+
+    animation3d::Skin3D::writeRows(taken, palettes[place]);
     placeDeformation(place);
 }
 
@@ -287,6 +308,10 @@ void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const float> r
         throw std::invalid_argument("The palette of a mesh instance must hold finite numbers.");
     }
 
+    if (dualQuaternions[place] != 0) {
+        checkRows(rows.first(palettes[place].size()));
+    }
+
     std::ranges::copy(rows.first(palettes[place].size()), palettes[place].begin());
     placeDeformation(place);
 }
@@ -298,7 +323,12 @@ void RenderWorld3D::setPose(MeshInstance3D instance, const animation3d::Skin3D& 
     }
 
     skin.computePalette(pose, poseMatrices);
-    animation3d::Skin3D::writeRows(std::span<const math::Mat4>(poseMatrices).first(meshes[place].getDeformation().jointCount), palettes[place]);
+    const std::span<const math::Mat4> taken = std::span<const math::Mat4>(poseMatrices).first(meshes[place].getDeformation().jointCount);
+    if (dualQuaternions[place] != 0) {
+        checkMatrices(taken);
+    }
+
+    animation3d::Skin3D::writeRows(taken, palettes[place]);
     placeDeformation(place);
 }
 
@@ -335,6 +365,10 @@ math::Vec2 RenderWorld3D::getDrawDistance(MeshInstance3D instance) const {
 
 float RenderWorld3D::getLodBias(MeshInstance3D instance) const {
     return lodBiases[placeOf(instance)];
+}
+
+bool RenderWorld3D::hasDualQuaternions(MeshInstance3D instance) const {
+    return dualQuaternions[placeOf(instance)] != 0;
 }
 
 void RenderWorld3D::setOutline(MeshInstance3D instance, const std::optional<Outline>& value) {
@@ -545,7 +579,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .outlines = outlines};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -811,6 +845,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     palettes[to] = std::move(palettes[from]);
     morphWeights[to] = std::move(morphWeights[from]);
     deformVersions[to] = deformVersions[from];
+    dualQuaternions[to] = dualQuaternions[from];
     outlines[to] = outlines[from];
     instanceSlots.move(from, to);
 }
@@ -985,6 +1020,25 @@ math::Sphere3D RenderWorld3D::carrySphere(std::span<const float> rows, const Mes
 void RenderWorld3D::checkTransform(const math::Mat4& value) {
     if (!isFinite(value)) {
         throw std::invalid_argument("The transform of a mesh instance must hold finite numbers.");
+    }
+}
+
+void RenderWorld3D::checkAxes(math::Vec3 x, math::Vec3 y, math::Vec3 z) {
+    if (x.getLengthSquared() == 0.0F || y.getLengthSquared() == 0.0F || z.getLengthSquared() == 0.0F) {
+        throw std::invalid_argument("A joint of the palette of a mesh instance that bends by dual quaternions scales an axis to zero, which holds no rotation. Bend the instance by matrices, or keep every joint at a scale above zero.");
+    }
+}
+
+void RenderWorld3D::checkMatrices(std::span<const math::Mat4> matrices) {
+    for (const math::Mat4& matrix : matrices) {
+        checkAxes(matrix.getColumn(0).getXyz(), matrix.getColumn(1).getXyz(), matrix.getColumn(2).getXyz());
+    }
+}
+
+void RenderWorld3D::checkRows(std::span<const float> rows) {
+    for (std::size_t first = 0; first + animation3d::Skin3D::kRowFloats <= rows.size(); first += animation3d::Skin3D::kRowFloats) {
+        const float* row = rows.data() + first;
+        checkAxes({row[0], row[4], row[8]}, {row[1], row[5], row[9]}, {row[2], row[6], row[10]});
     }
 }
 
