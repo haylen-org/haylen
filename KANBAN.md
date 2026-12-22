@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (255 tasks) | DOING (36 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (365 tasks, 30 days) |
+| TODO (255 tasks) | DOING (36 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (367 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-710 · Os testes da GUI não compilam no main com o novo construtor do registro de componentes](#kb-710)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-709 · O teste do vocabulário da navegação falha no main com o arco de teleporte](#kb-709)**<br>🟠 high · `bug` · 2/10 |
@@ -37,55 +37,57 @@
 | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-396 · Ids estáveis de assets e um cache de importação no desenvolvimento](#kb-396)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | **[KB-620 · Dar a dimensão aos tipos de geometria de haylen::math (Sphere3D, Box3D, Obb3D e os outros)](#kb-620)**<br>🟠 high · `refactor` · 6/10 |
 | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-515 · Bloco 39 da GUI: as ferramentas de inspeção da GUI](#kb-515)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 | **[KB-619 · Camadas aditivas com peso e máscara no Animator3D e no ClipPlayer3D](#kb-619)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | **[KB-539 · Contrato de plugins, bloco 23: sons remotos em streaming e o mixer sem janela](#kb-539)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-610 · Um pacote de shader compilado e versionado nunca fica velho em relação à biblioteca de shaders](#kb-610)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-703 · Vídeo no Linux pelo GStreamer do sistema, carregado em tempo de execução](#kb-703)**<br>🟠 high · `feature` · 5/10 | **[KB-593 · Lightmap e oclusão no segundo UV, reflexo do ambiente por material e desvanecer por distância](#kb-593)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-608 · Manter os alvos de grupo do renderizador 2D entre usos próximos em vez de criá-los e destruí-los](#kb-608)**<br>🟠 high · `improvement` · 4/10 |
-| **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-637 · Os testes de interface leem onde está o foco das GUIs da engine](#kb-637)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | **[KB-604 · Builds do Windows com o MSVC em outro idioma guardam as dependências dos headers](#kb-604)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-706 · glTF 2.0 completo no asset de modelo: compressão, morph, luzes, câmeras e as texturas que faltam](#kb-706)**<br>🟠 high · `feature` · 7/10 | **[KB-646 · Os pipelines do WebGPU compilam em paralelo na primeira vez, sem segurar o quadro](#kb-646)**<br>🟡 medium · `improvement` · 6/10 | — | — | — | **[KB-592 · Mapas de material: altura, deslocamento, paralaxe, detalhe, triplanar, ladrilhamento estocástico, transformação de UV e alfa separado](#kb-592)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-711 · O `haylen app shaders` compila os shaders do conteúdo dos plugins do app](#kb-711)**<br>🟠 high · `feature` · 3/10 | — | — | — | — | **[KB-591 · Extensões de material PBR: clearcoat, specular, sheen, iridescência, anisotropia, dispersão, transmissão difusa e flocos](#kb-591)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-712 · Os plugins da engine e os bindings de Lua chamam os serviços pelos clientes do contrato](#kb-712)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-585 · Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binário e o custo medido](#kb-585)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-713 · Partes de plugins no escopo do processo trocam os serviços da plataforma](#kb-713)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-584 · WebTransport na engine, cliente e servidor, para mensagens não confiáveis no navegador](#kb-584)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-714 · As telas da engine são trocáveis: a tela de erro e a tela de atualização do conteúdo](#kb-714)**<br>🟠 high · `feature` · 3/10 | — | — | — | — | **[KB-583 · WebSocket como par de jogo e servidor WebSocket da engine para o servidor dedicado e o anfitrião no desktop](#kb-583)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-715 · Decodificadores de imagem e de vídeo como registros do contrato](#kb-715)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-582 · Contrato do par de jogo net::Peer, com o par local em memória e a suíte de testes de contrato que todo par passa](#kb-582)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-716 · Pontos de extensão do texto: modeladores, segmentação, formatos de fonte e as fontes padrão](#kb-716)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-577 · Pontos de extensão de rede no contrato de plugins: transporte, encontro de jogadores e autenticação](#kb-577)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-717 · A camada Lua aceita módulos que trocam os da engine, buscadores e autoloads de plugins](#kb-717)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-573 · Determinismo do código do jogo em Lua: aleatório da sessão, ordem das tabelas, tempo e checagem em desenvolvimento](#kb-573)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-718 · A UI completa no contrato](#kb-718)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-572 · As peças da engine para os modelos de rede: foto e volta de todo o estado do jogo em 2D e 3D, histórico de comandos por passo e relatório de dessincronia](#kb-572)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-719 · Entrada no contrato: mapas de ações com gatilhos, gestos trocáveis e mapeamentos de gamepad](#kb-719)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-571 · Relógio da partida, passo fixo em rede e atraso de entrada](#kb-571)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-720 · Assets e entrega de conteúdo inteiros no contrato](#kb-720)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-569 · Servidor dedicado: o app como alvo de servidor sem janela, GPU e áudio para Linux x64 e arm64, com imagem de contêiner](#kb-569)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-721 · Pontos de extensão dos sistemas de dados: localização, conversas, IA e salvamentos](#kb-721)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-567 · WebRTC em todas as plataformas como par de jogo, para a conexão direta entre o navegador e os outros jogadores, também no modo Worker](#kb-567)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-722 · Rede no contrato: HTTP com interceptadores e sockets](#kb-722)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-566 · Criptografia e autenticação do transporte: aperto de mão, sessão cifrada, tokens de conexão e defesa contra abuso](#kb-566)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-723 · Depuração e desenvolvimento extensíveis: raízes do inspetor, estatísticas e recarga](#kb-723)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-565 · Transporte UDP da engine: conexões, canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e reconexão](#kb-565)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-724 · Cenas e tweens extensíveis: efeitos de transição, telas de carga, vistas, interpoladores e trilhas](#kb-724)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-563 · Estado portátil do mundo 3D para salvar jogos, entrar no meio de uma partida e sincronizar pela rede](#kb-563)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-725 · O que um plugin de vista web precisa: vista por retângulo, modo em camadas no Linux e janelas transparentes no Windows](#kb-725)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-561 · Um controle remoto de Android TV sem play e pause também sai de um app aberto pelo Runner](#kb-561)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-558 · O código Metal gerado pelo compilador de shaders compila sem avisos](#kb-558)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-549 · Um toque que aperta e solta no mesmo quadro aciona o botão da GUI](#kb-549)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-532 · Contrato de plugins, bloco 16: a parte web de um plugin](#kb-532)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-526 · Contrato de plugins, bloco 10: o plugin.json com partes, as faces nativas com as mesmas palavras, o código nativo do app como o plugin local app e os binários prontos](#kb-526)**<br>🟠 high · `refactor` · 9/10 |
-| **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-525 · Contrato de plugins, bloco 9: a camada Lua no contrato](#kb-525)**<br>🟠 high · `refactor` · 8/10 |
-| **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-522 · Contrato de plugins, bloco 6: conteúdo, dados, texto, mídia e ferramentas no contrato](#kb-522)**<br>🟠 high · `refactor` · 8/10 |
-| **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-521 · Contrato de plugins, bloco 5: o kernel separado das cenas, do viewport, dos tempos e da entrada, sem os getters do Engine](#kb-521)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-049 · Barreiras e hazards](#kb-049)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-050 · Draws indiretos](#kb-050)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-058 · Texturas externas para XR](#kb-058)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-061 · Grafo de render em graphics::RenderGraph (engine/include/haylen/graphics/RenderGraph.hpp, comum a 2D, 3D e XR)](#kb-061)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-072 · Biblioteca de shaders 3D em engine/shaders/include/haylen/3d/](#kb-072)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 |
-| **[KB-073 · Contrato de superfície para shaders 3D de apps e plugins](#kb-073)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 |
-| **[KB-075 · Recarga de shaders e materiais 3D no desenvolvimento](#kb-075)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-497 · Bloco 21 da GUI: arrastar e soltar](#kb-497)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-496 · Bloco 20 da GUI: painéis divididos e o contrato de layout](#kb-496)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-495 · Bloco 19 da GUI: acessibilidade a partir da lista de exibição](#kb-495)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-493 · Bloco 17 da GUI: apresentações e mensagens nas camadas da GUI própria](#kb-493)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-491 · Bloco 15 da GUI: o foco sobre alvos retidos](#kb-491)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-080 · Malhas](#kb-080)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-490 · Bloco 14 da GUI: a rolagem com a sensação de cada plataforma e as canetas](#kb-490)**<br>🔴 critical · `improvement` · 7/10 |
-| **[KB-081 · Primitivas e geradores de geometria](#kb-081)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-489 · Bloco 13 da GUI: lista de exibição com hit test e a arena de gestos](#kb-489)**<br>🔴 critical · `refactor` · 9/10 |
-| **[KB-082 · Utilitários de malha em graphics3d::MeshTools, que trabalham sobre MeshData em jobs sem Lua, com versão…](#kb-082)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-473 · Funções pequenas que faltam ao Lua](#kb-473)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-472 · Pose 3D e malhas em lote, fora da thread do quadro](#kb-472)**<br>🟡 medium · `improvement` · 4/10 |
-| **[KB-084 · Instanciação e lotes](#kb-084)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-471 · Efeitos de áudio novos e cadeias descritas por dados](#kb-471)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-470 · Entrada sintética e gamepads virtuais](#kb-470)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-703 · Vídeo no Linux pelo GStreamer do sistema, carregado em tempo de execução](#kb-703)**<br>🟠 high · `feature` · 5/10 | **[KB-593 · Lightmap e oclusão no segundo UV, reflexo do ambiente por material e desvanecer por distância](#kb-593)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-609 · Desenhar o mesmo texto igual onde quer que seus glifos fiquem no atlas](#kb-609)**<br>🟡 medium · `bug` · 4/10 |
+| **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-637 · Os testes de interface leem onde está o foco das GUIs da engine](#kb-637)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | **[KB-608 · Manter os alvos de grupo do renderizador 2D entre usos próximos em vez de criá-los e destruí-los](#kb-608)**<br>🟠 high · `improvement` · 4/10 |
+| **[KB-706 · glTF 2.0 completo no asset de modelo: compressão, morph, luzes, câmeras e as texturas que faltam](#kb-706)**<br>🟠 high · `feature` · 7/10 | **[KB-646 · Os pipelines do WebGPU compilam em paralelo na primeira vez, sem segurar o quadro](#kb-646)**<br>🟡 medium · `improvement` · 6/10 | — | — | — | **[KB-604 · Builds do Windows com o MSVC em outro idioma guardam as dependências dos headers](#kb-604)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-711 · O `haylen app shaders` compila os shaders do conteúdo dos plugins do app](#kb-711)**<br>🟠 high · `feature` · 3/10 | — | — | — | — | **[KB-592 · Mapas de material: altura, deslocamento, paralaxe, detalhe, triplanar, ladrilhamento estocástico, transformação de UV e alfa separado](#kb-592)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-712 · Os plugins da engine e os bindings de Lua chamam os serviços pelos clientes do contrato](#kb-712)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-591 · Extensões de material PBR: clearcoat, specular, sheen, iridescência, anisotropia, dispersão, transmissão difusa e flocos](#kb-591)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-713 · Partes de plugins no escopo do processo trocam os serviços da plataforma](#kb-713)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-585 · Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binário e o custo medido](#kb-585)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-714 · As telas da engine são trocáveis: a tela de erro e a tela de atualização do conteúdo](#kb-714)**<br>🟠 high · `feature` · 3/10 | — | — | — | — | **[KB-584 · WebTransport na engine, cliente e servidor, para mensagens não confiáveis no navegador](#kb-584)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-715 · Decodificadores de imagem e de vídeo como registros do contrato](#kb-715)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-583 · WebSocket como par de jogo e servidor WebSocket da engine para o servidor dedicado e o anfitrião no desktop](#kb-583)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-716 · Pontos de extensão do texto: modeladores, segmentação, formatos de fonte e as fontes padrão](#kb-716)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-582 · Contrato do par de jogo net::Peer, com o par local em memória e a suíte de testes de contrato que todo par passa](#kb-582)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-717 · A camada Lua aceita módulos que trocam os da engine, buscadores e autoloads de plugins](#kb-717)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-577 · Pontos de extensão de rede no contrato de plugins: transporte, encontro de jogadores e autenticação](#kb-577)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-718 · A UI completa no contrato](#kb-718)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-573 · Determinismo do código do jogo em Lua: aleatório da sessão, ordem das tabelas, tempo e checagem em desenvolvimento](#kb-573)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-719 · Entrada no contrato: mapas de ações com gatilhos, gestos trocáveis e mapeamentos de gamepad](#kb-719)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-572 · As peças da engine para os modelos de rede: foto e volta de todo o estado do jogo em 2D e 3D, histórico de comandos por passo e relatório de dessincronia](#kb-572)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-720 · Assets e entrega de conteúdo inteiros no contrato](#kb-720)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-571 · Relógio da partida, passo fixo em rede e atraso de entrada](#kb-571)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-721 · Pontos de extensão dos sistemas de dados: localização, conversas, IA e salvamentos](#kb-721)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-569 · Servidor dedicado: o app como alvo de servidor sem janela, GPU e áudio para Linux x64 e arm64, com imagem de contêiner](#kb-569)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-722 · Rede no contrato: HTTP com interceptadores e sockets](#kb-722)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-567 · WebRTC em todas as plataformas como par de jogo, para a conexão direta entre o navegador e os outros jogadores, também no modo Worker](#kb-567)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-723 · Depuração e desenvolvimento extensíveis: raízes do inspetor, estatísticas e recarga](#kb-723)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-566 · Criptografia e autenticação do transporte: aperto de mão, sessão cifrada, tokens de conexão e defesa contra abuso](#kb-566)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-724 · Cenas e tweens extensíveis: efeitos de transição, telas de carga, vistas, interpoladores e trilhas](#kb-724)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-565 · Transporte UDP da engine: conexões, canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e reconexão](#kb-565)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-725 · O que um plugin de vista web precisa: vista por retângulo, modo em camadas no Linux e janelas transparentes no Windows](#kb-725)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-563 · Estado portátil do mundo 3D para salvar jogos, entrar no meio de uma partida e sincronizar pela rede](#kb-563)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-726 · O teste das entradas da fronteira falha no main com o `Stats::addBus`](#kb-726)**<br>🟠 high · `bug` · 1/10 | — | — | — | — | **[KB-561 · Um controle remoto de Android TV sem play e pause também sai de um app aberto pelo Runner](#kb-561)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-727 · O teste dos nomes de Lua falha no main com o valor `hand-tracking` da referência de XR](#kb-727)**<br>🟠 high · `bug` · 1/10 | — | — | — | — | **[KB-558 · O código Metal gerado pelo compilador de shaders compila sem avisos](#kb-558)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-549 · Um toque que aperta e solta no mesmo quadro aciona o botão da GUI](#kb-549)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-532 · Contrato de plugins, bloco 16: a parte web de um plugin](#kb-532)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-526 · Contrato de plugins, bloco 10: o plugin.json com partes, as faces nativas com as mesmas palavras, o código nativo do app como o plugin local app e os binários prontos](#kb-526)**<br>🟠 high · `refactor` · 9/10 |
+| **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-525 · Contrato de plugins, bloco 9: a camada Lua no contrato](#kb-525)**<br>🟠 high · `refactor` · 8/10 |
+| **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-522 · Contrato de plugins, bloco 6: conteúdo, dados, texto, mídia e ferramentas no contrato](#kb-522)**<br>🟠 high · `refactor` · 8/10 |
+| **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-521 · Contrato de plugins, bloco 5: o kernel separado das cenas, do viewport, dos tempos e da entrada, sem os getters do Engine](#kb-521)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-049 · Barreiras e hazards](#kb-049)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-050 · Draws indiretos](#kb-050)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-058 · Texturas externas para XR](#kb-058)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-061 · Grafo de render em graphics::RenderGraph (engine/include/haylen/graphics/RenderGraph.hpp, comum a 2D, 3D e XR)](#kb-061)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 |
+| **[KB-072 · Biblioteca de shaders 3D em engine/shaders/include/haylen/3d/](#kb-072)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 |
+| **[KB-073 · Contrato de superfície para shaders 3D de apps e plugins](#kb-073)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-497 · Bloco 21 da GUI: arrastar e soltar](#kb-497)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-075 · Recarga de shaders e materiais 3D no desenvolvimento](#kb-075)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-496 · Bloco 20 da GUI: painéis divididos e o contrato de layout](#kb-496)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-495 · Bloco 19 da GUI: acessibilidade a partir da lista de exibição](#kb-495)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-493 · Bloco 17 da GUI: apresentações e mensagens nas camadas da GUI própria](#kb-493)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-491 · Bloco 15 da GUI: o foco sobre alvos retidos](#kb-491)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-490 · Bloco 14 da GUI: a rolagem com a sensação de cada plataforma e as canetas](#kb-490)**<br>🔴 critical · `improvement` · 7/10 |
+| **[KB-080 · Malhas](#kb-080)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-489 · Bloco 13 da GUI: lista de exibição com hit test e a arena de gestos](#kb-489)**<br>🔴 critical · `refactor` · 9/10 |
+| **[KB-081 · Primitivas e geradores de geometria](#kb-081)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-473 · Funções pequenas que faltam ao Lua](#kb-473)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-082 · Utilitários de malha em graphics3d::MeshTools, que trabalham sobre MeshData em jobs sem Lua, com versão…](#kb-082)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-472 · Pose 3D e malhas em lote, fora da thread do quadro](#kb-472)**<br>🟡 medium · `improvement` · 4/10 |
+| **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-471 · Efeitos de áudio novos e cadeias descritas por dados](#kb-471)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-084 · Instanciação e lotes](#kb-084)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-470 · Entrada sintética e gamepads virtuais](#kb-470)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-469 · Regras de contato por dados no 2D e no 3D](#kb-469)**<br>🟡 medium · `feature` · 6/10 |
 | **[KB-086 · Traçado de caminhos progressivo no nível moderno](#kb-086)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-468 · Ganchos de quadro e de registro que faltam ao Lua](#kb-468)**<br>🟡 medium · `feature` · 4/10 |
 | **[KB-087 · Culling](#kb-087)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-467 · Recursos a partir de bytes e pixels em lote](#kb-467)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-088 · Níveis de detalhe](#kb-088)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-466 · Efeitos de rich text em lote, sem alocação por glifo](#kb-466)**<br>🟡 medium · `improvement` · 4/10 |
@@ -227,38 +229,38 @@
 | **[KB-439 · Módulos do motor que se desligam no CMake e que um app escolhe](#kb-439)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-601 · Testes de animação 3D no projeto de testes, desenhados pelo renderizador 3D](#kb-601)**<br>🟠 high · `test` · 4/10 |
 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url e open/path](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-599 · Sombras suaves por PCSS, VSM e EVSM](#kb-599)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-456 · Botão para copiar a URL do zip de cada exemplo do playground do site](#kb-456)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | **[KB-562 · O player da árvore de build acha os shaders 3D do SDK](#kb-562)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-469 · Regras de contato por dados no 2D e no 3D](#kb-469)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-560 · O sol e a lua do teste LIT-013 ficam dentro da área do teste](#kb-560)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-475 · Plugin da Steam no repositório de plugins](#kb-475)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-520 · Contrato de plugins, bloco 4: tipos, eventos, tempos de vida e assíncrono pela fronteira](#kb-520)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-476 · Plugin dos serviços online da Epic no repositório de plugins](#kb-476)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-534 · Contrato de plugins, bloco 18: runtimes de linguagens como plugins](#kb-534)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 |
-| **[KB-535 · Contrato de plugins, bloco 19: módulos do editor, kit de testes e o guia de cada tipo de plugin](#kb-535)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-536 · Contrato de plugins, bloco 20: perfis de build por canal de distribuição](#kb-536)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 |
-| **[KB-540 · Contrato de plugins, bloco 24: produtos companheiros e de carro nas ferramentas](#kb-540)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-423 · A leitura do cache do bucket R2 no CI não estoura o tempo](#kb-423)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-541 · Plugin `audio-player` no repositório de plugins](#kb-541)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-412 · O teste do trace grava o span do job sem depender do tempo dos workers](#kb-412)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 |
-| **[KB-543 · Plugin `watch-companion` no repositório de plugins](#kb-543)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-253 · Quadro sem alocação no 3D](#kb-253)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-186 · Navegação no espaço para agentes que voam e nadam](#kb-186)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-181 · Fratura 3D](#kb-181)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-180 · Gravar e restaurar o estado do mundo para rollback em rede, repetição e testes, com o hash de estado](#kb-180)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-594 · Subsurface, oclusão especular e compensação de energia no PBR](#kb-594)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-170 · Formas](#kb-170)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-595 · A grade de referência 7×7 dos materiais desenhada na GPU e comparada com a imagem de referência](#kb-595)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-158 · Alvos de morph](#kb-158)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-597 · Clusters de luz por compute no nível moderno](#kb-597)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-096 · Efeitos de espaço de tela](#kb-096)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-600 · Tipos avançados de sombra: coloridas dos transmissivos, intensidade por luz, face projetora, malhas só de sombra, cáusticas, planas e de stencil](#kb-600)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-095 · Bloom, brilho e luz](#kb-095)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-609 · Desenhar o mesmo texto igual onde quer que seus glifos fiquem no atlas](#kb-609)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-093 · Pipeline HDR e cor](#kb-093)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | **[KB-091 · Antisserrilhado](#kb-091)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-644 · Plugin de rollback no repositório de plugins, usado pelos exemplos multijogador](#kb-644)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-090 · Várias visões e alvos](#kb-090)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-678 · Verificar as dependências do Gradle por SHA-256 e guardá-las no cache como as fontes do CPM](#kb-678)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | **[KB-089 · Transparência](#kb-089)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-695 · Escritor de glTF 2.0 na engine, que salva uma cena ou um modelo como GLB](#kb-695)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-051 · Tipos de textura até graphics](#kb-051)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-701 · O solve da árvore articulada leva também as linhas macias, os motores de posição e as juntas de caminho, engrenagem e polia do corpo que a carrega](#kb-701)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-030 · Seleção de objetos na tela e gizmos no inspetor de desenvolvimento](#kb-030)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-638 · O compilador de shaders recusa um programa que passa do que o OpenGL ES 3.0 e o WebGL2 garantem](#kb-638)**<br>🟡 medium · `test` · 4/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-104 · Rótulos e marcadores presos ao mundo](#kb-104)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
-| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-557 · Os pacotes de shaders de um build de simulador da Apple levam as bibliotecas Metal do simulador](#kb-557)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-555 · O build de um app com um plugin por `path` ou `git` compila os shaders dele](#kb-555)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-475 · Plugin da Steam no repositório de plugins](#kb-475)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-560 · O sol e a lua do teste LIT-013 ficam dentro da área do teste](#kb-560)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-476 · Plugin dos serviços online da Epic no repositório de plugins](#kb-476)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-520 · Contrato de plugins, bloco 4: tipos, eventos, tempos de vida e assíncrono pela fronteira](#kb-520)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-534 · Contrato de plugins, bloco 18: runtimes de linguagens como plugins](#kb-534)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-535 · Contrato de plugins, bloco 19: módulos do editor, kit de testes e o guia de cada tipo de plugin](#kb-535)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 |
+| **[KB-536 · Contrato de plugins, bloco 20: perfis de build por canal de distribuição](#kb-536)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-540 · Contrato de plugins, bloco 24: produtos companheiros e de carro nas ferramentas](#kb-540)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 |
+| **[KB-541 · Plugin `audio-player` no repositório de plugins](#kb-541)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-423 · A leitura do cache do bucket R2 no CI não estoura o tempo](#kb-423)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-412 · O teste do trace grava o span do job sem depender do tempo dos workers](#kb-412)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-543 · Plugin `watch-companion` no repositório de plugins](#kb-543)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 |
+| **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-253 · Quadro sem alocação no 3D](#kb-253)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-186 · Navegação no espaço para agentes que voam e nadam](#kb-186)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-181 · Fratura 3D](#kb-181)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-594 · Subsurface, oclusão especular e compensação de energia no PBR](#kb-594)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-180 · Gravar e restaurar o estado do mundo para rollback em rede, repetição e testes, com o hash de estado](#kb-180)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-595 · A grade de referência 7×7 dos materiais desenhada na GPU e comparada com a imagem de referência](#kb-595)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-170 · Formas](#kb-170)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-597 · Clusters de luz por compute no nível moderno](#kb-597)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-158 · Alvos de morph](#kb-158)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-600 · Tipos avançados de sombra: coloridas dos transmissivos, intensidade por luz, face projetora, malhas só de sombra, cáusticas, planas e de stencil](#kb-600)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-096 · Efeitos de espaço de tela](#kb-096)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | **[KB-095 · Bloom, brilho e luz](#kb-095)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-644 · Plugin de rollback no repositório de plugins, usado pelos exemplos multijogador](#kb-644)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-093 · Pipeline HDR e cor](#kb-093)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-678 · Verificar as dependências do Gradle por SHA-256 e guardá-las no cache como as fontes do CPM](#kb-678)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | **[KB-091 · Antisserrilhado](#kb-091)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-695 · Escritor de glTF 2.0 na engine, que salva uma cena ou um modelo como GLB](#kb-695)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-090 · Várias visões e alvos](#kb-090)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-701 · O solve da árvore articulada leva também as linhas macias, os motores de posição e as juntas de caminho, engrenagem e polia do corpo que a carrega](#kb-701)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-089 · Transparência](#kb-089)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-051 · Tipos de textura até graphics](#kb-051)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-030 · Seleção de objetos na tela e gizmos no inspetor de desenvolvimento](#kb-030)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-638 · O compilador de shaders recusa um programa que passa do que o OpenGL ES 3.0 e o WebGL2 garantem](#kb-638)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-104 · Rótulos e marcadores presos ao mundo](#kb-104)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
+| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
+| — | — | — | — | — | **[KB-557 · Os pacotes de shaders de um build de simulador da Apple levam as bibliotecas Metal do simulador](#kb-557)**<br>🟠 high · `bug` · 3/10 |
+| — | — | — | — | — | **[KB-555 · O build de um app com um plugin por `path` ou `git` compila os shaders dele](#kb-555)**<br>🔴 critical · `bug` · 3/10 |
 | — | — | — | — | — | **[KB-554 · Máscaras e grupos numa tela de mundo desenham certo no Metal](#kb-554)**<br>🟠 high · `bug` · 4/10 |
 | — | — | — | — | — | **[KB-551 · A barra de voltar de um app aberto por outro enche com uma combinação que nenhum jogo usa](#kb-551)**<br>🟠 high · `improvement` · 4/10 |
 | — | — | — | — | — | **[KB-518 · Contrato de plugins, bloco 2: o núcleo, os plugins, os serviços e o escopo de processo](#kb-518)**<br>🔴 critical · `refactor` · 9/10 |
@@ -3871,7 +3873,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A parte 1 está no `main`: o `lighting3d::Environment3D` do mundo ou da câmera, com céus de cor, panorama, cubo, sol procedural, estúdio e faces de depuração, luz ambiente do céu, de uma cor ou de hemisfério, intensidades, fundo com desfoque próprio, a câmera que limpa com o ambiente, o cubo de reflexo filtrado por níveis e os 9 harmônicos esféricos, o `haylen.lighting3d` em Lua, testes e docs. Faltam os céus de arquivos `.hdr`, `.exr` e cubos KTX2, o céu capturado da cena e o componente de nó `environment3d`. As capturas de GPU de cada céu ficam para janeiro.
+- **Progress:** No `main`: o `lighting3d::Environment3D` do mundo ou da câmera com os céus, a luz ambiente, o fundo, o cubo de reflexo filtrado e os harmônicos esféricos, o `haylen.lighting3d` em Lua, os arquivos `.hdr` como texturas lineares em meio float e os arquivos KTX2 planos, em camadas, cubos e volumes com supercompressão Zstandard. Faltam o componente de nó `environment3d`, o céu capturado da cena e o EXR, que a ferramenta de conteúdo converte em KTX2 de meio float no build, sem leitor de EXR nos aparelhos. As capturas de GPU de cada céu ficam para janeiro.
 
 #### Description
 
@@ -12487,10 +12489,11 @@ Os ganchos de Lua seguem os nomes dos estágios, como `lateUpdate`, pela fase do
 ### KB-469
 
 - **Title:** Regras de contato por dados no 2D e no 3D
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
+- **Finished:** 2026-12-21
 - **Dependencies:** [KB-374](#kb-374), pelo `ContactListener2D`.
 
 #### Description
@@ -16682,10 +16685,11 @@ O renderizador 2D libera os alvos de renderização de um grupo no primeiro quad
 ### KB-609
 
 - **Title:** Desenhar o mesmo texto igual onde quer que seus glifos fiquem no atlas
-- **Status:** todo
+- **Status:** done
 - **Type:** bug
 - **Priority:** medium
 - **Complexity:** 4
+- **Finished:** 2026-12-21
 
 #### Description
 
@@ -19393,6 +19397,44 @@ Uma vista nativa posicionada por um retângulo fora de uma GUI, o modo em camada
 
 #### Attachments
 
+### KB-726
+
+- **Title:** O teste das entradas da fronteira falha no main com o `Stats::addBus`
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 1
+- **Parent:** [KB-539](#kb-539)
+
+#### Description
+
+O `BoundaryEntriesTest.test_every_callback_of_c_runs_through_the_guard` falha no `main` desde o commit `d99af1a48` do [KB-539](#kb-539), que pôs no `engine/src/debug/Stats.cpp` um callback de C, o `Stats::addBus`, cujo corpo não passa inteiro pelo `platform::BoundaryGuard`. A correção faz o callback rodar pela guarda, como os outros callbacks de C.
+
+#### Acceptance criteria
+
+- [ ] O teste volta a passar no `main` pela causa, sem nada silenciado nem mascarado.
+
+#### Attachments
+
+### KB-727
+
+- **Title:** O teste dos nomes de Lua falha no main com o valor `hand-tracking` da referência de XR
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 1
+- **Parent:** [KB-212](#kb-212)
+
+#### Description
+
+O `test_lua_names` falha no `main` desde o commit `0e40e860c` do [KB-212](#kb-212), porque a linha 87 de `docs/lua-api/xr.md` mostra o valor `hand-tracking`, que não é camelCase. A correção dá ao recurso o nome camelCase da API, `handTracking`, na engine, em Lua e nos docs, e o converte para o nome do WebXR só na página.
+
+#### Acceptance criteria
+
+- [ ] O teste volta a passar no `main` pela causa, sem nada silenciado nem mascarado.
+
+#### Attachments
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -19417,7 +19459,7 @@ Uma vista nativa posicionada por um retângulo fora de uma GUI, o modo em camada
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-726. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-728. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
