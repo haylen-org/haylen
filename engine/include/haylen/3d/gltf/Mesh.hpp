@@ -45,6 +45,13 @@ struct Mesh {
             std::vector<Attribute> attributes;
         };
 
+        // A material that the primitive draws with in some variants of the materials of the document, which the extension `KHR_materials_variants` names, by their places among the variants of the document.
+        struct VariantMaterial {
+            std::size_t material = 0;
+            std::vector<std::size_t> variants;
+            std::string name;
+        };
+
         // The attributes in the order of their names.
         std::vector<Attribute> attributes;
         std::optional<std::size_t> indices;
@@ -52,11 +59,15 @@ struct Mesh {
         Mode mode = Mode::Triangles;
         std::vector<std::vector<Attribute>> targets;
         std::optional<Draco> draco;
+        std::vector<VariantMaterial> variantMaterials;
         core::Json extras;
         core::Json extensions;
 
         // Returns the accessor of an attribute, or nothing when the primitive lacks it.
         [[nodiscard]] std::optional<std::size_t> findAttribute(std::string_view attribute) const noexcept;
+
+        // Returns the material that the primitive draws with in a variant of the materials of the document, its own material when no mapping names the variant, or nothing for the default material of glTF.
+        [[nodiscard]] std::optional<std::size_t> findMaterial(std::size_t variant) const noexcept;
     };
 
     std::string name;

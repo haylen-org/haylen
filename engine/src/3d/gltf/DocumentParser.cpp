@@ -53,9 +53,14 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         .textures = count("textures"),
     };
 
-    if (const core::Json* lights = parser.findLights()) {
+    if (const core::Json* lights = parser.findDocumentExtension(kLightsPunctual)) {
         const core::Json* list = parser.find(*lights, "lights");
         parser.counts.lights = list != nullptr && list->is_array() ? list->size() : 0;
+    }
+
+    if (const core::Json* variants = parser.findDocumentExtension(kMaterialsVariants)) {
+        const core::Json* list = parser.find(*variants, "variants");
+        parser.counts.variants = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
     parser.readBuffers();
@@ -70,6 +75,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readSkins();
     parser.readCameras();
     parser.readLights();
+    parser.readVariants();
     parser.readAnimations();
     parser.readScenes();
     parser.document.scene = parser.readOptionalIndex(root, "scene", "the document", parser.counts.scenes, "scene");
@@ -648,6 +654,37 @@ std::optional<Mesh::Primitive::Draco> DocumentParser::readDraco(const Mesh::Prim
     return draco;
 }
 
+// A primitive maps each variant to one material at most, so the material of every variant is known.
+std::vector<Mesh::Primitive::VariantMaterial> DocumentParser::readVariantMaterials(const Mesh::Primitive& primitive, const std::string& owner) {
+    std::vector<Mesh::Primitive::VariantMaterial> mappings;
+    const core::Json* object = findExtension(primitive.extensions, kMaterialsVariants, owner);
+    if (object == nullptr) {
+        return mappings;
+    }
+
+    const std::string holder = Diagnostics::key(kMaterialsVariants, owner);
+    const std::vector<const core::Json*> items = readList(*object, "mappings", "mapping", holder, true);
+    std::set<std::size_t> mapped;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& item = *items[index];
+        const std::string mappingOwner = Diagnostics::item("mapping", index, holder);
+        Mesh::Primitive::VariantMaterial mapping;
+        mapping.material = readIndex(item, "material", mappingOwner, counts.materials, "material");
+        (void)require(item, "variants", mappingOwner);
+        mapping.variants = readIndices(item, "variants", mappingOwner, counts.variants, "variant");
+        for (const std::size_t variant : mapping.variants) {
+            if (!mapped.insert(variant).second) {
+                diagnostics.invalid(Problem::DuplicateElement, holder + " maps the variant " + std::to_string(variant) + " to more than one material");
+            }
+        }
+
+        mapping.name = readOptionalString(item, "name", mappingOwner).value_or("");
+        mappings.push_back(std::move(mapping));
+    }
+
+    return mappings;
+}
+
 const core::Json* DocumentParser::findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const {
     const core::Json* extension = extensions.is_object() ? find(extensions, name) : nullptr;
     if (extension != nullptr && !extension->is_object()) {
@@ -765,6 +802,14 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         transmission.colorFactor = readColor(*object, "diffuseTransmissionColorFactor", layerOwner, {1.0F, 1.0F, 1.0F}, true);
         transmission.colorTexture = readTextureInfo(*object, "diffuseTransmissionColorTexture", layerOwner);
         material.diffuseTransmission = transmission;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_retroreflection", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_retroreflection", owner);
+        Material::Retroreflection retroreflection;
+        retroreflection.factor = readShare(*object, "retroreflectionFactor", layerOwner, 0.0F);
+        retroreflection.texture = readTextureInfo(*object, "retroreflectionTexture", layerOwner);
+        material.retroreflection = retroreflection;
     }
 
     if (const core::Json* object = findObject(extensions, "KHR_materials_dispersion", owner)) {
@@ -960,6 +1005,7 @@ Mesh::Primitive DocumentParser::readPrimitive(const core::Json& object, const st
     primitive.extras = readExtras(object);
     primitive.extensions = readExtensions(object, owner);
     primitive.draco = readDraco(primitive, owner);
+    primitive.variantMaterials = readVariantMaterials(primitive, owner);
     return primitive;
 }
 
@@ -1186,18 +1232,18 @@ void DocumentParser::readCameras() {
     }
 }
 
-const core::Json* DocumentParser::findLights() const {
+const core::Json* DocumentParser::findDocumentExtension(std::string_view name) const {
     const core::Json* extensions = find(root, "extensions");
     if (extensions == nullptr || !extensions->is_object()) {
         return nullptr;
     }
 
-    return findObject(*extensions, kLightsPunctual, "the document");
+    return findObject(*extensions, name, "the document");
 }
 
 // The intensity and the range follow the units of the extension, lux for a directional light and candela for the others, and a spot light keeps its cone within a right angle of its direction.
 void DocumentParser::readLights() {
-    const core::Json* lights = findLights();
+    const core::Json* lights = findDocumentExtension(kLightsPunctual);
     if (lights == nullptr) {
         return;
     }
@@ -1243,6 +1289,21 @@ void DocumentParser::readLights() {
         light.extras = readExtras(object);
         light.extensions = readExtensions(object, owner);
         document.lights.push_back(std::move(light));
+    }
+}
+
+void DocumentParser::readVariants() {
+    const core::Json* variants = findDocumentExtension(kMaterialsVariants);
+    if (variants == nullptr) {
+        return;
+    }
+
+    const std::string holder = Diagnostics::key(kMaterialsVariants, "the document");
+    const std::vector<const core::Json*> items = readList(*variants, "variants", "variant", holder, true);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const std::string owner = Diagnostics::item("variant", index);
+        document.variants.push_back(readString(*items[index], "name", owner));
+        (void)readExtensions(*items[index], owner);
     }
 }
 

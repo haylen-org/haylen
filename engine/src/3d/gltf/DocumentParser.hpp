@@ -31,6 +31,7 @@ class DocumentParser final {
 
   private:
     static constexpr std::string_view kLightsPunctual = "KHR_lights_punctual";
+    static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
 
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     struct Counts {
@@ -48,6 +49,7 @@ class DocumentParser final {
         std::size_t scenes = 0;
         std::size_t skins = 0;
         std::size_t textures = 0;
+        std::size_t variants = 0;
     };
 
     DocumentParser(const core::Json& documentRoot, const Source& documentSource, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
@@ -66,9 +68,10 @@ class DocumentParser final {
     void readSkins();
     void readCameras();
     void readLights();
+    void readVariants();
 
-    // The extension of the lights of the document, or null for a file without lights.
-    [[nodiscard]] const core::Json* findLights() const;
+    // The object of an extension of the document itself, such as its lights or the variants of its materials, or null when the document lacks it.
+    [[nodiscard]] const core::Json* findDocumentExtension(std::string_view name) const;
     void readAnimations();
     void readScenes();
 
@@ -76,6 +79,7 @@ class DocumentParser final {
     [[nodiscard]] bool isFallback(const core::Json& extensions, const std::string& owner) const;
     [[nodiscard]] std::optional<BufferView::Compression> readCompression(const core::Json& extensions, const std::string& owner) const;
     [[nodiscard]] std::optional<Mesh::Primitive::Draco> readDraco(const Mesh::Primitive& primitive, const std::string& owner) const;
+    [[nodiscard]] std::vector<Mesh::Primitive::VariantMaterial> readVariantMaterials(const Mesh::Primitive& primitive, const std::string& owner);
     // Returns the object of an extension among the extensions of an object, or null when the object lacks it.
     [[nodiscard]] const core::Json* findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const;
     [[nodiscard]] Accessor::Sparse readSparse(const core::Json& object, const std::string& owner);

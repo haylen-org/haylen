@@ -4,6 +4,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -193,6 +194,14 @@ void Graphics3DPlugin::warnOfSkippedPrimitives(const ModelData3D& data) {
 
 nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
     return copies->instantiate(model, tree, parent, std::move(properties));
+}
+
+void Graphics3DPlugin::setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant) {
+    copies->setVariant(root, variant);
+}
+
+const std::string& Graphics3DPlugin::getMaterialVariant(const nodes3d::Node3D& root) const {
+    return copies->getVariant(root);
 }
 
 void Graphics3DPlugin::stop(core::Engine& engine) {

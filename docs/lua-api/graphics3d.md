@@ -28,6 +28,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMeshAsync(options)`](#graphics3dnewmeshasyncoptions) | A promise of a new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
+| [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
+| [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
@@ -1960,6 +1962,7 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
 | `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
 | `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw. |
+| `materialVariants` | list of strings | The names of the variants of the materials of the file, which `KHR_materials_variants` gives, such as the colors that a product comes in, empty for a file without them. |
 
 The properties `skeleton` and `clips` of a model with a skeleton or animations raise `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` in an app that leaves out that plugin, as `model:instantiate` does.
 
@@ -1969,6 +1972,20 @@ local assets = require('haylen.assets')
 local hero = assets.load('characters/hero.glb')
 print(hero.file, #hero.meshes, hero.skeleton.boneCount, hero.clips[1].name)
 ```
+
+### graphics3d.setMaterialVariant(root, name)
+
+Shows the copy of a model whose root [`Node3D`](nodes3d.md#node3d) `model:instantiate` returned with the materials of the variant `name` of its `materialVariants`, or with the materials of the file for `nil`, from the next frame. A material that the app gave a mesh of the copy with [`graphics3d.setMesh`](#graphics3dsetmeshcomponent-mesh-materials) stays, and the copy keeps its variant when hot reload reads the file again and the file still has it. A node that is no root of a copy raises `The node is not the root of a copy of a model that lives. Pass the node that "instantiate" returned.`, and a name that the file lacks raises `The model "<file>" has no variant "<name>" of its materials. Pick one of the names of its "materialVariants".`.
+
+```lua
+local chair = assets.load('models/chair.glb')
+local placed = chair:instantiate(tree)
+graphics3d.setMaterialVariant(placed, chair.materialVariants[2])
+```
+
+### graphics3d.materialVariant(root)
+
+Returns the name of the variant of the materials that the copy of a model with the root `root` shows, or `nil` for the materials of the file. A node that is no root of a copy raises as `setMaterialVariant` does.
 
 ### graphics3d.newModelAsync(bytes, options)
 
@@ -2055,6 +2072,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `flakeTilt` | number | `0.3` | How far the normal of each flake tilts, from 0 to 1. |
 | `flakeRoughness` | number | `0.2` | The roughness of each flake, from 0 to 1. |
 | `flakeColor` | `Color` | white | The color of the flakes in sRGB. |
+| `retroreflection` | number | `0` | The share of the reflection of the base that goes back toward the light it comes from instead of mirroring it, from 0 to 1, as road signs, safety vests and the eyes of a cat show. |
 | `subsurface` | number | `0` | The share of the diffuse light that scatters under the surface, from 0 to 1, as skin, wax, marble and leaves let it, which the [rendering guide](../3d/rendering.md#layers-of-materials) explains. |
 | `subsurfaceColor` | `Color` | white | The color in sRGB that the light under the surface takes, times the base color. |
 | `subsurfaceRadius` | number | `0.01` | How far in meters the light wanders under the surface before it leaves, above 0. Another value raises `The subsurface radius of a material must be a finite number of meters above 0.` |
@@ -2068,7 +2086,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `detailNormalScale` | number | `1` | How far the normals of `detailNormalMap` tilt the surface, any finite number. Another value raises `The detail normal scale of a material must be a finite number.` |
 | `lightMapRange` | number | `8` | The brightest light that `lightMap` holds, which its colors times its alpha scale, above 0. Another value raises `The light map range of a material must be a finite number above 0.` |
 | `mapTexture` | `Texture` or `nil` | `nil` | The texture array of the color space `'linear'` that holds every map of the material, one layer each, such as one of [`graphics3d.newMapTexture`](#graphics3dnewmaptextureimages). Its maps read the texture coordinates of the mesh, so a mesh without them fails at its first draw with `The maps and the flakes of a material read the texture coordinates of the mesh it draws, which the mesh lacks. Give the mesh texture coordinates, or leave the map texture and the flakes out of the material.` Another texture raises `The map texture of a material must be a texture array of the color space "linear", which holds every map of the material as values, such as one made with "graphics3d.newMapTexture".` |
-| `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, `diffuseTransmissionMap`, `diffuseTransmissionColorMap`, `subsurfaceMap`, `subsurfaceColorMap`, `alphaMap`, `heightMap`, `detailColorMap`, `detailNormalMap`, `lightMap`, `transmissionMap`, `thicknessMap` | table or `nil` | `nil` | A map of a layer, `{layer, texCoord, offset, rotation, scale, wrapU, wrapV}`: the `layer` of `mapTexture` from 1, the fields of a texture transform as the transforms of the textures take them, and its wraps `'clamp'`, `'repeat'` or `'mirror'`, `'repeat'` by default. Each map scales its value by the channel that glTF names, or the red of `subsurfaceMap` and the colors of `subsurfaceColorMap`, as the [rendering guide](../3d/rendering.md#layers-of-materials) lists, and the red of `alphaMap` scales the alpha, the red of `heightMap` raises the relief, the colors of `detailColorMap` and `detailNormalMap` add details and the colors and alpha of `lightMap` hold baked light, as the [rendering guide](../3d/rendering.md#relief-details-and-baked-light) explains, while the red of `transmissionMap` scales `transmission` and the green of `thicknessMap` scales `thickness`, as the glTF extensions of transmission and volume give them. A map without a layer raises `A map of a material names its "layer", a layer of its map texture counted from 1, or is nil for no map.`, a layer that the texture lacks raises `A map of a material names the layer <layer>, which its map texture of <count> layers lacks. Name a layer of the map texture, or -1 for no map.`, and the wrap `'border'` raises `A map of a material wraps with "clamp", "repeat" or "mirror", not with "border".` |
+| `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, `diffuseTransmissionMap`, `diffuseTransmissionColorMap`, `subsurfaceMap`, `subsurfaceColorMap`, `alphaMap`, `heightMap`, `detailColorMap`, `detailNormalMap`, `lightMap`, `transmissionMap`, `thicknessMap`, `retroreflectionMap` | table or `nil` | `nil` | A map of a layer, `{layer, texCoord, offset, rotation, scale, wrapU, wrapV}`: the `layer` of `mapTexture` from 1, the fields of a texture transform as the transforms of the textures take them, and its wraps `'clamp'`, `'repeat'` or `'mirror'`, `'repeat'` by default. Each map scales its value by the channel that glTF names, or the red of `subsurfaceMap` and the colors of `subsurfaceColorMap`, as the [rendering guide](../3d/rendering.md#layers-of-materials) lists, and the red of `alphaMap` scales the alpha, the red of `heightMap` raises the relief, the colors of `detailColorMap` and `detailNormalMap` add details and the colors and alpha of `lightMap` hold baked light, as the [rendering guide](../3d/rendering.md#relief-details-and-baked-light) explains, while the red of `transmissionMap` scales `transmission` the green of `thicknessMap` scales `thickness` and the red of `retroreflectionMap` scales `retroreflection`, as the glTF extensions of transmission, volume and retroreflection give them. A map without a layer raises `A map of a material names its "layer", a layer of its map texture counted from 1, or is nil for no map.`, a layer that the texture lacks raises `A map of a material names the layer <layer>, which its map texture of <count> layers lacks. Name a layer of the map texture, or -1 for no map.`, and the wrap `'border'` raises `A map of a material wraps with "clamp", "repeat" or "mirror", not with "border".` |
 | `reflectionEnvironment` | `Environment3D` or `nil` | `nil` | The environment whose sky the surface reflects in place of the environment of its view, also behind a transmissive surface, while its ambient light stays that of the view, as the [lighting guide](../3d/lighting.md#the-reflection-environment-of-a-material) explains. An unlit material raises `An unlit material reflects nothing, so it takes no reflection environment. Make it lit, or leave out its reflection environment.` |
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. A blended surface draws its back faces before its front faces. |
 | `shadowFaces` | string | `'auto'` | The faces that cast shadows: `'auto'` for the faces the surface draws, `'front'`, `'back'` or `'both'`, as the [rendering guide](../3d/rendering.md#shadow-casting) explains. |

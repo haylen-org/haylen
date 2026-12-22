@@ -5,7 +5,9 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
@@ -40,6 +42,7 @@ class Model3D final {
       private:
         [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const ModelData3D::Material& material) const;
         void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
+        [[nodiscard]] std::vector<Material3D> getSlots(std::span<const std::optional<std::size_t>> slotMaterials);
 
         const ModelData3D* data;
         std::shared_ptr<State> made;
@@ -68,8 +71,15 @@ class Model3D final {
     [[nodiscard]] std::span<const Material3D> getMaterials() const;
     [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
 
-    // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one.
+    // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one, as the file gives it or in a variant of its materials by its place among `getMaterialVariants`.
     [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh) const;
+    [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh, std::size_t variant) const;
+
+    // The names of the variants of the materials of the file, which the extension `KHR_materials_variants` gives, such as the colors that a product comes in.
+    [[nodiscard]] std::span<const std::string> getMaterialVariants() const;
+
+    // The place of a variant of the materials among `getMaterialVariants`, or nothing when the file lacks it.
+    [[nodiscard]] std::optional<std::size_t> findMaterialVariant(std::string_view name) const;
 
     // The weights of the morph targets of a mesh that its nodes start from, unless a node gives its own.
     [[nodiscard]] std::span<const float> getMeshWeights(std::size_t mesh) const;

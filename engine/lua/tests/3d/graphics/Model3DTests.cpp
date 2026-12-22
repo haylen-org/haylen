@@ -46,6 +46,17 @@ TEST_F(Model3DTest, PlacesAModelInATree) {
     EXPECT_NE(lua("family:instantiate('tree')").find("haylen.Node3D"), std::string::npos);
 }
 
+// A model lists the variants of its materials, and a copy of it shows one of them by its name, or the materials of the file for nil.
+TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
+    fixture.runLua("box = assets.load('material-variants.glb') copy = box:instantiate(tree)");
+    EXPECT_EQ(lua("return table.concat(box.materialVariants, ' ') .. ' ' .. tostring(graphics3d.materialVariant(copy))"), "Red Blue Green nil");
+    fixture.runLua("graphics3d.setMaterialVariant(copy, 'Green')");
+    EXPECT_EQ(lua("return graphics3d.materialVariant(copy)"), "Green");
+    fixture.runLua("graphics3d.setMaterialVariant(copy, nil)");
+    EXPECT_EQ(lua("return tostring(graphics3d.materialVariant(copy))"), "nil");
+    EXPECT_NE(lua("graphics3d.setMaterialVariant(copy, 'Purple')").find("The model \"material-variants.glb\" has no variant \"Purple\" of its materials."), std::string::npos);
+}
+
 // The cameras and lights of a file become `camera3d` and `light3d` components of their nodes, whose cameras the views draw with and whose lights reach the render world of the tree, and a camera of a node rides on its node.
 TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfAFile) {
     // clang-format off

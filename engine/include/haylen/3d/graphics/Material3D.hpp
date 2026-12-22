@@ -164,6 +164,9 @@ class Material3D final {
         float flakeRoughness = 0.2F;
         math::Color flakeColor = math::Color::white();
 
+        // The retroreflection of a lit surface, from 0 for the reflection of a mirror to 1, which sends the reflection of its base back toward where the light comes from, as road signs, safety vests and the eyes of a cat at night do, by the retroreflection of glTF, while the clear coat, the sheen and the light that passes through keep their own reflections.
+        float retroreflection = 0.0F;
+
         // The subsurface scattering of a lit surface that light enters, wanders under and leaves elsewhere, as skin, wax, marble, milk and leaves do, by the subsurface of OpenPBR: its share of the diffuse light from 0 to 1, the color that the light takes under the surface, sRGB, times the base color, the radius in meters that the light wanders before it leaves, scaled for each color by the radius scale, linear, so red light wanders farthest under skin, and the anisotropy of its scattering from -1 for light that turns back to 1 for light that goes on, without either end. The light wraps past the edge between light and shadow by as much as the radius spans of the curve of the surface, and the light behind a thin part, such as an ear or a nostril, shows through by the thickness of the material, or by the distance through the casters in front of the point that the shadows of a light that casts them measure, whichever is larger, as it fades over the radius.
         float subsurface = 0.0F;
         math::Color subsurfaceColor = math::Color::white();
@@ -178,7 +181,7 @@ class Material3D final {
         // The light map, which holds the light from every side that reaches a lit surface, baked ahead as RGBM: its color times its alpha times the light map range, linear, which takes the place of the light of the ambient and hemisphere lights, usually along the second texture coordinates of the mesh, as a scene of baked light reads it.
         float lightMapRange = 8.0F;
 
-        // The maps of the material, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, the red of the subsurface with the colors of its color, the red of the alpha map, which scales the alpha, the red of the height map, the colors of the detail color and normal maps, the colors and alpha of the light map, the red of the transmission map, which scales the transmission, and the green of the thickness map, which scales the thickness. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
+        // The maps of the material, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, the red of the subsurface with the colors of its color, the red of the alpha map, which scales the alpha, the red of the height map, the colors of the detail color and normal maps, the colors and alpha of the light map, the red of the transmission map, which scales the transmission, the green of the thickness map, which scales the thickness, and the red of the retroreflection map, which scales the retroreflection. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
         graphics::Texture mapTexture{};
         Map clearcoatMap{};
         Map clearcoatRoughnessMap{};
@@ -201,6 +204,7 @@ class Material3D final {
         Map lightMap{};
         Map transmissionMap{};
         Map thicknessMap{};
+        Map retroreflectionMap{};
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
@@ -267,14 +271,14 @@ class Material3D final {
     // Whether the material has a texture besides its base color texture, which a lit surface reads.
     [[nodiscard]] bool hasSurfaceTextures() const noexcept;
 
-    // Whether the material has a layer that changes how its surface reflects, a map texture, flakes, subsurface scattering, a projection or stochastic tiling, so its standard surface draws through the variants of the extensions.
+    // Whether the material has a layer that changes how its surface reflects, retroreflection included, a map texture, flakes, subsurface scattering, a projection or stochastic tiling, so its standard surface draws through the variants of the extensions.
     [[nodiscard]] bool hasExtensions() const noexcept;
 
     // Whether the alpha of the standard surface comes through the variants of the extensions, from a map texture, a projection or stochastic tiling, so the passes that read only its alpha, its shadows, its depth and its outlines, read it through them too.
     [[nodiscard]] bool hasExtendedAlpha() const noexcept;
 
-    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, and the light map.
-    [[nodiscard]] static std::array<const Map*, 21> getMaps(const Options& options) noexcept;
+    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness and the retroreflection.
+    [[nodiscard]] static std::array<const Map*, 22> getMaps(const Options& options) noexcept;
 
     // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
     [[nodiscard]] static std::array<const TextureTransform*, 5> getTransforms(const Options& options) noexcept;

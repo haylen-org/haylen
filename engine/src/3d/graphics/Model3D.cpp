@@ -1,11 +1,13 @@
 #include "haylen/3d/graphics/Model3D.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,6 +22,8 @@ struct Model3D::State {
     std::vector<Material3D> materials;
     std::vector<Mesh3D> meshes;
     std::vector<std::vector<Material3D>> meshMaterials;
+    std::vector<std::vector<std::vector<Material3D>>> variantMaterials;
+    std::vector<std::string> variants;
     std::vector<std::vector<float>> meshWeights;
     std::vector<ModelData3D::Node> nodes;
     std::vector<std::size_t> roots;
@@ -78,12 +82,21 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
     return Material3D::create(options);
 }
 
-// The default material of glTF is a rough white metal, which the primitives of the file without a material share.
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
     made->meshes.push_back(Mesh3D::create(device, mesh.data));
     made->meshWeights.push_back(mesh.weights);
-    std::vector<Material3D>& slots = made->meshMaterials.emplace_back();
-    for (const std::optional<std::size_t>& material : mesh.materials) {
+    made->meshMaterials.push_back(getSlots(mesh.materials));
+    std::vector<std::vector<Material3D>>& variants = made->variantMaterials.emplace_back();
+    for (const std::vector<std::optional<std::size_t>>& variant : mesh.variantMaterials) {
+        variants.push_back(getSlots(variant));
+    }
+}
+
+// The default material of glTF is a rough white metal, which the primitives of the file without a material share.
+std::vector<Material3D> Model3D::Upload::getSlots(std::span<const std::optional<std::size_t>> slotMaterials) {
+    std::vector<Material3D> slots;
+    slots.reserve(slotMaterials.size());
+    for (const std::optional<std::size_t>& material : slotMaterials) {
         if (material) {
             slots.push_back(made->materials[*material]);
             continue;
@@ -95,6 +108,8 @@ void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh&
 
         slots.push_back(*fallback);
     }
+
+    return slots;
 }
 
 Model3D Model3D::Upload::finish() {
@@ -102,6 +117,7 @@ Model3D Model3D::Upload::finish() {
         throw std::logic_error("A model is made once every step of its upload ran.");
     }
 
+    made->variants = data->variants;
     made->nodes = data->nodes;
     made->roots = data->roots;
     made->skeleton = data->skeleton;
@@ -140,6 +156,24 @@ std::span<const Mesh3D> Model3D::getMeshes() const {
 
 std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh) const {
     return getState().meshMaterials.at(mesh);
+}
+
+std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh, std::size_t variant) const {
+    return getState().variantMaterials.at(mesh).at(variant);
+}
+
+std::span<const std::string> Model3D::getMaterialVariants() const {
+    return getState().variants;
+}
+
+std::optional<std::size_t> Model3D::findMaterialVariant(std::string_view name) const {
+    const std::vector<std::string>& variants = getState().variants;
+    const auto found = std::ranges::find(variants, name);
+    if (found == variants.end()) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(found - variants.begin());
 }
 
 std::span<const float> Model3D::getMeshWeights(std::size_t mesh) const {

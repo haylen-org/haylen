@@ -49,10 +49,11 @@ class ModelData3D final {
         std::optional<MapTexture3D::Layers> maps{};
     };
 
-    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, the joints and weights of its skin in its vertices, the morph weights that its nodes start from and its name.
+    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, the morph weights that its nodes start from and its name.
     struct Mesh {
         MeshData3D data{};
         std::vector<std::optional<std::size_t>> materials{};
+        std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
         std::vector<float> weights{};
         std::string name{};
     };
@@ -86,6 +87,9 @@ class ModelData3D final {
     std::vector<Texture> textures{};
     std::vector<Material> materials{};
     std::vector<Mesh> meshes{};
+
+    // The names of the variants of the materials of the file, which the extension `KHR_materials_variants` gives.
+    std::vector<std::string> variants{};
     std::vector<Node> nodes{};
 
     // The nodes that the scene of the file shows at its root: the scene the file names, or its first scene, or every node without a parent for a file without scenes.

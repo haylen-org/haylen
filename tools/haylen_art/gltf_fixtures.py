@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a sign cube with a texture of retroreflection, a box with variants of its materials, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -694,6 +694,36 @@ class GltfFixtures:
         files["transmission-volume.glb"] = builder.glb()
 
     @staticmethod
+    def retroreflection_file(files: dict) -> None:
+        """Adds a sign cube whose retroreflection texture in a checker reaches the map of its material through the extension of retroreflection, next to the factor that it scales."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_materials_retroreflection"]
+        checker = builder.add("textures", {"source": builder.image(GltfFixtures.gray_checker(), "image/jpeg")})
+        retroreflection = {"retroreflectionFactor": 0.8, "retroreflectionTexture": {"index": checker}}
+        builder.add(
+            "materials", {"name": "Sign", "pbrMetallicRoughness": {"baseColorFactor": [0.9, 0.7, 0.1, 1.0], "roughnessFactor": 0.4}, "extensions": {"KHR_materials_retroreflection": retroreflection}}
+        )
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), 0, "unsignedShort")
+        builder.add("nodes", {"name": "Sign", "mesh": mesh})
+        builder.add("scenes", {"nodes": [0]})
+        files["retroreflection.glb"] = builder.glb()
+
+    @staticmethod
+    def material_variants_file(files: dict) -> None:
+        """Adds a box painted red whose variants of materials `Red`, `Blue` and `Green` show it in its own red, in blue and in green through the extension of the variants of materials."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_materials_variants"]
+        builder.document["extensions"] = {"KHR_materials_variants": {"variants": [{"name": "Red"}, {"name": "Blue"}, {"name": "Green"}]}}
+        for name, color in (("Red", [0.8, 0.1, 0.1, 1.0]), ("Blue", [0.1, 0.2, 0.8, 1.0]), ("Green", [0.1, 0.7, 0.2, 1.0])):
+            builder.add("materials", {"name": name, "pbrMetallicRoughness": {"baseColorFactor": color, "roughnessFactor": 0.5}})
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), 0, "unsignedShort")
+        mappings = [{"material": 1, "variants": [1]}, {"material": 2, "variants": [2], "name": "Painted green"}]
+        builder.document["meshes"][mesh]["primitives"][0]["extensions"] = {"KHR_materials_variants": {"mappings": mappings}}
+        builder.add("nodes", {"name": "Box", "mesh": mesh})
+        builder.add("scenes", {"nodes": [0]})
+        files["material-variants.glb"] = builder.glb()
+
+    @staticmethod
     def stream(name: str) -> bytes:
         """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
         return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
@@ -871,6 +901,8 @@ class GltfFixtures:
         GltfFixtures.webp_file(files)
         GltfFixtures.basisu_file(files)
         GltfFixtures.transmission_file(files)
+        GltfFixtures.retroreflection_file(files)
+        GltfFixtures.material_variants_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)
         GltfFixtures.draco_file(files)

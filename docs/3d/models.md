@@ -99,7 +99,16 @@ ui.mount(ui.column{gap = 8,
 
 Each material of the file becomes a [`Material3D`](render-worlds.md#materials) with the metallic and roughness model of glTF. The colors of glTF are linear and become the sRGB colors of a material, the base color and emissive textures read as sRGB and the others as linear data, and a texture of a sampler of the file takes its filter, its mipmaps and its wrap on each axis, while a texture without a sampler filters linearly with mipmaps and repeats. Textures with one image, one sampler and one color space are made once for the whole model.
 
-The extensions of materials become the options of the same names: the layers of clearcoat, specular, sheen, iridescence, anisotropy and diffuse transmission with their maps, which share one map texture for each material, `KHR_materials_dispersion`, `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, and `KHR_materials_volume`, whose thickness bends the light through a round body and whose zero thickness makes a thin surface. A material of `KHR_materials_unlit` shows its base color without light. `KHR_texture_transform` moves the coordinates of each texture, and a texture reads the first or the second texture coordinates of its mesh, as the [rendering guide](rendering.md#layers-of-materials) explains. A texture of `EXT_texture_webp` reads its WebP image in place of its fallback.
+The extensions of materials become the options of the same names: the layers of clearcoat, specular, sheen, iridescence, anisotropy, diffuse transmission and retroreflection with their maps, which share one map texture for each material, `KHR_materials_dispersion`, `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, and `KHR_materials_volume`, whose thickness bends the light through a round body and whose zero thickness makes a thin surface. A material of `KHR_materials_unlit` shows its base color without light. `KHR_texture_transform` moves the coordinates of each texture, and a texture reads the first or the second texture coordinates of its mesh, as the [rendering guide](rendering.md#layers-of-materials) explains. A texture of `EXT_texture_webp` reads its WebP image in place of its fallback.
+
+A file of `KHR_materials_variants` names variants of its materials, such as the colors and fabrics that a sofa comes in, and lists them in the `materialVariants` of the model. Each copy shows the materials of the file until [`graphics3d.setMaterialVariant`](../lua-api/graphics3d.md#graphics3dsetmaterialvariantroot-name) picks a variant for it, so two copies of one sofa show two fabrics while they share every mesh and material, and a copy keeps its variant when hot reload reads the file again.
+
+```lua
+local sofa = assets.load('models/sofa.glb')
+local left = sofa:instantiate(tree, {position = m.vec3(-1, 0, 0)})
+local right = sofa:instantiate(tree, {position = m.vec3(1, 0, 0)})
+graphics3d.setMaterialVariant(right, 'Velvet')
+```
 
 A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
 
@@ -130,6 +139,7 @@ The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, 
 const haylen::graphics3d::Model3D ship = engine.getAssets().load<haylen::graphics3d::Model3D>("model3d", "models/ship.glb");
 haylen::graphics3d::Graphics3DPlugin& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
 const haylen::nodes3d::Node3D root = graphics.instantiate(ship, tree, {}, {.name = "ship", .position = {0.0F, 0.0F, -10.0F}});
+graphics.setMaterialVariant(root, "Racing");
 ```
 
 The function `ModelData3D::fromGltf` builds the data of any `gltf::Document`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.

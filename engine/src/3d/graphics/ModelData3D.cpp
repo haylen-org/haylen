@@ -27,6 +27,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.readSkins(document);
     data.readNodes(document);
     data.readMeshes(document);
+    data.variants = document.variants;
     data.roots = findRoots(document);
     data.readClips(document);
     return data;

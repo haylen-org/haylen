@@ -111,6 +111,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::flakeTilt>(type, "flakeTilt", {.range = share, .group = "Flakes", .hint = "How far the flecks tilt."});
     describeOption<&Options::flakeRoughness>(type, "flakeRoughness", {.range = share, .group = "Flakes", .hint = "The roughness of the flecks."});
     describeOption<&Options::flakeColor>(type, "flakeColor", {.group = "Flakes", .hint = "The color of the flecks."});
+    describeOption<&Options::retroreflection>(type, "retroreflection", {.range = share, .group = "Retroreflection", .hint = "The share of the reflection that goes back toward the light, as road signs show."});
 
     describeOption<&Options::subsurface>(type, "subsurface", {.range = share, .group = "Subsurface", .hint = "The share of the light that wanders under the surface, as in skin, wax and marble."});
     describeOption<&Options::subsurfaceColor>(type, "subsurfaceColor", {.group = "Subsurface", .hint = "The color that the light takes under the surface."});
@@ -131,7 +132,7 @@ bool Material3D::hasSurfaceTextures() const noexcept {
 
 bool Material3D::hasExtensions() const noexcept {
     const Options& options = state->options;
-    const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F;
+    const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F || options.retroreflection > 0.0F;
     return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
 }
 
@@ -140,8 +141,8 @@ bool Material3D::hasExtendedAlpha() const noexcept {
     return options.mapTexture.isValid() || options.projection != Projection::Uv || options.stochasticTiling;
 }
 
-std::array<const Material3D::Map*, 21> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap};
+std::array<const Material3D::Map*, 22> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
@@ -384,6 +385,7 @@ void Material3D::checkExtensions(const Options& options) {
     checkShare(options.flakeTilt, "flake tilt");
     checkShare(options.flakeRoughness, "flake roughness");
     checkShare(options.subsurface, "subsurface");
+    checkShare(options.retroreflection, "retroreflection");
     const std::array<math::Color, 6> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.flakeColor, options.subsurfaceColor, options.subsurfaceRadiusScale};
     const bool finite = std::isfinite(options.clearcoatNormalScale) && std::isfinite(options.anisotropyRotation) && std::ranges::all_of(colors, &Material3D::isFinite);
     if (!finite) {

@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -26,15 +28,22 @@ class ModelCopies3D final {
     // Places a copy of a model as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root and its model live.
     [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
 
-    // Puts the content of `fresh` into `model`, into its copies and into the components of every tree of `nodes`, or of no tree when the app leaves out the nodes.
+    // Puts the content of `fresh` into `model`, into its copies and into the components of every tree of `nodes`, or of no tree when the app leaves out the nodes. A copy keeps the variant of the materials that it shows while the new file has it.
     void reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes);
+
+    // Shows a copy with the materials of a variant of the materials of its file, or with those of the file for an empty name, while a material that the app gave a mesh of the copy stays. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives and for a variant that the file lacks.
+    void setVariant(const nodes3d::Node3D& root, std::string_view variant);
+
+    // The variant of the materials that a copy shows, empty for the materials of the file. Throws as `setVariant` does.
+    [[nodiscard]] const std::string& getVariant(const nodes3d::Node3D& root) const;
 
   private:
     struct Copy {
         const void* state = nullptr;
-        std::weak_ptr<const void> alive;
+        std::weak_ptr<Model3D::State> alive;
         nodes3d::Node3D root;
         std::vector<nodes3d::Node3D> nodes;
+        std::string variant;
     };
 
     // One reload: the content that the model had, the content it takes and the component types of the copies.
@@ -57,7 +66,6 @@ class ModelCopies3D final {
         [[nodiscard]] std::vector<float> getStartWeights(const Model3D& model, std::size_t node) const;
         [[nodiscard]] std::shared_ptr<const animation3d::Skin3D> getSkin(const std::shared_ptr<const animation3d::Skin3D>& held) const;
         [[nodiscard]] std::shared_ptr<const animation3d::Clip3D> findClip(const std::string& name) const;
-        [[nodiscard]] bool ownsMaterial(const Material3D& material) const;
 
         // The key of each node of a model: its path of names from the root of the file, with the count of the nodes before it of the same path, so two siblings of one name each keep their own.
         [[nodiscard]] static std::vector<std::string> getKeys(const Model3D& model);
@@ -71,6 +79,13 @@ class ModelCopies3D final {
         std::unordered_map<std::string, std::size_t> previousNodes;
         std::unordered_map<std::string, std::size_t> currentNodes;
     };
+
+    // The place of the copy of a root among the copies. Throws as `setVariant` does.
+    [[nodiscard]] std::size_t findCopy(const nodes3d::Node3D& root) const;
+    void showVariant(const Copy& copy, const Model3D& model, std::optional<std::size_t> variant) const;
+
+    // The materials of a model are those of its file and the default material of glTF that its slots without a material share.
+    [[nodiscard]] static bool ownsMaterial(const Model3D& model, const Material3D& material);
 
     ModelInstancer3D::Types types;
     std::vector<Copy> copies;

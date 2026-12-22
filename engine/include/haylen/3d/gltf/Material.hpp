@@ -92,6 +92,12 @@ struct Material {
         std::optional<TextureInfo> colorTexture;
     };
 
+    // The retroreflection of `KHR_materials_retroreflection`, which sends the reflection of the base back toward the eye, as road signs and safety vests do: its share from the reflection of a mirror at 0 to the reflection back at 1, in the red channel of its texture.
+    struct Retroreflection {
+        float factor = 0.0F;
+        std::optional<TextureInfo> texture;
+    };
+
     // The light that passes through a surface of `KHR_materials_transmission`: its share in the red channel of its texture.
     struct Transmission {
         float factor = 0.0F;
@@ -135,6 +141,7 @@ struct Material {
     std::optional<Iridescence> iridescence;
     std::optional<Anisotropy> anisotropy;
     std::optional<DiffuseTransmission> diffuseTransmission;
+    std::optional<Retroreflection> retroreflection;
     std::optional<float> dispersion;
 
     // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, and whether the surface shows its base color without light by `KHR_materials_unlit`.

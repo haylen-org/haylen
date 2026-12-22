@@ -20,6 +20,7 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     const std::string owner = std::format("mesh {} of the glTF file \"{}\"", mesh, document.file);
     Result result;
     result.mesh.name = source.name;
+    result.mesh.variantMaterials.resize(document.variants.size());
 
     std::vector<MeshData3D> parts;
     for (std::size_t primitive = 0; primitive < source.primitives.size(); ++primitive) {
@@ -31,6 +32,9 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
 
         parts.push_back(readPrimitive(document, mesh, primitive, jointCount));
         result.mesh.materials.push_back(entry.material);
+        for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
+            result.mesh.variantMaterials[variant].push_back(entry.findMaterial(variant));
+        }
     }
 
     if (parts.empty()) {

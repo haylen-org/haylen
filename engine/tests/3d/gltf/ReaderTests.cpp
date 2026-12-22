@@ -257,12 +257,12 @@ TEST_F(ReaderTest, ReadsCamerasAndLights) {
 // The extensions of the layers of materials read into the values of the material with the defaults of their specifications, and the texture transform into the texture that a layer reads.
 TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
-    file.document["extensionsUsed"] = {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_materials_diffuse_transmission", "KHR_texture_transform"};
+    file.document["extensionsUsed"] = {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_materials_diffuse_transmission", "KHR_materials_retroreflection", "KHR_texture_transform"};
     file.document["extensionsRequired"] = {"KHR_materials_clearcoat"};
     file.document["textures"] = {core::Json::object()};
     const core::Json transform = {{"KHR_texture_transform", {{"offset", {0.5, 0.25}}, {"rotation", 1.5}, {"texCoord", 1}}}};
     const core::Json clearcoat = {{"clearcoatFactor", 1.0}, {"clearcoatRoughnessFactor", 0.2}, {"clearcoatNormalTexture", {{"index", 0}, {"scale", 0.5}, {"extensions", transform}}}};
-    const core::Json layers = {{"KHR_materials_clearcoat", clearcoat}, {"KHR_materials_sheen", {{"sheenColorFactor", {1.0, 0.5, 0.0}}}}, {"KHR_materials_dispersion", {{"dispersion", 0.4}}}, {"KHR_materials_iridescence", core::Json::object()}, {"KHR_materials_diffuse_transmission", {{"diffuseTransmissionFactor", 0.6}}}};
+    const core::Json layers = {{"KHR_materials_clearcoat", clearcoat}, {"KHR_materials_sheen", {{"sheenColorFactor", {1.0, 0.5, 0.0}}}}, {"KHR_materials_dispersion", {{"dispersion", 0.4}}}, {"KHR_materials_iridescence", core::Json::object()}, {"KHR_materials_diffuse_transmission", {{"diffuseTransmissionFactor", 0.6}}}, {"KHR_materials_retroreflection", {{"retroreflectionTexture", {{"index", 0}}}}}};
     file.document["materials"] = {{{"extensions", layers}}};
     const Document document = Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
 
@@ -287,11 +287,49 @@ TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     EXPECT_EQ(material.diffuseTransmission->factor, 0.6F);
     EXPECT_EQ(material.diffuseTransmission->colorFactor, (math::Vec3{1.0F, 1.0F, 1.0F}));
     EXPECT_FALSE(material.diffuseTransmission->texture.has_value());
+    ASSERT_TRUE(material.retroreflection.has_value());
+    EXPECT_EQ(material.retroreflection->factor, 0.0F);
+    ASSERT_TRUE(material.retroreflection->texture.has_value());
+    EXPECT_EQ(material.retroreflection->texture->index, 0U);
     EXPECT_FALSE(material.specular.has_value());
     EXPECT_FALSE(material.anisotropy.has_value());
 
     file.document["materials"][0]["extensions"]["KHR_materials_sheen"]["sheenColorFactor"] = {1.5, 0.0, 0.0};
     EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb")), ReadError);
+}
+
+// The variants of the materials of a file read with the mappings of each primitive, whose material stands for the variants that no mapping names, and a primitive that maps a variant twice or a variant that the file lacks fails.
+TEST_F(ReaderTest, ReadsTheVariantsOfMaterials) {
+    const Document document = read("material-variants.glb");
+    EXPECT_EQ(document.variants, (std::vector<std::string>{"Red", "Blue", "Green"}));
+    const Mesh::Primitive& primitive = document.meshes.at(0).primitives.at(0);
+    ASSERT_EQ(primitive.variantMaterials.size(), 2U);
+    EXPECT_EQ(primitive.variantMaterials[1].name, "Painted green");
+    EXPECT_EQ(primitive.findMaterial(0), std::optional<std::size_t>{0});
+    EXPECT_EQ(primitive.findMaterial(1), std::optional<std::size_t>{1});
+    EXPECT_EQ(primitive.findMaterial(2), std::optional<std::size_t>{2});
+
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"KHR_materials_variants"};
+    file.document["extensions"] = {{"KHR_materials_variants", {{"variants", {{{"name", "Plain"}}}}}}};
+    file.document["materials"] = {core::Json::object(), core::Json::object()};
+    const core::Json twice = {{"mappings", {{{"material", 0}, {"variants", {0}}}, {{"material", 1}, {"variants", {0}}}}}};
+    file.document["meshes"][0]["primitives"][0]["extensions"] = {{"KHR_materials_variants", twice}};
+    try {
+        (void)Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+        ADD_FAILURE() << "A primitive that maps a variant twice must fail.";
+    } catch (const ReadError& error) {
+        EXPECT_EQ(error.getProblem(), ReadError::Problem::DuplicateElement);
+    }
+
+    const core::Json missing = {{"mappings", {{{"material", 1}, {"variants", {3}}}}}};
+    file.document["meshes"][0]["primitives"][0]["extensions"] = {{"KHR_materials_variants", missing}};
+    try {
+        (void)Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+        ADD_FAILURE() << "A mapping of a variant that the file lacks must fail.";
+    } catch (const ReadError& error) {
+        EXPECT_EQ(error.getProblem(), ReadError::Problem::InvalidIndex);
+    }
 }
 
 // The extensions of the emission, the index of refraction, the transmission, the volume and the unlit surface read with the defaults of their specifications.

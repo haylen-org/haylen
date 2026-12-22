@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -125,6 +127,10 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model, and follows its file when hot reload reads it again, as `ModelCopies3D` describes. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
     nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
+
+    // Shows a copy of a model that `instantiate` placed with the materials of one of its `Model3D::getMaterialVariants`, such as a color that a product comes in, or with the materials of the file for an empty name, while a material that the app gave a mesh of the copy stays, and the variant that the copy shows, empty for the materials of the file. The copy keeps its variant when hot reload reads the file again and the file still has it. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives and for a variant that the file lacks.
+    void setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant);
+    [[nodiscard]] const std::string& getMaterialVariant(const nodes3d::Node3D& root) const;
 
     // The node of 3D whose `mesh3d` component shows as the instance of the world, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;

@@ -51,7 +51,7 @@ vec2 texture_coordinates(int texture_index, HaylenFragment f) {
 }
 
 #ifdef HAYLEN_EXTENSIONS
-// The layers of the material: the clear coat with its roughness and the scale of its normal map, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map and the range of the light map. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
+// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map and the range of the light map. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
 layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_clearcoat;
     vec4 layer_sheen;
@@ -64,7 +64,7 @@ layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_subsurface;
     vec4 layer_subsurface_radius;
     vec4 layer_relief;
-    vec4 map_rows[42];
+    vec4 map_rows[44];
 };
 
 const int kLayerClearcoat = 0;
@@ -88,6 +88,7 @@ const int kLayerDetailNormal = 17;
 const int kLayerLightMap = 18;
 const int kLayerTransmission = 19;
 const int kLayerThickness = 20;
+const int kLayerRetroreflection = 21;
 
 // The maps of the material, one layer each of one texture array of the material, whose sampler repeats, so each map wraps itself by its own wrap.
 layout(binding=9) uniform texture2DArray map_texture;
@@ -504,6 +505,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.subsurface_anisotropy = layer_subsurface_radius.w;
     s.transmission *= read_map(kLayerTransmission, f, vec4(1.0)).r;
     s.thickness *= read_map(kLayerThickness, f, vec4(1.0)).g;
+    s.retroreflection = layer_clearcoat.w * read_map(kLayerRetroreflection, f, vec4(1.0)).r;
     if (layer_flakes.x > 0.0) {
         layer_add_flakes(f, s);
     }

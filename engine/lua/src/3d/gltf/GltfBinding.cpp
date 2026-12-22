@@ -677,6 +677,30 @@ void GltfBinding::fillDraco(lua_State* L, int graph, const haylen::gltf::Mesh::P
     lua_setfield(L, -2, "draco");
 }
 
+// Each mapping names its variants by their names, which `variants` of the document lists.
+void GltfBinding::fillVariantMaterials(lua_State* L, int graph, const Document& document, const std::vector<haylen::gltf::Mesh::Primitive::VariantMaterial>& mappings) {
+    lua_createtable(L, static_cast<int>(mappings.size()), 0);
+    for (std::size_t index = 0; index < mappings.size(); ++index) {
+        const haylen::gltf::Mesh::Primitive::VariantMaterial& mapping = mappings[index];
+        lua_createtable(L, 0, 3);
+        setReference(L, graph, "material", "materials", mapping.material);
+        std::vector<std::string> names;
+        names.reserve(mapping.variants.size());
+        for (const std::size_t variant : mapping.variants) {
+            names.push_back(document.variants[variant]);
+        }
+
+        set(L, "variants", names);
+        if (!mapping.name.empty()) {
+            set(L, "name", mapping.name);
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "variantMaterials");
+}
+
 void GltfBinding::fillCamera(lua_State* L, const haylen::gltf::Camera& camera) {
     set(L, "type", camera.type);
     lua_createtable(L, 0, 4);
@@ -803,6 +827,13 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
         lua_setfield(L, -2, "diffuseTransmission");
     }
 
+    if (material.retroreflection) {
+        lua_createtable(L, 0, 2);
+        set(L, "factor", material.retroreflection->factor);
+        setTextureInfo(L, graph, "texture", material.retroreflection->texture);
+        lua_setfield(L, -2, "retroreflection");
+    }
+
     if (material.dispersion) {
         set(L, "dispersion", *material.dispersion);
     }
@@ -834,7 +865,7 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
     set(L, "unlit", material.unlit);
 }
 
-void GltfBinding::fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& mesh) {
+void GltfBinding::fillMesh(lua_State* L, int graph, const Document& document, const haylen::gltf::Mesh& mesh) {
     lua_createtable(L, static_cast<int>(mesh.primitives.size()), 0);
     for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
         const haylen::gltf::Mesh::Primitive& primitive = mesh.primitives[index];
@@ -855,6 +886,10 @@ void GltfBinding::fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& me
         lua_setfield(L, -2, "targets");
         if (primitive.draco) {
             fillDraco(L, graph, *primitive.draco);
+        }
+
+        if (!primitive.variantMaterials.empty()) {
+            fillVariantMaterials(L, graph, document, primitive.variantMaterials);
         }
 
         setJson(L, "extras", primitive.extras);
@@ -918,6 +953,7 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
     setJson(L, "extras", document.asset.extras);
     lua_setfield(L, -2, "asset");
     setReference(L, graph, "scene", "scenes", document.scene);
+    set(L, "variants", document.variants);
     set(L, "extensionsUsed", document.extensionsUsed);
     set(L, "extensionsRequired", document.extensionsRequired);
     setJson(L, "extras", document.extras);
@@ -1000,7 +1036,7 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
     for (std::size_t index = 0; index < document.meshes.size(); ++index) {
         const haylen::gltf::Mesh& mesh = document.meshes[index];
         beginObject(L, graph, "meshes", index, mesh.name);
-        fillMesh(L, graph, mesh);
+        fillMesh(L, graph, document, mesh);
         endObject(L, mesh.extras, mesh.extensions);
     }
 

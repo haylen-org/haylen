@@ -13,6 +13,16 @@ std::optional<std::size_t> Mesh::Primitive::findAttribute(std::string_view attri
     return found->accessor;
 }
 
+std::optional<std::size_t> Mesh::Primitive::findMaterial(std::size_t variant) const noexcept {
+    for (const VariantMaterial& mapping : variantMaterials) {
+        if (std::ranges::find(mapping.variants, variant) != mapping.variants.end()) {
+            return mapping.material;
+        }
+    }
+
+    return material;
+}
+
 std::size_t Mesh::getTargetCount() const noexcept {
     for (const Primitive& primitive : primitives) {
         if (!primitive.targets.empty()) {

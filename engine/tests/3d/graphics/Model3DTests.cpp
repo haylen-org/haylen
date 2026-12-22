@@ -144,6 +144,17 @@ TEST_F(Model3DTest, ReadsTheTransmissionAndThicknessTexturesAsMaps) {
     EXPECT_EQ(glass.maps->count, 2);
 }
 
+// The retroreflection of glTF becomes the retroreflection of the material, whose texture is a map of a layer of its map texture.
+TEST_F(Model3DTest, ReadsTheRetroreflectionOfMaterials) {
+    const ModelData3D data = read("retroreflection.glb");
+    ASSERT_EQ(data.materials.size(), 1U);
+    const ModelData3D::Material& sign = data.materials[0];
+    EXPECT_FLOAT_EQ(sign.options.retroreflection, 0.8F);
+    EXPECT_EQ(sign.options.retroreflectionMap.layer, 0);
+    ASSERT_TRUE(sign.maps.has_value());
+    EXPECT_EQ(sign.maps->count, 1);
+}
+
 // The meshes that meshoptimizer and Draco compress and the attributes that quantization packs into integers read as the same cube of 24 vertices and 12 triangles, whose positions span the box of the file.
 TEST_F(Model3DTest, ReadsCompressedAndQuantizedMeshes) {
     const std::vector<std::pair<std::string, float>> files{{"mesh-meshopt.glb", 0.5F}, {"mesh-meshopt-khr.glb", 0.5F}, {"mesh-draco.glb", 0.5F}, {"mesh-quantized.glb", 1.0F}};
@@ -288,6 +299,41 @@ TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
     EXPECT_TRUE(added.findComponent(graphics().getMeshType()).isValid());
     app.frames(1);
     EXPECT_EQ(renderWorld->size(), 2U);
+}
+
+// A copy of a model shows the materials of a variant of its file and goes back to the materials of the file, a material that the app gave its mesh stays, and the copy keeps its variant when the file reloads.
+TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
+    const Model3D model = load("material-variants.glb");
+    EXPECT_EQ(std::vector<std::string>(model.getMaterialVariants().begin(), model.getMaterialVariants().end()), (std::vector<std::string>{"Red", "Blue", "Green"}));
+    EXPECT_EQ(model.findMaterialVariant("Green"), std::optional<std::size_t>{2});
+    EXPECT_EQ(model.getMeshMaterials(0, 0)[0], model.getMaterials()[0]);
+    EXPECT_EQ(model.getMeshMaterials(0, 1)[0], model.getMaterials()[1]);
+
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    // clang-format off
+    const auto shown = [this] {
+        app.frames(1);
+        return renderWorld->getInstances().materials[0][0];
+    };
+    // clang-format on
+    EXPECT_EQ(shown(), model.getMaterials()[0]);
+    graphics().setMaterialVariant(root, "Blue");
+    EXPECT_EQ(graphics().getMaterialVariant(root), "Blue");
+    EXPECT_EQ(shown(), model.getMaterials()[1]);
+    EXPECT_THROW(graphics().setMaterialVariant(root, "Purple"), std::invalid_argument);
+    EXPECT_THROW(graphics().setMaterialVariant(root.getChildren()[0], "Blue"), std::invalid_argument);
+
+    EXPECT_EQ(app.engine().getAssets().reload("material-variants.glb"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(graphics().getMaterialVariant(root), "Blue");
+    EXPECT_EQ(shown(), model.getMaterials()[1]);
+
+    graphics().setMaterialVariant(root, "");
+    EXPECT_EQ(shown(), model.getMaterials()[0]);
+    const Material3D own = Material3D::create({.roughness = 0.2F});
+    const nodes::Component box = root.getChildren()[0].findComponent(graphics().getMeshType());
+    graphics().setMesh(box, model.getMeshes()[0], {own});
+    graphics().setMaterialVariant(root, "Green");
+    EXPECT_EQ(shown(), own);
 }
 
 // A mesh component of a model starts from the morph weights of its node, which the app replaces through it, and refuses weights that its mesh cannot take.

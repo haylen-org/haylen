@@ -67,7 +67,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirOptionsAsProperties) {
 
 // The layers of a material are properties too, as is whether its volume focuses caustics, the maps of the material are tables that name a layer of its map texture from 1, or nil for no map, and the transforms of its textures are tables of their fields.
 TEST_F(RenderWorld3DTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsProperties) {
-    EXPECT_EQ(lua("local coat = graphics3d.newMaterial({clearcoat = 1, clearcoatRoughness = 0.1, sheenColor = {r = 1, g = 0, b = 0, a = 1}, iridescenceIor = 1.5, dispersion = 0.3}) coat.anisotropy = 0.5 return f(coat.clearcoat, coat.clearcoatRoughness, coat.sheenColor.r, coat.iridescenceIor, coat.dispersion, coat.anisotropy, coat.specular, coat.flakeDensity)"), "1.00 0.10 1.00 1.50 0.30 0.50 1.00 500.00");
+    EXPECT_EQ(lua("local coat = graphics3d.newMaterial({clearcoat = 1, clearcoatRoughness = 0.1, sheenColor = {r = 1, g = 0, b = 0, a = 1}, iridescenceIor = 1.5, dispersion = 0.3, retroreflection = 0.6}) coat.anisotropy = 0.5 return f(coat.clearcoat, coat.clearcoatRoughness, coat.sheenColor.r, coat.iridescenceIor, coat.dispersion, coat.anisotropy, coat.specular, coat.flakeDensity, coat.retroreflection)"), "1.00 0.10 1.00 1.50 0.30 0.50 1.00 500.00 0.60");
     EXPECT_NE(lua("graphics3d.newMaterial({clearcoat = 2})").find("The clear coat of a material must lie from 0 to 1."), std::string::npos);
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, refraction = 'sphere', thickness = 0.1, caustics = true}) local plain = graphics3d.newMaterial() plain.caustics = true return tostring(glass.caustics) .. ' ' .. tostring(plain.caustics) .. ' ' .. tostring(graphics3d.newMaterial().caustics)"), "true true false");
 

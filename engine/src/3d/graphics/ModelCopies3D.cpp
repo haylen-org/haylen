@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,14 +40,99 @@ void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* no
     const Change change(previous, model, types);
     std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
     for (Copy& copy : copies) {
-        if (copy.state == model.state.get()) {
-            change.refreshCopy(copy);
+        if (copy.state != model.state.get()) {
+            continue;
         }
+
+        change.refreshCopy(copy);
+        if (copy.variant.empty()) {
+            continue;
+        }
+
+        const std::optional<std::size_t> variant = model.findMaterialVariant(copy.variant);
+        if (!variant) {
+            core::Log::warning("The model \"{}\" lost the variant \"{}\" of its materials, so its copies that showed it show the materials of the file.", model.getFile(), copy.variant);
+            copy.variant.clear();
+        }
+
+        showVariant(copy, model, variant);
     }
 
     if (nodes != nullptr) {
         nodes->forEachTree(false, [&change](nodes::NodeTree& tree) { change.refreshTree(tree); });
     }
+}
+
+void ModelCopies3D::setVariant(const nodes3d::Node3D& root, std::string_view variant) {
+    Copy& copy = copies[findCopy(root)];
+    const Model3D model(copy.alive.lock());
+    std::optional<std::size_t> found;
+    if (!variant.empty()) {
+        found = model.findMaterialVariant(variant);
+        if (!found) {
+            throw std::invalid_argument(std::format("The model \"{}\" has no variant \"{}\" of its materials. Pick one of the names of its \"materialVariants\".", model.getFile(), variant));
+        }
+    }
+
+    showVariant(copy, model, found);
+    copy.variant = variant;
+}
+
+const std::string& ModelCopies3D::getVariant(const nodes3d::Node3D& root) const {
+    return copies[findCopy(root)].variant;
+}
+
+std::size_t ModelCopies3D::findCopy(const nodes3d::Node3D& root) const {
+    const auto found = std::ranges::find_if(copies, [&root](const Copy& copy) { return copy.root == root && copy.root.isValid() && !copy.alive.expired(); });
+    if (found == copies.end()) {
+        throw std::invalid_argument("The node is not the root of a copy of a model that lives. Pass the node that \"instantiate\" returned.");
+    }
+
+    return static_cast<std::size_t>(found - copies.begin());
+}
+
+// Each slot of each mesh of the copy takes the material of the variant, unless the component holds a material there that the app gave it.
+void ModelCopies3D::showVariant(const Copy& copy, const Model3D& model, std::optional<std::size_t> variant) const {
+    const std::span<const ModelData3D::Node> nodes = model.getNodes();
+    for (std::size_t node = 0; node < copy.nodes.size() && node < nodes.size(); ++node) {
+        const nodes3d::Node3D& placed = copy.nodes[node];
+        const std::optional<std::size_t> mesh = nodes[node].mesh;
+        if (!mesh || !placed.isValid()) {
+            continue;
+        }
+
+        const nodes::Component component = placed.findComponent(types.mesh);
+        if (!component.isValid()) {
+            continue;
+        }
+
+        const nodes::ComponentStore::Place place = placed.getTree().getComponents().locate(placed, *types.mesh);
+        const MeshComponent3D::Entry& entry = static_cast<const MeshComponent3D::Pool&>(place.pool).at(place.index);
+        const std::span<const Material3D> slots = variant ? model.getMeshMaterials(*mesh, *variant) : model.getMeshMaterials(*mesh);
+        std::vector<Material3D> materials = entry.materials;
+        for (std::size_t slot = 0; slot < materials.size() && slot < slots.size(); ++slot) {
+            if (ownsMaterial(model, materials[slot])) {
+                materials[slot] = slots[slot];
+            }
+        }
+
+        MeshComponent3D::setMesh(component, entry.mesh, std::move(materials));
+    }
+}
+
+bool ModelCopies3D::ownsMaterial(const Model3D& model, const Material3D& material) {
+    if (std::ranges::find(model.getMaterials(), material) != model.getMaterials().end()) {
+        return true;
+    }
+
+    for (std::size_t mesh = 0; mesh < model.getMeshes().size(); ++mesh) {
+        const std::span<const Material3D> slots = model.getMeshMaterials(mesh);
+        if (std::ranges::find(slots, material) != slots.end()) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 ModelCopies3D::Change::Change(const Model3D& previous, const Model3D& current, const ModelInstancer3D::Types& kinds) : before(previous), after(current), types(kinds), previousKeys(getKeys(previous)), currentKeys(getKeys(current)) {
@@ -261,7 +349,7 @@ std::vector<Material3D> ModelCopies3D::Change::getMaterials(std::size_t mesh, co
     const std::span<const Material3D> slots = after.getMeshMaterials(mesh);
     std::vector<Material3D> materials(slots.begin(), slots.end());
     for (std::size_t slot = 0; slot < materials.size() && slot < held.size(); ++slot) {
-        if (!ownsMaterial(held[slot])) {
+        if (!ownsMaterial(before, held[slot])) {
             materials[slot] = held[slot];
         }
     }
@@ -298,22 +386,6 @@ std::shared_ptr<const animation3d::Clip3D> ModelCopies3D::Change::findClip(const
     }
 
     return nullptr;
-}
-
-// The materials of the model are those of the file and the default material of glTF that its slots without a material share.
-bool ModelCopies3D::Change::ownsMaterial(const Material3D& material) const {
-    if (std::ranges::find(before.getMaterials(), material) != before.getMaterials().end()) {
-        return true;
-    }
-
-    for (std::size_t mesh = 0; mesh < before.getMeshes().size(); ++mesh) {
-        const std::span<const Material3D> slots = before.getMeshMaterials(mesh);
-        if (std::ranges::find(slots, material) != slots.end()) {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 std::vector<std::string> ModelCopies3D::Change::getKeys(const Model3D& model) {

@@ -49,6 +49,14 @@ TEST_F(GltfTest, ReadsTheCompressionOfBufferViewsAndPrimitives) {
     EXPECT_EQ(fixture.lua("local primitive = draco.meshes[1].primitives[1] return primitive.draco.attributes.POSITION .. ' ' .. primitive.draco.attributes.NORMAL .. ' ' .. tostring(primitive.draco.bufferView == draco.bufferViews[1]) .. ' ' .. draco.buffers[#draco.buffers].storage"), "0 2 true decoded");
 }
 
+// The variants of the materials of a document are their names, each primitive maps them to its materials in `variantMaterials`, and the retroreflection of a material keeps its factor and its texture.
+TEST_F(GltfTest, ReadsTheVariantsAndTheRetroreflectionOfMaterials) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') box = gltf.read('material-variants.glb') sign = gltf.read('retroreflection.glb')");
+    EXPECT_EQ(fixture.lua("local mapping = box.meshes[1].primitives[1].variantMaterials[2] return table.concat(box.variants, ' ') .. ' ' .. mapping.name .. ' ' .. mapping.variants[1] .. ' ' .. mapping.material.name"), "Red Blue Green Painted green Green Green");
+    EXPECT_EQ(fixture.lua("local layer = sign.materials[1].retroreflection return string.format('%.1f', layer.factor) .. ' ' .. tostring(layer.texture.texture == sign.textures[1])"), "0.8 true");
+}
+
 // The accessors of a document read into float buffers and sequences of integers, and its images decode on the frame thread and on the task pool.
 TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     test::LuaFixture fixture(files());

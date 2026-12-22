@@ -47,6 +47,9 @@ struct Document {
     std::vector<Image> images;
     std::vector<Camera> cameras;
     std::vector<Light> lights;
+
+    // The names of the variants of the materials of the document, which the extension `KHR_materials_variants` gives and the primitives map to their materials.
+    std::vector<std::string> variants;
     std::vector<Skin> skins;
     std::vector<Animation> animations;
     std::vector<Accessor> accessors;

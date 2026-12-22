@@ -28,6 +28,10 @@ class Model3DBinding final {
     // Makes a model of the bytes of a `.glb` file, a string, a float buffer or a data view, with `newModelAsync(bytes, {name, owner, cancel})` on a worker, where the name of the file names it in messages.
     static int createAsync(lua_State* L);
 
+    // Shows a copy of a model with the materials of a variant of its file with `setMaterialVariant(root, name)`, or with those of the file for nil, and returns the variant that a copy shows with `materialVariant(root)`, nil for the materials of the file.
+    static int setMaterialVariant(lua_State* L);
+    static int getMaterialVariant(lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 1> kAsyncFields{"name"};
 
@@ -38,6 +42,7 @@ class Model3DBinding final {
     static int getClips(lua_State* L);
     static int getSkeleton(lua_State* L);
     static int getSkippedPrimitives(lua_State* L);
+    static int getMaterialVariants(lua_State* L);
     static void requireAnimation(lua_State* L, const haylen::graphics3d::Model3D& model);
 };
 
