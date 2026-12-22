@@ -1,5 +1,6 @@
 #include "content/ReleaseBuilder.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -67,7 +68,7 @@ ReleaseBuilder::Domain ReleaseBuilder::buildRelease(const io::Package& app, cons
     std::vector<ContentBuilder::Input> inputs = listFiles(app, config, domain);
     std::unique_ptr<io::MemoryPackage> compiled;
     if (domain == Manifest::Domain::App) {
-        compiled = compileModules(app, compiler, inputs);
+        compiled = compileModules(app, compiler, options.compiledCode, inputs);
         envelope.luaAbi = compiler.getAbi();
     }
 
@@ -120,13 +121,15 @@ Manifest ReleaseBuilder::readManifest(const std::filesystem::path& file) const {
     return Manifest::read({std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()}, std::span(&trusted, 1));
 }
 
-std::unique_ptr<io::MemoryPackage> ReleaseBuilder::compileModules(const io::Package& app, const ModuleCompiler& compiler, std::vector<ContentBuilder::Input>& inputs) {
+std::unique_ptr<io::MemoryPackage> ReleaseBuilder::compileModules(const io::Package& app, const ModuleCompiler& compiler, std::span<const std::string> compiledCode, std::vector<ContentBuilder::Input>& inputs) {
     std::map<std::string, std::vector<std::uint8_t>> files;
     for (ContentBuilder::Input& input : inputs) {
         std::vector<std::uint8_t> bytes = app.read(input.path);
         if (Manifest::isLuaModule(input.path)) {
             bytes = compiler.compile({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, input.path);
             input.kind = Catalog::Kind::LuaBytecode;
+        } else if (io::Path::isInside(input.path, io::Path::kSourceDirectory) && std::ranges::find(compiledCode, io::Path::extension(input.path)) != compiledCode.end()) {
+            input.kind = Catalog::Kind::CompiledCode;
         }
 
         files.emplace(input.path, std::move(bytes));

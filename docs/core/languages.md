@@ -1,12 +1,12 @@
 # 🗣️ Language runtimes
 
-A language runtime runs apps written in a language other than Lua and C++, such as C#, JavaScript or a small language of a plugin. This page says how a runtime joins the engine as a plugin of the process, how an app names its language, how the tooling packages and checks its sources, and where a runtime cannot run.
+A language runtime runs apps written in a language other than Lua and C++, such as C#, JavaScript or a small language of a plugin. This page says how a runtime joins the engine as a plugin of the process, how an app names its language, how the tooling compiles, packages and checks its sources, and where a runtime cannot run.
 
 ## What a runtime is
 
 A runtime is a plugin of the process scope, as the [plugins guide](plugins.md#scopes) describes. It starts once with the process and adds the kind of its apps to the registry `haylen.core.Applications` of the plugin contract. The kind is a name of lowercase letters and digits that starts with a letter, such as `csharp`. The kinds `lua` and `cpp` belong to the program of the process, which makes their applications itself.
 
-When the player loads a package, it reads the `kind` of its `haylen.json`. An app of the kind `lua` or `cpp` gets the application of the program, and an app of any other kind gets the application that the registry makes for the runtime of that kind. That application reads the entry of the app from the package and hands its bytes to the `start` of the runtime with the kernel of the engine of the app, and it calls `stop` when the app stops or restarts. An app whose kind no runtime of the process added fails to load with a sentence that names the kind.
+When the player loads a package, it reads the `kind` of its `haylen.json`. An app of the kind `lua` or `cpp` gets the application of the program, and an app of any other kind gets the application that the registry makes for the runtime of that kind. That application reads the entry of the app from the package and hands its bytes to the `start` of the runtime with what they hold, the source or the [compiled code](#compiled-code), and the kernel of the engine of the app, and it calls `stop` when the app stops or restarts. An app whose kind no runtime of the process added fails to load with a sentence that names the kind.
 
 The runtime is a plugin of the process, so the services it requires as it starts are those of the process. The kernel that `start` hands it finds every service of the engine of the app as well, such as `haylen.core.StageHooks`, which runs the code of the app in the stages of each frame, and `haylen.platform.DebugChannel`. The kernel stays valid until `stop`. The [binding modules guide](bindings.md) says what the bindings of a language give the core and take from it.
 
@@ -19,8 +19,8 @@ A runtime of C requires `haylen.core.Lifetimes` and `haylen.core.Applications`, 
 
 #include "haylen/contract/c/HaylenCore.h"
 
-static HaylenResult tinyStart(void* self, HaylenBytes entry, const HaylenKernel* engine, HaylenError* error) {
-    // Runs the bytes of the entry of the app, finds the services of its engine through the kernel, and writes the error of a failure.
+static HaylenResult tinyStart(void* self, HaylenBytes entry, uint32_t form, const HaylenKernel* engine, HaylenError* error) {
+    // Runs the bytes of the entry of the app, its source or its compiled code as the form says, finds the services of its engine through the kernel, and writes the error of a failure.
     return HAYLEN_RESULT_OK;
 }
 
@@ -52,6 +52,7 @@ static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, Hay
     description.header.type = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
     description.kind = (HaylenString){"tiny", 4};
     description.entry = (HaylenString){"source/tiny/main.tiny", 21};
+    description.code = (HaylenString){".tinyc", 6};
     return applications->add(state->applications.self, &description, application, state->owner, &added, error);
 }
 ```
@@ -94,10 +95,48 @@ The tooling reads the contribution on every platform:
 
 - An app of a kind that no plugin of the app declares stops the build with the kind and the kinds that its plugins declare.
 - The sources of an app lie in `source`, like the Lua modules of a Lua app, so the package of the app carries `source` and hot reload watches it. The `folder` of the runtime is a folder inside `source`, and the `entry` lies inside that folder.
-- The verification of a Release build fails when the product holds a file with one of the `extensions` of a runtime, since a release ships the sources of a language only inside its protected release.
+- The verification of a Release build fails when the product or its protected release holds a file with one of the `extensions` of a runtime, since a release ships the code of a language only as its compiler writes it, as a Lua app ships bytecode.
 - A runtime whose `modes` hold only `justInTime` compiles the code of an app into machine code as it runs, so it needs the capability `executableMemory` of the system. A build for a target whose SDK lacks the capability, such as iOS, tvOS and visionOS, stops with the reason. A runtime that also interprets or compiles ahead of time runs there.
 
 An app of the kind of a runtime builds as a Lua app does, through the player of the engine, which asks the runtime of its kind for its application.
+
+## Compiled code
+
+A runtime turns the sources of an app into the code it loads with a compiler, a [tool extension](../tools/extensions.md) of its plugin of the kind `compiler`. The `languageRuntime` contribution names the extension in `compiler` and the suffix of the files it writes in `code`:
+
+```json
+{
+    "contributions": [
+        {
+            "type": "languageRuntime",
+            "platforms": ["macos", "windows", "linux", "ios", "android", "web"],
+            "kind": "tiny",
+            "folder": "source/tiny",
+            "extensions": [".tiny"],
+            "entry": "source/tiny/main.tiny",
+            "modes": ["aheadOfTime"],
+            "compiler": "tinyc",
+            "code": ".tinyc"
+        },
+        {
+            "type": "toolExtension",
+            "platforms": ["macos", "windows", "linux", "ios", "android", "web"],
+            "name": "tinyc",
+            "kinds": ["compiler"],
+            "files": [".tiny"],
+            "python": {"module": "tiny_tools.compiler"}
+        }
+    ]
+}
+```
+
+The tooling checks the pair: the compiler is a tool extension of the same plugin whose kinds hold `compiler` and whose `files` hold every suffix of `extensions`, and the `code` is a suffix of its own. The extension compiles every source of the app as the app prepares and every saved source in a development run, and the package carries what it writes, such as `source/tiny/main.tinyc`, in place of the source, in Debug and Release builds alike. The runtime adds the same suffix as the `code` of its description:
+
+- The engine starts the entry with the suffix of the code when the package holds it, and hands `start` the form `compiled`. A folder that the player plays directly holds the sources alone, so the engine hands the entry with the form `source`. A runtime that reads no sources fails such an app with a sentence that says to run it with `haylen app run`.
+- In development, the saved sources reach the compiler, and the code it writes again reaches `reload` under its own path.
+- The Release build hands the content tool the suffixes of the code of every runtime of the app with `--compiled-code`, so the catalog of the protected release holds those files of `source` as compiled code, encrypted in their shards like every other file, as the [content guide](../content/content.md#compiled-code-of-language-runtimes) describes.
+
+A package that an app downloads, such as an app that another app launches from an address, holds plain files, so a runtime checks its compiled code as it loads it and refuses code that its compiler did not write, as WebAssembly validates a module.
 
 ## Reloading sources
 
@@ -141,4 +180,4 @@ static HaylenResult tinyHalt(TinyState* state, HaylenError* error) {
 
 ## Testing a runtime
 
-The engine tests hold the runtime `c-tiny`, written in C11 in `engine/tests/data/contract/c-plugin/TinyLanguage.c`. It runs the lines of the entry `source/tiny/main.tiny` of an app of the kind `tiny`: `log <text>` writes the text to the log, and `fail <text>` fails the start of the app with the text, which the error screen shows. In development a saved entry runs again in place, and its debugger halts the entry at the lines of the breakpoints of the client until the client sends `continue`. The tests `ApplicationsTest` play such apps on the headless platform through the registry, reload a saved entry and halt it at a breakpoint of a debugger client that talks to the app through a development server.
+The engine tests hold the runtime `c-tiny`, written in C11 in `engine/tests/data/contract/c-plugin/TinyLanguage.c`. It runs the lines of the entry `source/tiny/main.tiny` of an app of the kind `tiny`: `log <text>` writes the text to the log, and `fail <text>` fails the start of the app with the text, which the error screen shows. Its compiled code `source/tiny/main.tinyc` is the line `tinyc 1` followed by the source, which it starts in place of the source when the package holds it and refuses without that line. In development a saved entry runs again in place, and its debugger halts the entry at the lines of the breakpoints of the client until the client sends `continue`. The tests `ApplicationsTest` play such apps on the headless platform through the registry, start the compiled code of an app, reload a saved entry and halt it at a breakpoint of a debugger client that talks to the app through a development server. The tests `ReleaseBuilderTest` and `ContentToolTest` mark the compiled code in the catalog of a release.

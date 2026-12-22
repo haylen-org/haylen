@@ -16,6 +16,7 @@
 #include "content/RecordCache.hpp"
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
+#include "content/format/Catalog.hpp"
 #include "content/format/Chunker.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/content/ModuleCompiler.hpp"
@@ -157,6 +158,31 @@ TEST_F(ReleaseBuilderTest, CompilesTheModulesWithItsCompiler) {
 
     compatibility.luaAbi = fixture.getCompiler().getAbi();
     EXPECT_THROW((void)haylen::content::ReleasePackage::open(haylen::io::Package::openDirectory(directory.getPath() / "marked"), fixture.getKeys(), std::span(&trusted, 1), compatibility), haylen::content::Error);
+}
+
+// The code that the compiler of a language runtime wrote under the source folder of the app reaches the release encrypted as it is, marked as compiled code, while the same suffix elsewhere stays data.
+TEST_F(ReleaseBuilderTest, MarksTheCodeOfTheCompilersOfLanguageRuntimes) {
+    Files files = makeFiles();
+    files.emplace("source/tiny/main.tinyc", test::TestFiles::bytes("tinyc 1\nlog Hello\n"));
+    files.emplace("source/tiny/notes.txt", test::TestFiles::bytes("notes"));
+    files.emplace("plugins/ads/source/banner.tinyc", test::TestFiles::bytes("tinyc 1\n"));
+    const std::shared_ptr<const haylen::content::SigningKey> signing = std::make_shared<const haylen::content::SigningKey>(test::ReleaseFixture::makeKey(101));
+    const haylen::content::ReleaseBuilder builder(fixture.getKeys(), fixture.getContentKey()->getId(), signing);
+    (void)builder.build(haylen::io::MemoryPackage("source", files), fixture.getCompiler(), directory.getPath() / "compiled", std::nullopt, {.profile = std::string(test::ReleaseFixture::kProfile), .appBuild = test::ReleaseFixture::kAppBuild, .compiledCode = {".tinyc"}});
+
+    const haylen::content::Catalog catalog = builder.readManifest(directory.getPath() / "compiled" / haylen::content::ReleasePackage::kAppManifestFile).decryptCatalog(*fixture.getKeys());
+    // clang-format off
+    const auto kindOf = [&catalog](std::string_view path) {
+        const std::optional<std::uint64_t> index = catalog.findFile(path);
+        EXPECT_TRUE(index.has_value()) << path;
+        return index ? catalog.getFile(*index).kind : haylen::content::Catalog::Kind::File;
+    };
+    // clang-format on
+    EXPECT_EQ(kindOf("source/tiny/main.tinyc"), haylen::content::Catalog::Kind::CompiledCode);
+    EXPECT_EQ(kindOf("source/tiny/notes.txt"), haylen::content::Catalog::Kind::File);
+    EXPECT_EQ(kindOf("plugins/ads/source/banner.tinyc"), haylen::content::Catalog::Kind::File);
+    EXPECT_EQ(kindOf("source/main.lua"), haylen::content::Catalog::Kind::LuaBytecode);
+    EXPECT_EQ(open("compiled")->readText("source/tiny/main.tinyc"), "tinyc 1\nlog Hello\n");
 }
 
 // A clean build machine follows the release that shipped, such as the files of the depots of a store, where packs keep their shards in folders of their own, and builds again only the content whose shards the folder lacks.

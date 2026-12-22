@@ -17,6 +17,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.resolution.language_runtimes import LanguageRuntimes
 from haylen.shaders.app_shaders import AppShaders
 
 
@@ -93,6 +94,9 @@ class ReleaseTool:
         content = ContentProfile.of(profile)
         if content.shard_target is not None:
             command += ["--shard-target", content.shard_target]
+        compiled = LanguageRuntimes.compiled_code(source.contributions)
+        if compiled:
+            command += ["--compiled-code", ",".join(compiled)]
         variant = "" if source.variant is None else f' and its variant "{source.variant}"'
         self.context.terminal.step(f'Building the protected release of `{Repository.shown(app.folder)}` for the profile "{profile}"{variant}')
         self.tool.run(command)

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2ec3800cfcff2a0c5a59812744b0cc8548d79283c377567292fcbab30e20a3a7`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c87a8f74183e21798d50b3d861f65f9eab33ffe088c887657831131a80ea439a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -80,6 +80,9 @@ static const uint64_t HAYLEN_CORE_STAGE_HOOK_CONTEXT_TYPE = 0x1DE3850E63814D03UL
 
 // What the reload of a changed source did.
 enum HaylenCoreApplicationChange { HAYLEN_CORE_APPLICATION_CHANGE_IN_PLACE = 0, HAYLEN_CORE_APPLICATION_CHANGE_NEXT_LOAD = 1, HAYLEN_CORE_APPLICATION_CHANGE_RESTART = 2 };
+
+// What the entry that starts an app holds.
+enum HaylenCoreApplicationForm { HAYLEN_CORE_APPLICATION_FORM_SOURCE = 0, HAYLEN_CORE_APPLICATION_FORM_COMPILED = 1 };
 
 // Whether a plugin starts with each engine or once for the process.
 enum HaylenCorePluginsScope { HAYLEN_CORE_PLUGINS_SCOPE_ENGINE = 0, HAYLEN_CORE_PLUGINS_SCOPE_PROCESS = 1 };
@@ -434,6 +437,7 @@ typedef struct HaylenCoreApplicationsDescription {
     HaylenStruct header;
     HaylenString kind;
     HaylenString entry;
+    HaylenString code;
 } HaylenCoreApplicationsDescription;
 
 // The id of the type of `HaylenCoreApplicationsDescription`, the hash of `haylen.core.Applications.Description`.
@@ -496,7 +500,7 @@ typedef struct HaylenCoreProcessModeSourceTable {
 // The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app and the kernel of its engine, and when it stops. The runtime runs the code of the app in between through the services of the engine, such as the hooks of the stages of the frame. In development it reloads the changed sources of the app and takes the messages of the debugger client of `haylen app run --debugger-port`, which it answers through `haylen.platform.DebugChannel`.
 typedef struct HaylenCoreApplicationTable {
     // Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence.
-    HaylenResult (*start)(void* self, HaylenBytes entry, const HaylenKernel* engine, HaylenError* error);
+    HaylenResult (*start)(void* self, HaylenBytes entry, uint32_t form, const HaylenKernel* engine, HaylenError* error);
     // Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call.
     HaylenResult (*reload)(void* self, HaylenString path, HaylenBytes source, uint32_t* result, HaylenError* error);
     // Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure.
@@ -776,7 +780,7 @@ static const char HAYLEN_CORE_APPLICATIONS_SERVICE[] = "haylen.core.Applications
 
 // The kinds of apps that the language runtimes of the process run, such as an app of C# or of a small language of a plugin, which the kernel keeps. The `kind` of `haylen.json` names the kind of an app, and the player makes the application of an app whose kind a runtime added here, while the kinds `lua` and `cpp` are the applications that the program of the process makes itself.
 typedef struct HaylenCoreApplicationsTable {
-    // Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, and for an entry that lies in no folder inside `source` of the package.
+    // Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, for an entry that lies in no folder inside `source` of the package, and for a code that is no suffix of letters and digits after a dot or that is the suffix of the entry.
     HaylenResult (*add)(void* self, const HaylenCoreApplicationsDescription* description, HaylenObject application, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a kind of apps, so the apps of the kind that start from then on fail with a sentence that names it, while an app of the kind that runs keeps its application until it stops.
     HaylenResult (*remove)(void* self, HaylenHandle application, HaylenError* error);

@@ -213,6 +213,17 @@ TEST_F(ManifestTest, KeepsLuaBytecodeToTheModulesOfTheAppDomain) {
     expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(app, "source/main.lua"); });
 }
 
+TEST_F(ManifestTest, KeepsCompiledCodeToTheSourceFolderOfTheAppDomain) {
+    const auto decrypt = [this](haylen::content::Manifest::Domain domain, const std::string& path) { return haylen::content::Manifest::read(write(makeEnvelope(domain), makeCatalog(path, haylen::content::Delivery::Required, haylen::content::Catalog::Kind::CompiledCode)), trusted).decryptCatalog(keys).getFileCount(); };
+    EXPECT_EQ(decrypt(haylen::content::Manifest::Domain::App, "source/tiny/main.tinyc"), 1U);
+
+    for (const char* path : {"haylen.json", "source/main.lua", "plugins/tiny/source/main.tinyc"}) {
+        expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::App, path); });
+    }
+
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::Content, "content/main.tinyc"); });
+}
+
 TEST_F(ManifestTest, ChecksTheCompatibilityOfTheApp) {
     const haylen::content::Manifest manifest = haylen::content::Manifest::read(write(), trusted);
     const haylen::content::Compatibility compatibility{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .appBuild = 5, .profile = "desktop", .luaAbi = std::string(kLuaAbi)};

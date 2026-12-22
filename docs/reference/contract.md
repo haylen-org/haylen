@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 218 of the contract.
+The engine follows version 219 of the contract.
 
 ## The context ai
 
@@ -1481,7 +1481,7 @@ In Lua: A language runtime is a plugin of the process that adds its kind before 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `start(entry: bytes, engine: kernel)` | Nothing | `frame` | `failed` | Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence. |
+| `start(entry: bytes, form: enum<Form>, engine: kernel)` | Nothing | `frame` | `failed` | Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence. |
 | `reload(path: string, source: bytes)` | `enum<Change>` | `frame` | `failed` | Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call. |
 | `receiveDebugMessage(message: string)` | Nothing | `frame` | None | Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure. |
 | `disconnectDebugger()` | Nothing | `frame` | None | Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go. |
@@ -1497,6 +1497,15 @@ What the reload of a changed source did.
 | `inPlace` | The runtime took the change while the app runs, keeping the state of the app. |
 | `nextLoad` | The app reads the source the next time it loads it, so nothing changes now. |
 | `restart` | The change needs the app to start again, which the whole batch of changes does. |
+
+#### The enum `Application.Form` of core
+
+What the entry that starts an app holds.
+
+| Value | Description |
+| --- | --- |
+| `source` | The source as the developer wrote it, in a package that no compiler of the runtime ran on, such as a folder that the player plays directly. |
+| `compiled` | The code that the compiler of the runtime wrote for the source, which the runtime checks as it loads it, since a package that an app downloads holds plain files. |
 
 ### `haylen.core.Plugins`
 
@@ -2134,7 +2143,7 @@ In Lua: A language runtime is a plugin of the process that adds its kind before 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(description: struct<Description>, application: object<Application>, owner: owner)` | `handle<Application>` | `frame` | `invalid`, `stale`, `unsupported` | Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, and for an entry that lies in no folder inside `source` of the package. |
+| `add(description: struct<Description>, application: object<Application>, owner: owner)` | `handle<Application>` | `frame` | `invalid`, `stale`, `unsupported` | Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, for an entry that lies in no folder inside `source` of the package, and for a code that is no suffix of letters and digits after a dot or that is the suffix of the entry. |
 | `remove(application: handle<Application>)` | Nothing | `frame` | `stale` | Removes a kind of apps, so the apps of the kind that start from then on fail with a sentence that names it, while an app of the kind that runs keeps its application until it stops. |
 
 #### The struct `Applications.Description` of core
@@ -2144,7 +2153,8 @@ What a kind of apps is.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `string` | The kind of the apps, as `kind` of their `haylen.json` names it, such as `csharp`. |
-| `entry` | `string` | The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. The changed files of the folder of the entry reach `Application.reload` in development. |
+| `entry` | `string` | The path of the entry of each app in its package as the developer writes it, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. The changed files of the folder of the entry reach `Application.reload` in development. |
+| `code` | `string` | The suffix of the files that the compiler of the runtime writes in place of the sources of an app, such as `.tinyc`, or empty for a runtime without a compiler. The engine starts the entry with this suffix, such as `source/tiny/main.tinyc`, when the package holds it, and a protected release holds such files as compiled code. |
 
 ## The context debug
 

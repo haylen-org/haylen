@@ -22,6 +22,7 @@ typedef struct TinyState {
     int resumed;
     int halted;
     uint32_t starts;
+    uint32_t compiledStarts;
     uint32_t stops;
     uint32_t lines;
     uint32_t reloads;
@@ -37,9 +38,36 @@ static HaylenString tinyEntry(void) {
     return tinyText("source/tiny/main.tiny");
 }
 
+static HaylenString tinyCompiledEntry(void) {
+    return tinyText("source/tiny/main.tinyc");
+}
+
+static int tinyIsPath(HaylenString path, HaylenString expected) {
+    return path.size == expected.size && memcmp(path.data, expected.data, path.size) == 0;
+}
+
+// Takes the header line that the compiler of the tiny language writes before the statements of a source, and fails for code without it, such as a file that was not compiled or that a newer compiler wrote.
+static HaylenResult tinyTakeHeader(HaylenBytes* code, HaylenError* error) {
+    static const char header[] = "tinyc 1\n";
+    const size_t length = sizeof header - 1;
+    if (code->size < length || memcmp(code->data, header, length) != 0) {
+        error->write(error->user, tinyText("The compiled code of a tiny app starts with the line \"tinyc 1\". Compile its source again with the compiler of the tiny language."), tinyText(""));
+        return HAYLEN_RESULT_FAILED;
+    }
+
+    code->data = (const uint8_t*)code->data + length;
+    code->size -= length;
+    return HAYLEN_RESULT_OK;
+}
+
 static uint32_t tinyGetStarts(void* self) {
     const TinyState* state = (const TinyState*)self;
     return state->starts;
+}
+
+static uint32_t tinyGetCompiledStarts(void* self) {
+    const TinyState* state = (const TinyState*)self;
+    return state->compiledStarts;
 }
 
 static uint32_t tinyGetStops(void* self) {
@@ -183,13 +211,20 @@ static HaylenResult tinyRunEntry(TinyState* state, HaylenBytes entry, HaylenErro
     return HAYLEN_RESULT_OK;
 }
 
-// The runtime keeps the debug channel of the engine until the app stops, and an engine without one runs the app without its debugger, which the log tells.
-static HaylenResult tinyStart(void* self, HaylenBytes entry, const HaylenKernel* engine, HaylenError* error) {
+// The runtime keeps the debug channel of the engine until the app stops, and an engine without one runs the app without its debugger, which the log tells. The compiled code of an entry is its source after the header of the compiler, so its lines keep the numbers of the source.
+static HaylenResult tinyStart(void* self, HaylenBytes entry, uint32_t form, const HaylenKernel* engine, HaylenError* error) {
     TinyState* state = (TinyState*)self;
     HaylenError missing;
     missing.user = state;
     missing.write = tinyLogFailure;
     ++state->starts;
+    if (form == HAYLEN_CORE_APPLICATION_FORM_COMPILED) {
+        ++state->compiledStarts;
+        if (tinyTakeHeader(&entry, error) != HAYLEN_RESULT_OK) {
+            return HAYLEN_RESULT_FAILED;
+        }
+    }
+
     if (engine->findService(engine->self, tinyText(HAYLEN_PLATFORM_DEBUG_CHANNEL_SERVICE), &state->channel, &missing) != HAYLEN_RESULT_OK) {
         memset(&state->channel, 0, sizeof state->channel);
     }
@@ -197,13 +232,17 @@ static HaylenResult tinyStart(void* self, HaylenBytes entry, const HaylenKernel*
     return tinyRunEntry(state, entry, error);
 }
 
-// A saved entry runs again in place, and the language has no other files the app reads.
+// A saved entry or the code that its compiler wrote again runs again in place, and the language has no other files the app reads.
 static HaylenResult tinyReload(void* self, HaylenString path, HaylenBytes source, uint32_t* change, HaylenError* error) {
     TinyState* state = (TinyState*)self;
-    const HaylenString entry = tinyEntry();
-    if (path.size != entry.size || memcmp(path.data, entry.data, path.size) != 0) {
+    const int compiled = tinyIsPath(path, tinyCompiledEntry());
+    if (!compiled && !tinyIsPath(path, tinyEntry())) {
         *change = HAYLEN_CORE_APPLICATION_CHANGE_NEXT_LOAD;
         return HAYLEN_RESULT_OK;
+    }
+
+    if (compiled && tinyTakeHeader(&source, error) != HAYLEN_RESULT_OK) {
+        return HAYLEN_RESULT_FAILED;
     }
 
     ++state->reloads;
@@ -302,6 +341,7 @@ static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, Hay
     state->resumed = 0;
     state->halted = 0;
     state->starts = 0;
+    state->compiledStarts = 0;
     state->stops = 0;
     state->lines = 0;
     state->reloads = 0;
@@ -317,6 +357,7 @@ static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, Hay
     description.header.type = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
     description.kind = tinyText("tiny");
     description.entry = tinyEntry();
+    description.code = tinyText(".tinyc");
     application.table = &applicationTable;
     application.self = state;
     return applications->add(state->applications.self, &description, application, state->owner, &added, error);
@@ -331,7 +372,7 @@ static void tinyStopProcess(void* self) {
 // The definition and everything it points to live in static storage, so they stay valid while the plugin is loaded.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_tiny(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static TinyState state;
-    static const TestTinyTable table = {tinyGetStarts, tinyGetStops, tinyGetLines, tinyGetReloads, tinyGetHalts};
+    static const TestTinyTable table = {tinyGetStarts, tinyGetCompiledStarts, tinyGetStops, tinyGetLines, tinyGetReloads, tinyGetHalts};
     static HaylenServiceProvision provisions[1];
     static HaylenServiceRequirement requirements[3];
     (void)kernel;

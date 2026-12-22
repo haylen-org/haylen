@@ -40,6 +40,7 @@ class ApplicationsTest : public ::testing::Test {
     // The counts of the runtime of the tiny language.
     struct TinyCounts {
         std::uint32_t starts = 0;
+        std::uint32_t compiledStarts = 0;
         std::uint32_t stops = 0;
         std::uint32_t lines = 0;
         std::uint32_t reloads = 0;
@@ -140,7 +141,7 @@ class ApplicationsTest : public ::testing::Test {
     [[nodiscard]] static TinyCounts getCounts(const Engine& engine) {
         const HaylenObject tiny = engine.findObject(Names::intern(TEST_TINY_SERVICE));
         const auto& table = *static_cast<const TestTinyTable*>(tiny.table);
-        return {.starts = table.getStarts(tiny.self), .stops = table.getStops(tiny.self), .lines = table.getLines(tiny.self), .reloads = table.getReloads(tiny.self), .halts = table.getHalts(tiny.self)};
+        return {.starts = table.getStarts(tiny.self), .compiledStarts = table.getCompiledStarts(tiny.self), .stops = table.getStops(tiny.self), .lines = table.getLines(tiny.self), .reloads = table.getReloads(tiny.self), .halts = table.getHalts(tiny.self)};
     }
 
     // The options of a fixture whose process runs the tiny language.
@@ -209,6 +210,30 @@ TEST_F(ApplicationsTest, PlaysAnAppOfTheKindOfALanguageRuntimeThroughItsRuntime)
     EXPECT_EQ(second.starts, 2U);
     EXPECT_EQ(second.stops, 1U);
     EXPECT_EQ(second.lines, 4U);
+}
+
+// The tooling writes the code of the compiler of the runtime in place of the sources, which the engine starts when the package holds it, and the runtime refuses code that its compiler did not write.
+TEST_F(ApplicationsTest, StartsTheCodeThatTheCompilerOfTheRuntimeWroteForTheEntry) {
+    std::string logged;
+    test::LogListener listener([&logged](Log::Level, std::string_view message) { logged += message; });
+    std::map<std::string, std::string> files = makeTinyApp("log From the source\n");
+    files["source/tiny/main.tinyc"] = "tinyc 1\nlog From the compiled code\n";
+    {
+        test::EngineFixture fixture(std::move(files), nullptr, withTiny());
+        fixture.frames(2);
+
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+        EXPECT_NE(logged.find("From the compiled code"), std::string::npos);
+        EXPECT_EQ(logged.find("From the source"), std::string::npos);
+        EXPECT_EQ(getCounts(fixture.engine()).compiledStarts, 1U);
+    }
+
+    // The process of each fixture starts the runtime again, so the second one starts after the first one ended.
+    test::EngineFixture uncompiled({{"haylen.json", R"({"kind": "tiny"})"}, {"source/tiny/main.tinyc", "log Not compiled\n"}}, nullptr, withTiny());
+    uncompiled.frames(2);
+    const AppError* error = uncompiled.engine().getError();
+    ASSERT_NE(error, nullptr);
+    EXPECT_NE(error->getMessage().find("tinyc 1"), std::string::npos);
 }
 
 // A runtime that the program links in as a plugin of the process joins the process before any package opens, with the service that `haylen.json` chooses it for over another plugin of the process that provides the same, and the engine leaves that choice to the process.
@@ -296,7 +321,7 @@ TEST_F(ApplicationsTest, ShowsWhichFileAnAppOfTheKindLacks) {
 
     const AppError* error = fixture.engine().getError();
     ASSERT_NE(error, nullptr);
-    EXPECT_NE(error->getMessage().find("source/tiny/main.tiny"), std::string::npos);
+    EXPECT_NE(error->getMessage().find("\"source/tiny/main.tiny\" or \"source/tiny/main.tinyc\""), std::string::npos);
 }
 
 TEST_F(ApplicationsTest, ShowsTheKindOfAnAppThatNoRuntimeOfTheProcessRuns) {

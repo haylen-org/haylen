@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `71a6ba8e0b8e00562bf7e48ab4218f00e0474d2013dc0712b5acc0541ac74d7e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9dce5ca4f2f0b1d3c77dfec2a1d46c646d0f799653a33661fb19ec80b8f88923`.
 #pragma once
 
 #include <cstddef>
@@ -41,7 +41,7 @@ class ApplicationProvider {
         return {};
     }
 
-    virtual void start(std::span<const std::byte> entry, const HaylenKernel* engine) = 0;
+    virtual void start(std::span<const std::byte> entry, ApplicationClient::Form form, const HaylenKernel* engine) = 0;
     [[nodiscard]] virtual ApplicationClient::Change reload(std::string_view path, std::span<const std::byte> source) = 0;
     virtual void receiveDebugMessage(std::string_view message) noexcept = 0;
     virtual void disconnectDebugger() noexcept = 0;
@@ -52,8 +52,8 @@ class ApplicationProvider {
     ApplicationProvider() = default;
 
   private:
-    static HaylenResult startEntry(void* self, HaylenBytes entry, const HaylenKernel* engine, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ApplicationClient::kName, "start", {}}, [&] { static_cast<ApplicationProvider*>(self)->start(core::ContractValues::fromC(entry), engine); });
+    static HaylenResult startEntry(void* self, HaylenBytes entry, uint32_t form, const HaylenKernel* engine, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ApplicationClient::kName, "start", {}}, [&] { static_cast<ApplicationProvider*>(self)->start(core::ContractValues::fromC(entry), static_cast<ApplicationClient::Form>(form), engine); });
     }
 
     static HaylenResult reloadEntry(void* self, HaylenString path, HaylenBytes source, uint32_t* result, HaylenError* error) noexcept {

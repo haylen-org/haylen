@@ -273,11 +273,12 @@ class CoreContributions:
 
     @staticmethod
     def language_runtime(platforms: frozenset[str]) -> ContributionType:
-        """The language runtime of a plugin, which runs the apps whose `kind` names its kind: the folder of the package that holds their sources, the suffixes of those sources, the entry that the runtime starts and the ways it runs the code of an app."""
+        """The language runtime of a plugin, which runs the apps whose `kind` names its kind: the folder of the package that holds their sources, the suffixes of those sources, the entry that the runtime starts, the ways it runs the code of an app, and the tool extension that compiles the sources with the suffix of what it writes."""
         schema = {
             "type": "object",
             "additionalProperties": False,
             "required": ["kind", "folder", "extensions", "entry", "modes"],
+            "dependentRequired": {"compiler": ["code"], "code": ["compiler"]},
             "properties": {
                 "kind": {
                     "type": "string",
@@ -304,6 +305,16 @@ class CoreContributions:
                     "uniqueItems": True,
                     "items": {"enum": list(CoreContributions.LANGUAGE_MODES)},
                     "description": 'How the runtime runs the code of an app: "aheadOfTime" compiled before the app ships, "interpreted" read as it runs and "justInTime" compiled into machine code as it runs.',
+                },
+                "compiler": {
+                    "type": "string",
+                    "pattern": "^[a-z][A-Za-z0-9]*$",
+                    "description": 'The name of the "toolExtension" of the same plugin that compiles the sources of an app, whose kinds hold "compiler" and whose "files" hold every suffix of "extensions".',
+                },
+                "code": {
+                    "type": "string",
+                    "pattern": "^\\.[A-Za-z0-9]+$",
+                    "description": 'The suffix of the files that the compiler writes in place of the sources, such as ".tinyc", which a protected release holds as compiled code.',
                 },
             },
         }

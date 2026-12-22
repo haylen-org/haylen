@@ -191,6 +191,23 @@ TEST_F(ContentToolTest, BuildsShardsOfTheSizeThatItsTargetNames) {
     EXPECT_EQ(errors.str(), "Error: The option \"--shard-target\" takes a size above zero bytes.\n");
 }
 
+TEST_F(ContentToolTest, MarksTheCodeOfTheCompilersOfLanguageRuntimes) {
+    app.write("source/tiny/main.tinyc", "tinyc 1\nlog Hello\n");
+    ASSERT_EQ(run({"keys", "create", getPath("keys"), "--identifier", "com.haylen.app.tests"}), 0) << errors.str();
+    const std::vector<std::string> build = {"build", app.getPath().generic_string(), "--keys", getPath("keys"), "--profile", "desktop", "--build", "7", "--compiled-code"};
+
+    std::vector<std::string> marked = build;
+    marked.insert(marked.end(), {".tinyc,.wasm", "--output", getPath("marked")});
+    ASSERT_EQ(run(marked), 0) << errors.str();
+    ASSERT_EQ(run({"inspect", getPath("marked"), "--keys", getPath("keys")}), 0) << errors.str();
+    EXPECT_NE(output.str().find("File \"source/tiny/main.tinyc\" holds 18 bytes of compiled code, required"), std::string::npos) << output.str();
+
+    std::vector<std::string> lua = build;
+    lua.insert(lua.end(), {".lua", "--output", getPath("lua")});
+    EXPECT_EQ(run(lua), 1);
+    EXPECT_NE(errors.str().find("other than \".lua\", not \".lua\""), std::string::npos) << errors.str();
+}
+
 TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput) {
     app.write("haylen.json", R"({"name": "Tool Test", "graphics3d": {"features": ["shadows"]}})");
     const std::vector<std::string> command = {"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--json"};

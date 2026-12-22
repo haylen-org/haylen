@@ -32,7 +32,7 @@ A digest is a short fingerprint of some bytes: change one byte, and the digest c
 
 A release has two domains, each with its own manifest.
 
-- The app domain, `app.hmanifest`, holds `haylen.json`, the index of the [ids of the assets](loading.md#asset-ids) `haylen-asset-ids.json`, the Lua modules under `source`, the shader packages of 3D under `haylen-shaders` and the manifest and Lua modules of every plugin under `plugins`. They belong to one build of the app, and every Lua module is compiled into bytecode.
+- The app domain, `app.hmanifest`, holds `haylen.json`, the index of the [ids of the assets](loading.md#asset-ids) `haylen-asset-ids.json`, the Lua modules and the code of [language runtimes](../core/languages.md) under `source`, the shader packages of 3D under `haylen-shaders` and the manifest and Lua modules of every plugin under `plugins`. They belong to one build of the app, and every Lua module is compiled into bytecode.
 - The content domain, `content.hmanifest`, holds the assets under `content`, which updates may replace.
 
 Reading a catalog checks that every file belongs to the domain of its manifest, so a content manifest can never carry code. It also checks that every file of the app domain is required.
@@ -163,6 +163,14 @@ Bytecode of the wrong format can crash the Lua virtual machine, so its format is
 ### Who may load bytecode
 
 Lua never checks the values that bytecode builds, so app code still loads chunks only as text: `load`, `loadfile` and `dofile` refuse bytecode, and `string.dump` does not exist. The module loader of the engine is the one place that loads bytecode. It does so only for a file that `io::Package::isLuaBytecode` reports, which only the package of a protected release does, for the files that its signed and encrypted catalog marks. A bytecode file in a folder, a zip archive or a package in memory loads as text and fails. So bytecode that does not come from a release built with the keys of the app never runs. The loader wipes the bytes of a module once Lua read them.
+
+## Compiled code of language runtimes
+
+The app of a [language runtime](../core/languages.md) ships the code that the compiler of the runtime wrote for its sources, such as `source/tiny/main.tinyc`. The release builder marks the files under `source` of the app whose suffix `ReleaseBuilder::Options::compiledCode` names as `CompiledCode` in the catalog, and keeps their bytes as the compiler wrote them, encrypted in their shards like every other file. The content tool takes the suffixes with `haylen-content build --compiled-code .tinyc`, joined by commas, and the tooling hands it the `code` of the runtime of every app. A catalog that marks a file outside `source` of the app domain, or a Lua module, as compiled code is damaged, and `haylen-content inspect` names the kind of each file, such as `compiled code`.
+
+```cpp
+content::ReleaseBuilder::Result result = builder.build(*io::Package::openDirectory(appFolder), compiler, releaseFolder, std::nullopt, {.profile = "apple", .appBuild = 14, .compiledCode = {".tinyc"}});
+```
 
 ## Chunking
 
@@ -376,7 +384,7 @@ The plain catalog is a header of 64 bytes followed by four tables, in this order
 | --- | --- | --- |
 | 0 | 8 | Offset of the path in the string table. |
 | 8 | 4 | Length of the path, at most 1024 bytes. |
-| 12 | 1 | Kind: 0 for a file, 1 for Lua bytecode. |
+| 12 | 1 | Kind: 0 for a file, 1 for Lua bytecode, 2 for the compiled code of a language runtime. |
 | 13 | 1 | Delivery: 0 required, 1 prefetch, 2 on demand. |
 | 14 | 2 | Reserved. |
 | 16 | 8 | Size. |

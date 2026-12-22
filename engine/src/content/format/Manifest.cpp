@@ -179,6 +179,11 @@ void Manifest::checkFiles(const Catalog& catalog) const {
         if (file.kind == Catalog::Kind::LuaBytecode && (envelope.domain != Domain::App || !isLuaModule(file.path) || envelope.luaAbi.empty())) {
             throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
         }
+
+        // The code of a language runtime lies in the source folder of the app, never in a plugin or under the name of a Lua module.
+        if (file.kind == Catalog::Kind::CompiledCode && (envelope.domain != Domain::App || !io::Path::isInside(file.path, io::Path::kSourceDirectory) || isLuaModule(file.path))) {
+            throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
+        }
     }
 }
 

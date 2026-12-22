@@ -13,10 +13,11 @@
 
 namespace haylen::core {
 
-// The application of an app whose kind a language runtime added through `haylen.core.Applications`, which hands the object of the runtime the entry of the app and the kernel of its engine as the engine starts, and tells it when the engine stops. In development the runtime reloads the changed files of the folder of the entry and takes the messages of the debugger client while the app plays.
+// The application of an app whose kind a language runtime added through `haylen.core.Applications`, which hands the object of the runtime the entry of the app, the code of its compiler where the package holds it or else the source, and the kernel of its engine as the engine starts, and tells it when the engine stops. In development the runtime reloads the changed files of the folder of the entry and takes the messages of the debugger client while the app plays.
 class ContractApplication final : public Application {
   public:
-    ContractApplication(ApplicationClient value, std::string path) noexcept : runtime(value), entry(std::move(path)) {}
+    // The entry is the path of the source that starts an app, and the code the suffix of what the compiler of the runtime writes in its place, or empty.
+    ContractApplication(ApplicationClient value, std::string path, std::string compiled) noexcept : runtime(value), entry(std::move(path)), code(std::move(compiled)) {}
     ~ContractApplication() override;
 
     ContractApplication(const ContractApplication&) = delete;
@@ -51,9 +52,11 @@ class ContractApplication final : public Application {
     };
 
     void detach() noexcept;
+    [[nodiscard]] std::string getCompiledEntry() const;
 
     ApplicationClient runtime;
     std::string entry;
+    std::string code;
     Debugger debugger{runtime};
     platform::DevelopmentSession* session = nullptr;
     Connection reloads;

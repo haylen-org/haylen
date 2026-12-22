@@ -41,6 +41,10 @@ TEST(PathTest, BuildsAssetPathsAndParts) {
     EXPECT_EQ(Path::extension("maps/island.tmj"), ".tmj");
     EXPECT_EQ(Path::extension("folder.v2/readme"), "");
     EXPECT_EQ(Path::extension("readme"), "");
+    EXPECT_TRUE(Path::isSuffix(".tinyc"));
+    EXPECT_FALSE(Path::isSuffix("."));
+    EXPECT_FALSE(Path::isSuffix("tinyc"));
+    EXPECT_FALSE(Path::isSuffix(".tiny.c"));
     EXPECT_EQ(Path::directory("maps/tiles/a.png"), "maps/tiles");
     EXPECT_EQ(Path::directory("a.png"), "");
     EXPECT_EQ(Path::join("maps", "../tilesets/t.tsj"), "tilesets/t.tsj");

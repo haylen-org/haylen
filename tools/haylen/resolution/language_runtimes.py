@@ -9,7 +9,7 @@ from haylen.model.merged_contribution import MergedContribution
 
 
 class LanguageRuntimes:
-    """The language runtimes that the plugins of an app declare with `languageRuntime` contributions: the runtime of the kind of an app, whose sources lie in a folder inside `source` of the app, and the suffixes of the sources of every runtime, which a release never ships as text."""
+    """The language runtimes that the plugins of an app declare with `languageRuntime` contributions: the runtime of the kind of an app, whose sources lie in a folder inside `source` of the app, the suffixes of the sources of every runtime, which a release never ships, and the suffixes of the code that their compilers write in place of the sources, which a release holds as compiled code."""
 
     @staticmethod
     def of_app(app: AppManifest, contributions: Iterable[MergedContribution]) -> MergedContribution | None:
@@ -34,6 +34,36 @@ class LanguageRuntimes:
         return runtime
 
     @staticmethod
+    def check_compiler(runtime: MergedContribution, contributions: Iterable[MergedContribution]) -> None:
+        """Fails when the compiler of a runtime is no tool extension of its plugin that compiles every suffix of its sources, or when the suffix of its code is one of those of its sources."""
+        name = runtime.field("compiler")
+        if name is None:
+            return
+        kind = runtime.field("kind")
+        plugin = runtime.owners[0]
+        sources = list(runtime.field("extensions"))
+        code = str(runtime.field("code"))
+        if code in sources:
+            raise InvalidManifestError(
+                f'The language runtime "{kind}" of the plugin "{plugin}" names the code "{code}", which is a suffix of its sources too. Name a suffix of its own for the code.',
+                origin=runtime.origins[0],
+            )
+        extension = next(
+            (contribution for contribution in contributions if contribution.type == CoreContributions.TOOL_EXTENSION and contribution.field("name") == name and plugin in contribution.owners), None
+        )
+        if extension is None or "compiler" not in extension.field("kinds"):
+            raise InvalidManifestError(
+                f'The language runtime "{kind}" of the plugin "{plugin}" names the compiler "{name}", which is no "toolExtension" of the plugin with the kind "compiler". Add the extension to the "contributions" of the plugin.',
+                origin=runtime.origins[0],
+            )
+        missing = [suffix for suffix in sources if suffix not in extension.field("files")]
+        if missing:
+            listed = ", ".join(f'"{suffix}"' for suffix in missing)
+            raise InvalidManifestError(
+                f'The compiler "{name}" of the language runtime "{kind}" takes no file {listed} of its sources. Add the suffixes to the "files" of the extension.', origin=runtime.origins[0]
+            )
+
+    @staticmethod
     def check_target(app: AppManifest, runtime: MergedContribution, target: str, capabilities: frozenset[Capability]) -> None:
         """Fails when the runtime of an app only compiles its code into machine code as it runs, on a target whose system maps no executable memory, such as iOS."""
         if set(runtime.field("modes")) != {"justInTime"} or Capability.EXECUTABLE_MEMORY in capabilities:
@@ -49,6 +79,11 @@ class LanguageRuntimes:
         """The kind of the language runtime of an app, whose package carries `source` of the app, or nothing for a Lua or a C++ app."""
         runtime = LanguageRuntimes.of_app(app, contributions)
         return None if runtime is None else str(runtime.field("kind"))
+
+    @staticmethod
+    def compiled_code(contributions: Iterable[MergedContribution]) -> tuple[str, ...]:
+        """The suffixes of the code that the compilers of the language runtimes write, which a protected release holds as compiled code."""
+        return tuple(sorted({str(contribution.field("code")) for contribution in contributions if contribution.type == CoreContributions.LANGUAGE_RUNTIME and contribution.field("code") is not None}))
 
     @staticmethod
     def sources(contributions: Iterable[MergedContribution]) -> dict[str, str]:

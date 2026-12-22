@@ -2283,7 +2283,12 @@
             {
               "name": "entry",
               "type": "string",
-              "documentation": "The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. The changed files of the folder of the entry reach `Application.reload` in development."
+              "documentation": "The path of the entry of each app in its package as the developer writes it, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. The changed files of the folder of the entry reach `Application.reload` in development."
+            },
+            {
+              "name": "code",
+              "type": "string",
+              "documentation": "The suffix of the files that the compiler of the runtime writes in place of the sources of an app, such as `.tinyc`, or empty for a runtime without a compiler. The engine starts the entry with this suffix, such as `source/tiny/main.tinyc`, when the package holds it, and a protected release holds such files as compiled code."
             }
           ]
         }
@@ -2291,7 +2296,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, and for an entry that lies in no folder inside `source` of the package.",
+          "documentation": "Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, for an entry that lies in no folder inside `source` of the package, and for a code that is no suffix of letters and digits after a dot or that is the suffix of the entry.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2711,6 +2716,14 @@
             {"name": "nextLoad", "documentation": "The app reads the source the next time it loads it, so nothing changes now."},
             {"name": "restart", "documentation": "The change needs the app to start again, which the whole batch of changes does."}
           ]
+        },
+        {
+          "name": "Form",
+          "documentation": "What the entry that starts an app holds.",
+          "values": [
+            {"name": "source", "documentation": "The source as the developer wrote it, in a package that no compiler of the runtime ran on, such as a folder that the player plays directly."},
+            {"name": "compiled", "documentation": "The code that the compiler of the runtime wrote for the source, which the runtime checks as it loads it, since a package that an app downloads holds plain files."}
+          ]
         }
       ],
       "functions": [
@@ -2726,6 +2739,11 @@
               "name": "entry",
               "type": "bytes",
               "documentation": "The bytes of the entry of the app, which stay valid during the call."
+            },
+            {
+              "name": "form",
+              "type": "enum<Form>",
+              "documentation": "What the entry holds: its source, or the code of the compiler of the runtime when the description of the kind names a code and the package holds the entry with that suffix."
             },
             {
               "name": "engine",
@@ -2745,7 +2763,7 @@
             {
               "name": "path",
               "type": "string",
-              "documentation": "The path of the file in the package, such as `source/tiny/main.tiny`."
+              "documentation": "The path of the file in the package, such as `source/tiny/main.tiny`, or `source/tiny/main.tinyc` for the code that the compiler of the runtime wrote again for a saved source."
             },
             {
               "name": "source",

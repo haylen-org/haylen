@@ -59,6 +59,9 @@ class Path final {
 
     [[nodiscard]] static std::string_view extension(std::string_view path) noexcept;
 
+    // Tells whether a text is the suffix of a kind of file, a dot followed by letters and digits, such as `.tinyc`.
+    [[nodiscard]] static bool isSuffix(std::string_view text) noexcept;
+
     // The extension in lowercase, such as `.png` for `art/Hero.PNG`, which the asset types match files by.
     [[nodiscard]] static std::string lowercaseExtension(std::string_view path);
     [[nodiscard]] static std::string_view directory(std::string_view path) noexcept;

@@ -85,6 +85,8 @@ class ProjectResolver:
             delivered.add(CoreContributions.DEVELOPMENT_ENVIRONMENT)
         contributions = tuple(contribution for contribution in merged if contribution.type in delivered)
         runtime = LanguageRuntimes.of_app(app, contributions)
+        if runtime is not None:
+            LanguageRuntimes.check_compiler(runtime, contributions)
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
         native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)

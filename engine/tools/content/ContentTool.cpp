@@ -8,6 +8,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -232,10 +233,15 @@ void ContentTool::runBuild(Arguments& arguments) {
     const std::optional<std::string> earlier = arguments.takeOptional("previous");
     const std::optional<std::string> cache = arguments.takeOptional("cache");
     options.shardTarget = arguments.takeOptionalNumber("shard-target").value_or(haylen::content::ContentBuilder::kDefaultShardTarget);
+    const std::optional<std::string> compiledCode = arguments.takeOptional("compiled-code");
     arguments.finish();
 
     if (options.shardTarget == 0) {
         throw std::invalid_argument("The option \"--shard-target\" takes a size above zero bytes.");
+    }
+
+    if (compiledCode) {
+        options.compiledCode = readSuffixes(*compiledCode);
     }
 
     const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
@@ -592,12 +598,29 @@ std::string ContentTool::describeFileSystem(const std::filesystem::filesystem_er
     return "The file system refused to work with \"" + error.path1().generic_string() + "\": " + reason + ".";
 }
 
+// The suffixes are a list joined by commas, such as ".tinyc,.wasm", of a dot followed by letters and digits, and never ".lua", whose modules turn into bytecode.
+std::vector<std::string> ContentTool::readSuffixes(std::string_view list) {
+    std::vector<std::string> suffixes;
+    for (const auto part : std::views::split(list, ',')) {
+        const std::string suffix(part.begin(), part.end());
+        if (!io::Path::isSuffix(suffix) || suffix == ".lua") {
+            throw std::invalid_argument("The option \"--compiled-code\" takes suffixes such as \".tinyc\" joined by commas, a dot followed by letters and digits other than \".lua\", not \"" + suffix + "\".");
+        }
+
+        suffixes.push_back(suffix);
+    }
+
+    return suffixes;
+}
+
 std::string_view ContentTool::describeKind(haylen::content::Catalog::Kind kind) noexcept {
     switch (kind) {
     case haylen::content::Catalog::Kind::File:
         return "data";
     case haylen::content::Catalog::Kind::LuaBytecode:
         return "Lua bytecode";
+    case haylen::content::Catalog::Kind::CompiledCode:
+        return "compiled code";
     }
 
     return "data";

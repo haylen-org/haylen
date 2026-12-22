@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `70412bb75b1798c87e15fcd72f7cc1543f53169af25412f536e394dbab4c63e0`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `036ba38ad5e1e02052cc4ae6ea57458625d3388e8fd0d7a480c7ba2815608dbb`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,7 @@ class ApplicationsClient final {
     struct Description {
         std::string_view kind{};
         std::string_view entry{};
+        std::string_view code{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreApplicationsDescription toC(const Description& value) noexcept {
@@ -27,12 +28,14 @@ class ApplicationsClient final {
             result.header.next = value.next;
             result.kind = core::ContractValues::toC(value.kind);
             result.entry = core::ContractValues::toC(value.entry);
+            result.code = core::ContractValues::toC(value.code);
             return result;
         }
         [[nodiscard]] static Description fromC(const HaylenCoreApplicationsDescription& value) noexcept {
             Description result;
             result.kind = core::ContractValues::fromC(value.kind);
             result.entry = core::ContractValues::fromC(value.entry);
+            result.code = core::ContractValues::fromC(value.code);
             result.next = value.header.next;
             return result;
         }

@@ -25,13 +25,27 @@ void ContractApplication::start(Engine& engine) {
         reloads = engine.getService<platform::HotReloadPlugin>().addHandler(folder, std::make_shared<Sources>(runtime));
     }
 
+    // The tooling writes the code of the compiler in place of the sources, while a folder that the player plays directly holds the sources alone.
     const io::Package& package = engine.getPackage();
+    const std::string compiled = getCompiledEntry();
+    if (!code.empty() && package.exists(compiled)) {
+        const std::vector<std::uint8_t> bytes = package.read(compiled);
+        runtime.start(std::as_bytes(std::span(bytes)), ApplicationClient::Form::Compiled, &engine.getInterface());
+        return;
+    }
+
     if (!package.exists(entry)) {
-        throw std::runtime_error("The app has no \"" + entry + "\", the entry of the apps of its kind. Add the file to the app.");
+        const std::string named = code.empty() ? "\"" + entry + "\"" : "\"" + entry + "\" or \"" + compiled + "\"";
+        throw std::runtime_error("The app has no " + named + ", the entry of the apps of its kind. Add the file to the app.");
     }
 
     const std::vector<std::uint8_t> source = package.read(entry);
-    runtime.start(std::as_bytes(std::span(source)), &engine.getInterface());
+    runtime.start(std::as_bytes(std::span(source)), ApplicationClient::Form::Source, &engine.getInterface());
+}
+
+std::string ContractApplication::getCompiledEntry() const {
+    const std::string_view suffix = io::Path::extension(entry);
+    return entry.substr(0, entry.size() - suffix.size()) + code;
 }
 
 void ContractApplication::stop(Engine&) {

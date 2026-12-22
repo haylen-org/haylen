@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 
@@ -6,6 +7,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.resolution.language_runtimes import LanguageRuntimes
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -91,3 +93,43 @@ class LanguageRuntimesTest:
         broken = fixture.app({"kind": "C#"}, "broken")
         with pytest.raises(InvalidManifestError):
             AppManifest.load(broken)
+
+    @staticmethod
+    def compiling(fixture: ToolingFixture, app: Path, compiler: dict, runtime: dict) -> Path:
+        """Gives an app of the kind `tiny` the plugin that compiles its sources with the tool extension `tinyc` of the fields."""
+        language = {**LanguageRuntimesTest.runtime(["aheadOfTime"])["contributions"][0], "compiler": "tinyc", "code": ".tinyc", **runtime}
+        extension = {"type": "toolExtension", "platforms": ["fake"], "name": "tinyc", "kinds": ["compiler"], "files": [".tiny"], "python": {"module": "tiny_tools.compiler"}, **compiler}
+        fixture.plugin(app, "tiny", {"platforms": ["fake"], "contributions": [language, extension]})
+        return app
+
+    def test_the_compiler_of_a_runtime_writes_the_code_that_a_release_holds_as_compiled_code(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = LanguageRuntimesTest.tiny_app(fixture, ["aheadOfTime"])
+        resolved = fixture.resolve(LanguageRuntimesTest.compiling(fixture, app, {}, {}))
+
+        assert LanguageRuntimes.compiled_code(resolved.primary.contributions) == (".tinyc",)
+        assert "source/tiny/main.tiny" not in resolved.package.files()
+
+    def test_a_compiler_that_is_no_compiler_of_the_plugin_or_takes_not_every_source_fails(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = LanguageRuntimesTest.tiny_app(fixture, ["aheadOfTime"])
+
+        with pytest.raises(InvalidManifestError, match=re.escape('names the compiler "tinyc", which is no "toolExtension" of the plugin with the kind "compiler".')):
+            fixture.resolve(LanguageRuntimesTest.compiling(fixture, app, {"kinds": ["importer"]}, {}))
+        with pytest.raises(InvalidManifestError, match=re.escape('names the compiler "other", which is no "toolExtension"')):
+            fixture.resolve(LanguageRuntimesTest.compiling(fixture, app, {}, {"compiler": "other"}))
+        with pytest.raises(InvalidManifestError, match=re.escape('The compiler "tinyc" of the language runtime "tiny" takes no file ".tny" of its sources.')):
+            fixture.resolve(LanguageRuntimesTest.compiling(fixture, app, {}, {"extensions": [".tiny", ".tny"]}))
+        with pytest.raises(InvalidManifestError, match=re.escape('names the code ".tiny", which is a suffix of its sources too.')):
+            fixture.resolve(LanguageRuntimesTest.compiling(fixture, app, {}, {"code": ".tiny"}))
+
+    def test_a_compiler_without_the_suffix_of_its_code_is_refused(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = LanguageRuntimesTest.tiny_app(fixture, ["aheadOfTime"])
+        fixture.plugin(app, "tiny", {"platforms": ["fake"], "contributions": [{**LanguageRuntimesTest.runtime(["aheadOfTime"])["contributions"][0], "compiler": "tinyc"}]})
+
+        with pytest.raises(UnsupportedTargetError, match=re.escape('"code"')):
+            fixture.resolve(app)

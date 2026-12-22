@@ -84,6 +84,9 @@ class ContentTool final {
     [[nodiscard]] static graphics3d::Features3D readFeatures(const std::filesystem::path& app);
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
+    // Reads the suffixes of compiled code of `--compiled-code`.
+    [[nodiscard]] static std::vector<std::string> readSuffixes(std::string_view list);
+
     // Names the kind of a file of a catalog in reports, such as `Lua bytecode`.
     [[nodiscard]] static std::string_view describeKind(haylen::content::Catalog::Kind kind) noexcept;
 

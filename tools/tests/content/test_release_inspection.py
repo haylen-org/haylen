@@ -84,6 +84,20 @@ class ReleaseInspectionTest:
 
         assert problems == ['The release holds "source/tiny/main.tiny", a source of the language runtime "tiny", which a release ships only as the code it compiles.']
 
+    def test_a_source_of_a_runtime_without_a_compiler_fails_inside_the_protected_release(self, tmp_path):
+        app = ToolingFixture(tmp_path).app({})
+        (app / "source" / "tiny").mkdir(parents=True)
+        (app / "source" / "tiny" / "main.tiny").write_text("log Hello", encoding="utf-8")
+        fields = {"kind": "tiny", "folder": "source/tiny", "extensions": [".tiny"], "entry": "source/tiny/main.tiny", "modes": ["interpreted"]}
+        runtime = MergedContribution("languageRuntime", fields, ("tiny",), ("plugin.json",), (app,))
+        inspection = ReleaseInspection(ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True), (), (runtime,)), {})
+
+        problems = inspection.problems([ReleaseInspectionTest.entry("app/app.hmanifest", b"manifest")], "app")
+
+        assert problems == [
+            'The protected release holds "source/tiny/main.tiny", a source of the language runtime "tiny", which a release ships only as the code of its compiler. Name the compiler of the runtime in its "languageRuntime" contribution.'
+        ]
+
     def test_the_entries_of_a_folder_and_an_archive_name_their_paths_inside_the_product(self, tmp_path):
         (tmp_path / "bundle" / "app").mkdir(parents=True)
         (tmp_path / "bundle" / "app" / "app.hmanifest").write_bytes(b"manifest")

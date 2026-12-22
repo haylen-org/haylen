@@ -30,9 +30,14 @@ HaylenHandle ApplicationsService::add(const ApplicationsClient::Description& des
             throw std::invalid_argument(std::format("The kind \"{}\" of apps needs the path of the entry of its apps in a folder inside \"source\" of their package, such as \"source/{}/main.{}\".", description.kind, description.kind, description.kind));
         }
 
+        const std::string_view code = description.code;
+        if (!code.empty() && (!io::Path::isSuffix(code) || code == io::Path::extension(entry))) {
+            throw std::invalid_argument(std::format("The kind \"{}\" of apps names the code \"{}\" of its compiler, which needs to be a suffix of letters and digits after a dot, such as \".{}c\", other than the suffix of the entry.", description.kind, code, description.kind));
+        }
+
         // clang-format off
-        Connection added = applications.add(std::string(description.kind), [application, entry = std::move(entry)] {
-            return std::make_unique<ContractApplication>(application, entry);
+        Connection added = applications.add(std::string(description.kind), [application, entry = std::move(entry), compiled = std::string(code)] {
+            return std::make_unique<ContractApplication>(application, entry, compiled);
         }, Lifetime());
         // clang-format on
         return entries.add(std::move(added), lifetime);

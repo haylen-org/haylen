@@ -61,6 +61,28 @@ class ReleaseToolTest:
         assert command[command.index("--profile") + 1] == "fake"
         assert command[command.index("--shard-target") + 1] == "1024"
 
+    def test_a_release_holds_the_code_of_the_compilers_of_language_runtimes_as_compiled_code(self, tmp_path, monkeypatch):
+        fixture = ContentFixture(tmp_path, monkeypatch)
+        runtime = {
+            "type": "languageRuntime",
+            "platforms": ["fake"],
+            "kind": "tiny",
+            "folder": "source/tiny",
+            "extensions": [".tiny"],
+            "entry": "source/tiny/main.tiny",
+            "modes": ["aheadOfTime"],
+            "compiler": "tinyc",
+            "code": ".tinyc",
+        }
+        compiler = {"type": "toolExtension", "platforms": ["fake"], "name": "tinyc", "kinds": ["compiler"], "files": [".tiny"], "python": {"module": "tiny_tools.compiler"}}
+        fixture.tooling.plugin(tmp_path / "app", "tiny", {"contributions": [runtime, compiler]})
+        source = fixture.source({"kind": "tiny", "plugins": {"tiny": {}}})
+
+        fixture.releases.build(source, "fake")
+
+        command = fixture.commands("build")[0]
+        assert command[command.index("--compiled-code") + 1] == ".tinyc"
+
     def test_a_server_keeps_the_later_content_out_of_the_app_and_named_packs_go_to_their_stores(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)
         fixture.tool.packs = ("forest",)

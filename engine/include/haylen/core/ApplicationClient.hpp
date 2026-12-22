@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b55beaa08291fbb2c60384f28ad975dccc5a34488969f82080df40918f231829`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8b6eebfedc4a2fc008439d31c0e9ad46f3f49f65157c48efd2bbb76061f800dd`.
 #pragma once
 
 #include <array>
@@ -25,6 +25,12 @@ class ApplicationClient final {
         Restart,
     };
 
+    // What the entry that starts an app holds.
+    enum class Form : std::uint32_t {
+        Source,
+        Compiled,
+    };
+
     static constexpr std::string_view kName = "haylen.core.Application";
 
     ApplicationClient() = default;
@@ -37,9 +43,9 @@ class ApplicationClient final {
         return {table, self};
     }
 
-    void start(std::span<const std::byte> entry, const HaylenKernel* engine) const {
+    void start(std::span<const std::byte> entry, ApplicationClient::Form form, const HaylenKernel* engine) const {
         core::ContractGuard::Collector failure;
-        const HaylenResult code = table->start(self, core::ContractValues::toC(entry), engine, failure.getError());
+        const HaylenResult code = table->start(self, core::ContractValues::toC(entry), static_cast<std::uint32_t>(form), engine, failure.getError());
         failure.check(code, kName, "start");
     }
 
@@ -74,6 +80,10 @@ class ApplicationClient final {
 
 template <> struct EnumNames<haylen::core::ApplicationClient::Change> : EnumTable<haylen::core::ApplicationClient::Change> {
     static constexpr std::array<Entry, 3> kNames{{{"inPlace", Value::InPlace}, {"nextLoad", Value::NextLoad}, {"restart", Value::Restart}}};
+};
+
+template <> struct EnumNames<haylen::core::ApplicationClient::Form> : EnumTable<haylen::core::ApplicationClient::Form> {
+    static constexpr std::array<Entry, 2> kNames{{{"source", Value::Source}, {"compiled", Value::Compiled}}};
 };
 
 } // namespace haylen::core

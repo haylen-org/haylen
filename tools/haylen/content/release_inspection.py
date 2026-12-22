@@ -10,7 +10,7 @@ from haylen.resolution.language_runtimes import LanguageRuntimes
 
 
 class ReleaseInspection:
-    """Examines a built release product for what a release never ships: Lua text, the sources of the language runtimes of its plugins, the index of a development package, a file of the package as it is, files in its release folder besides the manifests and the shards, symbol files and a key of the app in any form, and a missing protected release. A backend adds its checks to the report of the product. The splash logo is the one file of the package that platforms show on their own, so it may ship as it is."""
+    """Examines a built release product for what a release never ships: Lua text, the sources of the language runtimes of its plugins, in the product or in its protected release, the index of a development package, a file of the package as it is, files in its release folder besides the manifests and the shards, symbol files and a key of the app in any form, and a missing protected release. A backend adds its checks to the report of the product. The splash logo is the one file of the package that platforms show on their own, so it may ship as it is."""
 
     NAME = "release"
     SOURCE = "content"
@@ -69,6 +69,14 @@ class ReleaseInspection:
             for owner, secret in self.secrets.items():
                 if any(form in data for form in ReleaseInspection.forms(secret)):
                     problems.append(f'The release holds {owner} of the app in "{entry.path}".')
+
+        # The protected release holds the package, so a source of a runtime that no compiler converted would ship inside its shards.
+        for path in self.source.package.files():
+            language = next((kind for extension, kind in languages.items() if path.endswith(extension)), None)
+            if language is not None:
+                problems.append(
+                    f'The protected release holds "{path}", a source of the language runtime "{language}", which a release ships only as the code of its compiler. Name the compiler of the runtime in its "languageRuntime" contribution.'
+                )
 
         if not released:
             problems.append(f'The release has no protected release in "{release}".')
