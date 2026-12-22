@@ -2,6 +2,8 @@
 
 This guide is for developers who make native plugins, and for app developers who add them to an app. A plugin gives Lua apps a capability that each platform implements natively, such as ads, analytics, sign-in or purchases. The guide follows the path of a plugin author. It starts with `haylen plugin new` and `plugin.json`. Then it covers the Lua API, the services of the engine, the requirements and the native part of each platform. It ends with publishing the plugin in a git repository. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua API that plugins build on, and the [platform bridge guide](platform-bridge.md) explains the calls and events underneath.
 
+[Kinds of plugins](plugin-kinds.md) lists every kind of plugin with the mechanisms, contributions, store rules and platform limits of each.
+
 ## What a plugin is
 
 A plugin is a folder with four kinds of content:
