@@ -73,6 +73,9 @@ class ChildWindows final {
 
     static void applyRegion(HWND window, const Placed& placed);
     void applyAlpha(HWND window, Child& child);
+
+    // Whether the window of the app draws into a redirection bitmap, which the children that are not layered draw into too.
+    [[nodiscard]] static bool hasRedirection();
     static LRESULT CALLBACK overlayProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
     // The function of `dcomp.dll` that makes a device, which the runtime loads only for the windows whose views have overlays.

@@ -252,9 +252,9 @@ void ChildWindows::applyRegion(HWND window, const Placed& placed) {
     }
 }
 
-// Windows fades a child window only as a layered window, which it allows for the children of apps whose manifest declares Windows 8 or later, as the manifest of the engine that every app embeds does.
+// Windows fades a child window only as a layered window, which it allows for the children of apps whose manifest declares Windows 8 or later, as the manifest of the engine that every app embeds does. A layered child keeps a redirection bitmap of its own, so every child of a window of the app without one, such as a transparent window that Direct3D draws, is layered from its first place, since a child that is not layered draws into the bitmap of its parent and shows nothing there.
 void ChildWindows::applyAlpha(HWND window, Child& child) {
-    if (child.next.alpha == 255 && !child.layered) {
+    if (child.next.alpha == 255 && !child.layered && hasRedirection()) {
         return;
     }
 
@@ -267,6 +267,11 @@ void ChildWindows::applyAlpha(HWND window, Child& child) {
         warnedFade = true;
         core::Log::error("Windows could not fade the child window of a native view of a plugin. The system says: error {}.", GetLastError());
     }
+}
+
+bool ChildWindows::hasRedirection() {
+    const HWND parent = static_cast<HWND>(NativeWindow::getHandle());
+    return (GetWindowLongPtrW(parent, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) == 0;
 }
 
 LRESULT CALLBACK ChildWindows::overlayProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
