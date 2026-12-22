@@ -12,7 +12,7 @@ from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
 
 
 class AppleSimulators:
-    """The simulators of Xcode on this Mac, by the family of their runtime (`iOS`, `tvOS` or `xrOS`). The tooling never creates or deletes one, and it shuts down every simulator that it boots."""
+    """The simulators of Xcode on this Mac, by the family of their runtime (`iOS`, `tvOS`, `xrOS` or `watchOS`). The tooling never creates or deletes one, and it shuts down every simulator that it boots."""
 
     # The platform of each family that "xcodebuild -downloadPlatform" installs the runtime of.
     DOWNLOAD_PLATFORMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS"}
@@ -24,6 +24,8 @@ class AppleSimulators:
     IPHONE = "iphone"
     IPAD = "ipad"
     KINDS = (IPHONE, IPAD)
+    # The state of the pair of an iPhone simulator and a watch simulator that the iPhone simulator talks to, such as "(active, connected)".
+    ACTIVE_PAIR = "(active"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -99,6 +101,20 @@ class AppleSimulators:
             # A simulator that stopped on its own is not shut down again, so the failure that its stop caused stays the error of the run.
             if not booted and self.state(simulator["udid"]) not in (None, "Shutdown"):
                 self.context.process.run(["xcrun", "simctl", "shutdown", simulator["udid"]])
+
+    def paired_watch(self, phone: dict, requested: str | None) -> dict | None:
+        """The watch simulator that a run installs the watch app of an iPhone app on: the one that `--watch` names by its name or identifier among the watch simulators paired with the iPhone simulator, or else the watch of the active pair of the iPhone simulator, or None when the iPhone simulator pairs with no watch."""
+        pairs = json.loads(self.context.process.capture(["xcrun", "simctl", "list", "pairs", "--json"]))["pairs"].values()
+        paired = [pair for pair in pairs if pair["phone"]["udid"] == phone["udid"]]
+        if requested:
+            named = [pair["watch"] for pair in paired if requested in (pair["watch"]["udid"], pair["watch"]["name"])]
+            if not named:
+                raise UnsupportedTargetError(
+                    f'No watch simulator paired with the iPhone simulator "{phone["name"]}" has the name or identifier "{requested}". Pair the watch in the Devices and Simulators window of Xcode, or name a paired one with "--watch". {UnsupportedTargetError.DEVICES_HINT}'
+                )
+            return named[0]
+        active = [pair["watch"] for pair in paired if pair["state"].startswith(AppleSimulators.ACTIVE_PAIR)]
+        return active[0] if active else None
 
     @staticmethod
     def listed(state: str | None) -> str:

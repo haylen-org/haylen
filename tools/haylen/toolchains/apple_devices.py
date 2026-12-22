@@ -23,6 +23,8 @@ class AppleDevices:
     SYSTEMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
     IPAD = "iPadOS"
     WATCH = "watchOS"
+    # The field of the properties of an iPhone that lists the watches paired with it.
+    PAIRING = "companionDevicePairingInfo"
     # The groups of "haylen devices" that the devices of Apple platforms show in.
     GROUPS = (
         DeviceGroup(title="iOS and iPadOS", systems=("iOS", IPAD)),
@@ -105,16 +107,39 @@ class AppleDevices:
 
     def tunnel_address(self, device: Device) -> str:
         """The address of a device on the CoreDevice tunnel that devicectl keeps to it while it reaches the device, over a cable or the network, as its JSON file reports. The development server reaches an app on the device through it, since an app accepts and opens connections on that tunnel without the local network permission of iOS."""
-        with tempfile.TemporaryDirectory() as folder:
-            output = Path(folder) / "device.json"
-            self.context.process.capture(["xcrun", "devicectl", "device", "info", "details", "--device", device.identifier, "--quiet", "--omit-deprecated-fields-in-json", "--json-output", output])
-            details = json.loads(output.read_text(encoding="utf-8"))["result"]
-        address = details.get("properties", {}).get("connection", {}).get("tunnelIPAddressString")
+        address = self.details(device).get("properties", {}).get("connection", {}).get("tunnelIPAddressString")
         if not address:
             raise UnsupportedTargetError(
                 f'The device "{device.name}" has no tunnel to this Mac, through which the development server reaches the app. Unlock the device and connect it by cable or on the same network, so devicectl reaches it, and run the app again.'
             )
         return str(address)
+
+    def details(self, device: Device) -> dict:
+        """What devicectl reports about a device in its JSON file."""
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "device.json"
+            self.context.process.capture(["xcrun", "devicectl", "device", "info", "details", "--device", device.identifier, "--quiet", "--omit-deprecated-fields-in-json", "--json-output", output])
+            return json.loads(output.read_text(encoding="utf-8"))["result"]
+
+    def paired_watch(self, phone: Device, requested: str | None) -> Device | None:
+        """The Apple Watch that a run installs the watch app of an iPhone app on: the one that `--watch` names by its name or identifier among the watches paired with the iPhone, or else the active watch of the iPhone, or None when the iPhone pairs with no watch that this Mac reaches. The pairs of an iPhone are the field `companionDevicePairingInfo` of a group of its properties, each with the identifier of its watch and whether the iPhone talks to it now."""
+        groups = self.details(phone).get("properties", {}).values()
+        pairing = next((group[AppleDevices.PAIRING] for group in groups if isinstance(group, dict) and AppleDevices.PAIRING in group), {})
+        pairs = {AppleDevices.paired_identifier(pair["device"]): pair.get("active", False) for pair in pairing.get("pairs", [])}
+        watches = [device for device in self.physical() if device.system == AppleDevices.WATCH and device.identifier in pairs]
+        if requested:
+            named = [watch for watch in watches if requested in (watch.identifier, watch.name)]
+            if not named:
+                raise UnsupportedTargetError(
+                    f'No Apple Watch paired with "{phone.name}" has the name or identifier "{requested}". Name a paired one with "--watch". {UnsupportedTargetError.DEVICES_HINT}'
+                )
+            return named[0]
+        return next((watch for watch in watches if pairs[watch.identifier]), None)
+
+    @staticmethod
+    def paired_identifier(device: str | dict) -> str:
+        """The identifier of the watch of a pair, which devicectl writes as the text of the identifier or as an object that holds it under `udid`."""
+        return device if isinstance(device, str) else str(device["udid"])
 
     def copy_from_app(self, device: str, identifier: str, source: str, destination: Path) -> None:
         """Copies a folder of the container of an app on a device into a folder of this machine as a run ends. A folder that the app has not written, such as that of an app that crashed first, leaves nothing to copy, which devicectl answers with a failure. The copy never raises, so it never hides how the run ended, and it warns when devicectl does not answer."""

@@ -12,6 +12,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.device import Device
 from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
+from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
@@ -21,7 +22,7 @@ from haylen.toolchains.android_virtual_devices import AndroidVirtualDevices
 
 
 class AndroidLauncher:
-    """Lists the Android devices and emulators that adb reaches, and runs a built app on one of them: it installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, starts the app from its launcher intent and streams the log of its process, filtered to the lines of the engine, of the plugins of the app and the crashes of its Java code, until the app ends or the developer quits. Android starts apps without a command line, so the address of the development server and the development environment of the plugins travel as extras of the intent, which only a debuggable app reads, and the port of the server reaches the device through `adb reverse`, which the run removes when it ends. The app stays installed, as the developer expects of a run."""
+    """Lists the Android devices and emulators that adb reaches, and runs a built app on one of them: it installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, starts the app from its launcher intent and streams the log of its process, filtered to the lines of the engine, of the plugins of the app and the crashes of its Java code, until the app ends or the developer quits. Android starts apps without a command line, so the address of the development server and the development environment of the plugins travel as extras of the intent, which only a debuggable app reads, and the port of the server reaches the device through `adb reverse`, which the run removes when it ends. The app stays installed, as the developer expects of a run, and the Wear OS app of a companion installs on the watch that `--watch` names or on the only watch that adb reaches."""
 
     ACTIVITY = "dev.haylen.HaylenActivity"
     DEVELOPMENT_EXTRA = "dev.haylen.developmentServer"
@@ -136,6 +137,7 @@ class AndroidLauncher:
 
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, shipped) as run:
             self.install(product, serial, name)
+            self.install_companion(product, serial, launch.watch)
             forward = f"tcp:{run.port}" if run.port is not None else None
             if forward is not None:
                 self.context.process.run(self.bridge.command(serial, "reverse", forward, forward))
@@ -161,6 +163,31 @@ class AndroidLauncher:
             return
         self.context.terminal.step(f'Installing the app on "{name}"')
         self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
+
+    def install_companion(self, product: BuildProduct, phone: str, requested: str | None) -> None:
+        """Installs the Wear OS app of a companion on the watch that `--watch` names, or else on the only watch that adb reaches besides the phone, since adb does not report which watch the phone pairs with. A run that reaches no watch leaves the watch app out with a note."""
+        resolved = product.prepared.product
+        companion = AndroidCompanion.of(resolved)
+        if companion is None:
+            return
+        watches = [serial for serial in self.bridge.devices() if serial != phone and self.bridge.is_watch(serial)]
+        if requested and requested not in watches:
+            raise UnsupportedTargetError(
+                f'The device "{requested}" is no Wear OS watch that adb reaches. Start the watch or its emulator, or name another one with "--watch". {UnsupportedTargetError.DEVICES_HINT}'
+            )
+        if not requested and len(watches) > 1:
+            names = ", ".join(f'"{watch}"' for watch in watches)
+            raise UnsupportedTargetError(
+                f'Name the watch of the Wear OS app "{companion.name}" with "--watch", because adb reaches {len(watches)} watches: {names}. {UnsupportedTargetError.DEVICES_HINT}'
+            )
+        if not requested and not watches:
+            self.context.terminal.info(
+                f'Adb reaches no Wear OS watch, so the watch app "{companion.name}" stays out. Start the watch emulator paired with the phone, or connect the watch, and run the app again.'
+            )
+            return
+        watch = requested or watches[0]
+        self.context.terminal.step(f'Installing the watch app "{companion.name}" on "{self.bridge.name(watch)}"')
+        self.context.process.run(self.bridge.command(watch, "install", "-r", AndroidCompanion.apk(product.prepared.folders.products, resolved.app.identifier)))
 
     def start(self, serial: str, package: str, address: str | None, arguments: tuple[str, ...], environment: Mapping[str, str]) -> None:
         """Starts the task of the app with the launcher intent, so the launcher icon brings that task back as it is later, with the address of the development server, the launch arguments and the development environment, as `NAME=value` texts, in its extras. The shell of the device reads the command line, so each extra is quoted for it."""

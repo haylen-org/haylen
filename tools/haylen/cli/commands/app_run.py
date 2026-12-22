@@ -22,6 +22,10 @@ class AppRunCommand(Command):
         Arguments.add_product(parser)
         Arguments.add_previous_release(parser)
         Arguments.add_device(parser)
+        parser.add_argument(
+            "--watch",
+            help='The identifier of the watch that the watch app of a companion installs on, which "haylen devices" lists. The watch paired with the device otherwise, or on Android the only watch that adb reaches.',
+        )
         ServerArguments.add_address(parser)
         ServerArguments.add_debugger(parser)
         ServerArguments.add_open(parser)
@@ -31,7 +35,9 @@ class AppRunCommand(Command):
         request = pipeline.run_request(Arguments.request(arguments, session, arguments.previous_release), arguments.device)
         development = request.configuration is Configuration.DEBUG
         restart = threading.Event() if development else None
-        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments), arguments.launch_arguments, restart)
+        launch = LaunchRequest(
+            arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments), arguments.launch_arguments, restart, arguments.watch
+        )
         while True:
             resolved = pipeline.resolve(request, build_sdk=True)
             pipeline.require(resolved, Operation.RUN)

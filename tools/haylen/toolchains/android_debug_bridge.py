@@ -10,6 +10,8 @@ from haylen.toolchains.android_sdk import AndroidSdk
 class AndroidDebugBridge:
     """The `adb` of the Android SDK, through which the tooling finds the connected devices and emulators and reads what they run."""
 
+    # The build characteristic of the devices of Wear OS.
+    WATCH = "watch"
     # The bound of the uninstall of an app.
     UNINSTALL_SECONDS = 120
 
@@ -69,6 +71,10 @@ class AndroidDebugBridge:
 
     def property(self, serial: str, name: str) -> str:
         return self.context.process.capture(self.command(serial, "shell", "getprop", name)).strip()
+
+    def is_watch(self, serial: str) -> bool:
+        """Whether a device runs Wear OS, whose build characteristics hold `watch`."""
+        return AndroidDebugBridge.WATCH in self.property(serial, "ro.build.characteristics").split(",")
 
     def abi(self, serial: str) -> str:
         """The ABI that a device runs, which must be one that the engine builds for."""
