@@ -68,6 +68,7 @@ The registry refuses a name that does not start with an uppercase letter or hold
 | `serialize` | Saved with the object, such as in the description of a node. |
 | `animate` | Tweens animate it by its name, as [animating a property](#animating-a-property) shows. |
 | `inspect` | The inspector shows it, and edits it when it holds a boolean, an integer, a number or a string and has a setter, as [inspecting an object](#inspecting-an-object) shows. |
+| `asset` | Its text names an asset of the package, so [`NodeSerializer::save`](../2d/nodes.md#prefabs-and-descriptions) and the saves of components keep the reference `id:<id>` of an asset that has an [id](../content/loading.md#asset-ids). |
 
 A property without a setter is read-only. A property marked `animate` has a setter, is never empty and holds a kind whose values travel, a number, an integer that is not an enum, a vector, a rotation, a color or a text, and the builder refuses any other. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
 

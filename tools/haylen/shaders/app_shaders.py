@@ -17,7 +17,7 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, a surface or raw shader without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, a surface or raw shader without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D, a tone mapping of 3D and a post material of 3D, whose libraries declare the variants of the program of a source.
@@ -44,9 +44,7 @@ class AppShaders:
     @staticmethod
     def folders(package: PackageLayout) -> list[tuple[str, Path]]:
         """The folders of shader sources of a package, each with the prefix of the names of its sources in the record: none for the app and `@<id>/` for a plugin, as the asset paths name the content of a plugin."""
-        folders = [("", package.folder / PackageLayout.CONTENT / "shaders")]
-        folders.extend((f"@{identifier}/", plugin / PackageLayout.CONTENT / "shaders") for identifier, plugin in package.plugins.items())
-        return folders
+        return [(prefix, folder / "shaders") for prefix, folder in package.asset_folders]
 
     @staticmethod
     def sources(package: PackageLayout) -> list[Path]:
@@ -107,8 +105,8 @@ class AppShaders:
             hashed.update(port_tool.read_bytes())
         return hashed.hexdigest()
 
-    def update(self, package: PackageLayout, force: bool = False) -> list[Path]:
-        """Compiles the shaders of an app and of its plugins whose packages are out of date, or every one with `force`, and returns the compiled sources. A package is current when the build folder of the app records the digest of its inputs as they are now and the package as it is now, so a package that a checkout or a person replaced compiles again. Every package lies next to its source, in the folder of the app or of the plugin."""
+    def update(self, package: PackageLayout) -> list[Path]:
+        """Compiles the shaders of an app and of its plugins whose packages are out of date and returns the compiled sources. A package is current when the build folder of the app records the digest of its inputs as they are now and the package as it is now, so a package that a person replaced compiles again. Every package lies in the import cache of the app at the package path of its source, and the package of the app carries it from there."""
         folders = [(prefix, folder) for prefix, folder in AppShaders.folders(package) if folder.is_dir()]
         if not folders:
             return []
@@ -121,7 +119,7 @@ class AppShaders:
         skipped = []
         for source in AppShaders.sources(package):
             prefix, shaders = next((prefix, folder) for prefix, folder in folders if source.is_relative_to(folder))
-            output = source.with_suffix(".shader")
+            output = AppShaders.output(package, source)
             name = prefix + source.relative_to(shaders).as_posix()
             is_3d = AppShaders.is_3d(source)
             if is_3d and not self.features.draws3d:
@@ -132,7 +130,8 @@ class AppShaders:
             left_out = ",".join(self.features.left_out) if is_3d else ""
             inputs = hashlib.sha256(f"{shared}:{name}:{left_out}".encode()).hexdigest()
             entry = {"inputs": inputs, "package": AppShaders.package_digest(output)}
-            if force or entry["package"] is None or record.get(name) != entry:
+            if entry["package"] is None or record.get(name) != entry:
+                output.parent.mkdir(parents=True, exist_ok=True)
                 self.compile(source, output, port_tool, AppShaders.owner(prefix))
                 entry["package"] = AppShaders.package_digest(output)
                 compiled.append(source)
@@ -141,12 +140,27 @@ class AppShaders:
         if kept != record:
             record_file.parent.mkdir(parents=True, exist_ok=True)
             record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        AppShaders.remove_stale(package, {AppShaders.output(package, source) for source in AppShaders.sources(package)})
         if skipped:
             shown = ", ".join(f"`{Repository.shown(source)}`" for source in skipped)
             self.context.terminal.note(
                 f'The app draws nothing in 3D, since "graphics3d.features" of `haylen.json` is empty, so its shaders of 3D {shown} do not compile and the app carries none of them.'
             )
         return compiled
+
+    @staticmethod
+    def output(package: PackageLayout, source: Path) -> Path:
+        """The shader package of a source in the import cache of the app, at the package path of the source with the suffix `.shader`, such as `content/shaders/glow.shader` for `content/shaders/glow.glsl`."""
+        return package.imported / Path(str(package.to_package(source))).with_suffix(".shader")
+
+    @staticmethod
+    def remove_stale(package: PackageLayout, outputs: set[Path]) -> None:
+        """Deletes the shader packages of the import cache whose sources went away or no longer compile, so the package never carries a shader without its source."""
+        for _, folder in AppShaders.folders(package):
+            compiled = package.imported / str(package.to_package(folder))
+            for path in compiled.rglob("*.shader") if compiled.is_dir() else []:
+                if path not in outputs:
+                    path.unlink()
 
     @staticmethod
     def read_record(record_file: Path) -> dict[str, dict[str, str | None]]:

@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/assets/AssetIds.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -117,6 +118,7 @@ class NodesPlugin final : public core::Plugin {
 
     // The clock of the engine, whose pause decides which trees run.
     const core::FrameClock* clock = nullptr;
+    const assets::AssetIds* assetIds = nullptr;
     ComponentTypes types;
     std::vector<std::shared_ptr<OwnedType>> ownedTypes;
 

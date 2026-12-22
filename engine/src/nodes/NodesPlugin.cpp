@@ -43,6 +43,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
 
 void NodesPlugin::start(core::Engine& engine) {
     clock = &engine.getClock();
+    assetIds = &engine.getAssets().getIds();
     objects2D = std::make_unique<nodes2d::NodeObjects2D>(engine.getTypes());
     objects3D = std::make_unique<nodes3d::NodeObjects3D>(engine.getTypes());
     componentTypesService->start(engine, *objects2D, *objects3D);
@@ -85,12 +86,17 @@ std::shared_ptr<World> NodesPlugin::createWorld() {
     return world;
 }
 
+// The trees of an engine save the assets of their components by the ids of the package of the engine.
 std::shared_ptr<NodeTree> NodesPlugin::createTree(Dimension dimension) const {
+    std::shared_ptr<NodeTree> tree;
     if (dimension == Dimension::TwoD) {
-        return nodes2d::NodeTree2D::create();
+        tree = nodes2d::NodeTree2D::create();
+    } else {
+        tree = nodes3d::NodeTree3D::create();
     }
 
-    return nodes3d::NodeTree3D::create();
+    tree->getComponents().setAssetIds(assetIds);
+    return tree;
 }
 
 core::Connection NodesPlugin::addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner) {

@@ -2,15 +2,27 @@ import functools
 import http.client
 import io
 import json
+import sys
 import threading
+from collections.abc import Callable
+from pathlib import Path
 from unittest import mock
 
+import pytest
+
+from haylen.core.repository import Repository
 from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.site_server import SiteServer
 from haylen.development.websocket import WebSocket
 from haylen.model.package_layout import PackageLayout
+from haylen.pipeline.tool_assets import ToolAssets
+from haylen.shaders.app_shaders import AppShaders
+from haylen.toolchains.shader_compiler import ShaderCompiler
+from tests.content.recording_content_tool import RecordingContentTool
 from tests.development.development_fixture import DevelopmentFixture
+from tests.support.fake_extension import FakeExtension
+from tests.support.tooling_fixture import ToolingFixture
 
 
 class DevelopmentServerTest:
@@ -44,8 +56,66 @@ class DevelopmentServerTest:
         app.send = functools.partial(DevelopmentServerTest.send, server, app, answer, report, sent)
         return app, sent
 
+    # An importer of models that writes a GLB file in place of each `.obj` file it takes.
+    MODEL_IMPORTER = """
+import json, pathlib, sys
+request = json.loads(sys.stdin.readline())["request"]
+source = pathlib.Path(request["source"])
+(pathlib.Path(request["output"]) / (source.stem + ".glb")).write_text("glb:" + source.read_text())
+print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"]}}), flush=True)
+"""
+
+    @staticmethod
+    def compile_shader(shaders: AppShaders, source: Path, output: Path, port_tool: Path | None, owner: str) -> None:
+        output.write_text("shader:" + source.read_text(encoding="utf-8"), encoding="utf-8")
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows starts no script by the interpreter that its first line names, which the importer of the test is.")
+    @staticmethod
+    def scan_marked(scan: Callable[[], tuple], scanned: threading.Event) -> tuple:
+        scanned.set()
+        return scan()
+
+    def test_the_watcher_imports_a_changed_shader_model_and_id_without_a_command(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
+        monkeypatch.setattr(DevelopmentServer, "WATCH_SECONDS", 0.01)
+        monkeypatch.setattr(ShaderCompiler, "identity", staticmethod(lambda context: b"pinned"))
+        monkeypatch.setattr(AppShaders, "compile", DevelopmentServerTest.compile_shader)
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"models": {}}})
+        FakeExtension.add(fixture, app, "models", {"kinds": ["importer"], "files": [".obj"]}, DevelopmentServerTest.MODEL_IMPORTER)
+        product = fixture.resolve(app)
+        layout = product.package
+        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context), assets=ToolAssets(fixture.context, product))
+        sent: list[str] = []
+        monkeypatch.setattr(server, "broadcast", lambda changed, removed: sent.extend(changed))
+        # The files change only once the watcher took the digests of the package and scanned it, so it sees them change.
+        scanned = threading.Event()
+        scan = server.scan
+        monkeypatch.setattr(server, "scan", functools.partial(DevelopmentServerTest.scan_marked, scan, scanned))
+        watcher = threading.Thread(target=server.watch)
+        watcher.start()
+        try:
+            assert scanned.wait(5), "The watcher did not scan the package in time."
+            (app / "content" / "shaders").mkdir(parents=True)
+            (app / "content" / "shaders" / "glow.glsl").write_text("@program glow\n", encoding="utf-8")
+            (app / "content" / "crate.obj").write_text("crate", encoding="utf-8")
+            (app / "content" / "hero.png").write_bytes(b"hero")
+            (app / "content" / "hero.png.id").write_text("hero\n", encoding="utf-8")
+            DevelopmentFixture.wait(lambda: {"content/shaders/glow.shader", "content/crate.glb", PackageLayout.ASSET_IDS} <= set(sent))
+        finally:
+            server.stopped.set()
+            watcher.join()
+
+        files = layout.files()
+        assert files["content/shaders/glow.shader"].read_text(encoding="utf-8") == "shader:@program glow\n"
+        assert files["content/crate.glb"].read_text(encoding="utf-8") == "glb:crate"
+        assert "content/crate.obj" not in files
+        assert json.loads(files[PackageLayout.ASSET_IDS].read_text(encoding="utf-8")) == {"ids": {"hero": "hero.png"}}
+        assert "content/hero.png.id" not in files
+
     def test_only_files_of_the_package_count(self):
-        for path in ("haylen.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "plugins/ads/content/banner.png"):
+        for path in ("haylen.json", "haylen-asset-ids.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "plugins/ads/content/banner.png"):
             assert DevelopmentServer.watched(path), path
         for path in (
             "source/.level.lua.swp",

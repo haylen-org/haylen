@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/AssetIds.hpp"
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -226,6 +227,17 @@ class Manager final {
     void bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner = {});
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const;
     [[nodiscard]] bool exists(std::string_view path) const;
+
+    // Returns the normalized path of an asset that a path or a reference `id:<id>` names, which every function of the manager that takes a path reads it through. Throws `LoadError` with `LoadError::Problem::Missing` for an id that no asset has.
+    [[nodiscard]] std::string locate(std::string_view path) const;
+
+    // The ids of the assets of the package, which the manager reads as it starts.
+    [[nodiscard]] const AssetIds& getIds() const noexcept {
+        return ids;
+    }
+
+    // Reads the ids of the assets of the package again, such as after hot reload changed them. Throws `std::invalid_argument` for a damaged index.
+    void readIds();
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
 
     // Groups name a set of assets that load together and are released together. A path ending with a slash includes every file under that folder.
@@ -565,6 +577,7 @@ class Manager final {
     void completeGroup(const std::string& name, std::uint64_t generation);
 
     io::Package& package;
+    AssetIds ids;
     core::JobSystem& jobs;
     std::unordered_map<std::string, std::vector<std::shared_ptr<TypeEntry>>> types;
     std::vector<std::shared_ptr<ExtensionEntry>> extensions;

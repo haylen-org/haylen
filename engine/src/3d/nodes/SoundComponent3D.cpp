@@ -20,7 +20,7 @@ void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("SoundComponent3D");
     type.defaults();
-    type.field<&Settings::sound>("sound", {.flags = saved});
+    type.field<&Settings::sound>("sound", {.flags = {.serialize = true, .inspect = true, .asset = true}});
     type.field<&Settings::bus>("bus", {.flags = saved});
     type.field<&Settings::volume>("volume", {.flags = saved});
     type.field<&Settings::pitch>("pitch", {.flags = saved});

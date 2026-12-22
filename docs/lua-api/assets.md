@@ -20,6 +20,30 @@ A path may also be the address of a file of a file system that a plugin mounts, 
 - A missing file raises `The package file "<file>" was not found.`.
 - An address whose scheme no file system reads raises `No file system reads the address "<address>". Add the plugin that reads the addresses of "<scheme>".`.
 
+A path may also be the reference `'id:<id>'` of an asset that has an id, which stays the same when the asset moves, as [asset ids](../content/loading.md#asset-ids) describe. Every function that takes a path takes a reference too, so `assets.texture('id:hero')` loads the texture that has the id `hero` wherever it lies.
+
+- An id that no asset has raises `No asset of the app has the id "<id>". Give the asset that id in a file "<asset>.id" beside it, and run the app with "haylen app run".`.
+
+#### assets.locate(path)
+
+Returns the path of the asset that a path or a reference names, normalized as the engine reads it, such as `'images/hero.png'` for `'id:hero'` and for `'images/./hero.png'`.
+
+#### assets.findId(path)
+
+Returns the id of the asset at a path or a reference, or `nil` for an asset without an id.
+
+#### assets.findPath(id)
+
+Returns the path of the asset that has the id, without the `id:` in front, or `nil` for an id that no asset has.
+
+```lua
+local assets = require('haylen.assets')
+
+print(assets.locate('id:hero')) -- images/hero.png
+print(assets.findId('images/hero.png')) -- hero
+print(assets.findPath('hero')) -- images/hero.png
+```
+
 ### Asset types
 
 The file extension picks the asset type, and the type decides what Lua receives. Extensions match without regard to case. Options are tables whose keys each type checks. Unknown keys raise `Unknown option "<key>".`, and options that are not a table raise a `bad argument` error.
@@ -31,7 +55,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `bitmapFont` | `.fnt` | Bitmap Font from a BMFont file in its text or binary format, whose page images sit next to it. | The `filter` and `wrap` of its page textures. |
 | `gridFont` | None, so load an image with the type `'gridFont'` | Bitmap Font from an image of equal cells. | The options `characters`, `cellWidth` and `cellHeight`, which it needs, and `spacing`, `margin`, `advance`, `lineHeight` and `baseline`, like `graphics.newGridFont` from [`haylen.graphics`](graphics.md), plus the `filter` and `wrap` of its texture. |
 | `fontFamily` | `.fontfamily` | A [`FontFamily`](graphics.md#fontfamily) from a JSON file whose keys are those of [`graphics.newFontFamily`](graphics.md#graphicsnewfontfamilyfaces) with the path of a font in place of each font, as [font family files](graphics.md#font-family-files) describes. Its fonts load as the `font` and `bitmapFont` assets of their files. | None. |
-| `shader` | `.shader` | Shader from [`haylen.graphics`](graphics.md), compiled by `haylen app shaders` as the [shader guide](../graphics/shaders.md) explains. | None. |
+| `shader` | `.shader` | Shader from [`haylen.graphics`](graphics.md), compiled by the tooling as the [shader guide](../graphics/shaders.md) explains. | None. |
 | `colorLut` | `.cube`, `.3dl`, and an image loaded with the type `'colorLut'` | A volume Texture from [`haylen.graphics`](graphics.md) of a table of colors that grades the colors of a screen, which the `grading.lut` of the [post chain](graphics3d.md#the-post-chain) of a 3D camera takes. An image is a strip of square tiles, one for each step of blue from left to right, whose columns step red from the left and whose rows step green from the top. A table holds 2 to 128 steps on each axis, and a `.cube` file whose domain is not 0 to 1 does not read. | None. |
 | `vectorImage` | `.svg` | VectorImage from [`haylen.graphics`](graphics.md#vectorimage), an SVG document that draws sharp at any size. | None. |
 | `video` | `.mp4`, `.m4v`, `.mov`, `.webm` | A [`VideoFile`](video.md#videofile) that [`video.load`](video.md#videoloadfile-options) plays. The file streams as a video plays it, so its load reads nothing of it. | None. |
@@ -122,7 +146,7 @@ scene.push({
 
 Loads a `.shader` file at once and returns its Shader, for `graphics2d.newMaterial`. On Metal the programs of the shader start compiling on worker threads as soon as the file is read. So a scene that loads its shaders with `assets.loadAsync` or a preload group in its `load` hook gives them the time of its loading, as [shader load time](../graphics/shaders.md#load-time) explains. In development, a changed `.shader` file reloads in place, so every material of the shader draws with the new programs from the next frame.
 
-A file that is not a compiled shader of this version of the engine raises `The shader file "<path>" is damaged or was made by another version of the Haylen shader compiler. Compile it again with "haylen app shaders".`.
+A file that is not a compiled shader of this version of the engine raises `The shader file "<path>" is damaged or was made by another version of the Haylen shader compiler. Run the app with "haylen app run", which compiles its shaders again.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1017,6 +1041,7 @@ end)
 | `The package file "<file>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` | A whole read asks for a file larger than one gibibyte. |
 | `The range of <count> bytes of the package file "<file>" is more than one read allows. Read it in smaller ranges instead.` | A range read covers more than one gibibyte of a file. |
 | `The package folder "<folder>" could not be listed, and the file system reported "<reason>".` | A folder of an app that runs from a folder cannot be read. |
+| `No asset of the app has the id "<id>". Give the asset that id in a file "<asset>.id" beside it, and run the app with "haylen app run".` | A reference `id:<id>` names an id that no asset has. |
 | `The path "<path>" must be relative.` | A path starts with a slash or a drive letter. |
 | `The path "<path>" must stay inside its root folder.` | A path uses `..` to leave the content folder. |
 | `An asset path cannot be empty.` | The path is empty. |

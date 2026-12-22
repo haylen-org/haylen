@@ -238,7 +238,7 @@ A description is a plain table that describes a node: its local state, its compo
 - The method `tree:load(description, {parent = node})` builds a subtree straight from a table.
 - The method `node:save()` turns a node and its descendants back into a description.
 
-A saved description holds only the values that differ from their defaults, the options of a component included, since a new component starts from the default of every property of its type, which `types.describe` lists. A description names its assets by their paths in the package, such as `'units/tank.png'`. A texture, a font or particles that code made have no path, so a saved description leaves them out. A build that fails, such as on an asset that does not load, raises an error that names the node and leaves none of the subtree in the tree.
+A saved description holds only the values that differ from their defaults, the options of a component included, since a new component starts from the default of every property of its type, which `types.describe` lists. A description names its assets by their paths in the package, such as `'units/tank.png'`, or by the references of their [ids](../content/loading.md#asset-ids), such as `'id:tank'`, which a saved description writes for every asset that has an id, so it finds the asset after it moves. A texture, a font or particles that code made have no path, so a saved description leaves them out. A build that fails, such as on an asset that does not load, raises an error that names the node and leaves none of the subtree in the tree.
 
 ```json
 {

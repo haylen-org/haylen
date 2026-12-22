@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1166c6b367f60529596abc95a23d04bad4309b9b4041027d2696fe7ac65e4687`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c9a543d4e524b7aad9d021e30681c1c4132213a313f528f825bedb4c699127e1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -154,7 +154,7 @@ enum HaylenCoreTypesKind { HAYLEN_CORE_TYPES_KIND_BOOL = 0, HAYLEN_CORE_TYPES_KI
 enum HaylenCoreTypesAccess { HAYLEN_CORE_TYPES_ACCESS_READ_WRITE = 0, HAYLEN_CORE_TYPES_ACCESS_READ_ONLY = 1 };
 
 // What tools do with a property.
-enum HaylenCoreTypesMark { HAYLEN_CORE_TYPES_MARK_SERIALIZE = 0, HAYLEN_CORE_TYPES_MARK_ANIMATE = 1, HAYLEN_CORE_TYPES_MARK_INSPECT = 2 };
+enum HaylenCoreTypesMark { HAYLEN_CORE_TYPES_MARK_SERIALIZE = 0, HAYLEN_CORE_TYPES_MARK_ANIMATE = 1, HAYLEN_CORE_TYPES_MARK_INSPECT = 2, HAYLEN_CORE_TYPES_MARK_ASSET = 3 };
 
 // The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.
 typedef struct HaylenCoreTypesRange {

@@ -1333,7 +1333,7 @@ const graphics::Shader::Program& RendererState::getMaterialProgram(MaterialResou
     // The renderer fills the blocks of the shader library itself, so a shader compiled with another version of the library cannot draw.
     const bool lit = target == PassTarget2D::LitScene;
     if (made.blockSizes[kVertexBlock] != kVertexBlockSize || made.blockSizes[kDrawBlock] != kDrawBlockSize || (lit && made.blockSizes[kLitBlock] != kLitBlockSize)) {
-        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".", shader.getName()));
+        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Run the app with \"haylen app run\", which compiles its shaders again.", shader.getName()));
     }
 
     return made;

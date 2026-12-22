@@ -7,11 +7,12 @@ from pathlib import Path
 from types import MappingProxyType
 
 from haylen.model.app_manifest import AppManifest
+from haylen.model.product_folders import ProductFolders
 
 
 @dataclass(frozen=True)
 class PackageLayout:
-    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, but no OpenEXR image, whose KTX2 texture beside it the build writes, and no file that an importer or a compiler of a tool extension converts, whose results under `processed` the package carries in its place, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
+    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, but no OpenEXR image, whose KTX2 texture the import cache of the app holds, with the shader packages that the tooling compiles from `content/shaders` and the index of the ids of the assets that it joins from the files `<asset>.id`, and no such file, and no file that an importer or a compiler of a tool extension converts, whose results under `processed` the package carries in its place, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
 
     MANIFEST = "haylen.json"
     CONTENT = "content"
@@ -21,6 +22,9 @@ class PackageLayout:
     IGNORED = frozenset({".DS_Store"})
     # The suffixes of the images that the build of an app converts into the textures beside them, which the package carries instead, since no device reads them.
     CONVERTED = frozenset({".exr"})
+    # The suffix of the files beside assets that hold their ids, which the tooling joins into the index `ASSET_IDS` that the package carries instead.
+    ID_SUFFIX = ".id"
+    ASSET_IDS = "haylen-asset-ids.json"
 
     folder: Path
     plugins: Mapping[str, Path]
@@ -43,6 +47,13 @@ class PackageLayout:
         return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders, processed, converted, profile)
 
     @property
+    def asset_folders(self) -> list[tuple[str, Path]]:
+        """The content folders of the package, each with the prefix that the asset paths give its files: none for the app and `@<id>/` for a plugin."""
+        folders = [("", self.folder / PackageLayout.CONTENT)]
+        folders.extend((f"@{identifier}/", plugin / PackageLayout.CONTENT) for identifier, plugin in self.plugins.items())
+        return folders
+
+    @property
     def roots(self) -> list[tuple[str, Path]]:
         """The package path of every file and folder of the package with where it lies on disk."""
         roots = [(PackageLayout.MANIFEST, self.manifest), (PackageLayout.CONTENT, self.folder / PackageLayout.CONTENT)]
@@ -57,6 +68,11 @@ class PackageLayout:
                 roots.append((f"plugins/{identifier}/{PackageLayout.SOURCE}", plugin / PackageLayout.SOURCE))
         return roots
 
+    @property
+    def imported(self) -> Path:
+        """The import cache of the app, whose compiled shaders and converted textures the package carries by their package paths."""
+        return ProductFolders.imported(self.folder)
+
     def sources(self) -> dict[str, Path]:
         """Every file of the app and its plugins that the package takes or that a tool extension converts, by its package path, in the order of the paths."""
         found: dict[str, Path] = {}
@@ -65,13 +81,16 @@ class PackageLayout:
                 found[prefix] = root
                 continue
             for path in root.rglob("*") if root.is_dir() else []:
-                if path.is_file() and path.name not in PackageLayout.IGNORED and path.suffix not in PackageLayout.CONVERTED:
+                if path.is_file() and path.name not in PackageLayout.IGNORED and path.suffix not in PackageLayout.CONVERTED and path.suffix != PackageLayout.ID_SUFFIX:
                     found[f"{prefix}/{path.relative_to(root).as_posix()}"] = path
         return dict(sorted(found.items()))
 
     def files(self) -> dict[str, Path]:
-        """Every file of the package by its package path, in the order of the paths: the sources without the files that the importers and compilers of tool extensions convert, whose suffixes `converted` names, and with the files that tool extensions wrote under `processed` in place of the sources of their paths."""
+        """Every file of the package by its package path, in the order of the paths: the sources without the files that the importers and compilers of tool extensions convert, whose suffixes `converted` names, with the files of the import cache of the app and with the files that tool extensions wrote under `processed` in place of the sources of their paths."""
         found = {relative: path for relative, path in self.sources().items() if not any(relative.endswith(suffix) for suffix in self.converted)}
+        for path in self.imported.rglob("*") if self.imported.is_dir() else []:
+            if path.is_file():
+                found[path.relative_to(self.imported).as_posix()] = path
         if self.processed is not None and self.processed.is_dir():
             for path in self.processed.rglob("*"):
                 if path.is_file():
@@ -79,9 +98,11 @@ class PackageLayout:
         return dict(sorted(found.items()))
 
     def to_disk(self, path: str) -> Path:
-        """Returns where a package path lies on disk: the file that a tool extension wrote for it, or else the file of the app or a plugin. A path outside the plugins names a file of the app folder."""
+        """Returns where a package path lies on disk: the file that a tool extension wrote for it, the file of the import cache, or else the file of the app or a plugin. A path outside the plugins names a file of the app folder."""
         if self.processed is not None and (self.processed / path).is_file():
             return self.processed / path
+        if (self.imported / path).is_file():
+            return self.imported / path
         for prefix, root in self.roots:
             if path == prefix:
                 return root
@@ -95,6 +116,8 @@ class PackageLayout:
         if self.processed is not None:
             with contextlib.suppress(ValueError):
                 return resolved.relative_to(self.processed.resolve()).as_posix()
+        with contextlib.suppress(ValueError):
+            return resolved.relative_to(self.imported.resolve()).as_posix()
         for prefix, root in sorted(self.roots, key=lambda entry: len(entry[1].resolve().parts), reverse=True):
             with contextlib.suppress(ValueError):
                 relative = resolved.relative_to(root.resolve()).as_posix()

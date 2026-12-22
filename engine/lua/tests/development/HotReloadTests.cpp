@@ -100,6 +100,33 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f', beep.duration)"), "1.0");
 }
 
+// A changed index of the ids of the assets takes effect for the next load by an id, and an index that does not read keeps the ids before it.
+TEST_F(HotReloadPluginTest, ReadsTheIdsOfTheAssetsAgain) {
+    test::LuaFixture fixture({{"source/main.lua", ""}, {"content/units/tank.txt", "Tank"}, {"content/units/jeep.txt", "Jeep"}, {"haylen-asset-ids.json", R"({"ids": {"car": "units/tank.txt"}})"}}, nullptr, {.development = true});
+    fixture.frames(1);
+    haylen::core::Engine& engine = fixture.engine();
+    EXPECT_EQ(fixture.lua("return require('haylen.assets').text('id:car')"), "Tank");
+    haylen::core::Json report;
+    const haylen::core::Connection connection = engine.getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); });
+    const std::vector<std::string> changed{"haylen-asset-ids.json"};
+
+    const std::string moved = R"({"ids": {"car": "units/jeep.txt"}})";
+    fixture.package().setFile("haylen-asset-ids.json", std::vector<std::uint8_t>(moved.begin(), moved.end()));
+    fixture.developmentSession().addChanges(changed, 1);
+    fixture.frames(2);
+    EXPECT_FALSE(engine.isRestartRequested());
+    ASSERT_TRUE(report.contains("files"));
+    EXPECT_EQ(report.at("files").at(0).at("change"), "nextLoad");
+    EXPECT_EQ(fixture.lua("return require('haylen.assets').text('id:car')"), "Jeep");
+
+    const std::string damaged = R"({"ids": {"-car": "units/tank.txt"}})";
+    fixture.package().setFile("haylen-asset-ids.json", std::vector<std::uint8_t>(damaged.begin(), damaged.end()));
+    fixture.developmentSession().addChanges(changed, 2);
+    fixture.frames(2);
+    EXPECT_EQ(report.at("files").at(0).at("change"), "rejected");
+    EXPECT_EQ(fixture.lua("return require('haylen.assets').text('id:car')"), "Jeep");
+}
+
 TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     const test::TemporaryDirectory directory;
     directory.write("hot/haylen.json", R"({"name": "Hot"})");

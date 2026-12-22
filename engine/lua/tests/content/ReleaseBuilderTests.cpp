@@ -119,6 +119,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
     }
 
     app.write("haylen-shaders/mesh3d.shader", "shader package");
+    app.write("haylen-asset-ids.json", R"({"ids": {"config": "data/config.json"}})");
     app.write("plugins/unused/plugin.json", R"({"contract": 1, "id": "unused", "version": "1.0.0", "platforms": ["ios"]})");
     app.write("plugins/unused/source/init.lua", "return {}");
     app.write("plugins/unused/content/banner.png", "unused");
@@ -131,8 +132,9 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
     (void)build(*haylen::io::Package::openDirectory(app.getPath()), "release");
 
     const std::unique_ptr<haylen::io::Package> release = open("release");
-    EXPECT_EQ(release->list(""), (std::vector<std::string>{"content/data/config.json", "content/world/terrain.bin", "haylen-shaders/mesh3d.shader", "haylen.json", "plugins/ads/content/banner.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "source/main.lua"}));
+    EXPECT_EQ(release->list(""), (std::vector<std::string>{"content/data/config.json", "content/world/terrain.bin", "haylen-asset-ids.json", "haylen-shaders/mesh3d.shader", "haylen.json", "plugins/ads/content/banner.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "source/main.lua"}));
     EXPECT_EQ(release->readAssetText("@ads/banner.png"), "banner") << "The content of a plugin ships in the content domain of the release, which its prefix reaches.";
+    EXPECT_EQ(release->readText("haylen-asset-ids.json"), R"({"ids": {"config": "data/config.json"}})") << "The index of the ids of the assets ships in the app domain.";
     for (const auto& [name, bytes] : test::ReleaseFiles::read(directory.getPath() / "release")) {
         EXPECT_TRUE(name.ends_with(".hpak") || name.ends_with(".hmanifest")) << name;
     }

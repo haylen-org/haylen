@@ -25,7 +25,7 @@ Every command takes three options, before or after its words:
 | `--json` | Prints the result of the command as one JSON document on the standard output, and its steps and the output of the tools that it prints, such as with `--verbose`, on the error output, so the standard output holds the document alone, for continuous integration and editors. |
 | `--jobs` | The parallel jobs of the builds, one less than the processors of this machine by default. |
 
-With `--json`, a command that succeeds prints `{"ok": true, "result": {...}}`, whose result the [command reference](../reference/commands.md) describes for each command. A command that fails prints `{"ok": false, "error": {...}}` and exits with the code 1. The error holds its `code`, such as `incompatibleSdk`, `missingToolchain`, `unsupportedTarget`, `invalidManifest`, `invalidContribution` or `buildFailed`, its `message`, and, when it has them, its `origin`, the manifest or plugin it comes from, and its `details`, the output of the tool that failed.
+With `--json`, a command that succeeds prints `{"ok": true, "result": {...}}`, whose result the [command reference](../reference/commands.md) describes for each command. A command that fails prints `{"ok": false, "error": {...}}` and exits with the code 1. The error holds its `code`, such as `incompatibleSdk`, `missingToolchain`, `unsupportedTarget`, `invalidManifest`, `invalidContribution`, `invalidAssetId` or `buildFailed`, its `message`, and, when it has them, its `origin`, the manifest or plugin it comes from, and its `details`, the output of the tool that failed.
 
 ```sh
 haylen --json sdk list
@@ -162,7 +162,7 @@ The tooling downloads, or builds, the other tools the first time a command needs
 
 | Tool | Version | Folder | Used by |
 | --- | --- | --- | --- |
-| `haylen-shaderc` | The release that `engine/cmake/haylen-shader-compiler.json` pins | `.tools/haylen-shaderc-<commit>` | Every build and the command `app shaders`, as [the shader compiler](#the-shader-compiler) explains. |
+| `haylen-shaderc` | The release that `engine/cmake/haylen-shader-compiler.json` pins | `.tools/haylen-shaderc-<commit>` | Every build of the engine and the shaders of every app, which the tooling compiles, as [the shader compiler](#the-shader-compiler) explains. |
 | Emscripten SDK | 7.0.0 | `.tools/emsdk` | The web SDK, the runtimes that web apps link and the checks of the web. |
 | Gradle | 9.9.1 | `.tools/gradle-9.9.1` | The Android libraries of the Android SDK and the Android projects of apps. |
 | XcodeGen | 2.46.0 | `.tools/xcodegen-2.46.0` | The Xcode projects that the Apple backend generates, and the runner of the UI tests. macOS only. |

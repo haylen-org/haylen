@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 170 of the contract.
+The engine follows version 171 of the contract.
 
 ## The context ai
 
@@ -1375,6 +1375,7 @@ What tools do with a property.
 | `serialize` | Save it with the object. |
 | `animate` | Animate it with tweens and tracks. |
 | `inspect` | Show it in the inspector. |
+| `asset` | The text of the property names an asset of the package, which a serializer saves as the reference `id:<id>` of an asset that has an id. |
 
 #### The struct `Types.Range` of core
 

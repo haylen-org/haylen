@@ -322,7 +322,7 @@ std::optional<ShaderResource::Target> ShaderResource::findTarget(const ProgramIn
 ShaderResource::Target ShaderResource::getTarget(std::string_view program, const gpu::Device& device) const {
     const std::optional<Target> target = findTarget(getInfo(program), device);
     if (!target) {
-        throw std::invalid_argument(std::format("The shader program \"{}/{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", name, program));
+        throw std::invalid_argument(std::format("The shader program \"{}/{}\" has no code for the graphics API that this device draws with. Run the app with \"haylen app run\", which compiles its shaders again.", name, program));
     }
 
     return *target;
@@ -527,7 +527,7 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     const gpu::Language language = device.getLanguage();
     const std::optional<Target> target = findTarget(program, device);
     if (!target) {
-        throw std::invalid_argument(std::format("The shader program \"{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", label));
+        throw std::invalid_argument(std::format("The shader program \"{}\" has no code for the graphics API that this device draws with. Run the app with \"haylen app run\", which compiles its shaders again.", label));
     }
 
     const LayoutInfo& layout = layouts[target->layout];

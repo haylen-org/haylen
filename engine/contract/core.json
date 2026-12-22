@@ -665,6 +665,10 @@
             {
               "name": "inspect",
               "documentation": "Show it in the inspector."
+            },
+            {
+              "name": "asset",
+              "documentation": "The text of the property names an asset of the package, which a serializer saves as the reference `id:<id>` of an asset that has an id."
             }
           ]
         }

@@ -33,7 +33,9 @@ struct Manager::Publisher {
     core::EventBus* events;
 };
 
-Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus) : package(contentPackage), jobs(jobSystem), publisher(std::make_shared<Publisher>(eventBus)) {}
+Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus) : package(contentPackage), jobs(jobSystem), publisher(std::make_shared<Publisher>(eventBus)) {
+    ids.read(package);
+}
 
 void Manager::registerEvents(core::TypeRegistry& types) {
     types.add<AssetLoaded>();
@@ -160,7 +162,7 @@ std::string Manager::findTypeForExtension(std::string_view extension) const {
 }
 
 std::string Manager::findTypeForPath(std::string_view path) const {
-    return findTypeForExtension(io::Path::lowercaseExtension(path));
+    return findTypeForExtension(io::Path::lowercaseExtension(ids.resolve(path)));
 }
 
 std::string Manager::getTypeForPath(std::string_view path) const {
@@ -214,11 +216,12 @@ std::string Manager::cacheKey(std::string_view type, std::string_view path, cons
 }
 
 Manager::Request Manager::makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const {
-    return {.type = std::string(typeName), .path = io::Path::normalizeAsset(path), .options = normalizeOptions(typeName, options), .package = &package};
+    return {.type = std::string(typeName), .path = locate(path), .options = normalizeOptions(typeName, options), .package = &package};
 }
 
+// The name of bytes in memory stands for the path of a file, never for an id.
 Manager::Request Manager::makeMemoryRequest(std::string_view typeName, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options) const {
-    Request request = makeRequest(typeName, name, options);
+    Request request{.type = std::string(typeName), .path = io::Path::normalizeAsset(name), .options = normalizeOptions(typeName, options), .package = &package};
     request.inMemory = true;
     if (isStreamed(request, getType(typeName)->type)) {
         request.reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes)));
@@ -511,7 +514,7 @@ void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(st
     callback = owner.guard(std::move(callback));
     std::vector<std::string> missing;
     for (std::string& path : paths) {
-        std::string normalized = io::Path::normalizeAsset(path);
+        std::string normalized = locate(path);
         if (!isLocal(normalized) && std::ranges::find(missing, normalized) == missing.end()) {
             missing.push_back(std::move(normalized));
         }
@@ -580,26 +583,29 @@ bool Manager::isWanted(const std::string& key) const {
 }
 
 std::string Manager::text(std::string_view path) const {
-    requireLocal(io::Path::normalizeAsset(path));
-    return package.readAssetText(path);
+    const std::string located = locate(path);
+    requireLocal(located);
+    return package.readAssetText(located);
 }
 
 std::vector<std::uint8_t> Manager::bytes(std::string_view path) const {
-    requireLocal(io::Path::normalizeAsset(path));
-    return package.readAsset(path);
+    const std::string located = locate(path);
+    requireLocal(located);
+    return package.readAsset(located);
 }
 
 std::vector<std::uint8_t> Manager::bytes(std::string_view path, std::uint64_t offset, std::size_t size) const {
-    requireLocal(io::Path::normalizeAsset(path));
-    return package.readAssetRange(path, offset, size);
+    const std::string located = locate(path);
+    requireLocal(located);
+    return package.readAssetRange(located, offset, size);
 }
 
 void Manager::bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner) {
-    readAsync(io::Path::normalizeAsset(path), std::nullopt, owner.guard(std::move(callback)));
+    readAsync(locate(path), std::nullopt, owner.guard(std::move(callback)));
 }
 
 void Manager::bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner) {
-    readAsync(io::Path::normalizeAsset(path), std::pair(offset, size), owner.guard(std::move(callback)));
+    readAsync(locate(path), std::pair(offset, size), owner.guard(std::move(callback)));
 }
 
 void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback) {
@@ -634,11 +640,24 @@ void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t,
 }
 
 std::uint64_t Manager::getFileSize(std::string_view path) const {
-    return package.getAssetSize(path);
+    return package.getAssetSize(locate(path));
 }
 
+// A reference to an id that no asset has names no file of the package.
 bool Manager::exists(std::string_view path) const {
-    return package.assetExists(path);
+    if (AssetIds::isReference(path) && !ids.findPath(path.substr(AssetIds::kPrefix.size()))) {
+        return false;
+    }
+
+    return package.assetExists(locate(path));
+}
+
+std::string Manager::locate(std::string_view path) const {
+    return io::Path::normalizeAsset(ids.resolve(path));
+}
+
+void Manager::readIds() {
+    ids.read(package);
 }
 
 std::vector<std::string> Manager::list(std::string_view directory) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `142addc5df9235779da7cf0b8477aacc6fb3b44f753fa98e350ec1b3938db459`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e3b559b466437d79ef577f2775229272749f2962b7c900a2ca871250fc29de93`.
 #pragma once
 
 #include <array>
@@ -51,6 +51,7 @@ class TypesClient final {
         Serialize,
         Animate,
         Inspect,
+        Asset,
     };
 
     // The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.
@@ -263,7 +264,7 @@ template <> struct EnumNames<haylen::core::TypesClient::Access> : EnumTable<hayl
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Mark> : EnumTable<haylen::core::TypesClient::Mark> {
-    static constexpr std::array<Entry, 3> kNames{{{"serialize", Value::Serialize}, {"animate", Value::Animate}, {"inspect", Value::Inspect}}};
+    static constexpr std::array<Entry, 4> kNames{{{"serialize", Value::Serialize}, {"animate", Value::Animate}, {"inspect", Value::Inspect}, {"asset", Value::Asset}}};
 };
 
 } // namespace haylen::core

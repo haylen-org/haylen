@@ -27,7 +27,7 @@ class PackageWatcher final {
     // Returns the changed paths relative to the folder, in sorted order, leaving out the files that were still changing.
     [[nodiscard]] std::vector<std::string> scan();
 
-    // Tells whether a package path is one whose changes count: `haylen.json`, a file under `content`, a Lua module under `source`, and the `plugin.json` and the Lua modules under `source` of a plugin, none of them hidden or a backup.
+    // Tells whether a package path is one whose changes count: `haylen.json`, the index of the ids of the assets, a file under `content`, a Lua module under `source`, and the `plugin.json` and the Lua modules under `source` of a plugin, none of them hidden or a backup.
     [[nodiscard]] static bool isWatched(std::string_view path);
 
   private:

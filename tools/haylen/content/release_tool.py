@@ -3,6 +3,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from haylen.content.app_textures import AppTextures
+from haylen.content.asset_ids import AssetIds
 from haylen.content.content_profile import ContentProfile
 from haylen.content.content_tool import ContentTool
 from haylen.content.key_folder import KeyFolder
@@ -74,6 +75,7 @@ class ReleaseTool:
         app = source.app
         AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
         AppTextures(self.context, self.tool).update(source.package)
+        AssetIds.update(source.package)
         key_folder = self.key_folder(app)
         keys = key_folder.ensure(self.tool)
         signer = key_folder.signer()
@@ -176,6 +178,7 @@ class ReleaseTool:
         app = source.app
         AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
         AppTextures(self.context, self.tool).update(source.package)
+        AssetIds.update(source.package)
         root = ReleaseTool.root(app)
         package = source.package.stage(root / f"{profile}.package")
         release = ReleaseTool.folder(app, profile)

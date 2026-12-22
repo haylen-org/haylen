@@ -17,6 +17,10 @@
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Node.hpp"
 
+namespace haylen::assets {
+class AssetIds;
+}
+
 namespace haylen::nodes {
 
 class NodeTree;
@@ -78,9 +82,14 @@ class ComponentStore final {
     [[nodiscard]] core::Variant get(const Node& node, const ComponentType& type, std::string_view property) const;
     void set(const Node& node, const ComponentType& type, std::string_view property, const core::Variant& value);
 
-    // Returns the components of the node as an object of the options of each component by the name of its type, or the options of its component of one type, leaving out the options that hold the default of their property.
+    // Returns the components of the node as an object of the options of each component by the name of its type, or the options of its component of one type, leaving out the options that hold the default of their property. An option of a property marked `asset` keeps the reference `id:<id>` of an asset that has an id, by the ids that `setAssetIds` names.
     [[nodiscard]] core::Json save(const Node& node) const;
     [[nodiscard]] core::Json save(const Node& node, const ComponentType& type) const;
+
+    // The ids of the assets of the package of the engine, which the trees of the worlds of an engine save by, or nothing for a tree that saves the paths of its assets as they are.
+    void setAssetIds(const assets::AssetIds* value) noexcept {
+        assetIds = value;
+    }
 
     // Adds the components of an object that `save` wrote, whose types the registry names. Throws `std::invalid_argument` for a type that the registry lacks, before it adds anything.
     void load(const Node& node, const core::Json& components, const ComponentTypes& registry);
@@ -155,6 +164,7 @@ class ComponentStore final {
 
     NodeTree& tree;
     std::vector<Pool> pools;
+    const assets::AssetIds* assetIds = nullptr;
 };
 
 } // namespace haylen::nodes

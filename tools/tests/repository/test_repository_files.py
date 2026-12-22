@@ -7,7 +7,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class RepositoryFilesTest:
-    """The repository holds only what belongs in it: every font sits next to the license file that its license requires, the sibling repositories are named only where they are described, no private or temporary file is tracked, the layers of the app scaffolds share no file, and the scaffolds carry the format settings of the repository."""
+    """The repository holds only what belongs in it: every font sits next to the license file that its license requires, the sibling repositories are named only where they are described, no private or temporary file and no output of the import cache is tracked, the layers of the app scaffolds share no file, and the scaffolds carry the format settings of the repository."""
 
     FONT_SUFFIXES = (".otf", ".ttf", ".woff", ".woff2")
     # The URL of each sibling repository with the files that describe it or pin it.
@@ -56,6 +56,12 @@ class RepositoryFilesTest:
         assert RepositoryFilesTest.PRIVATE.search("tools/__pycache__/terminal.cpython-315.pyc")
         assert not RepositoryFilesTest.PRIVATE.search("tools/haylen/platforms/android/template/app/build.gradle.kts")
         assert [name for name in TrackedFiles.names() if RepositoryFilesTest.PRIVATE.search(name)] == []
+
+    def test_no_output_of_the_import_cache_is_tracked(self):
+        names = TrackedFiles.names()
+        compiled = [name for name in names if name.endswith(".shader")]
+        converted = [name for name in names if name.endswith(".ktx2") and name.removesuffix(".ktx2") + ".exr" in names]
+        assert compiled + converted == [], "The tooling compiles shaders and converts OpenEXR images into the import cache of each app under `build/`, so the repository keeps only their sources."
 
     def test_the_layers_of_the_app_scaffolds_share_no_file(self):
         common = {PurePosixPath(name).relative_to("templates/common") for name in TrackedFiles.names("templates/common")}

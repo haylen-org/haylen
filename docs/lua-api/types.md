@@ -59,6 +59,7 @@ end
 | `serialize` | boolean | Whether the property is saved with the object. |
 | `animate` | boolean | Whether tweens and tracks animate the property. |
 | `inspect` | boolean | Whether the inspector shows and edits the property. |
+| `asset` | boolean | Whether the text of the property names an asset of the package, which a saved node keeps by the [id of the asset](../content/loading.md#asset-ids) where it has one. |
 | `range` | table or nil | The values that a number takes, `{min, max, step}`, where a `step` of `0` takes any value between the ends. |
 | `unit` | string or nil | The unit that people read next to the value, such as `'meters'`. |
 | `defaultValue` | any | The value that a new object of the type starts with, such as `1` or `'linear'`, or `nil` for a property without one. |

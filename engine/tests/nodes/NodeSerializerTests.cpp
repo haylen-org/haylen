@@ -26,7 +26,7 @@ namespace haylen::nodes {
 
 class NodeSerializerTest : public ::testing::Test {
   protected:
-    NodeSerializerTest() : fixture({{"content/units/tank.png", png(32, 16)}}) {}
+    NodeSerializerTest() : fixture({{"content/units/tank.png", png(32, 16)}, {"content/units/jeep.png", png(24, 8)}, {"haylen-asset-ids.json", R"({"ids": {"jeep": "units/jeep.png"}})"}}) {}
 
     [[nodiscard]] static std::string png(int width, int height) {
         const std::vector<std::uint8_t> bytes = test::TestFiles::pngImage(width, height, 0xFFFFFFFFU);
@@ -88,6 +88,20 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
     EXPECT_FALSE(saved.contains("visible"));
     const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes());
     EXPECT_EQ(NodeSerializer::save(copy), saved);
+}
+
+TEST_F(NodeSerializerTest, LoadsAssetsByTheirIdsAndSavesTheIdOfEveryAssetThatHasOne) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const Node byId = NodeSerializer::load(*tree, {}, core::Json::parse(R"({"dimension": 2, "components": {"sprite2d": {"texture": "id:jeep"}}})"), getNodes().getComponentTypes());
+    const Node byPath = NodeSerializer::load(*tree, {}, core::Json::parse(R"({"dimension": 2, "components": {"sprite2d": {"texture": "units/jeep.png"}}})"), getNodes().getComponentTypes());
+    const graphics2d::Graphics2DPlugin& graphics = fixture.engine().getService<graphics2d::Graphics2DPlugin>();
+    const Component sprite = byId.findComponent(getNodes().getComponentTypes().find("sprite2d"));
+    EXPECT_EQ(graphics.getSprite(sprite).texture.getWidth(), 24);
+
+    // A saved file keeps the id of an asset that has one, so the asset moves without breaking it, and the path of any other.
+    EXPECT_EQ(NodeSerializer::save(byId)["components"]["sprite2d"]["texture"], "id:jeep");
+    EXPECT_EQ(NodeSerializer::save(byPath)["components"]["sprite2d"]["texture"], "id:jeep");
 }
 
 TEST_F(NodeSerializerTest, SavesAndLoadsTheNodesOf3D) {

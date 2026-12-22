@@ -19,7 +19,7 @@
 namespace haylen::lua::core {
 
 void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property) {
-    lua_createtable(L, 0, 15);
+    lua_createtable(L, 0, 16);
     lua::Stack::push(L, property.getName());
     lua_setfield(L, -2, "name");
     lua::Stack::push(L, property.isEnum() ? std::string_view("enum") : haylen::core::EnumNames<haylen::core::Variant::Kind>::name(property.getKind()));
@@ -36,6 +36,8 @@ void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor
     lua_setfield(L, -2, "animate");
     lua::Stack::push(L, flags.inspect);
     lua_setfield(L, -2, "inspect");
+    lua::Stack::push(L, flags.asset);
+    lua_setfield(L, -2, "asset");
 
     if (const std::optional<haylen::core::TypeDescriptor::Range>& range = property.getRange()) {
         lua_createtable(L, 0, 3);

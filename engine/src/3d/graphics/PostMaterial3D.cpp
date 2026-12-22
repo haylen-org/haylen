@@ -151,7 +151,7 @@ void PostMaterial3D::checkShader(const graphics::Shader& shader) {
     }
 
     if (shader.getSourcePrograms().size() != 1) {
-        throw std::invalid_argument(std::format("The shader \"{}\" holds no single program, which a post material runs. Compile it with \"haylen app shaders\" from a source that includes \"haylen/post3d.glsl\" and declares one \"@program\".", shader.getName()));
+        throw std::invalid_argument(std::format("The shader \"{}\" holds no single program, which a post material runs. Compile it from a source that includes \"haylen/post3d.glsl\" and declares one \"@program\".", shader.getName()));
     }
 
     for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {

@@ -1863,7 +1863,7 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
 // The renderer fills the bindings of the shader library itself, so a variant of a surface shader compiled with another version of the library never reaches the device. The surface shaders of the engine that the app carries, which were compiled with the library of the engine, tell its bindings for the language of the device.
 void Renderer3D::State::checkLibrary(const graphics::Shader& shader, std::string_view variant) const {
     if (!shader.sharesLibraryWith(device, variant, librarySurfaces)) {
-        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".", shader.getName()));
+        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Run the app with \"haylen app run\", which compiles its shaders again.", shader.getName()));
     }
 }
 
@@ -7577,7 +7577,7 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
     std::array<std::string_view, State::kOutputFeatures.size()> features{};
     for (unsigned variant = 0; variant < State::kOutputVariants; ++variant) {
         if (programs.size() != 1 || !shader.findVariant(programs.front(), State::getOutputFeatures(variant, features))) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the eight variants of a tone mapping.", name));
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes \"haylen/output3d.glsl\", which makes the eight variants of a tone mapping.", name));
         }
     }
 

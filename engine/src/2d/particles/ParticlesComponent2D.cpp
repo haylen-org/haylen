@@ -17,7 +17,7 @@ ParticlesComponent2D::ParticlesComponent2D(core::TypeRegistry& types, assets::Ma
 void ParticlesComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ParticlesComponent2D");
     type.defaults();
-    type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true}});
+    type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true, .asset = true}});
 }
 
 ParticlesComponent2D::Pool& ParticlesComponent2D::poolOf(const nodes::Component& component, std::size_t& index) {

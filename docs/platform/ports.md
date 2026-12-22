@@ -367,7 +367,7 @@ The shaders of apps take the `port` target the same way. The SDK of a port lists
 }
 ```
 
-The custom shaders of apps are packages too, which `haylen app shaders` compiles. The backend of a port runs the shader tool of the SDK of the port, one of its host tools, on the `.shader` files of an app before it packs the app for the console, since the device of the port reads only the `port` target.
+The custom shaders of apps are packages too, which the tooling compiles. The backend of a port runs the shader tool of the SDK of the port, one of its host tools, on the `.shader` files of an app before it packs the app for the console, since the device of the port reads only the `port` target.
 
 ## Testing a port
 

@@ -17,6 +17,11 @@ class ProductFolders:
         return Repository.APPS / f"{app.name}-{hashlib.sha256(str(app.resolve()).encode()).hexdigest()[:8]}"
 
     @staticmethod
+    def imported(app: Path) -> Path:
+        """The import cache of an app, which every product of the app shares: the files that the tooling compiles and converts from the sources of the package, such as the shader packages of `content/shaders` and the textures of OpenEXR images, by their package paths, which the package carries next to its other files."""
+        return ProductFolders.app_folder(app) / "imported"
+
+    @staticmethod
     def of(app: Path, identity: str) -> ProductFolders:
         return ProductFolders(ProductFolders.app_folder(app) / identity)
 

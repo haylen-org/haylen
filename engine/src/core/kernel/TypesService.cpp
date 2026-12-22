@@ -194,6 +194,7 @@ TypeDescriptor::Property TypesService::makeProperty(const TypesClient::Property&
         options.flags.serialize = options.flags.serialize || mark == static_cast<std::uint32_t>(TypesClient::Mark::Serialize);
         options.flags.animate = options.flags.animate || mark == static_cast<std::uint32_t>(TypesClient::Mark::Animate);
         options.flags.inspect = options.flags.inspect || mark == static_cast<std::uint32_t>(TypesClient::Mark::Inspect);
+        options.flags.asset = options.flags.asset || mark == static_cast<std::uint32_t>(TypesClient::Mark::Asset);
     }
 
     if (property.range.minimum != 0.0 || property.range.maximum != 0.0) {

@@ -122,6 +122,9 @@ class HotReloadPlugin final : public core::Plugin {
         std::string restart;
         std::string restartFile;
         bool retry = false;
+
+        // Whether the index of the ids of the assets changed.
+        bool ids = false;
     };
 
     [[nodiscard]] Batch classify(core::Engine& engine, const std::vector<std::string>& changed, Report& report) const;
@@ -130,6 +133,7 @@ class HotReloadPlugin final : public core::Plugin {
     [[nodiscard]] std::string findRestartReason(core::Engine& engine, const std::string& path) const;
     void apply(core::Engine& engine, const DevelopmentSession::Changes& changes);
     void reloadAssets(core::Engine& engine, const Batch& batch, Report& report) const;
+    static void readIds(core::Engine& engine, Report& report);
     void removeModules(core::Engine& engine, const Batch& batch, Report& report);
 
     // Restarts the app for the reason, and marks every changed file that the batch would apply as applied by the restart.

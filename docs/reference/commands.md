@@ -10,7 +10,7 @@ haylen devices
 haylen plugin add|update|remove|list|new|package
 haylen project inspect
 haylen sdk build|join|list
-haylen app new|prepare|build|verify|run|test|check|package|sign|zip|shaders|serve|capture
+haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
 haylen app bake collision|fracture
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -31,7 +31,7 @@ The commands that resolve an app for a target share these options:
 | `--config Debug\|Release` | The configuration of the app, `Debug` by default and `Release` for `app package`. A Debug app ships its package as it is and plays in development. A Release app ships its protected release with its bootstrap. |
 | `--engine-config Debug\|Release` | The configuration of the engine SDK that the app links, `Release` by default. A Debug SDK is for debugging the engine itself. |
 | `--architecture <name>` | An architecture to build, such as `arm64` or `x86_64`. It repeats, and without it the `architectures` of the section of the platform in `haylen.json` apply, or else the default architectures of the target. An architecture outside those `architectures` stops with both owners named. |
-| `--profile <name>` | The build profile of the `profiles` of `haylen.json`, such as `steam`, whose plugins, parameters and package formats the app takes, as [build profiles](../tools/distribution.md#build-profiles) describes. Each profile builds in a folder of its own. Without it the app takes the plugins of its `plugins` alone. `app zip`, `app shaders` and `app serve` take it too. |
+| `--profile <name>` | The build profile of the `profiles` of `haylen.json`, such as `steam`, whose plugins, parameters and package formats the app takes, as [build profiles](../tools/distribution.md#build-profiles) describes. Each profile builds in a folder of its own. Without it the app takes the plugins of its `plugins` alone. `app zip` and `app serve` take it too. |
 
 The targets of each backend, with their architectures and the systems they build on, are listed in [targets](../tools/distribution.md#targets).
 
@@ -91,7 +91,7 @@ Result: `product` and `verification`, as for `app build`.
 haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open] [-- <argument>...]
 ```
 
-Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships. While a Debug app plays, the command watches what the build compiles or packs into its native parts, every file of the folders of its plugins besides their `source`, `content` and `tooling`, the C++ sources of the app and its native libraries: once one changes, it stops the app, prepares, builds and verifies it again and starts it with its development session on the same ports, and on the web it serves the site again, and every page of the run that is open loads again with the new build, at the same address and in development as before. The words after `--` reach the app as its launch arguments, which it reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments): after `--` on the command line of the player and of the apps of the desktops and of Apple platforms, in the extra `dev.haylen.arguments` of the intent on Android, and as the `argument` entries of the address of a web page. Any other command refuses words after `--`.
+Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships. While a Debug app plays, the command watches what the build compiles or packs into its native parts, every file of the folders of its plugins besides their `source`, `content` and `tooling`, the C++ sources of the app and its native libraries: once one changes, it stops the app, prepares, builds and verifies it again and starts it with its development session on the same ports, and on the web it serves the site again, and every page of the run that is open loads again with the new build, at the same address and in development as before. While a Debug app plays, the development server also brings what the tooling makes from a source as soon as the source is saved, the shader packages of `content/shaders` and the KTX2 textures of OpenEXR images into the import cache of the app, `imported/` of its build folder, and the files that the importers and processors of the tool extensions of the plugins write for the target, such as the GLB file of a model, into `processed/` of the folder of the product, and sends them to the app, so no command imports them by hand. The words after `--` reach the app as its launch arguments, which it reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments): after `--` on the command line of the player and of the apps of the desktops and of Apple platforms, in the extra `dev.haylen.arguments` of the intent on Android, and as the `argument` entries of the address of a web page. Any other command refuses words after `--`.
 
 ```sh
 haylen app run samples/tests --target android -- --test PLG-030
@@ -202,16 +202,6 @@ haylen app zip [app] [--profile <name>] [-o <file>]
 Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. The zip goes to `app.zip` in the current folder unless `-o` names another file. Any player and the web runtime run it as it is.
 
 Result: `output`, the path of the zip, and `files`, the number of files it holds.
-
-### app shaders
-
-```sh
-haylen app shaders [app] [--profile <name>] [--force]
-```
-
-Compiles every shader under `content/shaders/` of the app and of every plugin that it lists into a `.shader` package with the code of every shader language of the engine. It compiles only the shaders whose package is out of date, or every one with `--force`. A surface or raw shader of 3D compiles without the variants of the [features of 3D](../3d/rendering.md#features-of-3d) that `graphics3d.features` of `haylen.json` leaves out, which the content tool of the SDK of this machine reads, and an app whose list is empty compiles none of its surface and raw shaders, removes their packages and says so in a note. A package is out of date when the digest of its inputs, the source, the other sources of the app, the shader library, the features of 3D for a shader of 3D, the compiler and the shader tool of a port, or the digest of the package itself differs from what `build/apps/<app>-<hash>/haylen-shaders.json` records, as the [shader guide](../graphics/shaders.md#compiling) explains, so the dates of the files never matter.
-
-Result: `sources`, the shader sources, and `compiled`, the packages it wrote.
 
 ### app bake collision
 

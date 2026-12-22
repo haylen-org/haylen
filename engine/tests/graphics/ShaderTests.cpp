@@ -59,7 +59,7 @@ class ShaderTest : public ::testing::Test {
         try {
             (void)graphics::Shader::parse(bytes, "shaders/small.shader");
         } catch (const graphics::ShaderPackageError& error) {
-            EXPECT_STREQ(error.what(), "The shader file \"shaders/small.shader\" is damaged or was made by another version of the Haylen shader compiler. Compile it again with \"haylen app shaders\".");
+            EXPECT_STREQ(error.what(), "The shader file \"shaders/small.shader\" is damaged or was made by another version of the Haylen shader compiler. Run the app with \"haylen app run\", which compiles its shaders again.");
             return error.getProblem();
         }
 
@@ -760,7 +760,7 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
         (void)shader.getResource()->getProgram(gles, preparations, "sprite");
         ADD_FAILURE() << "A program without the language of the device was made.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The shader program \"small/sprite\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".");
+        EXPECT_STREQ(error.what(), "The shader program \"small/sprite\" has no code for the graphics API that this device draws with. Run the app with \"haylen app run\", which compiles its shaders again.");
     }
 
     shader.getResource()->prepare(gles, preparations, "sprite");

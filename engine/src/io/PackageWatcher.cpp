@@ -32,7 +32,7 @@ bool PackageWatcher::isWatched(std::string_view path) {
         return false;
     }
 
-    if (path == Path::kAppConfigFile || Path::isInside(path, Path::kContentDirectory)) {
+    if (path == Path::kAppConfigFile || path == Path::kAssetIdsFile || Path::isInside(path, Path::kContentDirectory)) {
         return true;
     }
 

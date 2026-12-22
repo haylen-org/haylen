@@ -10,7 +10,6 @@ from haylen.cli.commands.app_package import AppPackageCommand
 from haylen.cli.commands.app_prepare import AppPrepareCommand
 from haylen.cli.commands.app_run import AppRunCommand
 from haylen.cli.commands.app_serve import AppServeCommand
-from haylen.cli.commands.app_shaders import AppShadersCommand
 from haylen.cli.commands.app_sign import AppSignCommand
 from haylen.cli.commands.app_test import AppTestCommand
 from haylen.cli.commands.app_verify import AppVerifyCommand
@@ -89,7 +88,6 @@ class CommandTree:
         AppPackageCommand,
         AppSignCommand,
         AppZipCommand,
-        AppShadersCommand,
         AppBakeCollisionCommand,
         AppBakeFractureCommand,
         AppServeCommand,

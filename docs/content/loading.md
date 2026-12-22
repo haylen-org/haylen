@@ -221,6 +221,26 @@ local island = assets.load('maps/island.heights')
 print(island.type, island.value.width)
 ```
 
+### Asset ids
+
+An asset can take an id that stays the same when the asset moves or takes another name, so the scenes, prefabs and other files that name it keep finding it. A file beside the asset with the name of the asset and the extension `.id`, such as `content/images/hero.png.id` for `content/images/hero.png`, holds its id, such as `hero`. An id is 1 to 128 letters, digits, dots, dashes and underscores, starting with a letter or a digit, and no two assets of an app and its plugins share one. An asset of a plugin takes an id the same way in the content of the plugin. Paths stay the API: an id is what a saved reference keeps.
+
+The tooling joins the ids of the app and its plugins into the index `haylen-asset-ids.json` of the package, in the import cache of the app, whenever the app builds, runs, serves or makes a release, and the development server writes it again as soon as a file `.id` changes, moves or goes away. An id names the file that the package carries, so the id of an OpenEXR image names its KTX2 texture, and a file that a tool extension converts takes no id, since the package carries what the extension writes instead. Two assets with one id stop the build with the error `invalidAssetId` and a sentence that names both files, and so do an id that breaks the rule, a file `.id` without its asset and a file `.id` of a file that a tool extension converts. The package carries the index and leaves the files `.id` out, and a release keeps the index in its app domain. A folder that the desktop player runs directly holds no index, so an app that names its assets by ids runs through `haylen app run`.
+
+Every function that takes the path of an asset takes the reference `id:<id>` too, such as `assets.load('id:hero')` and the options of components. A node that saves its components, through `node:save()`, `node:saveComponents()` or `component:save()`, writes the option of an asset that has an id as its reference, such as `{"texture": "id:hero"}`, for every property that its type marks `asset`, as [marks of a property](../core/types.md#marks-of-a-property) describe. So a prefab saved by an editor finds the asset after it moves. The texture of a sprite or a frame, the font of a text, the effect of particles and the sound of a 3D sound take ids this way.
+
+```lua
+local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
+local nodes2d = require('haylen.nodes2d')
+
+-- The file "content/units/tank.png.id" holds "tank".
+local tree = nodes2d.tree(nodes.newWorld())
+local tank = tree:add({components = {sprite2d = {texture = 'units/tank.png'}}})
+print(tank:save().components.sprite2d.texture) -- id:tank
+print(assets.locate('id:tank')) -- units/tank.png
+```
+
 ## Preload groups
 
 A preload group names assets that load together in the background, report their progress, stay in memory while the group holds them and leave together. A later `assets.load` of one of them returns the loaded asset at once. Assets of the group that are not on the device download first, in one request that takes the first half of the progress of the group, so a group needs no code for downloads. A group defines no delivery: it only says what decodes into memory together.
@@ -646,7 +666,7 @@ The release also saves work:
 - Compression makes shards and downloads smaller where the bytes compress.
 - An update downloads only the chunks that changed, and the range planner joins many small records into few requests.
 
-A release stores every asset with the bytes of its file and converts nothing besides Lua. So a map, an image or a JSON file decodes in a release exactly as in development, and shaders reach both as the `.shader` files that `haylen app shaders` compiles. A streamed sound reads only the chunks around the cursor of each voice, as [streaming music](#streaming-music) describes.
+A release stores every asset with the bytes of its file and converts nothing besides Lua. So a map, an image or a JSON file decodes in a release exactly as in development, and shaders reach both as the `.shader` files that the tooling compiles from their sources. A streamed sound reads only the chunks around the cursor of each voice, as [streaming music](#streaming-music) describes.
 
 ## Errors in a release
 

@@ -122,7 +122,7 @@ void GraphicsPlugin::addColorLuts(assets::Manager& assets, Device& device) {
     // clang-format on
 }
 
-// A `.shader` file that `haylen app shaders` compiled, which reloads in place when the file changes.
+// A `.shader` file that the tooling compiled, which reloads in place when the file changes.
 void GraphicsPlugin::addShaders(assets::Manager& assets, Device& device) {
     // clang-format off
     assets.addType<Shader, std::shared_ptr<ShaderResource>, ShaderResource>({

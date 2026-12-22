@@ -187,6 +187,7 @@ set(HAYLEN_TEST_SOURCES
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
   animation/StateGraphPlayerTests.cpp
+  assets/AssetIdsTests.cpp
   assets/ContractAssetsTests.cpp
   audio/AcousticsTests.cpp
   audio/AnalyzerTests.cpp

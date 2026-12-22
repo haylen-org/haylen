@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/AssetIds.hpp"
 #include "haylen/core/VariantHash.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
@@ -162,9 +163,12 @@ core::Json ComponentStore::save(const Node& node, const ComponentType& type) con
     // clang-format off
     visitOptions(values, [&](const core::TypeDescriptor::Property& property) {
         const core::Variant value = values.read(object, property);
-        if (property.getDefaultValue() != value) {
-            saved[property.getName()] = PropertyJson::write(property, value);
+        if (property.getDefaultValue() == value) {
+            return;
         }
+
+        const bool named = property.getFlags().asset && assetIds != nullptr && value.getKind() == core::Variant::Kind::String;
+        saved[property.getName()] = named ? core::Json(assetIds->refer(value.getString())) : PropertyJson::write(property, value);
     });
     // clang-format on
     return saved;

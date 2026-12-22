@@ -33,11 +33,12 @@ class TypeDescriptor final {
         Script,
     };
 
-    // What the tools do with a property: save it with the object, animate it with tweens and tracks, and show it in the inspector.
+    // What the tools do with a property: save it with the object, animate it with tweens and tracks, and show it in the inspector, and whether its text names an asset of the package, which serializers save by the id of the asset where it has one.
     struct Flags {
         bool serialize = false;
         bool animate = false;
         bool inspect = false;
+        bool asset = false;
 
         [[nodiscard]] bool operator==(const Flags&) const noexcept = default;
     };

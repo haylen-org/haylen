@@ -4737,7 +4737,7 @@ A `Material` shades draws with a custom shader and holds values for the uniforms
 
 ### graphics2d.newMaterial(shader, uniforms)
 
-Returns a new `Material` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by `haylen app shaders`. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the programs of the shader library raises `The shader "<name>" has no "sprite" program. Compile it with "haylen app shaders" from a source that includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
+Returns a new `Material` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the programs of the shader library raises `The shader "<name>" has no "sprite" program. Compile it from a source that includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -5071,9 +5071,9 @@ These messages come from the functions and methods of the module, besides the er
 | `Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.` | The function `graphics2d.drawOccluder` ran in another canvas. |
 | `A material needs a shader.` | The function `graphics2d.newMaterial` got no shader. |
 | `A post-processing material needs a shader.` | An entry of the `materials` of a post-process has no shader. |
-| `The shader "<name>" has no "sprite" program. Compile it with "haylen app shaders" from a source that includes "haylen/material.glsl".` | The shader of a material lacks the programs of the shader library. |
+| `The shader "<name>" has no "sprite" program. Compile it from a source that includes "haylen/material.glsl".` | The shader of a material lacks the programs of the shader library. |
 | `The shader "<name>" has no uniform named "<key>".` | The methods `material:set` or `material:get` named another uniform. |
-| `The shader "<name>" was compiled with another version of the shader library. Compile it again with "haylen app shaders".` | A draw first used a shader compiled with another library. |
+| `The shader "<name>" was compiled with another version of the shader library. Run the app with "haylen app run", which compiles its shaders again.` | A draw first used a shader compiled with another library. |
 | `The camera zoom must be a number.` | A zoom of a camera is not a number. |
 | `The smallest zoom must be above 0 and not above the largest zoom.` | The `minZoom` of a camera is out of range. |
 | `The largest zoom must not be below the smallest zoom.` | The `maxZoom` of a camera is out of range. |

@@ -15,6 +15,9 @@ class Path final {
 
     // The folder of the shader packages of 3D that a package carries, with the variants that the features of 3D of the app keep.
     static constexpr std::string_view kShadersDirectory = "haylen-shaders";
+
+    // The index of the ids of the assets that a package carries, which the tooling writes from the files `<asset>.id` beside the assets.
+    static constexpr std::string_view kAssetIdsFile = "haylen-asset-ids.json";
     static constexpr std::string_view kPluginsDirectory = "plugins";
     static constexpr std::string_view kPluginManifestFile = "plugin.json";
 

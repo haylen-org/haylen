@@ -27,7 +27,7 @@ Material::Material(graphics::Shader shader) {
     const std::vector<std::string> programs = shader.getSourcePrograms();
     for (std::size_t variant = 0; variant < kVariants.size(); ++variant) {
         if (programs.size() != 1 || !shader.findVariant(programs.front(), getFeatures(variant))) {
-            throw std::invalid_argument(std::format("The shader \"{}\" holds no variant of one program for every kind of draw. Compile it with \"haylen app shaders\" from a source that declares one \"@program\" and includes \"haylen/material.glsl\".", shader.getName()));
+            throw std::invalid_argument(std::format("The shader \"{}\" holds no variant of one program for every kind of draw. Compile it from a source that declares one \"@program\" and includes \"haylen/material.glsl\".", shader.getName()));
         }
     }
 

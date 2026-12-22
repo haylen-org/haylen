@@ -20,7 +20,7 @@ void SpriteComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true, .inspect = true};
     type.name("SpriteComponent2D");
     type.defaults();
-    type.field<&Settings::texture>("texture", {.flags = saved});
+    type.field<&Settings::texture>("texture", {.flags = {.serialize = true, .inspect = true, .asset = true}});
     type.field<&Settings::filter>("filter", {.flags = saved});
     type.field<&Settings::wrap>("wrap", {.flags = saved});
     type.field<&Settings::source>("source", {.flags = saved});

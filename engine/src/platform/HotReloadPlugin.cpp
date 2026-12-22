@@ -91,6 +91,11 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
             continue;
         }
 
+        if (path == io::Path::kAssetIdsFile) {
+            batch.ids = true;
+            continue;
+        }
+
         std::string asset = io::Path::findAsset(path);
         if (!asset.empty()) {
             batch.assets.push_back(std::move(asset));
@@ -127,7 +132,7 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
         return batch;
     }
 
-    const bool relevant = !batch.assets.empty() || !batch.modules.empty() || !batch.removed.empty() || batch.retry;
+    const bool relevant = batch.ids || !batch.assets.empty() || !batch.modules.empty() || !batch.removed.empty() || batch.retry;
     if (relevant && engine.getError() != nullptr && !engine.isErrorResumable()) {
         batch.restart = "The app stopped in a step of its lifecycle, so the change restarts it.";
     } else if (batch.modules.size() > kRestartModules) {
@@ -187,6 +192,10 @@ void HotReloadPlugin::apply(core::Engine& engine, const DevelopmentSession::Chan
     if (!batch.restart.empty()) {
         restart(engine, batch, report, batch.restart, batch.restartFile);
         return;
+    }
+
+    if (batch.ids) {
+        readIds(engine, report);
     }
 
     reloadAssets(engine, batch, report);
@@ -249,6 +258,20 @@ void HotReloadPlugin::reloadAssets(core::Engine& engine, const Batch& batch, Rep
             report.files.push_back({.path = path, .change = Change::Rejected, .reason = rejection.getMessage()});
             report.rejected.push_back({.path = path, .error = std::move(rejection)});
         }
+    }
+}
+
+// The ids take effect for the loads that follow, while the assets that loaded by an id keep the file they read.
+void HotReloadPlugin::readIds(core::Engine& engine, Report& report) {
+    const std::string path(io::Path::kAssetIdsFile);
+    try {
+        engine.getAssets().readIds();
+        report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "The ids of the assets changed, so the next load by an id reads the asset that has it now."});
+    } catch (const std::exception& error) {
+        core::AppError rejection(std::string("The ids of the assets could not be read: ") + error.what());
+        rejection.setCode(core::AppError::Code::Asset);
+        report.files.push_back({.path = path, .change = Change::Rejected, .reason = rejection.getMessage()});
+        report.rejected.push_back({.path = path, .error = std::move(rejection)});
     }
 }
 

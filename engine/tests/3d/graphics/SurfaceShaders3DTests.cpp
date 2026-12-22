@@ -223,7 +223,7 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceShaderCompiledWithAnotherVersionOfTh
     renderWorldEachFrame();
     ASSERT_NO_THROW(fixture.frames(2));
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"surface-glow\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".");
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"surface-glow\" was compiled with another version of the shader library. Run the app with \"haylen app run\", which compiles its shaders again.");
 }
 
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheOnesItHas) {

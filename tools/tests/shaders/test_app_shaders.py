@@ -14,6 +14,7 @@ from haylen.core.host import Host
 from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.model.package_layout import PackageLayout
+from haylen.model.product_folders import ProductFolders
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.selected_sdk import SelectedSdk
 from haylen.model.shader_features import ShaderFeatures
@@ -79,7 +80,12 @@ class AppShadersTest:
 
     @staticmethod
     def arguments(app: Path) -> list[str]:
-        return json.loads((app / "content" / "shaders" / "glow.shader").read_text(encoding="utf-8"))
+        return json.loads(AppShadersTest.compiled(app, "glow").read_text(encoding="utf-8"))
+
+    @staticmethod
+    def compiled(app: Path, name: str) -> Path:
+        """The package of a shader of the app in the import cache of the app."""
+        return ProductFolders.imported(app) / "content" / "shaders" / f"{name}.shader"
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_the_shader_tool_of_a_port_runs_through_the_compiler_on_the_language_of_the_port(self, tmp_path, monkeypatch):
@@ -89,7 +95,7 @@ class AppShadersTest:
         assert "--port-from" not in AppShadersTest.arguments(app)
 
         port = AppShadersTest.port_sdk(fixture)
-        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE, port).update(PackageLayout.of(app, {}, True), force=True) == [app / "content" / "shaders" / "glow.glsl"]
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE, port).update(PackageLayout.of(app, {}, True)) == [app / "content" / "shaders" / "glow.glsl"]
         arguments = AppShadersTest.arguments(app)
         assert arguments[arguments.index("--port-from") + 1] == "spirv"
         command = [arguments[index + 1] for index, part in enumerate(arguments) if part == "--port-command"]
@@ -164,7 +170,7 @@ class AppShadersTest:
             "a file of the app that it includes": lambda: (shaders / "common.glsl").write_text("// Shared.\n", encoding="utf-8"),
             "the shader library": lambda: (library / "haylen" / "material.glsl").write_text("// Another library.\n", encoding="utf-8"),
             "the compiler": lambda: pin.write_text(json.dumps({"version": "1.0.0", "commit": "b" * 40}), encoding="utf-8"),
-            "the package itself": lambda: (shaders / "glow.shader").write_text("A package of another checkout.", encoding="utf-8"),
+            "the package itself": lambda: AppShadersTest.compiled(app, "glow").write_text("A package that a person replaced.", encoding="utf-8"),
         }
         for change, apply in changes.items():
             apply()
@@ -189,10 +195,9 @@ class AppShadersTest:
         assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(PackageLayout.of(app, {}, True)) == [shaders / "glow.glsl"]
 
         (shaders / "glow.glsl").touch()
-        package = (shaders / "glow.shader").stat().st_mtime - 3600
-        os.utime(shaders / "glow.shader", (package, package))
+        package = AppShadersTest.compiled(app, "glow").stat().st_mtime - 3600
+        os.utime(AppShadersTest.compiled(app, "glow"), (package, package))
         assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(PackageLayout.of(app, {}, True)) == []
-        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(PackageLayout.of(app, {}, True), force=True) == [shaders / "glow.glsl"]
 
     @staticmethod
     def compiler_path(context: object) -> Path:
@@ -248,7 +253,7 @@ class AppShadersTest:
         assert AppShaders(fixture.context, shadows).update(PackageLayout.of(app, {}, True)) == [shaders / name for name in ("glow.glsl", "lava.glsl", "stars.glsl")]
 
         for name in ("lava", "stars"):
-            arguments = json.loads((shaders / f"{name}.shader").read_text(encoding="utf-8"))
+            arguments = json.loads(AppShadersTest.compiled(app, name).read_text(encoding="utf-8"))
             assert arguments[arguments.index("--without") :] == ["--without", "skin", "--without", "morph"], f"The shader of 3D {name} leaves out the features that the app lacks."
         assert "--without" not in AppShadersTest.arguments(app), "A material of 2D takes every variant of its library."
 
@@ -266,11 +271,12 @@ class AppShadersTest:
         assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(PackageLayout.of(app, {}, True)) == [shaders / "glow.glsl", shaders / "lava.glsl"]
 
         assert AppShaders(fixture.context, ShaderFeatures(draws3d=False, left_out=())).update(PackageLayout.of(app, {}, True)) == []
-        assert not (shaders / "lava.shader").exists(), "The package of a shader of 3D that an earlier build compiled leaves the app."
-        assert (shaders / "glow.shader").is_file()
+        assert not AppShadersTest.compiled(app, "lava").exists(), "The package of a shader of 3D that an earlier build compiled leaves the import cache."
+        assert AppShadersTest.compiled(app, "glow").is_file()
+        assert not (shaders / "glow.shader").exists(), "The app folder keeps its sources alone."
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
-    def test_the_shaders_of_the_content_of_a_plugin_compile_beside_their_sources_and_name_the_plugin_when_they_fail(self, tmp_path, monkeypatch):
+    def test_the_shaders_of_the_content_of_a_plugin_compile_into_the_import_cache_and_name_the_plugin_when_they_fail(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
         plugin = fixture.plugin(app, "ocean-kit", {})
@@ -282,6 +288,12 @@ class AppShadersTest:
         assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(package) == [app / "content" / "shaders" / "glow.glsl", shaders / "foam.glsl"]
         assert "plugins/ocean-kit/content/shaders/foam.shader" in package.files(), "The package carries the compiled shader of the plugin."
         assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(package) == [], "A shader of a plugin whose inputs did not change stays as it is."
+        assert package.to_disk("plugins/ocean-kit/content/shaders/foam.shader") == ProductFolders.imported(app) / "plugins" / "ocean-kit" / "content" / "shaders" / "foam.shader"
+
+        (shaders / "foam.glsl").rename(shaders / "wave.glsl")
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(package) == [app / "content" / "shaders" / "glow.glsl", shaders / "wave.glsl"]
+        assert "plugins/ocean-kit/content/shaders/foam.shader" not in package.files(), "The package of a source that went away leaves the import cache."
+        (shaders / "wave.glsl").rename(shaders / "foam.glsl")
 
         (shaders / "foam.glsl").write_text("@program foam screen_vs foam_fs\n", encoding="utf-8")
         with pytest.raises(BuildError, match=re.escape('of the plugin "ocean-kit" must declare exactly one "@program"')):

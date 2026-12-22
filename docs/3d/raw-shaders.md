@@ -66,7 +66,7 @@ void main() {
 @program raw3d hologram_vs hologram_fs
 ```
 
-The command `haylen app shaders` compiles every source under `content/shaders/` that includes `haylen/raw3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains. A material takes it in its `shader` option with the `unlit` model, and its uniforms and textures take their values through `material:set`:
+The tooling compiles every source under `content/shaders/` that includes `haylen/raw3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains. A material takes it in its `shader` option with the `unlit` model, and its uniforms and textures take their values through `material:set`:
 
 ```lua
 local assets = require('haylen.assets')

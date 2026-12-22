@@ -224,6 +224,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp
   src/animation/StateGraphPlayer.cpp
+  src/assets/AssetIds.cpp
   src/assets/AssetsService.cpp
   src/assets/ContractAsset.cpp
   src/assets/ContractType.cpp

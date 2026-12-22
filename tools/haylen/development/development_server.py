@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from haylen.content.app_textures import AppTextures
+from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
@@ -110,11 +111,11 @@ class DevelopmentServer:
 
     @staticmethod
     def watched(path: str) -> bool:
-        """Tells whether a package path is one that hot reload applies, by the same rule as the engine: `haylen.json`, a file under `content`, a Lua module under `source`, and the manifest, the content and the Lua modules of a plugin, none of them hidden or a backup."""
+        """Tells whether a package path is one that hot reload applies, by the same rule as the engine: `haylen.json`, the index of the ids of the assets, a file under `content`, a Lua module under `source`, and the manifest, the content and the Lua modules of a plugin, none of them hidden or a backup."""
         parts = path.split("/")
         if any(part.startswith((".", "#")) or part.endswith("~") for part in parts) or path.endswith(DevelopmentServer.BACKUP_SUFFIXES):
             return False
-        if path == PackageLayout.MANIFEST or (parts[0] == "content" and len(parts) > 1):
+        if path in (PackageLayout.MANIFEST, PackageLayout.ASSET_IDS) or (parts[0] == "content" and len(parts) > 1):
             return True
         if parts[0] == "source":
             return path.endswith(".lua")
@@ -249,9 +250,10 @@ class DevelopmentServer:
             self.debugger.app_left(client)
 
     def watch(self) -> None:
-        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, converts the OpenEXR images that changed and runs the tool extensions of the plugins on the files they take that changed, which the scan then pushes as compiled packages, textures and the files that the extensions wrote, and reports the errors of the shaders to the apps too."""
+        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, converts the OpenEXR images that changed, joins the ids of the assets again when a file of an id changed and runs the tool extensions of the plugins on the files they take that changed, which the scan then pushes as compiled packages, textures, the index of the ids and the files that the extensions wrote, and reports the errors of the shaders to the apps too."""
         seen = AppShaders.source_digest(self.layout)
         seen_images = AppTextures.source_digest(self.layout)
+        seen_ids = AssetIds.source_digest(self.layout)
         seen_sources = self.assets.source_digest(self.layout) if self.assets is not None else ""
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
             if self.assets is not None:
@@ -267,6 +269,10 @@ class DevelopmentServer:
             if images != seen_images:
                 seen_images = images
                 self.convert_images()
+            ids = AssetIds.source_digest(self.layout)
+            if ids != seen_ids:
+                seen_ids = ids
+                self.join_ids()
             with self.scanning:
                 changed, removed = self.scan()
                 if changed or removed:
@@ -289,6 +295,12 @@ class DevelopmentServer:
     def convert_images(self) -> None:
         try:
             AppTextures(self.context, self.content_tool).update(self.layout)
+        except HaylenError as error:
+            self.terminal.error(error.message, error.details)
+
+    def join_ids(self) -> None:
+        try:
+            AssetIds.update(self.layout)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
 

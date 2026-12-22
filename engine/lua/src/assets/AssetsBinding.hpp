@@ -47,6 +47,9 @@ class AssetsBinding final {
     static void pushBytes(lua_State* L, const std::vector<std::uint8_t>& data);
     static int fileSize(lua_State* L);
     static int exists(lua_State* L);
+    static int locate(lua_State* L);
+    static int findId(lua_State* L);
+    static int findPath(lua_State* L);
     static int typeForPath(lua_State* L);
     static int hasType(lua_State* L);
     static int list(lua_State* L);
