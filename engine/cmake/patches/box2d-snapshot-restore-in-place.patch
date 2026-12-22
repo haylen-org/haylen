@@ -1,0 +1,705 @@
+--- a/src/snapshot.c
++++ b/src/snapshot.c
+@@ -221,9 +221,132 @@
+ 		{                                                                                          \
+ 			( arr ).count = 0;                                                                     \
+ 		}                                                                                          \
++	}                                                                                              \
++	while ( 0 )
++
++// Keeps the memory of an inner array that a restore takes from a slot for a later restore. The
++// world keeps at most as many arrays as its islands and solver sets hold, since stepping frees and
++// makes islands without the kept memory, so beyond that bound the smallest memory is freed.
++static void b2KeepSpare( b2World* world, void* data, int bytes, int elementSize )
++{
++	if ( data == NULL )
++	{
++		return;
++	}
++
++	b2SnapshotSpare spare = { data, bytes, elementSize };
++	int bound = 3 * world->islands.count + 5 * world->solverSets.count;
++	if ( world->snapshotSpares.count < bound )
++	{
++		b2Array_Push( world->snapshotSpares, spare );
++		return;
++	}
++
++	int smallest = B2_NULL_INDEX;
++	for ( int i = 0; i < world->snapshotSpares.count; ++i )
++	{
++		if ( smallest == B2_NULL_INDEX || world->snapshotSpares.data[i].bytes < world->snapshotSpares.data[smallest].bytes )
++		{
++			smallest = i;
++		}
++	}
++
++	if ( smallest == B2_NULL_INDEX || world->snapshotSpares.data[smallest].bytes >= bytes )
++	{
++		b2Free( data, bytes );
++		return;
++	}
++
++	b2Free( world->snapshotSpares.data[smallest].data, world->snapshotSpares.data[smallest].bytes );
++	world->snapshotSpares.data[smallest] = spare;
++}
++
++// Takes the smallest kept memory of the element size that holds the bytes, or NULL without one
++static void* b2TakeSpare( b2World* world, int elementSize, int bytes, int* taken )
++{
++	int best = B2_NULL_INDEX;
++	for ( int i = 0; i < world->snapshotSpares.count; ++i )
++	{
++		const b2SnapshotSpare* spare = world->snapshotSpares.data + i;
++		if ( spare->elementSize == elementSize && spare->bytes >= bytes &&
++			 ( best == B2_NULL_INDEX || spare->bytes < world->snapshotSpares.data[best].bytes ) )
++		{
++			best = i;
++		}
++	}
++
++	if ( best == B2_NULL_INDEX )
++	{
++		return NULL;
++	}
++
++	void* data = world->snapshotSpares.data[best].data;
++	*taken = world->snapshotSpares.data[best].bytes;
++	b2Array_RemoveSwap( world->snapshotSpares, best );
++	return data;
++}
++
++// Moves the memory of an inner array of a slot to the kept memory and leaves the array empty, as
++// a free slot holds it
++#define b2SpareArray( world, arr )                                                                 \
++	do                                                                                             \
++	{                                                                                              \
++		int elemSize = (int)sizeof( *( arr ).data );                                               \
++		b2KeepSpare( world, ( arr ).data, ( arr ).capacity * elemSize, elemSize );                 \
++		b2Array_Create( arr );                                                                     \
+ 	}                                                                                              \
+ 	while ( 0 )
+ 
++static void b2SpareIsland( b2World* world, b2Island* island )
++{
++	b2SpareArray( world, island->bodies );
++	b2SpareArray( world, island->contacts );
++	b2SpareArray( world, island->joints );
++}
++
++static void b2SpareSolverSet( b2World* world, b2SolverSet* set )
++{
++	b2SpareArray( world, set->bodySims );
++	b2SpareArray( world, set->bodyStates );
++	b2SpareArray( world, set->contactSims );
++	b2SpareArray( world, set->jointSims );
++	b2SpareArray( world, set->islandSims );
++}
++
++// Deserialize an inner array of a slot, which takes kept memory before it allocates when the
++// image needs more than the array holds
++#define b2DesSlotArray( r, world, arr )                                                            \
++	do                                                                                             \
++	{                                                                                              \
++		int cnt = b2SnapR_I32( r );                                                                \
++		int elemSize = (int)sizeof( *( arr ).data );                                               \
++		if ( ( r )->ok && b2SnapCheckCount( r, cnt, elemSize, elemSize ) == false )                \
++		{                                                                                          \
++			( r )->ok = false;                                                                     \
++		}                                                                                          \
++		if ( ( r )->ok && cnt > ( arr ).capacity )                                                 \
++		{                                                                                          \
++			int taken = 0;                                                                         \
++			void* spare = b2TakeSpare( world, elemSize, cnt * elemSize, &taken );                  \
++			if ( spare != NULL )                                                                   \
++			{                                                                                      \
++				b2KeepSpare( world, ( arr ).data, ( arr ).capacity * elemSize, elemSize );         \
++				( arr ).data = spare;                                                              \
++				( arr ).capacity = taken / elemSize;                                               \
++			}                                                                                      \
++		}                                                                                          \
++		if ( ( r )->ok && cnt > 0 )                                                                \
++		{                                                                                          \
++			b2Array_Resize( arr, cnt );                                                            \
++			b2SnapR_Bytes( r, ( arr ).data, cnt * elemSize );                                      \
++		}                                                                                          \
++		else if ( ( r )->ok )                                                                      \
++		{                                                                                          \
++			( arr ).count = 0;                                                                     \
++		}                                                                                          \
++	}                                                                                              \
++	while ( 0 )
++
+ // Id pool: nextIndex + freeArray
+ static void b2SerIdPool( b2RecBuffer* buf, const b2IdPool* pool )
+ {
+@@ -247,7 +370,7 @@
+ 	}
+ }
+ 
+-// Restore a bitset, leak-clean: destroy the existing one, alloc fresh at exact blockCount capacity.
++// Restore a bitset into the words it holds, which grow only when the image needs more.
+ // Always keep bits non-NULL, matching b2CreateBitSet, so a later b2GrowBitSet on a count-0 bitset
+ // has a buffer to grow from. An empty color bitset serializes as 0 blocks but must restore usable.
+ static void b2DesBitSet( b2SnapReader* r, b2BitSet* bs )
+@@ -258,15 +381,18 @@
+ 	{
+ 		r->ok = false;
+ 	}
+-	b2DestroyBitSet( bs );
+ 	if ( !r->ok )
+ 	{
+ 		return;
+ 	}
+ 	uint32_t blockCapacity = blockCount > 0 ? blockCount : 1;
+-	bs->bits = b2Alloc( blockCapacity * sizeof( uint64_t ) );
+-	memset( bs->bits, 0, blockCapacity * sizeof( uint64_t ) );
+-	bs->blockCapacity = blockCapacity;
++	if ( bs->bits == NULL || bs->blockCapacity < blockCapacity )
++	{
++		b2DestroyBitSet( bs );
++		bs->bits = b2Alloc( blockCapacity * sizeof( uint64_t ) );
++		bs->blockCapacity = blockCapacity;
++	}
++	memset( bs->bits, 0, bs->blockCapacity * sizeof( uint64_t ) );
+ 	bs->blockCount = blockCount;
+ 	if ( blockCount > 0 )
+ 	{
+@@ -298,25 +424,48 @@
+ 	{
+ 		r->ok = false;
+ 	}
+-	// Destroy the fresh empty set the shell gave us
+-	b2DestroySet( hs );
+ 	if ( !r->ok )
+ 	{
+ 		return;
+ 	}
+-	if ( cap > 0 )
++	// A set keeps its items while they hold the image, so it keeps the largest capacity it reached.
++	// Only a smaller set grows to the capacity of the image.
++	if ( hs->capacity < cap )
+ 	{
++		b2DestroySet( hs );
+ 		hs->items = b2Alloc( cap * sizeof( b2SetItem ) );
+ 		hs->capacity = cap;
++	}
++
++	// At the capacity of the image the items take the image as it is.
++	if ( hs->capacity == cap )
++	{
+ 		hs->count = cnt;
+-		b2SnapR_Bytes( r, hs->items, (int)( cap * sizeof( b2SetItem ) ) );
++		if ( cap > 0 )
++		{
++			b2SnapR_Bytes( r, hs->items, (int)( cap * sizeof( b2SetItem ) ) );
++		}
++		return;
+ 	}
+-	else
++
++	// The probe order follows the capacity, so a larger set takes the keys of the image again. The
++	// set is only asked whether it holds a key and never walked, so its capacity changes nothing
++	// but its memory. A larger capacity is a larger power of two, at least twice the image, so the
++	// set never grows while it takes the keys.
++	b2ClearSet( hs );
++	for ( uint32_t i = 0; i < cap && r->ok; ++i )
+ 	{
+-		hs->items = NULL;
+-		hs->capacity = 0;
+-		hs->count = 0;
++		b2SetItem item;
++		b2SnapR_Bytes( r, &item, (int)sizeof( b2SetItem ) );
++		if ( r->ok && item.key != 0 && b2AddKey( hs, item.key ) )
++		{
++			r->ok = false;
++		}
+ 	}
++	if ( r->ok && hs->count != cnt )
++	{
++		r->ok = false;
++	}
+ }
+ 
+ static void b2SerTree( b2RecBuffer* buf, const b2DynamicTree* tree )
+@@ -334,6 +483,47 @@
+ 	b2SnapW_Bytes( buf, tree->proxies, tree->proxyCapacity * (int)sizeof( b2TreeProxy ) );
+ }
+ 
++// Hands out the proxies of a tree past the capacity of its image after the free proxies of the
++// image, in the order that the growth of the tree hands them out, so a tree that kept a larger
++// capacity gives new proxies the ids that the tree of the image would give. A free list that
++// leaves the image or loops fails the read.
++static void b2ExtendProxyFreeList( b2SnapReader* r, b2DynamicTree* tree, int imageCapacity )
++{
++	int capacity = tree->proxyCapacity;
++	memset( tree->proxies + imageCapacity, 0, ( capacity - imageCapacity ) * sizeof( b2TreeProxy ) );
++	for ( int i = imageCapacity; i < capacity; ++i )
++	{
++		tree->proxies[i].node = B2_NULL_INDEX;
++		tree->proxies[i].next = i + 1 < capacity ? i + 1 : B2_NULL_INDEX;
++	}
++
++	if ( tree->proxyFreeList == B2_NULL_INDEX )
++	{
++		tree->proxyFreeList = imageCapacity;
++		return;
++	}
++
++	int last = tree->proxyFreeList;
++	for ( int steps = 0; steps < imageCapacity; ++steps )
++	{
++		if ( last < 0 || last >= imageCapacity )
++		{
++			break;
++		}
++
++		int next = tree->proxies[last].next;
++		if ( next == B2_NULL_INDEX )
++		{
++			tree->proxies[last].next = imageCapacity;
++			return;
++		}
++
++		last = next;
++	}
++
++	r->ok = false;
++}
++
+ static void b2DesTree( b2SnapReader* r, b2DynamicTree* tree )
+ {
+ 	int nodeEnd = b2SnapR_I32( r );
+@@ -363,36 +553,51 @@
+ 		r->ok = false;
+ 	}
+ 
+-	// Free what the shell or a live world holds, rebuild scratch included. Destroy zeroes the
+-	// struct, which covers every field the image does not carry.
+-	b2DestroyDynamicTreeInternal( tree );
+-
+ 	if ( !r->ok )
+ 	{
+-		// Leave a valid empty tree so the shell can still be destroyed
+-		b2CreateDynamicTreeInternal( tree, 0 );
++		// The tree keeps what it holds, so the shell can still be destroyed
+ 		return;
+ 	}
+ 
+-	// This is just an allocation hint and the exact value doesn't matter.
+-	nodeCapacity = b2MinInt( nodeCapacity, 2 * nodeEnd );
++	// The node capacity is an allocation hint whose exact value doesn't matter, so the nodes, the
++	// parents and the swap nodes that share it stay while they hold the image, and grow otherwise.
++	if ( tree->nodeCapacity < nodeEnd )
++	{
++		nodeCapacity = b2MinInt( nodeCapacity, 2 * nodeEnd );
++		b2Free( tree->nodes, tree->nodeCapacity * sizeof( b2TreeNode ) );
++		b2Free( tree->parents, tree->nodeCapacity * sizeof( int32_t ) );
++		b2Free( tree->swapNodes, tree->nodeCapacity * sizeof( b2TreeNode ) );
++		tree->swapNodes = NULL;
++		tree->nodes = b2Alloc( nodeCapacity * sizeof( b2TreeNode ) );
++		tree->parents = b2Alloc( nodeCapacity * sizeof( int32_t ) );
++		tree->nodeCapacity = nodeCapacity;
++	}
+ 
++	// The proxies stay while they hold the image, so the tree keeps the largest capacity it reached.
++	if ( tree->proxyCapacity < proxyCapacity )
++	{
++		b2Free( tree->proxies, tree->proxyCapacity * sizeof( b2TreeProxy ) );
++		tree->proxies = b2Alloc( proxyCapacity * sizeof( b2TreeProxy ) );
++		tree->proxyCapacity = proxyCapacity;
++	}
++
+ 	tree->nodeEnd = nodeEnd;
+-	tree->nodeCapacity = nodeCapacity;
+ 	tree->pairFreeList = pairFreeList;
+ 	tree->proxyCount = proxyCount;
+-	tree->proxyCapacity = proxyCapacity;
+ 	tree->proxyFreeList = proxyFreeList;
+ 	tree->dfsOrdered = ordered != 0;
+ 
+-	tree->nodes = b2AllocZero( nodeCapacity * sizeof( b2TreeNode ) );
++	memset( tree->nodes, 0, tree->nodeCapacity * sizeof( b2TreeNode ) );
+ 	b2SnapR_Bytes( r, tree->nodes, nodeEnd * (int)sizeof( b2TreeNode ) );
+ 
+-	tree->parents = b2AllocZero( nodeCapacity * sizeof( int32_t ) );
++	memset( tree->parents, 0, tree->nodeCapacity * sizeof( int32_t ) );
+ 	b2SnapR_Bytes( r, tree->parents, nodeEnd * (int)sizeof( int32_t ) );
+ 
+-	tree->proxies = b2AllocZero( proxyCapacity * sizeof( b2TreeProxy ) );
+ 	b2SnapR_Bytes( r, tree->proxies, proxyCapacity * (int)sizeof( b2TreeProxy ) );
++	if ( r->ok && tree->proxyCapacity > proxyCapacity )
++	{
++		b2ExtendProxyFreeList( r, tree, proxyCapacity );
++	}
+ }
+ 
+ // Solver set: setIndex + 5 POD arrays
+@@ -406,14 +611,20 @@
+ 	b2SerPodArray( buf, set->islandSims );
+ }
+ 
+-static void b2DesSolverSet( b2SnapReader* r, b2SolverSet* set )
++// A set that the image leaves free keeps no arrays, as Box2D frees them when it frees the set, so
++// their memory goes to the kept memory of the world.
++static void b2DesSolverSet( b2SnapReader* r, b2World* world, b2SolverSet* set )
+ {
+ 	set->setIndex = b2SnapR_I32( r );
+-	b2DesPodArray( r, set->bodySims );
+-	b2DesPodArray( r, set->bodyStates );
+-	b2DesPodArray( r, set->jointSims );
+-	b2DesPodArray( r, set->contactSims );
+-	b2DesPodArray( r, set->islandSims );
++	b2DesSlotArray( r, world, set->bodySims );
++	b2DesSlotArray( r, world, set->bodyStates );
++	b2DesSlotArray( r, world, set->jointSims );
++	b2DesSlotArray( r, world, set->contactSims );
++	b2DesSlotArray( r, world, set->islandSims );
++	if ( r->ok && set->setIndex == B2_NULL_INDEX )
++	{
++		b2SpareSolverSet( world, set );
++	}
+ }
+ 
+ // Graph color: bodySet + contactSims + jointSims (overflow color has no bodySet)
+@@ -600,12 +811,12 @@
+ 	}
+ }
+ 
+-// Free per-object heap the overwrite steps below don't reach, so restoring over a
+-// populated world doesn't leak. Outer arrays stay alive for the steps to reuse.
+-// Mirrors the per-object teardown in b2DestroyWorld.
+-static void b2FreeLiveSimElements( b2World* world )
++// Free the heap of the chains and sensors from an index on, mirroring the per-object teardown in
++// b2DestroyWorld, and keep the heap of the islands and solver sets from an index on for later
++// restores. A restore keeps the elements below the counts of the image and reuses their heap.
++static void b2FreeChainsFrom( b2World* world, int first )
+ {
+-	for ( int i = 0; i < world->chainShapes.count; ++i )
++	for ( int i = first; i < world->chainShapes.count; ++i )
+ 	{
+ 		b2ChainShape* chain = world->chainShapes.data + i;
+ 		if ( chain->id != B2_NULL_INDEX )
+@@ -613,29 +824,40 @@
+ 			b2FreeChainData( chain );
+ 		}
+ 	}
++}
+ 
+-	for ( int i = 0; i < world->sensors.count; ++i )
++static void b2FreeSensorsFrom( b2World* world, int first )
++{
++	for ( int i = first; i < world->sensors.count; ++i )
+ 	{
+ 		b2Sensor* sensor = world->sensors.data + i;
+ 		b2Array_Destroy( sensor->hits );
+ 		b2Array_Destroy( sensor->overlaps1 );
+ 		b2Array_Destroy( sensor->overlaps2 );
+ 	}
++}
+ 
+-	for ( int i = 0; i < world->islands.count; ++i )
++static void b2SpareIslandsFrom( b2World* world, int first )
++{
++	for ( int i = first; i < world->islands.count; ++i )
+ 	{
+-		b2Island* island = world->islands.data + i;
+-		b2Array_Destroy( island->bodies );
+-		b2Array_Destroy( island->contacts );
+-		b2Array_Destroy( island->joints );
++		b2SpareIsland( world, world->islands.data + i );
+ 	}
+ }
+ 
++static void b2SpareSolverSetsFrom( b2World* world, int first )
++{
++	for ( int i = first; i < world->solverSets.count; ++i )
++	{
++		b2SpareSolverSet( world, world->solverSets.data + i );
++	}
++}
++
+ // Overwrite a world with the simulation state from the reader. Mirrors the write
+-// order in b2SerializeWorld. The world must be a clean shell from b2CreateWorld, or
+-// a live world whose per-object heap was first freed by b2FreeLiveSimElements. Host
+-// wiring (scheduler, callbacks, user data) is never touched. Returns false on a
+-// corrupt image.
++// order in b2SerializeWorld. The world is a clean shell from b2CreateWorld or a live
++// world, whose containers the image fills in place, so they grow only when the image
++// needs more than they hold. Host wiring (scheduler, callbacks, user data) is never
++// touched. Returns false on a corrupt image, leaving a world that can only be destroyed.
+ static bool b2DeserializeIntoShell( b2SnapReader* r, b2World* world )
+ {
+ 	// Step 1: world scalars
+@@ -651,19 +873,9 @@
+ 	b2DesIdPool( r, &world->islandIdPool );
+ 	b2DesIdPool( r, &world->solverSetIdPool );
+ 
+-	// Step 3: solver sets
+-	// (a) Destroy the 5 inner arrays of the 3 pre-created sets WITHOUT freeing the set id
+-	//     (b2DestroySolverSet would do that, but we already authored the id pool above)
+-	for ( int i = 0; i < world->solverSets.count; ++i )
+-	{
+-		b2SolverSet* set = world->solverSets.data + i;
+-		b2Array_Destroy( set->bodySims );
+-		b2Array_Destroy( set->bodyStates );
+-		b2Array_Destroy( set->contactSims );
+-		b2Array_Destroy( set->jointSims );
+-		b2Array_Destroy( set->islandSims );
+-	}
+-
++	// Step 3: solver sets, which keep the inner arrays of the sets the world holds. The sets past
++	// the count of the image hand their arrays to the kept memory without freeing their ids, since
++	// the id pool above is the one of the image.
+ 	// Each set writes at least setIndex plus 5 array counts
+ 	int setCount = b2SnapR_I32( r );
+ 	if ( r->ok && b2SnapCheckCount( r, setCount, (int)sizeof( b2SolverSet ),
+@@ -674,13 +886,20 @@
+ 
+ 	if ( r->ok )
+ 	{
+-		// (b) Resize outer array to hold all sets, zeroing new slots so their headers are clean
+-		b2Array_ResizeAndSetZero( world->solverSets, setCount );
++		// New slots start zeroed so their headers are clean
++		int heldCount = world->solverSets.count;
++		b2SpareSolverSetsFrom( world, setCount );
++		b2Array_Reserve( world->solverSets, setCount );
++		if ( setCount > heldCount )
++		{
++			memset( world->solverSets.data + heldCount, 0, ( setCount - heldCount ) * sizeof( b2SolverSet ) );
++		}
++		world->solverSets.count = setCount;
+ 
+-		// (c) Deserialize each set
++		// Deserialize each set
+ 		for ( int i = 0; i < setCount; ++i )
+ 		{
+-			b2DesSolverSet( r, world->solverSets.data + i );
++			b2DesSolverSet( r, world, world->solverSets.data + i );
+ 		}
+ 	}
+ 
+@@ -694,10 +913,6 @@
+ 
+ 	// Step 5: chain shapes
+ 	{
+-		// Destroy the shell's chainShapes array (empty, but has a backing allocation)
+-		b2Array_Destroy( world->chainShapes );
+-		b2Array_Create( world->chainShapes );
+-
+ 		// Each chain writes 4 ints plus a uint16 generation
+ 		int chainCount = b2SnapR_I32( r );
+ 		if ( r->ok &&
+@@ -708,14 +923,25 @@
+ 		}
+ 		if ( r->ok )
+ 		{
+-			b2Array_Resize( world->chainShapes, chainCount );
+-			// Zero the whole array so free slots have NULL pointers
+-			memset( world->chainShapes.data, 0, chainCount * sizeof( b2ChainShape ) );
++			// Chains past the count of the image free their indices, and new slots start zeroed so
++			// free slots have NULL pointers
++			int heldCount = world->chainShapes.count;
++			b2FreeChainsFrom( world, chainCount );
++			b2Array_Reserve( world->chainShapes, chainCount );
++			if ( chainCount > heldCount )
++			{
++				memset( world->chainShapes.data + heldCount, 0, ( chainCount - heldCount ) * sizeof( b2ChainShape ) );
++			}
++			world->chainShapes.count = chainCount;
+ 		}
+ 
+ 		for ( int i = 0; i < chainCount && r->ok; ++i )
+ 		{
+ 			b2ChainShape* chain = world->chainShapes.data + i;
++
++			// A slot keeps the indices it holds while they have the length of the image
++			int* heldIndices = chain->id != B2_NULL_INDEX ? chain->shapeIndices : NULL;
++			int heldSegments = chain->segmentCount;
+ 			chain->id = b2SnapR_I32( r );
+ 			chain->bodyId = b2SnapR_I32( r );
+ 			chain->nextChainId = b2SnapR_I32( r );
+@@ -728,16 +954,23 @@
+ 				if ( b2SnapCheckCount( r, chain->segmentCount, (int)sizeof( int ),
+ 									   (int)sizeof( int ) ) == false )
+ 				{
++					b2Free( heldIndices, heldSegments * sizeof( int ) );
++					chain->shapeIndices = NULL;
+ 					r->ok = false;
+ 					break;
+ 				}
+-				// Live slot: allocate and copy heap arrays
+-				chain->shapeIndices = b2Alloc( chain->segmentCount * (int)sizeof( int ) );
++				if ( heldIndices == NULL || heldSegments != chain->segmentCount )
++				{
++					b2Free( heldIndices, heldSegments * sizeof( int ) );
++					heldIndices = b2Alloc( chain->segmentCount * (int)sizeof( int ) );
++				}
++				chain->shapeIndices = heldIndices;
+ 				b2SnapR_Bytes( r, chain->shapeIndices, chain->segmentCount * (int)sizeof( int ) );
+ 			}
+ 			else
+ 			{
+-				// Free slot must have NULL pointers; zero init above handles this
++				// Free slot must have NULL pointers
++				b2Free( heldIndices, heldSegments * sizeof( int ) );
+ 				chain->shapeIndices = NULL;
+ 			}
+ 		}
+@@ -745,10 +978,6 @@
+ 
+ 	// Step 6: sensors
+ 	{
+-		// Destroy the shell's sensors array
+-		b2Array_Destroy( world->sensors );
+-		b2Array_Create( world->sensors );
+-
+ 		// Each sensor writes shapeId plus 3 array counts
+ 		int sensorCount = b2SnapR_I32( r );
+ 		if ( r->ok && b2SnapCheckCount( r, sensorCount, (int)sizeof( b2Sensor ),
+@@ -758,19 +987,22 @@
+ 		}
+ 		if ( r->ok )
+ 		{
+-			b2Array_Resize( world->sensors, sensorCount );
+-			// Zero so inner array headers start clean
+-			memset( world->sensors.data, 0, sensorCount * sizeof( b2Sensor ) );
++			// Sensors past the count of the image free their arrays, and new slots start zeroed so
++			// their inner array headers are clean
++			int heldCount = world->sensors.count;
++			b2FreeSensorsFrom( world, sensorCount );
++			b2Array_Reserve( world->sensors, sensorCount );
++			if ( sensorCount > heldCount )
++			{
++				memset( world->sensors.data + heldCount, 0, ( sensorCount - heldCount ) * sizeof( b2Sensor ) );
++			}
++			world->sensors.count = sensorCount;
+ 		}
+ 
+ 		for ( int i = 0; i < sensorCount && r->ok; ++i )
+ 		{
+ 			b2Sensor* s = world->sensors.data + i;
+ 			s->shapeId = b2SnapR_I32( r );
+-			// Re-init inner arrays then fill them
+-			b2Array_Create( s->hits );
+-			b2Array_Create( s->overlaps1 );
+-			b2Array_Create( s->overlaps2 );
+ 			b2DesPodArray( r, s->hits );
+ 			b2DesPodArray( r, s->overlaps1 );
+ 			b2DesPodArray( r, s->overlaps2 );
+@@ -779,10 +1011,6 @@
+ 
+ 	// Step 7: islands
+ 	{
+-		// Destroy the shell's islands array
+-		b2Array_Destroy( world->islands );
+-		b2Array_Create( world->islands );
+-
+ 		// Each island writes 4 ints plus 3 array counts
+ 		int islandCount = b2SnapR_I32( r );
+ 		if ( r->ok && b2SnapCheckCount( r, islandCount, (int)sizeof( b2Island ),
+@@ -792,8 +1020,16 @@
+ 		}
+ 		if ( r->ok )
+ 		{
+-			b2Array_Resize( world->islands, islandCount );
+-			memset( world->islands.data, 0, islandCount * sizeof( b2Island ) );
++			// Islands past the count of the image hand their arrays to the kept memory, and new slots
++			// start zeroed
++			int heldCount = world->islands.count;
++			b2SpareIslandsFrom( world, islandCount );
++			b2Array_Reserve( world->islands, islandCount );
++			if ( islandCount > heldCount )
++			{
++				memset( world->islands.data + heldCount, 0, ( islandCount - heldCount ) * sizeof( b2Island ) );
++			}
++			world->islands.count = islandCount;
+ 		}
+ 
+ 		for ( int i = 0; i < islandCount && r->ok; ++i )
+@@ -803,12 +1039,15 @@
+ 			island->localIndex = b2SnapR_I32( r );
+ 			island->islandId = b2SnapR_I32( r );
+ 			island->constraintRemoveCount = b2SnapR_I32( r );
+-			b2Array_Create( island->bodies );
+-			b2Array_Create( island->contacts );
+-			b2Array_Create( island->joints );
+-			b2DesPodArray( r, island->bodies );
+-			b2DesPodArray( r, island->contacts );
+-			b2DesPodArray( r, island->joints );
++			b2DesSlotArray( r, world, island->bodies );
++			b2DesSlotArray( r, world, island->contacts );
++			b2DesSlotArray( r, world, island->joints );
++
++			// A free island keeps no arrays, as Box2D frees them when it frees the island
++			if ( r->ok && island->setIndex == B2_NULL_INDEX )
++			{
++				b2SpareIsland( world, island );
++			}
+ 		}
+ 	}
+ 
+@@ -816,7 +1055,7 @@
+ 	{
+ 		b2BroadPhase* bp = &world->broadPhase;
+ 
+-		// Trees: the shell already allocated tree nodes; free them and replace
++		// Trees: the nodes and proxies that the world holds take the image
+ 		for ( int t = 0; t < b2_bodyTypeCount; ++t )
+ 		{
+ 			b2DesTree( r, &bp->trees[t] );
+@@ -976,8 +1215,6 @@
+ 	// Point of no return. The slot, generation, and host wiring are kept, so held ids
+ 	// resolve into the rebuilt world. A truncated payload past here leaves the world
+ 	// unusable and the caller must destroy it.
+-	b2FreeLiveSimElements( world );
+-
+ 	return b2DeserializeIntoShell( r, world );
+ }
+ 
+--- a/src/physics_world.c
++++ b/src/physics_world.c
+@@ -395,6 +395,12 @@
+ 		b2Array_Destroy( world->islands.data[i].joints );
+ 	}
+ 	b2Array_Destroy( world->islands );
++
++	for ( int i = 0; i < world->snapshotSpares.count; ++i )
++	{
++		b2Free( world->snapshotSpares.data[i].data, world->snapshotSpares.data[i].bytes );
++	}
++	b2Array_Destroy( world->snapshotSpares );
+ 
+ 	// Destroy solver sets
+ 	int setCapacity = world->solverSets.count;
+--- a/src/physics_world.h
++++ b/src/physics_world.h
+@@ -26,6 +26,17 @@
+ b2DeclareArray( b2SensorEndTouchEvent );
+ b2DeclareArray( b2TaskContext );
+ 
++// The memory of an inner array that a restore took from a slot, which a later restore hands to a
++// slot that needs an array of the same element size again.
++typedef struct b2SnapshotSpare
++{
++	void* data;
++	int bytes;
++	int elementSize;
++} b2SnapshotSpare;
++
++b2DeclareArray( b2SnapshotSpare );
++
+ // Per thread task storage
+ typedef struct b2TaskContext
+ {
+@@ -109,6 +120,10 @@
+ 	// Persistent islands
+ 	b2Array( b2Island ) islands;
+ 
++	// The inner arrays of the islands and solver sets that a restore took from slots the image
++	// leaves free, so a world that alternates between snapshots allocates them only once
++	b2Array( b2SnapshotSpare ) snapshotSpares;
++
+ 	b2IdPool shapeIdPool;
+ 	b2IdPool chainIdPool;
+ 

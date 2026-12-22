@@ -87,10 +87,10 @@ void Simulation2D::prepareOneWayPlatforms(float deltaSeconds) {
     }
 
     contactFilter.collectStanding(*this);
-    std::erase_if(droppingBodies, [](const auto& body) { return body.second <= 0.0F || !b2Body_IsValid(b2LoadBodyId(body.first)); });
+    std::erase_if(droppingBodies, [](const DroppingBody& dropping) { return dropping.seconds <= 0.0F || !b2Body_IsValid(b2LoadBodyId(dropping.body)); });
 
-    for (auto& [body, seconds] : droppingBodies) {
-        seconds -= deltaSeconds;
+    for (DroppingBody& dropping : droppingBodies) {
+        dropping.seconds -= deltaSeconds;
     }
 }
 
@@ -263,10 +263,10 @@ std::uint64_t Simulation2D::computeStateHash() const {
             hash.mix(std::bit_cast<std::uint32_t>(value));
         }
 
-        const auto dropping = droppingBodies.find(body);
+        const auto dropping = std::ranges::find(droppingBodies, body, &DroppingBody::body);
         hash.mix(dropping != droppingBodies.end() ? 1U : 0U);
         if (dropping != droppingBodies.end()) {
-            hash.mix(std::bit_cast<std::uint32_t>(dropping->second));
+            hash.mix(std::bit_cast<std::uint32_t>(dropping->seconds));
         }
 
         readOwnJoints(id);
@@ -306,9 +306,9 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     StateBytes2D::write(bytes, settings);
     StateBytes2D::write(bytes, lastStep);
     StateBytes2D::write(bytes, static_cast<std::uint64_t>(droppingBodies.size()));
-    for (const auto& [body, seconds] : droppingBodies) {
-        StateBytes2D::write(bytes, toLocalId(body));
-        StateBytes2D::write(bytes, seconds);
+    for (const DroppingBody& dropping : droppingBodies) {
+        StateBytes2D::write(bytes, toLocalId(dropping.body));
+        StateBytes2D::write(bytes, dropping.seconds);
     }
 }
 
@@ -392,7 +392,7 @@ bool Simulation2D::readDroppingBodies(std::span<const std::byte> bytes) {
             return false;
         }
 
-        droppingBodies[toWorldId(body)] = seconds;
+        droppingBodies.push_back({.body = toWorldId(body), .seconds = seconds});
     }
 
     return bytes.empty();
@@ -469,7 +469,7 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
 
 void Simulation2D::destroyBody(BodyId id) {
     b2DestroyBody(b2LoadBodyId(id));
-    droppingBodies.erase(id);
+    std::erase_if(droppingBodies, [id](const DroppingBody& dropping) { return dropping.body == id; });
     fastBodies.erase(id);
     bodyShapes.erase(id);
 }
@@ -682,7 +682,13 @@ void Simulation2D::turnBody(BodyId id, Push which, float value, bool wake) {
 }
 
 void Simulation2D::setDroppingThrough(BodyId id, float seconds) {
-    droppingBodies[id] = seconds;
+    const auto dropping = std::ranges::find(droppingBodies, id, &DroppingBody::body);
+    if (dropping != droppingBodies.end()) {
+        dropping->seconds = seconds;
+    } else {
+        droppingBodies.push_back({.body = id, .seconds = seconds});
+    }
+
     b2Body_SetAwake(b2LoadBodyId(id), true);
 }
 

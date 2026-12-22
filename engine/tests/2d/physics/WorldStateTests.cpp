@@ -257,4 +257,41 @@ TEST_F(PhysicsWorldState2DTest, SavesIntoAStateThatKeptItsMemoryWithoutAllocatin
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// A game that rolls back restores whichever of its recent states a late input names and steps from it, so restores that alternate between a state of a falling pile and a state of a settled one, whose sizes differ, allocate nothing once the world took each of them, and each restore gives its state back.
+TEST_F(PhysicsWorldState2DTest, AlternatesRestoresBetweenStatesOfOtherSizesWithoutAllocating) {
+    Scene scene(backend);
+    Fluid2D water(scene.world, {.maxParticles = 100});
+    ASSERT_GT(water.fill({.x = -560.0F, .y = 300.0F, .width = 40.0F, .height = 40.0F}), 0U);
+    scene.run(5);
+    World2D::State falling;
+    scene.world.save(falling);
+    const std::uint64_t fallingHash = scene.world.computeStateHash();
+    scene.run(235);
+    scene.hero.dropThrough(0.2F);
+    World2D::State settled;
+    scene.world.save(settled);
+    const std::uint64_t settledHash = scene.world.computeStateHash();
+
+    // clang-format off
+    const auto restore = [&](const World2D::State& state) {
+        scene.run(3);
+        const test::AllocationTracker tracker;
+        scene.world.restore(state);
+        return tracker.getTotal();
+    };
+    // clang-format on
+
+    for (int round = 0; round < 3; ++round) {
+        (void)restore(falling);
+        (void)restore(settled);
+    }
+
+    for (int round = 0; round < 3; ++round) {
+        EXPECT_EQ(restore(falling), 0U);
+        EXPECT_EQ(scene.world.computeStateHash(), fallingHash);
+        EXPECT_EQ(restore(settled), 0U);
+        EXPECT_EQ(scene.world.computeStateHash(), settledHash);
+    }
+}
+
 } // namespace haylen::physics2d

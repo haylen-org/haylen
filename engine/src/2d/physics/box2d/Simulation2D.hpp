@@ -2,6 +2,7 @@
 
 #include <box2d/box2d.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -91,7 +92,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     void turnBody(BodyId id, Push which, float value, bool wake) override;
     void setDroppingThrough(BodyId id, float seconds) override;
     [[nodiscard]] bool isDroppingThrough(BodyId id) const override {
-        return droppingBodies.contains(id);
+        return std::ranges::find(droppingBodies, id, &DroppingBody::body) != droppingBodies.end();
     }
     [[nodiscard]] const BodyShape& getBodyShape(BodyId id) const override {
         return bodyShapes.at(id);
@@ -181,6 +182,12 @@ class Simulation2D final : public physics2d::Simulation2D {
     // The bits of a stored id of Box2D that name its world, which the hashes and the saved state leave out, so two simulations built in the same order agree.
     static constexpr std::uint64_t kWorldBits = std::uint64_t{0xFFFF} << 16;
 
+    // A body that drops through the one-way parts it touches for the seconds it has left.
+    struct DroppingBody {
+        std::uint64_t body = 0;
+        float seconds = 0.0F;
+    };
+
     // A part of a body with what it keeps for the simulation, the child of a compound that it belongs to.
     struct KeptPart {
         b2ShapeId part{};
@@ -251,7 +258,7 @@ class Simulation2D final : public physics2d::Simulation2D {
 
     // The pre-solve callback of Box2D reads these and the contact handler while the world steps, maybe on several threads, so they only change between steps.
     std::unordered_map<std::uint64_t, OneWayPlatform> oneWayShapes;
-    std::unordered_map<std::uint64_t, float> droppingBodies;
+    std::vector<DroppingBody> droppingBodies;
     std::unordered_map<std::uint64_t, BodyShape> bodyShapes;
 
     // The bodies made with fast rotation, which Box2D does not report.
