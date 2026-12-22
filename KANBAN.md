@@ -19851,7 +19851,7 @@ Hoje o player troca um dispositivo de GPU perdido por um novo e reinicia o app n
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** [KB-506](#kb-506)
-- **Progress:** Partes 1 e 2 na `main`: a acessibilidade e as views nativas das superfícies da UI no núcleo. Falta: os hosts de cada plataforma e a parte 3.
+- **Progress:** Partes 1 e 2 na `main`: a acessibilidade e as views nativas das superfícies da UI no núcleo. Falta: os hosts das árvores de acessibilidade das saídas em cada plataforma (macOS e Windows por uma parte de `sdl::Runtime::Parts`, Linux por AT-SPI, a web pelo documento do popup, Android pela view da Presentation e iOS pelas janelas das telas externas onde o UIKit permitir) e a parte 3.
 
 #### Description
 
