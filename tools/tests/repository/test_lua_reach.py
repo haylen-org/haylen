@@ -78,7 +78,7 @@ class LuaReachTest:
             "haylen/localization/Calendar.hpp": "The date pickers count the days of the Gregorian calendar with it, which Lua counts with `os.time` and `os.date`.",
             "haylen/localization/FormatterRules.hpp": "The providers of the formatter check their arguments with it, and Lua reaches the formatter through `haylen.localization`.",
             "haylen/localization/PluralRules.hpp": "The catalogs pick the plural forms of the CLDR with it, and Lua reaches them through `localization.pluralCategory`, which asks the catalogs.",
-            "haylen/net/HttpClient.hpp": "Lua sends HTTP requests with the module `http`.",
+            "haylen/net/Http.hpp": "Lua sends HTTP requests with the module `http`.",
             "haylen/platform/PixelDensityCap.hpp": "The platform caps the drawable of the window with it, which Lua asks for with `window.maxPixelDensity`.",
             "haylen/platform/SystemFont.hpp": "The runtime of a platform hands the faces of the system to the font library, which Lua reaches by its families.",
             "haylen/platform/WindowStyle.hpp": "The platform turns the options of the window into its decorations, which Lua sets through the functions of `haylen.window`.",

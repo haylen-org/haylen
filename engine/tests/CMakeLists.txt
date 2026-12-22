@@ -369,7 +369,7 @@ set(HAYLEN_TEST_SOURCES
   net/CommandHistoryTests.cpp
   net/ConnectTokenTests.cpp
   net/ContractWebSocketTests.cpp
-  net/HttpClientTests.cpp
+  net/HttpTests.cpp
   net/LocalNetworkTests.cpp
   net/MatchClockTests.cpp
   net/MessageFramingTests.cpp

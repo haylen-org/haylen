@@ -12,7 +12,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 #include "support/ContentServer.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -20,32 +20,32 @@
 
 namespace haylen::net {
 
-class HttpClientTest : public ::testing::Test {
+class HttpTest : public ::testing::Test {
   protected:
     static constexpr std::size_t kFileSize = 300 * 1024;
     static constexpr std::string_view kHint = "The project lacks network access.";
 
     struct Outcome {
-        std::optional<HttpClient::Head> head;
+        std::optional<Http::Head> head;
         std::string body;
-        std::vector<HttpClient::Progress> progress;
-        std::optional<HttpClient::Failure> failure;
+        std::vector<Http::Progress> progress;
+        std::optional<Http::Failure> failure;
         bool done = false;
     };
 
-    HttpClientTest() {
+    HttpTest() {
         const std::vector<std::uint8_t> bytes = test::TestFiles::randomBytes(kFileSize, 7);
         file.assign(bytes.begin(), bytes.end());
         folder.write("files/data.bin", file);
     }
 
-    HttpClient::Transfer stream(HttpClient::Request request, Outcome& outcome, HttpClient::Options options = {}) {
+    Http::Transfer stream(Http::Request request, Outcome& outcome, Http::Options options = {}) {
         // clang-format off
         return client.stream(std::move(request), {
-            .onHead = [&outcome](const HttpClient::Head& head) { outcome.head = head; },
+            .onHead = [&outcome](const Http::Head& head) { outcome.head = head; },
             .onChunk = [&outcome](std::string_view chunk) { outcome.body.append(chunk); },
-            .onProgress = [&outcome](const HttpClient::Progress& progress) { outcome.progress.push_back(progress); },
-            .onComplete = [&outcome](std::optional<HttpClient::Failure> failure) {
+            .onProgress = [&outcome](const Http::Progress& progress) { outcome.progress.push_back(progress); },
+            .onComplete = [&outcome](std::optional<Http::Failure> failure) {
                 outcome.failure = std::move(failure);
                 outcome.done = true;
             },
@@ -53,7 +53,7 @@ class HttpClientTest : public ::testing::Test {
         // clang-format on
     }
 
-    Outcome run(HttpClient::Request request) {
+    Outcome run(Http::Request request) {
         Outcome outcome;
         stream(std::move(request), outcome);
         if (!pumpUntil([&outcome] { return outcome.done; })) {
@@ -86,12 +86,12 @@ class HttpClientTest : public ::testing::Test {
     test::ContentServer server{folder.getPath()};
     std::vector<std::string> errors;
     core::JobSystem jobs{[this](const std::string& error) { errors.push_back(error); }};
-    HttpClient client{jobs, std::string(kHint)};
+    Http client{jobs, std::string(kHint)};
 };
 
-TEST_F(HttpClientTest, SendsARequestAndAnswersTheWholeResponse) {
-    std::optional<HttpClient::Result> result;
-    client.send({.url = url()}, [&result](HttpClient::Result value) { result = std::move(value); });
+TEST_F(HttpTest, SendsARequestAndAnswersTheWholeResponse) {
+    std::optional<Http::Result> result;
+    client.send({.url = url()}, [&result](Http::Result value) { result = std::move(value); });
 
     ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
     ASSERT_FALSE(result->failure) << result->failure->message;
@@ -102,7 +102,7 @@ TEST_F(HttpClientTest, SendsARequestAndAnswersTheWholeResponse) {
     EXPECT_EQ(result->response->body, file);
 }
 
-TEST_F(HttpClientTest, StreamsTheBodyInPiecesAfterTheHead) {
+TEST_F(HttpTest, StreamsTheBodyInPiecesAfterTheHead) {
     const Outcome outcome = run({.url = url()});
 
     ASSERT_FALSE(outcome.failure) << outcome.failure->message;
@@ -116,10 +116,10 @@ TEST_F(HttpClientTest, StreamsTheBodyInPiecesAfterTheHead) {
 }
 
 // A status of an error is still a response, which the app reads, and never a failure of the request.
-TEST_F(HttpClientTest, AnswersAStatusOfAnErrorAsAResponse) {
+TEST_F(HttpTest, AnswersAStatusOfAnErrorAsAResponse) {
     server.setStatus("files/data.bin", 404);
-    std::optional<HttpClient::Result> result;
-    client.send({.url = url()}, [&result](HttpClient::Result value) { result = std::move(value); });
+    std::optional<Http::Result> result;
+    client.send({.url = url()}, [&result](Http::Result value) { result = std::move(value); });
 
     ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
     ASSERT_FALSE(result->failure) << result->failure->message;
@@ -128,65 +128,65 @@ TEST_F(HttpClientTest, AnswersAStatusOfAnErrorAsAResponse) {
     EXPECT_FALSE(result->response->head.isOk());
 }
 
-TEST_F(HttpClientTest, ReportsAServerThatCannotBeReachedWithTheHint) {
+TEST_F(HttpTest, ReportsAServerThatCannotBeReachedWithTheHint) {
     const std::string closed = "http://127.0.0.1:" + std::to_string(test::LoopbackServer::findRefusedPort()) + "/data.bin";
     const Outcome outcome = run({.url = closed});
 
     ASSERT_TRUE(outcome.failure);
-    EXPECT_EQ(outcome.failure->code, HttpClient::Failure::Code::Offline);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::Offline);
     EXPECT_TRUE(outcome.failure->message.ends_with(kHint)) << outcome.failure->message;
 }
 
-TEST_F(HttpClientTest, ReportsAConnectionThatEndsDuringTheBody) {
+TEST_F(HttpTest, ReportsAConnectionThatEndsDuringTheBody) {
     server.dropAfter(10000);
     const Outcome outcome = run({.url = url()});
 
     ASSERT_TRUE(outcome.failure);
-    EXPECT_EQ(outcome.failure->code, HttpClient::Failure::Code::Interrupted);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::Interrupted);
     EXPECT_EQ(outcome.body, file.substr(0, outcome.body.size()));
 }
 
-TEST_F(HttpClientTest, EndsARequestThatTakesLongerThanItsTimeout) {
+TEST_F(HttpTest, EndsARequestThatTakesLongerThanItsTimeout) {
     server.setStalls(true);
     const Outcome outcome = run({.url = url(), .timeout = std::chrono::milliseconds(200)});
 
     ASSERT_TRUE(outcome.failure);
-    EXPECT_EQ(outcome.failure->code, HttpClient::Failure::Code::Timeout);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::Timeout);
 }
 
-TEST_F(HttpClientTest, RefusesABodyLargerThanTheRequestTakes) {
+TEST_F(HttpTest, RefusesABodyLargerThanTheRequestTakes) {
     const Outcome outcome = run({.url = url(), .maxResponseBytes = 1024});
 
     ASSERT_TRUE(outcome.failure);
-    EXPECT_EQ(outcome.failure->code, HttpClient::Failure::Code::TooLarge);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::TooLarge);
 }
 
-TEST_F(HttpClientTest, RefusesATimeoutThatIsNotLongerThanZero) {
+TEST_F(HttpTest, RefusesATimeoutThatIsNotLongerThanZero) {
     const Outcome outcome = run({.url = url(), .timeout = std::chrono::milliseconds(0)});
 
     ASSERT_TRUE(outcome.failure);
-    EXPECT_EQ(outcome.failure->code, HttpClient::Failure::Code::Invalid);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::Invalid);
     EXPECT_TRUE(server.getExchanges().empty());
 }
 
-TEST_F(HttpClientTest, CancelsFromAnotherThread) {
+TEST_F(HttpTest, CancelsFromAnotherThread) {
     server.setStalls(true);
     Outcome outcome;
-    const HttpClient::Transfer transfer = stream({.url = url()}, outcome);
+    const Http::Transfer transfer = stream({.url = url()}, outcome);
     EXPECT_TRUE(transfer.isActive());
     std::thread([transfer] { transfer.cancel(); }).join();
 
     ASSERT_TRUE(pumpUntil([&outcome] { return outcome.done; }));
     ASSERT_TRUE(outcome.failure);
-    EXPECT_EQ(outcome.failure->code, HttpClient::Failure::Code::Cancelled);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::Cancelled);
     EXPECT_FALSE(transfer.isActive());
 }
 
-TEST_F(HttpClientTest, StopsARequestWhoseOwnerEndedWithoutCallingIt) {
+TEST_F(HttpTest, StopsARequestWhoseOwnerEndedWithoutCallingIt) {
     server.setDelay(200);
     core::LifetimeSource owner;
     Outcome outcome;
-    const HttpClient::Transfer transfer = stream({.url = url()}, outcome, {.owner = owner.getLifetime()});
+    const Http::Transfer transfer = stream({.url = url()}, outcome, {.owner = owner.getLifetime()});
     owner.end();
 
     ASSERT_TRUE(pumpUntil([&transfer] { return !transfer.isActive(); }));
@@ -196,10 +196,10 @@ TEST_F(HttpClientTest, StopsARequestWhoseOwnerEndedWithoutCallingIt) {
 }
 
 // A completion of the app that throws reaches the engine as an error instead of a line of the log.
-TEST_F(HttpClientTest, ReportsACompletionThatThrowsToTheEngine) {
+TEST_F(HttpTest, ReportsACompletionThatThrowsToTheEngine) {
     bool called = false;
     // clang-format off
-    client.send({.url = url()}, [&called](const HttpClient::Result&) {
+    client.send({.url = url()}, [&called](const Http::Result&) {
         called = true;
         throw std::runtime_error("The completion failed on purpose.");
     });
@@ -210,12 +210,12 @@ TEST_F(HttpClientTest, ReportsACompletionThatThrowsToTheEngine) {
     EXPECT_NE(errors[0].find("The completion failed on purpose."), std::string::npos);
 }
 
-TEST_F(HttpClientTest, LetsGoOfTheCallbacksOfARequestThatNeverCompletesWhenItEnds) {
+TEST_F(HttpTest, LetsGoOfTheCallbacksOfARequestThatNeverCompletesWhenItEnds) {
     server.setStalls(true);
     const auto sentinel = std::make_shared<int>(0);
     {
-        HttpClient ending(jobs);
-        const HttpClient::Transfer transfer = ending.stream({.url = url()}, {.onComplete = [sentinel](std::optional<HttpClient::Failure>) {}});
+        Http ending(jobs);
+        const Http::Transfer transfer = ending.stream({.url = url()}, {.onComplete = [sentinel](std::optional<Http::Failure>) {}});
         ASSERT_TRUE(pumpUntil([this] { return server.getAnswering() > 0; }));
         transfer.cancel();
     }

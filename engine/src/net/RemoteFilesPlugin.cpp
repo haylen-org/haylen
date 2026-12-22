@@ -7,7 +7,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 #include "haylen/platform/NetworkClient.hpp"
 #include "haylen/port/Contract.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -31,7 +31,7 @@ void RemoteFilesPlugin::define(core::PluginDefinition& definition) {
 // A storage that refuses the app has no room for the caches, so the files refuse to open there with the reason. A platform without threads besides the frame thread, such as a page, reads the files only once their bytes arrived.
 void RemoteFilesPlugin::start(core::Engine& engine) {
     const platform::NetworkClient network(networkObject);
-    client = std::make_unique<HttpClient>(engine.getJobs(), network.isPresent() ? std::string(network.getRequirement()) : std::string());
+    client = std::make_unique<Http>(engine.getJobs(), network.isPresent() ? std::string(network.getRequirement()) : std::string());
     storage::UserStorage& storage = engine.getStorage();
     const std::string refusal = storage.isAvailable() ? std::string() : std::string("The storage of the app is unavailable, so files of the network have no room for their caches.");
     files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = engine.getJobs(), .client = *client, .owner = getLifetime(), .folder = refusal.empty() ? storage.getRoot() : std::filesystem::path(), .refusal = refusal, .waits = port::Contract::hasThreads()});

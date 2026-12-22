@@ -190,7 +190,7 @@ end
 
 ### HTTP from C++
 
-A C++ app sends its requests through `haylen::net::HttpClient`, which runs on the event loop of the engine and the same HTTP stack of each platform as the client of Lua, with no thread for each request. Make one client from the job system of the engine and keep it while the app sends requests. Destroying it ends every request that it still runs, without calling their callbacks.
+A C++ app sends its requests through `haylen::net::Http`, which runs on the event loop of the engine and the same HTTP stack of each platform as the client of Lua, with no thread for each request. Make one client from the job system of the engine and keep it while the app sends requests. Destroying it ends every request that it still runs, without calling their callbacks.
 
 - The function `send(request, done, options)` answers with the whole response, whose body the client holds in memory up to `maxResponseBytes`.
 - The function `stream(request, callbacks, options)` calls `onHead` first, then `onChunk` with each piece of the body as it arrives and `onProgress` after each piece, and `onComplete` once at the end, so a large body never sits in memory whole.
@@ -201,7 +201,7 @@ Every callback runs on the frame thread. A status such as `404` is a response, a
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 
 class Leaderboard final {
   public:
@@ -209,7 +209,7 @@ class Leaderboard final {
 
     void load() {
         // clang-format off
-        http.send({.url = "https://api.example.com/scores", .timeout = std::chrono::seconds(10)}, [this](haylen::net::HttpClient::Result result) {
+        http.send({.url = "https://api.example.com/scores", .timeout = std::chrono::seconds(10)}, [this](haylen::net::Http::Result result) {
             if (result.failure) {
                 haylen::core::Log::warning("The scores did not load. {}", result.failure->message);
                 return;
@@ -222,7 +222,7 @@ class Leaderboard final {
 
   private:
     haylen::core::LifetimeSource lifetime;
-    haylen::net::HttpClient http;
+    haylen::net::Http http;
     std::string scores;
 };
 ```

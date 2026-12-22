@@ -18,7 +18,7 @@ class JobSystem;
 
 namespace haylen::net {
 
-class HttpClient;
+class Http;
 
 // Opens files of the network by their `http` and `https` addresses as `RemoteFile` readers, whose requests go to one HTTP client on the frame thread while its owner lasts and whose caches live in one folder. The `RemoteFilesPlugin` keeps the files of the app, which it serves as the file systems of the schemes `http` and `https`. Where the platform has no threads besides the frame thread, such as on a page, no read waits for its bytes: an open returns a file only once its server answered, and work that reads it runs again once its bytes arrived, through `RemoteFile::run` or the asynchronous loads of `assets::Manager`.
 class RemoteFiles final {
@@ -26,7 +26,7 @@ class RemoteFiles final {
     // The jobs and the client of the requests, the owner whose end drops every request that waits to start, the folder of the caches, the reason why the app cannot open files of the network, empty where it can, and whether a read may wait for its bytes, which only a platform with threads besides the frame thread allows.
     struct Setup {
         core::JobSystem& jobs;
-        HttpClient& client;
+        Http& client;
         core::Lifetime owner;
         std::filesystem::path folder;
         std::string refusal;

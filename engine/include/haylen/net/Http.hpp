@@ -25,7 +25,7 @@ class JobSystem;
 namespace haylen::net {
 
 // Sends HTTP and HTTPS requests on the event loop of the engine, without a thread for each request, through the HTTP stack of each platform: the URL Loading System on iOS, tvOS and Mac Catalyst, the stack of Android, the fetch of the page on the web and a client of its own on macOS, Windows and Linux. Every callback runs on the frame thread, in the poll of the event loop at the start of a frame, and never after the owner of its request ended. Destroying the client ends every request it still runs without calling their callbacks.
-class HttpClient final {
+class Http final {
   public:
     using Headers = std::vector<std::pair<std::string, std::string>>;
 
@@ -122,7 +122,7 @@ class HttpClient final {
         [[nodiscard]] bool isActive() const;
 
       private:
-        friend class HttpClient;
+        friend class Http;
         struct State;
 
         explicit Transfer(std::shared_ptr<State> transferState) noexcept : state(std::move(transferState)) {}
@@ -131,11 +131,11 @@ class HttpClient final {
     };
 
     // The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
-    explicit HttpClient(core::JobSystem& owningJobs, std::string hint = {});
-    ~HttpClient();
+    explicit Http(core::JobSystem& owningJobs, std::string hint = {});
+    ~Http();
 
-    HttpClient(const HttpClient&) = delete;
-    HttpClient& operator=(const HttpClient&) = delete;
+    Http(const Http&) = delete;
+    Http& operator=(const Http&) = delete;
 
     // Sends a request and answers with the whole response, whose body the client holds in memory up to the maximum size of the request.
     Transfer send(Request request, std::function<void(Result)> done, Options options = kDefaultOptions);
@@ -167,11 +167,11 @@ class HttpClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::net::HttpClient::Redirects> : EnumTable<haylen::net::HttpClient::Redirects> {
+template <> struct EnumNames<haylen::net::Http::Redirects> : EnumTable<haylen::net::Http::Redirects> {
     static constexpr std::array<Entry, 3> kNames{{{"follow", Value::Follow}, {"manual", Value::Manual}, {"error", Value::Error}}};
 };
 
-template <> struct EnumNames<haylen::net::HttpClient::Failure::Code> : EnumTable<haylen::net::HttpClient::Failure::Code> {
+template <> struct EnumNames<haylen::net::Http::Failure::Code> : EnumTable<haylen::net::Http::Failure::Code> {
     static constexpr std::array<Entry, 10> kNames{{{"invalid", Value::Invalid}, {"unavailable", Value::Unavailable}, {"offline", Value::Offline}, {"interrupted", Value::Interrupted}, {"tls", Value::Tls}, {"timeout", Value::Timeout}, {"cancelled", Value::Cancelled}, {"tooLarge", Value::TooLarge}, {"redirect", Value::Redirect}, {"callback", Value::Callback}}};
 };
 

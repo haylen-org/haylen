@@ -20,7 +20,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SerialQueue.hpp"
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFiles.hpp"
 
 namespace haylen::net {
@@ -32,7 +32,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         std::uint64_t nextBlock = 0;
         std::uint64_t endBlock = 0;
         std::vector<std::uint8_t> gathered;
-        HttpClient::Transfer transfer;
+        Http::Transfer transfer;
         std::chrono::steady_clock::time_point lastBytes;
         bool probe = false;
         bool rejected = false;
@@ -60,7 +60,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     // A source that reads forward keeps one connection for as long as it sends, so no request has a deadline of its own: a ranged request that sends nothing for the timeout of the options stops and is asked for again, and a read that waits has the timeout as its deadline.
     static constexpr std::chrono::hours kStreamDeadline{24 * 365};
 
-    State(core::JobSystem& owningJobs, HttpClient& httpClient, core::Lifetime lifetime, bool canWait, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), waits(canWait), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(wanted.cacheBytes / kBlockBytes), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
+    State(core::JobSystem& owningJobs, Http& httpClient, core::Lifetime lifetime, bool canWait, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), waits(canWait), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(wanted.cacheBytes / kBlockBytes), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
 
     void openCache() {
         std::filesystem::create_directories(path.parent_path());
@@ -107,7 +107,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
     // Starts a request on the frame thread, where the client runs. A later request names the version of the file that the first one found, so a file that changed on its server answers whole instead of mixing two versions.
     void begin(const std::shared_ptr<Fetch>& fetch, std::uint64_t first, std::uint64_t last) {
-        HttpClient::Request request{.url = address};
+        Http::Request request{.url = address};
         {
             const std::scoped_lock lock(mutex);
             if (failure || owner.isEnded()) {
@@ -125,15 +125,15 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         const std::shared_ptr<State> self = shared_from_this();
 
         // clang-format off
-        HttpClient::Callbacks callbacks{
-            .onHead = [self, fetch](const HttpClient::Head& head) { self->receiveHead(*fetch, head); },
+        Http::Callbacks callbacks{
+            .onHead = [self, fetch](const Http::Head& head) { self->receiveHead(*fetch, head); },
             .onChunk = [self, fetch](std::string_view chunk) { self->receiveBytes(*fetch, chunk); },
             .onProgress = {},
-            .onComplete = [self, fetch](std::optional<HttpClient::Failure> ended) { self->complete(fetch, std::move(ended)); },
+            .onComplete = [self, fetch](std::optional<Http::Failure> ended) { self->complete(fetch, std::move(ended)); },
         };
         // clang-format on
 
-        HttpClient::Transfer transfer = client.stream(std::move(request), std::move(callbacks), {.owner = owner});
+        Http::Transfer transfer = client.stream(std::move(request), std::move(callbacks), {.owner = owner});
         const std::scoped_lock lock(mutex);
         fetch->transfer = transfer;
         if (failure || fetch->stalled) {
@@ -141,7 +141,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
     }
 
-    void receiveHead(Fetch& fetch, const HttpClient::Head& head) {
+    void receiveHead(Fetch& fetch, const Http::Head& head) {
         const std::scoped_lock lock(mutex);
         if (failure) {
             return;
@@ -170,7 +170,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     }
 
     // A ranged answer serves every offset of a file of a known size, a whole answer with a size sends the file from its start, which must fit the cache, and a whole answer without a size is a live source.
-    void readKind(Fetch& fetch, const HttpClient::Head& head) {
+    void readKind(Fetch& fetch, const Http::Head& head) {
         if (!head.isOk()) {
             fetch.rejected = true;
             fetch.transfer.cancel();
@@ -268,7 +268,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     }
 
     // A ranged request that failed gives its blocks back, so a read that waits asks for them again after a pause that grows with every failure in a row. A source that reads forward ends with its connection: a live source where it ended, and a whole file with a failure.
-    void complete(const std::shared_ptr<Fetch>& fetch, std::optional<HttpClient::Failure> ended) {
+    void complete(const std::shared_ptr<Fetch>& fetch, std::optional<Http::Failure> ended) {
         const std::scoped_lock lock(mutex);
         std::erase(fetches, fetch);
         changed.notify_all();
@@ -311,7 +311,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
     }
 
-    void completeForward(Fetch& fetch, const std::optional<HttpClient::Failure>& ended) {
+    void completeForward(Fetch& fetch, const std::optional<Http::Failure>& ended) {
         if (fetch.rejected) {
             return;
         }
@@ -645,7 +645,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     }
 
     core::JobSystem& jobs;
-    HttpClient& client;
+    Http& client;
     core::Lifetime owner;
     bool waits;
     std::string address;

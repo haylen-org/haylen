@@ -22,7 +22,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFile.hpp"
 #include "haylen/net/RemoteFiles.hpp"
 #include "support/AllocationTracker.hpp"
@@ -101,7 +101,7 @@ class RemoteSoundTest : public MixerFixture {
     test::TemporaryDirectory served;
     test::TemporaryDirectory caches;
     test::ContentServer server{served.getPath()};
-    net::HttpClient client{jobs};
+    net::Http client{jobs};
     core::LifetimeSource owner;
     std::shared_ptr<net::RemoteFiles> files = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}});
     std::shared_ptr<net::RemoteFiles> pageFiles = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}, .waits = false});

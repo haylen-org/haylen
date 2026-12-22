@@ -16,7 +16,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/PackageReader.hpp"
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFile.hpp"
 #include "haylen/net/RemoteFiles.hpp"
 #include "support/ContentServer.hpp"
@@ -105,7 +105,7 @@ class RemoteFileTest : public ::testing::Test {
     test::ContentServer server{served.getPath()};
     std::vector<std::string> errors;
     core::JobSystem jobs{[this](const std::string& error) { errors.push_back(error); }};
-    HttpClient client{jobs};
+    Http client{jobs};
     core::LifetimeSource owner;
     std::shared_ptr<RemoteFiles> files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}});
 

@@ -1,4 +1,4 @@
-#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/Http.hpp"
 
 #include "varn/http/HttpClient.h"
 
@@ -11,11 +11,11 @@
 
 namespace haylen::net {
 
-const HttpClient::Options& HttpClient::kDefaultOptions = *new const Options();
+const Http::Options& Http::kDefaultOptions = *new const Options();
 
 namespace client = varn::http::client;
 
-struct HttpClient::Transfer::State {
+struct Http::Transfer::State {
     std::string url;
     core::Lifetime owner;
     Callbacks callbacks;
@@ -27,7 +27,7 @@ struct HttpClient::Transfer::State {
     bool ownerEnded = false;
 };
 
-std::optional<std::string_view> HttpClient::Head::findHeader(std::string_view name) const noexcept {
+std::optional<std::string_view> Http::Head::findHeader(std::string_view name) const noexcept {
     // clang-format off
     const auto matches = [name](const std::pair<std::string, std::string>& header) {
         return std::ranges::equal(header.first, name, [](char left, char right) { return std::tolower(static_cast<unsigned char>(left)) == std::tolower(static_cast<unsigned char>(right)); });
@@ -42,7 +42,7 @@ std::optional<std::string_view> HttpClient::Head::findHeader(std::string_view na
     return found->second;
 }
 
-void HttpClient::Transfer::cancel() const {
+void Http::Transfer::cancel() const {
     if (!state) {
         return;
     }
@@ -51,7 +51,7 @@ void HttpClient::Transfer::cancel() const {
     state->handle.cancel();
 }
 
-bool HttpClient::Transfer::isActive() const {
+bool Http::Transfer::isActive() const {
     if (!state) {
         return false;
     }
@@ -60,10 +60,10 @@ bool HttpClient::Transfer::isActive() const {
     return state->handle.active();
 }
 
-HttpClient::HttpClient(core::JobSystem& owningJobs, std::string hint) : client(std::make_unique<client::HttpClient>(owningJobs.getScheduler())), failureHint(std::move(hint)), jobs(owningJobs) {}
+Http::Http(core::JobSystem& owningJobs, std::string hint) : client(std::make_unique<client::HttpClient>(owningJobs.getScheduler())), failureHint(std::move(hint)), jobs(owningJobs) {}
 
 // A request that never completes keeps its state and the transfer of the client alive through each other, so the client lets both go when it ends.
-HttpClient::~HttpClient() {
+Http::~Http() {
     for (const std::weak_ptr<Transfer::State>& weak : states) {
         if (const std::shared_ptr<Transfer::State> state = weak.lock()) {
             const std::scoped_lock lock(state->mutex);
@@ -74,7 +74,7 @@ HttpClient::~HttpClient() {
     }
 }
 
-HttpClient::Transfer HttpClient::send(Request request, std::function<void(Result)> done, Options options) {
+Http::Transfer Http::send(Request request, std::function<void(Result)> done, Options options) {
     auto response = std::make_shared<Response>();
 
     // clang-format off
@@ -99,7 +99,7 @@ HttpClient::Transfer HttpClient::send(Request request, std::function<void(Result
     return stream(std::move(request), std::move(callbacks), std::move(options));
 }
 
-HttpClient::Transfer HttpClient::stream(Request request, Callbacks callbacks, Options options) {
+Http::Transfer Http::stream(Request request, Callbacks callbacks, Options options) {
     auto state = std::make_shared<Transfer::State>();
     state->url = request.url;
     state->owner = std::move(options.owner);
@@ -155,7 +155,7 @@ HttpClient::Transfer HttpClient::stream(Request request, Callbacks callbacks, Op
     return Transfer(state);
 }
 
-std::optional<HttpClient::Failure> HttpClient::refuse(const Request& request) {
+std::optional<Http::Failure> Http::refuse(const Request& request) {
     if (request.timeout.count() <= 0) {
         return Failure{Failure::Code::Invalid, "The timeout of the request to \"" + request.url + "\" must be longer than zero."};
     }
@@ -168,7 +168,7 @@ std::optional<HttpClient::Failure> HttpClient::refuse(const Request& request) {
 }
 
 // A request whose owner ended stops at its next news, since the client hears of no owner that ends.
-bool HttpClient::isOwnerEnded(Transfer::State& state) {
+bool Http::isOwnerEnded(Transfer::State& state) {
     if (state.ownerEnded || !state.owner.isEnded()) {
         return state.ownerEnded;
     }
@@ -180,7 +180,7 @@ bool HttpClient::isOwnerEnded(Transfer::State& state) {
 }
 
 // The completion of the app runs as a job of the frame thread, so a completion that throws becomes an error of the engine instead of a line of the log.
-void HttpClient::complete(const std::shared_ptr<Transfer::State>& state, std::optional<Failure> failure) {
+void Http::complete(const std::shared_ptr<Transfer::State>& state, std::optional<Failure> failure) {
     std::function<void(std::optional<Failure>)> onComplete = std::move(state->callbacks.onComplete);
     state->callbacks = {};
     if (isOwnerEnded(*state) || !onComplete) {
@@ -190,7 +190,7 @@ void HttpClient::complete(const std::shared_ptr<Transfer::State>& state, std::op
     jobs.postToFrame([onComplete = std::move(onComplete), failure = std::move(failure)]() mutable { onComplete(std::move(failure)); }, state->owner);
 }
 
-HttpClient::Failure HttpClient::describeFailure(const Transfer::State& state, int code, const std::string& message) const {
+Http::Failure Http::describeFailure(const Transfer::State& state, int code, const std::string& message) const {
     const std::string& url = state.url;
     const std::string hint = failureHint.empty() ? std::string() : " " + failureHint;
     switch (static_cast<client::ErrorCode>(code)) {

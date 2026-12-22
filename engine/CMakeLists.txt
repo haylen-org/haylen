@@ -665,7 +665,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/ConnectToken.cpp
   src/net/ContractWebSocket.cpp
   src/net/FailureHint.cpp
-  src/net/HttpClient.cpp
+  src/net/Http.cpp
   src/net/Lobby.cpp
   src/net/LocalNetwork.cpp
   src/net/LocalPeer.cpp
