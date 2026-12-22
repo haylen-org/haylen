@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/gltf/AccessorReader.hpp"
@@ -52,16 +54,16 @@ class ModelPreparerTest : public ::testing::Test {
         app.write("content/models/grid.glb", std::string(glb.begin(), glb.end()));
     }
 
-    int run(std::vector<std::string> arguments) {
+    int run(std::vector<std::string> arguments, const std::string& model = "models/grid.glb") {
         output.str("");
         errors.str("");
-        arguments.insert(arguments.begin(), {"prepare", "--app", app.getPath().generic_string(), "--model", "models/grid.glb"});
+        arguments.insert(arguments.begin(), {"prepare", "--app", app.getPath().generic_string(), "--model", model});
         return ModelTool(output, errors).run(arguments);
     }
 
-    [[nodiscard]] gltf::Document read() const {
+    [[nodiscard]] gltf::Document read(std::string_view model = "models/grid.glb") const {
         const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-        return gltf::Reader::read(*package, "models/grid.glb");
+        return gltf::Reader::read(*package, model);
     }
 
     static constexpr int kCells = 8;
@@ -118,6 +120,27 @@ TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions
     const std::size_t compressedPositions = *compressed.meshes[0].primitives.front().findAttribute("POSITION");
     EXPECT_EQ(gltf::AccessorReader::readFloats(compressed, compressedPositions), gltf::AccessorReader::readFloats(plain, plainPositions));
     EXPECT_LT(std::filesystem::file_size(app.getPath() / "content/models/grid.glb"), std::filesystem::file_size(app.getPath() / "content/models/plain.glb"));
+}
+
+// The cube of `EXT_mesh_manifold` holds its faces in two primitives over 24 vertices, which the preparation welds, orders, quantizes and compresses, and the reader, which checks that every edge of the manifold meets one edge that runs the other way, reads a solid of eight corners again.
+TEST_F(ModelPreparerTest, KeepsTheManifoldOfAMeshClosedThroughThePreparation) {
+    const std::unique_ptr<io::Package> fixtures = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const std::vector<std::uint8_t> cube = fixtures->readAsset("manifold.glb");
+    app.write("content/models/block.glb", std::string(cube.begin(), cube.end()));
+    ASSERT_EQ(run({"--weld", "--optimize", "--quantize", "--compress", "meshopt", "--levels", "0.5"}, "models/block.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/block.glb");
+    const gltf::Mesh& block = document.meshes.at(0);
+    ASSERT_TRUE(block.manifold);
+    ASSERT_EQ(block.primitives.size(), 2U);
+    EXPECT_EQ(document.accessors[*block.primitives[0].indices].bufferView, document.accessors[*block.primitives[1].indices].bufferView);
+    EXPECT_EQ(block.manifold->primitive.findAttribute("POSITION"), block.primitives[0].findAttribute("POSITION"));
+    const std::vector<std::uint32_t> corners = gltf::AccessorReader::readUnsigned(document, *block.manifold->primitive.indices);
+    EXPECT_EQ(corners.size(), 36U);
+    EXPECT_EQ(std::set<std::uint32_t>(corners.begin(), corners.end()).size(), 8U);
+    for (const gltf::Mesh& mesh : document.meshes) {
+        EXPECT_EQ(mesh.manifold.has_value(), &mesh == &block);
+    }
 }
 
 TEST_F(ModelPreparerTest, RefusesAnOutputThatIsNoGlbFileAndLevelsThatDoNotShrink) {

@@ -36,7 +36,7 @@ class GltfRepacker final {
         Use use = Use::Other;
     };
 
-    // Takes the document that the reader made of the file and the JSON of the file. Throws `std::invalid_argument` with a sentence that names the file for an extension that the reader does not know, whose references to accessors and buffer views the repacking cannot follow, and for `EXT_mesh_manifold`, whose indices name the vertices that a preparation moves.
+    // Takes the document that the reader made of the file and the JSON of the file. Throws `std::invalid_argument` with a sentence that names the file for an extension that the reader does not know, whose references to accessors and buffer views the repacking cannot follow.
     GltfRepacker(const gltf::Document& document, core::Json json);
 
     [[nodiscard]] core::Json& getJson() noexcept {
@@ -46,7 +46,10 @@ class GltfRepacker final {
     // Adds an accessor and returns its index in the written file.
     [[nodiscard]] std::size_t add(Data data);
 
-    // Renames every accessor and image that the JSON names to its place in the written file, except the primitives of the meshes of `written`, which name the accessors that `add` returned, and returns the bytes of the GLB file.
+    // Adds accessors of one component type, one type and one use that lie one after another in one buffer view, as the indices of the primitives of a manifold mesh do, and returns their indices in the written file.
+    [[nodiscard]] std::vector<std::size_t> addShared(std::vector<Data> parts);
+
+    // Renames every accessor and image that the JSON names to its place in the written file, except the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the bytes of the GLB file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
     [[nodiscard]] std::vector<std::uint8_t> write(const std::set<std::size_t>& written, bool compress);
 
     // Adds an extension to the extensions that the file uses, and to those it requires when `required` is true.
@@ -68,13 +71,15 @@ class GltfRepacker final {
     [[nodiscard]] std::size_t keep(std::size_t accessor, Use use);
     [[nodiscard]] std::size_t keepImage(std::size_t view);
     void renameMeshes(const std::set<std::size_t>& written);
+    void renameManifold(core::Json& mesh);
     void renameSkins();
     void renameAnimations();
     void renameInstances();
     void renameImages();
     void renameAttributes(core::Json& attributes, Use use);
     [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
-    [[nodiscard]] static core::Json describe(const Data& data, std::size_t view);
+    [[nodiscard]] static core::Json describe(const Data& data, std::size_t view, std::size_t byteOffset);
+    [[nodiscard]] static Data widen(Data data, gltf::Accessor::ComponentType componentType);
     static void storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out);
     template <typename T> static void storeAs(double value, std::uint8_t* out) {
         const auto stored = static_cast<T>(value);

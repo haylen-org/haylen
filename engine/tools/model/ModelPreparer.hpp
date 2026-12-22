@@ -17,7 +17,7 @@
 
 namespace haylen::tools::model {
 
-// Prepares the meshes of a glTF file of an app for the devices that draw it, as the `models` profiles of `haylen.json` ask: it welds the vertices that hold the same values, gives the meshes the tangents and the coordinates of lightmaps that they lack, orders their triangles and vertices for the GPU, adds levels of detail through `MSFT_lod`, keeps the attributes in fewer bits through `KHR_mesh_quantization` and compresses the buffers through `KHR_meshopt_compression`, and writes one GLB file. A mesh whose primitives draw points or lines, or hold attributes that the meshes of Haylen do not keep, such as a third set of texture coordinates, stays as it is, and the result names it with the reason. Throws `std::invalid_argument` with a sentence that names the file for a file without meshes, an output that is no GLB file and a share of a level outside 0 to 1, and the errors of the glTF reader and of `GltfRepacker` for a file it refuses.
+// Prepares the meshes of a glTF file of an app for the devices that draw it, as the `models` profiles of `haylen.json` ask: it welds the vertices that hold the same values, gives the meshes the tangents and the coordinates of lightmaps that they lack, orders their triangles and vertices for the GPU, adds levels of detail through `MSFT_lod`, keeps the attributes in fewer bits through `KHR_mesh_quantization` and compresses the buffers through `KHR_meshopt_compression`, and writes one GLB file. A mesh of `EXT_mesh_manifold` stays a closed solid: its vertices weld only where every value is the same, its manifold follows the prepared vertices and the indices of its primitives share one buffer view, while its levels of detail are no solids. A mesh whose primitives draw points or lines, or hold attributes that the meshes of Haylen do not keep, such as a third set of texture coordinates, or whose manifold keeps apart vertices at one position, stays as it is, and the result names it with the reason. Throws `std::invalid_argument` with a sentence that names the file for a file without meshes, an output that is no GLB file and a share of a level outside 0 to 1, and the errors of the glTF reader and of `GltfRepacker` for a file it refuses.
 class ModelPreparer final {
   public:
     enum class Compression : std::uint8_t {
@@ -68,15 +68,18 @@ class ModelPreparer final {
     };
 
     [[nodiscard]] static std::string findReason(const gltf::Document& document, std::size_t mesh);
+    [[nodiscard]] static bool joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh);
     [[nodiscard]] static std::size_t findJointCount(const gltf::Document& document, std::size_t mesh);
     [[nodiscard]] static bool hasLevels(const gltf::Document& document, std::size_t mesh);
-    [[nodiscard]] static graphics3d::MeshData3D transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed);
+    [[nodiscard]] static graphics3d::MeshData3D transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);
-    static void writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);
+    [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);
+    [[nodiscard]] static core::Json writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets);
+    static void writeManifold(GltfRepacker& repacker, core::Json& mesh, const graphics3d::MeshData3D& data, std::size_t positions);
     [[nodiscard]] static core::Json writePrimitive(const core::Json& original, const core::Json& attributes, std::size_t indices, const core::Json& targets);
     [[nodiscard]] static core::Json writeAttributes(GltfRepacker& repacker, const graphics3d::MeshData3D& data, bool quantize);
     [[nodiscard]] static core::Json writeTargets(GltfRepacker& repacker, const graphics3d::MeshData3D& data);
-    [[nodiscard]] static std::size_t writeIndices(GltfRepacker& repacker, const graphics3d::MeshData3D& data, const graphics3d::MeshData3D::Submesh& submesh);
+    [[nodiscard]] static GltfRepacker::Data writeIntegers(std::span<const std::uint32_t> values, std::uint32_t highest, GltfRepacker::Use use);
     [[nodiscard]] static GltfRepacker::Data writeFloats(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, bool bounds);
     [[nodiscard]] static GltfRepacker::Data writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType);
     [[nodiscard]] static GltfRepacker::Data writeWeights(std::span<const math::Vec4> weights);

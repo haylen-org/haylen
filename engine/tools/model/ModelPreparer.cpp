@@ -7,11 +7,13 @@
 #include <cstring>
 #include <format>
 #include <limits>
+#include <map>
 #include <memory>
 #include <set>
 #include <stdexcept>
 
 #include "3d/graphics/GltfMesh3D.hpp"
+#include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/io/Package.hpp"
@@ -60,9 +62,9 @@ ModelPreparer::Result ModelPreparer::prepare(const std::filesystem::path& app, s
         }
 
         const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, findJointCount(document, mesh)).mesh.data;
-        const Prepared prepared{.mesh = mesh, .data = transform(before, options, levels, !hasLevels(document, mesh))};
-        writeMesh(repacker, document, prepared, options);
-        written.insert(mesh);
+        const Prepared prepared{.mesh = mesh, .data = transform(before, options, levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value())};
+        const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, options);
+        written.insert(meshes.begin(), meshes.end());
 
         std::size_t triangles = 0;
         for (const graphics3d::MeshData3D::Submesh& submesh : prepared.data.getSubmeshes()) {
@@ -109,7 +111,32 @@ std::string ModelPreparer::findReason(const gltf::Document& document, std::size_
             return "its joints belong to no skin of a node";
         }
     }
+    if (document.meshes[mesh].manifold && !joinsByPosition(document, document.meshes[mesh])) {
+        return "its manifold keeps apart vertices at one position, which a preparation could not tell apart once it moves them";
+    }
     return {};
+}
+
+// The manifold of a mesh joins its vertices by their positions when every vertex of one position becomes one vertex of the manifold, so a manifold that the prepared positions join again is the same solid.
+bool ModelPreparer::joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh) {
+    std::vector<std::uint32_t> corners;
+    for (const gltf::Mesh::Primitive& primitive : mesh.primitives) {
+        const std::vector<std::uint32_t> part = gltf::AccessorReader::readUnsigned(document, *primitive.indices);
+        corners.insert(corners.end(), part.begin(), part.end());
+    }
+
+    const std::vector<std::uint32_t> solid = gltf::AccessorReader::readUnsigned(document, *mesh.manifold->primitive.indices);
+    const std::vector<double> positions = gltf::AccessorReader::readDoubles(document, *mesh.manifold->primitive.findAttribute("POSITION"));
+    std::map<std::array<double, 3>, std::uint32_t> joined;
+    for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+        const std::size_t vertex = corners[corner] * std::size_t{3};
+        const std::array<double, 3> position{positions[vertex], positions[vertex + 1], positions[vertex + 2]};
+        const auto [entry, added] = joined.emplace(position, solid[corner]);
+        if (!added && entry->second != solid[corner]) {
+            return false;
+        }
+    }
+    return true;
 }
 
 std::size_t ModelPreparer::findJointCount(const gltf::Document& document, std::size_t mesh) {
@@ -136,10 +163,11 @@ bool ModelPreparer::hasLevels(const gltf::Document& document, std::size_t mesh) 
     return false;
 }
 
-graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed) {
+// The vertices of a manifold mesh weld only where every value is the same, since a weld within a tolerance could close a triangle of the solid into a line.
+graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold) {
     using graphics3d::MeshTools3D;
     if (options.weld) {
-        data = MeshTools3D::weld(data, {});
+        data = manifold ? MeshTools3D::reindex(data) : MeshTools3D::weld(data, {});
     }
     if (options.tangents && data.tangents.empty() && !data.normals.empty() && !data.uv0.empty()) {
         data.generateTangents();
@@ -199,29 +227,33 @@ void ModelPreparer::addLevels(graphics3d::MeshData3D& data, std::span<const doub
     }
 }
 
-// The submeshes keep the primitives of the mesh at the places of their material slots, which share the accessors of the vertices, and each level of detail becomes a mesh of its own on a node of its own, which every node of the mesh names through `MSFT_lod` with the share of the screen of the level, the square of its share of the side of the view.
-void ModelPreparer::writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options) {
+// The submeshes keep the primitives of the mesh at the places of their material slots, which share the accessors of the vertices, and each level of detail becomes a mesh of its own on a node of its own, which every node of the mesh names through `MSFT_lod` with the share of the screen of the level, the square of its share of the side of the view. Returns the mesh and the meshes of its levels.
+std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options) {
     core::Json& json = repacker.getJson();
     const core::Json original = json["meshes"][prepared.mesh];
     const core::Json attributes = writeAttributes(repacker, prepared.data, options.quantize);
     const core::Json targets = writeTargets(repacker, prepared.data);
-    core::Json primitives = core::Json::array();
-    for (const graphics3d::MeshData3D::Submesh& submesh : prepared.data.getSubmeshes()) {
-        primitives.push_back(writePrimitive(original["primitives"][submesh.material], attributes, writeIndices(repacker, prepared.data, submesh), targets));
-    }
-    json["meshes"][prepared.mesh]["primitives"] = std::move(primitives);
-    if (prepared.data.lods.empty()) {
-        return;
+    const std::vector<graphics3d::MeshData3D::Submesh> submeshes = prepared.data.getSubmeshes();
+    json["meshes"][prepared.mesh]["primitives"] = writePrimitives(repacker, original, prepared.data, submeshes, attributes, targets);
+    if (document.meshes[prepared.mesh].manifold) {
+        writeManifold(repacker, json["meshes"][prepared.mesh], prepared.data, attributes["POSITION"].get<std::size_t>());
     }
 
-    std::vector<std::size_t> meshes;
+    std::vector<std::size_t> meshes{prepared.mesh};
+    if (prepared.data.lods.empty()) {
+        return meshes;
+    }
+
     core::Json coverages = core::Json::array();
     for (std::size_t level = 0; level < prepared.data.lods.size(); ++level) {
         core::Json mesh = original;
         mesh["name"] = std::format("{} LOD {}", original.value("name", std::format("Mesh {}", prepared.mesh)), level + 1);
-        mesh["primitives"] = core::Json::array();
-        for (const graphics3d::MeshData3D::Submesh& submesh : prepared.data.lods[level].submeshes) {
-            mesh["primitives"].push_back(writePrimitive(original["primitives"][submesh.material], attributes, writeIndices(repacker, prepared.data, submesh), targets));
+        mesh["primitives"] = writePrimitives(repacker, original, prepared.data, prepared.data.lods[level].submeshes, attributes, targets);
+        if (mesh.contains("extensions")) {
+            mesh["extensions"].erase("EXT_mesh_manifold");
+            if (mesh["extensions"].empty()) {
+                mesh.erase("extensions");
+            }
         }
         meshes.push_back(json["meshes"].size());
         json["meshes"].push_back(std::move(mesh));
@@ -235,21 +267,77 @@ void ModelPreparer::writeMesh(GltfRepacker& repacker, const gltf::Document& docu
         }
 
         core::Json ids = core::Json::array();
-        for (const std::size_t mesh : meshes) {
-            core::Json level{{"name", json["meshes"][mesh]["name"]}, {"mesh", mesh}};
+        for (std::size_t level = 1; level < meshes.size(); ++level) {
+            core::Json lod{{"name", json["meshes"][meshes[level]]["name"]}, {"mesh", meshes[level]}};
             if (json["nodes"][node].contains("skin")) {
-                level["skin"] = json["nodes"][node]["skin"];
+                lod["skin"] = json["nodes"][node]["skin"];
             }
             if (json["nodes"][node].contains("weights")) {
-                level["weights"] = json["nodes"][node]["weights"];
+                lod["weights"] = json["nodes"][node]["weights"];
             }
             ids.push_back(json["nodes"].size());
-            json["nodes"].push_back(std::move(level));
+            json["nodes"].push_back(std::move(lod));
         }
         json["nodes"][node]["extensions"]["MSFT_lod"] = {{"ids", std::move(ids)}};
         json["nodes"][node]["extras"]["MSFT_screencoverage"] = coverages;
     }
     GltfRepacker::markExtension(json, "MSFT_lod", false);
+    return meshes;
+}
+
+// The indices of the primitives of one level lie one after another in one buffer view, in 16 bits while the vertices fit in them.
+core::Json ModelPreparer::writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets) {
+    const auto highest = static_cast<std::uint32_t>(data.getVertexCount());
+    std::vector<GltfRepacker::Data> parts;
+    for (const graphics3d::MeshData3D::Submesh& submesh : submeshes) {
+        std::vector<std::uint32_t> corners(submesh.indexCount);
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
+            corners[corner] = data.getCorner(submesh.firstIndex + corner);
+        }
+        parts.push_back(writeIntegers(corners, highest, GltfRepacker::Use::Triangles));
+    }
+
+    const std::vector<std::size_t> indices = repacker.addShared(std::move(parts));
+    core::Json primitives = core::Json::array();
+    for (std::size_t part = 0; part < submeshes.size(); ++part) {
+        primitives.push_back(writePrimitive(original["primitives"][submeshes[part].material], attributes, indices[part], targets));
+    }
+    return primitives;
+}
+
+// The manifold joins the prepared vertices of each position into the first of them, and its merges name each place of the indices of the primitives that the join changes, in order.
+void ModelPreparer::writeManifold(GltfRepacker& repacker, core::Json& mesh, const graphics3d::MeshData3D& data, std::size_t positions) {
+    std::map<std::array<float, 3>, std::uint32_t> firsts;
+    std::vector<std::uint32_t> joined(data.getVertexCount());
+    for (std::uint32_t vertex = 0; vertex < joined.size(); ++vertex) {
+        const math::Vec3 position = data.positions[vertex];
+        joined[vertex] = firsts.emplace(std::array{position.x, position.y, position.z}, vertex).first->second;
+    }
+
+    std::vector<std::uint32_t> solid;
+    std::vector<std::uint32_t> places;
+    std::vector<std::uint32_t> values;
+    for (const graphics3d::MeshData3D::Submesh& submesh : data.getSubmeshes()) {
+        for (std::uint32_t corner = submesh.firstIndex; corner < submesh.firstIndex + submesh.indexCount; ++corner) {
+            const std::uint32_t vertex = data.getCorner(corner);
+            if (joined[vertex] != vertex) {
+                places.push_back(static_cast<std::uint32_t>(solid.size()));
+                values.push_back(joined[vertex]);
+            }
+            solid.push_back(joined[vertex]);
+        }
+    }
+
+    core::Json& manifold = mesh["extensions"]["EXT_mesh_manifold"];
+    const auto highest = static_cast<std::uint32_t>(data.getVertexCount());
+    manifold["manifoldPrimitive"]["attributes"] = {{"POSITION", positions}};
+    manifold["manifoldPrimitive"]["indices"] = repacker.add(writeIntegers(solid, highest, GltfRepacker::Use::Triangles));
+    manifold.erase("mergeIndices");
+    manifold.erase("mergeValues");
+    if (!places.empty()) {
+        manifold["mergeIndices"] = repacker.add(writeIntegers(places, static_cast<std::uint32_t>(solid.size()), GltfRepacker::Use::Other));
+        manifold["mergeValues"] = repacker.add(writeIntegers(values, highest, GltfRepacker::Use::Other));
+    }
 }
 
 // A primitive keeps its material, its variants, its extras and its other extensions, while its data is the data of the prepared mesh and Draco no longer holds it.
@@ -322,18 +410,18 @@ core::Json ModelPreparer::writeTargets(GltfRepacker& repacker, const graphics3d:
     return targets;
 }
 
-std::size_t ModelPreparer::writeIndices(GltfRepacker& repacker, const graphics3d::MeshData3D& data, const graphics3d::MeshData3D::Submesh& submesh) {
-    const bool small = data.getVertexCount() <= std::numeric_limits<std::uint16_t>::max();
-    GltfRepacker::Data indices{.componentType = small ? gltf::Accessor::ComponentType::UnsignedShort : gltf::Accessor::ComponentType::UnsignedInt, .type = gltf::Accessor::Type::Scalar, .normalized = false, .count = submesh.indexCount, .bytes = {}, .min = {}, .max = {}, .use = GltfRepacker::Use::Triangles};
-    indices.bytes.reserve(submesh.indexCount * (small ? 2 : 4));
-    for (std::uint32_t corner = submesh.firstIndex; corner < submesh.firstIndex + submesh.indexCount; ++corner) {
-        const std::uint32_t vertex = data.getCorner(corner);
-        const std::size_t width = small ? 2 : 4;
+// Integers below `highest` take 16 bits while it fits in them, and 32 bits otherwise.
+GltfRepacker::Data ModelPreparer::writeIntegers(std::span<const std::uint32_t> values, std::uint32_t highest, GltfRepacker::Use use) {
+    const bool small = highest <= std::numeric_limits<std::uint16_t>::max();
+    const std::size_t width = small ? 2 : 4;
+    GltfRepacker::Data data{.componentType = small ? gltf::Accessor::ComponentType::UnsignedShort : gltf::Accessor::ComponentType::UnsignedInt, .type = gltf::Accessor::Type::Scalar, .normalized = false, .count = values.size(), .bytes = {}, .min = {}, .max = {}, .use = use};
+    data.bytes.reserve(values.size() * width);
+    for (const std::uint32_t value : values) {
         for (std::size_t byte = 0; byte < width; ++byte) {
-            indices.bytes.push_back(static_cast<std::uint8_t>((vertex >> (8U * byte)) & 0xFFU));
+            data.bytes.push_back(static_cast<std::uint8_t>((value >> (8U * byte)) & 0xFFU));
         }
     }
-    return repacker.add(std::move(indices));
+    return data;
 }
 
 GltfRepacker::Data ModelPreparer::writeFloats(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, bool bounds) {

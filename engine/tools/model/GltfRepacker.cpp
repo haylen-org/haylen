@@ -19,9 +19,6 @@ namespace haylen::tools::model {
 
 GltfRepacker::GltfRepacker(const gltf::Document& source, core::Json text) : document(source), json(std::move(text)) {
     for (const std::string& extension : document.extensionsUsed) {
-        if (extension == "EXT_mesh_manifold") {
-            throw std::invalid_argument(std::format("The glTF file \"{}\" uses \"EXT_mesh_manifold\", whose indices name the vertices that a preparation moves, so it cannot be prepared.", document.file));
-        }
         if (std::ranges::find(gltf::Reader::kSupportedExtensions, extension) == gltf::Reader::kSupportedExtensions.end()) {
             throw std::invalid_argument(std::format("The glTF file \"{}\" uses the extension \"{}\", which Haylen does not read, so a preparation would lose what it names. Remove the extension from the file, or leave the file out of the preparation.", document.file, extension));
         }
@@ -31,8 +28,33 @@ GltfRepacker::GltfRepacker(const gltf::Document& source, core::Json text) : docu
 std::size_t GltfRepacker::add(Data data) {
     const std::uint32_t stride = getStride(data);
     views.push_back({.bytes = spread(data, stride), .stride = stride, .count = data.count, .use = data.use, .image = false});
-    describedAccessors.push_back(describe(data, views.size() - 1));
+    describedAccessors.push_back(describe(data, views.size() - 1, 0));
     return describedAccessors.size() - 1;
+}
+
+std::vector<std::size_t> GltfRepacker::addShared(std::vector<Data> parts) {
+    if (parts.empty()) {
+        return {};
+    }
+
+    const Data& first = parts.front();
+    const std::uint32_t stride = getStride(first);
+    View view{.bytes = {}, .stride = stride, .count = 0, .use = first.use, .image = false};
+    std::vector<std::size_t> indices;
+    for (const Data& part : parts) {
+        if (part.componentType != first.componentType || part.type != first.type || part.use != first.use) {
+            throw std::invalid_argument("The accessors of one buffer view need one component type, one type and one use.");
+        }
+
+        const std::vector<std::uint8_t> bytes = spread(part, stride);
+        describedAccessors.push_back(describe(part, views.size(), view.bytes.size()));
+        indices.push_back(describedAccessors.size() - 1);
+        view.bytes.insert(view.bytes.end(), bytes.begin(), bytes.end());
+        view.count += part.count;
+    }
+
+    views.push_back(std::move(view));
+    return indices;
 }
 
 // The meshes that a preparation wrote already name their new accessors, and every other reference names an accessor or an image of the document, which the written file holds once for each use.
@@ -120,12 +142,46 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
             }
 
             const bool triangles = primitive.value("mode", 4) == 4;
-            if (primitive.contains("indices")) {
+            if (primitive.contains("indices") && !document.meshes[mesh].manifold) {
                 primitive["indices"] = keep(primitive["indices"].get<std::size_t>(), triangles ? Use::Triangles : Use::Other);
             }
             if (primitive.contains("extensions")) {
                 primitive["extensions"].erase("KHR_draco_mesh_compression");
             }
+        }
+
+        if (document.meshes[mesh].manifold) {
+            renameManifold(json["meshes"][mesh]);
+        }
+    }
+}
+
+// The indices of the primitives of a manifold mesh lie in one buffer view, in the widest component type among them, and its manifold names the positions that its primitives share.
+void GltfRepacker::renameManifold(core::Json& mesh) {
+    std::vector<Data> parts;
+    gltf::Accessor::ComponentType widest = gltf::Accessor::ComponentType::UnsignedByte;
+    for (const core::Json& primitive : mesh["primitives"]) {
+        parts.push_back(readAccessor(primitive["indices"].get<std::size_t>(), Use::Triangles));
+        if (gltf::Accessor::getComponentSize(parts.back().componentType) > gltf::Accessor::getComponentSize(widest)) {
+            widest = parts.back().componentType;
+        }
+    }
+
+    for (Data& part : parts) {
+        part = widen(std::move(part), widest);
+    }
+
+    const std::vector<std::size_t> indices = addShared(std::move(parts));
+    for (std::size_t primitive = 0; primitive < indices.size(); ++primitive) {
+        mesh["primitives"][primitive]["indices"] = indices[primitive];
+    }
+
+    core::Json& manifold = mesh["extensions"]["EXT_mesh_manifold"];
+    renameAttributes(manifold["manifoldPrimitive"]["attributes"], Use::Vertices);
+    manifold["manifoldPrimitive"]["indices"] = keep(manifold["manifoldPrimitive"]["indices"].get<std::size_t>(), Use::Triangles);
+    for (const char* merges : {"mergeIndices", "mergeValues"}) {
+        if (manifold.contains(merges)) {
+            manifold[merges] = keep(manifold[merges].get<std::size_t>(), Use::Other);
         }
     }
 }
@@ -235,8 +291,11 @@ void GltfRepacker::storeComponent(gltf::Accessor::ComponentType componentType, d
     }
 }
 
-core::Json GltfRepacker::describe(const Data& data, std::size_t view) {
+core::Json GltfRepacker::describe(const Data& data, std::size_t view, std::size_t byteOffset) {
     core::Json described{{"bufferView", view}, {"componentType", gltf::FormatNames::getComponentTypeCode(data.componentType)}, {"count", data.count}, {"type", gltf::FormatNames::AccessorTypes::name(data.type)}};
+    if (byteOffset > 0) {
+        described["byteOffset"] = byteOffset;
+    }
     if (data.normalized) {
         described["normalized"] = true;
     }
@@ -245,6 +304,28 @@ core::Json GltfRepacker::describe(const Data& data, std::size_t view) {
         described["max"] = data.max;
     }
     return described;
+}
+
+// The elements of unsigned integers keep their values in a wider component type.
+GltfRepacker::Data GltfRepacker::widen(Data data, gltf::Accessor::ComponentType componentType) {
+    const std::size_t from = gltf::Accessor::getComponentSize(data.componentType);
+    const std::size_t to = gltf::Accessor::getComponentSize(componentType);
+    if (from == to) {
+        return data;
+    }
+
+    std::vector<std::uint8_t> bytes(data.bytes.size() / from * to);
+    for (std::size_t element = 0; element < data.bytes.size() / from; ++element) {
+        std::uint32_t value = 0;
+        for (std::size_t byte = 0; byte < from; ++byte) {
+            value |= static_cast<std::uint32_t>(data.bytes[element * from + byte]) << (8U * byte);
+        }
+        storeComponent(componentType, value, bytes.data() + element * to);
+    }
+
+    data.bytes = std::move(bytes);
+    data.componentType = componentType;
+    return data;
 }
 
 // Every element of the attribute of a vertex starts on four bytes, as the format asks of the views of vertices, and the elements of every other accessor lie tightly.
