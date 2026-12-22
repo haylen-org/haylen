@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 158 of the contract.
+The engine follows version 159 of the contract.
 
 ## The context ai
 
@@ -4645,7 +4645,8 @@ In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getWindow()` | `u64` | `frame` | None | Returns the child window of a view of the `layered` mode, an `HWND` on Windows, or 0 in the `stream` mode. |
+| `getWindow()` | `u64` | `frame` | None | Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode. |
+| `getAccessible()` | `string` | `frame` | None | Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made. |
 | `setParams(params: string)` | Nothing | `frame` | None | Takes the parameters that the node holds now, every time the app changes them. |
 | `setVisible(visible: bool)` | Nothing | `frame` | None | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(pointer: struct<NativeView.Pointer>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view. |

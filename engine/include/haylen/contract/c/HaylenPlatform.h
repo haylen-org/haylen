@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce66f54fa8e945b6abd5c4fa40de4f900e32ee0042400d92dd034a9e7c3f675c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `90339a46695ea0b3622ac2e7184ed3d75924b2c8bc38d55e5068bad688536ce1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1220,8 +1220,10 @@ typedef struct HaylenPlatformNativeViewMakerTable {
 
 // The content of one native view that a `haylen.platform.NativeViewMaker` made, which the platform drives on the frame thread and lets go once with `release`, after which no call reaches it.
 typedef struct HaylenPlatformNativeViewContentTable {
-    // Returns the child window of a view of the `layered` mode, an `HWND` on Windows, or 0 in the `stream` mode.
+    // Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode.
     uint64_t (*getWindow)(void* self);
+    // Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made.
+    HaylenString (*getAccessible)(void* self);
     // Takes the parameters that the node holds now, every time the app changes them.
     void (*setParams)(void* self, HaylenString params);
     // Hears that the view hides or shows again, such as when its node scrolls out of sight.

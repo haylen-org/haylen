@@ -467,11 +467,19 @@
       "functions": [
         {
           "name": "getWindow",
-          "documentation": "Returns the child window of a view of the `layered` mode, an `HWND` on Windows, or 0 in the `stream` mode.",
+          "documentation": "Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
           "returns": {"type": "u64", "documentation": "The child window."}
+        },
+        {
+          "name": "getAccessible",
+          "documentation": "Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The root, or an empty text for a view without an accessible tree and on other systems."}
         },
         {
           "name": "setParams",

@@ -32,6 +32,7 @@ class NativeDemoIslandView final {
     NativeDemoIslandView(HeldCallback events, std::string_view modeName);
 
     static std::uint64_t getWindow(void* self);
+    static HaylenString getAccessible(void* self);
     static void setParams(void* self, HaylenString params);
     static void setVisible(void* self, bool visible);
     static HaylenResult pointer(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);

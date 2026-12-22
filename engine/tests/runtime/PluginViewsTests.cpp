@@ -33,6 +33,10 @@ class PluginViewsTest : public ::testing::Test {
             return 0;
         }
 
+        [[nodiscard]] std::string_view getAccessible() noexcept override {
+            return {};
+        }
+
         void setParams(std::string_view params) noexcept override {
             test.lastParams = params;
         }

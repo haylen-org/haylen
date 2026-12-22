@@ -12,7 +12,7 @@
 
 namespace native_demo {
 
-const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{&NativeDemoIslandView::getWindow, &NativeDemoIslandView::setParams, &NativeDemoIslandView::setVisible, &NativeDemoIslandView::pointer, &NativeDemoIslandView::key, &NativeDemoIslandView::text, &NativeDemoIslandView::focus, &NativeDemoIslandView::release};
+const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{&NativeDemoIslandView::getWindow, &NativeDemoIslandView::getAccessible, &NativeDemoIslandView::setParams, &NativeDemoIslandView::setVisible, &NativeDemoIslandView::pointer, &NativeDemoIslandView::key, &NativeDemoIslandView::text, &NativeDemoIslandView::focus, &NativeDemoIslandView::release};
 
 NativeDemoIslandView::NativeDemoIslandView(HeldCallback events, std::string_view modeName) : listener(std::move(events)), mode(modeName) {}
 
@@ -47,6 +47,12 @@ HaylenResult NativeDemoIslandView::make(const NativeDemoServices& services, cons
 std::uint64_t NativeDemoIslandView::getWindow(void* self) {
     const auto& view = *static_cast<const NativeDemoIslandView*>(self);
     return view.window != nullptr ? view.window->getHandle() : 0;
+}
+
+// The island draws its pictures alone, so it has no accessible tree of its own.
+HaylenString NativeDemoIslandView::getAccessible(void* self) {
+    static_cast<void>(self);
+    return {};
 }
 
 // The island takes no parameters.

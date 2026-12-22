@@ -111,7 +111,7 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
         .getMissing = [] { return std::string_view(); },
         .getParent = &ChildWindows::getParent,
-        .adopt = [accessibility](std::uint64_t view, std::uint64_t window) { accessibility->addHostedWindow(view, reinterpret_cast<HWND>(window)); },
+        .adopt = [accessibility](std::uint64_t view, std::uint64_t window, std::string_view) { accessibility->addHostedWindow(view, reinterpret_cast<HWND>(window)); },
         .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction); },
         .forget = [children, accessibility](std::uint64_t view, std::uint64_t window) {
             accessibility->removeHostedWindow(view);

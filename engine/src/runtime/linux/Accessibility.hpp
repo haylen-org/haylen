@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -38,6 +39,12 @@ class Accessibility final {
     // Tells screen readers that the window gained or lost the focus of the desktop.
     void setActive(bool value);
 
+    // Embeds the accessible tree of a native view in the element of the node of the view, which takes the root of the tree as its one child in the place of the node among the elements of the GUI, as a socket of AT-SPI embeds a plug. The root is the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it. Throws `std::invalid_argument` for a root without the colon.
+    void addPlug(std::uint64_t view, std::string_view root);
+
+    // Takes the accessible tree of a native view out of the element of its node, once the view goes.
+    void removePlug(std::uint64_t view);
+
   private:
     using ReadyCallback = void (*)(void* source, void* result, void* data);
     using MethodCall = void (*)(void* connection, const char* sender, const char* path, const char* interface, const char* method, void* parameters, void* invocation, void* data);
@@ -60,6 +67,13 @@ class Accessibility final {
         Introspect introspect = nullptr;
         Dispatch dispatch = nullptr;
         std::array<void*, 8> padding{};
+    };
+
+    // The root of the accessible tree of a native view on the bus, and the element of the node of the view that embeds it, or 0 while no element shows the view.
+    struct Plug {
+        std::string name;
+        std::string path;
+        std::uint64_t socket = 0;
     };
 
     // An object of the app: its application root, its window or an element of the UI.
@@ -95,6 +109,7 @@ class Accessibility final {
     static constexpr const char* kObjectEvents = "org.a11y.atspi.Event.Object";
     static constexpr const char* kFocusEvents = "org.a11y.atspi.Event.Focus";
     static constexpr const char* kWindowEvents = "org.a11y.atspi.Event.Window";
+    static constexpr const char* kSocket = "org.a11y.atspi.Socket";
 
     // The roles of elements by the names of AT-SPI, which screen readers read through `GetRoleName`, with a role for every role of the engine in its order.
     class RoleNames final : public core::EnumTable<AccessibilityElement::Role, RoleNames> {
@@ -263,6 +278,8 @@ class Accessibility final {
     // The elements as the assistive technologies last heard of them, which the events of the next update compare with.
     ToldElements told;
     std::uint64_t focusedElement = 0;
+    // The accessible trees of the native views, by the number of their view.
+    std::unordered_map<std::uint64_t, Plug> plugs;
 
     [[nodiscard]] bool load(void* library);
 
@@ -303,6 +320,9 @@ class Accessibility final {
     [[nodiscard]] void* newReference(const Object& object) const;
     [[nodiscard]] Object getParent(const Object& object) const;
     [[nodiscard]] std::vector<std::uint64_t> getChildren(const Object& object) const;
+    [[nodiscard]] const Plug* findPlug(const Object& object) const;
+    [[nodiscard]] void* newReference(const Plug& plug) const;
+    void embedPlugs();
     [[nodiscard]] std::vector<const char*> getInterfaces(const Object& object) const;
     [[nodiscard]] std::string getName(const Object& object) const;
     [[nodiscard]] std::string getDescription(const Object& object) const;

@@ -94,7 +94,7 @@ void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeVie
     }
 
     if (views.children.adopt) {
-        views.children.adopt(id, window);
+        views.children.adopt(id, window, content->getAccessible());
     }
     report({.kind = NativeViewsClient::EventKind::Ready});
 }

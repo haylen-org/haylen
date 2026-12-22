@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38ec1b616904f02627d2f20102b865d5bb0989ffee26100daf6928a2cc27ede8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3bf59b58079e674abdf5251c9d253b23b6b7b50167eea08c89eae11f2160e17f`.
 #pragma once
 
 #include <array>
@@ -20,8 +20,9 @@ class NativeViewContentClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 9> methods{{
+        static constexpr std::array<luaL_Reg, 10> methods{{
             {"getWindow", &getWindow},
+            {"getAccessible", &getAccessible},
             {"setParams", &setParams},
             {"setVisible", &setVisible},
             {"pointer", &pointer},
@@ -40,6 +41,17 @@ class NativeViewContentClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::NativeViewContentClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getWindow();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getAccessible(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::NativeViewContentClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getAccessible();
             haylen::lua::Stack::push(L, result);
             return 1;
         });

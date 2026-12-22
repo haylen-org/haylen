@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `77bb987345af0216aafdf72c65697c9cda6f4cd9fbb57dd00781d6a3e2ca6db6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `53b0c3661ea4b0e1b9b10f688d068f7ef9cb3e39f17ce590ed51e9572485f0ad`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,7 @@ class NativeViewContentProvider {
     }
 
     [[nodiscard]] virtual std::uint64_t getWindow() noexcept = 0;
+    [[nodiscard]] virtual std::string_view getAccessible() noexcept = 0;
     virtual void setParams(std::string_view params) noexcept = 0;
     virtual void setVisible(bool visible) noexcept = 0;
     virtual void pointer(const NativeViewClient::Pointer& pointer) = 0;
@@ -57,6 +58,10 @@ class NativeViewContentProvider {
   private:
     static uint64_t getWindowEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewContentClient::kName, "getWindow", {}}, [&]() noexcept { return static_cast<NativeViewContentProvider*>(self)->getWindow(); });
+    }
+
+    static HaylenString getAccessibleEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewContentClient::kName, "getAccessible", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<NativeViewContentProvider*>(self)->getAccessible()); });
     }
 
     static void setParamsEntry(void* self, HaylenString params) noexcept {
@@ -98,7 +103,7 @@ class NativeViewContentProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformNativeViewContentTable& getTable() noexcept {
-        static constexpr HaylenPlatformNativeViewContentTable table{.getWindow = &NativeViewContentProvider::getWindowEntry, .setParams = &NativeViewContentProvider::setParamsEntry, .setVisible = &NativeViewContentProvider::setVisibleEntry, .pointer = &NativeViewContentProvider::pointerEntry, .key = &NativeViewContentProvider::keyEntry, .text = &NativeViewContentProvider::textEntry, .focus = &NativeViewContentProvider::focusEntry, .release = &NativeViewContentProvider::releaseEntry};
+        static constexpr HaylenPlatformNativeViewContentTable table{.getWindow = &NativeViewContentProvider::getWindowEntry, .getAccessible = &NativeViewContentProvider::getAccessibleEntry, .setParams = &NativeViewContentProvider::setParamsEntry, .setVisible = &NativeViewContentProvider::setVisibleEntry, .pointer = &NativeViewContentProvider::pointerEntry, .key = &NativeViewContentProvider::keyEntry, .text = &NativeViewContentProvider::textEntry, .focus = &NativeViewContentProvider::focusEntry, .release = &NativeViewContentProvider::releaseEntry};
         return table;
     }
 };

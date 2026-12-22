@@ -2109,6 +2109,7 @@ The engine part adds a maker of the interface `haylen.platform.NativeViewMaker` 
 | Function | Meaning |
 | --- | --- |
 | `getWindow` | The child window of a view of the `layered` mode, which the plugin made as a child of `parent`, an `HWND` on Windows and the X11 `Window` on Linux, whose display the engine part opens with `XOpenDisplay` or takes from its toolkit, and which the platform places, clips, fades on Windows and stacks with its node, or 0 in the `stream` mode. |
+| `getAccessible` | The root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node embeds as its child, or an empty text for a view without such a tree and on Windows, which reads the tree of the child window itself. |
 | `setParams` | Takes the parameters that the node holds now. |
 | `setVisible` | Hears that the view hides or shows again. |
 | `pointer`, `key`, `text` | In the `stream` mode, take the input that the node takes over the picture of the view. |

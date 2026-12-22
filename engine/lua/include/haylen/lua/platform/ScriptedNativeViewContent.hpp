@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `236b05297790e0340d989d099ee471b8b0f960d0ff2d323ec3187c70ed957a11`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8cbae02f29fe2815988c33934d57883c3c840221e0278c04de3398079b99e40e`.
 #pragma once
 
 #include <exception>
@@ -32,6 +32,22 @@ class ScriptedNativeViewContent final : public haylen::platform::NativeViewConte
             runMethod("getWindow", [&](lua_State* L) {
                 callMethod(L, 0, 1);
                 result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getAccessible() noexcept override {
+        results.clear();
+        std::string_view result{};
+        try {
+            // clang-format off
+            runMethod("getAccessible", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -166,6 +182,8 @@ class ScriptedNativeViewContent final : public haylen::platform::NativeViewConte
         pushPlatformNativeViewModifiers(L, value.modifiers);
         lua_setfield(L, -2, "modifiers");
     }
+
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::platform

@@ -119,8 +119,16 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
         .getMissing = &platform::sdl::linux::Desktop::getChildWindowsMissing,
         .getParent = &X11ChildWindows::getParent,
+        .adopt = [accessibility](std::uint64_t view, std::uint64_t, std::string_view accessible) {
+            if (!accessible.empty()) {
+                accessibility->addPlug(view, accessible);
+            }
+        },
         .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction != NativeViewsClient::Interaction::None); },
-        .forget = [children](std::uint64_t, std::uint64_t window) { children->forget(window); },
+        .forget = [children, accessibility](std::uint64_t view, std::uint64_t window) {
+            accessibility->removePlug(view);
+            children->forget(window);
+        },
         .blur = &X11ChildWindows::blur,
         .commit = [children] { children->commit(); },
         .canOverlay = [] { return false; }});

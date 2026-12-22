@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `58f4170e7b2cb471c29194168ce9c084abb497d7412568e39169594b8c12c602`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3aafdd20d6634658c34cc02dab114ec41af4f7dc7baae25813d2c5bf2a89a75d`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,10 @@ class NativeViewContentClient final {
 
     [[nodiscard]] std::uint64_t getWindow() const noexcept {
         return table->getWindow(self);
+    }
+
+    [[nodiscard]] std::string_view getAccessible() const noexcept {
+        return haylen::core::ContractValues::fromC(table->getAccessible(self));
     }
 
     void setParams(std::string_view params) const noexcept {
