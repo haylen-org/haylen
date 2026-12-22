@@ -219,12 +219,12 @@ TEST_F(ReaderTest, ReadsCamerasAndKeepsExtensionsItOnlyUses) {
 // The extensions of the layers of materials read into the values of the material with the defaults of their specifications, and the texture transform into the texture that a layer reads.
 TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
-    file.document["extensionsUsed"] = {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_texture_transform"};
+    file.document["extensionsUsed"] = {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_materials_diffuse_transmission", "KHR_texture_transform"};
     file.document["extensionsRequired"] = {"KHR_materials_clearcoat"};
     file.document["textures"] = {core::Json::object()};
     const core::Json transform = {{"KHR_texture_transform", {{"offset", {0.5, 0.25}}, {"rotation", 1.5}, {"texCoord", 1}}}};
     const core::Json clearcoat = {{"clearcoatFactor", 1.0}, {"clearcoatRoughnessFactor", 0.2}, {"clearcoatNormalTexture", {{"index", 0}, {"scale", 0.5}, {"extensions", transform}}}};
-    const core::Json layers = {{"KHR_materials_clearcoat", clearcoat}, {"KHR_materials_sheen", {{"sheenColorFactor", {1.0, 0.5, 0.0}}}}, {"KHR_materials_dispersion", {{"dispersion", 0.4}}}, {"KHR_materials_iridescence", core::Json::object()}};
+    const core::Json layers = {{"KHR_materials_clearcoat", clearcoat}, {"KHR_materials_sheen", {{"sheenColorFactor", {1.0, 0.5, 0.0}}}}, {"KHR_materials_dispersion", {{"dispersion", 0.4}}}, {"KHR_materials_iridescence", core::Json::object()}, {"KHR_materials_diffuse_transmission", {{"diffuseTransmissionFactor", 0.6}}}};
     file.document["materials"] = {{{"extensions", layers}}};
     const Document document = Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
 
@@ -245,6 +245,10 @@ TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     ASSERT_TRUE(material.iridescence.has_value());
     EXPECT_EQ(material.iridescence->ior, 1.3F);
     EXPECT_EQ(material.iridescence->thicknessMaximum, 400.0F);
+    ASSERT_TRUE(material.diffuseTransmission.has_value());
+    EXPECT_EQ(material.diffuseTransmission->factor, 0.6F);
+    EXPECT_EQ(material.diffuseTransmission->colorFactor, (math::Vec3{1.0F, 1.0F, 1.0F}));
+    EXPECT_FALSE(material.diffuseTransmission->texture.has_value());
     EXPECT_FALSE(material.specular.has_value());
     EXPECT_FALSE(material.anisotropy.has_value());
 
