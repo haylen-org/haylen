@@ -1,0 +1,126 @@
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `bb9661449b5f7608f2a5e4da2018f5e3977d64c67588215e96c58c265680d1da`.
+#pragma once
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenIo.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The assets of an app, which the asset manager of each engine loads by their paths relative to the content folder through the delivery of the content, keeps while something holds them and reloads in place in development, and the asset types that read them, whose one registry holds the types of the engine and the types that plugins add.
+
+// What the type is.
+typedef struct HaylenAssetsTypeDescription {
+    HaylenStruct header;
+    HaylenString name;
+    bool reloads;
+} HaylenAssetsTypeDescription;
+
+// The id of the type of `HaylenAssetsTypeDescription`, the hash of `haylen.assets.Type.Description`.
+static const uint64_t HAYLEN_ASSETS_TYPE_DESCRIPTION_TYPE = 0x415B512720190A23ULL;
+
+// One extension of the files that load as the type when a load names no type.
+typedef struct HaylenAssetsTypeExtension {
+    HaylenStruct header;
+    HaylenString text;
+} HaylenAssetsTypeExtension;
+
+// The id of the type of `HaylenAssetsTypeExtension`, the hash of `haylen.assets.Type.Extension`.
+static const uint64_t HAYLEN_ASSETS_TYPE_EXTENSION_TYPE = 0x10AEAEA04F4C9DD8ULL;
+
+// One option that the loads of the type take.
+typedef struct HaylenAssetsTypeOption {
+    HaylenStruct header;
+    HaylenString name;
+} HaylenAssetsTypeOption;
+
+// The id of the type of `HaylenAssetsTypeOption`, the hash of `haylen.assets.Type.Option`.
+static const uint64_t HAYLEN_ASSETS_TYPE_OPTION_TYPE = 0xBE310A9309812C3AULL;
+
+// An asset that the asset needs before it is finalized, such as an image that its file names.
+typedef struct HaylenAssetsAssetDependency {
+    HaylenStruct header;
+    HaylenString type;
+    HaylenString path;
+} HaylenAssetsAssetDependency;
+
+// The id of the type of `HaylenAssetsAssetDependency`, the hash of `haylen.assets.Asset.Dependency`.
+static const uint64_t HAYLEN_ASSETS_ASSET_DEPENDENCY_TYPE = 0xDE1FD9BC2E95C488ULL;
+
+// What one load of an asset asks for.
+typedef struct HaylenAssetsAssetRequest {
+    HaylenStruct header;
+    HaylenString path;
+    HaylenVariant options;
+} HaylenAssetsAssetRequest;
+
+// The id of the type of `HaylenAssetsAssetRequest`, the hash of `haylen.assets.Asset.Request`.
+static const uint64_t HAYLEN_ASSETS_ASSET_REQUEST_TYPE = 0xC3416735968DE3D6ULL;
+
+// How a load in the background ended.
+typedef struct HaylenAssetsAssetsLoaded {
+    HaylenStruct header;
+    HaylenHandle asset;
+    HaylenString message;
+} HaylenAssetsAssetsLoaded;
+
+// The id of the type of `HaylenAssetsAssetsLoaded`, the hash of `haylen.assets.Assets.Loaded`.
+static const uint64_t HAYLEN_ASSETS_ASSETS_LOADED_TYPE = 0x214CEA9E07087A99ULL;
+
+// How the assets of one type that a plugin adds load, such as the sets of the responses of the ears of a format that the engine does not read. The asset manager reads the file of each load on the I/O pool, after the content that is not on the device came down, and the type decodes it on a thread of the task pool into an asset, which the manager finalizes on the frame thread once the assets that it depends on loaded. The type stays valid while it is added.
+typedef struct HaylenAssetsTypeTable {
+    // Returns what the type is, which the registry reads once as the type is added.
+    void (*describe)(void* self, HaylenAssetsTypeDescription* result);
+    // Writes the extensions of the files that load as the type into the sink, none for a type that every load names.
+    void (*listExtensions)(void* self, HaylenSink extensions);
+    // Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts.
+    void (*listOptions)(void* self, HaylenSink options);
+    // Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does.
+    HaylenResult (*decode)(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenObject* result, HaylenError* error);
+} HaylenAssetsTypeTable;
+
+// One asset that a type of a plugin decoded from a file. The manager finalizes it once on the frame thread before any load hands it out, keeps it in the cache while something holds it and lets it go once with `release`, on whatever thread its last holder lets go, and no call reaches it after that.
+typedef struct HaylenAssetsAssetTable {
+    // Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded.
+    HaylenResult (*listDependencies)(void* self, HaylenSink dependencies, HaylenError* error);
+    // Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out.
+    HaylenResult (*finalize)(void* self, HaylenError* error);
+    // Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails.
+    HaylenResult (*reload)(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenError* error);
+    // Returns the value of the asset, an object of a type that its plugin added to `haylen.core.Types`, which stays usable while the asset lives and which scripts and plugins read and call through the type registry.
+    HaylenInstance (*getValue)(void* self);
+    // Lets the asset go once nothing holds it.
+    void (*release)(void* self);
+} HaylenAssetsAssetTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAssetsTypesTable`.
+static const char HAYLEN_ASSETS_TYPES_SERVICE[] = "haylen.assets.Types";
+
+// The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.
+typedef struct HaylenAssetsTypesTable {
+    // Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself.
+    HaylenResult (*add)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an asset type, while the assets that it made stay with whoever holds them.
+    HaylenResult (*remove)(void* self, HaylenHandle type, HaylenError* error);
+} HaylenAssetsTypesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAssetsAssetsTable`.
+static const char HAYLEN_ASSETS_ASSETS_SERVICE[] = "haylen.assets.Assets";
+
+// The loads of assets of every type by their paths relative to the content folder, which share the cache, the delivery of the content and the reloads of development with the loads of scripts and of the engine, so a plugin holds an asset that a script loaded as the same asset.
+typedef struct HaylenAssetsAssetsTable {
+    // Loads an asset now and holds it, failing with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for a file that is missing, that is not on the device, which only a load in the background brings, or that does not load.
+    HaylenResult (*load)(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback.
+    HaylenResult (*preload)(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenCallback loaded, HaylenError* error);
+    // Lets an asset go, which leaves the cache once nothing else holds it.
+    HaylenResult (*release)(void* self, HaylenHandle asset, HaylenError* error);
+    // Returns the value of an asset of a type of a plugin, failing with `unsupported` for an asset of a type of the engine, whose value is no object of the type registry.
+    HaylenResult (*getValue)(void* self, HaylenHandle asset, HaylenInstance* result, HaylenError* error);
+} HaylenAssetsAssetsTable;
+
+#ifdef __cplusplus
+}
+#endif

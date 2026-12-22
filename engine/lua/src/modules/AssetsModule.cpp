@@ -5,9 +5,12 @@
 #include <string>
 #include <utility>
 
+#include "assets/Asset.hpp"
 #include "assets/AssetsBinding.hpp"
+#include "assets/PluginAsset.hpp"
 #include "assets/ScriptedAsset.hpp"
 #include "graphics/ImageBinding.hpp"
+#include "haylen/assets/ContractAsset.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -39,6 +42,7 @@ AssetsModule::AssetsModule() {
     addPusher<haylen::graphics::Shader>("shader", [](lua_State* L, const haylen::graphics::Shader& shader) { Stack::push(L, shader); });
     addPusher<haylen::graphics::VectorImage>("vectorImage", [](lua_State* L, const haylen::graphics::VectorImage& image) { Stack::push(L, image); });
     addPusher<std::shared_ptr<const haylen::core::Json>>("json", [](lua_State* L, const std::shared_ptr<const haylen::core::Json>& json) { JsonConverter::push(L, *json); });
+    pluginForm = makeForm<std::shared_ptr<haylen::assets::ContractAsset>>([](lua_State* L, const std::shared_ptr<haylen::assets::ContractAsset>& asset) { Userdata::emplace<lua::assets::Asset>(L, std::make_shared<lua::assets::PluginAsset>(asset)); });
     // clang-format on
 }
 
@@ -61,7 +65,7 @@ void AssetsModule::addScriptedForm(const std::string& type) {
         return;
     }
 
-    addPusher<std::shared_ptr<lua::assets::ScriptedAsset>>(type, [](lua_State* L, const std::shared_ptr<lua::assets::ScriptedAsset>& asset) { Userdata::emplace<lua::assets::ScriptedAsset>(L, asset); });
+    addPusher<std::shared_ptr<lua::assets::ScriptedAsset>>(type, [](lua_State* L, const std::shared_ptr<lua::assets::ScriptedAsset>& asset) { Userdata::emplace<lua::assets::Asset>(L, asset); });
     forms.at(type).scripted = true;
 }
 
@@ -88,24 +92,29 @@ void AssetsModule::addForm(std::string type, Form form) {
     forms.emplace(std::move(type), std::move(form));
 }
 
-const AssetsModule::Form& AssetsModule::getForm(std::string_view type) const {
+const AssetsModule::Form& AssetsModule::getForm(const haylen::assets::Manager& assets, std::string_view type) const {
     const auto found = forms.find(std::string(type));
-    if (found == forms.end()) {
-        throw std::logic_error("The asset type \"" + std::string(type) + "\" loads, but no Lua module of the app gives it a form in Lua. Add a module that gives assets of this type a form in Lua.");
+    if (found != forms.end()) {
+        return found->second;
     }
 
-    return found->second;
+    if (assets.hasType(type) && assets.handsOut<std::shared_ptr<haylen::assets::ContractAsset>>(type)) {
+        return pluginForm;
+    }
+
+    throw std::logic_error("The asset type \"" + std::string(type) + "\" loads, but no Lua module of the app gives it a form in Lua. Add a module that gives assets of this type a form in Lua.");
 }
 
 void AssetsModule::load(lua_State* L, std::string_view type, Source source, const haylen::core::Json& options) const {
-    const Form& form = getForm(type);
-    form.load(L, Runtime::getEngine(L).getAssets(), type, std::move(source), options);
+    haylen::assets::Manager& assets = Runtime::getEngine(L).getAssets();
+    const Form& form = getForm(assets, type);
+    form.load(L, assets, type, std::move(source), options);
 }
 
 // The load gives up through a cancellation of its own, which the tie ends when the owner or the cancellation of the call ends first.
 void AssetsModule::loadAsync(lua_State* L, std::string_view type, Source source, const haylen::core::Json& options, int tieOptions, std::string_view function) const {
-    const Form& form = getForm(type);
     haylen::core::Engine& engine = Runtime::getEngine(L);
+    const Form& form = getForm(engine.getAssets(), type);
     const Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     form.loadAsync(engine.getAssets(), type, std::move(source), options, cancellation->getLifetime(), promise);

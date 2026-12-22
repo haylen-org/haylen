@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "assets/ScriptedAsset.hpp"
+#include "assets/Asset.hpp"
 #include "assets/ScriptedSource.hpp"
 #include "assets/ScriptedType.hpp"
 #include "haylen/assets/GroupManifest.hpp"
@@ -399,17 +399,24 @@ int AssetsBinding::addScriptedType(lua_State* L, bool replacing) {
 }
 
 int AssetsBinding::assetValue(lua_State* L) {
-    lua::Userdata::check<ScriptedAsset>(L, 1).pushValue(L);
+    lua::Userdata::check<Asset>(L, 1).pushValue(L);
     return 1;
 }
 
 int AssetsBinding::assetType(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedAsset>(L, 1).getType());
+    lua::Stack::push(L, lua::Userdata::check<Asset>(L, 1).getType());
     return 1;
 }
 
 int AssetsBinding::assetPath(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedAsset>(L, 1).getPath());
+    lua::Stack::push(L, lua::Userdata::check<Asset>(L, 1).getPath());
+    return 1;
+}
+
+int AssetsBinding::assetEqual(lua_State* L) {
+    const Asset* first = lua::Userdata::test<Asset>(L, 1);
+    const Asset* second = lua::Userdata::test<Asset>(L, 2);
+    lua_pushboolean(L, first != nullptr && second != nullptr && first->getIdentity() == second->getIdentity() ? 1 : 0);
     return 1;
 }
 
@@ -492,7 +499,7 @@ int AssetsBinding::open(lua_State* L) {
 }
 
 void AssetsBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedAsset>(L).property("value", &assetValue).property("type", &assetType).property("path", &assetPath).meta("__eq", &lua::Userdata::equal<ScriptedAsset>).install();
+    lua::ClassBuilder<Asset>(L).property("value", &assetValue).property("type", &assetType).property("path", &assetPath).meta("__eq", &assetEqual).install();
     lua::Binding::preload(L, "haylen.assets", &open);
 }
 

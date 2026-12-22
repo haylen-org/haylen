@@ -76,6 +76,10 @@ class AssetsBinding final {
     static int assetValue(lua_State* L);
     static int assetType(lua_State* L);
     static int assetPath(lua_State* L);
+
+    // Two values of one asset compare equal, whichever load handed them out.
+    static int assetEqual(lua_State* L);
+
     static int normalizeOptions(lua_State* L);
     static int reload(lua_State* L);
     static int acquireAsync(lua_State* L);

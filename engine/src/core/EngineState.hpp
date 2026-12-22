@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "assets/AssetsService.hpp"
+#include "assets/TypesService.hpp"
 #include "core/ErrorScreen.hpp"
 #include "core/kernel/EventsService.hpp"
 #include "core/kernel/FrameRunner.hpp"
@@ -99,6 +101,9 @@ struct EngineState {
     std::unique_ptr<graphics::FrameComposer> composer;
 
     std::unique_ptr<assets::Manager> assets;
+    // The asset types of plugins and the assets that plugins hold, which the asset manager serves.
+    std::unique_ptr<assets::TypesService> assetTypesService;
+    std::unique_ptr<assets::AssetsService> assetsService;
     std::unique_ptr<PluginScope> plugins;
     std::unique_ptr<StageHooksService> stageHooksService;
 

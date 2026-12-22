@@ -47,35 +47,7 @@ class AssetsModule final : public Module {
 
     // Adds how the assets of a type, which its typed loads hand out as `T`, reach Lua. Throws `std::invalid_argument` for a type that has a form in Lua already.
     template <typename T> void addPusher(std::string type, Pusher<T> pusher) {
-        const auto push = std::make_shared<const Pusher<T>>(std::move(pusher));
-
-        // clang-format off
-        addForm(std::move(type), {
-            .load = [push](lua_State* L, haylen::assets::Manager& assets, std::string_view name, Source source, const haylen::core::Json& options) {
-                if (source.bytes) {
-                    (*push)(L, assets.decode<T>(name, source.path, std::move(*source.bytes), options));
-                    return;
-                }
-
-                (*push)(L, assets.load<T>(name, source.path, options));
-            },
-            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, Source source, const haylen::core::Json& options, haylen::core::Lifetime cancellation, Promise promise) {
-                const std::uint64_t id = ++lastLoad;
-                haylen::assets::Manager::AsyncOptions async{.options = options, .cancellation = std::move(cancellation)};
-                const haylen::assets::Handle<T> handle = source.bytes ? assets.decodeAsync<T>(name, source.path, std::move(*source.bytes), std::move(async)) : assets.loadAsync<T>(name, source.path, std::move(async));
-                loading.insert_or_assign(id, std::make_shared<const haylen::assets::Handle<T>>(handle));
-                handle.onDone([this, id, push, promise, loaded = source.path](const haylen::assets::Handle<T>& done) {
-                    loading.erase(id);
-                    if (const haylen::assets::LoadError* error = done.getError()) {
-                        reject(promise, *error, loaded);
-                        return;
-                    }
-
-                    promise.resolveWith([push, asset = done.get()](lua_State* state) { (*push)(state, asset); });
-                }, lifetime.getLifetime());
-            },
-        });
-        // clang-format on
+        addForm(std::move(type), makeForm<T>(std::move(pusher)));
     }
 
     // Gives the assets of an asset type of Lua their form in Lua, the `Asset` that holds the value that the function `load` of the type made. Throws `std::invalid_argument` for a type whose assets reach Lua another way.
@@ -102,10 +74,46 @@ class AssetsModule final : public Module {
         bool scripted = false;
     };
 
+    // The form of the assets that typed loads hand out as `T`, which the pusher puts on the stack.
+    template <typename T> [[nodiscard]] Form makeForm(Pusher<T> pusher) {
+        const auto push = std::make_shared<const Pusher<T>>(std::move(pusher));
+
+        // clang-format off
+        return {
+            .load = [push](lua_State* L, haylen::assets::Manager& assets, std::string_view name, Source source, const haylen::core::Json& options) {
+                if (source.bytes) {
+                    (*push)(L, assets.decode<T>(name, source.path, std::move(*source.bytes), options));
+                    return;
+                }
+
+                (*push)(L, assets.load<T>(name, source.path, options));
+            },
+            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, Source source, const haylen::core::Json& options, haylen::core::Lifetime cancellation, Promise promise) {
+                const std::uint64_t id = ++lastLoad;
+                haylen::assets::Manager::AsyncOptions async{.options = options, .cancellation = std::move(cancellation)};
+                const haylen::assets::Handle<T> handle = source.bytes ? assets.decodeAsync<T>(name, source.path, std::move(*source.bytes), std::move(async)) : assets.loadAsync<T>(name, source.path, std::move(async));
+                loading.insert_or_assign(id, std::make_shared<const haylen::assets::Handle<T>>(handle));
+                handle.onDone([this, id, push, promise, loaded = source.path](const haylen::assets::Handle<T>& done) {
+                    loading.erase(id);
+                    if (const haylen::assets::LoadError* error = done.getError()) {
+                        reject(promise, *error, loaded);
+                        return;
+                    }
+
+                    promise.resolveWith([push, asset = done.get()](lua_State* state) { (*push)(state, asset); });
+                }, lifetime.getLifetime());
+            },
+        };
+        // clang-format on
+    }
+
     void addForm(std::string type, Form form);
-    [[nodiscard]] const Form& getForm(std::string_view type) const;
+
+    // The form of a type, the form that a module added for its name, or the form of every type that a plugin adds through the contract, whose assets reach Lua as an `Asset` whose value is the object that the plugin made.
+    [[nodiscard]] const Form& getForm(const haylen::assets::Manager& assets, std::string_view type) const;
 
     std::unordered_map<std::string, Form> forms;
+    Form pluginForm;
 
     // The handles of the loads that Lua waits for, which keep each load going until it ends.
     std::unordered_map<std::uint64_t, std::shared_ptr<const void>> loading;

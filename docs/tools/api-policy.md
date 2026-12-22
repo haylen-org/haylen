@@ -148,7 +148,7 @@ The tests `VocabularyTest` of `tools/tests/repository/test_vocabulary.py` read t
 | Stage | `haylen.stage.<name>`, and `<plugin id>.<name>` for a stage that a plugin adds | `haylen.stage.update` |
 | Event | The type of its publisher, in `PascalCase` and nested in its class, which Lua hears with a lowercase first letter | `Engine::AppBackground` is `appBackground` |
 | Registered type | The C++ type with its dimension, and the id of its plugin in front for a type of a plugin | `Body2D`, `maps.MapView` |
-| Asset type | `camelCase`, with the dimension of the context of the plugin that adds it, which owns the value it hands out | `texture`, `spriteAtlas2d` |
+| Asset type | `camelCase`, with the dimension of the context of the plugin that adds it, which owns the value it hands out, and the id of its plugin in front for a type that a plugin adds through the contract | `texture`, `spriteAtlas2d`, `maps.heightMap` |
 | Native method and event | `<plugin id>.<camelCase>` | `camera-scanner.scan` |
 
 Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plugin of an app with a sentence that names the plugin, and a plugin that replaces a part of the engine provides or wraps its `haylen.` service under an id of its own, as the [plugins guide](../core/plugins.md#ids) describes. The tests `ContractNamesTest` of `tools/tests/repository/test_contract_names.py` check this grammar in the descriptions of the contract, in every `setId` and C plugin id and in the services of the source, and the tests `AssetTypesTest` of `tools/tests/repository/test_asset_types.py` check the asset types.

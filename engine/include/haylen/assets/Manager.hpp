@@ -145,6 +145,11 @@ class Manager final {
 
     [[nodiscard]] bool hasType(std::string_view name) const noexcept;
 
+    // Whether the loads of a type hand out `T`, such as the `ContractAsset` of every type that a plugin adds through `haylen.assets.Types`. Throws `LoadError` for a name that no type has.
+    template <typename T> [[nodiscard]] bool handsOut(std::string_view type) const {
+        return getType(type)->held == typeid(T);
+    }
+
     // Returns the type that loads a path by its extension. The function `findTypeForPath` answers an empty text for an extension that no type handles, where `getTypeForPath` throws `LoadError`.
     [[nodiscard]] std::string findTypeForPath(std::string_view path) const;
     [[nodiscard]] std::string getTypeForPath(std::string_view path) const;
@@ -182,7 +187,19 @@ class Manager final {
 
     // Loads in the background as the value that the type hands out, and returns the handle of the load. Throws a `LoadError` at once for a type or options that cannot load.
     template <typename T> [[nodiscard]] Handle<T> loadAsync(std::string_view type, std::string_view path, AsyncOptions options) {
-        return follow<T>(type, makeRequest(type, path, options.options), options.cancellation);
+        std::shared_ptr<const View<T>> view = getView<T>(type);
+        return follow<T>(makeRequest(type, path, options.options), options.cancellation, std::move(view));
+    }
+
+    // Holds an asset of any type without the value that its type hands out, such as an asset that a plugin loads through `haylen.assets.Assets`, which stays loaded while the pointer lives. A load that fails throws a `LoadError` with its reason.
+    [[nodiscard]] std::shared_ptr<void> hold(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) {
+        return loadResource(type, path, options);
+    }
+
+    // Holds an asset of any type in the background, as `hold` does, and returns the handle of the load. Throws a `LoadError` at once for a type or options that cannot load.
+    [[nodiscard]] Handle<std::shared_ptr<void>> holdAsync(std::string_view type, std::string_view path, AsyncOptions options) {
+        auto view = std::make_shared<const View<std::shared_ptr<void>>>([](const std::shared_ptr<void>& resource) { return resource; });
+        return follow<std::shared_ptr<void>>(makeRequest(type, path, options.options), options.cancellation, std::move(view));
     }
 
     // Makes an asset of a type from bytes in memory, such as a download or a file that the person picked, through the decoder and the finalizer of the type, outside the cache and its events, so every type, the types of plugins too, takes bytes as it takes a file. The name stands for the path of the file: messages name it, the decoders that read the extension read it there, such as `downloads/level.tmj`, and the files that the asset names, such as the tilesets of a map, load from its folder in the package. A load that fails throws a `LoadError` with its reason.
@@ -193,7 +210,8 @@ class Manager final {
 
     // Makes an asset of a type from bytes in memory in the background, as `decode` does, and returns the handle of the load.
     template <typename T> [[nodiscard]] Handle<T> decodeAsync(std::string_view type, std::string_view name, std::vector<std::uint8_t> bytes, AsyncOptions options) {
-        return follow<T>(type, makeMemoryRequest(type, name, std::move(bytes), options.options), options.cancellation);
+        std::shared_ptr<const View<T>> view = getView<T>(type);
+        return follow<T>(makeMemoryRequest(type, name, std::move(bytes), options.options), options.cancellation, std::move(view));
     }
 
     [[nodiscard]] std::string text(std::string_view path) const;
@@ -420,9 +438,8 @@ class Manager final {
     // The key of the loads from memory starts with a mark that no type name holds, so they never meet a load of a file in the cache or among the pending loads.
     static constexpr std::string_view kMemoryKey = "#memory|";
 
-    // Starts a load in the background, from the package or from the bytes that the request holds, and settles its handle on the frame thread.
-    template <typename T> [[nodiscard]] Handle<T> follow(std::string_view type, Request request, core::Lifetime cancellation) {
-        const std::shared_ptr<const View<T>> view = getView<T>(type);
+    // Starts a load in the background, from the package or from the bytes that the request holds, and settles its handle on the frame thread with the value that the view makes of the asset.
+    template <typename T> [[nodiscard]] Handle<T> follow(Request request, core::Lifetime cancellation, std::shared_ptr<const View<T>> view) {
         auto shared = std::make_shared<typename Handle<T>::Shared>();
         shared->jobs = &jobs;
         const std::weak_ptr<typename Handle<T>::Shared> weak = shared;

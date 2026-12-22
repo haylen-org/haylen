@@ -536,9 +536,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp
   src/animation/StateGraphPlayer.cpp
+  src/assets/AssetsService.cpp
+  src/assets/ContractAsset.cpp
+  src/assets/ContractType.cpp
   src/assets/GroupManifest.cpp
   src/assets/LoadError.cpp
   src/assets/Manager.cpp
+  src/assets/TypesService.cpp
   src/audio/Analyzer.cpp
   src/audio/AudioPlugin.cpp
   src/audio/BinauralPanner.cpp

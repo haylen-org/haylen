@@ -61,6 +61,12 @@ template <typename Value> class OwnedEntries final {
         end(handle);
     }
 
+    // Returns the value of the entry of the handle, or null for an entry that left.
+    [[nodiscard]] const Value* find(HaylenHandle handle) const noexcept {
+        const Entry* found = entries.find(handle);
+        return found == nullptr ? nullptr : &found->value;
+    }
+
   private:
     struct Entry {
         Value value;

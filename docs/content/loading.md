@@ -184,6 +184,43 @@ async.spawn(function()
 end)
 ```
 
+### Asset types of plugins
+
+A plugin of any language adds an asset type through the registry `haylen.assets.Types` of the [plugin contract](../tools/contract.md), such as the engine part of a plugin that reads a format of its own. Its type implements the interface `haylen.assets.Type`. The function `describe` gives its name, which is the id of the plugin, a dot and a `camelCase` word, such as `maps.heightMap`, and whether its assets reload in place. The functions `listExtensions` and `listOptions` give the extensions whose files load as the type and the options that its loads take. The asset manager reads the file on the I/O pool and calls `decode` on the task pool with a reader of its bytes, which reads them in ranges, and the path and options of the load. The asset that `decode` returns implements `haylen.assets.Asset`: `listDependencies` names the assets it needs, which load through the cache first, `finalize` finishes it on the frame thread, `reload` reads a changed file into it in place, `getValue` hands out its value as an object of a type that the plugin registered in the [type registry](../core/types.md#types-of-plugins), and `release` frees it once the cache lets it go. The type ends with the owner that `add` takes, and an asset of the type then leaves the cache like any asset of a removed type.
+
+Such a type joins the delivery, the cache, the preload groups and the hot reload of every other asset type. Scripts load its files with `assets.load` and read its value through the property `value` of the [`Asset`](../lua-api/assets.md#asset) that the load hands out, with the properties that the plugin registered. A plugin loads the assets of any type, its own and those of the engine, through the service `haylen.assets.Assets`, which holds each asset under an owner until `release` or the end of the owner, and reads the value of an asset of a type of a plugin with `getValue`. A name without the id of its plugin, a name that another type has and an extension without its dot fail `add` with `invalid` and a sentence that names the type.
+
+```c
+static void typeDescribe(void* self, HaylenAssetsTypeDescription* result) {
+    (void)self;
+    memset(result, 0, sizeof *result);
+    result->header.type = HAYLEN_ASSETS_TYPE_DESCRIPTION_TYPE;
+    result->name = mapsText("maps.heightMap");
+    result->reloads = true;
+}
+
+static void typeListExtensions(void* self, HaylenSink extensions) {
+    HaylenAssetsTypeExtension extension;
+    (void)self;
+    memset(&extension, 0, sizeof extension);
+    extension.header.type = HAYLEN_ASSETS_TYPE_EXTENSION_TYPE;
+    extension.text = mapsText(".heights");
+    extensions.write(extensions.user, &extension);
+}
+
+// The plugin adds its type in its start, under an owner that ends when it stops.
+static const HaylenAssetsTypeTable typeTable = {typeDescribe, typeListExtensions, typeListOptions, typeDecode};
+const HaylenObject type = {&typeTable, state};
+return assetTypes->add(state->assetTypes.self, type, state->owner, &state->heightMaps, error);
+```
+
+```lua
+local assets = require('haylen.assets')
+
+local island = assets.load('maps/island.heights')
+print(island.type, island.value.width)
+```
+
 ## Preload groups
 
 A preload group names assets that load together in the background, report their progress, stay in memory while the group holds them and leave together. A later `assets.load` of one of them returns the loaded asset at once. Assets of the group that are not on the device download first, in one request that takes the first half of the progress of the group, so a group needs no code for downloads. A group defines no delivery: it only says what decodes into memory together.

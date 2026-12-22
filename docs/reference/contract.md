@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 146 of the contract.
+The engine follows version 147 of the contract.
 
 ## The context ai
 
@@ -211,6 +211,113 @@ In Lua: the module `haylen.animation` reaches it.
 | `add(name: string, node: object<BlendNode>, owner: owner)` | `handle<BlendNode>` | `frame` | `invalid`, `stale` | Adds a blend node under a name until its owner ends or it is removed. |
 | `remove(node: handle<BlendNode>)` | Nothing | `frame` | `stale` | Removes a blend node, and an animator that still blends with it fails at its next update with a sentence that names the blend node. |
 | `find(name: string)` | `object<BlendNode>` | `frame` | `notFound` | Finds a blend node by its name. |
+
+## The context assets
+
+The assets of an app, which the asset manager of each engine loads by their paths relative to the content folder through the delivery of the content, keeps while something holds them and reloads in place in development, and the asset types that read them, whose one registry holds the types of the engine and the types that plugins add.
+
+### `haylen.assets.Type`
+
+An interface. How the assets of one type that a plugin adds load, such as the sets of the responses of the ears of a format that the engine does not read. The asset manager reads the file of each load on the I/O pool, after the content that is not on the device came down, and the type decodes it on a thread of the task pool into an asset, which the manager finalizes on the frame thread once the assets that it depends on loaded. The type stays valid while it is added. The C++ layer calls it through `assets::TypeClient` and implements it through `assets::TypeProvider`.
+
+In Lua: Asset types decode their files on the threads of the workers, where Lua never runs, and scripts add asset types of their own with `assets.addType`, whose functions run on the frame thread.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `describe()` | `struct<Description>` | `frame` | None | Returns what the type is, which the registry reads once as the type is added. |
+| `listExtensions(extensions: sink<Extension>)` | Nothing | `frame` | None | Writes the extensions of the files that load as the type into the sink, none for a type that every load names. |
+| `listOptions(options: sink<Option>)` | Nothing | `frame` | None | Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts. |
+| `decode(file: object<io.PackageReader>, request: struct<Asset.Request>)` | `object<Asset>` | `worker` | `invalid`, `failed`, `unsupported` | Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does. |
+
+#### The struct `Type.Description` of assets
+
+What the type is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the type, the id of its plugin, a dot and a name in `camelCase` with the dimension of the context of its value, such as `sofa.hrtfSet`. |
+| `reloads` | `bool` | Whether its assets update in place from a changed file through `Asset.reload`, while the assets of a type that does not leave the cache, so the next load reads the file again. |
+
+#### The struct `Type.Extension` of assets
+
+One extension of the files that load as the type when a load names no type.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The extension in lowercase with its dot, such as `.sofa`. |
+
+#### The struct `Type.Option` of assets
+
+One option that the loads of the type take.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the option in `camelCase`, which neither `owner` nor `cancel` is, since every load keeps them for itself. |
+
+### `haylen.assets.Asset`
+
+An interface. One asset that a type of a plugin decoded from a file. The manager finalizes it once on the frame thread before any load hands it out, keeps it in the cache while something holds it and lets it go once with `release`, on whatever thread its last holder lets go, and no call reaches it after that. The C++ layer calls it through `assets::AssetClient` and implements it through `assets::AssetProvider`.
+
+In Lua: The manager releases an asset on whatever thread its last holder lets go, where Lua may not run, and scripts receive the value of the asset as the `value` of the `Asset` that `assets.load` hands out.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listDependencies(dependencies: sink<Dependency>)` | Nothing | `frame` | `failed` | Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded. |
+| `finalize()` | Nothing | `frame` | `failed` | Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out. |
+| `reload(file: object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. |
+| `getValue()` | `instance` | `frame` | None | Returns the value of the asset, an object of a type that its plugin added to `haylen.core.Types`, which stays usable while the asset lives and which scripts and plugins read and call through the type registry. |
+| `release()` | Nothing | `any` | None | Lets the asset go once nothing holds it. |
+
+#### The struct `Asset.Dependency` of assets
+
+An asset that the asset needs before it is finalized, such as an image that its file names.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `string` | The name of the type of the asset. |
+| `path` | `string` | The path of the file of the asset relative to the content folder. |
+
+#### The struct `Asset.Request` of assets
+
+What one load of an asset asks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of the file relative to the content folder, or the name that stands for the bytes of a load from memory. |
+| `options` | `variant` | The options of the load, a map whose keys its type lists, which may be empty. |
+
+### `haylen.assets.Types`
+
+A registry service. The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do. The C++ layer calls it through `assets::TypesClient` and implements it through `assets::TypesProvider`.
+
+In Lua: Asset types decode their files on the threads of the workers, where Lua never runs, and scripts add asset types of their own with `assets.addType`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(type: object<Type>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself. |
+| `remove(type: handle<Type>)` | Nothing | `frame` | `stale` | Removes an asset type, while the assets that it made stay with whoever holds them. |
+
+### `haylen.assets.Assets`
+
+A singleton service. The loads of assets of every type by their paths relative to the content folder, which share the cache, the delivery of the content and the reloads of development with the loads of scripts and of the engine, so a plugin holds an asset that a script loaded as the same asset. The C++ layer calls it through `assets::AssetsClient` and implements it through `assets::AssetsProvider`.
+
+In Lua: Scripts load, preload and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `load(type: string, path: string, options: variant, owner: owner)` | `handle<Asset>` | `frame` | `invalid`, `notFound`, `failed`, `stale` | Loads an asset now and holds it, failing with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for a file that is missing, that is not on the device, which only a load in the background brings, or that does not load. |
+| `preload(type: string, path: string, options: variant, owner: owner, loaded: callback<Loaded>)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback. |
+| `release(asset: handle<Asset>)` | Nothing | `frame` | `stale` | Lets an asset go, which leaves the cache once nothing else holds it. |
+| `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin, failing with `unsupported` for an asset of a type of the engine, whose value is no object of the type registry. |
+
+#### The struct `Assets.Loaded` of assets
+
+How a load in the background ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `asset` | `handle<Asset>` | The handle of the asset, which holds it until `release` or the end of the owner of the load, or 0 when the load failed. |
+| `message` | `string` | The sentence of the failure, or an empty text. |
 
 ## The context audio
 

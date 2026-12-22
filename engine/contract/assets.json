@@ -1,0 +1,413 @@
+{
+  "context": "assets",
+  "documentation": "The assets of an app, which the asset manager of each engine loads by their paths relative to the content folder through the delivery of the content, keeps while something holds them and reloads in place in development, and the asset types that read them, whose one registry holds the types of the engine and the types that plugins add.",
+  "interfaces": [
+    {
+      "name": "Type",
+      "documentation": "How the assets of one type that a plugin adds load, such as the sets of the responses of the ears of a format that the engine does not read. The asset manager reads the file of each load on the I/O pool, after the content that is not on the device came down, and the type decodes it on a thread of the task pool into an asset, which the manager finalizes on the frame thread once the assets that it depends on loaded. The type stays valid while it is added.",
+      "lua": {
+        "reason": "Asset types decode their files on the threads of the workers, where Lua never runs, and scripts add asset types of their own with `assets.addType`, whose functions run on the frame thread."
+      },
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What the type is.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the type, the id of its plugin, a dot and a name in `camelCase` with the dimension of the context of its value, such as `sofa.hrtfSet`."
+            },
+            {
+              "name": "reloads",
+              "type": "bool",
+              "documentation": "Whether its assets update in place from a changed file through `Asset.reload`, while the assets of a type that does not leave the cache, so the next load reads the file again."
+            }
+          ]
+        },
+        {
+          "name": "Extension",
+          "documentation": "One extension of the files that load as the type when a load names no type.",
+          "fields": [
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The extension in lowercase with its dot, such as `.sofa`."
+            }
+          ]
+        },
+        {
+          "name": "Option",
+          "documentation": "One option that the loads of the type take.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the option in `camelCase`, which neither `owner` nor `cancel` is, since every load keeps them for itself."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "describe",
+          "documentation": "Returns what the type is, which the registry reads once as the type is added.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "What the type is."
+          }
+        },
+        {
+          "name": "listExtensions",
+          "documentation": "Writes the extensions of the files that load as the type into the sink, none for a type that every load names.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "extensions",
+              "type": "sink<Extension>",
+              "documentation": "The sink of the extensions."
+            }
+          ]
+        },
+        {
+          "name": "listOptions",
+          "documentation": "Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "sink<Option>",
+              "documentation": "The sink of the options."
+            }
+          ]
+        },
+        {
+          "name": "decode",
+          "documentation": "Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does.",
+          "thread": "worker",
+          "errors": [
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "file",
+              "type": "object<io.PackageReader>",
+              "documentation": "The file, which the type reads in ranges during the call and releases once it is done with it."
+            },
+            {
+              "name": "request",
+              "type": "struct<Asset.Request>",
+              "documentation": "What the load asks for."
+            }
+          ],
+          "returns": {
+            "type": "object<Asset>",
+            "documentation": "The asset, which the manager releases once nothing holds it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asset",
+      "documentation": "One asset that a type of a plugin decoded from a file. The manager finalizes it once on the frame thread before any load hands it out, keeps it in the cache while something holds it and lets it go once with `release`, on whatever thread its last holder lets go, and no call reaches it after that.",
+      "lua": {
+        "reason": "The manager releases an asset on whatever thread its last holder lets go, where Lua may not run, and scripts receive the value of the asset as the `value` of the `Asset` that `assets.load` hands out."
+      },
+      "structs": [
+        {
+          "name": "Dependency",
+          "documentation": "An asset that the asset needs before it is finalized, such as an image that its file names.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The name of the type of the asset."
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the file of the asset relative to the content folder."
+            }
+          ]
+        },
+        {
+          "name": "Request",
+          "documentation": "What one load of an asset asks for.",
+          "fields": [
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the file relative to the content folder, or the name that stands for the bytes of a load from memory."
+            },
+            {
+              "name": "options",
+              "type": "variant",
+              "documentation": "The options of the load, a map whose keys its type lists, which may be empty."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "listDependencies",
+          "documentation": "Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "dependencies",
+              "type": "sink<Dependency>",
+              "documentation": "The sink of the dependencies."
+            }
+          ]
+        },
+        {
+          "name": "finalize",
+          "documentation": "Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "reload",
+          "documentation": "Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "file",
+              "type": "object<io.PackageReader>",
+              "documentation": "The changed file, which the asset reads during the call and releases once it is done with it."
+            },
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "The path and the options that the asset loaded with."
+            }
+          ]
+        },
+        {
+          "name": "getValue",
+          "documentation": "Returns the value of the asset, an object of a type that its plugin added to `haylen.core.Types`, which stays usable while the asset lives and which scripts and plugins read and call through the type registry.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "instance",
+            "documentation": "The value of the asset."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the asset go once nothing holds it.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Types",
+      "kind": "registry",
+      "documentation": "The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.",
+      "lua": {
+        "reason": "Asset types decode their files on the threads of the workers, where Lua never runs, and scripts add asset types of their own with `assets.addType`."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "object<Type>",
+              "documentation": "The type, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the type, or 0 for a type that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Type>",
+            "documentation": "The handle of the type, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an asset type, while the assets that it made stay with whoever holds them.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "handle<Type>",
+              "documentation": "The handle of the type."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Assets",
+      "kind": "singleton",
+      "documentation": "The loads of assets of every type by their paths relative to the content folder, which share the cache, the delivery of the content and the reloads of development with the loads of scripts and of the engine, so a plugin holds an asset that a script loaded as the same asset.",
+      "lua": {
+        "reason": "Scripts load, preload and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it."
+      },
+      "structs": [
+        {
+          "name": "Loaded",
+          "documentation": "How a load in the background ended.",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "handle<Asset>",
+              "documentation": "The handle of the asset, which holds it until `release` or the end of the owner of the load, or 0 when the load failed."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of the failure, or an empty text."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "load",
+          "documentation": "Loads an asset now and holds it, failing with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for a file that is missing, that is not on the device, which only a load in the background brings, or that does not load.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "failed",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The name of the asset type, or an empty text for the type of the extension of the file."
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the file relative to the content folder."
+            },
+            {
+              "name": "options",
+              "type": "variant",
+              "documentation": "The options of the load, a map whose keys the type takes, or none for its defaults."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end lets the asset go, or 0 for an asset that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Asset>",
+            "documentation": "The handle of the asset, which `release` takes."
+          }
+        },
+        {
+          "name": "preload",
+          "documentation": "Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The name of the asset type, or an empty text for the type of the extension of the file."
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the file relative to the content folder."
+            },
+            {
+              "name": "options",
+              "type": "variant",
+              "documentation": "The options of the load, a map whose keys the type takes, or none for its defaults."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end gives the load up and lets the asset go, or 0 for a load that runs to its end and an asset that stays until `release`."
+            },
+            {
+              "name": "loaded",
+              "type": "callback<Loaded>",
+              "documentation": "The callback that receives how the load ended."
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets an asset go, which leaves the cache once nothing else holds it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "asset",
+              "type": "handle<Asset>",
+              "documentation": "The handle of the asset."
+            }
+          ]
+        },
+        {
+          "name": "getValue",
+          "documentation": "Returns the value of an asset of a type of a plugin, failing with `unsupported` for an asset of a type of the engine, whose value is no object of the type registry.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "asset",
+              "type": "handle<Asset>",
+              "documentation": "The handle of the asset."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The value of the asset, which stays usable while the handle holds it."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -473,11 +473,11 @@ editing:disconnect()
 
 #### Asset
 
-The value that the loads of an asset type of the scripts hand out. Two loads of the same file with equal options hand out the same asset, and `==` compares them. The cache keeps the asset while a Lua value or a preload group holds it, and once nothing does it leaves memory and `assetUnloaded` is published.
+The value that the loads of an asset type of the scripts or of a [plugin](#asset-types-of-plugins) hand out. Two loads of the same file with equal options hand out the same asset, and `==` compares them. The cache keeps the asset while a Lua value or a preload group holds it, and once nothing does it leaves memory and `assetUnloaded` is published.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| `value` | any | The value that `load` returned, or the value that `reload` returned last. Read-only. |
+| `value` | any | The value that `load` returned, or the value that `reload` returned last. For a type of a plugin, the object that the plugin made of the file, whose properties the plugin registers. Read-only. |
 | `type` | string | The name of the asset type. Read-only. |
 | `path` | string | The path of the file, relative to the content folder. Read-only. |
 
@@ -508,6 +508,17 @@ local assets = require('haylen.assets')
 
 local options = assets.normalizeOptions('texture', {filter = 'linear'})
 print(options.filter, options.wrapU)
+```
+
+### Asset types of plugins
+
+A plugin adds asset types of its own through the plugin contract, each named after the id of the plugin, a dot and a `camelCase` word, such as `maps.heightMap`, as the [loading guide](../content/loading.md#asset-types-of-plugins) explains. Its files load with `assets.load`, `assets.loadAsync` and the preload groups like the files of any other type, by their extensions or by the name of the type, and every load hands out an [`Asset`](#asset) whose `value` is the object that the plugin made of the file. Its assets reload in place when the plugin says they do, and [`assets.hasType`](#assetshastypename) tells whether the plugin is in the app.
+
+```lua
+local assets = require('haylen.assets')
+
+local island = assets.load('maps/island.heights', 'maps.heightMap')
+print(island.type, island.path, island.value.width)
 ```
 
 ### Sources

@@ -166,6 +166,7 @@ set(HAYLEN_LUA_SOURCES
   src/animation/AnimationEvents.cpp
   src/animation/StateGraphBinding.cpp
   src/assets/AssetsBinding.cpp
+  src/assets/PluginAsset.cpp
   src/assets/ScriptedAsset.cpp
   src/assets/ScriptedSource.cpp
   src/assets/ScriptedType.cpp

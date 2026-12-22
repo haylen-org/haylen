@@ -319,6 +319,8 @@ Each engine provides these services to the plugins of the engine:
 
 | Service | What it offers |
 | --- | --- |
+| `haylen.assets.Assets` | Loads, preloads and releases the assets of any type by path under an owner, and reads the value of an asset of a type of a plugin, as [asset types of plugins](../content/loading.md#asset-types-of-plugins) describes. |
+| `haylen.assets.Types` | Adds the asset types of a plugin under an owner, each of which decodes a file into an asset on the task pool, names the assets it needs, finishes the asset on the frame thread and reloads it in place, and removes them by their handles, as [asset types of plugins](../content/loading.md#asset-types-of-plugins) describes. |
 | `haylen.core.Events` | Hears the events of the event bus by the ids of their types, with an owner, a priority and a channel, consumes the event that reaches a listener and publishes the events of the types of the plugin. |
 | `haylen.core.Frames` | Asks for frames in an app that redraws on change, marks a frame incomplete and reads the marker of the frame and the stage that runs. |
 | `haylen.core.Jobs` | Runs work on the task pool and the I/O pool, after other jobs or on serial queues, and hands how each job ended to its completion on the frame thread. |
