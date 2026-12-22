@@ -119,9 +119,12 @@ The app gives contributions of its own through the sections of `platforms` in `h
 
 The core names these types. It reads `languageRuntime`, `minimumSystemVersion`, `packageFormats` and `toolExtension` itself on every platform, every backend that runs apps applies `developmentEnvironment` to its Debug runs, and every backend that registers links with its system applies `urlScheme`: the Apple backend joins it to `CFBundleURLTypes` of the `Info.plist`, the Android backend adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library in the manifest of the app, and the projects of Windows and Linux register it, as the [distribution guide](../tools/distribution.md) describes. Each link reaches the app as the event [`linkOpened`](../lua-api/events.md#app-and-plugins), so the Lua API of a plugin hears links without a native part. A page is the link that opened it, so no backend of the web applies `urlScheme`, and the web module of a plugin reads the links of its scheme from the address of the page, such as from its hash, and hands each one to the app with `context.openLink(url)`, which the app hears as `linkOpened` too.
 
+Every backend of the platforms that open files with an app applies `fileType`: the Apple backend joins it to `CFBundleDocumentTypes` of the `Info.plist` of iOS, iPadOS, Mac Catalyst, visionOS and macOS, with the type in `UTExportedTypeDeclarations` when the app owns it and in `UTImportedTypeDeclarations` otherwise, the Android backend adds an intent filter of its MIME types to `dev.haylen.HaylenLinkActivity`, the Windows installer and the MSIX package associate its extensions with the app, the Linux desktop entry lists its MIME types, with a package of shared MIME info for a type that the app owns, and the web backend adds it to the `file_handlers` of the manifest of the installed web app. A file that opens the app reaches it as the event [`fileOpened`](../lua-api/events.md#app-and-plugins) with the path of a copy that the app reads, as the [distribution guide](../tools/distribution.md#files-that-open-the-app) describes.
+
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
 | `developmentEnvironment` | One field for each variable | `dictionary` | The environment variables that the process of the app takes in its Debug runs, such as `STORE_APP_ID`, which no product carries, as the [guide of tool extensions](../tools/extensions.md#development-environment) describes. |
+| `fileType` | `identifier`, `name`, `extensions`, `mimeTypes`, `role`, `owned` | `unique` by `identifier` | A type of file that opens the app: its identifier in reverse domain order, such as `com.example.level`, the name that people read, the extensions without their dot, the MIME types, `viewer` or `editor` in `role`, `viewer` by default, and in `owned` whether the app owns the type, `false` by default. |
 | `languageRuntime` | `kind`, `folder`, `extensions`, `entry`, `modes` | `unique` by `kind` | The language runtime of the plugin, which runs the apps whose `kind` names its kind: the folder of the package with their sources, the suffixes of the sources, the entry that the runtime starts and its modes, `aheadOfTime`, `interpreted` and `justInTime`, as the [guide of language runtimes](../core/languages.md) describes. |
 | `minimumSystemVersion` | `version` | `accumulate` | The oldest version of the system of its platforms that the plugin runs on, which raises the minimum of the app only where the app allows it. |
 | `packageFormats` | `formats` | `accumulate` | The package formats that the plugin works in, so `haylen app package` stops on any other format with both names. |
@@ -135,6 +138,10 @@ The core names these types. It reads `languageRuntime`, `minimumSystemVersion`, 
 
 ```json
 {"type": "urlScheme", "platforms": ["ios", "android", "windows", "linux"], "scheme": "${scheme}"}
+```
+
+```json
+{"type": "fileType", "platforms": ["ios", "macos", "android", "windows", "linux", "web"], "identifier": "com.example.level", "name": "Island level", "extensions": ["level"], "mimeTypes": ["application/x-island-level"], "role": "editor", "owned": true}
 ```
 
 ### Toolchain requirements

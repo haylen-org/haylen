@@ -8,6 +8,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
+from haylen.model.file_type import FileType
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.engine_part_list import EnginePartList
@@ -23,7 +24,7 @@ from haylen.platforms.desktop.windows_resources import WindowsResources
 
 @dataclass(frozen=True)
 class DesktopProject:
-    """The CMake project of a Windows or Linux app, which the backend generates whole from the template of its platform: the files of the template, the files that the section of the platform in `haylen.json` puts in their place, and the generated `app.cmake` with the values of the app, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and the engine parts of the plugins, whose list `HaylenAppPlugins.cpp` holds, and the empty list of linked native libraries `HaylenAppNativeLibraries.cpp`, since a desktop app loads its native libraries at run time. Windows adds the values of its version resource and the script that registers the URL schemes in the installer, and Linux completes its desktop entry and AppStream metainfo. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
+    """The CMake project of a Windows or Linux app, which the backend generates whole from the template of its platform: the files of the template, the files that the section of the platform in `haylen.json` puts in their place, and the generated `app.cmake` with the values of the app, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and the engine parts of the plugins, whose list `HaylenAppPlugins.cpp` holds, and the empty list of linked native libraries `HaylenAppNativeLibraries.cpp`, since a desktop app loads its native libraries at run time. Windows adds the values of its version resource and the script that registers the URL schemes and the types of files in the installer, and Linux completes its desktop entry and AppStream metainfo and writes the package of the MIME database with the types of files that the app owns. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
 
     TEMPLATE = Path(__file__).parent / "template"
     VALUES = "app.cmake"
@@ -59,21 +60,26 @@ class DesktopProject:
 
         files = self.files(platform)
         schemes = DesktopLinks.schemes(self.product.primary)
+        file_types = FileType.of(self.product.primary)
+        opens = bool(schemes or file_types)
         warnings: list[str] = []
         if platform == "windows":
             files[WindowsResources.HEADER] = (WindowsResources.header(app, self.product.app.origin).encode(), None)
             files[DesktopProject.WINDOWS_MANIFEST] = (self.windows_manifest(app, self.text(files, DesktopProject.WINDOWS_MANIFEST)).encode(), None)
-            if schemes:
-                files[DesktopLinks.SCRIPT] = (DesktopLinks.installer_script(app, schemes).encode(), None)
+            if opens:
+                files[DesktopLinks.SCRIPT] = (DesktopLinks.installer_script(app, schemes, file_types).encode(), None)
         else:
             entries = LinuxEntries()
-            entry = entries.complete_entry(self.text(files, LinuxEntries.ENTRY), LinuxEntries.keys(app, schemes), self.shown(LinuxEntries.ENTRY))
+            entry = entries.complete_entry(self.text(files, LinuxEntries.ENTRY), LinuxEntries.keys(app, schemes, DesktopLinks.mime_types(file_types)), self.shown(LinuxEntries.ENTRY))
             metainfo = entries.complete_metainfo(self.text(files, LinuxEntries.METAINFO), LinuxEntries.elements(app), self.shown(LinuxEntries.METAINFO))
             files[LinuxEntries.ENTRY] = (entry.encode(), None)
             files[LinuxEntries.METAINFO] = (metainfo.encode(), None)
             warnings += entries.warnings
+            package = DesktopLinks.mime_package(file_types)
+            if package is not None:
+                files[DesktopLinks.MIME_PACKAGE] = (package.encode(), None)
 
-        files[DesktopProject.VALUES] = (self.values(app, platform, platform == "windows" and bool(schemes)).encode(), None)
+        files[DesktopProject.VALUES] = (self.values(app, platform, platform == "windows" and opens).encode(), None)
         files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode(), None)
         files[LinkedLibraryList.FILE] = (LinkedLibraryList.source({}).encode(), None)
         if self.bootstrap is not None:

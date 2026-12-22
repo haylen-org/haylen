@@ -935,6 +935,7 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<AppRecovered>();
     types.add<BackgroundTaskStarted>();
     types.add<BackgroundTaskEnded>();
+    types.add<FileOpened>();
     types.add<LinkOpened>();
     types.add<Paused>();
     types.add<Unpaused>();

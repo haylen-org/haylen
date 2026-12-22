@@ -26,6 +26,7 @@
 #include "runtime/web/NativeListeners.hpp"
 #include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
+#include "runtime/web/OpenedFiles.hpp"
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
 #include "runtime/web/PeerConnections.hpp"
@@ -125,6 +126,10 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_time_zone(const char* zone) {
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_open_link(const char* url) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(url); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_open_file(const char* name, const std::uint32_t* buffers, int count) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::OpenedFiles::open(name, buffers, count); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action, int selectionStart, int selectionEnd, const char* text) {

@@ -11,6 +11,7 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
+from haylen.model.file_type import FileType
 from haylen.model.package_request import PackageRequest
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_links import DesktopLinks
@@ -18,13 +19,14 @@ from haylen.platforms.desktop.windows_resources import WindowsResources
 
 
 class DesktopMsix:
-    """The package format `msix`, which packs the Release build of a Windows app as an MSIX package, which Windows installs and the Microsoft Store takes: the folder of the installed app with the logos and the package manifest `AppxManifest.xml` of the folder `resources/msix` of the project, which the section `windows` of `haylen.json` replaces through its `files`, and which the backend completes with the identifier, the version, the names and the executable of the app, the subject of the certificate that signs the package as its publisher, the architecture of the build, the oldest version of Windows and the URL schemes of the plugins. The `makeappx` of the Windows SDK packs it, and the `signing.cmake` of the project signs it with the certificate that the environment names, since Windows installs no MSIX package without a signature."""
+    """The package format `msix`, which packs the Release build of a Windows app as an MSIX package, which Windows installs and the Microsoft Store takes: the folder of the installed app with the logos and the package manifest `AppxManifest.xml` of the folder `resources/msix` of the project, which the section `windows` of `haylen.json` replaces through its `files`, and which the backend completes with the identifier, the version, the names and the executable of the app, the subject of the certificate that signs the package as its publisher, the architecture of the build, the oldest version of Windows and the URL schemes and the types of files of the plugins. The `makeappx` of the Windows SDK packs it, and the `signing.cmake` of the project signs it with the certificate that the environment names, since Windows installs no MSIX package without a signature."""
 
     FORMAT = "msix"
     RESOURCES = "resources/msix"
     MANIFEST = "AppxManifest.xml"
     FOUNDATION = "http://schemas.microsoft.com/appx/manifest/foundation/windows10"
     UAP = "http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    UAP3 = "http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
     RESTRICTED = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
     ARCHITECTURES = MappingProxyType({"x86_64": "x64", "arm64": "arm64"})
     CERTIFICATE = "HAYLEN_WINDOWS_CERTIFICATE"
@@ -61,7 +63,14 @@ class DesktopMsix:
         architecture = DesktopMsix.ARCHITECTURES[resolved.primary.target.architecture]
         minimum = f"{resolved.primary.minimum_system_version.value}.0"
         manifest = DesktopMsix.manifest(
-            (staging / DesktopMsix.MANIFEST).read_text(encoding="utf-8"), app, resolved.app.origin, publisher, architecture, minimum, DesktopLinks.schemes(resolved.primary)
+            (staging / DesktopMsix.MANIFEST).read_text(encoding="utf-8"),
+            app,
+            resolved.app.origin,
+            publisher,
+            architecture,
+            minimum,
+            DesktopLinks.schemes(resolved.primary),
+            FileType.of(resolved.primary),
         )
         (staging / DesktopMsix.MANIFEST).write_text(manifest, encoding="utf-8")
 
@@ -75,9 +84,9 @@ class DesktopMsix:
         return (str(package),)
 
     @staticmethod
-    def manifest(template: str, app: DesktopApp, origin: str, publisher: str, architecture: str, minimum: str, schemes: tuple[str, ...]) -> str:
-        """Completes the package manifest of the template with the values of the app."""
-        names = {"": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP, "rescap": DesktopMsix.RESTRICTED}
+    def manifest(template: str, app: DesktopApp, origin: str, publisher: str, architecture: str, minimum: str, schemes: tuple[str, ...], file_types: tuple[FileType, ...]) -> str:
+        """Completes the package manifest of the template with the values of the app. Each type of file is an association named by its identifier, which hands the app the path of a file after `--file`."""
+        names = {"": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP, "uap3": DesktopMsix.UAP3, "rescap": DesktopMsix.RESTRICTED}
         for prefix, uri in names.items():
             ElementTree.register_namespace(prefix, uri)
         root = ElementTree.fromstring(template)
@@ -94,13 +103,25 @@ class DesktopMsix:
         if visuals is None:
             raise InvalidOptionError(f'The package manifest "{DesktopMsix.MANIFEST}" of the MSIX package has no "uap:VisualElements" in its application. Keep the one of the template.')
         visuals.attrib.update({"DisplayName": app.name, "Description": app.description})
-        if schemes:
+        if schemes or file_types:
             extensions = application.find(f"{foundation}Extensions")
             if extensions is None:
                 extensions = ElementTree.SubElement(application, f"{foundation}Extensions")
             for scheme in schemes:
                 extension = ElementTree.SubElement(extensions, f"{uap}Extension", {"Category": "windows.protocol"})
                 ElementTree.SubElement(extension, f"{uap}Protocol", {"Name": scheme})
+            uap3 = f"{{{DesktopMsix.UAP3}}}"
+            # The associations of the third version of the schema take the command line of a desktop app, and their namespace joins the ones that the manifest names as ignorable, as the other namespaces of its extensions do.
+            if file_types:
+                root.set("IgnorableNamespaces", f"{root.get('IgnorableNamespaces', '')} uap3".strip())
+            for file_type in file_types:
+                extension = ElementTree.SubElement(extensions, f"{uap3}Extension", {"Category": "windows.fileTypeAssociation"})
+                name = file_type.identifier.lower().replace(".", "-")
+                association = ElementTree.SubElement(extension, f"{uap3}FileTypeAssociation", {"Name": name, "Parameters": '--file "%1"'})
+                supported = ElementTree.SubElement(association, f"{uap}SupportedFileTypes")
+                for file_extension in file_type.extensions:
+                    ElementTree.SubElement(supported, f"{uap}FileType", {"ContentType": file_type.mime_types[0]}).text = f".{file_extension.lower()}"
+                ElementTree.SubElement(association, f"{uap}DisplayName").text = file_type.name
         ElementTree.indent(root, "  ")
         return '<?xml version="1.0" encoding="utf-8"?>\n' + ElementTree.tostring(root, encoding="unicode") + "\n"
 

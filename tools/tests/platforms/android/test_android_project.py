@@ -137,6 +137,28 @@ class AndroidProjectTest:
         assert '<data android:scheme="island" />' in manifest
         assert 'implementation("dev.haylen:haylen-links:' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
 
+    def test_the_file_types_of_plugins_open_the_link_activity_with_the_content_of_their_mime_types(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({"plugins": {"files": {}}})
+        level = {
+            "type": "fileType",
+            "platforms": ["android"],
+            "identifier": "com.example.level",
+            "name": "Island level",
+            "extensions": ["level"],
+            "mimeTypes": ["application/x-island-level", "application/octet-stream"],
+        }
+        fixture.plugin(app, "files", {"contributions": [level]})
+        project = fixture.prepare(fixture.resolve(app)).project
+
+        manifest = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        assert 'android:name="dev.haylen.HaylenLinkActivity"' in manifest
+        assert '<data android:scheme="content" />' in manifest
+        assert '<data android:mimeType="application/x-island-level" />' in manifest
+        assert '<data android:mimeType="application/octet-stream" />' in manifest
+        assert "android.intent.category.BROWSABLE" not in manifest
+        assert 'implementation("dev.haylen:haylen-links:' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+
     def test_the_manifest_declares_the_provider_that_starts_plugins_only_for_plugin_classes(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         without_class = fixture.app({"plugins": {"links": {}}}, "without-class")

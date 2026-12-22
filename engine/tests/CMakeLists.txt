@@ -413,6 +413,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/GraphicsStartupTests.cpp
   runtime/GraphicsApiOrderTests.cpp
   platform/KeptEventsTests.cpp
+  platform/FileUrlTests.cpp
   platform/LaunchOptionsTests.cpp
   runtime/linux/BatteryReaderTests.cpp
   runtime/linux/LanguagesReaderTests.cpp

@@ -20,6 +20,8 @@ class AppleContributions:
     PLATFORMS = frozenset({"ios", "catalyst", "tvos", "visionos", "macos"})
     # The platforms whose apps run in scenes of UIKit, which every platform but macOS does.
     SCENE_PLATFORMS = frozenset({"ios", "catalyst", "tvos", "visionos"})
+    # The Apple TV has no files that people open with an app.
+    FILE_PLATFORMS = frozenset({"ios", "catalyst", "visionos", "macos"})
     # App extensions build for every Apple platform but Mac Catalyst, whose apps take none.
     EXTENSION_PLATFORMS = frozenset({"ios", "tvos", "visionos", "macos"})
 
@@ -134,6 +136,7 @@ class AppleContributions:
             description="A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(platforms, "joins the URL types of the Info.plist")
+        types[CoreContributions.FILE_TYPE] = CoreContributions.file_type(AppleContributions.FILE_PLATFORMS, "joins the document types and the type declarations of the Info.plist")
         types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(platforms, {"xcode": "Xcode"})
         # The system starts the executable of the bundle, so Apple apps take no launcher, and only a Mac app runs helper executables of its own.
         product = CoreContributions.product_types(platforms, "the app embeds and signs when it is dynamic and links when it is static")

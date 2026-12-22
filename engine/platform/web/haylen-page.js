@@ -966,6 +966,31 @@ class HaylenConnection {
 }
 
 // The one service worker of the site, which imports the scripts that plugins add to it for push messages, clicks on notifications, background sync and caches. The page registers it as it starts, and a web module reaches its registration through `context.serviceWorker()`, which settles once the worker is active.
+class HaylenOpenedFiles {
+    constructor(page) {
+        this.page = page;
+    }
+
+    // An installed web app that the browser opens with files of the types of its `file_handlers` receives them through the Launch Handler API, and the engine keeps a copy of each one in its file system and hands the app the copy as `fileOpened`, as the other platforms do.
+    follow() {
+        if (typeof window.launchQueue === "undefined") {
+            return;
+        }
+
+        window.launchQueue.setConsumer((parameters) => {
+            for (const handle of parameters.files) {
+                this.open(handle).catch((error) => this.page.reportError({ message: "The file that opened the app could not be read: " + error.message, file: "", line: 0, traceback: "" }));
+            }
+        });
+    }
+
+    async open(handle) {
+        const file = await handle.getFile();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        this.page.whenReady(() => this.page.callEngine("haylen_web_open_file", ["string", "buffers"], [file.name, [bytes]]));
+    }
+}
+
 class HaylenServiceWorker {
     constructor(page) {
         this.page = page;
@@ -6027,6 +6052,7 @@ class HaylenPage {
         this.requirements = new HaylenRequirements(this);
         this.plugins = new HaylenPlugins(this);
         this.serviceWorker = new HaylenServiceWorker(this);
+        this.openedFiles = new HaylenOpenedFiles(this);
         this.overlays = new HaylenOverlays(this);
         this.accessibility = new HaylenAccessibilityMirror(this);
         this.streams = new HaylenPageStreams(this);
@@ -6058,6 +6084,7 @@ class HaylenPage {
         this.clipboard.follow();
         this.wakeLock.follow();
         this.screenOrientation.follow();
+        this.openedFiles.follow();
 
         if (options.serviceWorker !== undefined) {
             this.serviceWorker.register(options.serviceWorker);

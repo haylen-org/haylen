@@ -288,6 +288,37 @@ class AppleProjectTest:
             {"CFBundleURLName": "$(HAYLEN_BUNDLE_IDENTIFIER).island-links", "CFBundleURLSchemes": ["island-links"]},
         ]
 
+    def test_the_file_types_of_plugins_join_the_document_types_and_the_type_declarations_of_the_info_plist(self, apple):
+        app = apple.app({"plugins": {"files": {}}})
+        level = {
+            "type": "fileType",
+            "platforms": ["ios", "macos"],
+            "identifier": "com.example.level",
+            "name": "Island level",
+            "extensions": ["level"],
+            "mimeTypes": ["application/x-island-level"],
+            "role": "editor",
+            "owned": True,
+        }
+        picture = {"type": "fileType", "platforms": ["ios", "macos"], "identifier": "public.png", "name": "Picture", "extensions": ["png"], "mimeTypes": ["image/png"]}
+        apple.plugin(app, "files", {"platforms": ["ios", "macos"], "contributions": [level, picture]})
+
+        ios = AppleFixture.plist(apple.prepare(app), "Info.plist")
+        assert ios["CFBundleDocumentTypes"] == [
+            {"CFBundleTypeName": "Island level", "CFBundleTypeRole": "Editor", "LSItemContentTypes": ["com.example.level"], "LSHandlerRank": "Owner"},
+            {"CFBundleTypeName": "Picture", "CFBundleTypeRole": "Viewer", "LSItemContentTypes": ["public.png"], "LSHandlerRank": "Alternate"},
+        ]
+        tags = {"public.filename-extension": ["level"], "public.mime-type": ["application/x-island-level"]}
+        assert ios["UTExportedTypeDeclarations"] == [
+            {"UTTypeIdentifier": "com.example.level", "UTTypeDescription": "Island level", "UTTypeConformsTo": ["public.data"], "UTTypeTagSpecification": tags}
+        ]
+        assert [declaration["UTTypeIdentifier"] for declaration in ios["UTImportedTypeDeclarations"]] == ["public.png"]
+        assert ios["LSSupportsOpeningDocumentsInPlace"] is False
+
+        macos = AppleFixture.plist(apple.prepare(app, "macos"), "Info.plist")
+        assert len(macos["CFBundleDocumentTypes"]) == 2
+        assert "LSSupportsOpeningDocumentsInPlace" not in macos
+
     def test_the_build_of_the_app_is_the_project_version_and_its_version_the_marketing_version(self, apple):
         built = apple.prepare(apple.app({"version": "2.4.1", "build": 37}, "built"))
         first = apple.prepare(apple.app({"version": "1.0.0"}, "first"))

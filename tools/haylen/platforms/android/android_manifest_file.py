@@ -5,6 +5,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.model.app_category import AppCategory
 from haylen.model.core_contributions import CoreContributions
+from haylen.model.file_type import FileType
 from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
@@ -15,7 +16,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the attributes and children that the `android.manifest` contributions of the plugins give the application and the activity, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the devices of the build with the hardware that a build for watches or cars requires and the launchers that list the activity, the attributes and children that the `android.manifest` contributions of the plugins give the application and the activity, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and the MIME types of the `fileType` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -243,12 +244,17 @@ class AndroidManifestFile:
         )
 
     @staticmethod
-    def links(schemes: tuple[str, ...]) -> str:
-        """The link activity of the `haylen-links` library with an intent filter for each URL scheme, or nothing for an app without schemes."""
-        if not schemes:
+    def opens_app(product: ResolvedProduct) -> bool:
+        """Whether links or files open the app through the link activity of the `haylen-links` library."""
+        return bool(AndroidManifestFile.url_schemes(product) or FileType.of(product.primary))
+
+    @staticmethod
+    def links(schemes: tuple[str, ...], file_types: tuple[FileType, ...]) -> str:
+        """The link activity of the `haylen-links` library with an intent filter for each URL scheme and one for each type of file, which matches the `content` URIs of its MIME types, or nothing for an app that neither opens."""
+        if not schemes and not file_types:
             return ""
         lines = [
-            "        <!-- The links of the URL schemes of the plugins open the app through the link activity of the `haylen-links` library, which hands each one to the app. -->",
+            "        <!-- The links of the URL schemes and the files of the types of the plugins open the app through the link activity of the `haylen-links` library, which hands each one to the app. -->",
             "        <activity",
             '            android:name="dev.haylen.HaylenLinkActivity"',
             '            android:exported="true">',
@@ -260,6 +266,15 @@ class AndroidManifestFile:
                 '                <category android:name="android.intent.category.DEFAULT" />',
                 '                <category android:name="android.intent.category.BROWSABLE" />',
                 f'                <data android:scheme="{AndroidTemplate.xml(scheme)}" />',
+                "            </intent-filter>",
+            ]
+        for file_type in file_types:
+            lines += [
+                "            <intent-filter>",
+                '                <action android:name="android.intent.action.VIEW" />',
+                '                <category android:name="android.intent.category.DEFAULT" />',
+                '                <data android:scheme="content" />',
+                *(f'                <data android:mimeType="{AndroidTemplate.xml(mime_type)}" />' for mime_type in file_type.mime_types),
                 "            </intent-filter>",
             ]
         lines.append("        </activity>")
@@ -323,6 +338,6 @@ class AndroidManifestFile:
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
             "PLUGINS": AndroidManifestFile.provider(product),
-            "LINKS": AndroidManifestFile.links(AndroidManifestFile.url_schemes(product)),
+            "LINKS": AndroidManifestFile.links(AndroidManifestFile.url_schemes(product), FileType.of(product.primary)),
         }
         return AndroidTemplate.render(AndroidTemplate.PROJECT / AndroidManifestFile.PATH, tokens)

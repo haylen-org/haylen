@@ -129,6 +129,9 @@ class WebContributions:
         # A page starts the app itself, so the web takes no helper executable and no launcher.
         product = CoreContributions.product_types(WebContributions.PLATFORMS, "the runtime of the page links in")
         types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
+        types[CoreContributions.FILE_TYPE] = CoreContributions.file_type(
+            WebContributions.PLATFORMS, "joins the file handlers of the web app manifest, which a browser that installed the site opens their files with"
+        )
         types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(WebContributions.PLATFORMS, {"emscripten": "Emscripten"})
         return MappingProxyType(types)
 

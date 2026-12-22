@@ -24,6 +24,10 @@ foreach(size 16 24 32 48 64 128 256 512)
   install(FILES "resources/icons/${size}.png" DESTINATION "share/icons/hicolor/${size}x${size}/apps" RENAME "${HAYLEN_APP_IDENTIFIER}.png")
 endforeach()
 install(FILES resources/icons/app.svg DESTINATION share/icons/hicolor/scalable/apps RENAME "${HAYLEN_APP_IDENTIFIER}.svg")
+# The types of files that the app owns join the MIME database, which the tooling writes only for an app that owns one.
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/resources/app.mime.xml")
+  install(FILES resources/app.mime.xml DESTINATION share/mime/packages RENAME "${HAYLEN_APP_IDENTIFIER}.xml")
+endif()
 
 # The packages, which CPack makes: a `.deb` for Debian, Ubuntu and the distributions based on them, and an AppImage that runs on any distribution without installing.
 set(CPACK_GENERATOR DEB AppImage)

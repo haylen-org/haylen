@@ -33,6 +33,14 @@ TEST_F(LaunchOptionsTest, ReadsTheOptionsOfThePlayer) {
     EXPECT_EQ(options.link, "app://open");
 }
 
+// A file that the system opens with the app reaches the player as a path, which travels as its `file` URL with the links.
+TEST_F(LaunchOptionsTest, ReadsTheFileThatOpenedTheAppAsItsUrl) {
+    const LaunchOptions options = parse({"--file", "/levels/My Level.level"});
+    EXPECT_TRUE(options.link.starts_with("file:///"));
+    EXPECT_TRUE(options.link.ends_with("/levels/My%20Level.level"));
+    EXPECT_EQ(options.package, "");
+}
+
 // An app launched with the language of the system, as the iOS simulator and Xcode do, has no package on its command line, so the value of the option never becomes one.
 TEST_F(LaunchOptionsTest, LeavesTheOptionsOfTheSystemWithTheirValues) {
     EXPECT_EQ(parse({"-apple::Languages", "(pt-BR)"}).package, "");

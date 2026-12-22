@@ -232,6 +232,21 @@ class WebBackendTest:
         well_known = json.loads((project / ".well-known" / "apple-app-site-association").read_text(encoding="utf-8"))
         assert well_known["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.com.haylen.app.garden"]
 
+    def test_the_file_types_of_plugins_join_the_file_handlers_of_the_manifest(self, fixture: DesktopFixture):
+        level = {"type": "fileType", "platforms": ["web"], "identifier": "com.example.level", "name": "Island level", "extensions": ["level", "lvl"], "mimeTypes": ["application/x-island-level"]}
+        app = fixture.app({"plugins": {"files": {}}}, "garden")
+        fixture.plugin(app, "files", ["web"], [level])
+        product = fixture.resolve(app, "web")
+        project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+        manifest = json.loads((project / "manifest.webmanifest").read_text(encoding="utf-8"))
+        assert manifest["file_handlers"] == [{"action": "./", "accept": {"application/x-island-level": [".level", ".lvl"]}}]
+
+        handlers = fixture.app({"plugins": {"files": {}}}, "orchard")
+        fixture.plugin(handlers, "files", ["web"], [level, {"type": "web.manifest", "platforms": ["web"], "values": {"file_handlers": []}}])
+        product = fixture.resolve(handlers, "web")
+        with pytest.raises(InvalidContributionError, match=re.escape('The key "file_handlers" of the web app manifest comes from')):
+            WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
+
     def test_a_plugin_that_renames_the_app_in_the_manifest_stops_the_preparation(self, fixture: DesktopFixture):
         app = self.app(fixture, {"platforms": {"web": {"manifest": {"name": "Other"}}}})
         product = fixture.resolve(app, "web")

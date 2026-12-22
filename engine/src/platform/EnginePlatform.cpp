@@ -6,6 +6,7 @@
 #include <exception>
 #include <format>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,7 @@
 #include "haylen/platform/Window.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ContractBuffers.hpp"
+#include "platform/FileUrl.hpp"
 #include "platform/NativeEventForwarder.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
@@ -437,7 +439,7 @@ void EnginePlatform::applyCover() {
     refreshForegroundState();
 }
 
-// The links that opened the app wait until it started, so the listeners of its main script hear the link that launched it. The schemes of the links are those of the app that the process installed, so a link ends a launched app, and the app that launched it hears the link once it starts again.
+// The links that opened the app wait until it started, so the listeners of its main script hear the link that launched it. The schemes of the links are those of the app that the process installed, so a link ends a launched app, and the app that launched it hears the link once it starts again. A file of a type that the app declares travels as its `file` URL and reaches the app as `fileOpened`.
 void EnginePlatform::publishLinks() {
     if (state.applicationPending) {
         return;
@@ -452,7 +454,14 @@ void EnginePlatform::publishLinks() {
     }
 
     for (const std::string& url : state.systemState.getLinks().take()) {
-        state.events.emit(core::Engine::LinkOpened{.url = url});
+        const std::optional<std::string> path = FileUrl::toPath(url);
+        if (!path.has_value()) {
+            state.events.emit(core::Engine::LinkOpened{.url = url});
+            continue;
+        }
+
+        const std::string name = path->substr(path->find_last_of('/') + 1);
+        state.events.emit(core::Engine::FileOpened{.path = *path, .name = name});
     }
 }
 

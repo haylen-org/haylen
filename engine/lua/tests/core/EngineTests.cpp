@@ -540,6 +540,23 @@ TEST_F(EngineTest, PublishesTheLinksThatOpenTheApp) {
     EXPECT_EQ(fixture.lua("return table.concat(links, ', ')"), "island://open?map=harbor, island://open?map=cave, island://open?map=peak");
 }
 
+// A file of a type that the app declares arrives as its URL with the links, and the app hears its path apart from them.
+TEST_F(EngineTest, PublishesTheFilesThatOpenTheAppApartFromTheLinks) {
+    haylen::platform::Process::getCurrent().getSystemState().reportLink("file:///levels/My%20Level.level");
+    // clang-format off
+    const std::string main = R"(
+        opened = {}
+        local events = require('haylen.events')
+        events.on('fileOpened', function(file) opened[#opened + 1] = file.path .. ' ' .. file.name end)
+        events.on('linkOpened', function(link) opened[#opened + 1] = link.url end))";
+    // clang-format on
+    test::LuaFixture fixture({{"source/main.lua", main}});
+    fixture.frames(1);
+    haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=cave");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return table.concat(opened, ', ')"), "/levels/My Level.level My Level.level, island://open?map=cave");
+}
+
 // The schemes of the links belong to the app that the process installed, so a link ends a launched app and waits for the app that launched it.
 TEST_F(EngineTest, EndsALaunchedAppForTheLinksOfTheAppThatLaunchedIt) {
     const std::string main = "links = {} require('haylen.events').on('linkOpened', function(event) links[#links + 1] = event.url end)";

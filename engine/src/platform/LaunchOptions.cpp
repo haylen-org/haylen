@@ -1,6 +1,10 @@
 #include "platform/LaunchOptions.hpp"
 
+#include <filesystem>
+#include <string>
 #include <string_view>
+
+#include "platform/FileUrl.hpp"
 
 namespace haylen::platform {
 
@@ -28,6 +32,9 @@ LaunchOptions LaunchOptions::parse(int argc, char* argv[]) {
             options.graphicsApi = argv[++index];
         } else if (argument == "--link" && hasValue) {
             options.link = argv[++index];
+        } else if (argument == "--file" && hasValue) {
+            const std::string_view file = argv[++index];
+            options.link = FileUrl::fromPath(std::filesystem::path(std::u8string(file.begin(), file.end())));
         } else if (argument.starts_with('-') && !argument.starts_with("--") && hasValue) {
             ++index;
         } else if (!argument.starts_with('-') && options.package.empty()) {

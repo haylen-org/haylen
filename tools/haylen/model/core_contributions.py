@@ -7,10 +7,11 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, the language runtime of a plugin, which the tooling reads itself on every platform, which each backend that declares it registers with its system, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
+    FILE_TYPE = "fileType"
     PRODUCT_LIBRARY = "productLibrary"
     PRODUCT_FILE = "productFile"
     HELPER_EXECUTABLE = "helperExecutable"
@@ -25,6 +26,7 @@ class CoreContributions:
         {
             MINIMUM_SYSTEM_VERSION,
             URL_SCHEME,
+            FILE_TYPE,
             PRODUCT_LIBRARY,
             PRODUCT_FILE,
             HELPER_EXECUTABLE,
@@ -84,6 +86,50 @@ class CoreContributions:
             identity=("scheme",),
             merge=MergeMode.UNIQUE,
             description=f"A URL scheme whose links open the app, which {registration}.",
+        )
+
+    @staticmethod
+    def file_type(platforms: frozenset[str], registration: str) -> ContributionType:
+        """A type of file that opens the app, which a backend declares for its platforms with the way it registers the type with the system."""
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["identifier", "name", "extensions", "mimeTypes"],
+            "properties": {
+                "identifier": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+                    "description": 'The identifier of the type in reverse domain order, such as "com.example.level", which Apple platforms name it by and Windows names the class of its files by.',
+                },
+                "name": {"type": "string", "minLength": 1, "description": 'The name of the type that people read, such as "Island level".'},
+                "extensions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"type": "string", "pattern": "^[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$"},
+                    "description": 'The extensions of the files of the type without their dot, such as "level".',
+                },
+                "mimeTypes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"type": "string", "pattern": "^[a-z]+/[A-Za-z0-9][A-Za-z0-9.+-]*$"},
+                    "description": 'The MIME types of the files of the type, such as "application/x-island-level", which Android and Linux match files by.',
+                },
+                "role": {"enum": ["viewer", "editor"], "description": 'Whether the app edits the files or only views them, "viewer" by default.'},
+                "owned": {
+                    "type": "boolean",
+                    "description": "Whether the app owns the type and declares it to the system, instead of a type that the system or another app declares, false by default.",
+                },
+            },
+        }
+        return ContributionType(
+            name=CoreContributions.FILE_TYPE,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=("identifier",),
+            merge=MergeMode.UNIQUE,
+            description=f"A type of file that opens the app, which {registration}.",
         )
 
     @staticmethod

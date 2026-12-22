@@ -120,7 +120,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         if (link != null && savedInstanceState == null) {
             setIntent(link);
-            reportLink(link);
+            reportLink(this, link);
         }
 
         television = isTelevision(this);
@@ -533,12 +533,17 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     // A link or a notification that reaches the running app, which becomes the intent of the activity before the plugins hear of it.
     void receiveIntent(Intent intent) {
         setIntent(intent);
-        reportLink(intent);
+        reportLink(this, intent);
         HaylenPlugins.newIntent(intent);
     }
 
-    // A link that opens the app reaches it as `linkOpened`, while the other intents, such as the taps of notifications, reach only the plugins.
-    private static void reportLink(Intent intent) {
+    // A link that opens the app reaches it as `linkOpened`, and a file that opens it as `fileOpened` once its copy is complete, while the other intents, such as the taps of notifications, reach only the plugins.
+    private static void reportLink(Context context, Intent intent) {
+        if (HaylenOpenedFiles.holds(intent)) {
+            HaylenOpenedFiles.copy(context.getApplicationContext(), intent);
+            return;
+        }
+
         if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             nativeLink(intent.getData().toString().getBytes(StandardCharsets.UTF_8));
         }
@@ -706,6 +711,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static native void nativeScreenRound(boolean round);
 
     private static native void nativeLowMemory(boolean critical);
+
+    // Reports the `file` URL of the copy of a file that opened the app, from the thread that copied it.
+    static void reportOpenedFile(String url) {
+        nativeLink(url.getBytes(StandardCharsets.UTF_8));
+    }
 
     private static native void nativeLink(byte[] url);
 

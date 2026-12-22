@@ -5,6 +5,7 @@ import pytest
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.model.app_manifest import AppManifest
+from haylen.model.file_type import FileType
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_links import DesktopLinks
@@ -12,7 +13,7 @@ from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
 
 class DesktopLinksTest:
-    """The URL schemes whose links open a Windows or Linux app, which plugins declare as `urlScheme` contributions, reach the installer of Windows and the desktop entry of Linux."""
+    """The URL schemes whose links open a Windows or Linux app and the types of the files that open it, which plugins declare as `urlScheme` and `fileType` contributions, reach the installer of Windows and the desktop entry and the MIME database of Linux."""
 
     @pytest.fixture
     def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
@@ -44,7 +45,7 @@ class DesktopLinksTest:
 
     def test_the_installer_of_windows_registers_each_scheme_with_the_executable_and_the_link(self, fixture: DesktopFixture):
         app = DesktopApp.of(AppManifest.load(self.app(fixture)))
-        script = DesktopLinks.installer_script(app, ("island",))
+        script = DesktopLinks.installer_script(app, ("island",), ())
         assert 'Root: HKA; Subkey: "Software\\Classes\\island"; ValueType: string; ValueName: ""; ValueData: "URL:Tiny ""Island"""; Flags: uninsdeletekey' in script
         assert 'Subkey: "Software\\Classes\\island\\shell\\open\\command"; ValueType: string; ValueName: ""; ValueData: """{app}\\tiny-island.exe"" --link ""%1"""' in script
 
@@ -61,3 +62,43 @@ class DesktopLinksTest:
         assert "MimeType=x-scheme-handler/island-links;x-scheme-handler/island;" in entry
         assert not (project / DesktopLinks.SCRIPT).exists()
         assert "CPACK_INNOSETUP" not in (project / "app.cmake").read_text(encoding="utf-8")
+
+    def files_app(self, fixture: DesktopFixture) -> Path:
+        app = fixture.app({"name": "Tiny Island", "identifier": "com.haylen.app.island", "plugins": {"files": {}}}, "tiny-island")
+        level = {
+            "type": "fileType",
+            "platforms": ["windows", "linux"],
+            "identifier": "com.example.level",
+            "name": "Island level",
+            "extensions": ["level", "lvl"],
+            "mimeTypes": ["application/x-island-level"],
+            "owned": True,
+        }
+        picture = {"type": "fileType", "platforms": ["windows", "linux"], "identifier": "public.png", "name": "Picture", "extensions": ["png"], "mimeTypes": ["image/png"]}
+        fixture.plugin(app, "files", ["windows", "linux"], [level, picture])
+        return app
+
+    def test_the_installer_of_windows_opens_the_files_of_each_type_with_the_executable_and_their_path(self, fixture: DesktopFixture):
+        app = self.files_app(fixture)
+        product = fixture.resolve(app, "windows")
+        script = DesktopLinks.installer_script(DesktopApp.of(AppManifest.load(app)), (), FileType.of(product.primary))
+
+        assert 'Root: HKA; Subkey: "Software\\Classes\\com.example.level"; ValueType: string; ValueName: ""; ValueData: "Island level"; Flags: uninsdeletekey' in script
+        assert 'Subkey: "Software\\Classes\\com.example.level\\shell\\open\\command"; ValueType: string; ValueName: ""; ValueData: """{app}\\tiny-island.exe"" --file ""%1"""' in script
+        assert 'Root: HKA; Subkey: "Software\\Classes\\.lvl\\OpenWithProgids"; ValueType: string; ValueName: "com.example.level"; ValueData: ""; Flags: uninsdeletevalue' in script
+        assert 'Root: HKA; Subkey: "Software\\Classes\\.level"; ValueType: string; ValueName: ""; ValueData: "com.example.level"; Flags: uninsdeletevalue' in script
+        assert 'Subkey: "Software\\Classes\\.png\\OpenWithProgids"' in script
+        assert 'Subkey: "Software\\Classes\\.png"; ValueType' not in script
+
+    def test_linux_lists_the_mime_types_of_the_files_and_declares_the_types_that_the_app_owns(self, fixture: DesktopFixture):
+        product = fixture.resolve(self.files_app(fixture), "linux")
+        project = DesktopBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+        entry = (project / "resources" / "app.desktop").read_text(encoding="utf-8").splitlines()
+        assert "Exec=tiny-island --link %u" in entry
+        assert "MimeType=application/x-island-level;image/png;" in entry
+
+        package = (project / DesktopLinks.MIME_PACKAGE).read_text(encoding="utf-8")
+        assert '<mime-type type="application/x-island-level">' in package
+        assert '<glob pattern="*.level"/>' in package
+        assert '<glob pattern="*.lvl"/>' in package
+        assert "image/png" not in package

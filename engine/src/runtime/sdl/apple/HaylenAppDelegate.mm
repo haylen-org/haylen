@@ -125,7 +125,7 @@ using haylen::platform::sdl::Runtime;
     return YES;
 }
 
-// Every link reaches the app as `linkOpened` and the plugins in their delegate.
+// Every link reaches the app as `linkOpened` and the plugins in their delegate, and a file of a type that the app declares comes as its `file` URL and reaches the app as `fileOpened`.
 - (void)application:(NSApplication*)application openURLs:(NSArray<NSURL*>*)urls {
     for (NSURL* url in urls) {
         BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(url.absoluteString.UTF8String); });

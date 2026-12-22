@@ -6,7 +6,7 @@ from haylen.platforms.desktop.linux_categories import LinuxCategories
 
 
 class LinuxEntries:
-    """The desktop entry and the AppStream metainfo of a Linux app, which the backend completes from the files of the template, or the files of the app that the section `linux` puts in their place, with the name, the description, the categories, the executable, the icon, the window class, the publisher, the website and the URL schemes of the app. A key or an element that the file gives wins, with a warning when `haylen.json` gives another value."""
+    """The desktop entry and the AppStream metainfo of a Linux app, which the backend completes from the files of the template, or the files of the app that the section `linux` puts in their place, with the name, the description, the categories, the executable, the icon, the window class, the publisher, the website, the URL schemes and the MIME types of the files of the app. A key or an element that the file gives wins, with a warning when `haylen.json` gives another value."""
 
     ENTRY = "resources/app.desktop"
     METAINFO = "resources/app.metainfo.xml"
@@ -20,16 +20,16 @@ class LinuxEntries:
         return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
 
     @staticmethod
-    def keys(app: DesktopApp, schemes: tuple[str, ...]) -> dict[str, str]:
-        """The keys of the desktop entry that come from `haylen.json`. An app without a category has no `Categories`, which the desktop entry specification leaves optional, and an app that links open hands each link to the executable after `--link`."""
+    def keys(app: DesktopApp, schemes: tuple[str, ...], mime_types: tuple[str, ...]) -> dict[str, str]:
+        """The keys of the desktop entry that come from `haylen.json`. An app without a category has no `Categories`, which the desktop entry specification leaves optional, and an app that links or files open hands each link, or the `file` URL of each file, to the executable after `--link`."""
         keys = {"Name": app.name, "Comment": app.description}
         categories = LinuxCategories.menu(app.category)
         if categories:
             keys["Categories"] = "".join(f"{category};" for category in categories)
         keys |= {"Exec": app.executable, "Icon": app.identifier, "StartupWMClass": app.identifier}
-        if schemes:
+        if schemes or mime_types:
             keys["Exec"] = f"{app.executable} --link %u"
-            keys["MimeType"] = "".join(f"x-scheme-handler/{scheme};" for scheme in schemes)
+            keys["MimeType"] = "".join([*(f"x-scheme-handler/{scheme};" for scheme in schemes), *(f"{mime_type};" for mime_type in mime_types)])
         return keys
 
     def complete_entry(self, text: str, generated: dict[str, str], where: str) -> str:

@@ -14,6 +14,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
+from haylen.model.file_type import FileType
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_part import PluginPart
@@ -216,7 +217,7 @@ class WebProject:
         return f"// The one service worker of the site, which imports the scripts that the plugins of the app add to it.\nimportScripts({imported});\n"
 
     def manifest(self) -> dict[str, object]:
-        """The web app manifest of the site: the name, the language and the background of `haylen.json`, a page that opens on its own as an app, and the keys of the `web.manifest` contributions of the plugins and the app, which replace the others but never those that `haylen.json` owns."""
+        """The web app manifest of the site: the name, the language and the background of `haylen.json`, a page that opens on its own as an app, the file handlers of the `fileType` contributions, which a browser that installed the site opens their files with, and the keys of the `web.manifest` contributions of the plugins and the app, which replace the others but never those that `haylen.json` and the file types own."""
         splash = WebSplash.of(self.product)
         manifest: dict[str, object] = {
             "name": self.product.app.name,
@@ -227,12 +228,21 @@ class WebProject:
             "display": "standalone",
             "background_color": splash.background,
         }
+        file_types = FileType.of(self.product.primary)
+        fixed = WebProject.MANIFEST_FIXED
+        if file_types:
+            manifest["file_handlers"] = [
+                {"action": "./", "accept": {mime_type: [f".{extension}" for extension in file_type.extensions] for mime_type in file_type.mime_types}} for file_type in file_types
+            ]
+            fixed = (*fixed, "file_handlers")
         for contribution in self.product.primary.of_type(WebContributions.MANIFEST):
             values = Frozen.thaw(contribution.fields["values"])
-            for key in WebProject.MANIFEST_FIXED:
+            for key in fixed:
                 if key in values and values[key] != manifest[key]:
                     owners = " and ".join(f'"{owner}" at `{origin}`' for owner, origin in zip(contribution.owners, contribution.origins, strict=True))
-                    raise InvalidContributionError(f'The key "{key}" of the web app manifest comes from "haylen.json", and {owners} give it {json.dumps(values[key])}. Leave it out.')
+                    raise InvalidContributionError(
+                        f'The key "{key}" of the web app manifest comes from "haylen.json" or the file types of the plugins, and {owners} give it {json.dumps(values[key])}. Leave it out.'
+                    )
             manifest |= values
         return manifest
 

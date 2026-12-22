@@ -274,8 +274,8 @@ class AndroidProject:
         lines = [f'    implementation("dev.haylen:{AndroidProject.ENGINE_LIBRARY}:{version}")']
         # A build for watches follows their ambient mode through the `haylen-wear` library, which only it carries.
         lines += [f'    implementation("dev.haylen:{library}:{version}")' for library in AndroidFormFactor.of(self.product).libraries]
-        # The link activity of the URL schemes comes from the `haylen-links` library.
-        if AndroidManifestFile.url_schemes(self.product):
+        # The link activity of the URL schemes and the types of files comes from the `haylen-links` library.
+        if AndroidManifestFile.opens_app(self.product):
             lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')
         lines += [f"    implementation(project({AndroidTemplate.kotlin(':' + identifier)}))" for identifier, _ in self.plugins.modules]
         return "\n".join(lines)

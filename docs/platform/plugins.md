@@ -1774,6 +1774,8 @@ val open = context.linkIntent().setAction("com.haylen.plugins.push.OPEN").putExt
 val tap = PendingIntent.getActivity(context.application(), messageId.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 ```
 
+The types of the files that open the app are [`fileType` contributions](../reference/plugin-json.md#types-of-the-core) too, which the Android backend turns into intent filters of the `content` scheme and their MIME types on the same activity. The link activity opens each file while the grant of the system lasts and the app copies it into its cache, so the app hears it as `fileOpened` with the path of the copy, as every other platform hands its files over, and the plugin reads no URI of a provider.
+
 ### Android background tasks
 
 A plugin that schedules work of the system, such as a periodic work of WorkManager, depends on WorkManager in the module of its plugin and enqueues its work itself. Its `Worker` starts a [background task](../core/lifecycle.md#background-tasks) of the engine in `doWork`, which loads the native library and starts the app without an activity when none runs, waits for the finish and returns the result, and expires the task in `onStopped`. A `Worker` that WorkManager runs gets about ten minutes, and the seconds that the plugin names end the task as a failure before that.

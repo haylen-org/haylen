@@ -27,7 +27,8 @@ class DesktopMsixTest:
 
     def built(self, fixture: DesktopFixture) -> BuildProduct:
         app = fixture.app({"name": "Notes", "version": "1.2.3", "build": 7, "company": "Notes Studio", "plugins": {"links": {}}}, "notes")
-        fixture.plugin(app, "links", ["windows"], [{"type": "urlScheme", "platforms": ["windows"], "scheme": "notes"}])
+        level = {"type": "fileType", "platforms": ["windows"], "identifier": "com.example.Note", "name": "Note", "extensions": ["note"], "mimeTypes": ["text/x-note"]}
+        fixture.plugin(app, "links", ["windows"], [{"type": "urlScheme", "platforms": ["windows"], "scheme": "notes"}, level])
         product = fixture.resolve(app, "windows", Configuration.RELEASE)
         folders = DesktopFixture.folders(product)
         shutil.copytree(DesktopProject.template("windows") / "resources", folders.project / "resources")
@@ -68,6 +69,10 @@ class DesktopMsixTest:
         assert application is not None
         assert application.get("Executable") == "notes.exe"
         assert [protocol.get("Name") for protocol in root.iterfind("m:Applications/m:Application/m:Extensions/uap:Extension/uap:Protocol", names)] == ["notes"]
+        assert "uap3" in (root.get("IgnorableNamespaces") or "").split()
+        associations = list(root.iterfind("m:Applications/m:Application/m:Extensions/uap3:Extension/uap3:FileTypeAssociation", names | {"uap3": DesktopMsix.UAP3}))
+        assert [(association.get("Name"), association.get("Parameters")) for association in associations] == [("com-example-note", '--file "%1"')]
+        assert [(file_type.text, file_type.get("ContentType")) for file_type in associations[0].iterfind("uap:SupportedFileTypes/uap:FileType", names)] == [(".note", "text/x-note")]
 
     def test_only_windows_builds_take_the_format(self, fixture: DesktopFixture):
         product = fixture.resolve(fixture.app({}, "notes"), "linux", Configuration.RELEASE)

@@ -250,6 +250,14 @@ class Engine final {
             type.name("BackgroundTaskEnded").category(TypeDescriptor::Category::Event).field<&BackgroundTaskEnded::task>("task").field<&BackgroundTaskEnded::name>("name").field<&BackgroundTaskEnded::reason>("reason");
         }
     };
+    struct FileOpened {
+        std::string_view path;
+        std::string_view name;
+
+        static void describe(TypeBuilder<FileOpened>& type) {
+            type.name("FileOpened").category(TypeDescriptor::Category::Event).field<&FileOpened::path>("path").field<&FileOpened::name>("name");
+        }
+    };
     struct LinkOpened {
         std::string_view url;
 

@@ -42,9 +42,10 @@ class DesktopContributions:
     def types() -> MappingProxyType[str, ContributionType]:
         platforms = frozenset(DesktopContributions.PLATFORMS)
         scheme = CoreContributions.url_scheme(platforms, "the installer of Windows and the desktop entry of Linux register")
+        file_type = CoreContributions.file_type(platforms, "the installer and the MSIX package of Windows and the desktop entry and the MIME database of Linux register")
         product = CoreContributions.product_types(platforms, "Windows places beside the executable of the app and Linux in the folder of the app, a library in its folder lib")
         requirement = CoreContributions.toolchain_requirement(platforms, {"clang": "Clang, which builds the apps of Linux", "msvc": "the MSVC toolset, which builds the apps of Windows"})
-        return MappingProxyType({scheme.name: scheme, requirement.name: requirement, **product})
+        return MappingProxyType({scheme.name: scheme, file_type.name: file_type, requirement.name: requirement, **product})
 
     @staticmethod
     def toolchain(system: str, tree: Path) -> dict[str, ToolchainRequirements.Tool]:

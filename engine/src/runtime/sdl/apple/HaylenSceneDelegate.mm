@@ -239,7 +239,7 @@ using haylen::platform::Process;
     BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowDetached}); });
 }
 
-// SDL turns the links that open the app into dropped files, which the engine does not read, so the scene delegate reports each link as `linkOpened`, and the plugins receive them in their delegate.
+// SDL turns the links that open the app into dropped files, which the engine does not read, so the scene delegate reports each link as `linkOpened`, and the plugins receive them in their delegate. A file of a type that the app declares comes as the `file` URL of the copy that UIKit puts in the folder `Documents/Inbox` of the app, which reaches the app as `fileOpened`.
 - (void)scene:(UIScene*)scene openURLContexts:(NSSet<UIOpenURLContext*>*)URLContexts {
     for (UIOpenURLContext* context in URLContexts) {
         BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(context.URL.absoluteString.UTF8String); });
