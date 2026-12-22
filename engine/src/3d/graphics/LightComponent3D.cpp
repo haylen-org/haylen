@@ -1,0 +1,158 @@
+#include "3d/graphics/LightComponent3D.hpp"
+
+#include <memory>
+#include <utility>
+
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
+
+namespace haylen::graphics3d {
+
+LightComponent3D::LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)) {}
+
+void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    using Light = RenderWorld3D::LightOptions;
+    const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
+    const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true, .inspect = true};
+    type.name("LightComponent3D");
+    type.defaults();
+    type.nested<&Settings::light, &Light::type>("type", {.flags = saved});
+    type.nested<&Settings::light, &Light::color>("color", {.flags = animated});
+    type.nested<&Settings::light, &Light::groundColor>("groundColor", {.flags = animated});
+    type.nested<&Settings::light, &Light::intensity>("intensity", {.flags = animated});
+    type.nested<&Settings::light, &Light::range>("range", {.flags = animated, .unit = "meters"});
+    type.nested<&Settings::light, &Light::innerConeAngle>("innerConeAngle", {.flags = animated, .unit = "radians"});
+    type.nested<&Settings::light, &Light::outerConeAngle>("outerConeAngle", {.flags = animated, .unit = "radians"});
+    type.nested<&Settings::light, &Light::size>("size", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::light, &Light::castsShadows>("castsShadows", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowMethod>("shadowMethod", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowCascades>("shadowCascades", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowDistance>("shadowDistance", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::light, &Light::shadowBias>("shadowBias", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowNormalBias>("shadowNormalBias", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowFilter>("shadowFilter", {.flags = saved});
+    type.nested<&Settings::light, &Light::sourceRadius>("sourceRadius", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::light, &Light::sourceAngle>("sourceAngle", {.flags = saved, .unit = "radians"});
+    type.nested<&Settings::light, &Light::shadowBlur>("shadowBlur", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowIntensity>("shadowIntensity", {.flags = animated});
+    type.nested<&Settings::light, &Light::contactShadows>("contactShadows", {.flags = saved});
+    type.nested<&Settings::light, &Light::lensFlare>("lensFlare", {.flags = saved});
+    type.nested<&Settings::light, &Light::lightShafts>("lightShafts", {.flags = saved});
+    type.nested<&Settings::light, &Light::visible>("visible", {.flags = saved});
+}
+
+RenderWorld3D::LightOptions LightComponent3D::placeAt(const RenderWorld3D::LightOptions& light, const nodes3d::Node3D& node) {
+    const math::Quat rotation = node.getWorldRotation();
+    RenderWorld3D::LightOptions placed = light;
+    placed.position = node.getWorldPosition();
+    placed.direction = rotation.rotate(math::Vec3::forward());
+    placed.widthAxis = rotation.rotate(math::Vec3::right());
+    return placed;
+}
+
+std::pair<LightComponent3D::Pool&, std::size_t> LightComponent3D::locate(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return {static_cast<Pool&>(place.pool), place.index};
+}
+
+RenderWorld3D::LightOptions LightComponent3D::getLight(const nodes::Component& component) {
+    const auto [pool, index] = locate(component);
+    return pool.at(index).settings.light;
+}
+
+// A light that fails its checks keeps the options it had, so it goes on shining as it did.
+void LightComponent3D::setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& light) {
+    static_cast<void>(RenderWorld3D::checkLight(light));
+    const auto [pool, index] = locate(component);
+    pool.at(index).settings.light = light;
+    pool.apply(index);
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
+std::unique_ptr<nodes::ComponentPool> LightComponent3D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
+}
+
+LightComponent3D::Pool::Pool(const LightComponent3D& lightType, nodes3d::NodeTree3D& owner) : ComponentPool(lightType), meshes(lightType.meshes), tree(owner) {}
+
+LightComponent3D::Pool::~Pool() {
+    releaseAll();
+}
+
+void LightComponent3D::Pool::add(const nodes::Node& node) {
+    entries.push_back({.node = nodes3d::Node3D::from(node)});
+}
+
+// The store runs no phase for a type without components, so a component that leaves takes its light out of the world itself.
+void LightComponent3D::Pool::remove(std::size_t index) {
+    release(entries[index]);
+    if (index != entries.size() - 1) {
+        entries[index] = std::move(entries.back());
+    }
+
+    entries.pop_back();
+}
+
+// A light that has not joined a world yet takes the checks of the world now, so its values fail where they are written.
+void LightComponent3D::Pool::apply(std::size_t index) {
+    Entry& entry = entries[index];
+    static_cast<void>(RenderWorld3D::checkLight(entry.settings.light));
+    if (entry.instance && attached && entry.node.isValid()) {
+        place(entry, entry.node.isWorldEnabled());
+    }
+}
+
+// A clone shines with the whole light of its source, such as its shadow plane, which is no property of the component, and joins the world at the next run.
+void LightComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
+    const RenderWorld3D::LightOptions light = entries[index].settings.light;
+    ComponentPool::copy(index, node);
+    entries.back().settings.light = light;
+}
+
+// A tree that changes its world takes its lights out of the world it left, and every light joins the new world in the same run.
+void LightComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
+    const std::shared_ptr<RenderWorld3D> world = meshes->find(tree);
+    if (world != attached) {
+        releaseAll();
+        attached = world;
+    }
+
+    if (!world) {
+        return;
+    }
+
+    tree.update();
+    for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
+        place(entries[index], batch.active[index] != 0);
+    }
+}
+
+void LightComponent3D::Pool::place(Entry& entry, bool active) {
+    RenderWorld3D::LightOptions placed = placeAt(entry.settings.light, entry.node);
+    placed.visible = placed.visible && active;
+    if (entry.instance) {
+        attached->setLight(*entry.instance, placed);
+        return;
+    }
+
+    entry.instance = attached->addLight(placed);
+}
+
+void LightComponent3D::Pool::releaseAll() {
+    for (Entry& entry : entries) {
+        release(entry);
+    }
+}
+
+void LightComponent3D::Pool::release(Entry& entry) {
+    if (entry.instance && attached) {
+        attached->removeLight(*entry.instance);
+    }
+
+    entry.instance.reset();
+}
+
+} // namespace haylen::graphics3d

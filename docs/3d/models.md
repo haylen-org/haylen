@@ -50,7 +50,7 @@ A file that a model cannot draw fails its load with a sentence that names the fi
 
 ## Placing a model in a tree
 
-The function `model:instantiate(parent, properties)` builds the nodes of a model under a node, or at the root of a tree when `parent` is the tree, and returns the root node of the model. The root takes the properties of [`tree:add`](../lua-api/nodes3d.md#treeaddproperties), such as its name, place, turn and scale, and its name is the file name of the model by default. The nodes of the scene of the file sit under the root with the names, transforms, hierarchy and `extras` of the file, and each node with a mesh holds a `mesh3d` component with the materials of each submesh of its mesh.
+The function `model:instantiate(parent, properties)` builds the nodes of a model under a node, or at the root of a tree when `parent` is the tree, and returns the root node of the model. The root takes the properties of [`tree:add`](../lua-api/nodes3d.md#treeaddproperties), such as its name, place, turn and scale, and its name is the file name of the model by default. The nodes of the scene of the file sit under the root with the names, transforms, hierarchy and `extras` of the file, each node with a mesh holds a `mesh3d` component with the materials of each submesh of its mesh, and the cameras and lights of the file become components of their nodes, as [cameras and lights of a file](#cameras-and-lights-of-a-file) explains.
 
 A model with a skeleton or animations gives its root an `animator3d` component of [`haylen.animation3d`](../lua-api/animation3d.md) that holds its skeleton and every clip of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it. The bones of the skeleton, the joints of the skins and the nodes above them, live in the animator and are not nodes of the tree, so a character with a hundred bones costs one node and one animator. A skinned mesh is a node under the root that bends with the pose of the animator above it, and a node of the file that hangs from a bone, such as a sword in a hand, sits under the root with a `boneAttachment3d` component that keeps it on the place and turn of its bone.
 
@@ -85,9 +85,21 @@ The extensions of materials become the options of the same names: the layers of 
 
 A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
 
+## Cameras and lights of a file
+
+Each camera of the file becomes a `camera3d` component of its node and each light of the `KHR_lights_punctual` extension a `light3d` component, so the camera of an architect walking through a house or the lamps that an artist placed in a room come with the model. A camera of the file keeps the camera that the app starts its cameras from and takes the projection of the file: its vertical field of view or the height of an orthographic view, which is twice the `ymag` of glTF, and its near and far planes, with a far plane at infinity for a perspective without one, while the width of the view follows the aspect of the view that draws it. A light keeps the units of glTF, which are those of the render world, candela for a point or spot light and lux for a directional one, with its linear color turned into sRGB, and a point or spot light without a range reaches as far as it gives a surface that faces it 0.01 lux, the light of a dim night.
+
+```lua
+local house = assets.load('models/house.gltf'):instantiate(tree)
+local tour = house:find('Tour'):component('camera3d')
+local camera = graphics3d.newCamera()
+house:find('Hall Lamp'):component('light3d'):set('intensity', 80)
+graphics3d.render(world, graphics3d.camera(tour, camera))
+```
+
 ## What a model draws
 
-A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes, and the materials take their transmission and volume from their factors. The lights and cameras of a file live in the document of [`haylen.gltf`](../lua-api/gltf.md), where an app reads them with every other object of the file. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
+A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
 
 ## From C++
 

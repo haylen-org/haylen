@@ -9,9 +9,11 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -19,8 +21,10 @@
 #include "haylen/math/Transform3D.hpp"
 
 namespace haylen::gltf {
+struct Camera;
 struct Document;
-}
+struct Light;
+} // namespace haylen::gltf
 
 namespace haylen::graphics3d {
 
@@ -53,7 +57,16 @@ class ModelData3D final {
         std::string name{};
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it and the morph weights it starts from, whether it is a bone of the skeleton of the model, and the `extras` of the file.
+    // The projection of a camera of the file, which the camera of the settings of the app takes over: a perspective with its vertical field of view, or an orthographic view with its height in meters, and the planes where it starts and ends, the far plane of a perspective without one at infinity.
+    struct Camera {
+        Camera3D::Projection projection = Camera3D::Projection::Perspective;
+        float fieldOfView = 0.0F;
+        float orthographicSize = 0.0F;
+        float nearPlane = 0.0F;
+        float farPlane = 0.0F;
+    };
+
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it and the morph weights it starts from, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -62,6 +75,8 @@ class ModelData3D final {
         std::optional<std::size_t> mesh{};
         std::optional<std::size_t> skin{};
         std::vector<float> weights{};
+        std::optional<Camera> camera{};
+        std::optional<RenderWorld3D::LightOptions> light{};
         bool bone = false;
         core::Json data{};
     };
@@ -88,7 +103,12 @@ class ModelData3D final {
     [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device);
 
   private:
+    // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
+    static constexpr float kLightReachIlluminance = 0.01F;
+
     void readNodes(const gltf::Document& document);
+    [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
+    [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
     void readClips(const gltf::Document& document);

@@ -9,8 +9,11 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/CameraComponent3D.hpp"
+#include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/nodes/Component.hpp"
 
@@ -70,8 +73,8 @@ void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, co
         properties.scale = {1.0F, 1.0F, 1.0F};
         made = tree.add(root, properties);
     } else if (source.bone) {
-        if (source.mesh) {
-            addMesh(node, addBoneFollower(node, source.name));
+        if (source.mesh || source.camera || source.light) {
+            addParts(node, addBoneFollower(node, source.name));
         }
 
         for (const std::size_t child : source.children) {
@@ -85,10 +88,7 @@ void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, co
         made = tree.add(parent, getProperties(node));
     }
 
-    if (source.mesh) {
-        addMesh(node, made);
-    }
-
+    addParts(node, made);
     for (const std::size_t child : source.children) {
         place(child, made, {});
     }
@@ -111,6 +111,30 @@ nodes3d::Node3D ModelInstancer3D::addBoneFollower(std::size_t node, const std::s
     const core::Json attachment{{"bone", bone}, {"offsetPosition", {offset.x, offset.y, offset.z}}, {"offsetRotation", {turn.x, turn.y, turn.z, turn.w}}};
     static_cast<void>(follower.addComponent(types.boneAttachment, attachment));
     return follower;
+}
+
+// A camera of the file takes over the projection of the camera that the app starts its cameras from, and keeps how that camera draws.
+void ModelInstancer3D::addParts(std::size_t node, const nodes3d::Node3D& holder) {
+    const ModelData3D::Node& source = model.getNodes()[node];
+    if (source.mesh) {
+        addMesh(node, holder);
+    }
+
+    if (source.camera) {
+        const nodes::Component component = holder.addComponent(types.camera);
+        Camera3D camera = CameraComponent3D::getCamera(component);
+        camera.projection = source.camera->projection;
+        camera.fovAxis = Camera3D::FovAxis::Vertical;
+        camera.fieldOfView = source.camera->fieldOfView;
+        camera.orthographicSize = source.camera->orthographicSize;
+        camera.nearPlane = source.camera->nearPlane;
+        camera.farPlane = source.camera->farPlane;
+        CameraComponent3D::setCamera(component, std::move(camera));
+    }
+
+    if (source.light) {
+        LightComponent3D::setLight(holder.addComponent(types.light), *source.light);
+    }
 }
 
 // The morph weights of a node start from its own, or from those of its mesh.

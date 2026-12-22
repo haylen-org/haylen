@@ -327,6 +327,9 @@ class RenderWorld3D final {
     void setLight(LightInstance3D light, const LightOptions& value);
     [[nodiscard]] const LightOptions& getLight(LightInstance3D light) const;
 
+    // The options of a light as `addLight` keeps them, with the errors of `addLight`, for a part that checks a light before it joins a world.
+    [[nodiscard]] static LightOptions checkLight(const LightOptions& value);
+
     // The lights of the world, which the renderer reads. A removal moves the last light into the place it leaves.
     [[nodiscard]] std::span<const LightOptions> getLights() const noexcept {
         return lights;
@@ -466,7 +469,6 @@ class RenderWorld3D final {
     static void checkLodBias(float value);
     static void checkOutline(const std::optional<Outline>& value);
     static void checkMaterials(const std::vector<Material3D>& value);
-    [[nodiscard]] static LightOptions checkLight(const LightOptions& value);
 
     std::vector<Mesh3D> meshes;
     std::vector<std::vector<Material3D>> materials;

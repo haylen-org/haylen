@@ -46,6 +46,26 @@ TEST_F(Model3DTest, PlacesAModelInATree) {
     EXPECT_NE(lua("family:instantiate('tree')").find("haylen.Node3D"), std::string::npos);
 }
 
+// The cameras and lights of a file become `camera3d` and `light3d` components of their nodes, whose cameras the views draw with and whose lights reach the render world of the tree, and a camera of a node rides on its node.
+TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfAFile) {
+    // clang-format off
+    fixture.runLua(R"(
+        lit = require('haylen.nodes').newWorld()
+        root = assets.load('camera-light.gltf'):instantiate(nodes3d.tree(lit), {position = m.vec3(1, 0, 0)})
+        lens = root:children()[1]:component('camera3d')
+        lamp = root:find('Lamp'):component('light3d')
+        reused = graphics3d.newCamera()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local camera = graphics3d.camera(lens) return camera.projection .. ' ' .. string.format('%.1f %.1f', camera.fieldOfView, camera.position.z)"), "perspective 0.8 5.0");
+    EXPECT_EQ(lua("return tostring(graphics3d.camera(lens, reused) == reused) .. ' ' .. lamp:get('type') .. ' ' .. lamp:get('range')"), "true point 12.0");
+    EXPECT_EQ(lua("local camera = graphics3d.camera(lens) camera.fieldOfView = 1 graphics3d.setCamera(lens, camera) return graphics3d.camera(lens).fieldOfView"), "1.0");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return graphics3d.renderWorld(lit).lightCount"), "3");
+    EXPECT_NE(lua("graphics3d.camera(lamp)").find("A camera of a node needs a component of the type \"camera3d\"."), std::string::npos);
+}
+
 // A model made from the bytes of a file reads them on the workers and makes its meshes on the frame thread, and a file that is no glTF rejects the promise.
 TEST_F(Model3DTest, MakesAModelFromBytesOnTheWorkers) {
     // clang-format off

@@ -1,8 +1,10 @@
 #include "haylen/3d/graphics/ModelData3D.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -12,6 +14,7 @@
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
 
@@ -62,8 +65,51 @@ void ModelData3D::readNodes(const gltf::Document& document) {
         Node node{.name = std::move(names[index]), .parent = source.parent, .children = source.children, .mesh = source.mesh, .skin = source.skin, .weights = source.weights, .data = source.extras};
         node.transform = source.matrix ? math::Transform3D::fromMatrix(*source.matrix) : math::Transform3D{.position = source.translation, .rotation = source.rotation, .scale = source.scale};
         node.bone = skeleton && skeleton->findBone(node.name).has_value();
+        if (source.camera) {
+            node.camera = readCamera(document.cameras[*source.camera]);
+        }
+
+        if (source.light) {
+            node.light = readLight(document.lights[*source.light]);
+        }
+
         nodes.push_back(std::move(node));
     }
+}
+
+// A glTF orthographic view gives the half of its height, and its width follows the aspect of the view that draws it, as the aspect of a perspective does.
+ModelData3D::Camera ModelData3D::readCamera(const gltf::Camera& camera) {
+    if (camera.type == gltf::Camera::Type::Orthographic) {
+        const gltf::Camera::Orthographic& view = camera.orthographic;
+        return {.projection = Camera3D::Projection::Orthographic, .orthographicSize = 2.0F * view.ymag, .nearPlane = view.znear, .farPlane = view.zfar};
+    }
+
+    const gltf::Camera::Perspective& view = camera.perspective;
+    const float farPlane = view.zfar.value_or(std::numeric_limits<float>::infinity());
+    return {.projection = Camera3D::Projection::Perspective, .fieldOfView = view.yfov, .nearPlane = view.znear, .farPlane = farPlane};
+}
+
+// The units of `KHR_lights_punctual` are those of the render world, candela for a point or spot light and lux for a directional one, and its colors are linear.
+RenderWorld3D::LightOptions ModelData3D::readLight(const gltf::Light& light) {
+    RenderWorld3D::LightOptions options;
+    options.color = math::Color::fromLinear({.r = light.color.x, .g = light.color.y, .b = light.color.z, .a = 1.0F});
+    options.intensity = light.intensity;
+    switch (light.type) {
+    case gltf::Light::Type::Directional:
+        options.type = RenderWorld3D::LightType::Directional;
+        return options;
+    case gltf::Light::Type::Point:
+        options.type = RenderWorld3D::LightType::Point;
+        break;
+    case gltf::Light::Type::Spot:
+        options.type = RenderWorld3D::LightType::Spot;
+        options.innerConeAngle = light.spot.innerConeAngle;
+        options.outerConeAngle = light.spot.outerConeAngle;
+        break;
+    }
+
+    options.range = light.range.value_or(std::max(1.0F, std::sqrt(light.intensity / kLightReachIlluminance)));
+    return options;
 }
 
 // A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it.

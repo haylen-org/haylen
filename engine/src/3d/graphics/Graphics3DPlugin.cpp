@@ -7,7 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
+#include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
@@ -120,10 +122,14 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
+    light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh);
+    camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
         plugin->getComponentTypes().add(environment);
+        plugin->getComponentTypes().add(light);
+        plugin->getComponentTypes().add(camera);
     }
 
     addModelType(engine);
@@ -172,7 +178,7 @@ Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3
 }
 
 nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) const {
-    return ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), {.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments});
+    return ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), {.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light});
 }
 
 void Graphics3DPlugin::stop(core::Engine& engine) {
@@ -290,6 +296,46 @@ std::optional<lighting3d::Environment3D> Graphics3DPlugin::getEnvironment(const 
 void Graphics3DPlugin::checkEnvironmentComponent(const nodes::Component& component) const {
     if (component.getType() != environment) {
         throw std::invalid_argument("An environment of a node needs a component of the type \"environment3d\".");
+    }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLightType() const noexcept {
+    return light;
+}
+
+void Graphics3DPlugin::setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& value) const {
+    checkLightComponent(component);
+    LightComponent3D::setLight(component, value);
+}
+
+RenderWorld3D::LightOptions Graphics3DPlugin::getLight(const nodes::Component& component) const {
+    checkLightComponent(component);
+    return LightComponent3D::getLight(component);
+}
+
+void Graphics3DPlugin::checkLightComponent(const nodes::Component& component) const {
+    if (component.getType() != light) {
+        throw std::invalid_argument("A light of a node needs a component of the type \"light3d\".");
+    }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getCameraType() const noexcept {
+    return camera;
+}
+
+void Graphics3DPlugin::setCamera(const nodes::Component& component, Camera3D value) const {
+    checkCameraComponent(component);
+    CameraComponent3D::setCamera(component, std::move(value));
+}
+
+Camera3D Graphics3DPlugin::getCamera(const nodes::Component& component) const {
+    checkCameraComponent(component);
+    return CameraComponent3D::getCamera(component);
+}
+
+void Graphics3DPlugin::checkCameraComponent(const nodes::Component& component) const {
+    if (component.getType() != camera) {
+        throw std::invalid_argument("A camera of a node needs a component of the type \"camera3d\".");
     }
 }
 

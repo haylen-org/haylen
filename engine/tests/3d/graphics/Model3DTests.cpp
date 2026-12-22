@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
@@ -23,6 +25,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
@@ -253,6 +256,45 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     const std::vector<float>& mixed = world->getInstances().morphWeights[0];
     EXPECT_NEAR(mixed[0], 0.5F + (0.5F * 0.1F), 1e-4F);
     EXPECT_NEAR(mixed[1], 0.5F + (0.5F * 0.1F), 1e-4F);
+}
+
+// Every camera of the file takes over the projection of the camera that the app starts its cameras from at its node, and every light of `KHR_lights_punctual` shines in the render world at its node, a light without a range reaching as far as it gives a surface 0.01 lux.
+TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
+    const Model3D model = load("camera-light.gltf");
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {.position = {1.0F, 0.0F, 0.0F}});
+    const std::vector<nodes3d::Node3D> children = root.getChildren();
+    ASSERT_EQ(children.size(), 6U);
+
+    const Camera3D lens = graphics().getCamera(children[0].findComponent(graphics().getCameraType()));
+    EXPECT_EQ(lens.projection, Camera3D::Projection::Perspective);
+    EXPECT_EQ(lens.fieldOfView, 0.8F);
+    EXPECT_EQ(lens.nearPlane, 0.1F);
+    EXPECT_EQ(lens.farPlane, 100.0F);
+    EXPECT_EQ(lens.position, (math::Vec3{1.0F, 0.0F, 5.0F}));
+    EXPECT_EQ(lens.samples, graphics().getSettings().camera.samples);
+    EXPECT_TRUE(std::isinf(graphics().getCamera(children[1].findComponent(graphics().getCameraType())).farPlane));
+    const Camera3D plan = graphics().getCamera(children[2].findComponent(graphics().getCameraType()));
+    EXPECT_EQ(plan.projection, Camera3D::Projection::Orthographic);
+    EXPECT_EQ(plan.orthographicSize, 6.0F);
+    EXPECT_EQ(plan.farPlane, 50.0F);
+
+    const RenderWorld3D::LightOptions bulb = graphics().getLight(root.find("Lamp").findComponent(graphics().getLightType()));
+    EXPECT_EQ(bulb.type, RenderWorld3D::LightType::Point);
+    EXPECT_EQ(bulb.intensity, 20.0F);
+    EXPECT_EQ(bulb.range, 12.0F);
+    EXPECT_GT(bulb.color.g, 0.9F);
+    const RenderWorld3D::LightOptions beam = graphics().getLight(root.find("Spot").findComponent(graphics().getLightType()));
+    EXPECT_EQ(beam.type, RenderWorld3D::LightType::Spot);
+    EXPECT_NEAR(beam.range, std::sqrt(40.0F / 0.01F), 1e-3F);
+    EXPECT_EQ(beam.outerConeAngle, 0.6F);
+
+    app.frames(1);
+    const std::shared_ptr<RenderWorld3D> world = graphics().getRenderWorld(*nodesWorld);
+    ASSERT_EQ(world->getLightCount(), 3U);
+    EXPECT_EQ(world->getLights()[1].position, (math::Vec3{3.0F, 4.0F, 0.0F}));
+    EXPECT_NEAR(world->getLights()[1].direction.y, -1.0F, 1e-5F);
+    EXPECT_EQ(world->getLights()[2].type, RenderWorld3D::LightType::Directional);
+    EXPECT_NEAR(world->getLights()[2].direction.z, -0.7071068F, 1e-5F);
 }
 
 // The nodes of the scene keep their hierarchy and transforms under the root, which takes the name that the app gives it.

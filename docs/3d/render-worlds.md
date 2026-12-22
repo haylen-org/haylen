@@ -293,6 +293,22 @@ graphics3d.setMesh(crate:addComponent('mesh3d'), graphics3d.newMesh(graphics3d.p
 
 In C++, `Graphics3DPlugin::getRenderWorld` gives a `nodes::World` its render world, `Graphics3DPlugin::getMeshType` names the component type and `Graphics3DPlugin::setMesh` gives a component its mesh.
 
+## Lights of nodes
+
+A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` extension of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.
+
+```lua
+local tween = require('haylen.tween')
+
+local tree = nodes3d.tree(scene.world(self))
+local cart = tree:add({name = 'cart', position = m.vec3(-4, 0, 0)})
+local lantern = cart:add({name = 'lantern', position = m.vec3(0, 1.5, 0)})
+lantern:addComponent('light3d', {type = 'point', color = {r = 1, g = 0.7, b = 0.4, a = 1}, intensity = 30, range = 6})
+tween.to(cart, 3, {x = 4})
+```
+
+In C++, `Graphics3DPlugin::getLightType` names the component type, and `Graphics3DPlugin::setLight` and `Graphics3DPlugin::getLight` give a component the `RenderWorld3D::LightOptions` it shines with and read them, with the errors of `RenderWorld3D::addLight`.
+
 ## Skinned and morphed instances
 
 An instance of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) takes its own pose, so a hundred instances of one character mesh walk at a hundred different moments. An instance starts in the shape that its mesh was made in, with the identity for each joint and every morph weight at 0, and the GPU bends it in every pass that draws it: the views, the shadows it casts and the motion of temporal antialiasing and motion blur, which follow its last pose to the new one.

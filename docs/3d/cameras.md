@@ -510,6 +510,30 @@ scene.push({
 })
 ```
 
+## Cameras on nodes
+
+A camera that rides on something, such as the cockpit of a ship, a security camera on a turning mast or the cameras that a glTF file places, lives on a node through the `camera3d` component. The component keeps a camera whose position and rotation come from the world transform of its node, and `graphics3d.camera(component, into)` reads it at the moment the app draws, so the view follows the node however its parents move. Its projection, field of view and planes are properties that tweens and saves reach, and `graphics3d.setCamera` gives it the rest, such as its effects or its exposure. A new component starts from the camera of the `graphics3d` section of `haylen.json`, and the cameras of a model keep that camera with the projection of the file.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local mast = tree:add({name = 'mast', position = m.vec3(0, 4, 0)})
+local head = mast:add({name = 'head', rotation = m.fromAxisAngle(m.vec3(1, 0, 0), -0.4)})
+local lens = head:addComponent('camera3d', {fieldOfView = 0.6})
+local camera = graphics3d.newCamera()
+local yaw = 0
+
+function MyScene:update(dt)
+    yaw = yaw + dt * 0.3
+    mast.rotation = m.fromAxisAngle(m.up(), yaw)
+end
+
+function MyScene:draw()
+    graphics3d.render(graphics3d.renderWorld(scene.world(self)), graphics3d.camera(lens, camera))
+end
+```
+
+In C++, `Graphics3DPlugin::getCameraType` names the component type, `Graphics3DPlugin::getCamera` reads the camera of a component at its node and `Graphics3DPlugin::setCamera` gives a component its camera.
+
 ## From C++
 
 The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities. The controls derive from `haylen::graphics3d::CameraControl3D`, whose `readInput` gathers the input of a frame from the devices and whose `update` moves a camera, so a plugin adds a control of its own the same way: `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D` take a struct of options, and `CameraShake3D` and `CameraTransition3D` apply to a camera after its control.

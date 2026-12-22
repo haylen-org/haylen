@@ -41,6 +41,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
+| [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
+| [`graphics3d.setCamera(component, camera)`](#graphics3dsetcameracomponent-camera) | Nothing | [The camera component](#the-camera-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderSession(world, session, camera, options)`](#graphics3drendersessionworld-session-camera-options) | Nothing | [Views](#views) |
@@ -471,6 +473,83 @@ Gives a [`Component`](nodes.md#component) of the type `environment3d` the [`Envi
 #### graphics3d.environment(component)
 
 Returns the [`Environment3D`](lighting3d.md#environment3d) of a [`Component`](nodes.md#component) of the type `environment3d`, or `nil` when it has none. A component of another type raises `An environment of a node needs a component of the type "environment3d".`.
+
+### The light component
+
+The `light3d` component of a [3D node](nodes.md#component) shines a light in the render world of the [world](nodes.md#world) of its tree at the world position of its node, along the negative z axis of its node, with the width of a rectangle light along its x axis, so a lamp on a moving node goes where its node goes, as the [render worlds guide](../3d/render-worlds.md#lights-of-nodes) explains. The light joins the world in the next frame, goes dark while its node is off and leaves with its component. A model gives every light of `KHR_lights_punctual` of its file such a component, and a clone of its node shines with the whole light of its source.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local lamp = tree:add({name = 'lamp', position = m.vec3(0, 2.5, 0)})
+local light = lamp:addComponent('light3d', {type = 'point', intensity = 40, range = 8})
+light:set('color', {r = 1, g = 0.8, b = 0.6, a = 1})
+```
+
+#### Light component properties
+
+The properties of the `light3d` component, which `node:addComponent('light3d', options)` takes and `component:set` changes, with the meanings and the errors of the options of [`world:addLight`](#worldaddlightoptions). The node gives the `position`, the `direction` and the `widthAxis` of the light.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'`, `'hemisphere'` or `'rectangle'`. |
+| `color` | Color | white | The color of the light in sRGB, which tweens animate. |
+| `groundColor` | Color | black | The color of the side of a hemisphere light that faces away from the sky. |
+| `intensity` | number | `1` | The lux, candela or nits of the light, which tweens animate. |
+| `range` | number | `10` | The meters at which a point, spot or rectangle light reaches 0. |
+| `innerConeAngle` | number | `0` | The angle in radians where the cone of a spot light starts to fade. |
+| `outerConeAngle` | number | `math.pi / 4` | The angle in radians where the cone of a spot light ends. |
+| `size` | Vec2 | `(1, 1)` | The width and height of a rectangle light in meters. |
+| `castsShadows` | boolean | `false` | Whether the light casts the shadows of the instances that cast shadows. |
+| `shadowMethod` | string | `'map'` | `'map'`, `'volume'` or `'planar'`. |
+| `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light. |
+| `shadowDistance` | number | `50` | The meters of the view that the shadows of a directional light cover. |
+| `shadowBias` | number | `1` | The bias toward the light, in texels of the shadow map. |
+| `shadowNormalBias` | number | `1` | The bias along the normal of a surface. |
+| `shadowFilter` | string | `'pcf'` | The filter that softens the edges of the shadows. |
+| `sourceRadius` | number | `0.05` | The meters of the sphere of a point or spot light that soften its shadows. |
+| `sourceAngle` | number | `0.0093` | The radians of the sky that a directional light covers. |
+| `shadowBlur` | number | `2` | The texels that the variance filters blur. |
+| `shadowIntensity` | number | `1` | How much light the shadows hold back, from 0 to 1. |
+| `contactShadows` | boolean | `false` | Whether the light takes the contact shadows of a view. |
+| `lensFlare` | boolean | `false` | Whether the light shows the lens flare of a view. |
+| `lightShafts` | boolean | `false` | Whether the light casts the light shafts of a view. |
+| `visible` | boolean | `true` | Whether the light shines while its node is on. |
+
+### The camera component
+
+The `camera3d` component of a [3D node](nodes.md#component) holds a [`Camera3D`](#camera3d) at the world position and rotation of its node, which looks along the negative z axis of its node, so a camera that a model places or that rides on a moving node goes where its node goes, as the [cameras guide](../3d/cameras.md#cameras-on-nodes) explains. A new component starts from the camera of `graphics3d.newCamera()`, its projection is a property of the component, and `setCamera` gives it the rest of how its view draws. A model gives every camera of its file such a component, with the projection of the file, and a clone of its node draws with the whole camera of its source.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local ship = assets.load('models/ship.glb'):instantiate(tree)
+local cockpit = ship:find('Cockpit'):component('camera3d')
+local camera = graphics3d.newCamera()
+
+function MyScene:draw()
+    graphics3d.render(graphics3d.renderWorld(scene.world(self)), graphics3d.camera(cockpit, camera))
+end
+```
+
+#### Camera component properties
+
+The properties of the `camera3d` component, which `node:addComponent('camera3d', options)` takes and `component:set` changes, with the meanings of the fields of [`Camera3D`](#camera3d).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `projection` | string | from the settings | `'perspective'`, `'orthographic'`, `'frustum'` or `'screen'`. |
+| `fieldOfView` | number | from the settings | The angle a perspective spans along `fovAxis`, in radians, which tweens animate. |
+| `fovAxis` | string | from the settings | `'vertical'` or `'horizontal'`. |
+| `orthographicSize` | number | from the settings | The meters an orthographic view spans along `fovAxis`, which tweens animate. |
+| `nearPlane` | number | from the settings | The meters from the camera of the nearest things it draws. |
+| `farPlane` | number | from the settings | The meters from the camera of the farthest things it draws, `math.huge` for a perspective without an end. |
+
+#### graphics3d.camera(component, into)
+
+Returns the [`Camera3D`](#camera3d) of a [`Component`](nodes.md#component) of the type `camera3d` at the world position and rotation of its node, a new camera, or the camera `into` that it writes into, so a view that follows the node in every frame makes no new camera. A component of another type raises `A camera of a node needs a component of the type "camera3d".`.
+
+#### graphics3d.setCamera(component, camera)
+
+Gives a [`Component`](nodes.md#component) of the type `camera3d` the [`Camera3D`](#camera3d) `camera`, whose position and rotation its node gives. A component of another type raises `A camera of a node needs a component of the type "camera3d".`.
 
 ### Surface shaders
 
@@ -3605,6 +3684,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, as its section explains. |
+| `A camera of a node needs a component of the type "camera3d".` | Raised by `graphics3d.camera` and `graphics3d.setCamera`, as their sections explain. |
 | `An environment of a node needs a component of the type "environment3d".` | Raised by `graphics3d.setEnvironment` and `graphics3d.environment`, as their sections explain. |
 | `A mesh component needs at least one material, and every material must be valid.` | Raised by `graphics3d.setMesh`, as its section explains. |
 | `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` | Raised by [Model3D](#model3d), as its section explains. |

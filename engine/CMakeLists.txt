@@ -1414,6 +1414,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraControl3D.cpp
     src/3d/graphics/CameraEffect3D.cpp
     src/3d/graphics/CameraShake3D.cpp
+    src/3d/graphics/CameraComponent3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractShader3D.cpp
@@ -1435,6 +1436,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Impostor3D.cpp
     src/3d/graphics/Lens3D.cpp
     src/3d/graphics/LensFlares3D.cpp
+    src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
     src/3d/graphics/LightShafts3D.cpp
