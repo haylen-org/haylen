@@ -19,6 +19,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.clipFromMorphSequence(target, targetCount, options)`](#animation3dclipfrommorphsequencetarget-targetcount-options) | A clip that shows morph targets in turn | [Clip3D](#clip3d) |
 | [`animation3d.newClipPlayer(clip, options)`](#animation3dnewclipplayerclip-options) | A player of a clip | [ClipPlayer3D](#clipplayer3d) |
 | [`animation3d.animator(component)`](#animation3danimatorcomponent) | The handle of an animator component of a node | [Animator3D](#animator3d) |
+| [`animation3d.addModifierKind(name, factory, options)`](#animation3daddmodifierkindname-factory-options) | The connection of a kind of skeleton modifier | [SkeletonModifier3D](#skeletonmodifier3d) |
+| [`animation3d.modifierKinds()`](#animation3dmodifierkinds) | The names of the kinds of skeleton modifiers | [SkeletonModifier3D](#skeletonmodifier3d) |
 | [`animation3d.newAnimatorGroup()`](#animation3dnewanimatorgroup) | An empty group of animators | [AnimatorGroup3D](#animatorgroup3d) |
 | [`animation3d.newSkeleton(bones)`](#animation3dnewskeletonbones) | A skeleton of a list of bones | [Skeleton3D](#skeleton3d) |
 | [`animation3d.skeletonFromGltf(document, skin)`](#animation3dskeletonfromgltfdocument-skin) | The skeleton of a glTF skin | [Skeleton3D](#skeleton3d) |
@@ -392,7 +394,8 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | `holding` | boolean | read and write | Whether a clip of `'once'` holds its last pose once it ends, `true` by default, or lets go of the pose there, so the bones it moved go back to the rest pose under the layers, while the nodes of its subtree stay where it left them. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of the "animator3d" component takes the name of one of its values.` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
-| `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
+| `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest and binds the [skeleton modifiers](#skeletonmodifier3d) to it, and nil takes the pose away. A skeleton that lacks a bone that a modifier names raises the error of that modifier and leaves the skeleton as it was. |
+| `modifiers` | list of strings | read | The names of the [skeleton modifiers](#animatoraddmodifiername-description-options), in the order they run. |
 | `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
 | `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
 | `blend` | table or nil | read and write | `{node, layers}`, a [blend node of a plugin](../3d/animation.md#tracks-and-blend-nodes-of-plugins) by name and the names of the override layers whose weights it sets in every update, in its order, or nil for none. A blend node that no plugin added raises `No blend node is named "<name>". Add the plugin that provides it to the app.`, a blend without layers raises `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".`, a layer the animator lacks raises `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.`, a layer named twice raises `The blend of the animator of "<path>" names the layer "<layer>" twice.`, and another key raises `Unknown option "<key>".`. |
@@ -492,6 +495,42 @@ A name that is empty raises `A script node of an animator needs a name.`, a node
 
 A result of the wrong shape stops the app with `The script node "<name>" returned no weights. Return a list of <count> numbers, one for each input.`, or for two inputs `The script node "<name>" returned no weight. Return a list of 2 numbers, one for each input, or one number from 0 to 1, the share of the second input.`, and keeps the weights of the frame before. A weight below 0 or not finite stops it with `The script node "<name>" wrote the weight <weight>, which is not a finite number of 0 or more.`, and weights that are all 0 with `The script node "<name>" wrote weights that are all 0. Give at least one input a weight above 0.`.
 
+### animator:addModifier(name, description, options)
+
+Adds a [skeleton modifier](#skeletonmodifier3d) of the name after the modifiers that the animator holds and returns it. The modifier moves the pose once the clip, the layers and the blend wrote it, as the [skeleton modifiers](../3d/animation.md#skeleton-modifiers) of the guide explain, and the next modifier starts from what it left. The table `description` names the `kind` of the modifier with the keys of that kind, which the [kinds](#kinds-of-skeleton-modifiers) list, in plain values, so a vector is a list of numbers such as `{0, 0, 1}`. The optional table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `weight` | number | `1` | How much of what the modifier writes shows over the pose before it, from 0 to 1. |
+| `target` | Node3D, Vec3, Transform3D or nil | nil | Where the modifier reaches, looks or copies from, as the `target` of [`SkeletonModifier3D`](#skeletonmodifier3d) takes it. |
+
+```lua
+local leftLeg = animator:addModifier('leftLeg', {kind = 'twoBone', upper = 'LeftUpLeg', middle = 'LeftLeg', ['end'] = 'LeftFoot', pole = {0, 0, 1}}, {target = leftStep})
+local look = animator:addModifier('look', {kind = 'lookAt', bones = {'Spine2', 'Neck', 'Head'}, maxAngle = 1.2}, {target = camera, weight = 0.8})
+```
+
+A kind that nothing added raises `The key "kind" of the table of "animator:addModifier" names no kind of skeleton modifier. The kinds are <kinds>.`, a key that the kind does not take raises a sentence that names it and the keys it takes, a bone that the skeleton lacks raises the sentence of the kind that names it, an empty name raises `A skeleton modifier of the animator of "<path>" needs a name.`, a name it holds already raises `The animator of "<path>" holds a skeleton modifier named "<name>" already. Give the modifier another name.`, a weight outside 0 to 1 raises `The weight of the skeleton modifier "<name>" must be from 0 to 1, while it was given <weight>.`, and an unknown option raises `Unknown option "<key>".`. The modifiers are no properties of the component, so a loaded animator or a clone of its node gets them from the app again.
+
+### animator:removeModifier(name)
+
+Removes the modifier of the name, and does nothing without one. Once the last modifier leaves, the pose is again what the clips wrote.
+
+### animator:modifier(name)
+
+Returns the [`SkeletonModifier3D`](#skeletonmodifier3d) of the name, or nil without one.
+
+### animator:modifierWeight(name)
+
+Returns the weight of the modifier of the name as of the last update. A name of no modifier raises `The animator of "<path>" holds no skeleton modifier named "<name>".`.
+
+### animator:fadeModifier(name, weight, seconds)
+
+Moves the weight of the modifier of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a foot leaves the ground in a jump without a jump of the pose. A name of no modifier raises the error of `animator:modifierWeight`, a weight outside 0 to 1 raises `The weight of the skeleton modifier "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The skeleton modifier "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
+
+```lua
+animator:fadeModifier('leftLeg', 0, 0.15)
+```
+
 ### animator:value(target, property)
 
 Returns the value of the track of a property of a target as of the last update, in the type that `track:sample` returns, or nil while no clip plays or for a track that the clip lacks. It reads the tracks that move nothing by themselves, such as the intensity of a light.
@@ -533,6 +572,86 @@ scene.push({
 ```
 
 A [state graph](animation.md#stategraph) plays its states on an animator with `graph:newPlayer(animator)`. Its clips crossfade by the `fade` of each transition: the clip of the state before plays on without its events and gives way to the new clip over the fade, under the layers of the animator.
+
+## SkeletonModifier3D
+
+A `SkeletonModifier3D` is a step of procedural animation that moves the bones of the pose of an animator after its clips wrote it, such as a solver of inverse kinematics, a look at a target or a constraint, which [`animator:addModifier`](#animatoraddmodifiername-description-options) makes from a description and returns. The [3D animation guide](../3d/animation.md#skeleton-modifiers) explains the order, the weights and the space of the skeleton. Two handles of one modifier compare equal with `==`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `target` | Node3D, Transform3D or nil | read and write | Where the modifier reaches, looks or copies from. A node places the target at every update while it lives, and a Vec3 or a Transform3D is a place in the world that the app moves. It reads as its node while the node lives, or else as its transform, which is the origin without a target. Another value raises `The target of a skeleton modifier is a node, a position or a transform in the world, or nil for none.`. |
+| `moving` | boolean | read | Whether the modifier still moves the pose without a change of the clips or of its target, as a limit of speed that catches up does, so an app that redraws on change draws its next frame. |
+
+### Kinds of skeleton modifiers
+
+Each kind takes `kind` and the keys of its row, where a bone is named by its name and a joint limit is a table `{cone, minTwist, maxTwist}` in radians, the swing from the rest pose and the twist around the bone, every turn by default.
+
+| Kind | Keys | What it does |
+| --- | --- | --- |
+| `twoBone` | `upper`, `middle`, `end`, `pole` (a direction in the space of the skeleton, none by default), `matchRotation` (`false`) | Bends a limb of two bones, such as a leg or an arm, so its end reaches the target, with the middle joint toward the pole, and turns the end bone as the target turns with `matchRotation`. A target out of reach straightens the limb toward it. |
+| `ccd` | `root`, `tip`, `iterations` (`10`), `tolerance` (`0.001` meters), `limits` (a table of joint limits by bone) | Turns each joint of the chain from `root` to `tip` in turn toward the target, within the limits of its joints, for tails, tentacles and spines. |
+| `fabrik` | `root`, `tip`, `iterations` (`10`), `tolerance` (`0.001` meters) | Moves the joints of the chain back and forth toward the target and the root, keeping the length of every bone, for long chains that reach smoothly. |
+| `lookAt` | `bones`, `source` (the last bone), `forward` (`{0, 0, 1}`), `maxAngle` (`pi`) | Turns the bones of the list, from the highest, so the `forward` of `source`, a direction in the space of the skeleton at rest, points at the target, each bone taking an equal share of what is left, and never turns past `maxAngle`. It aims a weapon with a hand as its source as well as it turns a head. |
+| `copyTransform` | `bone`, `source` (the target), `position` (`true`), `rotation` (`true`), `scale` (`false`) | Gives the bone the transform of the source bone, or of the target, in the space of the skeleton, such as a weapon held in either hand. |
+| `convertTransform` | `source`, `bone`, `from`, `to`, each channel `{part, axis, min, max}` with `part` of `'position'`, `'rotation'` or `'scale'` and `axis` of `'x'`, `'y'` or `'z'` | Measures a part of the source from its rest, maps the range of `from` onto the range of `to` and sets that part of the bone from its rest, such as a gauge that turns as a lever moves. |
+| `limitRotation` | `bones` (a table of joint limits by bone) | Keeps each bone within its swing and twist from its rest. |
+| `limitAngularVelocity` | `bones`, `maxSpeed` (`2 pi` radians per second) | Turns each bone toward its pose no faster than the speed, so a sudden change of the clips or the target eases in. |
+| `twistDistribution` | `source`, `bones`, `shares` (evenly up to the source), `unwindSource` (`false`) | Spreads the twist of the source around its length over the bones, each by its share, such as a forearm that takes the twist of the wrist, and takes the twist out of the source with `unwindSource`. |
+
+### animation3d.addModifierKind(name, factory, options)
+
+Adds a kind of skeleton modifier of the name and returns its `Connection`. The function `factory` receives the description of `animator:addModifier` as a table and returns the table of the modifier, whose function `apply(pose)` moves a [`ModifierPose3D`](#modifierpose3d) in every update, and whose optional functions `reset()` and `moving()` forget what the modifier kept and tell whether it still moves. The functions are called without the table, so they reach what they keep as upvalues. A modifier finds its bones by name in `apply`. The kind ends with its connection, with the owner of the optional table `options`, `{owner = owner}`, or without one with the default owner, and its modifiers then move nothing.
+
+```lua
+local animation3d = require('haylen.animation3d')
+
+animation3d.addModifierKind('hover', function(description)
+    local time = 0
+    return {
+        apply = function(pose)
+            time = time + pose.deltaSeconds
+            local hips = pose:modelTransform(description.bone)
+            hips.y = hips.y + math.sin(time * 2) * 0.05
+            pose:setModelTransform(description.bone, hips)
+        end,
+        reset = function() time = 0 end,
+    }
+end)
+animator:addModifier('hover', {kind = 'hover', bone = 'Hips'})
+```
+
+A name of a kind that exists raises `The kind of skeleton modifier "<name>" exists already. Give the kind another name.`, a factory that returns no table raises `The function of the kind of skeleton modifier "<name>" returned no modifier. Return a table with the function "apply".`, a table without `apply` raises `The modifier that the kind of skeleton modifier "<name>" made needs the function "apply".`, and a `reset` or `moving` that is no function raises `The field "<field>" of the modifier that the kind of skeleton modifier "<name>" made needs a function or nil.`. An error of `apply` stops the app with its message and leaves the pose as the clips wrote it in that update.
+
+### animation3d.modifierKinds()
+
+Returns the names of the kinds of skeleton modifiers, the built-in kinds and those that plugins and scripts added, in the order of their names.
+
+### modifier:reset()
+
+Forgets what the modifier kept from the updates before, so the next update starts from the pose as it is, as after a character jumps to another place.
+
+## ModifierPose3D
+
+A `ModifierPose3D` is the pose that the `apply` function of a [kind of a script](#animation3daddmodifierkindname-factory-options) moves in one update. It is the pose of the animator as the modifiers before left it, and it works only while the call runs, so a pose that a script keeps raises `The pose of a skeleton modifier moves only while its "apply" function runs. Use the pose that each call receives.`. A bone is its name or its place counted from 1, and a name that the skeleton lacks raises `The skeleton has no bone "<name>".`. The space of the skeleton is the space of the node of the animator.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `boneCount` | integer | The bones of the skeleton. |
+| `deltaSeconds` | number | The seconds of the update. |
+| `world` | Transform3D | The transform that takes the space of the skeleton into the world. |
+| `target` | Transform3D | The target of the modifier in the space of the skeleton. |
+
+### Methods of a modifier pose
+
+| Method | Returns |
+| --- | --- |
+| `pose:findBone(name)` | The place of the bone counted from 1, or nil. |
+| `pose:transform(bone)` | The local `Transform3D` of the bone, under its parent. |
+| `pose:setTransform(bone, transform)` | Nothing, and sets the local transform of the bone. |
+| `pose:modelTransform(bone)` | The `Transform3D` of the bone in the space of the skeleton. |
+| `pose:setModelTransform(bone, transform)` | Nothing, and sets the local transform of the bone so its transform in the space of the skeleton becomes `transform`, under its parent as it is. |
+| `pose:rotateModel(bone, rotation)` | Nothing, and turns the bone around its own position by a `Quat` in the space of the skeleton, so the bones under it follow. |
+| `pose:boneAxis(bone)` | The direction in the space of the bone toward its first child at rest, which joints twist around, or its y axis without a child away from it. |
 
 ## AnimatorGroup3D
 
@@ -888,6 +1007,7 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `A track needs the property it animates, such as "position".` | A track has no `property`. |
 | `The animator of "<path>" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.` | `snapshots.restore` takes an animator to a step when it held other layers. |
 | `The animator of "<path>" holds no clip named "<name>", which plays in the state it restores. Add the clip to the animator first.` | `snapshots.restore` takes an animator to a step that played a clip it no longer holds. |
+| `The animator of "<path>" holds other skeleton modifiers than the state it restores. Restore a state into an animator with the same modifiers, added in the same order.` | `snapshots.restore` takes an animator to a step when it held other skeleton modifiers. |
 | `The "<property>" track of "<target>" has no keys, while a track needs at least one key.` | A track has no times. |
 | `The "<property>" track of "<target>" has key <key> at <time> seconds, before the key before it, while the times of a track never go back.` | The times of a track go back. |
 | `The "<property>" track of "<target>" holds <count> values, while its <keys> keys of <components> components need <needed>.` | The values do not fill the keys. |
@@ -918,6 +1038,9 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `A clip that joins an animator needs a name, which the animator plays it by.` | An animator gets a clip without a name. |
 | `The track of "<target>" in the clip "<clip>" keys the animation track "<track>" with keys of the type "<type>", while a track of a plugin takes one to four numbers.` | Raised by `animator:addClip`, as its section explains. |
 | `No blend node is named "<name>". Add the plugin that provides it to the app.` | Raised by the `blend` of an animator, as its section explains. |
+| `The key "kind" of the table of "animator:addModifier" names no kind of skeleton modifier. The kinds are <kinds>.` | Raised by `animator:addModifier`, as its section explains. |
+| `The animator of "<path>" holds no skeleton modifier named "<name>".` | Raised by `animator:modifierWeight` and `animator:fadeModifier` for a name of no modifier. |
+| `The pose of a skeleton modifier moves only while its "apply" function runs. Use the pose that each call receives.` | A script uses a `ModifierPose3D` after its call ended. |
 | `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".` | Raised by the `blend` of an animator, as its section explains. |
 | `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.` | Raised by the `blend` of an animator, as its section explains. |
 | `The blend of the animator of "<path>" names the layer "<layer>" twice.` | Raised by the `blend` of an animator, as its section explains. |

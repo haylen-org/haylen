@@ -88,6 +88,9 @@ struct Quat {
     // Splits the rotation into a twist around `axis` and the swing that turns the axis, such as the turn of a forearm around its bone and the bend of the elbow. Throws `std::invalid_argument` for an axis without a direction.
     [[nodiscard]] SwingTwist getSwingTwist(Vec3 axis) const;
 
+    // The signed angle of the twist of the rotation around the axis, from minus pi to pi, which turns by the right hand around the axis when positive.
+    [[nodiscard]] float getTwistAngle(Vec3 axis) const;
+
     [[nodiscard]] static constexpr float dot(const Quat& lhs, const Quat& rhs) noexcept {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z + lhs.w * rhs.w;
     }

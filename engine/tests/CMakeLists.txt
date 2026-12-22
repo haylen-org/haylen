@@ -92,6 +92,7 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/ClipPlayer3DTests.cpp
   3d/animation/MorphTargets3DTests.cpp
   3d/animation/Skeleton3DTests.cpp
+  3d/animation/SkeletonModifier3DTests.cpp
   3d/animation/Track3DTests.cpp
   3d/gltf/AccessorReaderTests.cpp
   3d/gltf/AnimationPointerTests.cpp

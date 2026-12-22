@@ -6,6 +6,15 @@
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "3d/animation/BoneAttachmentComponent3D.hpp"
 #include "3d/animation/ScriptNodes3D.hpp"
+#include "haylen/3d/animation/CcdIk3D.hpp"
+#include "haylen/3d/animation/ConvertTransform3D.hpp"
+#include "haylen/3d/animation/CopyTransform3D.hpp"
+#include "haylen/3d/animation/FabrikIk3D.hpp"
+#include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
+#include "haylen/3d/animation/LimitRotation3D.hpp"
+#include "haylen/3d/animation/LookAt3D.hpp"
+#include "haylen/3d/animation/TwistDistribution3D.hpp"
+#include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -34,15 +43,31 @@ void Animation3DPlugin::start(core::Engine& engine) {
     nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(animator);
     types.add(boneAttachment);
+    addBuiltInModifiers();
+}
+
+void Animation3DPlugin::addBuiltInModifiers() {
+    const core::Lifetime owner = getLifetime();
+    (void)skeletonModifiers.add("twoBone", &TwoBoneIk3D::read, owner);
+    (void)skeletonModifiers.add("ccd", &CcdIk3D::read, owner);
+    (void)skeletonModifiers.add("fabrik", &FabrikIk3D::read, owner);
+    (void)skeletonModifiers.add("lookAt", &LookAt3D::read, owner);
+    (void)skeletonModifiers.add("copyTransform", &CopyTransform3D::read, owner);
+    (void)skeletonModifiers.add("convertTransform", &ConvertTransform3D::read, owner);
+    (void)skeletonModifiers.add("limitRotation", &LimitRotation3D::read, owner);
+    (void)skeletonModifiers.add("limitAngularVelocity", &LimitAngularVelocity3D::read, owner);
+    (void)skeletonModifiers.add("twistDistribution", &TwistDistribution3D::read, owner);
 }
 
 void Animation3DPlugin::stop(core::Engine&) {
     scriptNodes->clear();
     players.clear();
     batches.clear();
+    skeletonModifiers = {};
 }
 
 void Animation3DPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
+    animator->applyModifiers();
     animator->deliverEvents();
 }
 

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <exception>
 #include <format>
 #include <iterator>
 #include <memory>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "3d/animation/PoseBlend3D.hpp"
+#include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/math/Color.hpp"
@@ -71,9 +73,94 @@ void AnimatorComponent3D::deliverEvents() const {
     queue->delivering.clear();
 }
 
+// Each animator runs its modifiers over the pose the clips wrote, in their order, and a modifier that throws leaves the pose of its animator as the clips wrote it, while the other animators go on. The listed modifiers are a copy, so a modifier that adds or removes modifiers changes the next update.
+void AnimatorComponent3D::applyModifiers() const {
+    queue->modifying.clear();
+    std::swap(queue->modifying, queue->modified);
+    std::exception_ptr failure;
+    for (const std::shared_ptr<Modifiers>& modifiers : queue->modifying) {
+        try {
+            runModifiers(*modifiers);
+        } catch (const std::exception&) {
+            if (!failure) {
+                failure = std::current_exception();
+            }
+        }
+    }
+
+    queue->modifying.clear();
+    if (failure) {
+        std::rethrow_exception(failure);
+    }
+}
+
+// The modifiers start from the pose that the clips wrote in this update, or else from the one they wrote last, and their own pose reaches the animator once they all ran, while the animator lives.
+void AnimatorComponent3D::runModifiers(Modifiers& modifiers) {
+    if (modifiers.animator == nullptr || !modifiers.animator->pose) {
+        return;
+    }
+
+    Animator& animator = *modifiers.animator;
+    const Pose3D& written = *animator.pose;
+    const std::span<const math::Transform3D> local = written.getLocalTransforms();
+    if (!modifiers.pose || modifiers.pose->getSkeletonPointer() != written.getSkeletonPointer() || modifiers.clipped.size() != local.size()) {
+        modifiers.pose.emplace(written.getSkeletonPointer());
+        modifiers.model.resize(local.size());
+        modifiers.written = true;
+    }
+    if (modifiers.written) {
+        modifiers.clipped.assign(local.begin(), local.end());
+    }
+
+    const std::span<math::Transform3D> moved = modifiers.pose->getLocalTransforms();
+    std::ranges::copy(modifiers.clipped, moved.begin());
+    modifiers.running.clear();
+    for (const Modifier& entry : modifiers.entries) {
+        modifiers.running.push_back({.modifier = entry.modifier, .weight = entry.weight});
+    }
+
+    const math::Transform3D world = math::Transform3D::fromMatrix(animator.node.getWorldMatrix());
+    const float deltaSeconds = modifiers.deltaSeconds;
+    modifiers.moving = false;
+    for (const Modifiers::Running& running : modifiers.running) {
+        if (running.weight <= 0.0F) {
+            continue;
+        }
+
+        const bool mixes = running.weight < 1.0F;
+        if (mixes) {
+            modifiers.before.assign(moved.begin(), moved.end());
+        }
+
+        ModifierPose3D view(*modifiers.pose, modifiers.model, world, deltaSeconds);
+        running.modifier->apply(view);
+        modifiers.moving = modifiers.moving || running.modifier->isMoving();
+        if (mixes) {
+            for (std::size_t bone = 0; bone < moved.size(); ++bone) {
+                moved[bone] = math::Transform3D::lerp(modifiers.before[bone], moved[bone], running.weight);
+            }
+        }
+    }
+
+    publishModifiers(modifiers);
+}
+
+void AnimatorComponent3D::publishModifiers(Modifiers& modifiers) {
+    if (modifiers.animator == nullptr || !modifiers.animator->pose || modifiers.animator->pose->getSkeletonPointer() != modifiers.pose->getSkeletonPointer()) {
+        return;
+    }
+
+    const std::span<const math::Transform3D> moved = modifiers.pose->getLocalTransforms();
+    std::ranges::copy(moved, modifiers.animator->pose->getLocalTransforms().begin());
+    modifiers.animator->pose->computeModelMatrices();
+}
+
 AnimatorComponent3D::Pool::~Pool() {
     for (const std::unique_ptr<Animator>& animator : animators) {
         animator->listeners->alive = false;
+        if (animator->modifiers) {
+            animator->modifiers->animator = nullptr;
+        }
     }
 }
 
@@ -86,6 +173,9 @@ void AnimatorComponent3D::Pool::add(const nodes::Node& node) {
 
 void AnimatorComponent3D::Pool::remove(std::size_t index) {
     animators[index]->listeners->alive = false;
+    if (animators[index]->modifiers) {
+        animators[index]->modifiers->animator = nullptr;
+    }
     animators[index] = std::move(animators.back());
     animators.pop_back();
 }
@@ -131,6 +221,13 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     moving.clear();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Animator& animator = *animators[index];
+        if (batch.active[index] != 0 && animator.pose && animator.modifiers && !animator.modifiers->entries.empty()) {
+            animator.fadeModifiers(deltaSeconds);
+            animator.modifiers->deltaSeconds = deltaSeconds;
+            animator.modifiers->written = false;
+            queue->modified.push_back(animator.modifiers);
+        }
+
         const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
         if (batch.active[index] == 0 || (!animator.player && !layered && !animator.showsTree())) {
             continue;
@@ -165,6 +262,9 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         Animator& animator = *animators[index];
         queue->pending.insert(queue->pending.end(), animator.passed.begin(), animator.passed.end());
         animator.passed.clear();
+        if (animator.modifiers && animator.pose) {
+            animator.modifiers->written = true;
+        }
         if (animator.root) {
             animator.moveRoot(deltaSeconds);
         }
@@ -229,6 +329,9 @@ bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active
             continue;
         }
         if (animator.player && animator.player->isMoving()) {
+            return true;
+        }
+        if (animator.isModifying()) {
             return true;
         }
         if (animator.isHeld()) {
@@ -335,6 +438,9 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
         checkTreeMask(value.get(), leaf->mask);
     }
     checkRoot(value.get(), rootMotion);
+    if (value) {
+        bindModifiers(*value);
+    }
 
     skeleton = std::move(value);
     pose.reset();
@@ -353,6 +459,82 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
     }
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         bindTreeLeaf(*leaf);
+    }
+}
+
+void AnimatorComponent3D::Animator::addModifier(std::string_view name, std::shared_ptr<SkeletonModifier3D> modifier, float weight) {
+    if (name.empty()) {
+        throw std::invalid_argument(std::format("A skeleton modifier of the animator of \"{}\" needs a name.", node.getPath()));
+    }
+    if (!modifier) {
+        throw std::invalid_argument(std::format("The skeleton modifier \"{}\" of the animator of \"{}\" needs a modifier.", name, node.getPath()));
+    }
+    if (!(weight >= 0.0F && weight <= 1.0F)) {
+        throw std::invalid_argument(std::format("The weight of the skeleton modifier \"{}\" must be from 0 to 1, while it was given {}.", name, weight));
+    }
+    if (modifiers && std::ranges::find(modifiers->entries, name, &Modifier::name) != modifiers->entries.end()) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" holds a skeleton modifier named \"{}\" already. Give the modifier another name.", node.getPath(), name));
+    }
+
+    if (skeleton) {
+        modifier->bind(*skeleton);
+    }
+    if (!modifiers) {
+        modifiers = std::make_shared<Modifiers>();
+        modifiers->animator = this;
+    }
+
+    modifiers->entries.push_back({.name = std::string(name), .modifier = std::move(modifier), .weight = weight, .target = weight});
+}
+
+AnimatorComponent3D::Modifier& AnimatorComponent3D::Animator::getModifier(std::string_view name) const {
+    if (modifiers) {
+        const auto found = std::ranges::find(modifiers->entries, name, &Modifier::name);
+        if (found != modifiers->entries.end()) {
+            return *found;
+        }
+    }
+
+    throw std::invalid_argument(std::format("The animator of \"{}\" holds no skeleton modifier named \"{}\".", node.getPath(), name));
+}
+
+void AnimatorComponent3D::Animator::fadeModifiers(float deltaSeconds) const {
+    for (Modifier& entry : modifiers->entries) {
+        if (entry.rate == 0.0F || entry.weight == entry.target) {
+            continue;
+        }
+
+        const float step = entry.rate * deltaSeconds;
+        entry.weight = entry.weight < entry.target ? std::min(entry.target, entry.weight + step) : std::max(entry.target, entry.weight - step);
+    }
+}
+
+bool AnimatorComponent3D::Animator::isModifying() const noexcept {
+    if (!modifiers || !pose) {
+        return false;
+    }
+
+    const bool fades = std::ranges::any_of(modifiers->entries, [](const Modifier& entry) { return entry.weight != entry.target; });
+    return fades || modifiers->moving;
+}
+
+// A modifier that the new skeleton lacks a bone of keeps the skeleton as it was, so every modifier binds back to that skeleton.
+void AnimatorComponent3D::Animator::bindModifiers(const Skeleton3D& bound) const {
+    if (!modifiers) {
+        return;
+    }
+
+    try {
+        for (const Modifier& entry : modifiers->entries) {
+            entry.modifier->bind(bound);
+        }
+    } catch (const std::invalid_argument&) {
+        if (skeleton) {
+            for (const Modifier& entry : modifiers->entries) {
+                entry.modifier->bind(*skeleton);
+            }
+        }
+        throw;
     }
 }
 
@@ -648,7 +830,8 @@ void AnimatorComponent3D::Animator::advance(float deltaSeconds) {
 
 bool AnimatorComponent3D::Animator::isShareable() const noexcept {
     const bool layered = std::ranges::any_of(layers, [](const Layer& layer) { return layer.player != nullptr; });
-    return player && !fading && !layered && !showsTree() && (holding || !player->isFinished());
+    const bool modified = modifiers && !modifiers->entries.empty();
+    return player && !fading && !layered && !modified && !showsTree() && (holding || !player->isFinished());
 }
 
 bool AnimatorComponent3D::Animator::isHeld() const noexcept {

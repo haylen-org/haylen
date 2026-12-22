@@ -1,0 +1,89 @@
+#include "haylen/3d/animation/ModifierPose3D.hpp"
+
+#include <format>
+#include <stdexcept>
+
+#include "haylen/3d/animation/Skeleton3D.hpp"
+
+namespace haylen::animation3d {
+
+ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds) : pose(moved), model(modelRoom), world(skeletonWorld), deltaSeconds(seconds) {
+    if (model.size() != pose.getSkeleton().getBoneCount()) {
+        throw std::invalid_argument("The pose of a skeleton modifier needs room for the model transform of every bone.");
+    }
+}
+
+std::optional<std::size_t> ModifierPose3D::findBone(std::string_view name) const noexcept {
+    return pose.getSkeleton().findBone(name);
+}
+
+const math::Transform3D& ModifierPose3D::getLocal(std::size_t bone) const {
+    requireBone(bone);
+    return pose.getLocalTransforms()[bone];
+}
+
+void ModifierPose3D::setLocal(std::size_t bone, const math::Transform3D& value) {
+    requireBone(bone);
+    pose.getLocalTransforms()[bone] = value;
+    clean = std::min(clean, bone);
+}
+
+// The parents come before their bones, so the transforms from the first stale bone up to this one depend only on transforms already worked out.
+const math::Transform3D& ModifierPose3D::getModel(std::size_t bone) {
+    requireBone(bone);
+    const std::span<const Skeleton3D::Bone> bones = pose.getSkeleton().getBones();
+    const std::span<const math::Transform3D> local = pose.getLocalTransforms();
+    for (; clean <= bone; ++clean) {
+        const std::optional<std::size_t> parent = bones[clean].parent;
+        model[clean] = parent ? model[*parent] * local[clean] : local[clean];
+    }
+
+    return model[bone];
+}
+
+void ModifierPose3D::setModel(std::size_t bone, const math::Transform3D& value) {
+    requireBone(bone);
+    const std::optional<std::size_t> parent = pose.getSkeleton().getBones()[bone].parent;
+    const math::Transform3D local = parent ? getModel(*parent).getInverse() * value : value;
+    setLocal(bone, math::Transform3D{.position = local.position, .rotation = local.rotation.getNormalized(), .scale = local.scale});
+}
+
+// The turn applies in the space of the skeleton, so under a parent it becomes the parent's inverse turn, the turn and the parent's turn around the local rotation.
+void ModifierPose3D::rotateModel(std::size_t bone, const math::Quat& rotation) {
+    requireBone(bone);
+    const std::optional<std::size_t> parent = pose.getSkeleton().getBones()[bone].parent;
+    math::Transform3D local = getLocal(bone);
+    if (parent) {
+        const math::Quat above = getModel(*parent).rotation;
+        local.rotation = (above.getInverse() * rotation * above * local.rotation).getNormalized();
+    } else {
+        local.rotation = (rotation * local.rotation).getNormalized();
+    }
+
+    setLocal(bone, local);
+}
+
+math::Transform3D ModifierPose3D::resolve(const SkeletonModifier3D::Target& target) const {
+    const math::Transform3D placed = target.node.isValid() ? math::Transform3D::fromMatrix(target.node.getWorldMatrix()) : target.transform;
+    return world.getInverse() * placed;
+}
+
+math::Vec3 ModifierPose3D::getBoneAxis(std::size_t bone) const {
+    requireBone(bone);
+    const std::span<const Skeleton3D::Bone> bones = pose.getSkeleton().getBones();
+    for (std::size_t child = bone + 1; child < bones.size(); ++child) {
+        if (bones[child].parent == bone && !bones[child].rest.position.isZero()) {
+            return bones[child].rest.position.getNormalized();
+        }
+    }
+
+    return math::Vec3::up();
+}
+
+void ModifierPose3D::requireBone(std::size_t bone) const {
+    if (bone >= pose.getSkeleton().getBoneCount()) {
+        throw std::out_of_range(std::format("The skeleton has {} bones, so it has no bone {}.", pose.getSkeleton().getBoneCount(), bone));
+    }
+}
+
+} // namespace haylen::animation3d

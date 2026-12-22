@@ -391,9 +391,13 @@ haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS hayl
   src/3d/animation/BoneMap3DBinding.cpp
   src/3d/animation/Clip3DBinding.cpp
   src/3d/animation/ClipPlayer3DBinding.cpp
+  src/3d/animation/ModifierPose3DBinding.cpp
   src/3d/animation/MorphTargets3DBinding.cpp
   src/3d/animation/PoseBatch3DBinding.cpp
+  src/3d/animation/ScriptedModifier3D.cpp
+  src/3d/animation/ScriptedModifierKind3D.cpp
   src/3d/animation/Skeleton3DBinding.cpp
+  src/3d/animation/SkeletonModifier3DBinding.cpp
   src/3d/animation/Skin3DBinding.cpp
   src/3d/animation/Track3DBinding.cpp
   src/modules/Animation3DModule.cpp

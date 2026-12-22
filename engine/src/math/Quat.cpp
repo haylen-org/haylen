@@ -210,6 +210,20 @@ Quat::SwingTwist Quat::getSwingTwist(Vec3 axis) const {
     return {swing, twist};
 }
 
+float Quat::getTwistAngle(Vec3 axis) const {
+    const Vec3 direction = axis.getNormalized();
+    const Quat twist = getSwingTwist(direction).twist;
+    const float angle = 2.0F * Math::atan2(Vec3::dot(Vec3{twist.x, twist.y, twist.z}, direction), twist.w);
+    if (angle > Math::kPi) {
+        return angle - Math::kTau;
+    }
+    if (angle < -Math::kPi) {
+        return angle + Math::kTau;
+    }
+
+    return angle;
+}
+
 float Quat::angleBetween(const Quat& from, const Quat& to) noexcept {
     const Quat conjugate{-from.x, -from.y, -from.z, from.w};
     return (conjugate * to).getAngle();

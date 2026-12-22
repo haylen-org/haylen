@@ -34,6 +34,7 @@ TEST_F(QuatTest, InterpolatesAndSplitsRotations) {
     EXPECT_EQ(lua("local a, b = m.quat(), m.fromAxisAngle(m.up(), m.halfPi) return a:slerp(b, 0.5):approximately(m.fromAxisAngle(m.up(), m.pi / 4)) and a:nlerp(b, 1):approximately(b) and m.approximately(a:angleTo(b), m.halfPi)"), "true");
     EXPECT_EQ(lua("local b = m.fromAxisAngle(m.up(), m.halfPi) local opposite = m.quat(-b.x, -b.y, -b.z, -b.w) return m.quat():slerp(opposite, 1) == b and m.approximately(m.quat():dot(b), b.w)"), "true");
     EXPECT_EQ(lua("local twist, swing = m.fromAxisAngle(m.up(), 0.8), m.fromAxisAngle(m.right(), 0.5) local parts = (swing * twist):swingTwist(m.up()) return parts.twist:approximately(twist) and parts.swing:approximately(swing)"), "true");
+    EXPECT_EQ(lua("return string.format('%.2f', (m.fromAxisAngle(m.right(), 0.5) * m.fromAxisAngle(m.up(), 0.8)):twistAngle(m.up()))"), "0.80");
     EXPECT_EQ(lua("local q = m.quat(0, 0, 0, 2) q.w = 4 return q:length() .. ' ' .. tostring(q:normalized())"), "4.0 Quat(0.0, 0.0, 0.0, 1.0)");
 }
 

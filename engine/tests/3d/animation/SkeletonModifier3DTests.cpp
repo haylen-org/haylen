@@ -1,0 +1,308 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/animation/CcdIk3D.hpp"
+#include "haylen/3d/animation/ConvertTransform3D.hpp"
+#include "haylen/3d/animation/CopyTransform3D.hpp"
+#include "haylen/3d/animation/FabrikIk3D.hpp"
+#include "haylen/3d/animation/JointLimit3D.hpp"
+#include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
+#include "haylen/3d/animation/LimitRotation3D.hpp"
+#include "haylen/3d/animation/LookAt3D.hpp"
+#include "haylen/3d/animation/ModifierPose3D.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/SkeletonModifier3D.hpp"
+#include "haylen/3d/animation/SkeletonModifiers3D.hpp"
+#include "haylen/3d/animation/TwistDistribution3D.hpp"
+#include "haylen/3d/animation/TwoBoneIk3D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Transform3D.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::animation3d {
+
+class SkeletonModifier3DTest : public ::testing::Test {
+  protected:
+    // A pose of a skeleton with the room of its model transforms, which a modifier moves as an animator does, with the skeleton at the origin of the world.
+    struct Posed {
+        explicit Posed(std::shared_ptr<const Skeleton3D> skeleton) : pose(std::move(skeleton)), room(pose.getSkeleton().getBoneCount()) {}
+
+        [[nodiscard]] ModifierPose3D view() {
+            return ModifierPose3D(pose, room, math::Transform3D{}, 1.0F / 60.0F);
+        }
+
+        // Binds the modifier, aims it at the position and lets it move the pose once.
+        void run(SkeletonModifier3D& modifier, math::Vec3 target) {
+            modifier.bind(pose.getSkeleton());
+            modifier.setTarget({.transform = {.position = target}});
+            ModifierPose3D moved = view();
+            modifier.apply(moved);
+        }
+
+        [[nodiscard]] math::Vec3 positionOf(std::size_t bone) {
+            return view().getModel(bone).position;
+        }
+
+        [[nodiscard]] math::Vec3 forwardOf(std::size_t bone) {
+            return view().getModel(bone).rotation.rotate({0.0F, 0.0F, 1.0F});
+        }
+
+        Pose3D pose;
+        std::vector<math::Transform3D> room;
+    };
+
+    // A leg that hangs from the hip a meter above the ground, half a meter for the thigh and half for the shin.
+    static std::shared_ptr<const Skeleton3D> leg() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+            {.name = "Hip", .rest = {.position = {0.0F, 1.0F, 0.0F}}},
+            {.name = "Knee", .parent = 0, .rest = {.position = {0.0F, -0.5F, 0.0F}}},
+            {.name = "Foot", .parent = 1, .rest = {.position = {0.0F, -0.5F, 0.0F}}},
+        });
+    }
+
+    // An arm of three bones of one meter along x, with the tip of the hand at its end.
+    static std::shared_ptr<const Skeleton3D> arm() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+            {.name = "Shoulder"},
+            {.name = "Elbow", .parent = 0, .rest = {.position = {1.0F, 0.0F, 0.0F}}},
+            {.name = "Wrist", .parent = 1, .rest = {.position = {1.0F, 0.0F, 0.0F}}},
+            {.name = "Tip", .parent = 2, .rest = {.position = {1.0F, 0.0F, 0.0F}}},
+        });
+    }
+
+    // A neck with a head above it, which faces along z at rest, and a prop held a meter in front of the neck.
+    static std::shared_ptr<const Skeleton3D> neck() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+            {.name = "Neck", .rest = {.position = {0.0F, 1.5F, 0.0F}}},
+            {.name = "Head", .parent = 0, .rest = {.position = {0.0F, 0.2F, 0.0F}}},
+            {.name = "Prop", .parent = 0, .rest = {.position = {0.0F, 0.0F, 1.0F}}},
+        });
+    }
+
+    static void expectNear(math::Vec3 actual, math::Vec3 expected, float tolerance) {
+        EXPECT_NEAR(actual.x, expected.x, tolerance);
+        EXPECT_NEAR(actual.y, expected.y, tolerance);
+        EXPECT_NEAR(actual.z, expected.z, tolerance);
+    }
+};
+
+TEST_F(SkeletonModifier3DTest, BendsTwoBonesToReachATargetWithTheKneeTowardThePole) {
+    Posed posed(leg());
+    TwoBoneIk3D ik({.upper = "Hip", .middle = "Knee", .end = "Foot", .pole = {0.0F, 0.0F, 1.0F}});
+    posed.run(ik, {0.0F, 0.3F, 0.0F});
+
+    // The foot lands on the target, and the knee bends forward by the height of the triangle of the two bones over the line.
+    expectNear(posed.positionOf(2), {0.0F, 0.3F, 0.0F}, 1e-3F);
+    expectNear(posed.positionOf(1), {0.0F, 0.65F, 0.357071F}, 1e-3F);
+
+    // A target out of reach straightens the leg toward it.
+    posed.run(ik, {0.0F, -1.0F, 0.0F});
+    expectNear(posed.positionOf(2), {0.0F, 0.0F, 0.0F}, 1e-3F);
+    expectNear(posed.positionOf(1), {0.0F, 0.5F, 0.0F}, 1e-3F);
+}
+
+TEST_F(SkeletonModifier3DTest, ReachesWithCyclicCoordinateDescentWithinTheLimitsOfItsJoints) {
+    Posed posed(arm());
+    CcdIk3D ik({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 50});
+    posed.run(ik, {1.0F, 1.5F, 0.0F});
+    expectNear(posed.positionOf(3), {1.0F, 1.5F, 0.0F}, 0.01F);
+
+    // A cone keeps the elbow within its swing from the rest pose.
+    Posed limited(arm());
+    CcdIk3D stiff({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 50, .limits = {{"Elbow", JointLimit3D{.cone = 0.3F}}}});
+    limited.run(stiff, {1.0F, 1.5F, 0.0F});
+    EXPECT_LE(limited.pose.getLocalTransforms()[1].rotation.getAngle(), 0.3F + 1e-3F);
+}
+
+TEST_F(SkeletonModifier3DTest, ReachesWithForwardAndBackwardPassesAndKeepsTheLengthsOfItsBones) {
+    Posed posed(arm());
+    FabrikIk3D ik({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 50});
+    posed.run(ik, {1.0F, 1.5F, 0.0F});
+    expectNear(posed.positionOf(3), {1.0F, 1.5F, 0.0F}, 0.01F);
+    for (std::size_t bone = 1; bone < 4; ++bone) {
+        EXPECT_NEAR((posed.positionOf(bone) - posed.positionOf(bone - 1)).getLength(), 1.0F, 1e-3F);
+    }
+
+    // A chain names bones that hang one under the other.
+    Posed crossed(arm());
+    FabrikIk3D backward({.chain = BoneChain3D("Tip", "Shoulder")});
+    EXPECT_THROW(backward.bind(crossed.pose.getSkeleton()), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, SharesTheTurnOfALookAmongItsBonesWithinItsLargestAngle) {
+    Posed posed(neck());
+    LookAt3D look({.bones = {"Neck", "Head"}});
+    posed.run(look, {5.0F, 1.7F, 0.0F});
+
+    // The head faces the target, and the neck took half of the turn.
+    expectNear(posed.forwardOf(1), {1.0F, 0.0F, 0.0F}, 1e-3F);
+    expectNear(posed.forwardOf(0), {0.707107F, 0.0F, 0.707107F}, 1e-3F);
+
+    Posed held(neck());
+    LookAt3D glance({.bones = {"Head"}, .maxAngle = math::Math::kPi / 4.0F});
+    held.run(glance, {5.0F, 1.7F, 0.0F});
+    expectNear(held.forwardOf(1), {0.707107F, 0.0F, 0.707107F}, 1e-3F);
+}
+
+TEST_F(SkeletonModifier3DTest, CopiesTheTransformOfABoneOrOfItsTarget) {
+    Posed posed(neck());
+    CopyTransform3D onHead({.bone = "Prop", .source = "Head"});
+    posed.run(onHead, {});
+    expectNear(posed.positionOf(2), {0.0F, 1.7F, 0.0F}, 1e-4F);
+
+    CopyTransform3D inHand({.bone = "Prop"});
+    posed.run(inHand, {3.0F, 0.0F, 0.0F});
+    expectNear(posed.positionOf(2), {3.0F, 0.0F, 0.0F}, 1e-4F);
+}
+
+TEST_F(SkeletonModifier3DTest, ConvertsAPartOfOneBoneIntoAPartOfAnother) {
+    Posed posed(arm());
+    ConvertTransform3D gauge({
+        .source = "Elbow",
+        .bone = "Wrist",
+        .from = {.part = ConvertTransform3D::Part::Position, .axis = ConvertTransform3D::Axis::Y, .min = 0.0F, .max = 1.0F},
+        .to = {.part = ConvertTransform3D::Part::Rotation, .axis = ConvertTransform3D::Axis::Z, .min = 0.0F, .max = math::Math::kHalfPi},
+    });
+    gauge.bind(posed.pose.getSkeleton());
+
+    // Half of the range of the source turns the bone by half of its range, and a source past its range holds the end of it.
+    posed.pose.getLocalTransforms()[1].position.y = 0.5F;
+    ModifierPose3D halfway = posed.view();
+    gauge.apply(halfway);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[2].rotation.getTwistAngle({0.0F, 0.0F, 1.0F}), math::Math::kPi / 4.0F, 1e-4F);
+
+    posed.pose.getLocalTransforms()[1].position.y = 3.0F;
+    ModifierPose3D past = posed.view();
+    gauge.apply(past);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[2].rotation.getTwistAngle({0.0F, 0.0F, 1.0F}), math::Math::kHalfPi, 1e-4F);
+}
+
+TEST_F(SkeletonModifier3DTest, KeepsJointsWithinTheirSwingAndTwist) {
+    Posed posed(arm());
+    LimitRotation3D limit({.bones = {{"Elbow", JointLimit3D{.cone = 0.2F, .minTwist = -0.1F, .maxTwist = 0.1F}}}});
+    limit.bind(posed.pose.getSkeleton());
+    const math::Quat bent = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 1.0F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.5F);
+    posed.pose.getLocalTransforms()[1].rotation = bent;
+
+    ModifierPose3D moved = posed.view();
+    limit.apply(moved);
+    const math::Quat::SwingTwist parts = posed.pose.getLocalTransforms()[1].rotation.getSwingTwist(math::Vec3::right());
+    EXPECT_NEAR(parts.swing.getAngle(), 0.2F, 1e-3F);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[1].rotation.getTwistAngle(math::Vec3::right()), 0.1F, 1e-3F);
+}
+
+TEST_F(SkeletonModifier3DTest, TurnsJointsNoFasterThanTheirLargestSpeedAndKeepsWhatItCaughtUpTo) {
+    Posed posed(arm());
+    LimitAngularVelocity3D limit({.bones = {"Elbow"}, .maxSpeed = 6.0F});
+    limit.bind(posed.pose.getSkeleton());
+    ModifierPose3D first = posed.view();
+    limit.apply(first);
+    EXPECT_FALSE(limit.isMoving());
+
+    // A turn of a whole radian in one update of a sixtieth of a second moves the joint a tenth of a radian, and the limit moves on until it caught up.
+    const math::Quat turned = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 1.0F);
+    posed.pose.getLocalTransforms()[1].rotation = turned;
+    ModifierPose3D second = posed.view();
+    limit.apply(second);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[1].rotation.getAngle(), 0.1F, 1e-3F);
+    EXPECT_TRUE(limit.isMoving());
+
+    std::vector<float> saved;
+    limit.save(saved);
+    ASSERT_EQ(saved.size(), 5U);
+    posed.pose.getLocalTransforms()[1].rotation = turned;
+    ModifierPose3D third = posed.view();
+    limit.apply(third);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[1].rotation.getAngle(), 0.2F, 1e-3F);
+
+    limit.restore(saved);
+    posed.pose.getLocalTransforms()[1].rotation = turned;
+    ModifierPose3D again = posed.view();
+    limit.apply(again);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[1].rotation.getAngle(), 0.2F, 1e-3F);
+    EXPECT_THROW(limit.restore(std::vector<float>{1.0F}), std::invalid_argument);
+
+    // A reset takes the pose as it is.
+    limit.reset();
+    posed.pose.getLocalTransforms()[1].rotation = math::Quat::identity();
+    ModifierPose3D jumped = posed.view();
+    limit.apply(jumped);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[1].rotation.getAngle(), 0.0F, 1e-4F);
+    EXPECT_FALSE(limit.isMoving());
+}
+
+TEST_F(SkeletonModifier3DTest, SpreadsTheTwistOfABoneOverTheBonesAlongIt) {
+    Posed posed(arm());
+    TwistDistribution3D twist({.source = "Wrist", .bones = {"Elbow"}, .shares = {0.5F}, .unwindSource = true});
+    twist.bind(posed.pose.getSkeleton());
+    posed.pose.getLocalTransforms()[2].rotation = math::Quat::fromAxisAngle(math::Vec3::right(), 1.0F);
+
+    // The forearm takes half of the twist of the wrist, which keeps the other half.
+    ModifierPose3D moved = posed.view();
+    twist.apply(moved);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[1].rotation.getTwistAngle(math::Vec3::right()), 0.5F, 1e-4F);
+    EXPECT_NEAR(posed.pose.getLocalTransforms()[2].rotation.getTwistAngle(math::Vec3::right()), 0.5F, 1e-4F);
+    EXPECT_THROW(TwistDistribution3D({.source = "Wrist", .bones = {"Elbow"}, .shares = {0.5F, 0.5F}}), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, MovesModelTransformsFromTheLowestBoneThatChanged) {
+    Posed posed(arm());
+    ModifierPose3D pose = posed.view();
+    expectNear(pose.getModel(3).position, {3.0F, 0.0F, 0.0F}, 1e-5F);
+
+    // A turn of the elbow carries the bones under it, and setting a model transform keeps the parent as it is.
+    pose.rotateModel(1, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kHalfPi));
+    expectNear(pose.getModel(3).position, {1.0F, 2.0F, 0.0F}, 1e-5F);
+    pose.setModel(3, {.position = {4.0F, 4.0F, 0.0F}});
+    expectNear(pose.getModel(3).position, {4.0F, 4.0F, 0.0F}, 1e-5F);
+    expectNear(pose.getModel(2).position, {1.0F, 1.0F, 0.0F}, 1e-5F);
+    expectNear(pose.getBoneAxis(1), math::Vec3::right(), 1e-5F);
+    EXPECT_THROW((void)pose.getModel(4), std::out_of_range);
+
+    // A target in the world reaches the modifier in the space of the skeleton.
+    std::vector<math::Transform3D> room(4);
+    const ModifierPose3D placed(posed.pose, room, {.position = {10.0F, 0.0F, 0.0F}}, 0.0F);
+    expectNear(placed.resolve({.transform = {.position = {12.0F, 1.0F, 0.0F}}}).position, {2.0F, 1.0F, 0.0F}, 1e-5F);
+}
+
+TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
+    SkeletonModifiers3D kinds;
+    (void)kinds.add("twoBone", &TwoBoneIk3D::read);
+    (void)kinds.add("lookAt", &LookAt3D::read);
+
+    const core::Json description = core::Json::parse(R"({"kind": "twoBone", "upper": "Hip", "middle": "Knee", "end": "Foot", "pole": [0, 0, 1]})");
+    const std::shared_ptr<SkeletonModifier3D> made = kinds.make(core::JsonReader(description, "leg.json"));
+    ASSERT_NE(std::dynamic_pointer_cast<TwoBoneIk3D>(made), nullptr);
+    EXPECT_EQ(std::dynamic_pointer_cast<TwoBoneIk3D>(made)->getSettings().middle, "Knee");
+
+    // A kind that nothing added names the kinds there are, and a key that the kind does not take is refused.
+    const core::Json unknown = core::Json::parse(R"({"kind": "spring"})");
+    EXPECT_THROW((void)kinds.make(core::JsonReader(unknown, "leg.json")), std::invalid_argument);
+    const core::Json extra = core::Json::parse(R"({"kind": "lookAt", "bones": ["Head"], "speed": 2})");
+    EXPECT_THROW((void)kinds.make(core::JsonReader(extra, "leg.json")), std::invalid_argument);
+    EXPECT_THROW((void)kinds.add("lookAt", &LookAt3D::read), std::invalid_argument);
+
+    // A kind lasts as long as its connection and its owner.
+    core::LifetimeSource owner;
+    core::Connection spring = kinds.add("spring", &LookAt3D::read, owner.getLifetime());
+    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"lookAt", "spring", "twoBone"}));
+    spring.disconnect();
+    EXPECT_FALSE(kinds.has("spring"));
+    (void)kinds.add("spring", &LookAt3D::read, owner.getLifetime());
+    owner.end();
+    EXPECT_FALSE(kinds.has("spring"));
+}
+
+} // namespace haylen::animation3d

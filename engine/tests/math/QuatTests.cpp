@@ -136,6 +136,11 @@ TEST_F(QuatTest, SplitsIntoSwingAndTwist) {
 
     const Quat flip = Quat::fromAxisAngle(Vec3::right(), Math::kPi);
     EXPECT_TRUE(Quat::approximately(flip.getSwingTwist(Vec3::up()).twist, Quat::identity()));
+
+    // The angle of the twist is signed by the right hand around the axis, and wraps into minus pi to pi.
+    EXPECT_NEAR(rotation.getTwistAngle(Vec3::up()), 0.8F, 1e-5F);
+    EXPECT_NEAR(rotation.getTwistAngle(-Vec3::up()), -0.8F, 1e-5F);
+    EXPECT_NEAR(Quat::fromAxisAngle(Vec3::up(), 4.0F).getTwistAngle(Vec3::up()), 4.0F - Math::kTau, 1e-5F);
 }
 
 } // namespace haylen::math

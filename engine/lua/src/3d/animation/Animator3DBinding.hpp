@@ -25,7 +25,7 @@ template <> struct Type<haylen::animation3d::Animator3D> {
 
 namespace haylen::lua::animation3d {
 
-// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator3d` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its layers with their weights and fades, the script nodes that weigh its layers from a Lua function, the blend node of a plugin that sets those weights with its parameter, its skeleton with the model matrices of its pose, the values of its tracks, and listeners with owners for its events.
+// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator3d` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its layers with their weights and fades, the script nodes that weigh its layers from a Lua function, the blend node of a plugin that sets those weights with its parameter, its skeleton with the model matrices of its pose, its skeleton modifiers with their weights and fades, the values of its tracks, and listeners with owners for its events.
 class Animator3DBinding final {
   public:
     static void install(lua_State* L);
@@ -46,6 +46,7 @@ class Animator3DBinding final {
     static constexpr std::array<std::string_view, 2> kScriptNodeFields{"inputs", "evaluate"};
     static constexpr std::array<std::string_view, 2> kBlendFields{"node", "layers"};
     static constexpr std::array<std::string_view, 4> kRootMotionFields{"bone", "vertical", "rotation", "moveNode"};
+    static constexpr std::array<std::string_view, 2> kModifierFields{"weight", "target"};
 
     [[nodiscard]] static haylen::animation3d::Animator3D& check(lua_State* L);
 
@@ -87,6 +88,12 @@ class Animator3DBinding final {
     static void runNode(const ScriptCall& call, float deltaSeconds, std::span<float> weights);
     static void evaluate(const ScriptCall& call, float deltaSeconds, std::span<float> weights);
     [[nodiscard]] static bool readWeights(lua_State* L, int index, std::span<float> weights);
+    static int addModifier(lua_State* L);
+    static int removeModifier(lua_State* L);
+    static int modifier(lua_State* L);
+    static int modifiers(lua_State* L);
+    static int modifierWeight(lua_State* L);
+    static int fadeModifier(lua_State* L);
     static int value(lua_State* L);
     static int modelMatrix(lua_State* L);
     static int morphWeights(lua_State* L);

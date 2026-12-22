@@ -18,6 +18,7 @@
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
@@ -31,6 +32,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Easing.hpp"
+#include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -121,10 +123,42 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         float time = 0.0F;
     };
 
-    // The events that the pools of every tree keep until `deliverEvents`, and the list that a delivery walks, which the next one reuses.
+    struct Animator;
+
+    // A skeleton modifier of an animator with its weight, which fades to its target weight at a rate of weight per second.
+    struct Modifier {
+        std::string name{};
+        std::shared_ptr<SkeletonModifier3D> modifier{};
+        float weight = 1.0F;
+        float target = 1.0F;
+        float rate = 0.0F;
+    };
+
+    // The skeleton modifiers of an animator, which the 3D animation plugin runs on the frame thread after the update phase, since a modifier reads nodes and may run Lua, which no pool runs. The modifiers move a pose of their own, which takes the pose that the clips wrote, or that they wrote in an update before when the clips wrote none, so the modifiers never build on what they wrote, and which reaches the animator once they all ran while the animator lives. The animator is null once it is gone.
+    struct Modifiers {
+        struct Running {
+            std::shared_ptr<SkeletonModifier3D> modifier{};
+            float weight = 0.0F;
+        };
+
+        Animator* animator = nullptr;
+        std::vector<Modifier> entries{};
+        std::optional<Pose3D> pose{};
+        std::vector<math::Transform3D> clipped{};
+        std::vector<math::Transform3D> before{};
+        std::vector<math::Transform3D> model{};
+        std::vector<Running> running{};
+        float deltaSeconds = 0.0F;
+        bool written = false;
+        bool moving = false;
+    };
+
+    // What the pools of every tree keep for the 3D animation plugin after the update phase: the events until `deliverEvents`, with the list that a delivery walks, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
     struct Queue {
         std::vector<Pending> pending;
         std::vector<Pending> delivering;
+        std::vector<std::shared_ptr<Modifiers>> modified;
+        std::vector<std::shared_ptr<Modifiers>> modifying;
     };
 
     // One layer of an animator: its settings, the weight it fades to at a rate of weight per second, the player of its clip and the tracks of the bones of its mask.
@@ -212,6 +246,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<std::unique_ptr<TreeLeaf>> treeLeaves{};
         float treeWeight = 0.0F;
         std::vector<float> treeTotals{};
+
+        // The skeleton modifiers, which the first modifier makes.
+        std::shared_ptr<Modifiers> modifiers{};
 
         // The root motion that the app set, the measure of it while the animator has a skeleton, the tracks of the root bone in the playing clip and in the clip that fades out, and the motion of the last update.
         std::optional<Animator3D::RootMotion> rootMotion{};
@@ -320,6 +357,21 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         // Throws for a bone of a mask of a blend tree that the skeleton lacks.
         void checkTreeMask(const Skeleton3D* checked, const animation::BlendTree::Mask& mask) const;
+
+        // Adds a skeleton modifier and binds it to the skeleton, with the errors of `Animator3D::addModifier`.
+        void addModifier(std::string_view name, std::shared_ptr<SkeletonModifier3D> modifier, float weight);
+
+        // The modifier of the name. Throws `std::invalid_argument` for a name of no modifier.
+        [[nodiscard]] Modifier& getModifier(std::string_view name) const;
+
+        // Moves the weights of the modifiers toward their targets by the time.
+        void fadeModifiers(float deltaSeconds) const;
+
+        // Whether a modifier fades or still moves the pose by itself.
+        [[nodiscard]] bool isModifying() const noexcept;
+
+        // Binds every modifier to the skeleton, and binds them back to the skeleton of the animator when one of them throws, before it throws again.
+        void bindModifiers(const Skeleton3D& bound) const;
 
         // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
         void addLayer(std::string_view name, const Animator3D::Layer& settings);
@@ -514,7 +566,14 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;
 
+    // Runs the skeleton modifiers of the animators that updated since the last run, each over the pose that the clips wrote, and computes the model matrices of their poses again. A modifier that throws leaves the pose of its animator as the clips wrote it, and the run throws its error once every other animator moved.
+    void applyModifiers() const;
+
   private:
+    // Runs the modifiers of one animator over a pose of their own and hands that pose to the animator.
+    static void runModifiers(Modifiers& modifiers);
+    static void publishModifiers(Modifiers& modifiers);
+
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 

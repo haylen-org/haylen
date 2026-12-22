@@ -15,6 +15,7 @@
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/LayerMode.hpp"
@@ -121,6 +122,17 @@ class Animator3D final {
         std::vector<Leaf> leaves{};
         float treeWeight = 0.0F;
         math::Vec2 blendParameter{};
+
+        // A skeleton modifier by its name, with its weight, the weight it fades to at its rate, and what it keeps between updates.
+        struct Modifier {
+            std::string name{};
+            float weight = 0.0F;
+            float target = 0.0F;
+            float rate = 0.0F;
+            std::vector<float> values{};
+        };
+
+        std::vector<Modifier> modifiers{};
     };
 
     class StateGraphTarget;
@@ -177,7 +189,7 @@ class Animator3D final {
     // The values of every track of the playing clip, laid out as `Clip3D::sample` writes them, or none while no clip plays.
     [[nodiscard]] std::span<const float> getValues() const;
 
-    // The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and null takes the pose away.
+    // The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest and binds the modifiers to it, and null takes the pose away. Throws as a modifier binds, which leaves the skeleton as it was.
     [[nodiscard]] const std::shared_ptr<const Skeleton3D>& getSkeleton() const;
     void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
@@ -217,10 +229,28 @@ class Animator3D final {
     // The motion that the root bone carried in the last update, which is none without a root motion.
     [[nodiscard]] RootDelta getRootDelta() const;
 
+    // Adds a skeleton modifier under a name after the modifiers that the animator holds, which moves the pose once the clips, the trees and the layers wrote it, and binds it to the skeleton, or to the skeleton that the animator takes later. The weight from 0 to 1 mixes what the modifier writes with the pose before it. A modifier belongs to one animator, since it binds to its skeleton, and a copy of the node of the animator holds no modifiers. Throws `std::invalid_argument` for an empty name, a name the animator holds already, no modifier and a weight outside 0 to 1, and as the modifier binds.
+    void addModifier(std::string_view name, std::shared_ptr<SkeletonModifier3D> modifier, float weight = 1.0F);
+
+    // Removes the modifier of the name, or does nothing without one. Once the last modifier leaves, the pose is again what the clips wrote.
+    void removeModifier(std::string_view name);
+
+    // The modifier of the name, or null.
+    [[nodiscard]] std::shared_ptr<SkeletonModifier3D> findModifier(std::string_view name) const;
+
+    // The names of the modifiers, in the order they run.
+    [[nodiscard]] std::vector<std::string> getModifiers() const;
+
+    // The weight of the modifier of the name as of the last update. Throws `std::invalid_argument` for a name of no modifier.
+    [[nodiscard]] float getModifierWeight(std::string_view name) const;
+
+    // Moves the weight of the modifier of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a foot comes off the ground in a jump without a jump of the pose. Throws `std::invalid_argument` for a name of no modifier, a weight outside 0 to 1 and seconds that are not finite or below zero.
+    void fadeModifier(std::string_view name, float weight, float seconds = 0.0F);
+
     // Copies the state of the animator into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
     void save(State& state) const;
 
-    // Takes the animator back to a state that `save` copied, starting again the clip that it names when another one plays, without the events between, and the next update writes the pose and the nodes of that state. Throws `std::invalid_argument` for a state of an animator with other layers, or that plays a clip that the animator no longer holds.
+    // Takes the animator back to a state that `save` copied, starting again the clip that it names when another one plays, without the events between, and the next update writes the pose and the nodes of that state. Throws `std::invalid_argument` for a state of an animator with other layers or other modifiers, or that plays a clip that the animator no longer holds.
     void restore(const State& state);
 
     // Hashes the state of the animator in a fixed order, the numbers by their bits.

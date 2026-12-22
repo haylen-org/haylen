@@ -15,6 +15,7 @@
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/ClipPlayer3DBinding.hpp"
 #include "3d/animation/Skeleton3DBinding.hpp"
+#include "3d/animation/SkeletonModifier3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "animation/AnimationEvents.hpp"
 #include "animation/BoneWeights.hpp"
@@ -22,9 +23,13 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/ScriptNode3D.hpp"
+#include "haylen/3d/animation/SkeletonModifiers3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
@@ -40,7 +45,7 @@ using haylen::animation3d::Animator3D;
 using haylen::animation3d::Clip3D;
 
 void Animator3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).function("fadeSpeed", &lua::Binding::native<&fadeSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).property("rootMotion", &lua::Binding::native<&getRootMotion>, &lua::Binding::native<&setRootMotion>).property("rootDelta", &lua::Binding::native<&rootDelta>).function("addScriptNode", &lua::Binding::native<&addScriptNode>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("morphWeights", &lua::Binding::native<&morphWeights>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
+    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).function("fadeSpeed", &lua::Binding::native<&fadeSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).property("rootMotion", &lua::Binding::native<&getRootMotion>, &lua::Binding::native<&setRootMotion>).property("rootDelta", &lua::Binding::native<&rootDelta>).function("addScriptNode", &lua::Binding::native<&addScriptNode>).function("addModifier", &lua::Binding::native<&addModifier>).function("removeModifier", &lua::Binding::native<&removeModifier>).function("modifier", &lua::Binding::native<&modifier>).property("modifiers", &lua::Binding::native<&modifiers>).function("modifierWeight", &lua::Binding::native<&modifierWeight>).function("fadeModifier", &lua::Binding::native<&fadeModifier>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("morphWeights", &lua::Binding::native<&morphWeights>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
     lua::SnapshotSubjects::add<Animator3D>(L);
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator3D>::kName, &makeTarget);
 }
@@ -427,6 +432,69 @@ bool Animator3DBinding::readWeights(lua_State* L, int index, std::span<float> we
     }
 
     return true;
+}
+
+// Adds a skeleton modifier with `addModifier(name, description[, {weight, target}])`, which the kind that the `kind` of the description names makes, and returns it.
+int Animator3DBinding::addModifier(lua_State* L) {
+    Animator3D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kModifierFields});
+
+    float weight = 1.0F;
+    haylen::animation3d::SkeletonModifier3D::Target target;
+    if (fields) {
+        fields->read("weight", weight);
+        if (fields->push("target")) {
+            target = SkeletonModifier3DBinding::readTarget(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+
+    const haylen::core::Json description = lua::JsonConverter::read(L, 3);
+    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animator:addModifier");
+    const haylen::animation3d::SkeletonModifiers3D& kinds = lua::Runtime::getEngine(L).getService<haylen::animation3d::Animation3DPlugin>().getSkeletonModifiers();
+    std::shared_ptr<haylen::animation3d::SkeletonModifier3D> made = kinds.make(reader);
+    made->setTarget(std::move(target));
+    animator.addModifier(name, made, weight);
+    lua::Stack::push(L, std::move(made));
+    return 1;
+}
+
+int Animator3DBinding::removeModifier(lua_State* L) {
+    check(L).removeModifier(lua::Stack::read<std::string_view>(L, 2));
+    return 0;
+}
+
+int Animator3DBinding::modifier(lua_State* L) {
+    lua::Stack::push(L, check(L).findModifier(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+int Animator3DBinding::modifiers(lua_State* L) {
+    const std::vector<std::string> names = check(L).getModifiers();
+    lua_createtable(L, static_cast<int>(names.size()), 0);
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        lua::Stack::push(L, names[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Animator3DBinding::modifierWeight(lua_State* L) {
+    lua::Stack::push(L, check(L).getModifierWeight(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+// Moves the weight of a modifier with `fadeModifier(name, weight[, seconds])`, at once without seconds.
+int Animator3DBinding::fadeModifier(lua_State* L) {
+    Animator3D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const float weight = lua::Stack::read<float>(L, 3);
+    const float seconds = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
+    animator.fadeModifier(name, weight, seconds);
+    return 0;
 }
 
 int Animator3DBinding::value(lua_State* L) {

@@ -1448,14 +1448,24 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/AnimatorComponent3D.cpp
     src/3d/animation/AnimatorGroup3D.cpp
     src/3d/animation/BoneAttachmentComponent3D.cpp
+    src/3d/animation/BoneChain3D.cpp
     src/3d/animation/BoneMap3D.cpp
+    src/3d/animation/CcdIk3D.cpp
     src/3d/animation/Clip3D.cpp
     src/3d/animation/ClipPlayer3D.cpp
     src/3d/animation/ClipRetargeter3D.cpp
+    src/3d/animation/ConvertTransform3D.cpp
+    src/3d/animation/CopyTransform3D.cpp
+    src/3d/animation/FabrikIk3D.cpp
     src/3d/animation/GltfAccessors3D.cpp
     src/3d/animation/GltfClip3DReader.cpp
     src/3d/animation/GltfNodeNames3D.cpp
     src/3d/animation/Humanoid3D.cpp
+    src/3d/animation/JointLimit3D.cpp
+    src/3d/animation/LimitAngularVelocity3D.cpp
+    src/3d/animation/LimitRotation3D.cpp
+    src/3d/animation/LookAt3D.cpp
+    src/3d/animation/ModifierPose3D.cpp
     src/3d/animation/MorphTargets3D.cpp
     src/3d/animation/Pose3D.cpp
     src/3d/animation/PoseBatch3D.cpp
@@ -1463,10 +1473,14 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/RootMotion3D.cpp
     src/3d/animation/ScriptNodes3D.cpp
     src/3d/animation/Skeleton3D.cpp
+    src/3d/animation/SkeletonModifier3D.cpp
+    src/3d/animation/SkeletonModifiers3D.cpp
     src/3d/animation/Skin3D.cpp
     src/3d/animation/SkinWeights3D.cpp
     src/3d/animation/Skinning3D.cpp
     src/3d/animation/Track3D.cpp
+    src/3d/animation/TwistDistribution3D.cpp
+    src/3d/animation/TwoBoneIk3D.cpp
 )
 # The 3D renderer also draws the particles, trails and ribbons of 3D.
 haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin HEADER haylen/3d/graphics/Graphics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d LIBRARIES haylen-mikktspace haylen-meshoptimizer haylen-xatlas SOURCES

@@ -2572,6 +2572,17 @@ local parts = wrist:swingTwist(m.up())
 print(parts.twist:angle(), parts.swing:angle()) -- close to 1.2 and 0.4
 ```
 
+### quat:twistAngle(axis)
+
+Returns the signed angle in radians of the twist of the rotation around `axis`, from minus pi to pi, positive for a turn by the right hand around the axis, such as how far a forearm turned around its bone. An axis without a direction raises the errors of [`vec3:normalized`](#vec3normalized).
+
+```lua
+local m = require('haylen.math')
+
+local wrist = m.fromAxisAngle(m.right(), 0.4) * m.fromAxisAngle(m.up(), 1.2)
+print(wrist:twistAngle(m.up())) -- close to 1.2
+```
+
 ### quat:dot(other)
 
 Returns the dot product of the four components, which is `1` or `-1` for the same rotation and nears `0` as the rotations differ by half a turn.

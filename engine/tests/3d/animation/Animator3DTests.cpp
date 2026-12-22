@@ -17,10 +17,14 @@
 #include "haylen/3d/animation/AnimatorGroup3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
+#include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/ScriptNode3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/SkeletonModifier3D.hpp"
+#include "haylen/3d/animation/SkeletonModifiers3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
+#include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/BlendNodeProvider.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
@@ -153,6 +157,25 @@ class Animator3DTest : public ::testing::Test {
         }
 
         return HAYLEN_RESULT_OK;
+    }
+
+    // A leg that hangs from the hip a meter above the feet of its character, half a meter for the thigh and half for the shin.
+    static std::shared_ptr<const Skeleton3D> leg() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+            {.name = "Hip", .rest = {.position = {0.0F, 1.0F, 0.0F}}},
+            {.name = "Knee", .parent = 0, .rest = {.position = {0.0F, -0.5F, 0.0F}}},
+            {.name = "Foot", .parent = 1, .rest = {.position = {0.0F, -0.5F, 0.0F}}},
+        });
+    }
+
+    // Where the foot of an animator of the leg stands in the space of its character, as of the last update.
+    [[nodiscard]] static math::Vec3 footOf(const Animator3D& animator) {
+        const Pose3D* pose = animator.getPose();
+        if (pose == nullptr) {
+            throw std::runtime_error("The animator has no pose.");
+        }
+
+        return pose->getModelMatrices()[2].getTranslation();
     }
 
     static std::shared_ptr<const Skeleton3D> arm() {
@@ -936,6 +959,107 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     animator.setBlend(std::nullopt);
     animator.removeLayer("run");
     EXPECT_EQ(animator.getLayers(), std::vector<std::string>{"walk"});
+}
+
+TEST_F(Animator3DTest, MovesItsPoseThroughItsSkeletonModifiersByTheirWeights) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character", .position = {2.0F, 0.0F, 0.0F}});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(leg());
+    auto ik = std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Hip", .middle = "Knee", .end = "Foot", .pole = {0.0F, 0.0F, 1.0F}});
+    ik->setTarget({.transform = {.position = {2.0F, 0.3F, 0.0F}}});
+    animator.addModifier("leg", ik);
+    EXPECT_EQ(animator.getModifiers(), std::vector<std::string>{"leg"});
+    EXPECT_EQ(animator.findModifier("leg"), ik);
+
+    // The target in the world reaches the modifier in the space of the character, without a clip that plays.
+    app.frames(2, 1.0 / 60.0);
+    EXPECT_NEAR(footOf(animator).x, 0.0F, 1e-3F);
+    EXPECT_NEAR(footOf(animator).y, 0.3F, 1e-3F);
+
+    // A target node moves the foot as the node moves, and the modifier never builds on what it wrote before.
+    const nodes3d::Node3D ball = tree->add({.name = "Ball", .position = {2.0F, 0.4F, 0.1F}});
+    ik->setTarget({.node = ball});
+    app.frames(3, 1.0 / 60.0);
+    EXPECT_NEAR(footOf(animator).y, 0.4F, 1e-3F);
+    EXPECT_NEAR(footOf(animator).z, 0.1F, 1e-3F);
+
+    // A weight fades the modifier out evenly, back to the pose of the clips.
+    animator.fadeModifier("leg", 0.0F, 0.5F);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getModifierWeight("leg"), 0.5F, 0.02F);
+    app.frames(20, 1.0 / 60.0);
+    EXPECT_EQ(animator.getModifierWeight("leg"), 0.0F);
+    EXPECT_NEAR(footOf(animator).y, 0.0F, 1e-4F);
+
+    // The last modifier that leaves gives the pose back as the clips wrote it.
+    animator.fadeModifier("leg", 1.0F);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(footOf(animator).y, 0.4F, 1e-3F);
+    animator.removeModifier("leg");
+    EXPECT_NEAR(footOf(animator).y, 0.0F, 1e-4F);
+    EXPECT_TRUE(animator.getModifiers().empty());
+}
+
+TEST_F(Animator3DTest, RollsBackTheWeightsAndTheStateOfItsModifiersThroughAPartOfTheSnapshots) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(leg());
+    animator.addModifier("calm", std::make_shared<LimitAngularVelocity3D>(LimitAngularVelocity3D::Settings{.bones = {"Knee"}, .maxSpeed = 1.0F}), 0.5F);
+    core::StatePart<Animator3D> part(animator);
+
+    app.frames(2, 1.0 / 60.0);
+    part.save(0);
+    const std::uint64_t saved = animator.computeStateHash();
+    animator.fadeModifier("calm", 1.0F, 0.1F);
+    app.frames(10, 1.0 / 60.0);
+    EXPECT_EQ(animator.getModifierWeight("calm"), 1.0F);
+    EXPECT_NE(animator.computeStateHash(), saved);
+
+    part.restore(0);
+    EXPECT_EQ(animator.getModifierWeight("calm"), 0.5F);
+    EXPECT_EQ(animator.computeStateHash(), saved);
+
+    // A state keeps the modifiers of its animator, so an animator with other modifiers refuses it.
+    animator.removeModifier("calm");
+    EXPECT_THROW(part.restore(0), std::invalid_argument);
+}
+
+TEST_F(Animator3DTest, RefusesModifiersItCannotTake) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(leg());
+    const auto make = [] { return std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Hip", .middle = "Knee", .end = "Foot"}); };
+
+    EXPECT_THROW(animator.addModifier("", make()), std::invalid_argument);
+    EXPECT_THROW(animator.addModifier("leg", nullptr), std::invalid_argument);
+    EXPECT_THROW(animator.addModifier("leg", make(), 2.0F), std::invalid_argument);
+    animator.addModifier("leg", make());
+    EXPECT_THROW(animator.addModifier("leg", make()), std::invalid_argument);
+    EXPECT_THROW(animator.fadeModifier("leg", 0.5F, -1.0F), std::invalid_argument);
+    EXPECT_THROW((void)animator.getModifierWeight("arm"), std::invalid_argument);
+
+    // A modifier that names bones that the skeleton lacks stays out, and a skeleton without them leaves the animator as it was.
+    EXPECT_THROW(animator.addModifier("arm", std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Shoulder", .middle = "Elbow", .end = "Hand"})), std::invalid_argument);
+    EXPECT_EQ(animator.getModifiers(), std::vector<std::string>{"leg"});
+    EXPECT_THROW(animator.setSkeleton(arm()), std::invalid_argument);
+    EXPECT_EQ(animator.getSkeleton()->getBoneCount(), 3U);
+}
+
+TEST_F(Animator3DTest, MakesItsModifiersFromTheKindsOfThePlugin) {
+    SkeletonModifiers3D& kinds = plugin().getSkeletonModifiers();
+    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"ccd", "convertTransform", "copyTransform", "fabrik", "limitAngularVelocity", "limitRotation", "lookAt", "twistDistribution", "twoBone"}));
+
+    const core::Json description = core::Json::parse(R"({"kind": "lookAt", "bones": ["Knee"], "source": "Foot", "maxAngle": 1})");
+    const std::shared_ptr<SkeletonModifier3D> look = kinds.make(core::JsonReader(description, "leg.json"));
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    Animator3D animator = addAnimator(tree->add({.name = "Character"}));
+    animator.setSkeleton(leg());
+    animator.addModifier("look", look);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(animator.getModifierWeight("look"), 1.0F);
 }
 
 } // namespace haylen::animation3d

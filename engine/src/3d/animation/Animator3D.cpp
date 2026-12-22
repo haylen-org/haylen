@@ -219,6 +219,75 @@ void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
+void Animator3D::addModifier(std::string_view name, std::shared_ptr<SkeletonModifier3D> modifier, float weight) {
+    AnimatorComponent3D::find(component).animator.addModifier(name, std::move(modifier), weight);
+}
+
+// The last modifier that leaves gives the pose back as the clips wrote it, since no update moves a pose that no clip plays.
+void Animator3D::removeModifier(std::string_view name) {
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (!animator.modifiers) {
+        return;
+    }
+
+    AnimatorComponent3D::Modifiers& modifiers = *animator.modifiers;
+    std::erase_if(modifiers.entries, [name](const AnimatorComponent3D::Modifier& entry) { return entry.name == name; });
+    if (!modifiers.entries.empty() || !modifiers.pose) {
+        return;
+    }
+
+    if (animator.pose && animator.pose->getSkeletonPointer() == modifiers.pose->getSkeletonPointer() && modifiers.clipped.size() == animator.pose->getLocalTransforms().size()) {
+        std::ranges::copy(modifiers.clipped, animator.pose->getLocalTransforms().begin());
+        animator.pose->computeModelMatrices();
+    }
+    modifiers.pose.reset();
+}
+
+std::shared_ptr<SkeletonModifier3D> Animator3D::findModifier(std::string_view name) const {
+    const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (!animator.modifiers) {
+        return nullptr;
+    }
+
+    const auto found = std::ranges::find(animator.modifiers->entries, name, &AnimatorComponent3D::Modifier::name);
+    return found != animator.modifiers->entries.end() ? found->modifier : nullptr;
+}
+
+std::vector<std::string> Animator3D::getModifiers() const {
+    std::vector<std::string> names;
+    const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (animator.modifiers) {
+        for (const AnimatorComponent3D::Modifier& entry : animator.modifiers->entries) {
+            names.push_back(entry.name);
+        }
+    }
+
+    return names;
+}
+
+float Animator3D::getModifierWeight(std::string_view name) const {
+    return AnimatorComponent3D::find(component).animator.getModifier(name).weight;
+}
+
+void Animator3D::fadeModifier(std::string_view name, float weight, float seconds) {
+    AnimatorComponent3D::Modifier& entry = AnimatorComponent3D::find(component).animator.getModifier(name);
+    if (!(weight >= 0.0F && weight <= 1.0F)) {
+        throw std::invalid_argument(std::format("The weight of the skeleton modifier \"{}\" must be from 0 to 1, while it was given {}.", name, weight));
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0F) {
+        throw std::invalid_argument(std::format("The skeleton modifier \"{}\" fades over a finite number of seconds from zero, while it was given {}.", name, seconds));
+    }
+
+    entry.target = weight;
+    if (seconds == 0.0F) {
+        entry.weight = weight;
+        entry.rate = 0.0F;
+        return;
+    }
+
+    entry.rate = std::abs(weight - entry.weight) / seconds;
+}
+
 void Animator3D::fadeSpeed(float speed, float seconds) {
     AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
     if (!std::isfinite(speed)) {
@@ -313,6 +382,17 @@ void Animator3D::save(State& state) const {
     }
     state.treeWeight = animator.treeWeight;
     state.blendParameter = animator.blendParameter;
+    const std::size_t modifierCount = animator.modifiers ? animator.modifiers->entries.size() : 0;
+    state.modifiers.resize(modifierCount);
+    for (std::size_t index = 0; index < modifierCount; ++index) {
+        const AnimatorComponent3D::Modifier& entry = animator.modifiers->entries[index];
+        State::Modifier& saved = state.modifiers[index];
+        saved.name = entry.name;
+        saved.weight = entry.weight;
+        saved.target = entry.target;
+        saved.rate = entry.rate;
+        entry.modifier->save(saved.values);
+    }
 }
 
 // The layers are what the app set up, so a restore takes back their weights and players and never adds or removes one.
@@ -321,6 +401,12 @@ void Animator3D::restore(const State& state) {
     const bool sameLayers = std::ranges::equal(animator.layers, state.layers, [](const AnimatorComponent3D::Layer& layer, const State::Layer& saved) { return layer.name == saved.name; });
     if (!sameLayers) {
         throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.");
+    }
+
+    const std::span<const AnimatorComponent3D::Modifier> modifiers = animator.modifiers ? std::span<const AnimatorComponent3D::Modifier>(animator.modifiers->entries) : std::span<const AnimatorComponent3D::Modifier>();
+    const bool sameModifiers = std::ranges::equal(modifiers, state.modifiers, [](const AnimatorComponent3D::Modifier& entry, const State::Modifier& saved) { return entry.name == saved.name; });
+    if (!sameModifiers) {
+        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds other skeleton modifiers than the state it restores. Restore a state into an animator with the same modifiers, added in the same order.");
     }
 
     // Every clip that plays in the state, of the layers and then of the animator, must be one the animator holds.
@@ -367,6 +453,14 @@ void Animator3D::restore(const State& state) {
 
     animator.restoreTree(state);
     animator.blendParameter = state.blendParameter;
+    for (std::size_t index = 0; index < state.modifiers.size(); ++index) {
+        AnimatorComponent3D::Modifier& entry = animator.modifiers->entries[index];
+        const State::Modifier& saved = state.modifiers[index];
+        entry.modifier->restore(saved.values);
+        entry.weight = saved.weight;
+        entry.target = saved.target;
+        entry.rate = saved.rate;
+    }
 }
 
 std::uint64_t Animator3D::computeStateHash() const {
@@ -421,6 +515,19 @@ std::uint64_t Animator3D::computeStateHash() const {
     hash.mix(std::bit_cast<std::uint32_t>(animator.treeWeight));
     hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.x));
     hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.y));
+    if (animator.modifiers) {
+        std::vector<float> values;
+        for (const AnimatorComponent3D::Modifier& entry : animator.modifiers->entries) {
+            hash.mix(std::bit_cast<std::uint32_t>(entry.weight));
+            hash.mix(std::bit_cast<std::uint32_t>(entry.target));
+            hash.mix(std::bit_cast<std::uint32_t>(entry.rate));
+            entry.modifier->save(values);
+            hash.mix(static_cast<std::uint64_t>(values.size()));
+            for (const float value : values) {
+                hash.mix(std::bit_cast<std::uint32_t>(value));
+            }
+        }
+    }
 
     return hash.getValue();
 }
