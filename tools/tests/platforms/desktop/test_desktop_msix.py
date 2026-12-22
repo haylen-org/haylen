@@ -33,7 +33,7 @@ class DesktopMsixTest:
         shutil.copytree(DesktopProject.template("windows") / "resources", folders.project / "resources")
         folders.products.mkdir(parents=True)
         (folders.products / "notes.exe").write_bytes(b"MZ")
-        state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
+        state = PreparationState("", DesktopBackend.NAME, "", "", "", None, "", "", MappingProxyType({}))
         return BuildProduct(prepared=PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), path=folders.products, kind="app", components=(), auxiliary=())
 
     def test_packs_the_installed_app_with_the_completed_manifest_and_signs_the_package(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
@@ -72,7 +72,7 @@ class DesktopMsixTest:
     def test_only_windows_builds_take_the_format(self, fixture: DesktopFixture):
         product = fixture.resolve(fixture.app({}, "notes"), "linux", Configuration.RELEASE)
         folders = DesktopFixture.folders(product)
-        state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
+        state = PreparationState("", DesktopBackend.NAME, "", "", "", None, "", "", MappingProxyType({}))
         built = BuildProduct(prepared=PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), path=folders.products, kind="app", components=(), auxiliary=())
         with pytest.raises(InvalidOptionError, match='packages Windows apps, and this build is for "linux"'):
             DesktopBackend(fixture.context).package(built, PackageRequest(DesktopMsix.FORMAT, fixture.folder / "packages", {}))
