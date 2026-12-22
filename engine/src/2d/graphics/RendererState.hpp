@@ -332,7 +332,7 @@ struct RendererState {
     void retain(const std::shared_ptr<StaticBatchResource>& batch);
 
     // Returns the next image of the groups of the frame, with the size of the pass of a canvas.
-    [[nodiscard]] std::size_t acquireGroupTarget(math::Vec2 size);
+    [[nodiscard]] std::size_t acquireGroupTarget(math::Vec2 size, gpu::Device::PixelFormat format);
 
     // Lets go of the spare images of groups past their age, then of the oldest while they hold more than their bytes.
     void trimSpareGroupTargets() noexcept;

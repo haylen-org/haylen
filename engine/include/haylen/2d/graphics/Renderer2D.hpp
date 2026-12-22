@@ -114,6 +114,9 @@ class Renderer2D final : public graphics::FrameSource {
         std::optional<PostProcess> postProcess{};
         std::optional<math::Color> clear{};
 
+        // Keeps the scene of a lit or post-processed canvas, its emission, its groups, the images behind its glass and the images of its post-processing in half floats, so light above 1, such as the texels of a texture of high dynamic range, bright emission and the light of the light map, reaches the bloom and the post-processing with its range before the canvas reaches its destination, which keeps what it holds. It needs lighting or post-processing and a device that renders, blends and filters `Rgba16Float`, as `isHdrLighting` tells.
+        bool highDynamicRange = false;
+
         // Shows the debug drawings of `haylen.debug` over the canvas when it finishes. A canvas of an interface, such as the one the UI draws in, turns them off, since its units are not the units of the worlds and sprites they outline.
         bool debugDrawings = true;
     };
@@ -407,6 +410,7 @@ class Renderer2D final : public graphics::FrameSource {
 
     void requireRunning() const;
     static void validatePostProcess(const CanvasOptions& options);
+    void validateRange(const CanvasOptions& options) const;
     static void checkViewport(const Camera& camera);
     void requireBlendedColor(const graphics::RenderTarget& target) const;
 

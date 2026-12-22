@@ -241,6 +241,7 @@ scene.push({
 | `ambientLight` | Color | none | Turns on lighting. The canvas is multiplied by a light map that starts at this color and receives every `graphics2d.drawLight`, and occluders cast the shadows of its lights. |
 | `clear` | Color | see the meaning | The background of offscreen canvases. Render target canvases are transparent by default. World canvases with `ambientLight` or `postProcess` take the `clearColor` of `haylen.json` by default. Screen canvases and other world canvases draw straight onto the screen, so they raise an error when given a clear color. |
 | `postProcess` | table | none | Adjustments of the whole image, applied when the canvas reaches its destination, with the [post-process options](#post-process-options). |
+| `highDynamicRange` | boolean | `false` | Keeps the scene, the emission, the groups, the bloom, the blur, the images behind glass and the images of the post-processing of a canvas with `ambientLight` or `postProcess` in half floats, so colors above 1, such as the texels of an [HDR texture](assets.md#asset-types), bright `emission` and strong lights, keep their brightness until the canvas reaches its destination. Bloom then grows with the brightness of what glows instead of stopping at white, and the destination keeps colors from 0 to 1. It needs a device where `graphics2d.hdrLighting()` is `true` and costs twice the memory and bandwidth of the images it changes. |
 | `debugDrawings` | boolean | `true` | Shows the [drawings of `haylen.debug`](debug.md#drawings) over the canvas, such as the physics shapes. A canvas of an interface in units of its own, such as a heads-up display, turns them off. |
 
 #### Post-process options
@@ -283,7 +284,7 @@ Units are design units for world canvases and pixels for render target canvases.
 
 #### graphics2d.beginScreen(options)
 
-Opens a screen canvas that draws in design coordinates, the space of `viewport.visibleRect()`. Use it for HUDs, menus and anything that does not move with the camera. The table `options` takes `sort`, `order` and `visibilityMask` of the [canvas options](#canvas-options). A screen canvas draws on top of what earlier canvases drew, so `ambientLight` or `postProcess` raises `Screen canvases do not support lighting or post-processing.`, and `clear` raises `Screen canvases do not support a clear color.`.
+Opens a screen canvas that draws in design coordinates, the space of `viewport.visibleRect()`. Use it for HUDs, menus and anything that does not move with the camera. The table `options` takes `sort`, `order` and `visibilityMask` of the [canvas options](#canvas-options). A screen canvas draws on top of what earlier canvases drew, so `ambientLight`, `postProcess` or `highDynamicRange` raises `Screen canvases do not support lighting, post-processing or high dynamic range.`, and `clear` raises `Screen canvases do not support a clear color.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1801,13 +1802,14 @@ scene.push({
 
 #### graphics2d.hdrLighting()
 
-Tells whether light maps hold light in floating point, which lets lights brighter than 1 brighten the scene beyond its unlit colors. It is `true` where the GPU device renders, blends and filters floating-point targets, and otherwise light stops at 1.
+Tells whether light maps hold light in floating point, which lets lights brighter than 1 brighten the scene beyond its unlit colors. It is `true` where the GPU device renders, blends and filters floating-point targets, and otherwise light stops at 1. Only where it is `true` does a canvas take the `highDynamicRange` of the [canvas options](#canvas-options).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
 local glare = graphics2d.hdrLighting() and 3 or 1
 print('The sun shines with intensity ' .. glare)
+graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#FF202030', highDynamicRange = graphics2d.hdrLighting()})
 ```
 
 ### Statistics and inspection
@@ -4816,7 +4818,9 @@ These messages come from the functions and methods of the module, besides the er
 | `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` | The option `pick` of a draw holds another type while a pick runs. |
 | `A camera viewport needs a positive width and height.` | The viewport of the camera of a canvas is empty. |
 | `World canvases only support a clear color with lighting or post-processing.` | A world canvas without `ambientLight` or `postProcess` got a `clear` color. |
-| `Screen canvases do not support lighting or post-processing.` | A screen canvas got `ambientLight` or `postProcess`. |
+| `Screen canvases do not support lighting, post-processing or high dynamic range.` | A screen canvas got `ambientLight`, `postProcess` or `highDynamicRange`. |
+| `A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it.` | A canvas without `ambientLight` or `postProcess` got `highDynamicRange`. |
+| `The graphics API "<api>" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.` | A canvas got `highDynamicRange` where `graphics2d.hdrLighting()` is `false`. |
 | `Screen canvases do not support a clear color.` | A screen canvas got a `clear` color. |
 | `A render target canvas needs a valid render target.` | The target of `graphics2d.beginTarget` is not valid. |
 | `A canvas draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics2d.beginTarget` is in a format the device does not blend into. |

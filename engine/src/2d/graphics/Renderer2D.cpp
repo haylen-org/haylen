@@ -82,6 +82,21 @@ std::vector<std::uint8_t> Renderer2D::metaballKernel(int size) {
     return pixels;
 }
 
+// The images that a canvas composites hold its high dynamic range, so a canvas keeps it only when it composites, and only on a device whose half floats its images can be.
+void Renderer2D::validateRange(const CanvasOptions& options) const {
+    if (!options.highDynamicRange) {
+        return;
+    }
+
+    if (!options.ambientLight && !options.postProcess) {
+        throw std::invalid_argument("A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it.");
+    }
+
+    if (!isHdrLighting()) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.", state->device.getApiName()));
+    }
+}
+
 void Renderer2D::validatePostProcess(const CanvasOptions& options) {
     if (!options.postProcess) {
         return;
@@ -223,6 +238,7 @@ void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) 
     }
 
     validatePostProcess(options);
+    validateRange(options);
     checkViewport(camera);
 
     const math::Rect2D area = camera.getViewRect(state->visibleRect);
@@ -233,8 +249,8 @@ void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) 
 
 void Renderer2D::beginScreen(const CanvasOptions& options) {
     requireRunning();
-    if (options.ambientLight || options.postProcess) {
-        throw std::invalid_argument("Screen canvases do not support lighting or post-processing.");
+    if (options.ambientLight || options.postProcess || options.highDynamicRange) {
+        throw std::invalid_argument("Screen canvases do not support lighting, post-processing or high dynamic range.");
     }
 
     if (options.clear) {
@@ -254,6 +270,7 @@ void Renderer2D::beginTarget(const graphics::RenderTarget& target, const Camera&
 
     requireBlendedColor(target);
     validatePostProcess(options);
+    validateRange(options);
     checkViewport(camera);
 
     const math::Rect2D whole{0.0F, 0.0F, target.getSize().x, target.getSize().y};
@@ -1036,14 +1053,14 @@ Renderer2D::CanvasKind Renderer2D::getCanvasKind() const {
     return state->getCanvas().kind;
 }
 
-// The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image with the pixel size of its pass.
+// The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image with the pixel size of its pass and the range of that canvas.
 void Renderer2D::openGroup(GroupScope scope) {
     const Canvas& parent = state->getCanvas();
     Canvas next{.kind = Canvas::Kind::Target, .options = parent.options, .viewSize = parent.viewSize, .view = parent.view, .group = true};
     next.options.clear = math::Color::transparent();
     next.options.ambientLight.reset();
     next.options.postProcess.reset();
-    scope.target = state->acquireGroupTarget(state->getPassRect(parent).getSize());
+    scope.target = state->acquireGroupTarget(state->getPassRect(parent).getSize(), parent.getColorFormat());
     next.target = state->groupTargets[scope.target].image;
     next.groupTarget = scope.target;
 

@@ -87,6 +87,8 @@ haylen::graphics2d::Renderer2D::CanvasOptions Graphics2DBinding::readCanvasOptio
             lua::Table::readValue(L, key, options.ambientLight);
         } else if (key == "clear") {
             lua::Table::readValue(L, key, options.clear);
+        } else if (key == "highDynamicRange") {
+            lua::Table::readValue(L, key, options.highDynamicRange);
         } else if (key == "debugDrawings") {
             lua::Table::readValue(L, key, options.debugDrawings);
         } else {
@@ -982,6 +984,8 @@ int Graphics2DBinding::canvasOptions(lua_State* L) {
     lua_setfield(L, -2, "ambientLight");
     lua::Stack::push(L, options.clear);
     lua_setfield(L, -2, "clear");
+    lua::Stack::push(L, options.highDynamicRange);
+    lua_setfield(L, -2, "highDynamicRange");
     lua::Stack::push(L, options.debugDrawings);
     lua_setfield(L, -2, "debugDrawings");
 

@@ -342,17 +342,19 @@ void NullDevice::generateMipmaps(Image image) {
     ++currentFrame.mipmapGenerations;
 }
 
-void NullDevice::recordPass(bool swapchain, int surface, Load load, math::Color clear, std::size_t colors) {
+void NullDevice::recordPass(const PassDesc& desc) {
     if (recordedPasses == currentFrame.passes.size()) {
         currentFrame.passes.emplace_back();
     }
 
     PassRecord& record = currentFrame.passes[recordedPasses++];
-    record.swapchain = swapchain;
-    record.surface = surface;
-    record.load = load;
-    record.clear = clear;
-    record.colors = colors;
+    const bool firstColor = !desc.colors.empty();
+    record.swapchain = desc.colors.empty() && !desc.depthStencil;
+    record.surface = desc.surface;
+    record.load = firstColor ? desc.colors.front().load : desc.load;
+    record.clear = firstColor ? desc.colors.front().clear : desc.clear;
+    record.colors = desc.colors.size();
+    record.format = firstColor ? std::optional(findImage(desc.colors.front().image)->format) : std::nullopt;
     record.masks.clear();
     record.draws = 0;
     record.instances = 0;
@@ -369,9 +371,7 @@ void NullDevice::beginPass(const PassDesc& desc) {
     (void)rules.beginPass(desc, features, samples, [this](Image image) { return findImage(image); });
     appliedScissor = {};
     appliedUniforms.clear();
-
-    const bool firstColor = !desc.colors.empty();
-    recordPass(desc.colors.empty() && !desc.depthStencil, desc.surface, firstColor ? desc.colors.front().load : desc.load, firstColor ? desc.colors.front().clear : desc.clear, desc.colors.size());
+    recordPass(desc);
 }
 
 void NullDevice::applyViewport(const math::Rect2D& pixels) {

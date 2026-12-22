@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -116,6 +117,11 @@ struct Canvas {
     }
     [[nodiscard]] bool hasBlur() const noexcept {
         return options.postProcess && options.postProcess->blur > 0.0F;
+    }
+
+    // The format of the images that hold the colors of the canvas, its groups and its glass, half floats for a canvas of high dynamic range.
+    [[nodiscard]] gpu::Device::PixelFormat getColorFormat() const noexcept {
+        return options.highDynamicRange ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
     }
 
     // Bloom and blur work on the image of the first stage of the composite, which the second stage finishes.

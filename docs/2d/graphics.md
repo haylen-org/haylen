@@ -1218,7 +1218,7 @@ Without bloom and blur, the composite is one pass. Bloom and blur split it into 
 
 So bloom and blur each cost a full-size pass, three half-size passes and two smaller passes for every size the radius needs, and the other adjustments cost nothing beyond the composite. Distances are in units of the destination: design units for world canvases and pixels for render target canvases. The [canvas options reference](../lua-api/graphics2d.md#post-process-options) lists every option with its default.
 
-Colors stay premultiplied by their alpha through the composite. The composite keeps the alpha of the scene, raises it where emission glows and toward 1 with the fade, and never lets a color pass its alpha. A canvas over an opaque clear color looks the same either way, and a [transparent window](../platform/desktop.md#transparency) composes correctly with the desktop. A window that is not transparent at the moment clears alpha to 1 in its screen pass, and draws with pipelines that never write alpha. So nothing an app draws lets the desktop through an opaque window. Screen canvases raise an error when they are given lighting or post-processing.
+Colors stay premultiplied by their alpha through the composite. The composite keeps the alpha of the scene, raises it where emission glows and toward 1 with the fade, and never lets a color pass its alpha. A canvas over an opaque clear color looks the same either way, and a [transparent window](../platform/desktop.md#transparency) composes correctly with the desktop. A window that is not transparent at the moment clears alpha to 1 in its screen pass, and draws with pipelines that never write alpha. So nothing an app draws lets the desktop through an opaque window. Screen canvases raise an error when they are given lighting, post-processing or high dynamic range.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1231,6 +1231,28 @@ scene.push({
         graphics2d.beginWorld(camera, {postProcess = {bloomStrength = 0.6, bloomThreshold = 0.7, vignetteStrength = 0.4, dither = true}})
         graphics2d.drawRect({-300, -200, 600, 400}, '#FF203040')
         graphics2d.drawCircle(0, 0, 60, '#FFFFF0C0')
+    end,
+})
+```
+
+### High dynamic range
+
+The images of a canvas hold 8 bits for each channel by default, so every color stops at 1 before the composite reads it: a texture of high dynamic range, an `emission` of 4 and a light map that brightens a sprite past its unlit colors all reach bloom as plain white. A canvas with `ambientLight` or `postProcess` that sets `highDynamicRange` keeps its scene, its emission, the images of its groups, the images behind its glass, its bloom and blur and the images of its post-processing in half floats (`rgba16Float`) instead. So a color of 6 passes a `bloomThreshold` of 1 and glows six times as strongly as a color of 1, the light of an HDR texture, such as a Radiance `.hdr` file or a KTX2 file of half floats, keeps its range on screen, and the `materials` of the post-processing read the colors above 1, such as a material that maps the tones of the light into the colors of the screen. The surface and info images of lit draws, the distortion map and the destination keep 8 bits, and the destination still clips each color at 1.
+
+The option needs a device that renders, blends and filters half floats, which `graphics2d.hdrLighting()` tells, and it doubles the memory and the bandwidth of the images it changes. The default keeps every canvas as it was, so an app asks for it where it draws light above 1.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local sun = assets.texture('sky/sun.hdr', {filter = 'linear'})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {postProcess = {bloomStrength = 0.4, bloomThreshold = 1}, highDynamicRange = graphics2d.hdrLighting()})
+        graphics2d.draw(sun, -64, -64, {width = 128, height = 128})
     end,
 })
 ```

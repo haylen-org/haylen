@@ -360,7 +360,7 @@ void RendererState::clearPlacement() noexcept {
     openClips.clear();
 }
 
-std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
+std::size_t RendererState::acquireGroupTarget(math::Vec2 size, gpu::Device::PixelFormat format) {
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
     const std::size_t index = groupTargetsUsed++;
@@ -368,9 +368,14 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
         groupTargets.resize(index + 1);
     }
 
-    // A group takes the images of the group at its place in the frame before, or the spare images of its size, and only a size that no image has makes new ones, whose chains of the blurs grow the first time the group blurs at that size.
+    // A group takes the images of the group at its place in the frame before, or the spare images of its size and format, and only a size and format that no image has makes new ones, whose chains of the blurs grow the first time the group blurs at that size.
+    // clang-format off
+    const auto matches = [width, height, format](const GroupTargets& targets) {
+        return targets.image.isValid() && targets.image.getWidth() == width && targets.image.getHeight() == height && targets.image.getTexture().getFormat() == format;
+    };
+    // clang-format on
     GroupTargets& targets = groupTargets[index];
-    if (targets.image.isValid() && targets.image.getWidth() == width && targets.image.getHeight() == height) {
+    if (matches(targets)) {
         return index;
     }
 
@@ -379,7 +384,7 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
     }
 
     for (SpareGroupTargets& spare : spareGroupTargets) {
-        if (spare.targets.image.getWidth() == width && spare.targets.image.getHeight() == height) {
+        if (matches(spare.targets)) {
             targets = std::move(spare.targets);
             std::swap(spare, spareGroupTargets.back());
             spareGroupTargets.pop_back();
@@ -388,7 +393,7 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
     }
 
     targets = {};
-    targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+    targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.colors = {format}});
     return index;
 }
 
@@ -1173,10 +1178,10 @@ RendererState::Targets RendererState::describeTargets(std::uint8_t blend, PassTa
         break;
     }
 
-    // Every color of a lit pass takes the blend and the write mask of the draw, as OpenGL applies them to every color of a pass, and the shader library writes what keeps the emission, the surface and the info as they were where a draw must leave them.
+    // Every color of a lit pass takes the blend and the write mask of the draw, as OpenGL applies them to every color of a pass, and the shader library writes what keeps the emission, the surface and the info as they were where a draw must leave them. The scene and the emission take the format of the pass, which holds the range of the canvas, and the surface and the info keep the offscreen format.
     targets.count = 4;
     for (std::size_t index = 0; index < targets.count; ++index) {
-        targets.colors[index] = {.format = offscreen, .blend = blendState(mode)};
+        targets.colors[index] = {.format = index < 2 ? layout.color : offscreen, .blend = blendState(mode)};
     }
 
     return targets;

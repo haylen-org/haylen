@@ -146,13 +146,19 @@ bool FrameSubmitter::takesLightsAlike(const Canvas& canvas) const {
     return true;
 }
 
-// Destinations of one size share their images of glass, which the frames that draw over the same sizes keep, in the order the sizes first appear.
+// Destinations of one size and range share their images of glass, which the frames that draw over the same sizes and ranges keep, in the order they first appear, so the glass of a canvas of high dynamic range keeps the light behind it.
 bool FrameSubmitter::prepareGlass(const Canvas& canvas, std::size_t& glassTargetsUsed) {
     const math::Vec2 size = getDestinationSize(canvas);
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+    const gpu::Device::PixelFormat format = canvas.getColorFormat();
+    // clang-format off
+    const auto matches = [width, height, format](const GlassTargets& targets) {
+        return targets.image.isValid() && targets.image.getWidth() == width && targets.image.getHeight() == height && targets.image.getTexture().getFormat() == format;
+    };
+    // clang-format on
     std::size_t index = 0;
-    while (index < glassTargetsUsed && (state.glassTargets[index].image.getWidth() != width || state.glassTargets[index].image.getHeight() != height)) {
+    while (index < glassTargetsUsed && !matches(state.glassTargets[index])) {
         ++index;
     }
 
@@ -163,9 +169,9 @@ bool FrameSubmitter::prepareGlass(const Canvas& canvas, std::size_t& glassTarget
         }
 
         GlassTargets& targets = state.glassTargets[index];
-        if (!targets.image.isValid() || targets.image.getWidth() != width || targets.image.getHeight() != height) {
+        if (!matches(targets)) {
             targets = {};
-            targets.image = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+            targets.image = createImage(width, height, graphics::Texture::Filter::Linear, format);
         }
     }
 
@@ -203,11 +209,12 @@ LitTargets& FrameSubmitter::getLitTargets(std::size_t index, math::Vec2 size, co
         state.litTargets.resize(index + 1);
     }
 
-    // A new size starts over, and the targets a canvas needs appear the first time it needs them.
+    // A new size or format starts over, and the targets a canvas needs appear the first time it needs them. The images of colors, the scene, the emission, the backdrop, bloom, blur and the post-processing, take the color format of the canvas, while the images of data and the distortion map keep 8 bits.
     LitTargets& targets = state.litTargets[index];
-    if (!targets.scene.isValid() || targets.scene.getWidth() != width || targets.scene.getHeight() != height) {
+    const gpu::Device::PixelFormat colors = canvas.getColorFormat();
+    if (!targets.scene.isValid() || targets.scene.getWidth() != width || targets.scene.getHeight() != height || targets.scene.getTexture().getFormat() != colors) {
         targets = {};
-        targets.scene = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest});
+        targets.scene = createImage(width, height, graphics::Texture::Filter::Nearest, colors);
     }
 
     if (canvas.isLit() && !targets.light.isValid()) {
@@ -215,14 +222,14 @@ LitTargets& FrameSubmitter::getLitTargets(std::size_t index, math::Vec2 size, co
     }
 
     if (canvas.isLit() && !canvas.uniformLighting && !targets.info.isValid()) {
-        targets.emission = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest});
+        targets.emission = createImage(width, height, graphics::Texture::Filter::Nearest, colors);
         targets.surface = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest});
         targets.info = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest});
     }
 
     if ((canvas.hasPostMaterials() || canvas.isStaged()) && !targets.post[0].isValid()) {
         for (graphics::RenderTarget& image : targets.post) {
-            image = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+            image = createImage(width, height, graphics::Texture::Filter::Linear, colors);
         }
     }
 
@@ -231,30 +238,42 @@ LitTargets& FrameSubmitter::getLitTargets(std::size_t index, math::Vec2 size, co
     }
 
     if (canvas.backdrop && !targets.backdrop.isValid()) {
-        targets.backdrop = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest});
+        targets.backdrop = createImage(width, height, graphics::Texture::Filter::Nearest, colors);
     }
 
     // The blur of the distortion map, bloom and blur start at half the size, which their filters read with linear filtering, and their chains grow the smaller sizes they need when they blur.
-    for (auto [used, chain] : {std::pair{canvas.distorted, &targets.distortionBlur}, std::pair{canvas.hasBloom(), &targets.bloom}, std::pair{canvas.hasBlur(), &targets.blur}}) {
+    if (canvas.distorted && targets.distortionBlur.empty()) {
+        growChain(targets.distortionBlur, 1, width, height, gpu::Device::PixelFormat::Rgba8);
+    }
+
+    for (auto [used, chain] : {std::pair{canvas.hasBloom(), &targets.bloom}, std::pair{canvas.hasBlur(), &targets.blur}}) {
         if (used && chain->empty()) {
-            growChain(*chain, 1, width, height);
+            growChain(*chain, 1, width, height, colors);
         }
     }
 
     return targets;
 }
 
-// Every size of a chain is half the one before it, starting at half the size of the canvas.
-void FrameSubmitter::growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height) {
+// Every size of a chain is half the one before it, starting at half the size of the canvas, in the format of the image it blurs, so a chain that blurs an image of another format starts over.
+void FrameSubmitter::growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height, gpu::Device::PixelFormat format) {
+    if (!chain.empty() && chain.front()[0].getTexture().getFormat() != format) {
+        chain.clear();
+    }
+
     while (chain.size() < levels) {
         const int shift = static_cast<int>(chain.size()) + 1;
         const int levelWidth = std::max(1, width >> shift);
         const int levelHeight = std::max(1, height >> shift);
         std::array<graphics::RenderTarget, 2>& pair = chain.emplace_back();
         for (graphics::RenderTarget& image : pair) {
-            image = state.device.createRenderTarget(levelWidth, levelHeight, {.filter = graphics::Texture::Filter::Linear});
+            image = createImage(levelWidth, levelHeight, graphics::Texture::Filter::Linear, format);
         }
     }
+}
+
+graphics::RenderTarget FrameSubmitter::createImage(int width, int height, graphics::Texture::Filter filter, gpu::Device::PixelFormat format) {
+    return state.device.createRenderTarget(width, height, {.filter = filter}, {.colors = {format}});
 }
 
 // Metaball fields have half the resolution of their canvas, and linear filtering keeps their surface smooth.
@@ -732,7 +751,7 @@ void FrameSubmitter::beginFilterPass(const graphics::RenderTarget& destination, 
     }
 
     const gpu::Device::ColorAttachment attachment{.image = destination.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
-    openPass({.colors = std::span(&attachment, 1), .label = "haylen-region-pass"}, {});
+    openPass({.colors = std::span(&attachment, 1), .label = "haylen-region-pass"}, {.color = destination.getTexture().getFormat()});
 }
 
 // The info image starts with the light mask 1 and the layer 0 of draws that set neither, so lights reach the background like such a draw.
@@ -743,7 +762,7 @@ void FrameSubmitter::beginLitPass(const LitTargets& targets, math::Color clear) 
         {.image = targets.surface.getTexture().getResource()->getImage(), .clear = math::Color(0.5F, 0.5F, 0.0F, 0.0F)},
         {.image = targets.info.getTexture().getResource()->getImage(), .clear = math::Color(static_cast<float>(kBackgroundLightMask) / 255.0F, static_cast<float>(kBackgroundLayer + 128) / 255.0F, 0.0F, 0.0F)},
     }};
-    openPass({.colors = attachments, .label = "haylen-lit-scene-pass"}, {});
+    openPass({.colors = attachments, .label = "haylen-lit-scene-pass"}, {.color = targets.scene.getTexture().getFormat()});
 }
 
 void FrameSubmitter::endPass() {
@@ -919,7 +938,7 @@ Filter2D::ColorMatrix FrameSubmitter::getGlassGrade(const Glass& glass) noexcept
 // Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart and leave no gap for rings, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
 void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
     const std::size_t level = getBlurLevel(image.getWidth(), image.getHeight(), radius);
-    growChain(chain, level + 1, image.getWidth(), image.getHeight());
+    growChain(chain, level + 1, image.getWidth(), image.getHeight(), image.getTexture().getFormat());
     const float reach = std::ldexp(radius * chain.front()[0].getSize().x / image.getSize().x, -static_cast<int>(level));
 
     const std::optional<math::Rect2D> around = region ? std::optional<math::Rect2D>(region->expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1))) : std::nullopt;

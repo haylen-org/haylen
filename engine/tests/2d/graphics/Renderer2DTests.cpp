@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "2d/graphics/Canvas.hpp"
@@ -425,6 +426,72 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     }
 
     EXPECT_THROW(fixture.engine().getFrameComposer().beginCapture(unblended), std::invalid_argument);
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A canvas of high dynamic range keeps its scene, its emission, its groups, its bloom and blur, the images behind its glass and the images of its post-processing in half floats, so every pass of the canvas but the one into its destination draws into them, while a canvas of the default range keeps only its light map in them.
+TEST(Renderer2DTest, KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
+    // clang-format off
+    const auto halfFloatPasses = [&](bool highDynamicRange) {
+        (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(Camera{}, {.ambientLight = math::Color::white(), .postProcess = PostProcess{.bloomStrength = 1.0F, .bloomThreshold = 1.0F}, .highDynamicRange = highDynamicRange});
+            renderer.draw({.texture = texture, .order = {.emission = 4.0F}});
+            renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 100.0F});
+            renderer.beginWorld(Camera{}, {.postProcess = PostProcess{.blur = 2.0F}, .highDynamicRange = highDynamicRange});
+            renderer.draw({.texture = texture});
+            renderer.drawGlass({.bounds = {4.0F, 4.0F, 24.0F, 24.0F}}, {.blur = 4.0F});
+            renderer.beginGroup({.opacity = 0.5F});
+            renderer.draw({.texture = texture});
+            renderer.endGroup();
+        });
+        const std::vector<gpu::NullDevice::PassRecord>& passes = gpu.getLastFrame().passes;
+        const auto halfFloat = [](const gpu::NullDevice::PassRecord& pass) { return pass.format == gpu::Device::PixelFormat::Rgba16Float; };
+        return std::pair{std::ranges::count_if(passes, halfFloat), std::ranges::count_if(passes, [](const gpu::NullDevice::PassRecord& pass) { return !pass.swapchain; })};
+    };
+    // clang-format on
+
+    const auto [standard, standardOffscreen] = halfFloatPasses(false);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(standard, 1);
+    EXPECT_GT(standardOffscreen, 3);
+
+    const auto [high, highOffscreen] = halfFloatPasses(true);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(high, highOffscreen);
+    EXPECT_EQ(highOffscreen, standardOffscreen);
+
+    // The canvas of the default range that follows takes images of 8 bits again.
+    EXPECT_EQ(halfFloatPasses(false).first, 1);
+}
+
+// High dynamic range lives in the images that a canvas composites, so a screen canvas, a canvas without lighting or post-processing and a device whose half floats a canvas cannot draw into refuse it.
+TEST(Renderer2DTest, RefusesHighDynamicRangeWhereNoImageHoldsIt) {
+    gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+    capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
+    test::EngineFixture fixture({}, nullptr, {.gpuDevice = [capabilities] { return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Metal); }});
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
+    // clang-format off
+    const auto refusal = [&](const std::function<void()>& begin) {
+        try {
+            begin();
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+        return std::string();
+    };
+    // clang-format on
+
+    EXPECT_EQ(refusal([&] { renderer.beginScreen({.highDynamicRange = true}); }), "Screen canvases do not support lighting, post-processing or high dynamic range.");
+    EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.highDynamicRange = true}); }), "A canvas keeps high dynamic range only with lighting or post-processing, whose images hold it.");
+    EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera{}, {.ambientLight = math::Color::white(), .highDynamicRange = true}); }), "The graphics API \"metal\" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.");
+    EXPECT_FALSE(renderer.isHdrLighting());
+
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

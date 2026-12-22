@@ -287,7 +287,8 @@ class FrameSubmitter final {
 
     // Blurs the image over the radius in its pixels into the first target of the chain, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one, with each target of the chain loading as `load` says around the region.
     void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
-    void growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height);
+    void growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height, gpu::Device::PixelFormat format);
+    [[nodiscard]] graphics::RenderTarget createImage(int width, int height, graphics::Texture::Filter filter, gpu::Device::PixelFormat format);
 
     // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
     void blurGroup(const Canvas& canvas);
