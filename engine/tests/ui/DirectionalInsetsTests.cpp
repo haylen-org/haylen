@@ -12,6 +12,7 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
+#include "support/EngineFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 
 namespace haylen::ui {
@@ -44,8 +45,9 @@ class DirectionalInsetsTest : public ::testing::Test {
         return {};
     }
 
+    test::EngineFixture fixture;
     core::TypeRegistry types;
-    ComponentRegistry registry{types};
+    ComponentRegistry registry{types, fixture.engine().getAssets()};
 };
 
 // Logical sides swap in a right to left direction, physical sides never do, and a side that is not set is zero.

@@ -32,7 +32,7 @@ class NodeStateTest : public ::testing::Test, public test::UiFixture {
 
 TEST_F(NodeStateTest, MarksOnlyWhatAChangedPropertyInvalidates) {
     core::TypeRegistry types;
-    ComponentRegistry registry{types};
+    ComponentRegistry registry{types, getEngine().getAssets()};
     BuiltInComponents::registerAll(registry);
     Gui gui(registry, core::Json::parse(R"({"kind": "column", "id": "page", "children": [{"kind": "label", "id": "title", "text": "Hello"}, {"kind": "label", "id": "note"}]})"));
     EXPECT_TRUE(gui.getChangedNodes().empty());

@@ -6,6 +6,7 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/NodeKey.hpp"
 #include "haylen/ui/NodeTable.hpp"
+#include "support/EngineFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 
 namespace haylen::ui {
@@ -19,8 +20,9 @@ class NodeTableTest : public ::testing::Test {
         }
     }
 
+    test::EngineFixture fixture;
     core::TypeRegistry types;
-    ComponentRegistry registry{types};
+    ComponentRegistry registry{types, fixture.engine().getAssets()};
     std::vector<std::unique_ptr<Component>> labels;
 };
 

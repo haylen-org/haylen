@@ -9,6 +9,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/EngineFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 
 namespace haylen::ui {
@@ -19,8 +20,9 @@ class PropertyReaderTest : public ::testing::Test {
         BuiltInComponents::registerAll(registry);
     }
 
+    test::EngineFixture fixture;
     core::TypeRegistry types;
-    ComponentRegistry registry{types};
+    ComponentRegistry registry{types, fixture.engine().getAssets()};
 };
 
 TEST_F(PropertyReaderTest, AppliesNewValuesUnderTheSameKeysWithoutAllocating) {
