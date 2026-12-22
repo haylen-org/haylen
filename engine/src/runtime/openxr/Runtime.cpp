@@ -14,6 +14,7 @@
 #include "haylen/port/Provision.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/openxr/Container.hpp"
 #include "runtime/openxr/DeviceProvider.hpp"
 
 namespace haylen::platform::openxr {
@@ -111,8 +112,13 @@ std::optional<std::string> Runtime::findRefusal(haylen::xr::RuntimeClient::Mode 
         return failure;
     }
 
-    if (!reached->findSystem()) {
+    const std::optional<XrSystemId> found = reached->findSystem();
+    if (!found) {
         return "No headset is connected to the OpenXR runtime \"" + reached->getRuntimeName() + "\". Connect the headset and ask again.";
+    }
+
+    if (startsAsPanel() && !Container::isOffered(*reached, *found)) {
+        return "The OpenXR runtime \"" + reached->getRuntimeName() + "\" shows no immersive view beside the panel of the app, which needs its spatial containers. Set \"platforms.android.xrStart\" of \"haylen.json\" to \"immersive\" to start the app immersive on this headset.";
     }
 
     const gpu::Device* device = Player::getGpuDevice();
@@ -144,10 +150,14 @@ haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request
     }
 
     const gpu::Device& device = *Player::getGpuDevice();
-    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles()};
+    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles(), .panel = startsAsPanel()};
     session = std::make_unique<Session>(*this, start, request, std::move(callback), tracking);
     listen();
     return session->getClient();
+}
+
+bool Runtime::startsAsPanel() const {
+    return platform.startsAsPanel && platform.startsAsPanel();
 }
 
 void Runtime::forget() noexcept {
@@ -187,6 +197,10 @@ void Runtime::pollEvents() {
     gpu::openxr::Results::check(result, "report its events");
 }
 
+Session* Runtime::findSession(XrSpatialContainerEXT container) const noexcept {
+    return session != nullptr && container != XR_NULL_HANDLE && session->getContainer() == container ? session.get() : nullptr;
+}
+
 // The events of a session that the engine already released find no session, since the runtime may report them after the release.
 void Runtime::handle(const XrEventDataBuffer& event) {
     switch (event.type) {
@@ -210,6 +224,46 @@ void Runtime::handle(const XrEventDataBuffer& event) {
         const auto& changed = reinterpret_cast<const XrEventDataInteractionProfileChanged&>(event);
         if (session != nullptr && session->getHandle() == changed.session) {
             session->changeProfiles();
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_SPATIAL_CONTAINER_VISIBLE_CHANGED_EXT: {
+        const auto& changed = reinterpret_cast<const XrEventDataSpatialContainerVisibleChangedEXT&>(event);
+        if (Session* found = findSession(changed.spatialContainer)) {
+            found->changeVisible(changed.visible == XR_TRUE);
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_SPATIAL_CONTAINER_INTERACTABLE_CHANGED_EXT: {
+        const auto& changed = reinterpret_cast<const XrEventDataSpatialContainerInteractableChangedEXT&>(event);
+        if (Session* found = findSession(changed.spatialContainer)) {
+            found->changeInteractable(changed.interactable == XR_TRUE);
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_SPATIAL_CONTAINER_CLOSED_EXT: {
+        const auto& closed = reinterpret_cast<const XrEventDataSpatialContainerClosedEXT&>(event);
+        if (Session* found = findSession(closed.spatialContainer)) {
+            found->closeContainer();
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_SPATIAL_CONTAINER_VISIBLE_REQUEST_DENIED_EXT: {
+        const auto& denied = reinterpret_cast<const XrEventDataSpatialContainerVisibleRequestDeniedEXT&>(event);
+        if (Session* found = findSession(denied.spatialContainer)) {
+            found->refuseContainer();
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_SPATIAL_CONTAINER_BOUNDS_MODE_REQUEST_DENIED_EXT: {
+        const auto& denied = reinterpret_cast<const XrEventDataSpatialContainerBoundsModeRequestDeniedEXT&>(event);
+        if (Session* found = findSession(denied.spatialContainer)) {
+            found->refuseContainer();
         }
 
         break;

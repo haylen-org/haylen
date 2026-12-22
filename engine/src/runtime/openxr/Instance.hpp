@@ -23,6 +23,8 @@ class Instance final {
         std::vector<std::string> extensions;
         std::function<void()> initializeLoader;
         std::function<const void*()> describe;
+        // Whether the system started the app as a panel, beside which its immersive sessions show through a spatial container, such as an app that Android XR starts in a space that the system manages. Platforms whose apps start in their window leave it empty.
+        std::function<bool()> startsAsPanel;
     };
 
     // What the app adds: its name and its build, which the runtime shows, and the extensions of `xr.openXrExtensions`.
@@ -32,9 +34,9 @@ class Instance final {
         std::vector<std::string> extensions;
     };
 
-    // The extensions of OpenXR that the engine reads where the runtime offers them: the joints of the hands, the refresh rates of the display, the space `localFloor`, the space `unbounded`, the kinds of composition layers besides quads, the anchors of spatial entities and those of spaces, and the foveation of the views.
-    static constexpr std::array<std::string_view, 14> kOptional{
-        XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_EQUIRECT2_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CUBE_EXTENSION_NAME, XR_EXT_FUTURE_EXTENSION_NAME, XR_EXT_SPATIAL_ENTITY_EXTENSION_NAME, XR_EXT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_MSFT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME, XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME,
+    // The extensions of OpenXR that the engine reads where the runtime offers them: the joints of the hands, the refresh rates of the display, the space `localFloor`, the space `unbounded`, the kinds of composition layers besides quads, the anchors of spatial entities and those of spaces, the foveation of the views and the spatial containers that show the sessions of an app that starts as a panel.
+    static constexpr std::array<std::string_view, 16> kOptional{
+        XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_EQUIRECT2_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CUBE_EXTENSION_NAME, XR_EXT_FUTURE_EXTENSION_NAME, XR_EXT_SPATIAL_ENTITY_EXTENSION_NAME, XR_EXT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_MSFT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME, XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME, XR_EXT_SPATIAL_CONTAINER_EXTENSION_NAME, XR_EXT_SPATIAL_CONTAINER_SELF_RENDERING_EXTENSION_NAME,
     };
 
     // Makes the instance with the extensions of the graphics APIs that the runtime offers. Throws `std::runtime_error` with a sentence for a machine without an active runtime, a runtime that offers none of the graphics extensions or a runtime that refuses the instance.

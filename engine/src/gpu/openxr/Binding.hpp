@@ -33,8 +33,8 @@ class Binding {
     // Reads what the runtime needs of the device for the system, whose calls keep the instance, which outlives every device that the runtime draws with.
     [[nodiscard]] virtual DeviceRequirements require(XrInstance instance, XrSystemId system) = 0;
 
-    // Starts the session of the system on the device of the handles.
-    [[nodiscard]] virtual XrSession createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles) = 0;
+    // Starts the session of the system on the device of the handles, with the structs of extensions that `next` chains to the struct of the graphics API.
+    [[nodiscard]] virtual XrSession createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) = 0;
 
     // The number of a pixel format in the graphics API, by which a swapchain names its format, or 0 for a format that the binding does not draw the views in.
     [[nodiscard]] virtual std::int64_t toFormat(Device::PixelFormat format) const noexcept = 0;

@@ -119,8 +119,9 @@ class AndroidProjectTest:
         assert '<uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" tools:node="remove" />' in manifest
         assert '<provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" />' in manifest
         assert '<action android:name="org.khronos.openxr.OpenXRRuntimeService" />' in manifest
-        assert '<category android:name="org.khronos.openxr.intent.category.IMMERSIVE_HMD" />' in manifest
+        assert '<uses-feature android:name="android.software.xr.api.openxr" android:required="false" />' in manifest
         assert '<uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />' in manifest
+        assert '<uses-native-library android:name="libopenxr.google.so" android:required="false" />' in manifest
 
     def test_the_url_schemes_of_plugins_open_the_link_activity_of_the_links_library(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

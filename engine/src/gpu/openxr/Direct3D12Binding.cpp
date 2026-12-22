@@ -27,8 +27,8 @@ DeviceRequirements Direct3D12Binding::require(XrInstance instance, XrSystemId sy
     return {.owner = std::string(kOwner), .oldest = oldest, .adapter = adapter};
 }
 
-XrSession Direct3D12Binding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles) {
-    const XrGraphicsBindingD3D12KHR binding{.type = XR_TYPE_GRAPHICS_BINDING_D3D12_KHR, .next = nullptr, .device = toPointer<ID3D12Device*>(handles.device), .queue = toPointer<ID3D12CommandQueue*>(handles.queue)};
+XrSession Direct3D12Binding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) {
+    const XrGraphicsBindingD3D12KHR binding{.type = XR_TYPE_GRAPHICS_BINDING_D3D12_KHR, .next = next, .device = toPointer<ID3D12Device*>(handles.device), .queue = toPointer<ID3D12CommandQueue*>(handles.queue)};
     return create(instance, system, &binding);
 }
 

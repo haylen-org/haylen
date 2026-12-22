@@ -32,13 +32,13 @@ DeviceRequirements OpenGlBinding::require(XrInstance instance, XrSystemId system
     return {.owner = std::string(kOwner), .oldest = toVersion(needs.minApiVersionSupported)};
 }
 
-XrSession OpenGlBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles) {
+XrSession OpenGlBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) {
 #if defined(XR_USE_PLATFORM_WIN32)
     if (handles.windowing != Windowing::Wgl) {
         throw std::runtime_error("The OpenXR runtime of Windows binds only to the OpenGL contexts of WGL.");
     }
 
-    const XrGraphicsBindingOpenGLWin32KHR binding{.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR, .next = nullptr, .hDC = toPointer<HDC>(handles.display), .hGLRC = toPointer<HGLRC>(handles.context)};
+    const XrGraphicsBindingOpenGLWin32KHR binding{.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR, .next = next, .hDC = toPointer<HDC>(handles.display), .hGLRC = toPointer<HGLRC>(handles.context)};
     return create(instance, system, &binding);
 #elif defined(XR_USE_PLATFORM_XLIB)
     if (handles.windowing != Windowing::Glx) {
@@ -51,7 +51,7 @@ XrSession OpenGlBinding::createSession(XrInstance instance, XrSystemId system, c
 
     const XrGraphicsBindingOpenGLXlibKHR binding{
         .type = XR_TYPE_GRAPHICS_BINDING_OPENGL_XLIB_KHR,
-        .next = nullptr,
+        .next = next,
         .xDisplay = toPointer<Display*>(handles.display),
         .visualid = static_cast<std::uint32_t>(handles.visual),
         .glxFBConfig = toPointer<GLXFBConfig>(handles.config),

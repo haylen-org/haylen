@@ -106,6 +106,10 @@
     static java.lang.String headphones();
 }
 
+-keep class dev.haylen.HaylenOpenXr {
+    static boolean startsAsPanel();
+}
+
 -keep class dev.haylen.HaylenBackgroundAudio {
     static boolean isDeclared();
     static void setEnabled(boolean);

@@ -171,6 +171,11 @@ class AndroidContributions:
                 "default": AndroidContributions.TARGET_SDK,
                 "description": f"The API level that the app targets, {AndroidContributions.TARGET_SDK} by default, from the oldest API level of the app up to the one that the engine compiles against, {AndroidContributions.COMPILE_SDK}.",
             },
+            "xrStart": {
+                "enum": ["panel", "immersive"],
+                "default": "panel",
+                "description": 'How a headset starts an app that turns on "xr.openXr": as a panel, which opens its immersive sessions through a spatial container of OpenXR, or immersive, with the whole view for the app, "panel" by default.',
+            },
             "minify": {"type": "boolean", "default": True, "description": "Whether a release build keeps only the code and the resources that the app reaches, through R8, true by default."},
             "gradleProperties": {
                 "type": "object",
@@ -184,5 +189,5 @@ class AndroidContributions:
             platforms=AndroidContributions.PLATFORMS,
             schema=MappingProxyType(AndroidContributions.object_schema(properties, ())),
             contribution_keys=MappingProxyType({}),
-            description="The Android app: the manifest, the oldest API level and the one that it targets, the shrinking of a release and the properties of Gradle.",
+            description="The Android app: the manifest, the oldest API level and the one that it targets, how a headset starts it, the shrinking of a release and the properties of Gradle.",
         )

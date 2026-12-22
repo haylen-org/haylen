@@ -70,8 +70,12 @@ using haylen::platform::VideoStream;
     return haylen::platform::apple::Presenter::getTopmost();
 }
 
+- (UIWindow*)window {
+    return haylen::platform::NativeWindow::isOpen() ? (__bridge UIWindow*)haylen::platform::NativeWindow::getHandle() : nil;
+}
+
 - (UIWindowScene*)windowScene {
-    return haylen::platform::NativeWindow::isOpen() ? ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).windowScene : nil;
+    return self.window.windowScene;
 }
 #endif
 

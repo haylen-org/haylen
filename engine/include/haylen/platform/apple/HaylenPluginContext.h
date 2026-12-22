@@ -42,6 +42,8 @@ NS_SWIFT_SENDABLE
 #if TARGET_OS_OSX
 @property(nonatomic, readonly, nullable) NSWindow* window NS_SWIFT_UI_ACTOR;
 #else
+// The window of the app, whose root view controller holds the ornaments that a plugin shows around the window on visionOS.
+@property(nonatomic, readonly, nullable) UIWindow* window NS_SWIFT_UI_ACTOR;
 // The topmost view controller that the window of the app presents, which is the root view controller while nothing is presented over the app.
 @property(nonatomic, readonly, nullable) UIViewController* viewController NS_SWIFT_UI_ACTOR;
 @property(nonatomic, readonly, nullable) UIWindowScene* windowScene NS_SWIFT_UI_ACTOR;

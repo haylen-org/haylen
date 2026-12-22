@@ -1,6 +1,6 @@
 # 🥽 OpenXR
 
-This guide explains the runtime `openXr`, which shows the immersive sessions of an app in a headset on Windows, Linux and Android through the OpenXR runtime of the system: how an app turns it on, which graphics APIs draw a session, what a session of OpenXR offers, its layers, anchors and foveation, the controllers and hands it reads and the objects that a plugin reaches through it. The [XR guide](xr.md) explains sessions, states and frames, and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
+This guide explains the runtime `openXr`, which shows the immersive sessions of an app in a headset on Windows, Linux and Android through the OpenXR runtime of the system: how an app turns it on, which graphics APIs draw a session, what a session of OpenXR offers, its layers, anchors and foveation, the controllers and hands it reads, how a headset of Android starts the app, as a panel or immersive, and the objects that a plugin reaches through it. The [XR guide](xr.md) explains sessions, states and frames, and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
 
 ## Turning it on
 
@@ -101,6 +101,7 @@ An extension of XR of a plugin reaches the objects of OpenXR through `getNative`
 | `openXr.session` | The `XrSession`. |
 | `openXr.systemId` | The `XrSystemId` of the headset. |
 | `openXr.space` | The `XrSpace` of the space of the session. |
+| `openXr.spatialContainer` | The `XrSpatialContainerEXT` of a session that shows through a spatial container, as [Android](#android) describes, or 0. |
 | `openXr.getInstanceProcAddr` | The function `xrGetInstanceProcAddr` of the loader, which finds the functions of the extensions. |
 
 ```cpp
@@ -113,4 +114,20 @@ void PassthroughExtension::start(haylen::xr::SessionClient session, haylen::xr::
 
 ## Android
 
-On Android, the instance takes the virtual machine of Java and the activity of the app, which the loader needs to find the runtime of the headset. The Android project of an app with `xr.openXr` declares what the loader needs: the permissions `org.khronos.openxr.permission.OPENXR` and `org.khronos.openxr.permission.OPENXR_SYSTEM`, which Android grants at the install, the queries that let the loader see the broker of runtimes, the category `org.khronos.openxr.intent.category.IMMERSIVE_HMD`, under which the launcher of a headset lists the app, and the feature `android.hardware.vr.headtracking`, which the app uses without requiring it, so the same app still runs on phones and tablets. The section `platforms.android.manifest` of `haylen.json` removes or requires them like the other entries of the manifest.
+On Android, the instance takes the virtual machine of Java and the activity of the app, which the loader needs to find the runtime of the headset. The Android project of an app with `xr.openXr` declares what the loader needs: the permissions `org.khronos.openxr.permission.OPENXR` and `org.khronos.openxr.permission.OPENXR_SYSTEM`, which Android grants at the install, the queries that let the loader see the broker of runtimes, the library `libopenxr.google.so`, through which Android XR loads its runtime into the app, and the features `android.software.xr.api.openxr` and `android.hardware.vr.headtracking`, which the app uses without requiring them, so the same app still runs on phones and tablets. The section `platforms.android.manifest` of `haylen.json` removes or requires them like the other entries of the manifest.
+
+The key `platforms.android.xrStart` says how a headset starts the app:
+
+| Value | Start |
+| --- | --- |
+| `panel` | The default. Android XR starts the app as a panel, its activity, in a space that the system manages, and the engine reads that start from the manifest when the app first reaches OpenXR. An immersive session shows through a spatial container of OpenXR in its immersive mode, through `XR_EXT_spatial_container` and `XR_EXT_spatial_container_self_rendering`, while the panel stays where it is, and the session ends once the container hides at the request of the app or the person closes it. A runtime without these extensions has no immersive view beside a panel, so a session there is `unsupported` with a sentence that names the key. |
+| `immersive` | The headset starts the app immersive, with the whole view for the app, and lists it under the category `org.khronos.openxr.intent.category.IMMERSIVE_HMD`, under which the launchers of headsets list the apps that start immersive. The sessions run as on the desktops. |
+
+```json
+{
+    "xr": {"modes": ["immersiveVr"], "openXr": true},
+    "platforms": {"android": {"xrStart": "immersive"}}
+}
+```
+
+A session that shows through a container follows the container instead of the states of a session of OpenXR: it is visible once the container shows, focused while the person reaches the container with their input, and running while the runtime hides it. The frames of the container locate the views and hand their layers to the container, and a frame whose layers the runtime does not ask for keeps what the container showed.

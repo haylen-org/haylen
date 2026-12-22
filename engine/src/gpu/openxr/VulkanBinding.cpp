@@ -68,10 +68,10 @@ DeviceRequirements VulkanBinding::require(XrInstance instance, XrSystemId system
     return requirements;
 }
 
-XrSession VulkanBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles) {
+XrSession VulkanBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) {
     const XrGraphicsBindingVulkan2KHR binding{
         .type = XR_TYPE_GRAPHICS_BINDING_VULKAN2_KHR,
-        .next = nullptr,
+        .next = next,
         .instance = toPointer<VkInstance>(handles.instance),
         .physicalDevice = toPointer<VkPhysicalDevice>(handles.physicalDevice),
         .device = toPointer<VkDevice>(handles.device),

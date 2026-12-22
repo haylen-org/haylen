@@ -22,7 +22,8 @@
 namespace haylen::platform::openxr {
 
 Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeClient::Request& request, core::ContractCallback callback, haylen::xr::TrackingClient published) : runtime(owner), instance(start.instance), system(start.system), binding(start.binding), events(std::move(callback)), tracking(published), space(request.space) {
-    session = Handle<XrSession, &xrDestroySession>(binding.createSession(instance.get(), system, start.handles));
+    const XrSessionCreateInfoSpatialContainersEXT containers{.type = XR_TYPE_SESSION_CREATE_INFO_SPATIAL_CONTAINERS_EXT, .next = nullptr};
+    session = Handle<XrSession, &xrDestroySession>(binding.createSession(instance.get(), system, start.handles, start.panel ? &containers : nullptr));
     readSpaces();
     grantFeatures(request);
     readBlendModes(request.mode);
@@ -37,6 +38,10 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
     anchors = Anchors::make(instance, system, session.get());
     if (Foveation::isOffered(instance, binding.getApi())) {
         foveation = std::make_unique<Foveation>(instance, session.get());
+    }
+
+    if (start.panel) {
+        container = std::make_unique<Container>(instance, session.get(), kViews);
     }
 }
 
@@ -198,9 +203,9 @@ XrSpace Session::findSpace(haylen::xr::SessionClient::Space value) {
     return made;
 }
 
-// The engine plays frames only while the session runs, so a session that the runtime made ready runs at once, and the runtime moves it on once its frames come.
+// The engine plays frames only while the session runs, so a session that the runtime made ready runs at once, and the runtime moves it on once its frames come. A session with a container stays idle while it runs, and its container tells the rest.
 void Session::changeState(XrSessionState value) noexcept {
-    if (state == haylen::xr::SessionClient::State::Ended) {
+    if (state == haylen::xr::SessionClient::State::Ended || (container && value != XR_SESSION_STATE_LOSS_PENDING)) {
         return;
     }
 
@@ -260,6 +265,86 @@ void Session::finish() {
 
     running = false;
     gpu::openxr::Results::check(xrEndSession(session.get()), "end the session");
+}
+
+// The frames of the container start the first time it shows, outside a frame of the runtime, so a frame that the engine left open ends first. A container that the runtime hides while the app keeps it keeps its frames, whose layers the runtime then does not ask for.
+void Session::changeVisible(bool visible) noexcept {
+    if (state == haylen::xr::SessionClient::State::Ended) {
+        return;
+    }
+
+    shown = visible;
+    try {
+        if (visible && !running) {
+            if (frameOpen) {
+                endFrame();
+            }
+
+            container->begin();
+            running = true;
+            readBounds();
+            report(haylen::xr::SessionClient::State::Ready);
+            report(haylen::xr::SessionClient::State::Running);
+        }
+
+        if (visible) {
+            report(haylen::xr::SessionClient::State::Visible);
+            return;
+        }
+
+        if (!closing) {
+            report(haylen::xr::SessionClient::State::Running);
+            return;
+        }
+
+        stopContainer();
+    } catch (const std::exception& error) {
+        fail(error.what());
+    }
+}
+
+void Session::changeInteractable(bool interactable) noexcept {
+    if (state == haylen::xr::SessionClient::State::Ended || !running) {
+        return;
+    }
+
+    if (interactable) {
+        report(haylen::xr::SessionClient::State::Focused);
+        return;
+    }
+
+    report(shown ? haylen::xr::SessionClient::State::Visible : haylen::xr::SessionClient::State::Running);
+}
+
+void Session::closeContainer() noexcept {
+    if (state == haylen::xr::SessionClient::State::Ended) {
+        return;
+    }
+
+    try {
+        stopContainer();
+    } catch (const std::exception& error) {
+        fail(error.what());
+    }
+}
+
+void Session::refuseContainer() noexcept {
+    fail("The OpenXR runtime \"" + instance.getRuntimeName() + "\" refused to show the immersive view of the app.");
+}
+
+void Session::stopContainer() {
+    if (frameOpen) {
+        endFrame();
+    }
+
+    if (hands) {
+        hands->drop(tracking);
+    }
+
+    running = false;
+    container->end();
+    report(haylen::xr::SessionClient::State::Stopping);
+    report(haylen::xr::SessionClient::State::Ended);
 }
 
 void Session::lose() noexcept {
@@ -327,7 +412,8 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
     frameOpen = true;
 
     locateViews();
-    rendering = frame.shouldRender == XR_TRUE && viewCount > 0;
+    const bool wanted = container != nullptr || frame.shouldRender == XR_TRUE;
+    rendering = wanted && viewCount > 0;
     if (rendering) {
         acquireImages();
     }
@@ -345,8 +431,13 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
     return {.displayTime = Conversions::toSeconds(frame.predictedDisplayTime), .shouldRender = rendering, .viewCount = viewCount};
 }
 
-// A frame whose head the runtime does not know has no views.
+// A frame whose head the runtime does not know has no views, and neither has a frame of a container whose layers the runtime does not want.
 void Session::locateViews() {
+    if (container) {
+        viewCount = container->locate(frame.predictedDisplayTime, findSpace(space), views) ? static_cast<std::uint32_t>(views.size()) : 0;
+        return;
+    }
+
     const XrViewLocateInfo info{.type = XR_TYPE_VIEW_LOCATE_INFO, .next = nullptr, .viewConfigurationType = kViews, .displayTime = frame.predictedDisplayTime, .space = findSpace(space)};
     XrViewState viewState{.type = XR_TYPE_VIEW_STATE, .next = nullptr, .viewStateFlags = 0};
     std::uint32_t count = 0;
@@ -382,7 +473,8 @@ void Session::endFrame() {
 
     releaseImages();
     layers->release();
-    XrCompositionLayerProjection projection{.type = XR_TYPE_COMPOSITION_LAYER_PROJECTION, .next = nullptr, .layerFlags = 0, .space = findSpace(space), .viewCount = viewCount, .views = projected.data()};
+    const void* chained = container ? container->describeProjection() : nullptr;
+    XrCompositionLayerProjection projection{.type = XR_TYPE_COMPOSITION_LAYER_PROJECTION, .next = chained, .layerFlags = 0, .space = findSpace(space), .viewCount = viewCount, .views = projected.data()};
     frameLayers.clear();
     if (rendering) {
         frameLayers.push_back(reinterpret_cast<const XrCompositionLayerBaseHeader*>(&projection));
@@ -395,13 +487,15 @@ void Session::endFrame() {
         projected[index] = {.type = XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW, .next = nullptr, .pose = views[index].pose, .fov = views[index].fov, .subImage = {.swapchain = eye.swapchain.get(), .imageRect = rect, .imageArrayIndex = 0}};
     }
 
+    // The layers of a session with a container go to the container, and the frame itself holds none.
+    const bool contained = container && container->isRendering();
     const XrFrameEndInfo info{
         .type = XR_TYPE_FRAME_END_INFO,
-        .next = nullptr,
+        .next = contained ? container->describeFrame(frameLayers) : nullptr,
         .displayTime = frame.predictedDisplayTime,
         .environmentBlendMode = blendMode,
-        .layerCount = static_cast<std::uint32_t>(frameLayers.size()),
-        .layers = frameLayers.empty() ? nullptr : frameLayers.data(),
+        .layerCount = container ? 0 : static_cast<std::uint32_t>(frameLayers.size()),
+        .layers = container || frameLayers.empty() ? nullptr : frameLayers.data(),
     };
     rendering = false;
     gpu::openxr::Results::check(xrEndFrame(session.get(), &info), "show a frame");
@@ -575,7 +669,11 @@ std::uint64_t Session::getNative(std::string_view name) {
         return reinterpret_cast<std::uintptr_t>(&xrGetInstanceProcAddr);
     }
 
-    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The session of OpenXR has no native object \"" + std::string(name) + "\". It names \"openXr.instance\", \"openXr.session\", \"openXr.systemId\", \"openXr.space\" and \"openXr.getInstanceProcAddr\".");
+    if (name == "openXr.spatialContainer") {
+        return std::bit_cast<std::uint64_t>(getContainer());
+    }
+
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The session of OpenXR has no native object \"" + std::string(name) + "\". It names \"openXr.instance\", \"openXr.session\", \"openXr.systemId\", \"openXr.space\", \"openXr.spatialContainer\" and \"openXr.getInstanceProcAddr\".");
 }
 
 float Session::getOfferedFrameRate(std::uint32_t index) {
@@ -643,6 +741,17 @@ void Session::close() noexcept {
     if (!running) {
         report(haylen::xr::SessionClient::State::Stopping);
         report(haylen::xr::SessionClient::State::Ended);
+        return;
+    }
+
+    if (container) {
+        closing = true;
+        try {
+            container->hide();
+        } catch (const std::exception& error) {
+            fail(error.what());
+        }
+
         return;
     }
 

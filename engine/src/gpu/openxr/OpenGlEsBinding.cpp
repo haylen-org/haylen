@@ -26,14 +26,14 @@ DeviceRequirements OpenGlEsBinding::require(XrInstance instance, XrSystemId syst
     return {.owner = std::string(kOwner), .oldest = toVersion(needs.minApiVersionSupported)};
 }
 
-XrSession OpenGlEsBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles) {
+XrSession OpenGlEsBinding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) {
     if (handles.windowing != Windowing::Egl || handles.config == 0) {
         throw std::runtime_error("The OpenXR runtime of Android binds only to the OpenGL ES contexts of EGL whose configuration the activity tells.");
     }
 
     const XrGraphicsBindingOpenGLESAndroidKHR binding{
         .type = XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR,
-        .next = nullptr,
+        .next = next,
         .display = toPointer<EGLDisplay>(handles.display),
         .config = toPointer<EGLConfig>(handles.config),
         .context = toPointer<EGLContext>(handles.context),

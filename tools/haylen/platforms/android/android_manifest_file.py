@@ -13,7 +13,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset and how a headset starts the app, as a panel or immersive, as `platforms.android.xrStart` says."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -29,10 +29,15 @@ class AndroidManifestFile:
     }
     # The permissions of the broker of OpenXR runtimes, which Android grants at the install without asking and which the loader of OpenXR needs to reach the runtime of the headset.
     OPEN_XR_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
-    # The feature of the head tracking of headsets, which an app of OpenXR uses without requiring it, so phones and tablets still run it.
-    OPEN_XR_FEATURES: ClassVar[dict[str, bool]] = {"android.hardware.vr.headtracking": False}
+    # The features of OpenXR and of the head tracking of headsets, which an app of OpenXR uses without requiring them, so phones and tablets still run it.
+    OPEN_XR_FEATURES: ClassVar[dict[str, bool]] = {"android.software.xr.api.openxr": False, "android.hardware.vr.headtracking": False}
+    # The library of the OpenXR runtime of Android XR, which the system loads into an app only when the app declares it.
+    OPEN_XR_LIBRARY = "libopenxr.google.so"
     # The category under which the launchers of headsets list the apps that start immersive.
     OPEN_XR_CATEGORY = "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
+    # The start modes of Android XR for each value of `platforms.android.xrStart`: a panel in a space that the system manages, whose immersive sessions show through a spatial container, or immersive with the whole view for the app.
+    XR_START_MODES: ClassVar[dict[str, str]] = {"panel": "XR_ACTIVITY_START_MODE_FULL_SPACE_MANAGED", "immersive": "XR_ACTIVITY_START_MODE_FULL_SPACE_UNMANAGED"}
+    XR_START = "xrStart"
     # The attributes of the activity that the engine needs, each with the reason, which `activityAttributes` of the section may repeat but not change.
     FIXED_ACTIVITY: ClassVar[dict[str, tuple[str, ...]]] = {
         "name": ("dev.haylen.HaylenActivity", "the engine, whose activity runs the app,"),
@@ -119,6 +124,47 @@ class AndroidManifestFile:
         )
 
     @staticmethod
+    def xr_start(product: ResolvedProduct, open_xr: bool) -> str:
+        """How a headset starts the app, `panel` unless `platforms.android.xrStart` says `immersive`, which fails for an app that does not turn on `xr.openXr`."""
+        start = str(product.primary.setting(AndroidContributions.SECTION, AndroidManifestFile.XR_START, "panel"))
+        given = AndroidManifestFile.XR_START not in product.primary.defaulted_settings.get(AndroidContributions.SECTION, frozenset())
+        if given and not open_xr:
+            app = product.app
+            raise InvalidManifestError(
+                f'The key "platforms.android.xrStart" of `{app.origin}` says how a headset starts the app, which only an app that reaches OpenXR has. Set "xr.openXr" to true, or remove the key.',
+                origin=app.origin,
+            )
+        return start
+
+    @staticmethod
+    def xr_application(start: str) -> str:
+        """The library of the OpenXR runtime of Android XR and the start mode of the app, which a headset of Android XR reads before the activity starts."""
+        return "\n".join(
+            [
+                "        <!-- Android XR loads its OpenXR runtime into the app only through this library, which other devices do not have. -->",
+                f'        <uses-native-library android:name="{AndroidManifestFile.OPEN_XR_LIBRARY}" android:required="false" />',
+                "        <!-- How Android XR starts the app, as `platforms.android.xrStart` of `haylen.json` says. -->",
+                "        <property",
+                '            android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"',
+                f'            android:value="{AndroidManifestFile.XR_START_MODES[start]}" />',
+            ]
+        )
+
+    @staticmethod
+    def xr_activity(start: str) -> str:
+        """The hint that tells the OpenXR runtime that the activity shows as a panel and goes immersive through a spatial container, for an app that starts as a panel."""
+        if start != "panel":
+            return ""
+        return "\n".join(
+            [
+                "            <!-- The activity shows the app as a panel and its immersive sessions through a spatial container of OpenXR. -->",
+                "            <property",
+                '                android:name="org.khronos.openxr.PROPERTY_ACTIVITY_HINT_XR_SPATIAL_CONTAINER_USED_BOUNDS_MODES"',
+                '                android:value="2d_panel|immersive" />',
+            ]
+        )
+
+    @staticmethod
     def url_schemes(product: ResolvedProduct) -> tuple[str, ...]:
         """The schemes of the `urlScheme` contributions, whose links open the app."""
         return tuple(str(contribution.field("scheme")) for contribution in product.primary.of_type(CoreContributions.URL_SCHEME))
@@ -174,6 +220,7 @@ class AndroidManifestFile:
             raise InvalidManifestError(f'The section "platforms.android.manifest" of `{app.origin}` both adds and removes the permission "{both[0]}". Keep it in one of the lists.', origin=app.origin)
 
         open_xr = AndroidManifestFile.uses_open_xr(product)
+        start = AndroidManifestFile.xr_start(product, open_xr)
         defaults = AndroidManifestFile.DEFAULT_PERMISSIONS + (AndroidManifestFile.OPEN_XR_PERMISSIONS if open_xr else ())
         permissions = {name: name for name in defaults} | added
         lines = [AndroidManifestFile.permission_line(entry) for name, entry in permissions.items() if name not in removed]
@@ -202,7 +249,9 @@ class AndroidManifestFile:
             "APPLICATION_ATTRIBUTES": "\n".join(f'        android:{name}="{value}"' for name, value in attributes.items()),
             "ACTIVITY_ATTRIBUTES": "\n".join(f'            android:{name}="{value}"' for name, value in AndroidManifestFile.activity_attributes(product, manifest).items()),
             "QUERIES": AndroidManifestFile.open_xr_queries() if open_xr else "",
-            "IMMERSIVE": f'                <category android:name="{AndroidManifestFile.OPEN_XR_CATEGORY}" />' if open_xr else "",
+            "XR_APPLICATION": AndroidManifestFile.xr_application(start) if open_xr else "",
+            "XR_ACTIVITY": AndroidManifestFile.xr_activity(start) if open_xr else "",
+            "IMMERSIVE": f'                <category android:name="{AndroidManifestFile.OPEN_XR_CATEGORY}" />' if open_xr and start == "immersive" else "",
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
             "PLUGINS": AndroidManifestFile.provider(product),

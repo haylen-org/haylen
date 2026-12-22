@@ -20,6 +20,10 @@ async.spawn(function()
 end)
 ```
 
+## The window and the panel
+
+An app keeps its window on every platform, and an immersive session shows next to it. On visionOS the window stays where the person placed it while the immersive space of a session surrounds the person, and plugins show ornaments around the window, as [ornaments](visionos.md#ornaments) describes. On Android XR the app starts as a panel and a session shows through a spatial container next to it, unless the app starts immersive, as [the OpenXR guide](openxr.md#android) describes. On the desktops the window stays on the monitor while the session shows in the headset, and on the web the page stays while the browser shows the session.
+
 ## Modes and spaces
 
 A session has one mode for its whole life.

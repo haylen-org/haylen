@@ -1,6 +1,6 @@
 # 🥽 Immersive spaces of visionOS
 
-This guide explains the runtime `compositorServices`, which shows the immersive sessions of an app on visionOS in an immersive space of the system: how an app turns it on, how the space opens next to the window of the app, the frames and views that the compositor of the system gives, the pinches and touches of the person, the anchors that the device keeps and the objects that a plugin reaches through it. Sessions, states and frames are the subject of the [XR guide](xr.md), and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
+This guide explains the runtime `compositorServices`, which shows the immersive sessions of an app on visionOS in an immersive space of the system: how an app turns it on, how the space opens next to the window of the app, the frames and views that the compositor of the system gives, the pinches and touches of the person, the anchors that the device keeps, the ornaments that plugins show around the window and the objects that a plugin reaches through it. Sessions, states and frames are the subject of the [XR guide](xr.md), and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
 
 ## Turning it on
 
@@ -55,6 +55,48 @@ The person acts with the eyes and the hands: a look and a pinch, or a touch of a
 ## Anchors
 
 The anchors of the app are world anchors of ARKit, which the device keeps across runs of the app. An anchor that `session:addAnchor` places gets the identifier of its world anchor as its persistent id, and the anchors that the device kept from an earlier run reach the app as anchors of the session once world tracking finds them again.
+
+## Ornaments
+
+The window of the app stays the window it is on every platform, and the engine draws everything inside it. An ornament is a native view that visionOS shows next to a window, such as a toolbar under it, outside its area. A plugin shows one through the bridge: a method of the plugin, which Lua calls, appends an ornament of SwiftUI to the `ornaments` of the root view controller of the window that `context.window` gives, on the main thread, and another method removes it the same way. Each plugin appends and removes only its own ornaments, so the ornaments of several plugins show together.
+
+```swift
+import SwiftUI
+
+@objc(ToolbarPlugin)
+final class ToolbarPlugin: NSObject, HaylenPlugin {
+    struct Show: Codable {
+        let title: String
+    }
+
+    func start(with context: HaylenPluginContext) {
+        context.addHandler("show") { (params: Show) async throws -> Bool in
+            await MainActor.run {
+                guard let controller = context.window?.rootViewController else {
+                    return false
+                }
+
+                let ornament = UIHostingOrnament(sceneAnchor: .bottom, contentAlignment: .top) {
+                    Text(params.title)
+                        .padding()
+                        .glassBackgroundEffect()
+                }
+                controller.ornaments.append(ornament)
+                return true
+            }
+        }
+    }
+}
+```
+
+```lua
+local bridge = require("haylen.bridge")
+
+local toolbar = bridge.plugin("toolbar")
+toolbar:callAsync("show", {title = "Level 3"}):await()
+```
+
+An ornament takes the input of the person itself, so its pinches and touches never reach the GUIs of the app. The Apple part of the plugin and the bridge are the subject of the [plugin guide](../platform/plugins.md).
 
 ## Objects for plugins
 

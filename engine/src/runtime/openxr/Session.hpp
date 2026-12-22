@@ -20,6 +20,7 @@
 #include "haylen/xr/TrackingClient.hpp"
 #include "runtime/openxr/Actions.hpp"
 #include "runtime/openxr/Anchors.hpp"
+#include "runtime/openxr/Container.hpp"
 #include "runtime/openxr/Foveation.hpp"
 #include "runtime/openxr/Handle.hpp"
 #include "runtime/openxr/Hands.hpp"
@@ -30,15 +31,16 @@ namespace haylen::platform::openxr {
 
 class Runtime;
 
-// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. Each eye draws into the images of a swapchain of its own at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes the layers of the app through `Layers`, keeps the anchors of the app through `Anchors` and foveates the views through `Foveation` where the runtime offers their extensions, and answers `unsupported` where it does not, so the engine draws the layers into the views and keeps the anchors itself.
+// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. Each eye draws into the images of a swapchain of its own at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes the layers of the app through `Layers`, keeps the anchors of the app through `Anchors` and foveates the views through `Foveation` where the runtime offers their extensions, and answers `unsupported` where it does not, so the engine draws the layers into the views and keeps the anchors itself. The session of an app that the system started as a panel shows through a spatial container of its own instead, through `Container`, whose views the frames locate and whose layers they show.
 class Session final : public haylen::xr::SessionProvider {
   public:
-    // What the session starts with: the instance and the system of the runtime, the binding of the graphics API of the device and the objects of the device.
+    // What the session starts with: the instance and the system of the runtime, the binding of the graphics API of the device, the objects of the device and whether the system started the app as a panel, so the session shows through a spatial container.
     struct Start {
         const Instance& instance;
         XrSystemId system = XR_NULL_SYSTEM_ID;
         gpu::openxr::Binding& binding;
         gpu::NativeHandles handles;
+        bool panel = false;
     };
 
     // The features that a session of OpenXR may grant besides the spaces, whose names are features too.
@@ -62,6 +64,23 @@ class Session final : public haylen::xr::SessionProvider {
 
     // Reads which controllers the person holds again, as the runtime reports.
     void changeProfiles() noexcept;
+
+    // The spatial container of a session of an app that started as a panel, or a null handle.
+    [[nodiscard]] XrSpatialContainerEXT getContainer() const noexcept {
+        return container ? container->get() : XR_NULL_HANDLE;
+    }
+
+    // Follows the container as the runtime shows or hides it, which starts the frames of the session once it shows and ends the session once it hid at the request of the app.
+    void changeVisible(bool visible) noexcept;
+
+    // Follows the container as the person reaches it with their input, as the focus of a session.
+    void changeInteractable(bool interactable) noexcept;
+
+    // Ends the session once the runtime closed its container, such as when the person closes the immersive view.
+    void closeContainer() noexcept;
+
+    // Ends the session once the runtime refused to show its container immersive.
+    void refuseContainer() noexcept;
 
     [[nodiscard]] haylen::xr::SessionClient::State getState() noexcept override {
         return state;
@@ -150,6 +169,7 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] XrSpace findSpace(haylen::xr::SessionClient::Space value);
     void begin();
     void finish();
+    void stopContainer();
     void locateViews();
     void acquireImages();
     void releaseImages();
@@ -188,6 +208,8 @@ class Session final : public haylen::xr::SessionProvider {
     bool frameOpen = false;
     bool rendering = false;
     bool running = false;
+    bool shown = false;
+    bool closing = false;
     std::vector<XrCompositionLayerProjectionView> projected;
     std::vector<const XrCompositionLayerBaseHeader*> frameLayers;
     std::vector<haylen::math::Vec2> bounds;
@@ -199,6 +221,7 @@ class Session final : public haylen::xr::SessionProvider {
     std::unique_ptr<Layers> layers;
     std::unique_ptr<Anchors> anchors;
     std::unique_ptr<Foveation> foveation;
+    std::unique_ptr<Container> container;
 };
 
 } // namespace haylen::platform::openxr

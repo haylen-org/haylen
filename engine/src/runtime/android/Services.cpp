@@ -105,7 +105,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.addCapability(backgroundTime);
     runtime.addCapability(std::make_shared<PluginDisplays>(androidRuntime, androidOutputs));
     runtime.addCapability(std::make_shared<PluginBackgroundTasks>(jni));
-    openxr::Runtime::provide(runtime, OpenXr::makePlatform(std::make_shared<OpenXr>(vm, androidRuntime)));
+    openxr::Runtime::provide(runtime, OpenXr::makePlatform(std::make_shared<OpenXr>(vm, jni, androidRuntime)));
 
     // clang-format off
     const auto system = std::make_shared<SystemService>("android", [androidSystem] { return androidSystem->getInfo(); }, [activity] { return !activity->isTelevision(); }, [] { return true; });

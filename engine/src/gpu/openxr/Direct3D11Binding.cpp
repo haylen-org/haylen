@@ -27,8 +27,8 @@ DeviceRequirements Direct3D11Binding::require(XrInstance instance, XrSystemId sy
     return {.owner = std::string(kOwner), .oldest = oldest, .adapter = adapter};
 }
 
-XrSession Direct3D11Binding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles) {
-    const XrGraphicsBindingD3D11KHR binding{.type = XR_TYPE_GRAPHICS_BINDING_D3D11_KHR, .next = nullptr, .device = toPointer<ID3D11Device*>(handles.device)};
+XrSession Direct3D11Binding::createSession(XrInstance instance, XrSystemId system, const NativeHandles& handles, const void* next) {
+    const XrGraphicsBindingD3D11KHR binding{.type = XR_TYPE_GRAPHICS_BINDING_D3D11_KHR, .next = next, .device = toPointer<ID3D11Device*>(handles.device)};
     return create(instance, system, &binding);
 }
 

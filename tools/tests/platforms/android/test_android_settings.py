@@ -10,7 +10,7 @@ from tests.platforms.android.android_fixture import AndroidFixture
 
 
 class AndroidSettingsTest:
-    """The settings of the Android project that the app chooses through `platforms.android` of `haylen.json`: the features, the attributes of the activity, the limited permissions, the API level it targets, the shrinking of releases, the Gradle properties and the ABIs, with the values that the engine needs held and named with both owners when the app contradicts them."""
+    """The settings of the Android project that the app chooses through `platforms.android` of `haylen.json`: the features, the attributes of the activity, the limited permissions, the API level it targets, the shrinking of releases, the Gradle properties, how a headset starts the app and the ABIs, with the values that the engine needs held and named with both owners when the app contradicts them."""
 
     @staticmethod
     def project(fixture: AndroidFixture, android: dict, document: dict | None = None, name: str = "app") -> tuple[str, str, dict[str, str]]:
@@ -101,6 +101,25 @@ class AndroidSettingsTest:
 
         with pytest.raises(InvalidManifestError, match=re.escape('The key "platforms.android.gradleProperties.android.useAndroidX" is "false", while the Android backend gives "true".')):
             AndroidSettingsTest.project(fixture, {"gradleProperties": {"android.useAndroidX": False}}, name="without")
+
+    def test_a_headset_starts_an_app_of_openxr_as_a_panel_unless_the_app_starts_immersive(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        xr = {"xr": {"openXr": True}}
+        panel, _, _ = AndroidSettingsTest.project(fixture, {}, xr, name="panel")
+        assert 'android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_MANAGED" />' in panel
+        assert 'android:value="2d_panel|immersive" />' in panel
+        assert "IMMERSIVE_HMD" not in panel
+
+        immersive, _, _ = AndroidSettingsTest.project(fixture, {"xrStart": "immersive"}, xr, name="immersive")
+        assert 'android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_UNMANAGED" />' in immersive
+        assert '<category android:name="org.khronos.openxr.intent.category.IMMERSIVE_HMD" />' in immersive
+        assert "2d_panel" not in immersive
+
+        start = fixture.resolve(fixture.app(xr, "inspected")).primary.setting_origins()["android"]["xrStart"]
+        assert start["value"] == "panel"
+        assert "the default of the backend" in start["origin"]
+        with pytest.raises(InvalidManifestError, match=re.escape("platforms.android.xrStart")):
+            AndroidSettingsTest.project(fixture, {"xrStart": "immersive"}, name="flat")
 
     def test_the_app_builds_the_abis_that_it_names_which_the_command_narrows(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

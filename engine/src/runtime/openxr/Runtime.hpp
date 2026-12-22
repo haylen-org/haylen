@@ -65,6 +65,8 @@ class Runtime final : public haylen::xr::RuntimeProvider {
   private:
     [[nodiscard]] Instance* reach();
     [[nodiscard]] std::optional<std::string> findRefusal(haylen::xr::RuntimeClient::Mode mode);
+    [[nodiscard]] bool startsAsPanel() const;
+    [[nodiscard]] Session* findSession(XrSpatialContainerEXT container) const noexcept;
     void listen();
     static void hearPlayer(const core::EmbeddingClient::Report& report);
     void pollEvents();
