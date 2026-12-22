@@ -3308,7 +3308,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: a visibilidade, a seleção e o hover dos nós, os metadados XMP (`KHR_xmp_json_ld`), os acessores em double (`KHR_accessor_float64`, convertidos para float onde vão à GPU) e as cópias do `EXT_mesh_gpu_instancing` desenhadas como o lote do componente `mesh3d` do nó, com `graphics3d.setBatch` no Lua. Faltam `MSFT_lod`, `EXT_lights_image_based`, `EXT_mesh_manifold`, `KHR_animation_pointer` e as outras extensões do card.
+- **Progress:** No `main`: a visibilidade, a seleção e o hover dos nós, `KHR_xmp_json_ld`, `KHR_accessor_float64`, `EXT_mesh_gpu_instancing`, `MSFT_lod`, `EXT_lights_image_based` com a rotação completa e `KHR_animation_pointer` (nós, pesos, visibilidade, câmeras, luzes e materiais por uma faixa de plugin). Faltam `EXT_lights_ies`, `EXT_mesh_manifold`, a mistura das faixas de material para o valor de repouso e as outras extensões do card.
 
 #### Description
 
@@ -15012,7 +15012,7 @@ A metade do tooling (a parte engine de um plugin compilada do fonte e ligada por
 - **Complexity:** 9
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-523](#kb-523), [KB-061](#kb-061)
-- **Progress:** No `main`: o serviço `haylen.gpu.NativeInterop` entrega os objetos nativos do dispositivo, de uma textura e de um buffer e os escopos nativos em todo dispositivo de GPU, e o registro `haylen.gpu.DeviceRequests` deixa plugins pedirem versões, adaptador, bibliotecas, extensões, camadas e recursos antes de o dispositivo começar, ou criarem o dispositivo de Vulkan eles mesmos, com um pedido exigido que falha passando para a próxima API. Faltam o `importImage` dos buffers nativos de cada plataforma, os dados do quadro do renderizador 3D, o `haylen.graphics.Presenter`, o `haylen.platform.FrameDriver` e os taps das saídas.
+- **Progress:** No `main`: o `haylen.gpu.NativeInterop` com os escopos nativos em todo dispositivo, o registro `haylen.gpu.DeviceRequests`, os tipos de buffer de cada plataforma descritos uma vez no contrato com a importação de IOSurface no Metal, as listas de desenho dos plugins que desenham streams de vídeo, o registro `haylen.graphics3d.Antialiasings3D` com os dados do quadro 3D para upscalers e o registro `haylen.graphics.OutputTaps`. Faltam o `haylen.graphics.Presenter`, o `haylen.platform.FrameDriver` e a máscara reativa, a exposição e a cor sem a GUI nos dados do quadro.
 
 #### Description
 
