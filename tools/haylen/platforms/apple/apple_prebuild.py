@@ -33,12 +33,13 @@ class ApplePrebuild:
             output = LibraryBuild.build(self.context, request.source, f"haylen-plugin-{request.id}", f'{request.title} for "{request.target}" on "{architecture}"', folder, options, static=True)
             EnginePartSymbols.check_bitcode(title, output / name)
             joined = folder / "joined.o"
-            self.context.process.run(["xcrun", "ld", "-r", "-arch", architecture, "-all_load", output / name, "-exported_symbol", f"_{request.entry}", "-o", joined])
+            exported = [option for entry in request.entries for option in ("-exported_symbol", f"_{entry}")]
+            self.context.process.run(["xcrun", "ld", "-r", "-arch", architecture, "-all_load", output / name, *exported, "-o", joined])
             local = folder / name
             local.unlink(missing_ok=True)
             self.context.process.run(["xcrun", "libtool", "-static", "-o", local, joined])
             symbols = EnginePartSymbols.parse(self.context.process.capture(["xcrun", "nm", "-P", "-g", "-arch", architecture, local]), underscored=True)
-            EnginePartSymbols.check(title, local, symbols, request.entry)
+            EnginePartSymbols.check(title, local, symbols, request.entries)
             thin.append(local)
 
         library = request.output / f"{xcode.slice}" / name

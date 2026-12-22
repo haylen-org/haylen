@@ -21,11 +21,8 @@ class {{NAME}}Engine final {
     static HaylenResult define(HaylenPluginDefinition* definition);
 
   private:
-    static constexpr std::string_view kId = "{{ID}}";
     static const HaylenPlatformBridgeHandlerTable kHandlerTable;
 
-    static HaylenString text(std::string_view value);
-    static HaylenResult fail(HaylenError* error, std::string_view message);
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
     static HaylenResult update(void* self, const HaylenStageContext* context, HaylenError* error);
@@ -39,7 +36,6 @@ class {{NAME}}Engine final {
     // Answers `{{ID}}.echo` with the message it receives, and sends it to the app again as the `{{ID}}.echoed` event.
     void echo(std::uint64_t call, const nlohmann::json& params) const;
     void resolve(std::uint64_t call, bool ok, std::string_view json) const;
-    HaylenResult write(std::string_view message, HaylenError* error) const;
 
     static {{NAME}}Engine instance;
 

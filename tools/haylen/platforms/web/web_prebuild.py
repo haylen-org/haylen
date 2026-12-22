@@ -64,14 +64,23 @@ class WebPrebuild:
         title = f"static library of {request.title} for the web"
         EnginePartSymbols.check_bitcode(title, archive)
         symbols = EnginePartSymbols.parse(self.context.process.capture([Emscripten.tool("llvm-nm"), "-P", "-g", archive]))
-        EnginePartSymbols.check(title, archive, symbols, request.entry, namespace=EnginePartSymbols.namespace(request.id))
+        EnginePartSymbols.check(title, archive, symbols, request.entries, namespace=EnginePartSymbols.namespace(request.id))
         return archive
 
     def build_side_module(self, request: PrebuildRequest, folder: Path, options: list[object]) -> Path:
-        """Links the position-independent archive into a side module that exports the entry alone, the name that the dynamic runtime preloads."""
+        """Links the position-independent archive into a side module that exports its entries alone, the names that the dynamic runtime preloads."""
         archive = self.build_archive(request, folder, options)
         module = folder / f"libhaylen-plugin-{request.id}.so"
         self.context.terminal.step(f"Linking the side module of {request.title}")
-        command: list[object] = [Emscripten.emcc(), *WebPrebuild.SIDE_MODULE, f"-sEXPORTED_FUNCTIONS=_{request.entry}", "-Wl,--whole-archive", archive, "-Wl,--no-whole-archive", "-o", module]
+        command: list[object] = [
+            Emscripten.emcc(),
+            *WebPrebuild.SIDE_MODULE,
+            "-sEXPORTED_FUNCTIONS=" + ",".join(f"_{entry}" for entry in request.entries),
+            "-Wl,--whole-archive",
+            archive,
+            "-Wl,--no-whole-archive",
+            "-o",
+            module,
+        ]
         self.context.process.run(command)
         return module

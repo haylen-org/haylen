@@ -93,8 +93,21 @@ class PluginManifest:
 
     @property
     def entry(self) -> str:
-        """The entry of the plugin contract that the engine part of the plugin exports, `haylen_plugin_` and the id with underscores."""
+        """The entry of the plugin contract that the engine part of the plugin exports for its plugin of the engine scope, `haylen_plugin_` and the id with underscores."""
         return "haylen_plugin_" + self.id.replace("-", "_")
+
+    @property
+    def process_entry(self) -> str:
+        """The entry of the plugin contract that the engine part of the plugin exports for its plugin of the process scope, the entry of the engine scope followed by `_process`."""
+        return self.entry + "_process"
+
+    @property
+    def engine_entries(self) -> tuple[str, ...]:
+        """The entries that the engine part of the plugin names, the one of the engine scope first, or none for a plugin without an engine part."""
+        engine = self.parts.get(PluginPart.ENGINE)
+        if engine is None:
+            return ()
+        return tuple(str(engine.field(key)) for key in ("entry", "processEntry") if engine.field(key) is not None)
 
     def contract_problem(self, engine: int) -> str | None:
         """The sentence that refuses the plugin when it was written for a newer version of the plugin contract than the one of the engine, with both versions, or nothing when the engine serves it."""
@@ -121,8 +134,10 @@ class PluginManifest:
         for part in self.parts.values():
             problems += self.outside(f'The part "{part.name}" of "parts"', part.platforms or ())
         engine = self.parts.get(PluginPart.ENGINE)
-        if engine is not None and engine.field("entry") != self.entry:
-            problems.append(f'The part "engine" of "parts" names the entry "{engine.field("entry")}", and the entry of the plugin "{self.id}" is "{self.entry}".')
+        for key, expected in (("entry", self.entry), ("processEntry", self.process_entry)):
+            named = None if engine is None else engine.field(key)
+            if named is not None and named != expected:
+                problems.append(f'The part "engine" of "parts" names the entry "{named}" in "{key}", and that entry of the plugin "{self.id}" is "{expected}".')
         for library in self.native:
             problems += self.outside(f'The native library "{library.name}" of "native"', library.platforms)
         has_api = (self.folder / "source" / "init.lua").is_file()

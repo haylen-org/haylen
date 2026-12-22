@@ -59,7 +59,7 @@ class PluginManifestTest:
         assert 'names the parameter "missing" in "${missing}", which "parameters" does not declare.' in message
         assert 'The plugin folder holds Lua in "source/init.lua" or "source/plugin.lua", and "parts" has no part "lua". Add "lua": {} to "parts".' in message
         assert "The plugin depends on itself" in message
-        assert 'The part "engine" of "parts" names the entry "haylen_plugin_scanner", and the entry of the plugin "camera" is "haylen_plugin_camera".' in message
+        assert 'The part "engine" of "parts" names the entry "haylen_plugin_scanner" in "entry", and that entry of the plugin "camera" is "haylen_plugin_camera".' in message
         assert 'The native library "camera" of "native" names "android", which "platforms" does not list.' in message
 
     def test_a_condition_names_a_parameter_with_a_value_on_the_platforms_of_its_contribution_and_values_of_its_type(self, tmp_path):
@@ -170,3 +170,8 @@ class PluginManifestTest:
         with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
         assert "entry" in raised.value.message
+
+    def test_the_process_entry_of_an_engine_part_is_the_entry_of_the_plugin_followed_by_process(self, tmp_path):
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"parts": {"lua": {}, "engine": {"cmake": "engine", "processEntry": "haylen_plugin_lens_process"}}})
+        with pytest.raises(InvalidManifestError, match='"haylen_plugin_lens_process" in "processEntry", and that entry of the plugin "camera" is "haylen_plugin_camera_process"'):
+            PluginManifest.load(folder)

@@ -26,6 +26,6 @@ class AndroidPrebuild:
             maps = PrefixMaps.of_plugin(sdk.manifest.folder, request.plugin, request.id, request.folder)
             options: list[object] = [f"-Dhaylen_DIR={sdk.file(AndroidPlatform.CMAKE_FILE).as_posix()}", *ndk.cmake_options(target.abi), maps.project_include(folder)]
             output = LibraryBuild.build(self.context, request.source, f"haylen-plugin-{request.id}", f'{request.title} for "{target.abi}"', folder, options, static=True)
-            library = elf.localize(f'static library of {request.title} for "{target.abi}"', output / name, request.entry, request.output / f"android-{target.abi}" / name)
+            library = elf.localize(f'static library of {request.title} for "{target.abi}"', output / name, request.entries, request.output / f"android-{target.abi}" / name)
             built.append(PrebuiltLibrary(PrebuiltEnginePart.Kind.STATIC, target, library))
         return tuple(built)

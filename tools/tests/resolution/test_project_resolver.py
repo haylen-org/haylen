@@ -260,21 +260,24 @@ class ProjectResolverTest:
             ("camera-kit", camera.resolve() / "engine", "haylen_plugin_camera_kit", "haylen-plugin-camera-kit")
         ]
         assert [(library.name, library.owner) for library in project.native_libraries] == [("camera-kit", "camera-kit")]
-        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": [], "prebuilt": []}]
+        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "processEntry": None, "chooses": [], "prebuilt": []}]
 
-    def test_a_part_of_the_process_takes_the_services_that_the_app_chooses_it_for(self, tmp_path):
+    def test_the_plugin_of_the_process_of_a_part_takes_the_services_that_the_app_chooses_it_for(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         choose = {"haylen.platform.Clipboard": "studio", "haylen.core.Executor": "studio", "haylen.physics2d.Backends2D": "maps"}
         app = fixture.app({"plugins": {"studio": {}, "maps": {}}, "engine": {"choose": choose}})
-        for plugin, scope in (("studio", "process"), ("maps", "engine")):
-            folder = fixture.plugin(app, plugin, {"parts": {"lua": {}, "engine": {"cmake": "engine", "entry": f"haylen_plugin_{plugin}", "scope": scope}}})
+        for plugin, key, entry in (("studio", "processEntry", "haylen_plugin_studio_process"), ("maps", "entry", "haylen_plugin_maps")):
+            folder = fixture.plugin(app, plugin, {"parts": {"lua": {}, "engine": {"cmake": "engine", key: entry}}})
             (folder / "engine").mkdir()
             (folder / "engine" / "CMakeLists.txt").write_text("", encoding="utf-8")
 
         parts = fixture.resolve(app).primary.engine_parts
 
-        assert [(part.id, part.scope, part.chooses) for part in parts] == [("studio", "process", ("haylen.platform.Clipboard", "haylen.core.Executor")), ("maps", "engine", ())]
+        assert [(part.id, part.entries, part.chooses) for part in parts] == [
+            ("studio", ("haylen_plugin_studio_process",), ("haylen.platform.Clipboard", "haylen.core.Executor")),
+            ("maps", ("haylen_plugin_maps",), ()),
+        ]
 
     def test_takes_the_prebuilt_slices_of_each_architecture_and_refuses_another_contract_and_other_bytes(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
@@ -289,7 +292,9 @@ class ProjectResolverTest:
         files = [[part.path(library.file).read_bytes() for part in project.engine_parts for library in part.slices] for project in both.projects]
         assert files == [[b"arm"], [b"intel"]]
         assert both.primary.engine_parts[0].cmake is None
-        assert both.primary.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": [], "prebuilt": ["fakeos-arm64-device static"]}]
+        assert both.primary.describe()["engineParts"] == [
+            {"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "processEntry": None, "chooses": [], "prebuilt": ["fakeos-arm64-device static"]}
+        ]
 
         (camera / "engine" / "arm64.a").write_bytes(b"changed")
         with pytest.raises(DamagedFileError, match=re.escape("holds other bytes than")):
@@ -318,7 +323,7 @@ class ProjectResolverTest:
             (folder / f"{architecture}.a").write_bytes(content)
             target = Target(name="fake", system="fakeos", environment=TargetEnvironment.DEVICE, architectures={architecture: f"fake-{architecture}"}, toolchain="fakecc", minimum_system_version="1.0")
             slices.append(PrebuiltEnginePart.Slice.of(target, PrebuiltEnginePart.Kind.STATIC, folder, folder / f"{architecture}.a"))
-        binaries = PrebuiltEnginePart(folder=folder, contract=contract, id="camera-kit", version=Version.parse("1.0.0"), entry="haylen_plugin_camera_kit", slices=tuple(slices))
+        binaries = PrebuiltEnginePart(folder=folder, contract=contract, id="camera-kit", version=Version.parse("1.0.0"), entries=("haylen_plugin_camera_kit",), slices=tuple(slices))
         binaries.write()
         return binaries
 

@@ -19,7 +19,10 @@ class EnginePartListTest:
         (folder / "src").mkdir()
         return AppManifest.load(folder)
 
-    PARTS = (EnginePart("camera-kit", "haylen_plugin_camera_kit", Path("/plugins/camera-kit/engine"), None, ()), EnginePart("maps", "haylen_plugin_maps", Path("/plugins/maps/engine"), None, ()))
+    PARTS = (
+        EnginePart("camera-kit", "haylen_plugin_camera_kit", None, Path("/plugins/camera-kit/engine"), None, ()),
+        EnginePart("maps", "haylen_plugin_maps", None, Path("/plugins/maps/engine"), None, ()),
+    )
 
     def test_lists_the_entries_of_the_engine_parts_in_load_order(self, tmp_path):
         source = EnginePartList.source(EnginePartListTest.PARTS, (), EnginePartListTest.cpp_app(tmp_path))
@@ -28,15 +31,16 @@ class EnginePartListTest:
         assert 'static constexpr std::array<Entry, 2> kEntries{{{"camera-kit", &haylen_plugin_camera_kit}, {"maps", &haylen_plugin_maps}}};' in source
         assert "std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {" in source
 
-    def test_lists_a_part_of_the_process_with_its_scope_and_the_services_chosen_for_it(self, tmp_path):
-        studio = EnginePart("studio-clipboard", "haylen_plugin_studio_clipboard", Path("/plugins/studio-clipboard/engine"), None, (), "process", ("haylen.platform.Clipboard",))
-        timer = EnginePart("timer", "haylen_plugin_timer", Path("/plugins/timer/engine"), None, (), "process")
+    def test_lists_the_plugins_of_the_process_with_their_scope_and_the_services_chosen_for_them(self, tmp_path):
+        studio = EnginePart("studio-clipboard", None, "haylen_plugin_studio_clipboard_process", Path("/plugins/studio-clipboard/engine"), None, (), ("haylen.platform.Clipboard",))
+        timer = EnginePart("timer", "haylen_plugin_timer", "haylen_plugin_timer_process", Path("/plugins/timer/engine"), None, ())
 
         source = EnginePartList.source((studio, timer), (), EnginePartListTest.cpp_app(tmp_path))
 
         assert '    static constexpr std::array<std::string_view, 1> kStudioClipboardChooses{"haylen.platform.Clipboard"};' in source
+        assert 'extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_timer_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition);' in source
         assert (
-            '{"studio-clipboard", &haylen_plugin_studio_clipboard, haylen::core::PluginDefinition::Scope::Process, kStudioClipboardChooses}, {"timer", &haylen_plugin_timer, haylen::core::PluginDefinition::Scope::Process}'
+            '{"studio-clipboard", &haylen_plugin_studio_clipboard_process, haylen::core::PluginDefinition::Scope::Process, kStudioClipboardChooses}, {"timer", &haylen_plugin_timer}, {"timer", &haylen_plugin_timer_process, haylen::core::PluginDefinition::Scope::Process}'
             in source
         )
 

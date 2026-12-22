@@ -32,7 +32,7 @@ class SharedEnginePart:
 
         file = HostNativeLibraries.SHARED_LIBRARIES[target.system].format(name=name)
         title = f'shared library of {request.title} for "{target.system}" on "{target.architecture}"'
-        self.check(title, output / file, target.system, request.entry)
+        self.check(title, output / file, target.system, request.entries)
         destination = request.output / f"{target.system}-{target.architecture}"
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copy2(output / file, destination / file)
@@ -41,16 +41,16 @@ class SharedEnginePart:
         shutil.copy2(output / f"{name}.lib", destination / f"{name}.lib")
         return PrebuiltLibrary(PrebuiltEnginePart.Kind.SHARED, target, destination / file, destination / f"{name}.lib")
 
-    def check(self, title: str, library: Path, system: str, entry: str) -> None:
+    def check(self, title: str, library: Path, system: str, entries: tuple[str, ...]) -> None:
         """Checks the symbols of the library with the tools of its system: the export table of a DLL, the dynamic symbols of an ELF library and the external symbols of a Mach-O library."""
         if system == "windows":
-            EnginePartSymbols.check_exports(title, library, PeExports.names(library), entry)
+            EnginePartSymbols.check_exports(title, library, PeExports.names(library), entries)
             return
         if system == "linux":
             nm = LinuxToolchain.tool(LinuxToolchain.NM)
             ElfStaticPart(self.context.process, LinuxToolchain.tool(LinuxToolchain.LLD), LinuxToolchain.tool(LinuxToolchain.OBJCOPY), LinuxToolchain.tool(LinuxToolchain.ARCHIVER), nm).check_shared(
-                title, library, entry
+                title, library, entries
             )
             return
         symbols = EnginePartSymbols.parse(self.context.process.capture(["xcrun", "nm", "-P", "-g", library]), underscored=True)
-        EnginePartSymbols.check(title, library, symbols, entry)
+        EnginePartSymbols.check(title, library, symbols, entries)

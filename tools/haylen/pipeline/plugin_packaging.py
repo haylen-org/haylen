@@ -55,7 +55,7 @@ class PluginPackaging:
                 raise InvalidOptionError(f'The backend "{backend.description.name}" of "{target}" builds no prebuilt engine parts.')
             request = PrebuildRequest(
                 id=manifest.id,
-                entry=manifest.entry,
+                entries=manifest.engine_entries,
                 plugin=manifest.folder,
                 source=manifest.folder / relative,
                 target=target,
@@ -83,7 +83,7 @@ class PluginPackaging:
             )
         Folders.remove(folder)
         folder.mkdir(parents=True)
-        return PrebuiltEnginePart(folder=folder.resolve(), contract=contract, id=manifest.id, version=manifest.version, entry=manifest.entry, slices=())
+        return PrebuiltEnginePart(folder=folder.resolve(), contract=contract, id=manifest.id, version=manifest.version, entries=manifest.engine_entries, slices=())
 
     @staticmethod
     def copy(manifest: PluginManifest, relative: str, output: Path) -> None:

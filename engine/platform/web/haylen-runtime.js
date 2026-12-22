@@ -380,7 +380,7 @@ class HaylenSockets {
     }
 }
 
-// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so.
+// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so.
 class HaylenPluginLibraries {
     static kFolder = "/haylen-plugins";
     static kList = "/haylen-plugins/plugins.json";
@@ -388,7 +388,7 @@ class HaylenPluginLibraries {
     static prepare(libraries) {
         Module.preRun.push(() => {
             FS.mkdirTree(HaylenPluginLibraries.kFolder);
-            const plugins = libraries.map((library) => HaylenPluginLibraries.preload(library));
+            const plugins = libraries.flatMap((library) => HaylenPluginLibraries.preload(library));
             FS.writeFile(HaylenPluginLibraries.kList, JSON.stringify({ plugins }));
         });
     }
@@ -396,8 +396,16 @@ class HaylenPluginLibraries {
     // The preload holds the start of the app until the module downloaded and compiled.
     static preload(library) {
         const name = "libhaylen-plugin-" + library.id + ".so";
+        const path = HaylenPluginLibraries.kFolder + "/" + name;
         FS.createPreloadedFile(HaylenPluginLibraries.kFolder, name, library.url, true, false);
-        return { id: library.id, library: HaylenPluginLibraries.kFolder + "/" + name, entry: library.entry };
+        const plugins = [];
+        if (library.entry !== undefined) {
+            plugins.push({ id: library.id, library: path, entry: library.entry, scope: "engine", chooses: [] });
+        }
+        if (library.processEntry !== undefined) {
+            plugins.push({ id: library.id, library: path, entry: library.processEntry, scope: "process", chooses: library.chooses ?? [] });
+        }
+        return plugins;
     }
 }
 

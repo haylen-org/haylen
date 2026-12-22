@@ -109,7 +109,7 @@ class PrebuiltEnginePart:
     contract: int
     id: str
     version: Version
-    entry: str
+    entries: tuple[str, ...]
     slices: tuple[PrebuiltEnginePart.Slice, ...]
 
     @staticmethod
@@ -132,7 +132,7 @@ class PrebuiltEnginePart:
             contract=int(document["contract"]),
             id=str(document["id"]),
             version=Version.parse(document["version"]),
-            entry=str(document["entry"]),
+            entries=tuple(str(entry) for entry in document["entries"]),
             slices=tuple(PrebuiltEnginePart.Slice.parse(entry) for entry in document["slices"]),
         )
 
@@ -154,7 +154,7 @@ class PrebuiltEnginePart:
     def with_slices(self, slices: tuple[PrebuiltEnginePart.Slice, ...]) -> PrebuiltEnginePart:
         """The binaries with new slices, which take the place of the slices they replace."""
         kept = tuple(known for known in self.slices if not any(slice.replaces(known) for slice in slices))
-        return PrebuiltEnginePart(folder=self.folder, contract=self.contract, id=self.id, version=self.version, entry=self.entry, slices=(*kept, *slices))
+        return PrebuiltEnginePart(folder=self.folder, contract=self.contract, id=self.id, version=self.version, entries=self.entries, slices=(*kept, *slices))
 
     def check(self, slice: PrebuiltEnginePart.Slice) -> None:
         """Fails when a file of a slice is missing or holds other bytes than the packaging recorded."""
@@ -179,7 +179,7 @@ class PrebuiltEnginePart:
             "contract": self.contract,
             "id": self.id,
             "version": self.version.text,
-            "entry": self.entry,
+            "entries": list(self.entries),
             "slices": [slice.describe() for slice in self.slices],
         }
         (self.folder / PrebuiltEnginePart.FILE).write_text(json.dumps(document, indent=4) + "\n", encoding="utf-8")

@@ -7,7 +7,7 @@
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
-        "engine": {"cmake": "engine", "entry": "haylen_plugin_{{SYMBOL}}"},
+        "engine": {"cmake": "engine", "entry": "haylen_plugin_{{SYMBOL}}", "processEntry": "haylen_plugin_{{SYMBOL}}_process"},
         "apple": {"class": "{{NAME}}Plugin", "sources": "apple"},
         "android": {"module": "android", "class": "{{KOTLIN_PACKAGE}}.{{NAME}}Plugin"},
         "web": {"module": "web/{{ID}}.js"}

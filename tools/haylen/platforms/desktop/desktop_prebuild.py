@@ -42,5 +42,5 @@ class DesktopPrebuild:
             LinuxToolchain.tool(LinuxToolchain.NM),
         )
         name = f"libhaylen-plugin-{request.id}.a"
-        library = elf.localize(f'static library of {request.title} for "{target.architecture}"', output / name, request.entry, request.output / f"linux-{target.architecture}" / name)
+        library = elf.localize(f'static library of {request.title} for "{target.architecture}"', output / name, request.entries, request.output / f"linux-{target.architecture}" / name)
         return PrebuiltLibrary(PrebuiltEnginePart.Kind.STATIC, target, library)

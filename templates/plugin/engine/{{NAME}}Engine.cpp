@@ -1,5 +1,7 @@
 #include "{{NAME}}Engine.hpp"
 
+#include "{{NAME}}Contract.hpp"
+
 #include <algorithm>
 #include <exception>
 #include <span>
@@ -27,19 +29,19 @@ HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
+        instance.requirements[index] = {.service = {{NAME}}Contract::text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
     instance.requirements[4].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     instance.hook = {};
-    instance.hook.stage = text("haylen.stage.update");
+    instance.hook.stage = {{NAME}}Contract::text("haylen.stage.update");
     instance.hook.run = &{{NAME}}Engine::update;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
     definition->scope = HAYLEN_PLUGIN_SCOPE_ENGINE;
-    definition->id = text(kId);
-    definition->name = text("{{TITLE}}");
-    definition->version = text("1.0.0");
+    definition->id = {{NAME}}Contract::text({{NAME}}Contract::kId);
+    definition->name = {{NAME}}Contract::text("{{TITLE}}");
+    definition->version = {{NAME}}Contract::text("1.0.0");
     definition->requirements = instance.requirements.data();
     definition->requirementCount = instance.requirements.size();
     definition->stages = &instance.hook;
@@ -48,18 +50,6 @@ HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
     definition->start = &{{NAME}}Engine::start;
     definition->stop = &{{NAME}}Engine::stop;
     return HAYLEN_RESULT_OK;
-}
-
-HaylenString {{NAME}}Engine::text(std::string_view value) {
-    return {value.data(), value.size()};
-}
-
-HaylenResult {{NAME}}Engine::fail(HaylenError* error, std::string_view message) {
-    if (error != nullptr && error->write != nullptr) {
-        error->write(error->user, text(message), text({}));
-    }
-
-    return HAYLEN_RESULT_FAILED;
 }
 
 // Every engine counts its own frames, since an app that restarts starts a new engine.
@@ -91,7 +81,7 @@ HaylenResult {{NAME}}Engine::update(void* self, const HaylenStageContext* contex
     if (plugin->frames != 1) {
         return HAYLEN_RESULT_OK;
     }
-    return plugin->write("The engine part of {{TITLE}} updated the first frame of the engine.", error);
+    return {{NAME}}Contract::write(plugin->log, "The engine part of {{TITLE}} updated the first frame of the engine.", error);
 }
 
 // The engine hands JSON text, which the handler reads without letting an exception cross the contract.
@@ -102,7 +92,7 @@ HaylenResult {{NAME}}Engine::call(void* self, const HaylenPlatformNativeCallsCal
         plugin->echo(call->id, nlohmann::json::parse(params, nullptr, false));
         return HAYLEN_RESULT_OK;
     } catch (const std::exception& failure) {
-        return fail(error, failure.what());
+        return {{NAME}}Contract::fail(error, failure.what());
     }
 }
 
@@ -121,7 +111,7 @@ bool {{NAME}}Engine::hasPlatformPart() const {
     }
 
     const std::span ids(plugins.ids, plugins.idsCount);
-    return std::ranges::any_of(ids, [](HaylenString id) { return std::string_view(id.data, id.size) == kId; });
+    return std::ranges::any_of(ids, [](HaylenString id) { return std::string_view(id.data, id.size) == {{NAME}}Contract::kId; });
 }
 
 // Adds the handler under an owner that ends when the engine stops the part.
@@ -135,7 +125,7 @@ HaylenResult {{NAME}}Engine::addHandler(HaylenError* error) {
 
     HaylenHandle handle = 0;
     const HaylenObject handler{&kHandlerTable, this};
-    return static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, text("{{ID}}.echo"), handler, owner, &handle, error);
+    return static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, {{NAME}}Contract::text("{{ID}}.echo"), handler, owner, &handle, error);
 }
 
 void {{NAME}}Engine::echo(std::uint64_t call, const nlohmann::json& params) const {
@@ -150,8 +140,8 @@ void {{NAME}}Engine::echo(std::uint64_t call, const nlohmann::json& params) cons
     const std::string json = echoed.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     HaylenPlatformNativeRepliesEvent event{};
     event.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
-    event.name = text("{{ID}}.echoed");
-    event.payload = text(json);
+    event.name = {{NAME}}Contract::text("{{ID}}.echoed");
+    event.payload = {{NAME}}Contract::text(json);
     static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->emit(replies.self, &event, nullptr);
     resolve(call, true, json);
 }
@@ -161,22 +151,8 @@ void {{NAME}}Engine::resolve(std::uint64_t call, bool ok, std::string_view json)
     reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
     reply.id = call;
     reply.ok = ok;
-    reply.value = text(json);
+    reply.value = {{NAME}}Contract::text(json);
     static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, nullptr);
-}
-
-HaylenResult {{NAME}}Engine::write(std::string_view message, HaylenError* error) const {
-    HaylenCoreLogContext context{};
-    context.header.type = HAYLEN_CORE_LOG_CONTEXT_TYPE;
-    context.plugin = text(kId);
-
-    HaylenCoreLogRecord record{};
-    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
-    record.header.next = &context.header;
-    record.level = HAYLEN_CORE_LOG_LEVEL_INFO;
-    record.message = text(message);
-    const auto* table = static_cast<const HaylenCoreLogTable*>(log.table);
-    return table->write(log.self, &record, error);
 }
 
 } // namespace {{SYMBOL}}

@@ -5,7 +5,7 @@ project({{ID}}-tests LANGUAGES CXX)
 find_package(haylen CONFIG REQUIRED)
 add_subdirectory(../engine engine)
 
-add_executable(haylen-plugin-{{ID}}-tests {{NAME}}EngineTests.cpp)
+add_executable(haylen-plugin-{{ID}}-tests {{NAME}}EngineTests.cpp {{NAME}}ProcessTests.cpp)
 target_link_libraries(haylen-plugin-{{ID}}-tests PRIVATE haylen-plugin-{{ID}} haylen::test)
 target_compile_features(haylen-plugin-{{ID}}-tests PRIVATE cxx_std_20)
 set_target_properties(haylen-plugin-{{ID}}-tests PROPERTIES CXX_EXTENSIONS OFF)

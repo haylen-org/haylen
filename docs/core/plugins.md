@@ -560,7 +560,7 @@ Every plugin has a scope.
 
 The plugins of the process come from two places, which the process adds after the plugin of the runtime of its platform as it launches, before any package opens:
 
-- The engine parts of the plugins of the app whose `plugin.json` names `"scope": "process"` in its [`engine` part](../reference/plugin-json.md#parts), in any language that calls C, which the executable links in through `core::AppPlugins` with their scope, or the player loads from the list of `--plugins`. The `choose` of the `engine` section of `haylen.json` that names such a plugin travels with its entry, since `haylen.json` is read only once the package opens, so the process gives the plugin the services that the app chooses it for, and every engine leaves those choices to the process.
+- The engine parts of the plugins of the app whose `plugin.json` names a `processEntry` in its [`engine` part](../reference/plugin-json.md#parts), in any language that calls C, which the executable links in through `core::AppPlugins` with their scope, or the player loads from the list of `--plugins`. The `choose` of the `engine` section of `haylen.json` that names such a plugin travels with its process entry, since `haylen.json` is read only once the package opens, so the process gives the plugin the services that the app chooses it for, and every engine leaves those choices to the process.
 - `Application::configureProcess`, a static function that the executable defines next to `Application::create`. The Lua player defines it for Lua apps, and a C++ app defines it in its own sources, even when it adds nothing.
 
 ```cpp

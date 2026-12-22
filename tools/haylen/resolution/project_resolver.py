@@ -344,7 +344,7 @@ class ProjectResolver:
             if part is None or part.field("prebuilt") is None:
                 continue
             binaries = PrebuiltEnginePart.load(plugin.folder / str(part.field("prebuilt")))
-            if (binaries.id, binaries.entry) != (plugin.id, plugin.manifest.entry):
+            if (binaries.id, binaries.entries) != (plugin.id, plugin.manifest.engine_entries):
                 raise InvalidManifestError(
                     f'The prebuilt engine part `{binaries.origin}` belongs to the plugin "{binaries.id}", and the plugin "{plugin.id}" names it. Package the engine part of "{plugin.id}" with "haylen plugin package".',
                     origin=plugin.manifest.origin,
@@ -359,21 +359,23 @@ class ProjectResolver:
 
     @staticmethod
     def engine_parts(app: AppManifest, plugins: tuple[ResolvedPlugin, ...], prebuilt: Mapping[str, PrebuiltEnginePart], target: Target) -> tuple[EnginePart, ...]:
-        """Returns the engine parts of the plugins that apply to the target of one architecture, in load order, which the app links and hands the engine, each prebuilt one with its slices of the target after their files were checked, and each part of the process with the services that the `choose` of the `engine` section of `haylen.json` gives it, since the plugins of the process start before the engine reads `haylen.json`."""
+        """Returns the engine parts of the plugins that apply to the target of one architecture, in load order, which the app links and hands the engine, each prebuilt one with its slices of the target after their files were checked, and each part with a plugin of the process scope with the services that the `choose` of the `engine` section of `haylen.json` gives that plugin, since the plugins of the process start before the engine reads `haylen.json`."""
         choices = {str(service): str(chosen) for service, chosen in app.section("engine").get("choose", {}).items()}
         parts = []
         for plugin in plugins:
             part = plugin.part(PluginPart.ENGINE)
             if part is None:
                 continue
-            scope = part.field("scope") or "engine"
-            chooses = tuple(service for service, chosen in choices.items() if chosen == plugin.id) if scope == "process" else ()
+            entry = part.field("entry")
+            process = part.field("processEntry")
+            chooses = tuple(service for service, chosen in choices.items() if chosen == plugin.id) if process is not None else ()
+            entries = (None if entry is None else str(entry), None if process is None else str(process))
             binaries = prebuilt.get(plugin.id)
             if binaries is None:
-                parts.append(EnginePart(plugin.id, plugin.manifest.entry, plugin.folder / str(part.field("cmake")), None, (), scope, chooses))
+                parts.append(EnginePart(plugin.id, *entries, plugin.folder / str(part.field("cmake")), None, (), chooses))
                 continue
             slices = ProjectResolver.prebuilt_slices(binaries, target)
-            parts.append(EnginePart(plugin.id, plugin.manifest.entry, None, binaries, slices, scope, chooses))
+            parts.append(EnginePart(plugin.id, *entries, None, binaries, slices, chooses))
         return tuple(parts)
 
     @staticmethod

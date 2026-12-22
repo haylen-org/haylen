@@ -4,7 +4,7 @@ from haylen.model.engine_part import EnginePart
 
 
 class EnginePartList:
-    """Writes `HaylenAppPlugins.cpp`, which every app of every backend compiles once: the definition of `haylen::core::AppPlugins::getEntries` with the id and the entry of the plugin contract of every engine part that the app links, in load order, each declared with `HAYLEN_PLUGIN_EXPORT` as its definition is, which the engine adds to the plugin set of every engine after its built-in plugins, or, for a part of the process scope with the services that `haylen.json` chooses it for, to the plugins of the process after the plugin of the runtime, the definition of `haylen::core::AppPlugins::getBuiltIns` with the optional built-in plugins that the app keeps, for an app that runs Lua the definition of `haylen::lua::AppModules::getEntries` with their Lua modules, so the link of the app takes the code of those plugins alone, and for the app of a language runtime the application of its program, which links no Lua and plays only the apps that the runtime of its kind makes."""
+    """Writes `HaylenAppPlugins.cpp`, which every app of every backend compiles once: the definition of `haylen::core::AppPlugins::getEntries` with the id and the entries of the plugin contract of every engine part that the app links, in load order, each declared with `HAYLEN_PLUGIN_EXPORT` as its definition is, whose plugin of the engine scope the engine adds to the plugin set of every engine after its built-in plugins, and whose plugin of the process scope, with the services that `haylen.json` chooses it for, the process adds to the plugins of the process after the plugin of the runtime, the definition of `haylen::core::AppPlugins::getBuiltIns` with the optional built-in plugins that the app keeps, for an app that runs Lua the definition of `haylen::lua::AppModules::getEntries` with their Lua modules, so the link of the app takes the code of those plugins alone, and for the app of a language runtime the application of its program, which links no Lua and plays only the apps that the runtime of its kind makes."""
 
     FILE = "HaylenAppPlugins.cpp"
 
@@ -26,14 +26,14 @@ class EnginePartList:
             *includes,
             "",
         ]
-        lines += [f'extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult {part.entry}(const HaylenKernel* kernel, HaylenPluginDefinition* definition);' for part in parts]
+        lines += [f'extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult {entry}(const HaylenKernel* kernel, HaylenPluginDefinition* definition);' for part in parts for entry in part.entries]
         if parts:
             lines.append("")
         lines += EnginePartList.function(
             "std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries()",
             "Entry",
             "kEntries",
-            [EnginePartList.entry(part) for part in parts],
+            [entry for part in parts for entry in EnginePartList.entries(part)],
             EnginePartList.choices(parts),
         )
         lines += EnginePartList.function(
@@ -67,24 +67,25 @@ class EnginePartList:
         ]
 
     @staticmethod
-    def entry(part: EnginePart) -> str:
-        """The entry of one engine part, which names its scope and its chosen services only for a part of the process."""
-        if part.scope != "process":
-            return f'{{"{part.id}", &{part.entry}}}'
-        chooses = f", {EnginePartList.choices_name(part)}" if part.chooses else ""
-        return f'{{"{part.id}", &{part.entry}, haylen::core::PluginDefinition::Scope::Process{chooses}}}'
+    def entries(part: EnginePart) -> list[str]:
+        """The entries of one engine part, its plugin of the engine scope first, and its plugin of the process scope with that scope and its chosen services."""
+        entries = [] if part.entry is None else [f'{{"{part.id}", &{part.entry}}}']
+        if part.process_entry is not None:
+            chooses = f", {EnginePartList.choices_name(part)}" if part.chooses else ""
+            entries.append(f'{{"{part.id}", &{part.process_entry}, haylen::core::PluginDefinition::Scope::Process{chooses}}}')
+        return entries
 
     @staticmethod
     def choices_name(part: EnginePart) -> str:
-        """The constant with the services that `haylen.json` chooses a part of the process for, such as `kStudioClipboardChooses`."""
+        """The constant with the services that `haylen.json` chooses the plugin of the process scope of a part for, such as `kStudioClipboardChooses`."""
         return "k" + "".join(word.capitalize() for word in part.id.split("-")) + "Chooses"
 
     @staticmethod
     def choices(parts: tuple[EnginePart, ...]) -> list[str]:
-        """The lines of the constants with the chosen services of the parts of the process, which their entries point to."""
+        """The lines of the constants with the chosen services of the plugins of the process scope, which their entries point to."""
         lines = []
         for part in parts:
-            if part.scope == "process" and part.chooses:
+            if part.process_entry is not None and part.chooses:
                 services = ", ".join(f'"{service}"' for service in part.chooses)
                 lines.append(f"    static constexpr std::array<std::string_view, {len(part.chooses)}> {EnginePartList.choices_name(part)}{{{services}}};")
         return lines

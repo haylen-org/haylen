@@ -55,14 +55,14 @@
                     "type": "object",
                     "description": "The C or C++ code of the plugin that joins the plugin set through the plugin contract: a CMake project whose target haylen-plugin-<id> the backend builds against the SDK and links into the app, statically on every target but the players of the SDK, which load it as a shared library, or the prebuilt binaries that haylen plugin package writes for each target.",
                     "additionalProperties": false,
-                    "required": ["entry"],
                     "oneOf": [{"required": ["cmake"]}, {"required": ["prebuilt"]}],
+                    "anyOf": [{"required": ["entry"]}, {"required": ["processEntry"]}],
                     "properties": {
                         "platforms": {"$ref": "#/$defs/platforms"},
                         "cmake": {"$ref": "#/$defs/path", "description": "The folder of the CMake project of the library."},
                         "prebuilt": {"$ref": "#/$defs/path", "description": "The folder of the prebuilt binaries, whose haylen-engine-part.json lists them by target."},
-                        "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "The entry of the plugin contract, haylen_plugin_ followed by the id of the plugin with underscores, which fills the definition of the plugin."},
-                        "scope": {"enum": ["engine", "process"], "description": "Whether the plugin starts with each engine, the default, or once with the process before its first app, which lets it provide, wrap or take the services of the platform and the executor of the jobs of every engine. The definition of the plugin names the same scope."}
+                        "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "The entry of the plugin of the engine scope, haylen_plugin_ followed by the id of the plugin with underscores, which fills the definition of the plugin that starts with each engine."},
+                        "processEntry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*_process$", "description": "The entry of the plugin of the process scope, the entry of the engine scope followed by _process, which fills the definition of the plugin that starts once with the process before its first app, which lets it provide, wrap or take the services of the platform and the executor of the jobs of every engine."}
                     }
                 },
                 "apple": {

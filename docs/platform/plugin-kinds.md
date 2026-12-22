@@ -134,7 +134,7 @@ The engine part of a plugin reaches every subsystem through the services and reg
 | Lua | Modules of the plugin, replacements of modules of the engine, searchers of modules and autoloads. | `haylen.lua.Modules`, `Searchers`, `Autoloads` |
 | Content keys | The keys that open a protected release, such as the keys that an online service gives once the player signed in. | `haylen.content.KeyProviders` |
 
-A plugin of the process scope starts once in the process before the first app and outlives every engine, such as a plugin that gives content keys or follows the launch phases of the platform, as [Scopes](../core/plugins.md#scopes) explains.
+A plugin of the process scope, which the `processEntry` of the engine part of `plugin.json` names, starts once in the process before the first app and outlives every engine, such as a plugin that gives content keys or follows the launch phases of the platform, as [Scopes](../core/plugins.md#scopes) explains.
 
 ## Kinds that change how apps are made
 

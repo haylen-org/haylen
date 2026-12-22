@@ -7,15 +7,20 @@ from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 
 @dataclass(frozen=True)
 class EnginePart:
-    """The engine part of a plugin that applies to one target: the id of the plugin, the entry of the plugin contract that the generated list of the app hands the engine, either the folder of its CMake project, whose target `haylen-plugin-<id>` the backend builds, or the prebuilt slices of the target, by kind, whose files the resolution already checked, its scope, `engine` or `process`, and the services that the `choose` of the `engine` section of `haylen.json` gives a part of the process, which joins the plugins of the process before any package opens."""
+    """The engine part of a plugin that applies to one target: the id of the plugin, the entries of the plugin contract that the generated list of the app hands the engine, the one of its plugin of the engine scope and the one of its plugin of the process scope, at least one of them, either the folder of its CMake project, whose target `haylen-plugin-<id>` the backend builds, or the prebuilt slices of the target, by kind, whose files the resolution already checked, and the services that the `choose` of the `engine` section of `haylen.json` gives its plugin of the process scope, which joins the plugins of the process before any package opens."""
 
     id: str
-    entry: str
+    entry: str | None
+    process_entry: str | None
     cmake: Path | None
     prebuilt: PrebuiltEnginePart | None
     slices: tuple[PrebuiltEnginePart.Slice, ...]
-    scope: str = "engine"
     chooses: tuple[str, ...] = ()
+
+    @property
+    def entries(self) -> tuple[str, ...]:
+        """The entries that the library of the part exports, the one of the engine scope first."""
+        return tuple(entry for entry in (self.entry, self.process_entry) if entry is not None)
 
     @property
     def target(self) -> str:

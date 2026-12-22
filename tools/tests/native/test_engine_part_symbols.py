@@ -45,7 +45,7 @@ class EnginePartSymbolsTest:
     def test_names_every_global_symbol_besides_the_entry_and_every_need_of_the_engine_or_lua(self):
         symbols = EnginePartSymbols.parse("haylen_plugin_maps T\nzstd_compress T\n_ZN6haylen4core6Engine5frameEv U\nlua_pushnumber U\nmemcpy U\nweak_helper W\n")
 
-        problems = EnginePartSymbols.problems(symbols, "haylen_plugin_maps")
+        problems = EnginePartSymbols.problems(symbols, ("haylen_plugin_maps",))
 
         assert len(problems) == 3
         assert '"zstd_compress"' in problems[0]
@@ -55,20 +55,20 @@ class EnginePartSymbolsTest:
     def test_on_the_web_takes_the_global_symbols_of_the_namespace_of_the_plugin(self):
         symbols = EnginePartSymbols.parse("haylen_plugin_camera_scanner T\n_ZN14camera_scanner6Reader4readEv T\n_ZN4zstd8compressEv T\n")
 
-        problems = EnginePartSymbols.problems(symbols, "haylen_plugin_camera_scanner", namespace=EnginePartSymbols.namespace("camera-scanner"))
+        problems = EnginePartSymbols.problems(symbols, ("haylen_plugin_camera_scanner",), namespace=EnginePartSymbols.namespace("camera-scanner"))
 
         assert len(problems) == 1
         assert '"_ZN4zstd8compressEv" outside the C++ namespace "camera_scanner"' in problems[0]
 
     def test_a_binary_without_the_entry_fails(self, tmp_path: Path):
         with pytest.raises(BuildError, match='does not define the entry "haylen_plugin_maps"'):
-            EnginePartSymbols.check("static library", tmp_path / "libmaps.a", EnginePartSymbols.parse("other T\n"), "haylen_plugin_maps")
+            EnginePartSymbols.check("static library", tmp_path / "libmaps.a", EnginePartSymbols.parse("other T\n"), ("haylen_plugin_maps",))
 
     def test_a_shared_library_exports_the_entry_alone(self, tmp_path: Path):
-        EnginePartSymbols.check_exports("DLL", tmp_path / "maps.dll", ["haylen_plugin_maps"], "haylen_plugin_maps")
+        EnginePartSymbols.check_exports("DLL", tmp_path / "maps.dll", ["haylen_plugin_maps", "haylen_plugin_maps_process"], ("haylen_plugin_maps", "haylen_plugin_maps_process"))
 
-        with pytest.raises(BuildError, match='exports "helper" besides the entry'):
-            EnginePartSymbols.check_exports("DLL", tmp_path / "maps.dll", ["haylen_plugin_maps", "helper"], "haylen_plugin_maps")
+        with pytest.raises(BuildError, match='exports "helper" besides its entries'):
+            EnginePartSymbols.check_exports("DLL", tmp_path / "maps.dll", ["haylen_plugin_maps", "helper"], ("haylen_plugin_maps",))
 
     def test_finds_the_members_of_llvm_bitcode_by_short_and_long_names(self, tmp_path: Path):
         archive = tmp_path / "libmaps.a"

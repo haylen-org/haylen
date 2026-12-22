@@ -7,7 +7,7 @@ from haylen.core.repository import Repository
 
 
 class EnginePartSymbols:
-    """The rules that every prebuilt engine part keeps, whatever the format of its binary, which `haylen plugin package` checks on the symbols that the `nm` of the toolchain of each target lists in the portable form of `nm -P`. A static library holds no object of LLVM bitcode, which only the compiler that wrote it reads, defines no global symbol besides the entry, or on the web, where no tool makes a symbol local, none outside the C++ namespace of the plugin, and a shared library exports the entry alone. No binary needs a C++ name of the engine or of Varn, which only the source-only services of the engine reach, or the Lua C API, since a prebuilt part never receives a Lua state."""
+    """The rules that every prebuilt engine part keeps, whatever the format of its binary, which `haylen plugin package` checks on the symbols that the `nm` of the toolchain of each target lists in the portable form of `nm -P`. A static library holds no object of LLVM bitcode, which only the compiler that wrote it reads, defines no global symbol besides its entries, or on the web, where no tool makes a symbol local, none outside the C++ namespace of the plugin, and a shared library exports its entries alone. No binary needs a C++ name of the engine or of Varn, which only the source-only services of the engine reach, or the Lua C API, since a prebuilt part never receives a Lua state."""
 
     # The first bytes of an object of LLVM bitcode, plain or in the wrapper of Apple platforms.
     BITCODE = (b"BC\xc0\xde", b"\xde\xc0\x17\x0b")
@@ -84,16 +84,15 @@ class EnginePartSymbols:
         return rest[nested.end() :].startswith(f"{len(namespace)}{namespace}")
 
     @staticmethod
-    def problems(symbols: tuple[EnginePartSymbols.Symbol, ...], entry: str, *, namespace: str | None = None) -> list[str]:
-        """The rules that a list of symbols breaks: every strong global symbol is the entry, or lies in `namespace` where the format keeps every global, and no undefined symbol names the engine, Varn or the Lua C API."""
+    def problems(symbols: tuple[EnginePartSymbols.Symbol, ...], entries: tuple[str, ...], *, namespace: str | None = None) -> list[str]:
+        """The rules that a list of symbols breaks: every strong global symbol is an entry, or lies in `namespace` where the format keeps every global, and no undefined symbol names the engine, Varn or the Lua C API."""
         found = []
         defined = [symbol for symbol in symbols if symbol.strong]
-        if not any(symbol.name == entry for symbol in defined):
-            found.append(f'It does not define the entry "{entry}".')
+        found += [f'It does not define the entry "{entry}".' for entry in entries if not any(symbol.name == entry for symbol in defined)]
         for symbol in defined:
-            if symbol.name == entry or (namespace is not None and EnginePartSymbols.in_namespace(symbol.name, namespace)):
+            if symbol.name in entries or (namespace is not None and EnginePartSymbols.in_namespace(symbol.name, namespace)):
                 continue
-            where = f'outside the C++ namespace "{namespace}" of the plugin' if namespace is not None else "besides the entry"
+            where = f'outside the C++ namespace "{namespace}" of the plugin' if namespace is not None else "besides its entries"
             found.append(f'It defines the global symbol "{symbol.name}" {where}, which another library of the app may define too.')
         for symbol in symbols:
             if not symbol.undefined:
@@ -107,18 +106,18 @@ class EnginePartSymbols:
         return found
 
     @staticmethod
-    def check(title: str, file: Path, symbols: tuple[EnginePartSymbols.Symbol, ...], entry: str, *, namespace: str | None = None) -> None:
+    def check(title: str, file: Path, symbols: tuple[EnginePartSymbols.Symbol, ...], entries: tuple[str, ...], *, namespace: str | None = None) -> None:
         """Fails with every rule that the symbols of a binary break, naming what it is and its file."""
-        found = EnginePartSymbols.problems(symbols, entry, namespace=namespace)
+        found = EnginePartSymbols.problems(symbols, entries, namespace=namespace)
         if found:
             lines = "\n".join(f"  {problem}" for problem in found)
             raise BuildError(f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part:\n{lines}")
 
     @staticmethod
-    def check_exports(title: str, file: Path, exports: list[str], entry: str) -> None:
-        """Fails when a shared library exports more than the entry, or not the entry."""
-        found = [] if entry in exports else [f'It does not export the entry "{entry}".']
-        found += [f'It exports "{name}" besides the entry. Build it with hidden visibility, so it exports the entry alone.' for name in exports if name != entry]
+    def check_exports(title: str, file: Path, exports: list[str], entries: tuple[str, ...]) -> None:
+        """Fails when a shared library exports more than its entries, or lacks one of them."""
+        found = [f'It does not export the entry "{entry}".' for entry in entries if entry not in exports]
+        found += [f'It exports "{name}" besides its entries. Build it with hidden visibility, so it exports its entries alone.' for name in exports if name not in entries]
         if found:
             lines = "\n".join(f"  {problem}" for problem in found)
             raise BuildError(f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part:\n{lines}")
