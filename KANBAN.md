@@ -19981,7 +19981,7 @@ Numa execução Debug da web, quando uma parte nativa muda, `haylen app run` rec
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-054](#kb-054)
-- **Progress:** No compilador: o alvo `dxil` (formato 15) com o DXC fixado e compilado só dentro do compilador, cujas versões levam a biblioteca do DXC ao lado do executável, cada estágio HLSL distinto compilado uma vez, e `dxil` no `gpu.json`. Faltam o pin do Haylen, o device de Direct3D 12 escolher `dxil` onde o driver tem o shader model 6.1, com as duas vistas, `dxil` nos alvos de Windows da ferramenta, e os testes.
+- **Progress:** No compilador: o alvo `dxil` (formato 15) com o DXC fixado e compilado só dentro do compilador, cujas versões levam a biblioteca do DXC ao lado do executável, cada estágio HLSL distinto compilado uma vez, e `dxil` no `gpu.json`. Faltam o pin do Haylen, o device de Direct3D 12 escolher `dxil` onde o driver tem o shader model 6.1, com as duas vistas, `dxil` nos alvos de Windows da ferramenta, e os testes. O compilador de shaders fixado gera DXIL com o DXC nos pacotes de formato 15, e as ferramentas instalam a biblioteca do DXC ao lado dele. Falta o dispositivo de Direct3D 12 escolher `dxil` no shader model 6.1 e desenhar as duas vistas com `SV_ViewID`.
 
 #### Description
 
