@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8e6280b9f143c10494055535727b2d812b8ceaa1ce6828f6b864bd369ef442e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f0547b5cf5385fb758cfa831ab2b773ff97a891f103186f4588a1c19cde2df46`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,6 +9,36 @@ extern "C" {
 #endif
 
 // The files that the app keeps for the person, which the built-in plugin `haylen.storage` provides: the preferences of the app, the sections of the settings that subsystems and plugins keep in them, and the resume state, which brings the app back where it was after the system ended it in the background.
+
+// The answer of a call that returns nothing.
+typedef struct HaylenStorageSaveBackendDone {
+    HaylenStruct header;
+    HaylenString message;
+} HaylenStorageSaveBackendDone;
+
+// The id of the type of `HaylenStorageSaveBackendDone`, the hash of `haylen.storage.SaveBackend.Done`.
+static const uint64_t HAYLEN_STORAGE_SAVE_BACKEND_DONE_TYPE = 0xCB93336186BC8D8CULL;
+
+// The answer of a download.
+typedef struct HaylenStorageSaveBackendDownloaded {
+    HaylenStruct header;
+    bool found;
+    HaylenBytes bytes;
+    HaylenString message;
+} HaylenStorageSaveBackendDownloaded;
+
+// The id of the type of `HaylenStorageSaveBackendDownloaded`, the hash of `haylen.storage.SaveBackend.Downloaded`.
+static const uint64_t HAYLEN_STORAGE_SAVE_BACKEND_DOWNLOADED_TYPE = 0xA0BEC96EAD5B57E5ULL;
+
+// The answer of a listing.
+typedef struct HaylenStorageSaveBackendListed {
+    HaylenStruct header;
+    HaylenVariant slots;
+    HaylenString message;
+} HaylenStorageSaveBackendListed;
+
+// The id of the type of `HaylenStorageSaveBackendListed`, the hash of `haylen.storage.SaveBackend.Listed`.
+static const uint64_t HAYLEN_STORAGE_SAVE_BACKEND_LISTED_TYPE = 0xB52795B0AF3D6E65ULL;
 
 // What the launch found of a section from the run before.
 typedef struct HaylenStorageResumeStoreRestored {
@@ -27,6 +57,18 @@ typedef struct HaylenStorageSettingsSectionTable {
     // Sets the state of the section from the object that the preferences hold under the key.
     HaylenResult (*apply)(void* self, HaylenString stored, HaylenError* error);
 } HaylenStorageSettingsSectionTable;
+
+// A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it.
+typedef struct HaylenStorageSaveBackendTable {
+    // Stores the bytes of a slot, replacing what the backend held under its name.
+    HaylenResult (*uploadSlot)(void* self, HaylenString slot, HaylenBytes bytes, HaylenCallback done, HaylenError* error);
+    // Reads the bytes of a slot.
+    HaylenResult (*downloadSlot)(void* self, HaylenString slot, HaylenCallback done, HaylenError* error);
+    // Removes a slot, which answers without a failure when the backend did not hold it.
+    HaylenResult (*removeSlot)(void* self, HaylenString slot, HaylenCallback done, HaylenError* error);
+    // Lists the slots that the backend holds.
+    HaylenResult (*listSlots)(void* self, HaylenCallback done, HaylenError* error);
+} HaylenStorageSaveBackendTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenStoragePreferencesTable`.
 static const char HAYLEN_STORAGE_PREFERENCES_SERVICE[] = "haylen.storage.Preferences";
@@ -87,6 +129,19 @@ typedef struct HaylenStorageSharedContainerTable {
     // Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks.
     HaylenResult (*getFolder)(void* self, HaylenString group, HaylenString* result, HaylenError* error);
 } HaylenStorageSharedContainerTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenStorageSaveBackendsTable`.
+static const char HAYLEN_STORAGE_SAVE_BACKENDS_SERVICE[] = "haylen.storage.SaveBackends";
+
+// The stores of the save slots outside the device that plugins add by name, which the app names when it pushes and pulls its slots.
+typedef struct HaylenStorageSaveBackendsTable {
+    // Adds a backend under a name until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a backend, and a push or a pull that waits for its answer fails with a sentence that names the backend.
+    HaylenResult (*remove)(void* self, HaylenHandle backend, HaylenError* error);
+    // Finds a backend by its name.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenStorageSaveBackendsTable;
 
 #ifdef __cplusplus
 }

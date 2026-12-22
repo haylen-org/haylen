@@ -313,4 +313,12 @@ core::TaskHandle SaveSlots::listAsync(UserStorage::Done<std::vector<Info>> done,
     return userStorage.queue([this] { return list(); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
 }
 
+core::TaskHandle SaveSlots::exportSlotAsync(std::string slot, UserStorage::Done<std::optional<std::string>> done, core::Lifetime owner) {
+    return userStorage.queue([this, slot = std::move(slot)] { return exportSlot(slot); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle SaveSlots::importSlotAsync(std::string slot, std::string bytes, ImportPolicy policy, UserStorage::Done<bool> done, core::Lifetime owner) {
+    return userStorage.queue([this, slot = std::move(slot), bytes = std::move(bytes), policy] { return importSlot(slot, bytes, policy); }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
+}
+
 } // namespace haylen::storage

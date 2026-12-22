@@ -830,6 +830,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/scenes/ScenesService.cpp
   src/scenes/TransitionObject.cpp
   src/storage/AppGroup.cpp
+  src/storage/CloudSaves.cpp
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp
   src/storage/PreferencesService.cpp

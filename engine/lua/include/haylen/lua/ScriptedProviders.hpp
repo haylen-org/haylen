@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b0e0f3b19ce0f15b10dc45e9c5e61996255b5806adc208c8f84fc1ebe8b57ae3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6e6dd4ae39b59882385667c7aa293bc34f6f79c6781d7ef02243c2882f6a2611`.
 #pragma once
 
 #include <array>
@@ -83,6 +83,7 @@
 #include "haylen/lua/scenes/ScriptedScenesProvider.hpp"
 #include "haylen/lua/storage/ScriptedPreferencesProvider.hpp"
 #include "haylen/lua/storage/ScriptedResumeStoreProvider.hpp"
+#include "haylen/lua/storage/ScriptedSaveBackendsProvider.hpp"
 #include "haylen/lua/storage/ScriptedSettingsSectionsProvider.hpp"
 #include "haylen/lua/storage/ScriptedSharedContainerProvider.hpp"
 #include "haylen/lua/timers/ScriptedTimersProvider.hpp"
@@ -341,6 +342,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.storage.SharedContainer") {
             return std::make_unique<haylen::lua::storage::ScriptedSharedContainerProvider>();
+        }
+        if (service == "haylen.storage.SaveBackends") {
+            return std::make_unique<haylen::lua::storage::ScriptedSaveBackendsProvider>();
         }
         if (service == "haylen.tiled.Maps2D") {
             return std::make_unique<haylen::lua::tiled::ScriptedMaps2DProvider>();

@@ -532,7 +532,7 @@ end)
 
 ### Cloud saves
 
-A cloud save plugin moves slots between the devices of a player. It uploads the bytes that `storage.exportSlot` returns and gives downloaded bytes to `storage.importSlot`.
+A cloud save moves slots between the devices of a player. A plugin adds a save backend, a store of slots outside the device such as the cloud saves of a platform, and the app moves its slots there with the [functions of save backends](#save-backends). A plugin that offers no backend can still carry a slot: the app uploads the bytes that `storage.exportSlot` returns and gives downloaded bytes to `storage.importSlot`.
 
 #### storage.exportSlot(slot)
 
@@ -580,6 +580,73 @@ async.spawn(function()
     if download and storage.importSlot('slot-1', download.data, {policy = 'keepNewer'}) then
         print('The cloud held newer progress.')
     end
+end)
+```
+
+### Save backends
+
+A plugin adds a save backend to the service `haylen.storage.SaveBackends` of the [plugin contract](../core/plugins.md) under a name with its id in front, such as `game-services.saves`. These functions move slots between the device and a backend by that name. They return a promise at once and take the `owner` and the `cancel` of [calls on the I/O pool](#calls-on-the-io-pool) in their last table. A backend that no plugin added raises `No save backend is named "<backend>". Add the plugin that adds it to the app.`. The promise rejects with the failure of the slot or of the backend, such as `The save backend "<backend>" could not store the save slot "<slot>". <reason>`, and a backend that leaves before it answered rejects it with `The save backend "<backend>" was removed before it answered.`.
+
+#### storage.pushSlotAsync(backend, slot, options)
+
+Uploads the slot of the device, as `storage.exportSlot` returns it, and resolves with `true` once the backend stored it. A slot that the device lacks rejects with `The device holds no save slot "<slot>" to push.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local events = require('haylen.events')
+local storage = require('haylen.storage')
+
+-- Every slot that the app writes goes up to the cloud.
+events.on('saveSlotWritten', function(info)
+    async.spawn(function()
+        local _, failure = storage.pushSlotAsync('game-services.saves', info.slot):await()
+        if failure then
+            print(failure)
+        end
+    end)
+end)
+```
+
+#### storage.pullSlotAsync(backend, slot, options)
+
+Downloads the slot and imports it as `storage.importSlot` does, and resolves with whether it replaced the slot of the device. A slot that the backend lacks resolves with `false` and leaves the device as it is. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool) and the `policy` of [`storage.importSlot`](#storageimportslotslot-bytes-options), `'keepNewer'` by default.
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    if storage.pullSlotAsync('game-services.saves', 'slot-1'):await() then
+        print('The cloud held newer progress.')
+    end
+end)
+```
+
+#### storage.listRemoteSlotsAsync(backend, options)
+
+Resolves with a list of the names of the slots that the backend holds. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    for _, slot in ipairs(storage.listRemoteSlotsAsync('game-services.saves'):await()) do
+        storage.pullSlotAsync('game-services.saves', slot):await()
+    end
+end)
+```
+
+#### storage.removeRemoteSlotAsync(backend, slot, options)
+
+Removes the slot from the backend and resolves with `true`. The slot of the device stays. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    storage.removeRemoteSlotAsync('game-services.saves', 'slot-3'):await()
 end)
 ```
 
@@ -942,5 +1009,10 @@ These messages come from the save slots.
 | `A save migration needs a version from 1 and a function.` | The function `storage.addMigration` received a version below 1. |
 | `The imported save slot "<slot>" is damaged.` | The function `storage.importSlot` received bytes that are not a whole slot, as `The save slot "<slot>" is damaged.` describes. |
 | `bad argument #1 to 'setSaveVersion' (integer out of range)` | The function `storage.setSaveVersion` received a version above 2147483647. |
-| `The policy of an imported save slot must be "replace" or "keepNewer".` | The function `storage.importSlot` received another policy. |
+| `The policy of an imported save slot must be "replace" or "keepNewer".` | The function `storage.importSlot` or `storage.pullSlotAsync` received another policy. |
 | `Unknown option "<key>".` | The options of `storage.importSlot` hold a key that it does not take. |
+| `No save backend is named "<backend>". Add the plugin that adds it to the app.` | A function of [save backends](#save-backends) named a backend that no plugin added. |
+| `The device holds no save slot "<slot>" to push.` | The function `storage.pushSlotAsync` named a slot that the device lacks. |
+| `The save backend "<backend>" could not store the save slot "<slot>". <reason>` | The backend failed to upload the slot, with the reason it gave. The download, the list and the removal fail with `could not read the save slot`, `could not list its save slots` and `could not remove the save slot`. |
+| `The save backend "<backend>" listed its save slots in something other than a list of their names.` | The backend answered a listing with another value. |
+| `The save backend "<backend>" was removed before it answered.` | The plugin of the backend removed it, or ended, while a call waited for it. |

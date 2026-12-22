@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62027c9eaca8d99fad22e410f5451dc26844f9e637692443a69f137344f73704`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3e551896afe41eca783874a0966a01d109c9ad92f7aec03b067cf0ca0e3fe46d`.
 #pragma once
 
 #include <array>
@@ -143,6 +143,7 @@
 #include "haylen/lua/scenes/ScenesClientBinding.hpp"
 #include "haylen/lua/storage/PreferencesClientBinding.hpp"
 #include "haylen/lua/storage/ResumeStoreClientBinding.hpp"
+#include "haylen/lua/storage/SaveBackendsClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionsClientBinding.hpp"
 #include "haylen/lua/storage/SharedContainerClientBinding.hpp"
@@ -331,6 +332,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionsClientBinding::kMetatable, haylen::lua::storage::SettingsSectionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::ResumeStoreClientBinding::kMetatable, haylen::lua::storage::ResumeStoreClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SharedContainerClientBinding::kMetatable, haylen::lua::storage::SharedContainerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::storage::SaveBackendsClientBinding::kMetatable, haylen::lua::storage::SaveBackendsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionClientBinding::kMetatable, haylen::lua::storage::SettingsSectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tiled::Maps2DClientBinding::kMetatable, haylen::lua::tiled::Maps2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::timers::TimersClientBinding::kMetatable, haylen::lua::timers::TimersClientBinding::getMethods());

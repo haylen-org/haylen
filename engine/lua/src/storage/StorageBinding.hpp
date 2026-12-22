@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <exception>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,7 +20,9 @@
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/storage/CloudSaves.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
@@ -67,6 +70,9 @@ class StorageBinding final {
 
     [[nodiscard]] static haylen::storage::UserStorage& getUserStorage(lua_State* L);
     [[nodiscard]] static haylen::storage::SaveSlots& getSaveSlots(lua_State* L);
+    [[nodiscard]] static haylen::storage::CloudSaves& getCloudSaves(lua_State* L);
+    // Reads the `policy` of the option table at the index, which accepts the names of `accepted`, and returns `keepNewer` without it.
+    [[nodiscard]] static haylen::storage::SaveSlots::ImportPolicy readImportPolicy(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> accepted);
     [[nodiscard]] static Located locate(lua_State* L, Target target);
 
     // The name of a file function in the errors of its promise, such as `storage.readTextAsync` or `SharedStorage:readTextAsync`.
@@ -157,6 +163,10 @@ class StorageBinding final {
     static int slotInfoAsync(lua_State* L);
     static int removeSlotAsync(lua_State* L);
     static int listSlotsAsync(lua_State* L);
+    static int pushSlotAsync(lua_State* L);
+    static int pullSlotAsync(lua_State* L);
+    static int listRemoteSlotsAsync(lua_State* L);
+    static int removeRemoteSlotAsync(lua_State* L);
     static int setResumeState(lua_State* L);
     static int resumeState(lua_State* L);
     static int shared(lua_State* L);

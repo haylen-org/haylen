@@ -28,6 +28,79 @@
           ]
         }
       ]
+    },
+    {
+      "name": "SaveBackend",
+      "documentation": "A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it.",
+      "lua": {"reason": "Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`."},
+      "structs": [
+        {
+          "name": "Done",
+          "documentation": "The answer of a call that returns nothing.",
+          "fields": [
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
+          ]
+        },
+        {
+          "name": "Downloaded",
+          "documentation": "The answer of a download.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the backend holds the slot."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes of the slot as an upload gave them, which stay valid for the call of the callback alone."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
+          ]
+        },
+        {
+          "name": "Listed",
+          "documentation": "The answer of a listing.",
+          "fields": [
+            {"name": "slots", "type": "variant", "documentation": "The list of the names of the slots that the backend holds."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "uploadSlot",
+          "documentation": "Stores the bytes of a slot, replacing what the backend held under its name.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes of the slot, which stay valid for the call alone, so a backend that sends them later copies them."},
+            {"name": "done", "type": "callback<Done>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "downloadSlot",
+          "documentation": "Reads the bytes of a slot.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "done", "type": "callback<Downloaded>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "removeSlot",
+          "documentation": "Removes a slot, which answers without a failure when the backend did not hold it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "done", "type": "callback<Done>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "listSlots",
+          "documentation": "Lists the slots that the backend holds.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "done", "type": "callback<Listed>", "documentation": "The callback that receives the answer."}
+          ]
+        }
+      ]
     }
   ],
   "services": [
@@ -215,6 +288,45 @@
             {"name": "group", "type": "string", "documentation": "The identifier of the app group, such as `group.com.example.notes`: 1 to 128 letters, digits, dots, dashes or underscores, starting with a letter or a digit."}
           ],
           "returns": {"type": "string", "documentation": "The path of the folder in UTF-8, which stays valid until the next call."}
+        }
+      ]
+    },
+    {
+      "name": "SaveBackends",
+      "kind": "registry",
+      "documentation": "The stores of the save slots outside the device that plugins add by name, which the app names when it pushes and pulls its slots.",
+      "lua": {"module": "haylen.storage"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a backend under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the backend, which starts with the id of the plugin and a dot, such as `cloud.saves`, and which no other backend holds."},
+            {"name": "backend", "type": "object<SaveBackend>", "documentation": "The backend, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the backend, or 0 for a backend that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<SaveBackend>", "documentation": "The handle of the backend, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a backend, and a push or a pull that waits for its answer fails with a sentence that names the backend.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "backend", "type": "handle<SaveBackend>", "documentation": "The handle of the backend."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a backend by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the backend."}
+          ],
+          "returns": {"type": "object<SaveBackend>", "documentation": "The backend."}
         }
       ]
     }

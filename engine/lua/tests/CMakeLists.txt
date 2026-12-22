@@ -230,6 +230,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   runtime/ConfigTests.cpp
   runtime/ScriptedPluginTests.cpp
   runtime/YieldTests.cpp
+  storage/CloudSavesTests.cpp
   storage/StorageTests.cpp
   support/ContentAppFixture.cpp
   support/DebugClient.cpp

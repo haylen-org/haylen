@@ -146,35 +146,51 @@ A slot that a newer version of the app wrote raises an error instead of losing w
 
 ## Copies on other devices
 
-A player who plays on a phone and a tablet expects one progress. The engine does not upload anything itself, because every store and service has its own cloud. A plugin of cloud saves moves the slots. It takes the bytes of a slot with [`storage.exportSlot`](../lua-api/storage.md#storageexportslotslot) and gives the bytes it downloaded to [`storage.importSlot`](../lua-api/storage.md#storageimportslotslot-bytes-options).
+A player who plays on a phone and a tablet expects one progress. The engine does not upload anything itself, because every store and service has its own cloud. A plugin adds a save backend instead, a store of slots outside the device, to the service `haylen.storage.SaveBackends` of the [plugin contract](../tools/contract.md) under a name with its id in front, such as `game-services.saves`. The backend is an object of the interface `haylen.storage.SaveBackend`, which uploads, downloads, removes and lists slots by their names and answers each call once through its callback. The app then moves its slots by that name, without knowing which cloud keeps them.
 
-The bytes are the slot as it is stored, checksum and revision included. The revision counts the writes of a slot, and the default policy `keepNewer` of an import takes the downloaded copy only when it is newer than the copy of the device. So progress made on the device is never replaced by an older copy from the cloud. The event `saveSlotWritten` of the [events](../lua-api/storage.md#events) section tells the plugin when a slot changed and should go up.
+| Lua | C++ | What it does |
+| --- | --- | --- |
+| [`storage.pushSlotAsync`](../lua-api/storage.md#storagepushslotasyncbackend-slot-options) | `CloudSaves::push` | Uploads the slot of the device. |
+| [`storage.pullSlotAsync`](../lua-api/storage.md#storagepullslotasyncbackend-slot-options) | `CloudSaves::pull` | Downloads the slot and imports it by a policy, and answers whether it replaced the slot of the device. |
+| [`storage.listRemoteSlotsAsync`](../lua-api/storage.md#storagelistremoteslotsasyncbackend-options) | `CloudSaves::listRemote` | Answers the names of the slots of the backend. |
+| [`storage.removeRemoteSlotAsync`](../lua-api/storage.md#storageremoveremoteslotasyncbackend-slot-options) | `CloudSaves::removeRemote` | Removes the slot from the backend and keeps the slot of the device. |
+
+The bytes that travel are the slot as it is stored, checksum and revision included, which [`storage.exportSlot`](../lua-api/storage.md#storageexportslotslot) returns and [`storage.importSlot`](../lua-api/storage.md#storageimportslotslot-bytes-options) takes, so a plugin that offers no backend still carries a slot through them. The revision counts the writes of a slot, and the default policy `keepNewer` of a pull takes the downloaded copy only when it is newer than the copy of the device. So progress made on the device is never replaced by an older copy from the cloud. The event `saveSlotWritten` of the [events](../lua-api/storage.md#events) section tells the app when a slot changed and should go up. A backend that leaves its registry before it answers fails the call, and every answer reaches the frame thread.
 
 ```lua
 local async = require('async')
 local events = require('haylen.events')
-local bridge = require('haylen.bridge')
 local storage = require('haylen.storage')
-
-local cloud = bridge.plugin('cloud-saves')
 
 events.on('saveSlotWritten', function(info)
     async.spawn(function()
-        local bytes = storage.exportSlot(info.slot)
-        cloud:callAsync('upload', {slot = info.slot, data = bridge.bytes(bytes)}):await()
+        storage.pushSlotAsync('game-services.saves', info.slot):await()
     end)
 end)
 
-local function pull(slot)
-    async.spawn(function()
-        local download = cloud:callAsync('download', {slot = slot}):await()
-        if download and storage.importSlot(slot, download.data) then
-            print('The slot ' .. slot .. ' came from another device.')
-        end
-    end)
-end
+async.spawn(function()
+    if storage.pullSlotAsync('game-services.saves', 'autosave'):await() then
+        print('The autosave came from another device.')
+    end
+end)
+```
 
-pull('autosave')
+A C++ app reaches the same calls through `StoragePlugin::getCloudSaves`, whose answers come as a `core::JobSystem::Result` on the frame thread.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
+
+void pullAutosave(haylen::core::Engine& engine) {
+    haylen::storage::CloudSaves& cloud = engine.getService<haylen::storage::StoragePlugin>().getCloudSaves();
+    cloud.pull("game-services.saves", "autosave", haylen::storage::SaveSlots::ImportPolicy::KeepNewer, [](haylen::core::JobSystem::Result<bool> pulled) {
+        if (!pulled.isOk()) {
+            haylen::core::Log::warning("{}", pulled.error);
+        }
+    });
+}
 ```
 
 ## When data is durable
@@ -354,13 +370,14 @@ class CameraPlugin final : public core::Plugin {
 
 ### Services of the contract
 
-Plugins of every language reach the storage through four services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
+Plugins of every language reach the storage through five services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
 
 | Service | What it does |
 | --- | --- |
 | `haylen.storage.Preferences` | Reads, writes, finds and removes a preference by its key, with the value as JSON text, returns every preference, clears them, tells whether changes wait for the disk and saves or loads them at once. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. The module `haylen.preferences` reads and writes every preference through this service, so a plugin that provides it, and that the app chooses, keeps every preference of the scripts. |
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
 | `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
+| `haylen.storage.SaveBackends` | Adds a save backend, an object of the interface `haylen.storage.SaveBackend`, under a name with the id of its plugin in front and an owner, and finds one by its name, as [Copies on other devices](#copies-on-other-devices) describes. |
 | `haylen.storage.SharedContainer` | Answers the folder of an app group, which the runtime of every platform provides as [App groups](#app-groups) describes, or `denied` with the sentence of what the app lacks. |
 
 A plugin replaces the resume store when it provides `haylen.storage.ResumeStore` and the app chooses it, such as one that keeps the state in the storage of a platform. The scripts and the navigation then keep their state there, and the storage folder holds no file of it.

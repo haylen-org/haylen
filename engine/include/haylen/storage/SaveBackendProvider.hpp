@@ -1,0 +1,75 @@
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `5e3627e31aab31dab37da6878f29d972bc65d9256e292aafec37d0a696fd6985`.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/storage/SaveBackendClient.hpp"
+
+namespace haylen::storage {
+
+// The base of an implementation of `haylen.storage.SaveBackend`, whose object fills the table of the contract with the functions of the class.
+class SaveBackendProvider {
+  public:
+    virtual ~SaveBackendProvider() = default;
+
+    SaveBackendProvider(const SaveBackendProvider&) = delete;
+    SaveBackendProvider& operator=(const SaveBackendProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SaveBackendClient getClient() noexcept {
+        return SaveBackendClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SaveBackendProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SaveBackendProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    virtual void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) = 0;
+    virtual void downloadSlot(std::string_view slot, HaylenCallback done) = 0;
+    virtual void removeSlot(std::string_view slot, HaylenCallback done) = 0;
+    virtual void listSlots(HaylenCallback done) = 0;
+
+  protected:
+    SaveBackendProvider() = default;
+
+  private:
+    static HaylenResult uploadSlotEntry(void* self, HaylenString slot, HaylenBytes bytes, HaylenCallback done, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendClient::kName, "uploadSlot", {}}, [&] { static_cast<SaveBackendProvider*>(self)->uploadSlot(haylen::core::ContractValues::fromC(slot), haylen::core::ContractValues::fromC(bytes), done); });
+    }
+
+    static HaylenResult downloadSlotEntry(void* self, HaylenString slot, HaylenCallback done, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendClient::kName, "downloadSlot", {}}, [&] { static_cast<SaveBackendProvider*>(self)->downloadSlot(haylen::core::ContractValues::fromC(slot), done); });
+    }
+
+    static HaylenResult removeSlotEntry(void* self, HaylenString slot, HaylenCallback done, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendClient::kName, "removeSlot", {}}, [&] { static_cast<SaveBackendProvider*>(self)->removeSlot(haylen::core::ContractValues::fromC(slot), done); });
+    }
+
+    static HaylenResult listSlotsEntry(void* self, HaylenCallback done, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendClient::kName, "listSlots", {}}, [&] { static_cast<SaveBackendProvider*>(self)->listSlots(done); });
+    }
+
+    [[nodiscard]] static const HaylenStorageSaveBackendTable& getTable() noexcept {
+        static constexpr HaylenStorageSaveBackendTable table{.uploadSlot = &SaveBackendProvider::uploadSlotEntry, .downloadSlot = &SaveBackendProvider::downloadSlotEntry, .removeSlot = &SaveBackendProvider::removeSlotEntry, .listSlots = &SaveBackendProvider::listSlotsEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::storage

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 225 of the contract.
+The engine follows version 226 of the contract.
 
 ## The context ai
 
@@ -10959,6 +10959,46 @@ In Lua: the module `haylen.preferences` reaches it.
 | `capture(stored: string)` | `string` | `frame` | `invalid`, `failed` | Returns the JSON text of the object that the preferences hold under the key, an empty object when they hold none, with the state of the section written into it. Keys that the section does not own stay as they are, since the app may keep its own keys there. |
 | `apply(stored: string)` | Nothing | `frame` | `invalid`, `failed` | Sets the state of the section from the object that the preferences hold under the key. |
 
+### `haylen.storage.SaveBackend`
+
+An interface. A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it. The C++ layer calls it through `storage::SaveBackendClient` and implements it through `storage::SaveBackendProvider`.
+
+In Lua: Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `uploadSlot(slot: string, bytes: bytes, done: callback<Done>)` | Nothing | `frame` | `failed` | Stores the bytes of a slot, replacing what the backend held under its name. |
+| `downloadSlot(slot: string, done: callback<Downloaded>)` | Nothing | `frame` | `failed` | Reads the bytes of a slot. |
+| `removeSlot(slot: string, done: callback<Done>)` | Nothing | `frame` | `failed` | Removes a slot, which answers without a failure when the backend did not hold it. |
+| `listSlots(done: callback<Listed>)` | Nothing | `frame` | `failed` | Lists the slots that the backend holds. |
+
+#### The struct `SaveBackend.Done` of storage
+
+The answer of a call that returns nothing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
+
+#### The struct `SaveBackend.Downloaded` of storage
+
+The answer of a download.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the backend holds the slot. |
+| `bytes` | `bytes` | The bytes of the slot as an upload gave them, which stay valid for the call of the callback alone. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
+
+#### The struct `SaveBackend.Listed` of storage
+
+The answer of a listing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slots` | `variant` | The list of the names of the slots that the backend holds. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
+
 ### `haylen.storage.Preferences`
 
 A singleton service. The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool. The C++ layer calls it through `storage::PreferencesClient` and implements it through `storage::PreferencesProvider`.
@@ -11021,6 +11061,18 @@ In Lua: the module `haylen.storage` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getFolder(group: string)` | `string` | `frame` | `invalid`, `denied`, `failed`, `unsupported` | Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks. |
+
+### `haylen.storage.SaveBackends`
+
+A registry service. The stores of the save slots outside the device that plugins add by name, which the app names when it pushes and pulls its slots. The C++ layer calls it through `storage::SaveBackendsClient` and implements it through `storage::SaveBackendsProvider`.
+
+In Lua: the module `haylen.storage` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, backend: object<SaveBackend>, owner: owner)` | `handle<SaveBackend>` | `frame` | `invalid`, `stale` | Adds a backend under a name until its owner ends or it is removed. |
+| `remove(backend: handle<SaveBackend>)` | Nothing | `frame` | `stale` | Removes a backend, and a push or a pull that waits for its answer fails with a sentence that names the backend. |
+| `find(name: string)` | `object<SaveBackend>` | `frame` | `notFound` | Finds a backend by its name. |
 
 ## The context tiled
 

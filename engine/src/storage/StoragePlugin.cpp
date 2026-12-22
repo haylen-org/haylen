@@ -20,9 +20,11 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/NamedRegistry.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
+#include "haylen/storage/SaveBackendsClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "haylen/storage/SharedContainerClient.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -33,7 +35,7 @@
 
 namespace haylen::storage {
 
-StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), sections(std::make_unique<SettingsSectionsService>()), resume(std::make_unique<ResumeStoreService>()) {}
+StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), sections(std::make_unique<SettingsSectionsService>()), resume(std::make_unique<ResumeStoreService>()), saveBackends(std::make_unique<CloudSaves::Backends>("save backend", "cloud.saves", SaveBackendsClient::kName)) {}
 
 StoragePlugin::~StoragePlugin() = default;
 
@@ -44,6 +46,7 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.provide(PreferencesClient::kName, preferencesService->getObject());
     definition.provide(SettingsSectionsClient::kName, sections->getObject());
     definition.provide(ResumeStoreClient::kName, resume->getObject());
+    definition.provide(SaveBackendsClient::kName, saveBackends->getObject());
     definition.require(platform::BackgroundHoldsClient::kName, holdsObject, core::PluginDefinition::Need::Optional);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(platform::UserDataClient::kName, userDataObject);
@@ -82,6 +85,8 @@ void StoragePlugin::start(core::Engine& engine) {
     readSection(engine);
     owner = core::LifetimesClient(lifetimesObject).create({});
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
+    saveBackends->start(core::LifetimesClient(lifetimesObject));
+    cloudSaves = std::make_unique<CloudSaves>(*saveSlots, *saveBackends);
     preferences = std::make_unique<Preferences>(engine.getStorage());
     sections->start(core::LifetimesClient(lifetimesObject), *preferences);
     preferencesService->start(*preferences);
@@ -162,6 +167,7 @@ void StoragePlugin::comeBack() {
 void StoragePlugin::stop(core::Engine& engine) {
     listeners.clear();
     sections->stop();
+    saveBackends->stop();
     std::shared_ptr<AwayWrites> writes;
     if (preferences && available) {
         writes = writeAway(engine, engine.isRestartRequested());
@@ -194,6 +200,14 @@ SaveSlots& StoragePlugin::getSaveSlots() {
     }
 
     return *saveSlots;
+}
+
+CloudSaves& StoragePlugin::getCloudSaves() {
+    if (!cloudSaves) {
+        throw std::logic_error("The storage plugin has not started.");
+    }
+
+    return *cloudSaves;
 }
 
 Preferences& StoragePlugin::getPreferences() {

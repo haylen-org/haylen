@@ -491,6 +491,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/worker/KeysTests.cpp
   scenes/ScenesTests.cpp
   storage/AsyncStorageTests.cpp
+  storage/CloudSavesTests.cpp
   storage/SharedStorageTests.cpp
   storage/StoragePluginTests.cpp
   storage/StorageServicesTests.cpp

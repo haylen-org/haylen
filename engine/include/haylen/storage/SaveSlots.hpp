@@ -89,6 +89,9 @@ class SaveSlots final {
     core::TaskHandle getInfoAsync(std::string slot, UserStorage::Done<std::optional<Info>> done, core::Lifetime owner = {});
     core::TaskHandle removeAsync(std::string slot, UserStorage::Done<bool> done, core::Lifetime owner = {});
     core::TaskHandle listAsync(UserStorage::Done<std::vector<Info>> done, core::Lifetime owner = {});
+    core::TaskHandle exportSlotAsync(std::string slot, UserStorage::Done<std::optional<std::string>> done, core::Lifetime owner = {});
+    // Makes the slot durable before it answers whether the bytes replaced it.
+    core::TaskHandle importSlotAsync(std::string slot, std::string bytes, ImportPolicy policy, UserStorage::Done<bool> done, core::Lifetime owner = {});
 
   private:
     static constexpr std::string_view kExtension = ".json";
