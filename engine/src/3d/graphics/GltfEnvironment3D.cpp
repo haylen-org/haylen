@@ -28,8 +28,7 @@ std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Docu
     const gltf::ImageLight& light = document.imageLights[*found];
     ModelData3D::Environment environment;
     environment.intensity = light.intensity;
-    environment.rotation = light.rotation.toEuler(math::Quat::EulerOrder::Yxz).y;
-    environment.tilted = light.rotation.rotate(math::Vec3::up()).y < kUprightCosine;
+    environment.rotation = light.rotation.getNormalized();
     environment.resolution = std::clamp(light.specularImageSize, lighting3d::Environment3D::kMinResolution, lighting3d::Environment3D::kMaxResolution);
     for (std::size_t index = 0; index < environment.harmonics.size(); ++index) {
         environment.harmonics[index] = light.irradianceCoefficients[index] / kCosineLobes[index];

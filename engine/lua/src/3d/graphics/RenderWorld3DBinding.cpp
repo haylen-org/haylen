@@ -400,12 +400,12 @@ int RenderWorld3DBinding::setEnvironment(lua_State* L) {
 }
 
 int RenderWorld3DBinding::getEnvironmentRotation(lua_State* L) {
-    lua_pushnumber(L, checkWorld(L, 1).getEnvironmentRotation());
+    lua::Stack::push(L, checkWorld(L, 1).getEnvironmentRotation());
     return 1;
 }
 
 int RenderWorld3DBinding::setEnvironmentRotation(lua_State* L) {
-    checkWorld(L, 1).setEnvironmentRotation(static_cast<float>(luaL_checknumber(L, 3)));
+    checkWorld(L, 1).setEnvironmentRotation(lua::Stack::read<haylen::math::Quat>(L, 3));
     return 0;
 }
 

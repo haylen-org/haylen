@@ -30,7 +30,7 @@ class Environment3DTest : public ::testing::Test {
 TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     // clang-format off
     fixture.runLua(R"(
-        environment = lighting3d.newEnvironment({sky = 'procedural', intensity = 2, rotation = 0.5, ambient = 'hemisphere', ambientColor = '#88aaff', groundColor = '#443322',
+        environment = lighting3d.newEnvironment({sky = 'procedural', intensity = 2, rotation = m.fromAxisAngle(m.right(), 0.5), ambient = 'hemisphere', ambientColor = '#88aaff', groundColor = '#443322',
             procedural = {sunDirection = m.vec3(0, -1, 0), sunIntensity = 32}, background = {blur = 0.25, intensity = 0.5}, resolution = 64})
     )");
     // clang-format on
@@ -40,15 +40,17 @@ TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return environment.procedural.sunIntensity"), "32.0");
     EXPECT_EQ(lua("return environment.procedural.sunDirection.y"), "-1.0");
     EXPECT_EQ(lua("return environment.background.blur"), "0.25");
-    EXPECT_EQ(lua("return environment.background.rotation"), "0.0");
+    EXPECT_EQ(lua("return math.abs(environment.rotation.x - math.sin(0.25)) < 1e-5"), "true");
+    EXPECT_EQ(lua("return environment.background.rotation.w"), "1.0");
     EXPECT_EQ(lua("return environment.texture"), "nil");
     EXPECT_EQ(lua("return environment.faces"), "nil");
 
     // A handle of the environment sees what another one sets, and a table of the background takes the defaults for what it leaves out.
-    fixture.runLua("local same = environment; same.reflectionIntensity = 0.5; same.background = {rotation = 1}");
+    fixture.runLua("local same = environment; same.reflectionIntensity = 0.5; same.background = {rotation = m.fromAxisAngle(m.up(), 1)}");
     EXPECT_EQ(lua("return environment.reflectionIntensity"), "0.5");
     EXPECT_EQ(lua("return environment.background.blur"), "0.0");
-    EXPECT_EQ(lua("return environment.background.rotation"), "1.0");
+    EXPECT_EQ(lua("return math.abs(environment.background.rotation.y - math.sin(0.5)) < 1e-5"), "true");
+    EXPECT_NE(lua("environment.rotation = m.quat(1, 0, 0, 1)").find("The rotation of an environment and the rotation of its background must be quaternions of length one."), std::string::npos);
 
     // The ambient light of nine harmonics, such as the light of a room that a runtime of augmented reality estimates, holds every harmonic and refuses a list of another length.
     fixture.runLua("local harmonics = {} for index = 1, 9 do harmonics[index] = m.vec3(index, 0, 0) end environment.ambientHarmonics = harmonics environment.ambient = 'harmonics'");
@@ -82,22 +84,22 @@ TEST_F(Environment3DTest, LightsTheWorldOfTheTreeOfItsComponent) {
         nodesWorld = nodes.newWorld()
         world = graphics3d.renderWorld(nodesWorld)
         environment = lighting3d.newEnvironment({sky = 'studio'})
-        holder = nodes3d.tree(nodesWorld):add({rotation = m.fromAxisAngle(m.up(), 0.25)})
+        holder = nodes3d.tree(nodesWorld):add({rotation = m.fromAxisAngle(m.right(), 0.25)})
         graphics3d.setEnvironment(holder:addComponent('environment3d'), environment)
     )");
     // clang-format on
     EXPECT_EQ(lua("return world.environment"), "nil");
     fixture.frames(1);
     EXPECT_EQ(lua("return world.environment == environment"), "true");
-    EXPECT_EQ(lua("return math.abs(world.environmentRotation - 0.25) < 1e-5"), "true");
+    EXPECT_EQ(lua("return math.abs(world.environmentRotation.x - math.sin(0.125)) < 1e-5"), "true");
     EXPECT_EQ(lua("return graphics3d.environment(holder:component('environment3d')) == environment"), "true");
 
     fixture.runLua("holder.enabled = false");
     fixture.frames(1);
     EXPECT_EQ(lua("return world.environment"), "nil");
-    EXPECT_EQ(lua("return world.environmentRotation"), "0.0");
+    EXPECT_EQ(lua("return world.environmentRotation.w"), "1.0");
     EXPECT_NE(lua("graphics3d.setEnvironment(holder:addComponent('mesh3d'), environment)").find("An environment of a node needs a component of the type \"environment3d\"."), std::string::npos);
-    EXPECT_NE(lua("world.environmentRotation = 1 / 0").find("The environment rotation of a render world must be a finite number of radians."), std::string::npos);
+    EXPECT_NE(lua("world.environmentRotation = m.quat(1, 0, 0, 1)").find("The environment rotation of a render world must be a quaternion of length one."), std::string::npos);
 }
 
 TEST_F(Environment3DTest, RefusesWrongOptions) {

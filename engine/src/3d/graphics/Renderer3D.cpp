@@ -74,6 +74,7 @@
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -234,7 +235,7 @@ struct Renderer3D::State {
         Stream shadowStream{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the cosine and the sine of the rotation of its sky, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -563,7 +564,7 @@ struct Renderer3D::State {
         std::vector<LightCandidate> lightCandidates;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
-        float environmentRotation = 0.0F;
+        math::Quat environmentRotation = math::Quat::identity();
         std::vector<ReflectionEnvironment> reflectionEnvironments;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
@@ -1489,6 +1490,7 @@ struct Renderer3D::State {
     void drawPanoramaBackground(const View& view);
     [[nodiscard]] static SkyStereoBlock joinSkyBlocks(const SkyBlock& first, const SkyBlock& second) noexcept;
     [[nodiscard]] static std::array<float, 4> getPanoramaTurn(const Camera3D::Background& background) noexcept;
+    [[nodiscard]] static std::array<float, 4> getSkyTurn(const math::Quat& rotation) noexcept;
     [[nodiscard]] static std::array<float, 4> getSkyPlace(const View& view) noexcept;
     void findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera);
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
@@ -3429,11 +3431,10 @@ bool Renderer3D::State::writeReflectionEnvironments(View& view) {
             continue;
         }
 
-        const float rotation = reflection.environment.getOptions().rotation;
         reflection.lights = view.lights;
         reflection.lights.environment[0] = reflection.bake->reflectionIntensity;
         reflection.lights.environment[1] = static_cast<float>(reflection.bake->levels - 1);
-        reflection.lights.environmentTurn = {std::cos(rotation), std::sin(rotation), 0.0F, 0.0F};
+        reflection.lights.environmentTurn = getSkyTurn(reflection.environment.getOptions().rotation);
         if (reflection.written == reflection.lights) {
             continue;
         }
@@ -3848,12 +3849,12 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
     block.screen = {occludes ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F};
     block.environment = {};
-    block.environmentTurn = {1.0F, 0.0F, 0.0F, 0.0F};
+    block.environmentTurn = getSkyTurn(math::Quat::identity());
     block.irradiance = {};
     if (view.environment) {
         const EnvironmentBaker3D::Bake& bake = *view.environment;
         block.environment = {bake.reflectionIntensity, static_cast<float>(bake.levels - 1), bake.ambient ? 1.0F : 0.0F, 0.0F};
-        block.environmentTurn = {std::cos(view.environmentRotation), std::sin(view.environmentRotation), 0.0F, 0.0F};
+        block.environmentTurn = getSkyTurn(view.environmentRotation);
         block.irradiance = EnvironmentBaker3D::turnIrradiance(bake.irradiance, view.environmentRotation);
     }
     buildClusters(view, globals, taken);
@@ -7075,6 +7076,11 @@ std::array<float, 4> Renderer3D::State::getPanoramaTurn(const Camera3D::Backgrou
     return {std::cos(background.rotation), -std::sin(background.rotation), half, 0.0F};
 }
 
+// The inverse of the rotation of a sky as the parts x, y, z and w of a quaternion, which takes a direction of the world back into the cube that holds the sky without its rotation.
+std::array<float, 4> Renderer3D::State::getSkyTurn(const math::Quat& rotation) noexcept {
+    return {-rotation.x, -rotation.y, -rotation.z, rotation.w};
+}
+
 // The scale and offset that take a pixel of the view to its point in the clip space of the whole image that the view draws a part of.
 std::array<float, 4> Renderer3D::State::getSkyPlace(const View& view) noexcept {
     const auto tileWidth = static_cast<float>(view.tile.width);
@@ -7082,19 +7088,19 @@ std::array<float, 4> Renderer3D::State::getSkyPlace(const View& view) noexcept {
     return {2.0F / tileWidth, -2.0F / tileHeight, 2.0F * static_cast<float>(view.tile.x) / tileWidth - 1.0F, 1.0F - 2.0F * static_cast<float>(view.tile.y) / tileHeight};
 }
 
-// The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky and its own and lit by its own intensity.
+// The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
 void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const lighting3d::Environment3D::Options& options = (view.camera.environment ? *view.camera.environment : *view.world->getEnvironment()).getOptions();
     const lighting3d::Environment3D::Background& background = options.background;
-    const float rotation = view.environmentRotation + background.rotation;
+    const math::Quat rotation = (view.environmentRotation * background.rotation).getNormalized();
     const EnvironmentBaker3D::Bake& bake = *view.environment;
     const math::Mat4 toWorld = getSkyToWorld(view);
 
     SkyEnvironmentBlock block{
         .place = getSkyPlace(view),
         .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.blur * static_cast<float>(bake.levels - 1), view.unsignedLight ? 1.0F : 0.0F},
-        .turn = {std::cos(rotation), -std::sin(rotation), 0.0F, 0.0F},
+        .turn = getSkyTurn(rotation),
     };
     std::ranges::copy(toWorld.values, block.toWorld.begin());
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
@@ -7118,7 +7124,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     ++stats.pipelineChanges;
 }
 
-// The camera names the environment of the view, or else its world does, and the view takes the bake of that environment, turned by the rotation of its sky and, for the environment of the world, by the environment rotation of the world. A device that bakes no environments draws the view without one, which the log says once.
+// The camera names the environment of the view, or else its world does, and the view takes the bake of that environment, turned by the rotation of its sky and then, for the environment of the world, by the environment rotation of the world. A device that bakes no environments draws the view without one, which the log says once.
 void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera) {
     const std::optional<lighting3d::Environment3D>& environment = camera.environment ? camera.environment : world.getEnvironment();
     if (!environment) {
@@ -7131,7 +7137,8 @@ void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, 
     }
 
     view.environment = environments.request(*environment, frame);
-    view.environmentRotation = environment->getOptions().rotation + (camera.environment ? 0.0F : world.getEnvironmentRotation());
+    const math::Quat& rotation = environment->getOptions().rotation;
+    view.environmentRotation = camera.environment ? rotation.getNormalized() : (world.getEnvironmentRotation() * rotation).getNormalized();
     if (!view.environment && !environmentsNoted) {
         environmentsNoted = true;
         core::Log::info("This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.");

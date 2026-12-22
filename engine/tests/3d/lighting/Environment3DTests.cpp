@@ -31,7 +31,9 @@ TEST_F(Environment3DTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Panorama})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Cube})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.intensity = -1.0F})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Environment3D::create({.rotation = nan})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.rotation = {.x = nan}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.rotation = {.x = 1.0F, .w = 1.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.background = {.rotation = {.w = 0.5F}}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.ambientIntensity = nan})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.background = {.blur = 1.5F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.procedural = {.sunDirection = {0.0F, 0.0F, 0.0F}}})), std::invalid_argument);

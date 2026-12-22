@@ -22,6 +22,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Plane3D.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -397,9 +398,9 @@ class RenderWorld3D final {
         return environment;
     }
 
-    // A turn in radians around the up axis that adds to the rotation of the environment of the world, such as the turn of the node of an `environment3d` component, which sets it, so a world turns the sky that it shares with other worlds without a bake. Throws `std::invalid_argument` for a number that is not finite.
-    void setEnvironmentRotation(float value);
-    [[nodiscard]] float getEnvironmentRotation() const noexcept {
+    // A rotation that turns the environment of the world after its own rotation, such as the rotation of the node of an `environment3d` component, which sets it, so a world turns the sky that it shares with other worlds without a bake. Throws `std::invalid_argument` for a rotation that is no quaternion of length one.
+    void setEnvironmentRotation(const math::Quat& value);
+    [[nodiscard]] const math::Quat& getEnvironmentRotation() const noexcept {
         return environmentRotation;
     }
 
@@ -533,7 +534,7 @@ class RenderWorld3D final {
     double time = 0.0;
     float timeScale = 1.0F;
     std::optional<lighting3d::Environment3D> environment{};
-    float environmentRotation = 0.0F;
+    math::Quat environmentRotation = math::Quat::identity();
 };
 
 } // namespace haylen::graphics3d

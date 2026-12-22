@@ -12,6 +12,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Quat.hpp"
 
 namespace haylen::graphics3d {
 
@@ -49,8 +50,8 @@ class EnvironmentBaker3D final {
     // Lets go of the cubes of the environments that no view asked for in the last `kKeptFrames` frames.
     void endFrame(std::uint64_t frame);
 
-    // The harmonics of the illuminance of a bake for its sky turned around the up axis by an angle in radians, as the views of a turned sky read them, since the cubes and the harmonics of a bake hold the sky without its rotation.
-    [[nodiscard]] static std::array<std::array<float, 4>, 9> turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, float rotation) noexcept;
+    // The harmonics of the illuminance of a bake for its sky turned by a rotation of length one, as the views of a turned sky read them, since the cubes and the harmonics of a bake hold the sky without its rotation.
+    [[nodiscard]] static std::array<std::array<float, 4>, 9> turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, const math::Quat& rotation) noexcept;
 
   private:
     // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, and its harmonics of illuminance without its ambient intensity.

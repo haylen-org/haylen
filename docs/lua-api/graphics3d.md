@@ -511,7 +511,7 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 
 ### The environment component
 
-The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [lighting guide](../3d/lighting.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the turn of its node around the up axis becomes the `environmentRotation` of the world, so the sky turns with its node without a bake. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
+The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [lighting guide](../3d/lighting.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the rotation of its node becomes the `environmentRotation` of the world, so the sky turns with its node without a bake. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
 
 ```lua
 local sky = lighting3d.newEnvironment({sky = 'procedural'})
@@ -2202,7 +2202,7 @@ What the 3D renderer draws: mesh instances placed in the world in meters and the
 | `time` | number | `0` | The time of the world in seconds, which surface shaders read to move grass, waves and particles, and which every frame that draws the world moves by the time of the frame times `timeScale`, as the [surface shaders guide](../3d/surfaces.md#the-time-of-a-world) explains. A time that is not finite raises `The time of a render world must be a finite number of seconds.` |
 | `timeScale` | number | `1` | How fast the time of the world moves, 0 to hold it still. A scale below 0 or not finite raises `The time scale of a render world must be a finite number of 0 or more.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The sky around the world, which gives its surfaces their ambient light and reflections and the views that clear to `'environment'` their background, unless a camera has an environment of its own, as the [lighting guide](../3d/lighting.md) explains. |
-| `environmentRotation` | number | `0` | A turn in radians around the up axis that adds to the `rotation` of the environment of the world, so worlds that share an environment turn it apart, which an [`environment3d` component](#the-environment-component) sets from the turn of its node. A number that is not finite raises `The environment rotation of a render world must be a finite number of radians.` |
+| `environmentRotation` | `Quat` | identity | A rotation that turns the environment of the world after its own `rotation`, so worlds that share an environment turn it apart, which an [`environment3d` component](#the-environment-component) sets from the rotation of its node. A quaternion that is not of length one raises `The environment rotation of a render world must be a quaternion of length one.` |
 
 ### graphics3d.renderWorld(world)
 

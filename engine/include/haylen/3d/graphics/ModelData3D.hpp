@@ -20,6 +20,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -89,14 +90,13 @@ class ModelData3D final {
         core::Json data{};
     };
 
-    // The image-based light of `EXT_lights_image_based` that the scene of the file shows around it, which a model gives as an environment: the faces of its sky by their places among the textures, as linear light in the order +X, -X, +Y, -Y, +Z and -Z, the nine spherical harmonics of the radiance of its ambient light, its intensity, its turn around the up axis in radians, the side of the cube that its sky bakes into, and whether the file also tilts it away from the up axis, which the environment leaves out.
+    // The image-based light of `EXT_lights_image_based` that the scene of the file shows around it, which a model gives as an environment: the faces of its sky by their places among the textures, as linear light in the order +X, -X, +Y, -Y, +Z and -Z, the nine spherical harmonics of the radiance of its ambient light, its intensity, its rotation and the side of the cube that its sky bakes into.
     struct Environment {
         std::array<std::size_t, 6> faces{};
         std::array<math::Vec3, 9> harmonics{};
         float intensity = 1.0F;
-        float rotation = 0.0F;
+        math::Quat rotation = math::Quat::identity();
         int resolution = 256;
-        bool tilted = false;
     };
 
     // The file that the model came from, which messages name, and the packet of metadata of `KHR_xmp_json_ld` that its asset names, such as its title, author and license, or null.

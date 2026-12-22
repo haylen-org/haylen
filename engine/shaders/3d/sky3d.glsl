@@ -250,7 +250,7 @@ void main() {
 @end
 
 @fs sky3d_environment_fs
-// The matrix that takes a point of the image of the view in clip space, whose depth it sets to the near plane, to the point of the world of a camera that stands at the origin and turns as the view turns, the scale and offset that take a pixel of the view to that point, the settings: the factor of the light, which holds the intensity of the background and the exposure, 1 for a view of 8 bits, which keeps its light compressed, the mip level of the cube that gives the blur, and 1 for a view whose format holds no light below 0, and the cosine and the sine of the turn of the background around the up axis.
+// The matrix that takes a point of the image of the view in clip space, whose depth it sets to the near plane, to the point of the world of a camera that stands at the origin and turns as the view turns, the scale and offset that take a pixel of the view to that point, the settings: the factor of the light, which holds the intensity of the background and the exposure, 1 for a view of 8 bits, which keeps its light compressed, the mip level of the cube that gives the blur, and 1 for a view whose format holds no light below 0, and the inverse of the rotation of the background as a quaternion, which takes a direction of the world back into the cube that holds the sky without its rotation.
 layout(binding=0) uniform sky3d_environment_params {
     mat4 to_world;
     vec4 place;
@@ -277,7 +277,7 @@ void main() {
     vec4 near = to_world * vec4(point, 1.0, 1.0);
 #endif
     vec3 direction = normalize(near.xyz / near.w);
-    vec3 turned = vec3(turn.x * direction.x + turn.y * direction.z, direction.y, -turn.y * direction.x + turn.x * direction.z);
+    vec3 turned = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
     vec3 light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x;
     if (settings.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));

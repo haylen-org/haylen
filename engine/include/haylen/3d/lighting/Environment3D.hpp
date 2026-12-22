@@ -7,6 +7,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::lighting3d {
@@ -45,16 +46,16 @@ class Environment3D final {
         friend bool operator==(const ProceduralSky&, const ProceduralSky&) = default;
     };
 
-    // What a view whose camera clears to the environment shows behind its surfaces: the sky itself, blurred from 0, sharp, to 1, as blurred as the roughest reflection, with an intensity and a turn of its own around the up axis in radians, so a blurred background keeps a product apart from a sharp sky.
+    // What a view whose camera clears to the environment shows behind its surfaces: the sky itself, blurred from 0, sharp, to 1, as blurred as the roughest reflection, with an intensity and a rotation of its own after the rotation of the sky, so a blurred background keeps a product apart from a sharp sky.
     struct Background {
         float blur = 0.0F;
         float intensity = 1.0F;
-        float rotation = 0.0F;
+        math::Quat rotation = math::Quat::identity();
 
         friend bool operator==(const Background&, const Background&) = default;
     };
 
-    // The options of an environment. The color, the texture, the faces and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation turns the sky around the up axis in radians as the views read it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
+    // The options of an environment. The color, the texture, the faces and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation, a quaternion of length one, turns the sky as the views read it, so a direction of the sky without its rotation lies along the rotated direction in the world, and turns its ambient light and its reflections with it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
     struct Options {
         Sky sky = Sky::Color;
         math::Color color = math::Color::fromHex(0x8C9AA8FF);
@@ -62,7 +63,7 @@ class Environment3D final {
         std::array<graphics::Texture, 6> faces{};
         ProceduralSky procedural{};
         float intensity = 1.0F;
-        float rotation = 0.0F;
+        math::Quat rotation = math::Quat::identity();
         Ambient ambient = Ambient::Sky;
         math::Color ambientColor = math::Color::white();
         math::Color groundColor = math::Color::black();
@@ -78,7 +79,7 @@ class Environment3D final {
     // Throws `std::invalid_argument` with a sentence for options that `setOptions` refuses.
     [[nodiscard]] static Environment3D create(const Options& options);
 
-    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a rotation or a blur that is not a finite number in its range, a sun direction without a length, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
+    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, a sun direction without a length, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
     void setOptions(const Options& value);
     [[nodiscard]] const Options& getOptions() const noexcept;
 
@@ -89,6 +90,9 @@ class Environment3D final {
     // The sides in pixels of the faces of the cube of the sky that an environment takes.
     static constexpr int kMinResolution = 16;
     static constexpr int kMaxResolution = 2048;
+
+    // How far the length of a rotation may stray from one.
+    static constexpr float kRotationTolerance = 1e-3F;
 
     // The color of the debug sky for each face, in the order +X, -X, +Y, -Y, +Z and -Z.
     static constexpr std::array<std::uint32_t, 6> kDebugColors{0xE05A4FFF, 0x5AB8C9FF, 0x7CC35BFF, 0xB25BC9FF, 0x5B78E0FF, 0xE0C25AFF};

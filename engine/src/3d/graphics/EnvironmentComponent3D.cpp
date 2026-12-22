@@ -1,6 +1,5 @@
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -27,11 +26,6 @@ std::optional<lighting3d::Environment3D> EnvironmentComponent3D::getEnvironment(
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<const Pool&>(place.pool).getEnvironment(place.index);
-}
-
-// The twist of a unit quaternion around the up axis keeps its y and w parts, so its angle is twice the angle of that pair, which is 0 for a half turn around a level axis, the one rotation without a twist.
-float EnvironmentComponent3D::getTurn(const math::Quat& rotation) noexcept {
-    return 2.0F * std::atan2(rotation.y, rotation.w);
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
@@ -94,7 +88,7 @@ void EnvironmentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             world->setEnvironment(entry.environment);
         }
 
-        world->setEnvironmentRotation(getTurn(entry.node.getWorldRotation()));
+        world->setEnvironmentRotation(entry.node.getWorldRotation().getNormalized());
         held = world;
         return;
     }
@@ -105,7 +99,7 @@ void EnvironmentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
 void EnvironmentComponent3D::Pool::release() {
     if (const std::shared_ptr<RenderWorld3D> world = held.lock()) {
         world->setEnvironment(std::nullopt);
-        world->setEnvironmentRotation(0.0F);
+        world->setEnvironmentRotation(math::Quat::identity());
     }
 
     held.reset();

@@ -40,7 +40,7 @@ The option `sky` picks where the light comes from:
 | `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
 | `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
 
-The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` turns the sky around the up axis in radians, so the sun of a panorama moves without editing the image. The views turn the sky as they read it, so a sky that turns slowly over a day bakes nothing. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
+The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` is a quaternion of length one that turns the whole sky, so the sun of a panorama moves without editing the image and a sky can tilt as well as turn around the up axis. The views turn the sky as they read it, and its ambient light and its reflections turn with it, so a sky that turns slowly over a day bakes nothing. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
 
 A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats.
 
@@ -111,7 +111,7 @@ local paint = graphics3d.newMaterial({
 
 ## Backgrounds
 
-The `background` of an environment is what a view that clears to `'environment'` shows behind its surfaces. It takes its own `blur`, from 0, sharp, to 1, as blurred as the roughest reflection, its own `intensity` and its own `rotation`, which adds to the rotation of the sky. A product shot keeps a sharp studio in the reflections of a watch and a soft blur behind it, so the eye stays on the watch.
+The `background` of an environment is what a view that clears to `'environment'` shows behind its surfaces. It takes its own `blur`, from 0, sharp, to 1, as blurred as the roughest reflection, its own `intensity` and its own `rotation`, a quaternion that turns the background before the rotation of the sky turns it. A product shot keeps a sharp studio in the reflections of a watch and a soft blur behind it, so the eye stays on the watch.
 
 ```lua
 local environment = lighting3d.newEnvironment({
@@ -122,7 +122,7 @@ local environment = lighting3d.newEnvironment({
 
 ## Environments on nodes
 
-A scene built of [nodes](nodes.md) gives its world an environment through the `environment3d` component, so the sky lives in the scene with everything else. The node that holds the component turns the sky: the turn of the node around the up axis adds to the `rotation` of the environment, and the views turn the sky as they read it, so turning the node never bakes. The first component of a tree whose node is on and that holds an environment wins, so a scene switches from day to night by turning one node off and another on. Once no component is on, the world has no environment again.
+A scene built of [nodes](nodes.md) gives its world an environment through the `environment3d` component, so the sky lives in the scene with everything else. The node that holds the component turns the sky: the whole rotation of the node turns the sky after the `rotation` of the environment, and the views turn the sky as they read it, so turning the node never bakes. The first component of a tree whose node is on and that holds an environment wins, so a scene switches from day to night by turning one node off and another on. Once no component is on, the world has no environment again.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -136,7 +136,7 @@ local day = tree:add({name = 'day', rotation = m.fromAxisAngle(m.up(), 1.2)})
 graphics3d.setEnvironment(day:addComponent('environment3d'), lighting3d.newEnvironment({sky = 'procedural'}))
 ```
 
-The render world keeps that turn in its `environmentRotation`, which an app also sets itself, so two worlds that share one environment show its sky turned apart. A camera with an environment of its own takes the `rotation` of that environment alone.
+The render world keeps that rotation in its `environmentRotation`, a quaternion, which an app also sets itself, so two worlds that share one environment show its sky turned apart. A camera with an environment of its own takes the `rotation` of that environment alone.
 
 ## Skies captured from the scene
 

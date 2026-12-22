@@ -1,10 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <array>
-#include <cmath>
 #include <cstddef>
+#include <numbers>
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -25,22 +26,35 @@ class EnvironmentBaker3DTest : public ::testing::Test {
     }
 };
 
-// A sky turned by an angle around the up axis gives a direction the light that the sky without its turn gives the direction turned back by that angle.
+// A sky turned by a rotation gives a direction the light that the sky without its rotation gives the direction turned back by that rotation, a tilt as well as a turn around the up axis.
 TEST_F(EnvironmentBaker3DTest, TurnsTheHarmonicsOfItsAmbientLightWithItsSky) {
     Harmonics harmonics{};
     for (std::size_t index = 0; index < harmonics.size(); ++index) {
         harmonics[index] = {0.3F + 0.1F * static_cast<float>(index), -0.2F + 0.07F * static_cast<float>(index), 0.5F - 0.05F * static_cast<float>(index), 0.0F};
     }
 
-    const float rotation = 0.8F;
+    const math::Quat rotation = math::Quat::fromAxisAngle(math::Vec3{0.4F, 1.0F, -0.3F}.getNormalized(), 0.8F);
     const Harmonics turned = EnvironmentBaker3D::turnIrradiance(harmonics, rotation);
+    const math::Quat back = rotation.getInverse();
     const std::array<math::Vec3, 5> directions{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, -1.0F}, math::Vec3{0.3F, -0.5F, 0.8F}.getNormalized(), math::Vec3{-0.7F, 0.2F, 0.4F}.getNormalized()};
     for (const math::Vec3 d : directions) {
-        // The turn back by the angle around the up axis.
-        const math::Vec3 back{std::cos(rotation) * d.x - std::sin(rotation) * d.z, d.y, std::sin(rotation) * d.x + std::cos(rotation) * d.z};
         for (std::size_t channel = 0; channel < 3; ++channel) {
-            EXPECT_NEAR(evaluate(turned, channel, d), evaluate(harmonics, channel, back), 1e-4F);
+            EXPECT_NEAR(evaluate(turned, channel, d), evaluate(harmonics, channel, back.rotate(d)), 1e-4F);
         }
+    }
+}
+
+// A sky tilted by a quarter turn around the x axis takes its light along y to z, so the harmonic along y moves to the harmonic along z and the harmonic of xy to the harmonic of xz, while the constant harmonic stays.
+TEST_F(EnvironmentBaker3DTest, TiltsTheHarmonicsOfItsAmbientLightWithItsSky) {
+    Harmonics harmonics{};
+    harmonics[0] = {3.0F, 0.0F, 0.0F, 0.0F};
+    harmonics[1] = {2.0F, 0.0F, 0.0F, 0.0F};
+    harmonics[4] = {0.5F, 0.0F, 0.0F, 0.0F};
+
+    const Harmonics turned = EnvironmentBaker3D::turnIrradiance(harmonics, math::Quat::fromAxisAngle(math::Vec3::right(), std::numbers::pi_v<float> / 2.0F));
+    const std::array<float, 9> expected{3.0F, 0.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 0.0F};
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+        EXPECT_NEAR(turned[index][0], expected[index], 1e-5F) << index;
     }
 }
 

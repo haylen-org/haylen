@@ -21,7 +21,7 @@
 
 namespace haylen::graphics3d {
 
-// The `environment3d` component type of 3D nodes: it gives the render world of the world of its tree the environment that `setEnvironment` gave it, while its node is on, after the scenes update. The first component of a tree that is on and holds an environment wins, so a scene switches its sky by turning nodes on and off, and the turn of its node around the up axis adds to the rotation of the sky through the environment rotation of the world, so a sky turns with the node that holds it without a bake. A tree whose components all go off or leave takes the environment of its world away again.
+// The `environment3d` component type of 3D nodes: it gives the render world of the world of its tree the environment that `setEnvironment` gave it, while its node is on, after the scenes update. The first component of a tree that is on and holds an environment wins, so a scene switches its sky by turning nodes on and off, and the rotation of its node turns the sky after the rotation of the sky through the environment rotation of the world, so a sky turns with the node that holds it without a bake. A tree whose components all go off or leave takes the environment of its world away again.
 class EnvironmentComponent3D final : public nodes::ComponentType {
   public:
     // A component holds no values of its own, since the environment is the value that it shares with every world and camera that holds it.
@@ -56,7 +56,7 @@ class EnvironmentComponent3D final : public nodes::ComponentType {
         }
         void copy(std::size_t index, const nodes::Node& node) override;
 
-        // Gives the render world of the tree the environment of the first component that is on and holds one, with the turn of its node.
+        // Gives the render world of the tree the environment of the first component that is on and holds one, with the rotation of its node.
         void run(nodes::Phase phase, const Batch& batch) override;
 
         void setEnvironment(std::size_t index, std::optional<lighting3d::Environment3D> environment);
@@ -79,9 +79,6 @@ class EnvironmentComponent3D final : public nodes::ComponentType {
     // Gives a component of this type its environment, or none, which reaches its world at the next run of the phase. Throws as `nodes::ComponentStore::locate` does.
     static void setEnvironment(const nodes::Component& component, std::optional<lighting3d::Environment3D> environment);
     [[nodiscard]] static std::optional<lighting3d::Environment3D> getEnvironment(const nodes::Component& component);
-
-    // The turn of a rotation around the up axis in radians, the angle of its twist around that axis.
-    [[nodiscard]] static float getTurn(const math::Quat& rotation) noexcept;
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "environment3d";

@@ -609,7 +609,7 @@ TEST_F(ReaderTest, ReadsTheImageLightOfAScene) {
     const ImageLight& light = document.imageLights[0];
     EXPECT_EQ(light.name, "Studio");
     EXPECT_FLOAT_EQ(light.intensity, 2.0F);
-    EXPECT_NEAR(light.rotation.y, 0.7071068F, 1.0e-6F);
+    EXPECT_NEAR(light.rotation.x, 0.7071068F, 1.0e-6F);
     EXPECT_NEAR(light.irradianceCoefficients[1].x, 2.0943951F, 1.0e-6F);
     EXPECT_EQ(light.specularImageSize, 16);
     ASSERT_EQ(light.specularImages.size(), 2U);

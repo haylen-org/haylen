@@ -701,9 +701,10 @@ void RenderWorld3D::setTimeScale(float value) {
     timeScale = value;
 }
 
-void RenderWorld3D::setEnvironmentRotation(float value) {
-    if (!std::isfinite(value)) {
-        throw std::invalid_argument("The environment rotation of a render world must be a finite number of radians.");
+void RenderWorld3D::setEnvironmentRotation(const math::Quat& value) {
+    const float length = value.getLength();
+    if (!std::isfinite(length) || std::abs(length - 1.0F) > lighting3d::Environment3D::kRotationTolerance) {
+        throw std::invalid_argument("The environment rotation of a render world must be a quaternion of length one.");
     }
 
     environmentRotation = value;

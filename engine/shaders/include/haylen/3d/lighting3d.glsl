@@ -81,10 +81,10 @@ layout(binding=9) uniform sampler haylen_linear_sampler;
 // The reflection cube of the environment of the view: the light of its sky filtered by the reflection of GGX at a roughness that runs from 0 at its first mip level to 1 at its last, whose count of levels less 1 the second number of `haylen_environment` holds. A view without an environment binds a cube of one black texel and gives a reflection intensity of 0.
 layout(binding=16) uniform textureCube haylen_environment_cube;
 
-// The light of the sky of the environment that a direction looks along at a roughness, times the reflection intensity of the environment. The cube holds the sky without its rotation, so the direction turns back by the rotation of the sky around the up axis.
+// The light of the sky of the environment that a direction looks along at a roughness, times the reflection intensity of the environment. The cube holds the sky without its rotation, so the direction turns back by the quaternion of `haylen_environment_turn`, the inverse of the rotation of the sky.
 vec3 haylen_environment_light(vec3 direction, float roughness) {
-    vec2 turn = haylen_environment_turn.xy;
-    vec3 sky_direction = vec3(turn.x * direction.x - turn.y * direction.z, direction.y, turn.y * direction.x + turn.x * direction.z);
+    vec4 turn = haylen_environment_turn;
+    vec3 sky_direction = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
     vec3 light = textureLod(samplerCube(haylen_environment_cube, haylen_linear_sampler), sky_direction, roughness * haylen_environment.y).rgb;
     return light * haylen_environment.x;
 }

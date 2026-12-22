@@ -824,7 +824,7 @@ class GltfFixtures:
         coefficients[0] = [math.pi, math.pi / 2, 0.0]
         coefficients[1] = [2 * math.pi / 3, 0.0, 0.0]
         turn = math.sqrt(0.5)
-        light = {"name": "Studio", "rotation": [0.0, turn, 0.0, turn], "intensity": 2.0, "irradianceCoefficients": coefficients, "specularImageSize": 16, "specularImages": [sharp, rough]}
+        light = {"name": "Studio", "rotation": [turn, 0.0, 0.0, turn], "intensity": 2.0, "irradianceCoefficients": coefficients, "specularImageSize": 16, "specularImages": [sharp, rough]}
         builder.document["extensions"] = {"EXT_lights_image_based": {"lights": [light]}}
         mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), None, "unsignedShort")
         builder.add("nodes", {"name": "Product", "mesh": mesh})

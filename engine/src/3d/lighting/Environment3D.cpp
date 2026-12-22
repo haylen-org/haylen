@@ -1,6 +1,7 @@
 #include "haylen/3d/lighting/Environment3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cmath>
@@ -91,8 +92,9 @@ void Environment3D::check(const Options& options) {
         }
     }
 
-    if (!std::isfinite(options.rotation) || !std::isfinite(options.background.rotation)) {
-        throw std::invalid_argument("The rotations of an environment must be finite numbers of radians.");
+    const std::array<float, 2> lengths{options.rotation.getLength(), options.background.rotation.getLength()};
+    if (!std::ranges::all_of(lengths, [](float length) { return std::isfinite(length) && std::abs(length - 1.0F) <= kRotationTolerance; })) {
+        throw std::invalid_argument("The rotation of an environment and the rotation of its background must be quaternions of length one.");
     }
 
     if (!std::isfinite(options.background.blur) || options.background.blur < 0.0F || options.background.blur > 1.0F) {

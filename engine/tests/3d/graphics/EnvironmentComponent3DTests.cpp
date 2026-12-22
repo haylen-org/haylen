@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -42,18 +41,19 @@ class EnvironmentComponent3DTest : public ::testing::Test {
     std::shared_ptr<nodes3d::NodeTree3D> tree;
 };
 
-// The first component that is on wins and turns the sky by the turn of its node around the up axis, another one takes over once its node goes off, and the world loses its environment when the last one leaves.
+// The first component that is on wins and turns the sky by the whole rotation of its node, a tilt as well as a turn, another one takes over once its node goes off, and the world loses its environment when the last one leaves.
 TEST_F(EnvironmentComponent3DTest, GivesItsWorldTheEnvironmentOfTheFirstComponentThatIsOn) {
     const lighting3d::Environment3D studio = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio});
     const lighting3d::Environment3D debug = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Debug});
-    const nodes::Component first = addEnvironment(studio, math::Quat::fromAxisAngle(math::Vec3::up(), 0.5F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.3F));
+    const math::Quat tilted = math::Quat::fromAxisAngle(math::Vec3::up(), 0.5F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.3F);
+    const nodes::Component first = addEnvironment(studio, tilted);
     const nodes::Component second = addEnvironment(debug, math::Quat::identity());
     EXPECT_FALSE(world->getEnvironment().has_value());
 
     app.frames(1);
     ASSERT_TRUE(world->getEnvironment().has_value());
     EXPECT_TRUE(*world->getEnvironment() == studio);
-    EXPECT_NEAR(world->getEnvironmentRotation(), 0.5F, 1e-5F);
+    EXPECT_TRUE(math::Quat::approximately(world->getEnvironmentRotation(), tilted));
     EXPECT_TRUE(graphics().getEnvironment(first) == std::optional(studio));
 
     nodes::Node firstNode = first.getNode();
@@ -62,7 +62,7 @@ TEST_F(EnvironmentComponent3DTest, GivesItsWorldTheEnvironmentOfTheFirstComponen
     app.frames(1);
     ASSERT_TRUE(world->getEnvironment().has_value());
     EXPECT_TRUE(*world->getEnvironment() == debug);
-    EXPECT_EQ(world->getEnvironmentRotation(), 0.0F);
+    EXPECT_TRUE(world->getEnvironmentRotation() == math::Quat::identity());
 
     graphics().setEnvironment(second, std::nullopt);
     app.frames(1);

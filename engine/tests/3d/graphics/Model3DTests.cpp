@@ -354,13 +354,13 @@ TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
     EXPECT_TRUE(slots[lods[1].submeshes[0].material] == materials[2]);
 }
 
-// The image-based light of the scene of a file becomes the environment of its model: a sky of its sharp faces in linear light, RGBD faces divided by their alpha, ambient harmonics of the radiance that its irradiance gives through the cosine lobe of each band, its intensity for both, and its turn around the up axis.
+// The image-based light of the scene of a file becomes the environment of its model: a sky of its sharp faces in linear light, RGBD faces divided by their alpha, ambient harmonics of the radiance that its irradiance gives through the cosine lobe of each band, its intensity for both, and its whole rotation, here a tilt of a quarter turn around the x axis.
 TEST_F(Model3DTest, GivesTheImageLightOfItsSceneAsAnEnvironment) {
     const ModelData3D data = read("image-light.glb");
     ASSERT_TRUE(data.environment);
     const ModelData3D::Environment& light = *data.environment;
-    EXPECT_NEAR(light.rotation, std::numbers::pi_v<float> / 2.0F, 1.0e-5F);
-    EXPECT_FALSE(light.tilted);
+    const math::Quat tilt = math::Quat::fromAxisAngle(math::Vec3::right(), std::numbers::pi_v<float> / 2.0F);
+    EXPECT_TRUE(math::Quat::approximately(light.rotation, tilt));
     EXPECT_NEAR(light.harmonics[0].x, 1.0F, 1.0e-5F);
     EXPECT_NEAR(light.harmonics[0].y, 0.5F, 1.0e-5F);
     EXPECT_NEAR(light.harmonics[1].x, 1.0F, 1.0e-5F);
@@ -383,6 +383,7 @@ TEST_F(Model3DTest, GivesTheImageLightOfItsSceneAsAnEnvironment) {
     EXPECT_EQ(options.ambient, lighting3d::Environment3D::Ambient::Harmonics);
     EXPECT_FLOAT_EQ(options.intensity, 2.0F);
     EXPECT_FLOAT_EQ(options.ambientIntensity, 2.0F);
+    EXPECT_TRUE(math::Quat::approximately(options.rotation, tilt));
     EXPECT_EQ(options.resolution, 16);
     EXPECT_TRUE(options.faces[0] == model.getTextures()[light.faces[0]]);
     EXPECT_FALSE(load("cube.glb").getEnvironment());

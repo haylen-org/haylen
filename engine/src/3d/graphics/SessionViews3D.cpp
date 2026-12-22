@@ -145,14 +145,14 @@ void SessionViews3D::showDepth(Camera3D& eye, const xr::Session::Depth& depth) {
     eye.background.depthTransform = math::Mat3::fromColumns({depth.u.x, depth.v.x, 0.0F}, {depth.u.y, depth.v.y, 0.0F}, {depth.u.z, depth.v.z, 1.0F});
 }
 
-// The eyes take an environment of the session, which keeps the sky of the environment of the camera or the world, or a dark sky without reflections where neither has one, with the ambient light of the room, whose harmonics turn from the space of the session into the world by the turn of the camera around the up axis. The environment bakes its sky once, and a change of the light works out its harmonics alone.
+// The eyes take an environment of the session, which keeps the sky of the environment of the camera or the world, or a dark sky without reflections where neither has one, with the ambient light of the room, whose harmonics turn from the space of the session into the world by the turn of the camera around the up axis and then back by the rotation of the sky, which the views turn them with again. The environment bakes its sky once, and a change of the light works out its harmonics alone.
 void SessionViews3D::followLight(const xr::Session& session, const RenderWorld3D& world, const Camera3D& camera) {
     const xr::Session::Light& light = *session.getLight();
     const std::optional<lighting3d::Environment3D>& base = camera.environment ? camera.environment : world.getEnvironment();
     lighting3d::Environment3D::Options lit;
     if (base) {
         lit = base->getOptions();
-        lit.rotation += camera.environment ? 0.0F : world.getEnvironmentRotation();
+        lit.rotation = camera.environment ? lit.rotation : (world.getEnvironmentRotation() * lit.rotation).getNormalized();
     } else {
         lit.color = math::Color::black();
         lit.reflectionIntensity = 0.0F;
@@ -166,7 +166,7 @@ void SessionViews3D::followLight(const xr::Session& session, const RenderWorld3D
             radiance[index] = {value.x, value.y, value.z, 0.0F};
         }
 
-        const std::array<std::array<float, 4>, 9> turned = EnvironmentBaker3D::turnIrradiance(radiance, getYaw(camera.rotation) - lit.rotation);
+        const std::array<std::array<float, 4>, 9> turned = EnvironmentBaker3D::turnIrradiance(radiance, (lit.rotation.getInverse() * math::Quat::fromAxisAngle(math::Vec3::up(), getYaw(camera.rotation))).getNormalized());
         for (std::size_t index = 0; index < turned.size(); ++index) {
             lit.ambientHarmonics[index] = {turned[index][0], turned[index][1], turned[index][2]};
         }

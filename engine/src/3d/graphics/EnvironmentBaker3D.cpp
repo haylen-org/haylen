@@ -9,6 +9,8 @@
 
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Mat3.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -279,40 +281,29 @@ EnvironmentBaker3D::FaceBlock EnvironmentBaker3D::makeFaceBlock(int face, int si
     return {.settings = {static_cast<float>(face), static_cast<float>(side), 0.0F, 0.0F}};
 }
 
-// A turn of the sky by the angle r around the up axis takes the direction d of the sky to R d, so the light it gives a direction d is its light along R^T d. The harmonics of first order are a vector k with f(d) = k . d, which turns into R k, and those of second order a symmetric matrix M with f(d) = d^T M d, which turns into R M R^T.
-std::array<std::array<float, 4>, 9> EnvironmentBaker3D::turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, float rotation) noexcept {
-    const float cosine = std::cos(rotation);
-    const float sine = std::sin(rotation);
+// A rotation R of the sky takes the direction d of the sky to R d, so the light it gives a direction d is its light along R^T d. The harmonics of first order are a vector k with f(d) = k . d, which turns into R k, and those of second order a symmetric matrix M with f(d) = d^T M d, which turns into R M R^T, while the constant harmonic stays as it is.
+std::array<std::array<float, 4>, 9> EnvironmentBaker3D::turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, const math::Quat& rotation) noexcept {
+    const math::Mat3 turn = rotation.toMatrix();
     std::array<std::array<float, 4>, 9> turned = irradiance;
     for (std::size_t channel = 0; channel < 3; ++channel) {
-        const float x = irradiance[3][channel];
-        const float z = irradiance[2][channel];
-        turned[3][channel] = cosine * x + sine * z;
-        turned[2][channel] = -sine * x + cosine * z;
+        const math::Vec3 first = turn * math::Vec3{irradiance[3][channel], irradiance[1][channel], irradiance[2][channel]};
+        turned[3][channel] = first.x;
+        turned[1][channel] = first.y;
+        turned[2][channel] = first.z;
 
         const float xy = irradiance[4][channel] * kSecondOrder[0] * 0.5F;
         const float yz = irradiance[5][channel] * kSecondOrder[1] * 0.5F;
         const float zonal = irradiance[6][channel] * kSecondOrder[2];
         const float xz = irradiance[7][channel] * kSecondOrder[3] * 0.5F;
         const float difference = irradiance[8][channel] * kSecondOrder[4];
-        const std::array<std::array<float, 3>, 3> form{{{-zonal + difference, xy, xz}, {xy, -zonal - difference, yz}, {xz, yz, 2.0F * zonal}}};
-        const std::array<std::array<float, 3>, 3> turn{{{cosine, 0.0F, sine}, {0.0F, 1.0F, 0.0F}, {-sine, 0.0F, cosine}}};
-        std::array<std::array<float, 3>, 3> result{};
-        for (std::size_t row = 0; row < 3; ++row) {
-            for (std::size_t column = 0; column < 3; ++column) {
-                for (std::size_t first = 0; first < 3; ++first) {
-                    for (std::size_t second = 0; second < 3; ++second) {
-                        result[row][column] += turn[row][first] * form[first][second] * turn[column][second];
-                    }
-                }
-            }
-        }
+        const math::Mat3 form = math::Mat3::fromColumns({-zonal + difference, xy, xz}, {xy, -zonal - difference, yz}, {xz, yz, 2.0F * zonal});
+        const math::Mat3 second = turn * form * turn.getTransposed();
 
-        turned[4][channel] = 2.0F * result[0][1] / kSecondOrder[0];
-        turned[5][channel] = 2.0F * result[1][2] / kSecondOrder[1];
-        turned[6][channel] = 0.5F * result[2][2] / kSecondOrder[2];
-        turned[7][channel] = 2.0F * result[0][2] / kSecondOrder[3];
-        turned[8][channel] = 0.5F * (result[0][0] - result[1][1]) / kSecondOrder[4];
+        turned[4][channel] = 2.0F * second.get(0, 1) / kSecondOrder[0];
+        turned[5][channel] = 2.0F * second.get(1, 2) / kSecondOrder[1];
+        turned[6][channel] = 0.5F * second.get(2, 2) / kSecondOrder[2];
+        turned[7][channel] = 2.0F * second.get(0, 2) / kSecondOrder[3];
+        turned[8][channel] = 0.5F * (second.get(0, 0) - second.get(1, 1)) / kSecondOrder[4];
     }
 
     return turned;
