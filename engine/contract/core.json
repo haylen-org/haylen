@@ -699,6 +699,21 @@
               "name": "range",
               "type": "struct<Range>",
               "documentation": "The values that a number property takes."
+            },
+            {
+              "name": "defaultValue",
+              "type": "variant",
+              "documentation": "The value that a new object of the type starts with, or null for a property without one."
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "documentation": "The group of properties that tools show it in, such as `Physics`, or an empty text."
+            },
+            {
+              "name": "hint",
+              "type": "string",
+              "documentation": "The sentence that tools show next to the property, such as a tooltip, or an empty text."
             }
           ]
         },

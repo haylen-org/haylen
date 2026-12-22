@@ -2,9 +2,11 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -12,11 +14,12 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 
 namespace haylen::lua::core {
 
 void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property) {
-    lua_createtable(L, 0, 11);
+    lua_createtable(L, 0, 15);
     lua::Stack::push(L, property.getName());
     lua_setfield(L, -2, "name");
     lua::Stack::push(L, property.isEnum() ? std::string_view("enum") : haylen::core::EnumNames<haylen::core::Variant::Kind>::name(property.getKind()));
@@ -48,6 +51,32 @@ void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor
     if (!property.getUnit().empty()) {
         lua::Stack::push(L, property.getUnit());
         lua_setfield(L, -2, "unit");
+    }
+
+    if (const std::optional<haylen::core::Variant>& value = property.getDefaultValue()) {
+        lua::VariantConverter::pushProperty(L, property, *value);
+        lua_setfield(L, -2, "defaultValue");
+    }
+
+    if (!property.getGroup().empty()) {
+        lua::Stack::push(L, property.getGroup());
+        lua_setfield(L, -2, "group");
+    }
+
+    if (!property.getHint().empty()) {
+        lua::Stack::push(L, property.getHint());
+        lua_setfield(L, -2, "hint");
+    }
+
+    if (property.isEnum()) {
+        const std::vector<std::string_view> names = property.getEnumNames();
+        lua_createtable(L, static_cast<int>(names.size()), 0);
+        for (std::size_t index = 0; index < names.size(); ++index) {
+            lua::Stack::push(L, names[index]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+        }
+
+        lua_setfield(L, -2, "options");
     }
 }
 

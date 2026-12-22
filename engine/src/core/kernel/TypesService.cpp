@@ -183,7 +183,13 @@ TypeDescriptor::Property TypesService::makeProperty(const TypesClient::Property&
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The property \"{}\" has no kind that the engine knows.", property.name));
     }
 
-    TypeDescriptor::PropertyOptions options{.flags = {}, .range = std::nullopt, .unit = std::string(property.unit)};
+    // A default of null names no default, since a property of the contract never holds null.
+    std::optional<Variant> defaultValue;
+    if (property.defaultValue.getKind() != Variant::Kind::Null) {
+        defaultValue = property.defaultValue;
+    }
+
+    TypeDescriptor::PropertyOptions options{.flags = {}, .range = std::nullopt, .unit = std::string(property.unit), .defaultValue = std::move(defaultValue), .group = std::string(property.group), .hint = std::string(property.hint)};
     for (const std::uint32_t mark : property.marks) {
         options.flags.serialize = options.flags.serialize || mark == static_cast<std::uint32_t>(TypesClient::Mark::Serialize);
         options.flags.animate = options.flags.animate || mark == static_cast<std::uint32_t>(TypesClient::Mark::Animate);

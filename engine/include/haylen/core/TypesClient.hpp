@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a19f2a413bfb2f411a7b6485f0b610f624518faf168157aad96264af8039bf0d`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `142addc5df9235779da7cf0b8477aacc6fb3b44f753fa98e350ec1b3938db459`.
 #pragma once
 
 #include <array>
@@ -87,9 +87,12 @@ class TypesClient final {
         std::span<const uint32_t> marks{};
         std::string_view unit{};
         TypesClient::Range range{};
+        core::Variant defaultValue{};
+        std::string_view group{};
+        std::string_view hint{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenCoreTypesProperty toC(const Property& value) noexcept {
+        [[nodiscard]] static HaylenCoreTypesProperty toC(const Property& value) {
             HaylenCoreTypesProperty result{};
             result.header.type = HAYLEN_CORE_TYPES_PROPERTY_TYPE;
             result.header.next = value.next;
@@ -100,9 +103,12 @@ class TypesClient final {
             result.marksCount = value.marks.size();
             result.unit = core::ContractValues::toC(value.unit);
             result.range = TypesClient::Range::toC(value.range);
+            result.defaultValue = core::ContractValues::toC(value.defaultValue);
+            result.group = core::ContractValues::toC(value.group);
+            result.hint = core::ContractValues::toC(value.hint);
             return result;
         }
-        [[nodiscard]] static Property fromC(const HaylenCoreTypesProperty& value) noexcept {
+        [[nodiscard]] static Property fromC(const HaylenCoreTypesProperty& value) {
             Property result;
             result.name = core::ContractValues::fromC(value.name);
             result.kind = static_cast<TypesClient::Kind>(value.kind);
@@ -110,6 +116,9 @@ class TypesClient final {
             result.marks = value.marksCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.marks, value.marksCount);
             result.unit = core::ContractValues::fromC(value.unit);
             result.range = TypesClient::Range::fromC(value.range);
+            result.defaultValue = core::ContractValues::fromC(value.defaultValue);
+            result.group = core::ContractValues::fromC(value.group);
+            result.hint = core::ContractValues::fromC(value.hint);
             result.next = value.header.next;
             return result;
         }

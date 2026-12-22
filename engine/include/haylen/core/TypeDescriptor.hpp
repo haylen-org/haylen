@@ -57,6 +57,13 @@ class TypeDescriptor final {
 
         // The unit that people read next to the value, such as `meters` or `seconds`.
         std::string unit{};
+
+        // The value that a new object of the type starts with, which a tool offers to restore.
+        std::optional<Variant> defaultValue{};
+
+        // The group of properties that a tool shows the property in, such as `Physics`, and the sentence it shows next to the property, such as a tooltip.
+        std::string group{};
+        std::string hint{};
     };
 
     class Property final {
@@ -66,6 +73,7 @@ class TypeDescriptor final {
         using Writer = void (*)(const void* context, void* object, const Variant& value);
         using EnumName = std::string_view (*)(std::int64_t value);
         using EnumValue = std::optional<std::int64_t> (*)(std::string_view name);
+        using EnumNameAt = std::string_view (*)(std::size_t index);
 
         // How a property reads and writes its value on an object of the type that declares it. A property without a writer is read-only, an integer property with enum functions holds an enum, and a nullable property also holds null.
         struct Access {
@@ -77,6 +85,7 @@ class TypeDescriptor final {
             Writer writer = nullptr;
             EnumName enumName = nullptr;
             EnumValue enumValue = nullptr;
+            EnumNameAt enumNameAt = nullptr;
             const void* context = nullptr;
         };
 
@@ -106,6 +115,15 @@ class TypeDescriptor final {
         [[nodiscard]] const std::string& getUnit() const noexcept {
             return options.unit;
         }
+        [[nodiscard]] const std::optional<Variant>& getDefaultValue() const noexcept {
+            return options.defaultValue;
+        }
+        [[nodiscard]] const std::string& getGroup() const noexcept {
+            return options.group;
+        }
+        [[nodiscard]] const std::string& getHint() const noexcept {
+            return options.hint;
+        }
         [[nodiscard]] bool isReadOnly() const noexcept {
             return access.writer == nullptr;
         }
@@ -125,6 +143,9 @@ class TypeDescriptor final {
         [[nodiscard]] std::string_view getEnumName(std::int64_t value) const;
         [[nodiscard]] std::optional<std::int64_t> findEnumValue(std::string_view value) const;
 
+        // Returns the names of every value of an enum property in the order of its table, or no names for a property of another kind.
+        [[nodiscard]] std::vector<std::string_view> getEnumNames() const;
+
         // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, null for a nullable property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
         [[nodiscard]] Variant read(const void* object) const;
         void write(void* object, const Variant& value) const;
@@ -133,6 +154,7 @@ class TypeDescriptor final {
         friend class TypeDescriptor;
 
         [[nodiscard]] Variant convert(const Variant& value) const;
+        [[nodiscard]] Variant checkDefault(const Variant& value) const;
 
         std::string name;
         Access access;

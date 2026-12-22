@@ -202,6 +202,16 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
     EXPECT_TRUE(level->getFlags().animate);
     EXPECT_TRUE(level->getFlags().inspect);
     EXPECT_EQ(level->getRange(), (TypeDescriptor::Range{.min = 0.0, .max = 10.0, .step = 0.0}));
+    EXPECT_EQ(level->getDefaultValue(), Variant::fromNumber(1.0));
+    EXPECT_EQ(level->getGroup(), "Gauge");
+    EXPECT_EQ(level->getHint(), "How full the gauge is.");
+
+    // A default of null names no default.
+    const TypeDescriptor* ticked = engine.getTypes().find("c-counter.Ticked");
+    ASSERT_NE(ticked, nullptr);
+    ASSERT_NE(ticked->findProperty("count"), nullptr);
+    EXPECT_FALSE(ticked->findProperty("count")->getDefaultValue().has_value());
+    EXPECT_TRUE(ticked->findProperty("count")->getGroup().empty());
 
     // Another plugin finds the members once and reads, writes and calls them by their ids.
     const TypesClient types = find<TypesClient>(engine);

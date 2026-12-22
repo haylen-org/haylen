@@ -167,8 +167,8 @@ void TypeRegistryTest::Marker::describe(TypeBuilder<Marker>& type) {
     .field<&Marker::limit>("limit")
     .field<&Marker::curve>("curve")
     .nested<&Marker::area, &Area::width>("width")
-        .property<&Marker::getZoom, &Marker::setZoom>("zoom", {.flags = {.animate = true, .inspect = true}, .range = TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}})
-        .property<&Marker::getMode, &Marker::setMode>("mode")
+        .property<&Marker::getZoom, &Marker::setZoom>("zoom", {.flags = {.animate = true, .inspect = true}, .range = TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}, .defaultValue = Variant::fromInteger(1), .group = "View", .hint = "How close the marker shows its area."})
+        .property<&Marker::getMode, &Marker::setMode>("mode", {.defaultValue = Variant::fromString("running")})
         .property<&Marker::isAlive>("alive")
         .method<&Marker::scaled>("scaled")
         .method<&Marker::kill>("kill");
@@ -202,6 +202,16 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_TRUE(property("mode").isEnum());
     EXPECT_EQ(property("mode").getEnumName(1), "running");
     EXPECT_EQ(property("mode").findEnumValue("idle"), 0);
+    EXPECT_EQ(property("mode").getEnumNames(), (std::vector<std::string_view>{"idle", "running"}));
+    EXPECT_TRUE(property("zoom").getEnumNames().empty());
+
+    // A default takes the form that a read of its property gives, a number for a number and the value of an enum for its name.
+    EXPECT_EQ(property("zoom").getDefaultValue(), Variant::fromNumber(1.0));
+    EXPECT_EQ(property("mode").getDefaultValue(), Variant::fromInteger(1));
+    EXPECT_FALSE(property("position").getDefaultValue().has_value());
+    EXPECT_EQ(property("zoom").getGroup(), "View");
+    EXPECT_EQ(property("zoom").getHint(), "How close the marker shows its area.");
+    EXPECT_TRUE(property("mode").getGroup().empty());
     EXPECT_TRUE(property("alive").isReadOnly());
     EXPECT_FALSE(property("zoom").isReadOnly());
     EXPECT_EQ(&property("text").getOwner(), &registry.get<Label>());
@@ -299,6 +309,13 @@ TEST_F(TypeRegistryTest, RefusesTypesThatCannotRegister) {
 
     TypeBuilder<Echo> moving;
     EXPECT_EQ(messageOf([&moving] { moving.property<&Echo::getVolume>("volume", {.flags = {.animate = true}}); }), "The property \"volume\" cannot be marked to animate. Only a property with a setter that always holds a number, an integer that is not an enum, a vector, a rotation, a color or a text animates.");
+
+    TypeBuilder<Marker> defaults;
+    EXPECT_EQ(messageOf([&defaults] { defaults.property<&Marker::getZoom, &Marker::setZoom>("zoom", {.defaultValue = Variant::fromString("far")}); }), "The default value of the property \"zoom\" holds a value of the kind \"string\", and the property holds values of the kind \"number\".");
+    EXPECT_EQ(messageOf([&defaults] { defaults.property<&Marker::getZoom, &Marker::setZoom>("zoom", {.range = TypeDescriptor::Range{.min = 0.5, .max = 4.0}, .defaultValue = Variant::fromNumber(8.0)}); }), "The default value 8 of the property \"zoom\" lies outside its range, from 0.5 to 4.");
+    EXPECT_EQ(messageOf([&defaults] { defaults.property<&Marker::getMode, &Marker::setMode>("mode", {.defaultValue = Variant::fromString("flying")}); }), "The default value \"flying\" of the property \"mode\" names no value of its enum.");
+    EXPECT_EQ(messageOf([&defaults] { defaults.property<&Marker::getMode, &Marker::setMode>("mode", {.defaultValue = Variant::fromInteger(7)}); }), "The default value 7 of the property \"mode\" is no value of its enum.");
+    EXPECT_EQ(messageOf([&defaults] { defaults.property<&Marker::getZoom, &Marker::setZoom>("zoom", {.defaultValue = Variant()}); }), "The default value of the property \"zoom\" holds a value of the kind \"null\", and the property holds values of the kind \"number\".");
 }
 
 TEST_F(TypeRegistryTest, RefusesValuesAndObjectsThatAPropertyCannotTake) {

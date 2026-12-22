@@ -182,6 +182,10 @@ static HaylenResult counterRegister(CounterState* state, HaylenError* error) {
     level.unit = counterText("");
     level.range.header.type = HAYLEN_CORE_TYPES_RANGE_TYPE;
     level.range.maximum = 10.0;
+    level.defaultValue.kind = HAYLEN_VARIANT_NUMBER;
+    level.defaultValue.value.number = 1.0;
+    level.group = counterText("Gauge");
+    level.hint = counterText("How full the gauge is.");
     memset(&reset, 0, sizeof reset);
     reset.header.type = HAYLEN_CORE_TYPES_METHOD_TYPE;
     reset.name = counterText("reset");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7fdf386d45186b5a7afca1cead49df55e00671559d6d280e9cdf366e6144c64a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8a58f5df43bd0f88ec1d79621d42553890a15e3ccbd3dfd2bb0be8e366c01376`.
 #pragma once
 
 #include <cstddef>
@@ -155,7 +155,7 @@ class ScriptedTypes final : public haylen::core::TypesProvider, public haylen::l
     }
 
     static void pushCoreTypesProperty(lua_State* L, const haylen::core::TypesClient::Property& value) {
-        lua_createtable(L, 0, 6);
+        lua_createtable(L, 0, 9);
         haylen::lua::Stack::push(L, value.name);
         lua_setfield(L, -2, "name");
         haylen::lua::Stack::push(L, value.kind);
@@ -168,6 +168,12 @@ class ScriptedTypes final : public haylen::core::TypesProvider, public haylen::l
         lua_setfield(L, -2, "unit");
         pushCoreTypesRange(L, value.range);
         lua_setfield(L, -2, "range");
+        haylen::lua::VariantConverter::push(L, value.defaultValue);
+        lua_setfield(L, -2, "defaultValue");
+        haylen::lua::Stack::push(L, value.group);
+        lua_setfield(L, -2, "group");
+        haylen::lua::Stack::push(L, value.hint);
+        lua_setfield(L, -2, "hint");
     }
 
     static void pushCoreTypesPropertyList(lua_State* L, std::span<const HaylenCoreTypesProperty> items) {

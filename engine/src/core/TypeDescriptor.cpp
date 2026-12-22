@@ -4,6 +4,8 @@
 #include <cctype>
 #include <format>
 #include <stdexcept>
+#include <string_view>
+#include <vector>
 
 #include "haylen/core/VariantMath.hpp"
 
@@ -23,6 +25,45 @@ TypeDescriptor::Property::Property(std::string propertyName, Access propertyAcce
     if (options.flags.animate && !travels) {
         throw std::invalid_argument(std::format("The property \"{}\" cannot be marked to animate. Only a property with a setter that always holds a number, an integer that is not an enum, a vector, a rotation, a color or a text animates.", name));
     }
+
+    if (options.defaultValue) {
+        options.defaultValue = checkDefault(*options.defaultValue);
+    }
+}
+
+// A default is a value that the property holds, so it takes the kind of the property, null only for a nullable property, the name of a value of an enum and a number inside the range, and it keeps the form that a read of the property gives.
+Variant TypeDescriptor::Property::checkDefault(const Variant& value) const {
+    const Variant::Kind given = value.getKind();
+    if (given == Variant::Kind::Null && access.nullable) {
+        return value;
+    }
+
+    if (isEnum() && given == Variant::Kind::String) {
+        const std::optional<std::int64_t> found = findEnumValue(value.getString());
+        if (!found) {
+            throw std::invalid_argument(std::format("The default value \"{}\" of the property \"{}\" names no value of its enum.", value.getString(), name));
+        }
+
+        return Variant::fromInteger(*found);
+    }
+
+    const bool number = access.kind == Variant::Kind::Number && given == Variant::Kind::Integer;
+    if (given != access.kind && !number) {
+        throw std::invalid_argument(std::format("The default value of the property \"{}\" holds a value of the kind \"{}\", and the property holds values of the kind \"{}\".", name, EnumNames<Variant::Kind>::name(given), EnumNames<Variant::Kind>::name(access.kind)));
+    }
+
+    if (isEnum() && getEnumName(value.getInteger()).empty()) {
+        throw std::invalid_argument(std::format("The default value {} of the property \"{}\" is no value of its enum.", value.getInteger(), name));
+    }
+
+    const Variant held = number ? Variant::fromNumber(static_cast<double>(value.getInteger())) : value;
+    const bool ranged = options.range && (access.kind == Variant::Kind::Number || access.kind == Variant::Kind::Integer);
+    const double amount = !ranged ? 0.0 : (access.kind == Variant::Kind::Number ? held.getNumber() : static_cast<double>(held.getInteger()));
+    if (ranged && (amount < options.range->min || amount > options.range->max)) {
+        throw std::invalid_argument(std::format("The default value {} of the property \"{}\" lies outside its range, from {} to {}.", amount, name, options.range->min, options.range->max));
+    }
+
+    return held;
 }
 
 std::string_view TypeDescriptor::Property::getEnumName(std::int64_t value) const {
@@ -31,6 +72,19 @@ std::string_view TypeDescriptor::Property::getEnumName(std::int64_t value) const
 
 std::optional<std::int64_t> TypeDescriptor::Property::findEnumValue(std::string_view value) const {
     return access.enumValue != nullptr ? access.enumValue(value) : std::nullopt;
+}
+
+std::vector<std::string_view> TypeDescriptor::Property::getEnumNames() const {
+    std::vector<std::string_view> names;
+    if (access.enumNameAt == nullptr) {
+        return names;
+    }
+
+    for (std::string_view found = access.enumNameAt(0); !found.empty(); found = access.enumNameAt(names.size())) {
+        names.push_back(found);
+    }
+
+    return names;
 }
 
 Variant TypeDescriptor::Property::read(const void* object) const {

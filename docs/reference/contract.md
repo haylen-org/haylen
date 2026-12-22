@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 139 of the contract.
+The engine follows version 140 of the contract.
 
 ## The context ai
 
@@ -1216,6 +1216,9 @@ A property of a type.
 | `marks` | `list<enum<Mark>>` | What tools do with it. |
 | `unit` | `string` | The unit that people read next to the value, such as `meters`, or an empty text. |
 | `range` | `struct<Range>` | The values that a number property takes. |
+| `defaultValue` | `variant` | The value that a new object of the type starts with, or null for a property without one. |
+| `group` | `string` | The group of properties that tools show it in, such as `Physics`, or an empty text. |
+| `hint` | `string` | The sentence that tools show next to the property, such as a tooltip, or an empty text. |
 
 #### The struct `Types.Method` of core
 

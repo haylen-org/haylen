@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a642d592b39b277bf38592500eb81674e7dff6d7938d15ae7500306338f1e996`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b3fd35a94a072765712d47d7bd95ba1307ff71fbc6b72743df2e2a01126d2ea9`.
 #pragma once
 
 #include <array>
@@ -257,6 +257,21 @@ class TypesClientBinding final {
         lua_getfield(L, table, "range");
         if (!lua_isnil(L, -1)) {
             result.range = readCoreTypesRange(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "defaultValue");
+        if (!lua_isnil(L, -1)) {
+            result.defaultValue = haylen::lua::VariantConverter::read(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "group");
+        if (!lua_isnil(L, -1)) {
+            result.group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "hint");
+        if (!lua_isnil(L, -1)) {
+            result.hint = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         }
         lua_pop(L, 1);
         return result;

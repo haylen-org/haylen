@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2f70c50a9c951f563f2656186f1828fe5abf859dc3c9100de51406b0b44c19ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3a37c2790bb067d8312385f2a61dee11a23f961658120d56cfedff78e2c87a14`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -177,6 +177,9 @@ typedef struct HaylenCoreTypesProperty {
     size_t marksCount;
     HaylenString unit;
     HaylenCoreTypesRange range;
+    HaylenVariant defaultValue;
+    HaylenString group;
+    HaylenString hint;
 } HaylenCoreTypesProperty;
 
 // The id of the type of `HaylenCoreTypesProperty`, the hash of `haylen.core.Types.Property`.

@@ -36,7 +36,7 @@ class Spinner final {
 
     static void describe(haylen::core::TypeBuilder<Spinner>& type) {
         type.name("Spinner")
-            .property<&Spinner::getSpeed, &Spinner::setSpeed>("speed", {.flags = {.animate = true, .inspect = true}, .range = haylen::core::TypeDescriptor::Range{.min = -10.0, .max = 10.0}, .unit = "turns per second"})
+            .property<&Spinner::getSpeed, &Spinner::setSpeed>("speed", {.flags = {.animate = true, .inspect = true}, .range = haylen::core::TypeDescriptor::Range{.min = -10.0, .max = 10.0}, .unit = "turns per second", .defaultValue = haylen::core::Variant::fromNumber(1.0), .group = "Motion", .hint = "How fast the spinner turns."})
             .field<&Spinner::center>("center", {.flags = {.serialize = true}})
             .method<&Spinner::reverse>("reverse");
     }
@@ -70,6 +70,8 @@ The registry refuses a name that does not start with an uppercase letter or hold
 | `inspect` | The inspector shows it, and edits it when it holds a boolean, an integer, a number or a string and has a setter, as [inspecting an object](#inspecting-an-object) shows. |
 
 A property without a setter is read-only. A property marked `animate` has a setter, is never empty and holds a kind whose values travel, a number, an integer that is not an enum, a vector, a rotation, a color or a text, and the builder refuses any other. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
+
+A property may also give its default value, the value that a new object of the type starts with, the group of properties that tools show it in, such as `Motion`, and a hint, the sentence that tools show next to it, such as a tooltip. The builder checks the default against the kind of the property, its enum and its range, and an enum takes the name of one of its values as its default. Scripts read every one of them, and the names of the values of an enum, through [`types.describe`](../lua-api/types.md#typesdescribename).
 
 ## Reading and writing a property
 
@@ -207,7 +209,7 @@ A plugin of any language registers its types through the service `haylen.core.Ty
 
 ```cpp
 const std::array marks{static_cast<std::uint32_t>(haylen::core::TypesClient::Mark::Inspect), static_cast<std::uint32_t>(haylen::core::TypesClient::Mark::Animate)};
-const std::array properties{haylen::core::TypesClient::Property::toC({.name = "zoom", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadWrite, .marks = marks, .unit = "", .range = {.minimum = 1.0, .maximum = 20.0, .step = 0.0, .next = nullptr}, .next = nullptr})};
+const std::array properties{haylen::core::TypesClient::Property::toC({.name = "zoom", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadWrite, .marks = marks, .unit = "", .range = {.minimum = 1.0, .maximum = 20.0, .step = 0.0, .next = nullptr}, .defaultValue = haylen::core::Variant::fromNumber(4.0), .group = "View", .hint = "How close the map shows its tiles.", .next = nullptr})};
 const std::uint32_t mapView = types.add({.name = "maps.MapView", .category = haylen::core::TypesClient::Category::Object, .properties = properties, .methods = {}, .next = nullptr}, accessors);
 
 // Any plugin reads a property of any registered type by its id, found once.

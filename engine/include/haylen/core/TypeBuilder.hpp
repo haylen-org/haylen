@@ -128,6 +128,7 @@ template <typename T> class TypeBuilder final {
         if constexpr (std::is_enum_v<Held>) {
             access.enumName = &enumNameOf<Held>;
             access.enumValue = &enumValueOf<Held>;
+            access.enumNameAt = &enumNameAtOf<Held>;
         }
 
         return access;
@@ -197,6 +198,9 @@ template <typename T> class TypeBuilder final {
 
     template <typename Enum> [[nodiscard]] static std::string_view enumNameOf(std::int64_t value) {
         return EnumNames<Enum>::name(static_cast<Enum>(value));
+    }
+    template <typename Enum> [[nodiscard]] static std::string_view enumNameAtOf(std::size_t index) {
+        return index < EnumNames<Enum>::kNames.size() ? EnumNames<Enum>::kNames[index].first : std::string_view();
     }
     template <typename Enum> [[nodiscard]] static std::optional<std::int64_t> enumValueOf(std::string_view value) {
         const std::optional<Enum> found = EnumNames<Enum>::fromName(value);
