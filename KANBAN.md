@@ -14916,7 +14916,7 @@ Faz parte do [KB-365](#kb-365). A parte web de um plugin tem dois lados: o módu
 - **Complexity:** 8
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-517](#kb-517), [KB-531](#kb-531)
-- **Progress:** A parte 1 está no `main`: as seções do `haylen.json` que o `plugin.json` de um plugin descreve com o seu JSON Schema, conferidas na resolução, guardadas pela engine e lidas pelo serviço `haylen.core.AppConfig.getSection` e por `plugins.section` em Lua. Faltam as extensões das ferramentas: o ponto de entrada `haylen.commands`, os tipos de contribuição dos plugins, os passos de preparação no `plugin.json`, os modelos e os processadores e bakers da ferramenta de conteúdo.
+- **Progress:** No `main`: as seções do `haylen.json` dos plugins, lidas por `haylen.core.AppConfig.getSection` e por `plugins.section` em Lua, e as extensões das ferramentas do `engine/contract/tooling.json`, com o protocolo de linhas JSON, cada tipo (comando, importador, compilador, processador de assets, passos de preparação, build e pacote, formato de pacote, processador de símbolos, publicador de conteúdo, assinador e relatório) em Python pelo uv ou como executável de cada máquina, o `haylen plugin run`, parâmetros secretos só pelo ambiente e escondidos no terminal e no log, o ambiente de desenvolvimento das execuções de Debug e as saídas processadas com registro, documentadas em `docs/tools/extensions.md`. Faltam o ambiente de desenvolvimento no Android e na web, o rebuild e o reinício de um processo de Debug quando a parte nativa muda e o formato MSIX do desktop.
 
 #### Description
 
