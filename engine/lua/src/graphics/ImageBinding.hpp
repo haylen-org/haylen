@@ -58,6 +58,9 @@ class ImageBinding final {
 
     static void push(lua_State* L, haylen::graphics::Image image);
 
+    // Returns the callback of a read that settles the promise with the image or the failure.
+    [[nodiscard]] static haylen::graphics::Device::ReadCallback settle(const lua::Promise& promise);
+
     // Reads a render target back with `graphics.readTargetAsync(target)` and captures the next frame with `graphics.captureScreenAsync()`, each returning a promise of an image.
     static int readTarget(lua_State* L);
     static int captureScreen(lua_State* L);
@@ -91,9 +94,6 @@ class ImageBinding final {
 
     [[nodiscard]] static haylen::graphics::Image::Area readArea(lua_State* L, int index, const haylen::graphics::Image& image);
     static void readStops(lua_State* L, std::vector<haylen::graphics::Gradient::Stop>& stops);
-
-    // Returns the callback of a read that settles the promise with the image or the failure.
-    [[nodiscard]] static haylen::graphics::Device::ReadCallback settle(const lua::Promise& promise);
 
     // Returns the callback of a read of light that settles the promise with the table of the light or the failure.
     [[nodiscard]] static haylen::graphics::Device::LightReadCallback settleLight(const lua::Promise& promise);

@@ -25,12 +25,14 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
+#include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "input/InputPlugin.hpp"
 #include "net/Quic.hpp"
+#include "platform/EmbeddedScope.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/ReturnHoldPlugin.hpp"
@@ -109,6 +111,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeLibraries, setup.pluginStreams));
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
+    set.addBuiltIn(std::make_unique<platform::EmbeddedRuntimesPlugin>());
 }
 
 bool BuiltInPlugins::isOptional(std::string_view id) noexcept {
@@ -144,7 +147,8 @@ void BuiltInPlugins::addLinked(core::PluginSet& set, std::span<const core::AppPl
 
 // The mix plays through the device of the system where the audio library of the engine knows it, unless a runtime or a plugin provides the audio output that the audio plugin requires.
 audio::Mixer::Setup BuiltInPlugins::getAudioSetup(const core::Engine::Setup& setup) {
-    const platform::AudioRouteClient route = platform::RuntimeServices::find<platform::AudioRouteClient>(setup.kernel);
+    const bool reachesRoute = platform::EmbeddedScope::reaches(setup, platform::AudioRouteClient::kName);
+    const platform::AudioRouteClient route = reachesRoute ? platform::RuntimeServices::find<platform::AudioRouteClient>(setup.kernel) : platform::AudioRouteClient{};
     return {.device = setup.audioDevice, .keepsTime = !setup.audioDevice, .route = route};
 }
 

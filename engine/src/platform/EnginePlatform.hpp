@@ -21,7 +21,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/BackgroundAudioClient.hpp"
 #include "haylen/platform/DesktopClient.hpp"
-#include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
@@ -29,7 +28,6 @@
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
-#include "haylen/platform/WindowClient.hpp"
 #include "haylen/platform/plugins/NativePlugin.hpp"
 #include "platform/SafeAreaService.hpp"
 #include "varn/dataview/DataView.h"
@@ -170,8 +168,6 @@ class EnginePlatform final {
 
     NativeCallsClient nativeCalls;
     OutputsClient platformOutputs;
-    WindowClient platformWindow;
-    DeviceScreenClient deviceScreen;
     DesktopClient desktop;
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<System> system;

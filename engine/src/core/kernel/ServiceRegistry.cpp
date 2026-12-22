@@ -16,12 +16,20 @@ void ServiceRegistry::set(std::string_view service, HaylenObject object) {
     services.insert_or_assign(Names::intern(service), object);
 }
 
+void ServiceRegistry::withhold(std::string_view service) {
+    withheld.insert(Names::intern(service));
+}
+
 std::optional<HaylenObject> ServiceRegistry::find(HaylenName service) const noexcept {
     if (const auto found = services.find(service); found != services.end()) {
         return found->second;
     }
 
-    return parent != nullptr ? parent->find(service) : std::nullopt;
+    if (parent == nullptr || withheld.contains(service)) {
+        return std::nullopt;
+    }
+
+    return parent->find(service);
 }
 
 std::optional<HaylenObject> ServiceRegistry::find(std::string_view service) const {

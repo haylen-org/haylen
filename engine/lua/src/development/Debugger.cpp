@@ -94,7 +94,7 @@ bool Debugger::halt(const Tracer::Halt& value) {
         return false;
     }
 
-    ExecutionBudget::suspend();
+    ExecutionBudget::suspend(value.thread);
 
     const bool collecting = lua_gc(value.thread, LUA_GCISRUNNING) != 0;
     lua_gc(value.thread, LUA_GCSTOP);

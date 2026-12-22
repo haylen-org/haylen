@@ -453,6 +453,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/TraceRecorder.cpp
   src/debug/TraceSpan.cpp
   src/debug/TypeInspector.cpp
+  src/gpu/EmbeddedDevice.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp
@@ -747,6 +748,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Displays.cpp
   src/platform/ProvidedDisplays.cpp
   src/platform/DisplaysService.cpp
+  src/platform/EmbeddedAudio.cpp
+  src/platform/EmbeddedHostPlugin.cpp
+  src/platform/EmbeddedRuntime.cpp
+  src/platform/EmbeddedRuntimesPlugin.cpp
+  src/platform/EmbeddedScope.cpp
+  src/platform/EmbeddedWindow.cpp
   src/platform/EnginePlatform.cpp
   src/platform/HotReloadPlugin.cpp
   src/platform/Outputs.cpp

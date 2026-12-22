@@ -21,6 +21,7 @@
 #include "modules/CoreModule.hpp"
 #include "modules/DebugModule.hpp"
 #include "modules/DisplayModule.hpp"
+#include "modules/EmbeddedModule.hpp"
 #include "modules/EventsModule.hpp"
 #include "modules/Graphics2DModule.hpp"
 #include "modules/GraphicsModule.hpp"
@@ -125,6 +126,7 @@ void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::E
     modules.add(std::make_unique<UiModule>());
     modules.add(std::make_unique<NetModule>());
     modules.add(std::make_unique<BridgeModule>());
+    modules.add(std::make_unique<EmbeddedModule>());
     modules.add(std::make_unique<SystemModule>());
     modules.add(std::make_unique<AccessibilityModule>());
     modules.add(std::make_unique<NativeModule>());

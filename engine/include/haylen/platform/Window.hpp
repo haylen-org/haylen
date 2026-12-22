@@ -14,6 +14,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -174,6 +175,15 @@ class Window {
 
     // Writes into `cutouts` the parts of the window that cutouts of the screen hide, such as the camera housing of a notch, a dynamic island or the hole of a camera, in framebuffer pixels: the regions of UIKit on iPhones from iOS 27.1, the cutouts of Android and the housing of the camera of a notched Mac. Other platforms report none, and the vector keeps its storage.
     virtual void getCutouts(std::vector<math::Rect2D>& cutouts) const = 0;
+
+    // The insets of the framebuffer that the system keeps for its bars, its rounded corners and its cutouts, in pixels.
+    [[nodiscard]] virtual math::Insets getSafeAreaInsets() const noexcept = 0;
+
+    // The height in pixels of the status bar of a phone or tablet that shows over the top of the window, or 0.
+    [[nodiscard]] virtual float getStatusBarHeight() const noexcept = 0;
+
+    // Whether the window draws its frames now, which it does not while the system hides it, such as an app in the background.
+    [[nodiscard]] virtual bool isTakingFrames() const noexcept = 0;
 
     // Shows or hides the status bar where the platform has one, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere.
     [[nodiscard]] StatusBar getStatusBar() const noexcept;

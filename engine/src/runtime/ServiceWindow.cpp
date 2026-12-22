@@ -114,6 +114,18 @@ void ServiceWindow::getCutouts(std::vector<math::Rect2D>& cutouts) const {
     ContractScreen::read(deviceScreen.getCutouts(), cutouts);
 }
 
+math::Insets ServiceWindow::getSafeAreaInsets() const noexcept {
+    return ContractScreen::read(deviceScreen.getSafeAreaInsets());
+}
+
+float ServiceWindow::getStatusBarHeight() const noexcept {
+    return deviceScreen.getStatusBarHeight();
+}
+
+bool ServiceWindow::isTakingFrames() const noexcept {
+    return window.isTakingFrames();
+}
+
 void ServiceWindow::applyStatusBar(StatusBar value) {
     deviceScreen.setStatusBar(ContractScreen::write(value));
 }

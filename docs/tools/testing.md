@@ -92,7 +92,7 @@ What the test device reads back and changes:
 - The method `setNetworkRequirement(sentence)` sets the sentence that the failures of the sockets that open afterwards end with, which the device reports through `haylen.platform.Network` the way Android reports an app without the permission `INTERNET`.
 - The method `getScreenRequests()` returns the `ScreenRequest` of every screen of a plugin that the engine handed to the platform, once it covered the app. The method `getCancelledScreens()` returns the ids of the screens it gave up. A test ends a screen from any thread through `ScreenRelay::finish(id, ok, resultJson, buffers)`. It restores the end of a screen of an earlier process through `ScreenRelay::restore`, the way platform code does. The screen that shows belongs to the process, like the covers of native libraries, so a test ends the screens it opened.
 
-Only one process and one engine run at a time in a program. Creating a second process while one lives throws, and so does creating a second engine, with `Only one engine can run at a time. Destroy the engine that runs before creating another.`. So a test never keeps two fixtures alive at once, and a test that needs another app plays it in the same fixture, with `launch` or `restart`. CTest runs every test in a process of its own, so tests still run in parallel.
+Only one process runs at a time in a program, and creating a second process while one lives throws. So a test never keeps two fixtures alive at once, and a test that needs another app plays it in the same fixture, with `launch` or `restart`, or runs it inside the app of the fixture as an [embedded app](../platform/embedded-apps.md). CTest runs every test in a process of its own, so tests still run in parallel.
 
 ## The engine fixture
 

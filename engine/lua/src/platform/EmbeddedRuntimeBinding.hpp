@@ -1,0 +1,90 @@
+#pragma once
+
+#include <array>
+#include <memory>
+#include <string_view>
+#include <utility>
+
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/lua/Type.hpp"
+#include "haylen/platform/EmbeddedRuntime.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::platform::EmbeddedRuntime> {
+    static constexpr const char* kName = "haylen.EmbeddedRuntime";
+    using Storage = std::shared_ptr<haylen::platform::EmbeddedRuntime>;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::platform {
+
+// Installs `haylen.embedded`, which runs apps inside the app with the `EmbeddedRuntime` class, and lets an app that another app runs talk to it.
+class EmbeddedRuntimeBinding final {
+  public:
+    static void install(lua_State* L);
+
+  private:
+    // Destroys the embedded app when its owner ends.
+    class Release final : public haylen::core::Connection::Link {
+      public:
+        explicit Release(std::weak_ptr<haylen::platform::EmbeddedRuntime> target) : runtime(std::move(target)) {}
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return !runtime.expired();
+        }
+        void setBlocked(bool) override {}
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return false;
+        }
+
+      private:
+        std::weak_ptr<haylen::platform::EmbeddedRuntime> runtime;
+    };
+
+    static constexpr std::array<std::string_view, 10> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "owner"};
+    static constexpr std::array<std::string_view, 2> kResizeOptions{"density", "safeArea"};
+    static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
+
+    static int open(lua_State* L);
+    static int newRuntime(lua_State* L);
+    static int hosted(lua_State* L);
+    static int sendToHost(lua_State* L);
+    static int onHost(lua_State* L);
+
+    static int start(lua_State* L);
+    static int stop(lua_State* L);
+    static int restart(lua_State* L);
+    static int pause(lua_State* L);
+    static int resume(lua_State* L);
+    static int destroy(lua_State* L);
+    static int resize(lua_State* L);
+    static int send(lua_State* L);
+    static int capture(lua_State* L);
+    static int on(lua_State* L);
+
+    static int status(lua_State* L);
+    static int destroyed(lua_State* L);
+    static int texture(lua_State* L);
+    static int width(lua_State* L);
+    static int height(lua_State* L);
+    static int density(lua_State* L);
+    static int safeArea(lua_State* L);
+    static int exitStatus(lua_State* L);
+    static int title(lua_State* L);
+    static int fullscreen(lua_State* L);
+    static int cursor(lua_State* L);
+    static int mouseMode(lua_State* L);
+    static int orientation(lua_State* L);
+
+    static void pushLine(lua_State* L, const haylen::platform::EmbeddedRuntime::LogLine& line);
+    static void pushError(lua_State* L, const haylen::core::AppError& error, std::string_view phase);
+    static void pushMessage(lua_State* L, std::string_view name, const haylen::core::Json& data);
+};
+
+} // namespace haylen::lua::platform

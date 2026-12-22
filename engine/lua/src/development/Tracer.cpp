@@ -136,9 +136,9 @@ int Tracer::getMask(lua_State* L, const lua_Debug& info) {
 
 // The hooks of the tracer carry the count of the execution budget, since a coroutine has one hook for everything.
 void Tracer::applyMask(lua_State* L, int mask) {
-    const int full = mask | ExecutionBudget::getMask();
+    const int full = mask | ExecutionBudget::getMask(L);
     if (lua_gethook(L) != &onHook || lua_gethookmask(L) != full) {
-        lua_sethook(L, &onHook, full, ExecutionBudget::getCount());
+        lua_sethook(L, &onHook, full, ExecutionBudget::getCount(L));
     }
 }
 
@@ -359,7 +359,7 @@ void Tracer::halt(Halt value) {
 
     // Only a halt that waited for the person gives the code its whole budget again, so a breakpoint on a page that cannot halt never lets code outlast it.
     if (halted) {
-        ExecutionBudget::renew();
+        ExecutionBudget::renew(thread);
     }
 
     refresh(thread);

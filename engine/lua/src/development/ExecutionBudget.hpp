@@ -14,7 +14,7 @@
 
 namespace haylen::lua::development {
 
-// What the Lua code of an app in development may use: the time it may run each time the host enters the engine, such as for a frame, the start of the app or an event, so code that never ends stops the app instead of freezing the platform, and the memory of its Lua state. A count hook on every coroutine reads the clock every few hundred instructions, and the allocator of the state refuses memory past the budget, which runs the budget out unless an emergency collection of Lua makes room for the growth. Once the time or the memory ran out, the budget cancels the app through the engine with an error that names the code that ran out of it, and from then on every instruction of the app raises that error again. So no `pcall`, `xpcall` or coroutine of the app keeps it, and only a restart runs the app again. Only the host sets the time, and an app in development has no way to reach it. Only an app in development has a budget, so an app that ships never hooks its Lua for it.
+// What the Lua code of an app in development, or of an app that another app embeds, may use: the time it may run each time the host enters the engine, such as for a frame, the start of the app or an event, so code that never ends stops the app instead of freezing the platform, and the memory of its Lua state. A count hook on every coroutine reads the clock every few hundred instructions, and the allocator of the state refuses memory past the budget, which runs the budget out unless an emergency collection of Lua makes room for the growth. Once the time or the memory ran out, the budget cancels the app through the engine with an error that names the code that ran out of it, and from then on every instruction of the app raises that error again. So no `pcall`, `xpcall` or coroutine of the app keeps it, and only a restart runs the app again. Only the host sets the time, and the app has no way to reach it. Only an app in development and an embedded app have a budget, so an app that ships on its own never hooks its Lua for it. Each Lua state reaches its own budget through its allocator, so the app of the window and the apps it embeds keep budgets of their own, and the time of an entry of an embedded app, which runs inside an entry of the app around it, never counts against the app around it.
 class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
   public:
     // Cancels the app with the error of the budget that ran out.
@@ -38,7 +38,7 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
         std::size_t memory = 0;
     };
 
-    // Times a call of the host into the engine from its start to its end under the name of its step. A call inside another one keeps the time of the outer one.
+    // Times a call of the host into the engine from its start to its end under the name of its step. A call inside another one keeps the time of the outer one, and the entry of another budget that runs inside it holds its clock until that entry ends.
     void enter(std::string_view stage) noexcept override;
     void leave() noexcept override;
 
@@ -56,21 +56,21 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
         return exhausted;
     }
 
-    // The hook mask and count that every coroutine of the attached state needs, which the tracer of the debugger adds to its own hooks, or none while no state is attached.
-    [[nodiscard]] static int getMask() noexcept;
-    [[nodiscard]] static int getCount() noexcept;
+    // The hook mask and count that every coroutine of a state with a budget needs, which the tracer of the debugger adds to its own hooks, or none for a state without one.
+    [[nodiscard]] static int getMask(lua_State* L) noexcept;
+    [[nodiscard]] static int getCount(lua_State* L) noexcept;
 
-    // Gives the coroutine the hook of the budget alone, or no hook while no state is attached, such as once the tracer no longer watches it.
+    // Gives the coroutine the hook of the budget of its state alone, or no hook for a state without one, such as once the tracer no longer watches it.
     static void hook(lua_State* L);
 
     // Looks at the clock on a count event of any hook of the coroutine, and raises the error of the budget once it ran out.
     static void check(lua_State* L);
 
-    // Stops the clock of the entry while the debugger halts the app, since a halt waits for the person, so code of the app that an evaluation runs meanwhile never finds the budget spent.
-    static void suspend() noexcept;
+    // Stops the clock of the entry of the budget of the state while the debugger halts the app, since a halt waits for the person, so code of the app that an evaluation runs meanwhile never finds the budget spent.
+    static void suspend(lua_State* L) noexcept;
 
-    // Gives the entry that runs its whole time again, such as once a halt of the debugger ended.
-    static void renew() noexcept;
+    // Gives the entry of the budget of the state that runs its whole time again, such as once a halt of the debugger ended.
+    static void renew(lua_State* L) noexcept;
 
     // Replaces `xpcall` with one whose message handler of the app no longer runs once the budget ran out. Lua calls a message handler with the hooks off when the error rises inside a hook, so a handler that never ends would otherwise escape the budget.
     static void guardMessageHandlers(lua_State* L);
@@ -81,8 +81,13 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
   private:
     using Clock = std::chrono::steady_clock;
 
-    // The budget that the hooks of the attached state reach. One engine runs at a time in a process.
-    static inline ExecutionBudget* current = nullptr;
+    // The budget whose entry runs on the thread now, which an entry of another budget inside it holds until it ends.
+    static inline thread_local ExecutionBudget* running = nullptr;
+
+    // The budget attached to the state, whose allocator it is, or none.
+    [[nodiscard]] static ExecutionBudget* find(lua_State* L) noexcept;
+    void hold() noexcept;
+    void resume() noexcept;
 
     static void onHook(lua_State* L, lua_Debug* ar);
 
@@ -129,6 +134,8 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
     Cancel cancelApp;
     StageReader readStage;
     Clock::time_point deadline = Clock::time_point::max();
+    std::optional<Clock::duration> held;
+    ExecutionBudget* outer = nullptr;
     std::string_view entryStage;
     int entries = 0;
     bool exhausted = false;

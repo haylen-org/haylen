@@ -35,6 +35,32 @@ class Log final {
     // Listeners receive every printed line, from engine code and scripts alike, on whatever thread wrote it. They must not log, add listeners or remove listeners themselves. Once `removeListener` returns, the listener is never called again.
     using Listener = std::function<void(Level level, std::string_view line)>;
 
+    // Names the source of the lines that the thread writes while the scope lives by the address of its owner, such as an embedded app whose engine runs, which a listener reads with `getSource` as it receives each line. Scopes nest, and a thread writes lines without a source outside of every scope.
+    class Source final {
+      public:
+        explicit Source(const void* value) noexcept : outer(current) {
+            current = value;
+        }
+
+        ~Source() {
+            current = outer;
+        }
+
+        Source(const Source&) = delete;
+        Source& operator=(const Source&) = delete;
+
+      private:
+        friend class Log;
+
+        static inline thread_local const void* current = nullptr;
+        const void* outer;
+    };
+
+    // The source of the lines that the calling thread writes now, which listeners read for the line they receive.
+    [[nodiscard]] static const void* getSource() noexcept {
+        return Source::current;
+    }
+
     Log() = delete;
 
     static void setLevel(Level value) noexcept;

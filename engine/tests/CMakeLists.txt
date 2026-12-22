@@ -455,6 +455,7 @@ set(HAYLEN_TEST_SOURCES
   platform/WindowPlacementTests.cpp
   platform/DisplayTests.cpp
   platform/DisplaysTests.cpp
+  platform/EmbeddedRuntimeTests.cpp
   runtime/windows/PowerStatusTests.cpp
   runtime/worker/EventsTests.cpp
   runtime/worker/GamepadsTests.cpp

@@ -1,0 +1,90 @@
+#include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
+
+namespace haylen::platform {
+
+void EmbeddedRuntimesPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.platform.embedded-runtimes");
+    definition.setName("Embedded runtimes");
+    definition.provide(*this);
+    definition.hook<&EmbeddedRuntimesPlugin::run>(core::Stages::kPreUpdate);
+}
+
+// The embedded apps go to the background with the app and come back with it, besides those that the app paused itself.
+void EmbeddedRuntimesPlugin::start(core::Engine& engine) {
+    owner = &engine;
+    core::EventBus& events = engine.getEvents();
+    const core::EventBus::Options options{.priority = core::EventBus::kBeforeApp, .owner = getLifetime()};
+    background = core::ScopedConnection(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { setBackground(true); }, options));
+    active = core::ScopedConnection(events.on<core::Engine::AppActive>([this](const core::Engine::AppActive&, core::EventBus::Event&) { setBackground(false); }, options));
+}
+
+void EmbeddedRuntimesPlugin::stop(core::Engine&) {
+    background.disconnect();
+    active.disconnect();
+    for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
+        if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock()) {
+            runtime->destroy();
+        }
+    }
+
+    runtimes.clear();
+    owner = nullptr;
+}
+
+std::shared_ptr<EmbeddedRuntime> EmbeddedRuntimesPlugin::create(EmbeddedRuntime::Options options) {
+    if (owner == nullptr) {
+        throw std::logic_error("The embedded runtimes start with the engine. Make an embedded app once the app started.");
+    }
+
+    std::erase_if(runtimes, [](const std::weak_ptr<EmbeddedRuntime>& entry) { return entry.expired(); });
+    auto runtime = std::make_shared<EmbeddedRuntime>(*owner, std::move(options));
+    if (inBackground) {
+        runtime->handleEvent({.type = Event::Type::Suspended});
+    }
+
+    runtimes.push_back(runtime);
+    return runtime;
+}
+
+// A listener of one embedded app may make, stop or destroy others, so the frame runs the apps that lived as it began.
+void EmbeddedRuntimesPlugin::run(core::Engine& engine, const core::Plugin::StageContext&) {
+    running.clear();
+    for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
+        if (std::shared_ptr<EmbeddedRuntime> runtime = entry.lock(); runtime != nullptr && runtime->getEngine() != nullptr) {
+            running.push_back(std::move(runtime));
+        }
+    }
+
+    const double seconds = engine.getClock().getUnscaledDelta();
+    for (const std::shared_ptr<EmbeddedRuntime>& runtime : running) {
+        runtime->frame(seconds);
+    }
+
+    if (!running.empty()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+
+    running.clear();
+}
+
+void EmbeddedRuntimesPlugin::setBackground(bool value) {
+    inBackground = value;
+    const Event event{.type = value ? Event::Type::Suspended : Event::Type::Resumed};
+    for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
+        if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock()) {
+            runtime->handleEvent(event);
+        }
+    }
+}
+
+} // namespace haylen::platform

@@ -69,9 +69,17 @@ ScriptPlugin::~ScriptPlugin() {
     addedModules->detach();
     runtime.reset();
 
-    if (session != nullptr) {
-        development::Development::of(*session).getExecutionBudget().detach();
+    if (development::ExecutionBudget* budget = getBudget()) {
+        budget->detach();
     }
+}
+
+development::ExecutionBudget* ScriptPlugin::getBudget() const noexcept {
+    if (session != nullptr) {
+        return &development::Development::of(*session).getExecutionBudget();
+    }
+
+    return embeddedBudget.get();
 }
 
 // The plugin reads the settings of the `lua` section of `haylen.json` as it starts, which the application validated before the engine started.
@@ -99,8 +107,12 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     addedModules->attach(L);
     publishedServices->start(haylen::core::LifetimesClient(lifetimesObject));
 
+    // An embedded app runs with a budget whether or not it runs in development, so a loop that never ends or a leak stops that app alone.
     if (session != nullptr) {
-        attachBudget(engine, L);
+        attachBudget(engine, L, development::Development::of(*session).getExecutionBudget());
+    } else if (const std::optional<haylen::core::Engine::Budget>& budget = engine.getBudget()) {
+        embeddedBudget = std::make_unique<development::ExecutionBudget>();
+        attachBudget(engine, L, *embeddedBudget);
     }
 
     if (!engine.hasNativeAccess()) {
@@ -173,8 +185,8 @@ int ScriptPlugin::refuseModule(lua_State* L) {
     throw std::runtime_error("The Lua module \"" + std::string(name) + "\" is no module of the engine, so it has no plugin that this app leaves out.");
 }
 
-// The budget of development holds the hooks of Lua from before the code of the app runs until the state closed, so `debug.sethook` is refused, and it cancels the app through the engine once its code ran too long in one entry of the host or took too much memory.
-void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L) {
+// The budget holds the hooks of Lua from before the code of the app runs until the state closed, so `debug.sethook` is refused, and it cancels the app through the engine once its code ran too long in one entry of the host or took too much memory. The budget of an embedded app takes the limits that the app around it gives, and the budget of development those of the `lua` section of `haylen.json`.
+void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L, development::ExecutionBudget& budget) {
     // clang-format off
     const auto cancel = [&engine](const haylen::core::AppError& error) {
         engine.cancel(error);
@@ -186,7 +198,9 @@ void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L) {
         return engine.getProfiler().getScopeName();
     };
     // clang-format on
-    development::Development::of(*session).getExecutionBudget().attach(L, {.time = config->executionBudget, .memory = config->memoryBudget}, cancel, stage);
+    const std::optional<haylen::core::Engine::Budget>& embedded = engine.getBudget();
+    const development::ExecutionBudget::Limits limits = embedded ? development::ExecutionBudget::Limits{.time = embedded->time, .memory = embedded->memory} : development::ExecutionBudget::Limits{.time = config->executionBudget, .memory = config->memoryBudget};
+    budget.attach(L, limits, cancel, stage);
 
     lua::development::ExecutionBudget::guardMessageHandlers(L);
     lua::development::ExecutionBudget::guardFinalizers(L);
@@ -197,7 +211,7 @@ void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L) {
 }
 
 int ScriptPlugin::refuseHook(lua_State* L) {
-    return luaL_error(L, "The function \"debug.sethook\" is not available in development, where the execution budget and the debugger of the engine hold the hooks of Lua.");
+    return luaL_error(L, "The function \"debug.sethook\" is not available in development or in an embedded app, where the execution budget and the debugger of the engine hold the hooks of Lua.");
 }
 
 // The app stops its autoloads before the plugins of the engine stop, after the Lua parts of the plugins of the app, which stop first since they start last, and the jobs and the modules let go of their Lua values here, while every plugin of the engine still runs.

@@ -1,0 +1,100 @@
+#include <gtest/gtest.h>
+
+#include <string>
+
+#include "haylen/core/Engine.hpp"
+#include "support/LuaFixture.hpp"
+#include "support/TemporaryDirectory.hpp"
+
+namespace haylen::lua::platform {
+
+// An app runs another app from its folder with `haylen.embedded`, talks to it, follows its log and its errors, and keeps running when the app it runs fails or never returns.
+class EmbeddedTest : public ::testing::Test {
+  protected:
+    // Writes the app that the test runs inside the app of the fixture, with the main script, and makes the global `runtime` of it with the options, which record the events of the app in the global `heard`.
+    void runApp(const std::string& main, const std::string& options = "{}") {
+        directory.write("haylen.json", R"({"name": "Test Child", "identifier": "com.haylen.app.child"})");
+        directory.write("source/main.lua", main);
+        fixture.runLua("embedded = require('haylen.embedded') heard = {} runtime = embedded.newRuntime([[" + directory.getPath().generic_string() + "]], " + options +
+                       ") "
+                       "runtime:on('message', function(name, data) heard[#heard + 1] = 'message ' .. name .. ' ' .. data.count .. ' ' .. tostring(data.hosted) end) "
+                       "runtime:on('error', function(report) heard[#heard + 1] = 'error ' .. report.code .. ' ' .. report.phase end) "
+                       "runtime:on('quit', function(status) heard[#heard + 1] = 'quit ' .. status end) "
+                       "runtime:on('log', function(line) if line.text:find('Child is here') then heard[#heard + 1] = 'log ' .. line.level .. ' ' .. line.text end end) "
+                       "runtime:start()");
+    }
+
+    [[nodiscard]] bool heardSomething(int count = 1) {
+        return fixture.frameUntil([this, count] { return fixture.lua("return #heard") == std::to_string(count); });
+    }
+
+    test::TemporaryDirectory directory;
+    test::LuaFixture fixture;
+};
+
+TEST_F(EmbeddedTest, RunsAnAppWithASurfaceOfItsOwn) {
+    runApp("", "{width = 320, height = 180, density = 2, safeArea = {left = 0, top = 10, right = 0, bottom = 0}}");
+    EXPECT_EQ(fixture.lua("return runtime.status .. ' ' .. runtime.width .. 'x' .. runtime.height .. ' ' .. runtime.density .. ' ' .. runtime.safeArea.top"), "running 320.0x180.0 2.0 10.0");
+    EXPECT_EQ(fixture.lua("return runtime.texture.width .. 'x' .. runtime.texture.height .. ' ' .. tostring(embedded.hosted())"), "640x360 false");
+
+    fixture.runLua("runtime:resize(100, 50, {density = 1})");
+    EXPECT_EQ(fixture.lua("return runtime.texture.width .. 'x' .. runtime.texture.height"), "100x50");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.resize, runtime, 0, 50))"), "An embedded app needs a size and a density that are positive numbers.");
+}
+
+TEST_F(EmbeddedTest, ExchangesMessagesWithTheApp) {
+    runApp("local embedded = require('haylen.embedded') "
+           "embedded.on('message', function(name, data) embedded.send('pong', {count = data.count + 1, hosted = embedded.hosted()}) end)");
+    fixture.runLua("runtime:send('ping', {count = 1})");
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1]"), "message pong 2 true");
+}
+
+TEST_F(EmbeddedTest, HearsTheLogOfTheApp) {
+    runApp("require('haylen.log').warning('Child is here.')");
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1]"), "log warning Child is here.");
+}
+
+TEST_F(EmbeddedTest, StopsAnAppThatFailsAlone) {
+    runApp("error('Child failed.')");
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1]"), "error runtime lifecycle");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+TEST_F(EmbeddedTest, StopsAnAppThatNeverReturnsAlone) {
+    runApp("local embedded = require('haylen.embedded') embedded.on('message', function() while true do end end)", "{executionBudget = 0.2}");
+    fixture.runLua("runtime:send('loop', {})");
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1]"), "error executionBudget frame");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.lua("return 1 + 1"), "2");
+}
+
+TEST_F(EmbeddedTest, HearsTheAppQuit) {
+    runApp("require('haylen').quit(4)");
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. runtime.status .. ' ' .. runtime.exitStatus"), "quit 4 stopped 4");
+}
+
+TEST_F(EmbeddedTest, EndsTheAppWithItsOwner) {
+    runApp("");
+    fixture.runLua("owner = {} other = embedded.newRuntime([[" + directory.getPath().generic_string() + "]], {owner = owner}) other:start()");
+    EXPECT_EQ(fixture.lua("return other.status"), "running");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(other.destroyed) .. ' ' .. tostring(other.texture)"), "true nil");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(other.start, other))"), "The embedded app was destroyed, so it runs no more. Make another one.");
+}
+
+TEST_F(EmbeddedTest, RefusesWhatItCannotRun) {
+    EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').newRuntime, 'missing-folder'))"), "No app package is at \"missing-folder\". Name a folder or a zip file that holds \"haylen.json\".");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').send, 'ping', {}))"), "No other app runs this app inside it, so \"embedded.send\" has no app to send to. Check \"embedded.hosted()\" first.");
+    directory.write("haylen.json", R"({"name": "Test Child", "identifier": "com.haylen.app.child"})");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').newRuntime, [[" + directory.getPath().generic_string() + "]], {executionBudget = 0}))"), "The execution budget of an embedded app must be from 0.1 to 600 seconds.");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').newRuntime, [[" + directory.getPath().generic_string() + "]], {bus = 'missing'}))"), "The mixer of the app has no bus \"missing\" for the sound of the embedded app. Name a bus that the app made, such as \"master\".");
+}
+
+} // namespace haylen::lua::platform

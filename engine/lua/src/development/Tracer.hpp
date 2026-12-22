@@ -86,7 +86,7 @@ class Tracer final {
     void haltHere(lua_State* L, int level, std::string text);
 
   private:
-    // The tracer that the hooks of the attached state reach. One engine runs at a time in a process.
+    // The tracer that the hooks of the attached state reach. The debugger watches the Lua state of the app of the window alone, since an embedded app runs without a development session.
     static inline Tracer* current = nullptr;
 
     // Keeps the hooks from halting while the tracer runs code itself or the app halts, also when an error leaves early.

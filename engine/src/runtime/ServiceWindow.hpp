@@ -51,6 +51,9 @@ class ServiceWindow final : public Window {
     [[nodiscard]] Orientation getOrientation() const override;
     [[nodiscard]] std::optional<Fold> getFold() const override;
     void getCutouts(std::vector<math::Rect2D>& cutouts) const override;
+    [[nodiscard]] math::Insets getSafeAreaInsets() const noexcept override;
+    [[nodiscard]] float getStatusBarHeight() const noexcept override;
+    [[nodiscard]] bool isTakingFrames() const noexcept override;
     [[nodiscard]] SystemGestures getSystemGestures() const noexcept override;
     void setSystemGestures(SystemGestures value) override;
     [[nodiscard]] bool hasPointerDevice() const noexcept override;

@@ -6,13 +6,9 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 
-namespace haylen::platform {
-class DevelopmentSession;
-}
-
 namespace haylen::lua::development {
 
-// Times every call of the host into the engine of an app in development with the execution budget of the development session, which the script plugin gives the Lua state of the app from before its code runs until the state closed, and gives the code that stops the app the whole budget. Only an app in development has a budget, so an app that ships never hooks its Lua.
+// Times every call of the host into the engine of an app in development or of an embedded app with the execution budget that the script plugin gives the Lua state of the app from before its code runs until the state closed, and gives the code that stops the app the whole budget. Only an app in development and an embedded app have a budget, so an app that ships on its own never hooks its Lua.
 class ExecutionBudgetPlugin final : public haylen::core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.lua.ExecutionBudget";
@@ -22,7 +18,6 @@ class ExecutionBudgetPlugin final : public haylen::core::Plugin {
     void stop(haylen::core::Engine& engine) override;
 
   private:
-    haylen::platform::DevelopmentSession* session = nullptr;
     haylen::core::ScopedConnection stopping;
 };
 

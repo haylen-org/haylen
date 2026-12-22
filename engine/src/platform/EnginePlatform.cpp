@@ -27,7 +27,6 @@
 #include "haylen/platform/Window.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ContractBuffers.hpp"
-#include "platform/ContractScreen.hpp"
 #include "platform/NativeEventForwarder.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
@@ -39,7 +38,7 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.kernel)), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.kernel)), platformWindow(RuntimeServices::require<WindowClient>(engineState.kernel)), deviceScreen(RuntimeServices::find<DeviceScreenClient>(engineState.kernel)), desktop(RuntimeServices::find<DesktopClient>(engineState.kernel)), options(engineState.config.lifecycle), reservedInsets(engineState.nativeOverlays.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.launchReason == core::Engine::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.kernel)), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.services)), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.services)), desktop(RuntimeServices::find<DesktopClient>(engineState.services)), options(engineState.config.lifecycle), reservedInsets(engineState.nativeOverlays.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.launchReason == core::Engine::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.services)), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     core::Kernel& kernel = state.kernel;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -57,8 +56,8 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     system = std::make_unique<System>(kernel, state.events, state.graphics->getAdapterName());
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
-    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.screenOpeners, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
+    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(state.services), RuntimeServices::require<SystemStateClient>(kernel));
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(state.services), state.screenOpeners, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
     if (nativeCalls.isPresent()) {
         nativeEvents = std::make_unique<NativeEventForwarder>(state.nativeReplies.getNativeEvents(), state.events, state.types, state.frameQueue, nativeCalls);
     }
@@ -452,6 +451,10 @@ void EnginePlatform::publishLinks() {
 
 // A task that ran past its seconds ends in the frame that finds it, whether or not the app started. The app hears the tasks that started and ended once it started, so the listeners of its first script hear the task that started it, and an engine that starts while tasks last hears each of them start.
 bool EnginePlatform::publishBackgroundTasks() {
+    if (state.embedded) {
+        return false;
+    }
+
     core::BackgroundTasks& tasks = state.kernel.getBackgroundTasks();
     tasks.endOverdue();
     const std::uint64_t revision = tasks.getRevision();
@@ -487,7 +490,7 @@ void EnginePlatform::paintStatusBar() {
     }
 
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
-    const float coveredHeight = deviceScreen.getStatusBarHeight() - viewport.getPixelRect().y;
+    const float coveredHeight = state.window.getStatusBarHeight() - viewport.getPixelRect().y;
     if (coveredHeight <= 0.0F) {
         return;
     }
@@ -578,7 +581,7 @@ bool EnginePlatform::hasWindowArea() const noexcept {
 }
 
 bool EnginePlatform::isTakingFrames() const noexcept {
-    return platformWindow.isTakingFrames();
+    return state.window.isTakingFrames();
 }
 
 bool EnginePlatform::isWindowShown() const noexcept {
@@ -707,7 +710,7 @@ math::Insets EnginePlatform::getSafeAreaInsets() const {
     }
 
     const Window& window = state.window;
-    const math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(window.getFramebufferSize(), window.getDpiScale()) : ContractScreen::read(deviceScreen.getSafeAreaInsets());
+    const math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(window.getFramebufferSize(), window.getDpiScale()) : state.window.getSafeAreaInsets();
     return {.left = std::max(device.left, reservedInsets.left), .top = std::max(device.top, reservedInsets.top), .right = std::max(device.right, reservedInsets.right), .bottom = std::max(device.bottom, reservedInsets.bottom)};
 }
 

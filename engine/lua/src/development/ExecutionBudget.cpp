@@ -16,6 +16,11 @@ void ExecutionBudget::enter(std::string_view stage) noexcept {
         return;
     }
 
+    outer = std::exchange(running, this);
+    if (outer != nullptr) {
+        outer->hold();
+    }
+
     deadline = Clock::now() + limits.time;
     entryStage = stage;
 }
@@ -26,6 +31,10 @@ void ExecutionBudget::leave() noexcept {
     }
 
     deadline = Clock::time_point::max();
+    running = std::exchange(outer, nullptr);
+    if (running != nullptr) {
+        running->resume();
+    }
 
     if (memoryExhausted && !exhausted) {
         cancelForMemory();
@@ -46,7 +55,6 @@ void ExecutionBudget::attach(lua_State* L, Limits value, Cancel cancel, StageRea
     memoryExhausted = false;
     refusal.reset();
     message.clear();
-    current = this;
 
     if (entries > 0) {
         deadline = Clock::now() + limits.time;
@@ -67,10 +75,6 @@ void ExecutionBudget::attach(lua_State* L, Limits value, Cancel cancel, StageRea
 }
 
 void ExecutionBudget::detach() noexcept {
-    if (current == this) {
-        current = nullptr;
-    }
-
     state = nullptr;
     cancelApp = nullptr;
     readStage = nullptr;
@@ -125,25 +129,52 @@ void* ExecutionBudget::allocate(void* data, void* block, std::size_t oldSize, st
     return result;
 }
 
-int ExecutionBudget::getMask() noexcept {
-    return current != nullptr ? LUA_MASKCOUNT : 0;
+// The budget is the allocator of the state it times while it is attached, which every coroutine of the state shares.
+ExecutionBudget* ExecutionBudget::find(lua_State* L) noexcept {
+    void* data = nullptr;
+    if (lua_getallocf(L, &data) != &allocate) {
+        return nullptr;
+    }
+
+    auto* budget = static_cast<ExecutionBudget*>(data);
+    return budget->state != nullptr ? budget : nullptr;
 }
 
-int ExecutionBudget::getCount() noexcept {
-    if (current == nullptr) {
+// An entry of another budget that runs inside this one, such as a frame of an embedded app, keeps the time it takes out of this entry.
+void ExecutionBudget::hold() noexcept {
+    if (deadline != Clock::time_point::max()) {
+        held = deadline - Clock::now();
+        deadline = Clock::time_point::max();
+    }
+}
+
+void ExecutionBudget::resume() noexcept {
+    if (held) {
+        deadline = Clock::now() + *held;
+        held.reset();
+    }
+}
+
+int ExecutionBudget::getMask(lua_State* L) noexcept {
+    return find(L) != nullptr ? LUA_MASKCOUNT : 0;
+}
+
+int ExecutionBudget::getCount(lua_State* L) noexcept {
+    const ExecutionBudget* budget = find(L);
+    if (budget == nullptr) {
         return 0;
     }
 
-    return current->exhausted ? 1 : kCheckInstructions;
+    return budget->exhausted ? 1 : kCheckInstructions;
 }
 
 void ExecutionBudget::hook(lua_State* L) {
-    if (current == nullptr) {
+    if (find(L) == nullptr) {
         lua_sethook(L, nullptr, 0, 0);
         return;
     }
 
-    lua_sethook(L, &onHook, LUA_MASKCOUNT, getCount());
+    lua_sethook(L, &onHook, LUA_MASKCOUNT, getCount(L));
 }
 
 void ExecutionBudget::watch(lua_State* thread) {
@@ -153,7 +184,7 @@ void ExecutionBudget::watch(lua_State* thread) {
         return;
     }
 
-    lua_sethook(thread, existing, lua_gethookmask(thread) | LUA_MASKCOUNT, getCount());
+    lua_sethook(thread, existing, lua_gethookmask(thread) | LUA_MASKCOUNT, getCount(thread));
 }
 
 // The walk takes its memory outside the budget, since that memory belongs to the engine and goes away when the walk ends, so a budget whose memory ran out still reaches every coroutine.
@@ -183,7 +214,7 @@ void ExecutionBudget::onHook(lua_State* L, lua_Debug* ar) {
 
 // The coroutine that raises looks at the budget on every instruction from then on, so code that catches the error raises it again before it does anything else.
 void ExecutionBudget::check(lua_State* L) {
-    ExecutionBudget* budget = current;
+    ExecutionBudget* budget = find(L);
     if (budget == nullptr) {
         return;
     }
@@ -205,14 +236,14 @@ void ExecutionBudget::check(lua_State* L) {
     lua_error(L);
 }
 
-void ExecutionBudget::suspend() noexcept {
-    if (current != nullptr) {
-        current->deadline = Clock::time_point::max();
+void ExecutionBudget::suspend(lua_State* L) noexcept {
+    if (ExecutionBudget* budget = find(L)) {
+        budget->deadline = Clock::time_point::max();
     }
 }
 
-void ExecutionBudget::renew() noexcept {
-    ExecutionBudget* budget = current;
+void ExecutionBudget::renew(lua_State* L) noexcept {
+    ExecutionBudget* budget = find(L);
     if (budget != nullptr && budget->entries > 0) {
         budget->deadline = Clock::now() + budget->limits.time;
     }
@@ -242,7 +273,8 @@ int ExecutionBudget::finishGuarded(lua_State* L, int, lua_KContext) {
 
 // The handler of the app, held as the upvalue, sees every error but the one of a budget that ran out, which goes on as it is.
 int ExecutionBudget::handleGuarded(lua_State* L) {
-    if (current != nullptr && current->exhausted) {
+    const ExecutionBudget* budget = find(L);
+    if (budget != nullptr && budget->exhausted) {
         lua_settop(L, 1);
         return 1;
     }

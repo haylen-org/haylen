@@ -211,6 +211,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/CrashGuardTests.cpp
   platform/DevelopmentConnectionTests.cpp
   platform/DisplayTests.cpp
+  platform/EmbeddedTests.cpp
   platform/FoldTests.cpp
   platform/HeadlessPlayerTests.cpp
   platform/native/NativeTests.cpp

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -453,7 +452,13 @@ class Engine final {
     // The launch reason of an engine that started for the window of the app.
     static constexpr std::string_view kWindowLaunchReason = "window";
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, and whether the mix may play through the audio device of the system where the platform provides no audio output.
+    // The bounds of the Lua of an embedded app, which the Lua layer holds the app to in every entry of the host and in the memory of its Lua state, so a loop that never ends or a leak stops that app alone.
+    struct Budget {
+        std::chrono::milliseconds time{5000};
+        std::size_t memory = std::size_t{256} * 1024 * 1024;
+    };
+
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, and the budget of its Lua.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -469,6 +474,8 @@ class Engine final {
         platform::ProvidedDisplays& providedDisplays;
         std::string_view launchReason = kWindowLaunchReason;
         bool audioDevice = false;
+        bool embedded = false;
+        std::optional<Budget> budget;
     };
 
     // Makes the plugin set of an engine of an app: the built-ins with the optional built-ins that the program links, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, which reads the package of the app through `PluginSet::findPackage`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold and that is no optional built-in, which the program leaves out once the app removes it, and `PluginSet::Error` for an entry that fails.
@@ -660,6 +667,12 @@ class Engine final {
     // Why the engine started: `window` for the window of the app, or the reason of the hold that started it without one, such as `car`.
     [[nodiscard]] std::string_view getLaunchReason() const noexcept;
 
+    // Whether the engine plays an app that another app runs inside it, which hears no links, holds no background task and draws into a texture of the app around it.
+    [[nodiscard]] bool isEmbedded() const noexcept;
+
+    // The budget of the Lua of an embedded app, which holds whether or not the app runs in development, or none.
+    [[nodiscard]] const std::optional<Budget>& getBudget() const noexcept;
+
     // Whether native UI of plugins covers the app, such as a full screen ad, a sign-in form or the screen of a plugin. A covered app is inactive, halted and muted whatever the lifecycle options say, and it comes back as it was once the last cover ends. The engine takes the cover of the platform at the start of every frame. A covered app draws one frame once the cover began, which stays on screen, and draws it again only when the window changes size or the app comes back from the background, while it draws nothing at all under an opaque screen.
     [[nodiscard]] bool isAppCovered() const noexcept;
 
@@ -740,18 +753,6 @@ class Engine final {
         EntryObserver* observer;
     };
 
-    // Holds the one engine of the process while it lives, because the GPU device, the renderer and the interface keep state of the process that one engine at a time owns.
-    class Claim final {
-      public:
-        Claim();
-        ~Claim();
-        Claim(const Claim&) = delete;
-        Claim& operator=(const Claim&) = delete;
-
-      private:
-        [[nodiscard]] static std::atomic<bool>& getClaimed() noexcept;
-    };
-
     [[noreturn]] static void throwMissingService(std::string_view service);
     void startApplication();
     void leaveErrorScreen();
@@ -763,7 +764,6 @@ class Engine final {
     // The frames of the engine start the app once its holds ended and leave the error screen once the app recovered.
     friend class FrameRunner;
 
-    Claim claim;
     std::unique_ptr<EngineState> state;
 };
 

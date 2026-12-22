@@ -20,7 +20,7 @@ class PluginScope;
 class PluginSet;
 class ServiceRegistry;
 
-// The kernel of the process, which every engine of the process stands on: the names, the log, the accounting of memory, the plugins of the process with their services, and the events that those plugins publish for the engine that runs. The platform runtime configures it with the plugins of the process and runs its launch phases at the points of the platform that they name, so the plugins of the process start once and outlive every engine.
+// The kernel of the process, which every engine of the process stands on: the names, the log, the accounting of memory, the plugins of the process with their services, and the events that those plugins publish for the engine of the window that runs. The platform runtime configures it with the plugins of the process and runs its launch phases at the points of the platform that they name, so the plugins of the process start once and outlive every engine.
 class Kernel final {
   public:
     // The launch phases in the order they run: before anything else, once the application object of the platform exists, and right before the first engine.
@@ -67,12 +67,12 @@ class Kernel final {
     // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
     void shutdown() noexcept;
 
-    // Queues an event for the engine that runs, or for the next one, from any thread. The type registry of that engine knows the type, which the plugin of the process registers in the start of its part of the engine.
+    // Queues an event for the engine of the window that runs, or for the next one, from any thread, which no embedded app takes. The type registry of that engine knows the type, which the plugin of the process registers in the start of its part of the engine.
     template <typename T> void publish(T value) {
         post([value = std::move(value)](EventBus& events) { events.emit(value); });
     }
 
-    // Delivers the events that the plugins of the process published since the last call, on the frame thread of the engine that runs, and returns whether there were any.
+    // Delivers the events that the plugins of the process published since the last call, on the frame thread of the engine of the window that runs, and returns whether there were any.
     bool deliver(EventBus& events);
 
     [[nodiscard]] const HaylenKernel& getInterface() const noexcept;

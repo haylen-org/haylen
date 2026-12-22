@@ -43,6 +43,11 @@ class LaunchStack final {
         return current.nativeAccess;
     }
 
+    // Sets whether the first app reaches native code, which an embedded app does only when the app around it allows it.
+    void setNativeAccess(bool value) noexcept {
+        current.nativeAccess = value;
+    }
+
     [[nodiscard]] const ReturnOverlayStyle& getReturnOverlay() const noexcept {
         return current.returnOverlay;
     }

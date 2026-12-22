@@ -58,26 +58,12 @@
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/EmbeddedScope.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "plugins/BuiltInPlugins.hpp"
 
 namespace haylen::core {
-
-Engine::Claim::Claim() {
-    if (getClaimed().exchange(true)) {
-        throw std::logic_error("Only one engine can run at a time. Destroy the engine that runs before creating another.");
-    }
-}
-
-Engine::Claim::~Claim() {
-    getClaimed().store(false);
-}
-
-std::atomic<bool>& Engine::Claim::getClaimed() noexcept {
-    static std::atomic<bool>& claimed = *new std::atomic<bool>(false);
-    return claimed;
-}
 
 PluginSet Engine::createPlugins(const Setup& setup, Application& application, std::span<const AppPlugins::BuiltIn> builtIns, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins, std::shared_ptr<const io::Package> package) {
     PluginSet set(setup.kernel);
@@ -122,6 +108,10 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     plugins.check(PluginDefinition::Scope::Engine);
     state = std::make_unique<EngineState>(setup, std::move(package), std::move(config), std::move(application));
     EngineState& current = *state;
+    if (setup.embedded) {
+        platform::EmbeddedScope::apply(current.services, setup);
+    }
+
     ContractChecks::setFrameThread(std::this_thread::get_id());
     registerEvents(current.types);
     current.frameRunner = std::make_unique<FrameRunner>(*this, current);
@@ -139,7 +129,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     if (current.config.identifier.empty()) {
         current.storage = std::make_unique<storage::UserStorage>(*current.jobs, std::filesystem::path{}, std::function<void()>{}, std::string(kNoIdentityRefusal));
     } else {
-        const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(current.kernel);
+        const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(current.services);
         const std::string_view directory = userData.getDirectory(current.config.identifier);
         const std::filesystem::path folder(std::u8string(directory.begin(), directory.end()));
         current.storage = std::make_unique<storage::UserStorage>(*current.jobs, folder, [userData] { userData.persist(); }, std::string(userData.getRefusal()));
@@ -181,7 +171,8 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
     current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
     current.services.set(platform::SafeAreaClient::kName, current.platform->getSafeArea().getObject());
-    current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.kernel.getScope());
+    // The parts that the plugins of the process start in each engine belong to the app of the window, so an embedded app starts none of them.
+    current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.embedded ? nullptr : current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
     current.pluginsService.setScope(current.plugins.get());
     current.stageHooksService = std::make_unique<StageHooksService>(*current.plugins, lifetimes.getClient());
@@ -542,6 +533,14 @@ std::string_view Engine::getLaunchReason() const noexcept {
     return state->platform->getLaunchReason();
 }
 
+bool Engine::isEmbedded() const noexcept {
+    return state->embedded;
+}
+
+const std::optional<Engine::Budget>& Engine::getBudget() const noexcept {
+    return state->budget;
+}
+
 void Engine::setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation> value) {
     state->platform->setSafeAreaSimulation(std::move(value));
 }
@@ -808,7 +807,7 @@ platform::Window& Engine::getWindow() noexcept {
 }
 
 std::string_view Engine::getPlatformName() const noexcept {
-    return platform::RuntimeServices::find<platform::SystemClient>(state->kernel).getName();
+    return platform::RuntimeServices::find<platform::SystemClient>(state->services).getName();
 }
 
 io::Package& Engine::getPackage() noexcept {

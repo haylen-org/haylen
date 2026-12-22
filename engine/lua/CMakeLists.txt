@@ -178,6 +178,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/CoreModule.cpp
   src/modules/DebugModule.cpp
   src/modules/DisplayModule.cpp
+  src/modules/EmbeddedModule.cpp
   src/modules/EventsModule.cpp
   src/modules/Graphics2DModule.cpp
   src/modules/GraphicsModule.cpp
@@ -235,6 +236,7 @@ set(HAYLEN_LUA_SOURCES
   src/platform/AccessibilityBinding.cpp
   src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp
+  src/platform/EmbeddedRuntimeBinding.cpp
   src/platform/native/NativeBinding.cpp
   src/platform/native/NativeCallbacks.cpp
   src/platform/OutputBinding.cpp

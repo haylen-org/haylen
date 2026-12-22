@@ -844,7 +844,7 @@ TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 0U);
 }
 
-TEST_F(EngineTest, AllowsOnlyOneEngineAtATime) {
+TEST_F(EngineTest, AllowsOnlyOneProcessAtATime) {
     test::LuaFixture running;
     EXPECT_THROW(test::LuaFixture second, std::logic_error);
     running.frames(1);
