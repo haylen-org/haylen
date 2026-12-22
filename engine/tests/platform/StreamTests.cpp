@@ -153,7 +153,7 @@ TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-// A frame of a buffer of the platform that a thread of the producer pushes shows at the start of the next frame without an upload, and the device lets go of it once a later frame replaced it.
+// A frame of a buffer of the platform that a thread of the producer pushes shows at the start of the next frame through a conversion on the GPU without an upload, and goes back to the producer once the conversion read it.
 TEST_F(VideoStreamTest, ShowsABufferFrameOfAnotherThreadAtTheNextFrame) {
     std::atomic<int> releases = 0;
     test::EngineFixture fixture;
@@ -176,13 +176,14 @@ TEST_F(VideoStreamTest, ShowsABufferFrameOfAnotherThreadAtTheNextFrame) {
     EXPECT_EQ(stream->getExternalTexture()->getTimestamp(), 3.0);
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(640.0F, 480.0F));
     EXPECT_TRUE(texture.getResource()->isFrame());
-    EXPECT_EQ(fixture.device().getGpu().getFrameImageCount(), 1U);
+    EXPECT_EQ(fixture.device().getGpu().getFrameImageCount(), 0U);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0) << "A frame of a buffer reaches the texture without an upload.";
+    EXPECT_EQ(releases.load(), 3);
 
     const std::vector<std::byte> pixels = makeFrame(2, 2, 1);
     stream->push(pixels.data(), 2, 2, getStride(2), 4.0);
     fixture.frames(2);
-    EXPECT_EQ(fixture.device().getGpu().getFrameImageCount(), 0U);
+    EXPECT_FALSE(texture.getResource()->isFrame());
     EXPECT_EQ(releases.load(), 3);
 }
 

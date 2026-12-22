@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fe2c2a86e0a23f565dbd739d842909522ca6f9dacdde323ff6aa160aefea92fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `db1cdcadd7f85c3d4fcd03ce7648a22955f265805170f6c8db13b161380b8dec`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -245,7 +245,7 @@ enum HaylenPlatformVideoStreamColorMatrix { HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_M
 // The span of the values of the luma and chroma of a video frame.
 enum HaylenPlatformVideoStreamColorRange { HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_RANGE_VIDEO = 0, HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_RANGE_FULL = 1 };
 
-// A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
+// A frame of the stream in a buffer of the platform, which the GPU converts into the image of the stream without a copy of its pixels on the CPU. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
 typedef struct HaylenPlatformVideoStreamGpuFrame {
     HaylenStruct header;
     uint32_t kind;
@@ -1398,9 +1398,9 @@ typedef struct HaylenPlatformScreenOpenerTable {
 typedef struct HaylenPlatformVideoStreamTable {
     // Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row.
     HaylenResult (*push)(void* self, const HaylenPlatformVideoStreamFrame* frame, HaylenError* error);
-    // Hands the stream a frame in a buffer of the platform, which the app shows from its next frame without copying its pixels. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the engine no longer reads the buffer, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API.
+    // Hands the stream a frame in a buffer of the platform, which the GPU converts into the image of the stream in the next frame of the app without a copy of its pixels on the CPU. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API.
     HaylenResult (*pushGpuFrame)(void* self, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error);
-    // Tells whether the graphics API of the app samples frames in buffers of the kind and the format without a copy, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then.
+    // Tells whether the graphics API of the app converts frames in buffers of the kind and the format without a copy on the CPU, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then.
     bool (*importsGpuFrames)(void* self, uint32_t kind, uint32_t format);
 } HaylenPlatformVideoStreamTable;
 

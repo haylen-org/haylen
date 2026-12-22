@@ -519,6 +519,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ShaderPackage.cpp
   src/graphics/ShaderResource.cpp
   src/graphics/ShaderValues.cpp
+  src/graphics/StreamFrames.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
   src/graphics/TextureAssetOptions.cpp
@@ -1628,7 +1629,7 @@ haylen_add_plugin(haylen.audio.vorbis CLASS haylen::audio::VorbisPlugin HEADER h
 )
 haylen_add_built_in_plugins()
 
-# The shader packages of 2D, in the folder `2d`, and the filters of the composition of the frame, which every renderer shares, are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.
+# The shader packages of 2D, in the folder `2d`, the filters of the composition of the frame and the conversion of the frames of streams, which every renderer shares, are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.
 set(shader_dir "${CMAKE_CURRENT_LIST_DIR}/shaders")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/sprite.glsl" SYMBOL getSpriteShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/text.glsl" SYMBOL getTextShader)
@@ -1643,6 +1644,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/field.glsl" SYMBOL 
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/recolor.glsl" SYMBOL getRecolorShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/composite.glsl" SYMBOL getCompositeShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/stream.glsl" SYMBOL getStreamShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" SYMBOL getParticles2DShader)

@@ -14,7 +14,7 @@ namespace haylen::graphics {
 
 class Device;
 
-// A texture that a producer outside the renderer fills while the app runs, such as a video, a native stream of a plugin or the camera of XR. The producer pushes its newest frame from any thread, as pixels or as a buffer of the platform on the GPU, the texture keeps only the newest one, and the external textures of the engine upload the pixels, or show the buffer without a copy, at the start of a frame when it is new, so the texture changes once per frame at most. A frame of another size resizes the texture in place, so every handle to it stays current. Everything but `push` and `hasNewFrame` runs on the frame thread.
+// A texture that a producer outside the renderer fills while the app runs, such as a video, a native stream of a plugin or the camera of XR. The producer pushes its newest frame from any thread, as pixels or as a buffer of the platform on the GPU, the texture keeps only the newest one, and the external textures of the engine upload the pixels, or convert the buffer on the GPU without a copy of its pixels on the CPU, at the start of a frame when it is new, so the texture changes once per frame at most. A frame of another size resizes the texture in place, so every handle to it stays current. Everything but `push` and `hasNewFrame` runs on the frame thread.
 class ExternalTexture final {
   public:
     // A picture as RGBA8 rows without padding, with its time in seconds.
@@ -25,7 +25,7 @@ class ExternalTexture final {
         double timestamp = 0.0;
     };
 
-    // A frame of a buffer of the platform on the GPU with its time in seconds, which the graphics device samples without a copy.
+    // A frame of a buffer of the platform on the GPU with its time in seconds, which the GPU converts into the image of the texture without a copy of its pixels on the CPU.
     struct BufferFrame {
         gpu::Device::ExternalFrame frame{};
         double timestamp = 0.0;
@@ -71,7 +71,7 @@ class ExternalTexture final {
         return frameCount;
     }
 
-    // How many of the frames that the app received came as pixels, which the texture copied, while the others came in buffers of the platform that the graphics device samples without a copy.
+    // How many of the frames that the app received came as pixels, which the texture copied, while the others came in buffers of the platform that the GPU converted without a copy on the CPU.
     [[nodiscard]] std::uint64_t getCopiedFrameCount() const noexcept {
         return copiedFrameCount;
     }

@@ -470,8 +470,8 @@ TEST_F(NullDeviceTest, RequiresTheBindingsAndUniformsOfEveryDraw) {
     device.commit();
 }
 
-// A stream frame names a flat texture of floats with the flat texture of its chroma and its conversion block of its stage, which the device binds, so a draw leaves both out and samples a frame of video, or a frame of a kind that the device binds only there, only at the slot of a frame.
-TEST_F(NullDeviceTest, SamplesFramesOfVideoOnlyAtTheSlotsOfStreamFrames) {
+// A stream frame names a flat texture of floats with the flat texture of its chroma and its conversion block of its stage, which the device binds, so a draw leaves both out and samples a frame of any format only at the slot of a frame.
+TEST_F(NullDeviceTest, SamplesFramesOnlyAtTheSlotsOfStreamFrames) {
     int releases = 0;
     NullDevice device;
     const std::array<Device::TextureBinding, 3> textures{{{.slot = 0}, {.slot = 1}, {.slot = 2}}};
@@ -520,28 +520,26 @@ TEST_F(NullDeviceTest, SamplesFramesOfVideoOnlyAtTheSlotsOfStreamFrames) {
     EXPECT_EQ(test::ContractRule::of([&] { (void)combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .blocks = blocks, .textures = textures, .samplers = samplers, .frames = frames, .label = "frame"}); }), gpu::ContractError::Rule::Program);
     EXPECT_NO_THROW((void)combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .textures = textures, .samplers = samplers, .frames = together, .label = "frame"}));
 
-    Device::Capabilities slottedCapabilities = NullDevice::getDefaultCapabilities();
-    slottedCapabilities.slottedFrameImports = slottedCapabilities.frameImports;
-    NullDevice slotted(Language::None, slottedCapabilities);
-    const Device::Pipeline plainPipeline = slotted.makePipeline({.program = slotted.makeProgram({.textures = textures, .samplers = samplers, .label = "plain"}), .colors = targets, .label = "plain"});
-    const Device::Pipeline framePipeline = slotted.makePipeline({.program = slotted.makeProgram({.textures = textures, .samplers = samplers, .frames = together, .label = "frame"}), .colors = targets, .label = "frame"});
-    const Device::Image slottedTarget = slotted.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
-    const Device::Image slottedPlain = slotted.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "plain"});
-    const Device::Image colorFrame = slotted.importFrame(makeFrame(Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Format::Rgba8, -1, releases));
-    const std::array<Device::ColorAttachment, 1> slottedColors{{{.image = slottedTarget}}};
+    NullDevice rgba;
+    const Device::Pipeline plainPipeline = rgba.makePipeline({.program = rgba.makeProgram({.textures = textures, .samplers = samplers, .label = "plain"}), .colors = targets, .label = "plain"});
+    const Device::Pipeline framePipeline = rgba.makePipeline({.program = rgba.makeProgram({.textures = textures, .samplers = samplers, .frames = together, .label = "frame"}), .colors = targets, .label = "frame"});
+    const Device::Image colorTarget = rgba.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    const Device::Image colorPlain = rgba.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "plain"});
+    const Device::Image colorFrame = rgba.importFrame(makeFrame(Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Format::Rgba8, -1, releases));
+    const std::array<Device::ColorAttachment, 1> colorAttachments{{{.image = colorTarget}}};
 
-    slotted.beginPass({.colors = slottedColors});
-    Device::Bindings slottedBindings;
-    slottedBindings.textures[0] = colorFrame;
-    slottedBindings.textures[1] = slottedPlain;
-    slottedBindings.textures[2] = slottedPlain;
-    slottedBindings.samplers[0] = slotted.makeSampler({});
-    slotted.applyPipeline(plainPipeline);
-    EXPECT_EQ(test::ContractRule::of([&] { slotted.applyBindings(slottedBindings); }), gpu::ContractError::Rule::Bindings);
-    slotted.applyPipeline(framePipeline);
-    EXPECT_NO_THROW(slotted.applyBindings(slottedBindings));
-    slotted.endPass();
-    slotted.commit();
+    rgba.beginPass({.colors = colorAttachments});
+    Device::Bindings colorBindings;
+    colorBindings.textures[0] = colorFrame;
+    colorBindings.textures[1] = colorPlain;
+    colorBindings.textures[2] = colorPlain;
+    colorBindings.samplers[0] = rgba.makeSampler({});
+    rgba.applyPipeline(plainPipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { rgba.applyBindings(colorBindings); }), gpu::ContractError::Rule::Bindings);
+    rgba.applyPipeline(framePipeline);
+    EXPECT_NO_THROW(rgba.applyBindings(colorBindings));
+    rgba.endPass();
+    rgba.commit();
 }
 
 // A compute pass runs between passes, each dispatch needs a compute pipeline and the bindings of its program, a buffer that a dispatch writes is bound there once and gives no indirect dispatch of those bindings its workgroups, and a texture never samples the mip level that a storage image writes.

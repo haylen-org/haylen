@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8d602ff2ba162a270e98901001d34db2502615039c73284f44512d39ec44ee00`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e1bc42adc1b35ff35ab25865f88f6f9b5f866f1f296e51d8f052e4e757de6b60`.
 #pragma once
 
 #include <array>
@@ -48,7 +48,7 @@ class VideoStreamClient final {
         Full,
     };
 
-    // A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
+    // A frame of the stream in a buffer of the platform, which the GPU converts into the image of the stream without a copy of its pixels on the CPU. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
     struct GpuFrame {
         VideoStreamClient::BufferKind kind{};
         std::uint64_t handle{};

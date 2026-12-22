@@ -161,6 +161,7 @@ Device::~Device() {
     state->white = {};
     state->whites = {};
     state->retained.clear();
+    state->streams.clear();
     state->graveyard->collect(*state->gpu);
     state->graveyard.reset();
 }
@@ -732,7 +733,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     }
 }
 
-// The frame takes no memory of the engine, and the pixels that waited for an upload belong to the image it replaces, so they go with it.
+// The device imports the frame first, so a frame that it refuses leaves the texture as it was, and the image of the texture stays for the frames that follow at its size and format. The pixels that waited for an upload belong to the image that the frame replaces, so they go with it.
 void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame) {
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     gpu::Device& gpu = *state->gpu;
@@ -744,7 +745,7 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
         refuseFrame(frame, std::format("A frame of a buffer of the platform must be from 1 to {} pixels on each side, the largest texture of this device.", getMaxTextureSize()));
     }
 
-    if ((getFrameImports(gpu.getCapabilities()) & (1U << static_cast<unsigned>(frame.kind))) == 0) {
+    if (!gpu.getCapabilities().hasFrameImport(frame.kind)) {
         refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.kind));
     }
 
@@ -752,17 +753,23 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
         refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.format));
     }
 
-    const gpu::Device::ExternalFrame::Format frameFormat = frame.format;
+    const gpu::Device::PixelFormat format = StreamFrames::getImageFormat(frame.format);
     const int width = frame.width;
     const int height = frame.height;
-    resource->image = state->own(gpu.importFrame(std::move(frame)));
+    GpuObject<gpu::Device::Image> imported = state->own(gpu.importFrame(std::move(frame)));
+    const bool kept = resource->frame && resource->width == width && resource->height == height && resource->format == format;
+    if (!kept) {
+        resource->image = state->own(gpu.makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-stream-frame"}));
+        resource->format = format;
+        resource->width = width;
+        resource->height = height;
+        resource->mipLevels = 1;
+        resource->frame = true;
+        resource->tracked.setBytes(DeviceState::getImageBytes(width, height, format));
+    }
+
     TextureUploads::discard(*resource, 0);
-    resource->format = frameFormat == gpu::Device::ExternalFrame::Format::Bgra8 ? gpu::Device::PixelFormat::Bgra8 : gpu::Device::PixelFormat::Rgba8;
-    resource->width = width;
-    resource->height = height;
-    resource->mipLevels = 1;
-    resource->frame = true;
-    resource->tracked.setBytes(0);
+    state->streams.queue(*this, resource, std::move(imported));
     ++resource->revision;
 }
 
@@ -774,12 +781,13 @@ std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Fo
     return std::format("The graphics API \"{}\" of this device does not draw {}, so it cannot show the frame without a copy. Push the frame in a format that it draws, or its pixels.", core::EnumNames<gpu::Api>::name(api), kFrameFormatPhrases[static_cast<std::size_t>(format)]);
 }
 
-std::uint8_t Device::getFrameImports(const gpu::Device::Capabilities& capabilities) noexcept {
-    return capabilities.frameImports & static_cast<std::uint8_t>(~capabilities.slottedFrameImports);
-}
-
+// A frame of 10-bit video converts into half floats, which a device that draws none into an image leaves out.
 std::uint8_t Device::getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept {
-    return capabilities.frameFormats & kSampledFrameFormats;
+    if (capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).render) {
+        return capabilities.frameFormats;
+    }
+
+    return capabilities.frameFormats & static_cast<std::uint8_t>(~(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::P010)));
 }
 
 void Device::refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message) {
@@ -928,8 +936,11 @@ void Device::updateTexture(const Texture& texture, int layer, std::span<const st
 }
 
 // Every texture uploads the region that changed since the last upload, from the last pixels it received, all of them in one hand-over to the GPU device before the passes of the frame.
+// The frames of streams convert once the uploads were written, since a device writes the images of a frame before its first pass.
 std::size_t Device::uploadTextures(std::span<const gpu::Device::ImageWrite> frameImages) {
-    return state->uploads.upload(*state->gpu, frameImages);
+    const std::size_t bytes = state->uploads.upload(*state->gpu, frameImages);
+    state->streams.convert(*this);
+    return bytes;
 }
 
 gpu::Device::Sampler Device::getSampler(Texture::Options options) {

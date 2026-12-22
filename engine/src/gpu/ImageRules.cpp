@@ -103,7 +103,7 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
     }
 
     const Device::PixelFormat format = frame.format == Frame::Format::Bgra8 ? Device::PixelFormat::Bgra8 : Device::PixelFormat::Rgba8;
-    return {.width = frame.width, .height = frame.height, .format = format, .kind = Device::ImageKind::Texture, .frame = true, .frameFormat = frame.format, .frameMatrix = frame.matrix, .frameRange = frame.range, .slotted = capabilities.isSlottedFrameImport(frame.kind)};
+    return {.width = frame.width, .height = frame.height, .format = format, .kind = Device::ImageKind::Texture, .frame = true, .frameFormat = frame.format, .frameMatrix = frame.matrix, .frameRange = frame.range};
 }
 
 ImageRules::Description ImageRules::checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities) {

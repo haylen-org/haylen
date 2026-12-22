@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 194 of the contract.
+The engine follows version 195 of the contract.
 
 ## The context ai
 
@@ -6775,8 +6775,8 @@ In Lua: the module `haylen.bridge` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `push(frame: struct<Frame>)` | Nothing | `any` | `invalid`, `unsupported` | Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row. |
-| `pushGpuFrame(frame: struct<GpuFrame>, released: callback<Released>)` | Nothing | `any` | `invalid`, `unsupported` | Hands the stream a frame in a buffer of the platform, which the app shows from its next frame without copying its pixels. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the engine no longer reads the buffer, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API. |
-| `importsGpuFrames(kind: enum<BufferKind>, format: enum<BufferFormat>)` | `bool` | `any` | None | Tells whether the graphics API of the app samples frames in buffers of the kind and the format without a copy, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then. |
+| `pushGpuFrame(frame: struct<GpuFrame>, released: callback<Released>)` | Nothing | `any` | `invalid`, `unsupported` | Hands the stream a frame in a buffer of the platform, which the GPU converts into the image of the stream in the next frame of the app without a copy of its pixels on the CPU. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API. |
+| `importsGpuFrames(kind: enum<BufferKind>, format: enum<BufferFormat>)` | `bool` | `any` | None | Tells whether the graphics API of the app converts frames in buffers of the kind and the format without a copy on the CPU, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then. |
 
 #### The enum `VideoStream.BufferKind` of platform
 
@@ -6822,7 +6822,7 @@ The span of the values of the luma and chroma of a video frame.
 
 #### The struct `VideoStream.GpuFrame` of platform
 
-A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
+A frame of the stream in a buffer of the platform, which the GPU converts into the image of the stream without a copy of its pixels on the CPU. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
 
 | Field | Type | Description |
 | --- | --- | --- |

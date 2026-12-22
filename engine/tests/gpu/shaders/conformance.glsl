@@ -192,6 +192,20 @@ void main() {
 }
 @end
 
+// Samples a stream frame at its base level, with the coordinates scaled by w.
+@fs frame_fs
+@include_block sample_params
+layout(binding=0, chroma=1, conversion=1) uniform textureFrame frame_texture;
+layout(binding=0) uniform sampler frame_sampler;
+
+in vec2 uv;
+out vec4 frag_color;
+
+void main() {
+    frag_color = haylen_sampleFrame(frame_texture, frame_sampler, uv * lookup.w);
+}
+@end
+
 // Samples with the level of detail that the derivatives of the texture coordinates give, which the sampler biases and filters anisotropically, with the coordinates scaled by w across and by y down the viewport.
 @fs implicit_fs
 @include_block sample_params
@@ -379,6 +393,7 @@ void main() {
 @program depth plane_vs depth_fs
 @program views views_vs plane_fs
 @program textured fullscreen_vs textured_fs
+@program frame fullscreen_vs frame_fs
 @program implicit fullscreen_vs implicit_fs
 @program array fullscreen_vs array_fs
 @program volume fullscreen_vs volume_fs

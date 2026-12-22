@@ -974,7 +974,7 @@ TEST_P(GpuTextureTest, SamplesTheLevelAboveTheLevelThatAPassDrawsInto) {
     EXPECT_TRUE(isNear(sample("textured", chain, sampler, {1.0F, 0.0F, 0.0F, 1.0F}).at(0, 0), color));
 }
 
-// Every kind of buffer of the platform that the device imports reads back the color of its pixels without a copy, and the device lets go of the buffer once the GPU no longer reads it.
+// Every kind of buffer of the platform that the device imports reads back the color of its pixels without a copy at the slot of a stream frame, and the device lets go of the buffer once the GPU no longer reads it.
 TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
     if (capabilities().frameImports == 0) {
         GTEST_SKIP() << "The graphics API of this device imports no buffer of the platform.";
@@ -989,7 +989,7 @@ TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
 
         test::PlatformBuffer buffer(device(), kind, 4, 4, kColor);
         const Device::Image image = device().importFrame(buffer.makeFrame());
-        const Pixels pixels = sample("textured", image, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
+        const Pixels pixels = sample("frame", image, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
         EXPECT_TRUE(isNear(pixels.at(0, 0), kColor, 3)) << static_cast<int>(kind);
         EXPECT_EQ(buffer.getReleases(), 0) << "The device holds the buffer while the image lives.";
 

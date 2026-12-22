@@ -137,17 +137,14 @@ class Device final {
     // Replaces the image of a texture with one prepared for it, such as an asset that reloads. Throws `std::invalid_argument` as `replaceTexture` does, and for half floats in place of a dynamic texture.
     void replaceTexture(const Texture& texture, const TextureImage& image);
 
-    // Shows a frame of a buffer of the platform, such as a frame of a camera that a plugin pushes, in a flat dynamic texture in place of its image, without copying its pixels, until an image of pixels replaces it. The texture takes the size and the format of the frame and no memory of the engine. Throws `std::invalid_argument` for a texture that is no flat dynamic texture, a frame larger than the textures of the device, of a kind of buffer that the graphics API of the device does not import or of a format outside `getFrameFormats`, whose message names the kind or the format and the API, and runs the release of the frame before it throws.
+    // Shows a frame of a buffer of the platform, such as a frame of a camera that a plugin pushes, in a flat dynamic texture in place of its image, until an image of pixels replaces it. The GPU device imports the frame without a copy of its pixels on the CPU, and the GPU converts it into an image of the texture in the frame that it arrives, of the size of the frame, in RGBA of 8 bits or in half floats for 10-bit video, which the texture keeps for the next frames of that size and which every renderer samples as any other image. The buffer goes back to its producer once the GPU read it. Throws `std::invalid_argument` for a texture that is no flat dynamic texture, a frame larger than the textures of the device, of a kind of buffer that the graphics API of the device does not import or of a format outside `getFrameFormats`, whose message names the kind or the format and the API, and runs the release of the frame before it throws.
     void replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame);
 
     // The sentence that refuses a frame of a kind of buffer that a graphics API does not import or of a format that it does not draw, which names the kind or the format and the API.
     [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind);
     [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format);
 
-    // The kinds of the frames that a device with the capabilities draws, as the bits of `gpu::Device::Capabilities::frameImports`: those that it imports and whose images the programs of the renderers sample at plain texture slots, which leaves out the kinds that bind only at the frame slots of programs.
-    [[nodiscard]] static std::uint8_t getFrameImports(const gpu::Device::Capabilities& capabilities) noexcept;
-
-    // The formats of the frames that a device with the capabilities draws, as the bits of `gpu::Device::Capabilities::frameFormats`: those that it imports and that the programs of the renderers sample as colors, which are the frames of RGBA and BGRA pixels.
+    // The formats of the frames that a device with the capabilities shows, as the bits of `gpu::Device::Capabilities::frameFormats`: those that it imports and whose images it draws the conversion into, which leaves out 10-bit video on a device that draws no half floats.
     [[nodiscard]] static std::uint8_t getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept;
 
     // Creates a texture whose pixels change in place with `updateTexture`, such as an image an app paints each frame. Its pixels reach the GPU with the next upload.
@@ -290,9 +287,6 @@ class Device final {
 
     // The words for each format of `gpu::Device::ExternalFrame::Format`, in its order, which the refusals of frames name.
     static constexpr std::array<std::string_view, 4> kFrameFormatPhrases{"frames of RGBA pixels", "frames of BGRA pixels", "frames of 8-bit video in two planes", "frames of 10-bit video in two planes"};
-
-    // The bits of the formats of frames that the programs of the renderers sample.
-    static constexpr std::uint8_t kSampledFrameFormats = (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Bgra8));
 
     std::unique_ptr<DeviceState> state;
 };

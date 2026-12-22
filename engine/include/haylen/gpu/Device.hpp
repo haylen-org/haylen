@@ -430,7 +430,7 @@ class Device {
         std::uint8_t sampledCounts = 0;
     };
 
-    // A frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a decoder or a renderer of a plugin, which the device samples as a texture without copying its pixels. The handle is a `CVPixelBufferRef` over an IOSurface for `PixelBuffer`, an `AHardwareBuffer*` for `HardwareBuffer`, the id of a `VideoFrame` of the page for `VideoFrame` and the NT handle of a shared Direct3D 11 texture for `SharedHandle`, while a `DmaBuf` names the file descriptor of its first plane in `handle`, with its `stride`, `offset` and format `modifier`, and of its chroma plane in `chromaHandle`, -1 where both planes share one. The pixels are `Rgba8` or `Bgra8` in one plane, or video in a luma plane and a chroma plane of half the width and height, 8 bits for `Nv12` and the high 10 of 16 bits for `P010`, whose colors follow its `matrix` and `range`, which the programs that sample a frame convert as they sample. The `fence` is what the device waits for before it samples the frame, -1 for a frame that its producer finished: a sync file descriptor on Android and Linux or the NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done, and the device duplicates what it hands its graphics API. The producer keeps the buffer as it is, and the fence open, until the device runs `release`, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then.
+    // A frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a decoder or a renderer of a plugin, which programs sample at the slots of stream frames without a copy of its pixels. The handle is a `CVPixelBufferRef` over an IOSurface for `PixelBuffer`, an `AHardwareBuffer*` for `HardwareBuffer`, the id of a `VideoFrame` of the page for `VideoFrame` and the NT handle of a shared Direct3D 11 texture for `SharedHandle`, while a `DmaBuf` names the file descriptor of its first plane in `handle`, with its `stride`, `offset` and format `modifier`, and of its chroma plane in `chromaHandle`, -1 where both planes share one. The pixels are `Rgba8` or `Bgra8` in one plane, or video in a luma plane and a chroma plane of half the width and height, 8 bits for `Nv12` and the high 10 of 16 bits for `P010`, whose colors follow its `matrix` and `range`, which the slot of a frame converts as a program samples it. The `fence` is what the device waits for before it samples the frame, -1 for a frame that its producer finished: a sync file descriptor on Android and Linux or the NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done, and the device duplicates what it hands its graphics API. The producer keeps the buffer as it is, and the fence open, until the device runs `release`, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then.
     struct ExternalFrame {
         enum class Kind : std::uint8_t {
             PixelBuffer,
@@ -572,9 +572,6 @@ class Device {
         std::uint8_t frameImports = 0;
         std::uint8_t frameFormats = 0;
 
-        // The kinds of frames whose images, whatever their format, bind only at the frame slots of programs, as the external textures of WebGPU do, as bits of each `ExternalFrame::Kind`.
-        std::uint8_t slottedFrameImports = 0;
-
         // Whether the device draws into images of an owner outside it with the foveation that the owner gives them, which the device of Metal has and the device of Vulkan has on a GPU with maps of the density of fragments.
         bool foveatedImages = false;
 
@@ -592,9 +589,6 @@ class Device {
         }
         [[nodiscard]] constexpr bool hasFrameImport(ExternalFrame::Kind kind) const noexcept {
             return (frameImports & (1U << static_cast<unsigned>(kind))) != 0;
-        }
-        [[nodiscard]] constexpr bool isSlottedFrameImport(ExternalFrame::Kind kind) const noexcept {
-            return (slottedFrameImports & (1U << static_cast<unsigned>(kind))) != 0;
         }
         [[nodiscard]] constexpr bool hasFrameFormat(ExternalFrame::Format format) const noexcept {
             return (frameFormats & (1U << static_cast<unsigned>(format))) != 0;
@@ -744,7 +738,7 @@ class Device {
         std::string_view glslName{};
     };
 
-    // A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats, at the texture slot `texture` of its stage at its base level. The device binds what the language reads: in MSL, HLSL and the OpenGL languages, whose frames have `planes`, the luma of a frame of video, or the one plane of any other image, at that slot, its chroma, or that plane again, at the texture slot `chroma` and its conversion at the uniform block `conversion`, which the program lists among its textures and blocks and the bindings leave empty, while SPIR-V reads a combined image sampler and WGSL an external texture at that slot. A frame of video samples only at the slot of a frame.
+    // A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats, at the texture slot `texture` of its stage at its base level. The device binds what the language reads: in MSL, HLSL and the OpenGL languages, whose frames have `planes`, the luma of a frame of video, or the one plane of any other image, at that slot, its chroma, or that plane again, at the texture slot `chroma` and its conversion at the uniform block `conversion`, which the program lists among its textures and blocks and the bindings leave empty, while SPIR-V reads a combined image sampler and WGSL an external texture at that slot. An image that `importFrame` made samples only at the slot of a frame.
     struct FrameBinding {
         struct Planes {
             int chroma = 0;
