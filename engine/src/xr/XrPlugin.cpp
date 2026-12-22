@@ -23,7 +23,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
     definition.require(SystemRuntimeClient::kName, systemObject, core::PluginDefinition::Need::Optional);
     definition.require(input::DevicesClient::kName, devicesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&XrPlugin::followRuntimes>(core::Stages::kPlatform);
-    definition.hook<&XrPlugin::beginFrames>(core::Stages::kInput, {.before = {"haylen.input"}});
+    definition.hook<&XrPlugin::beginFrames>(core::Stages::kInput, {.before = {"haylen.input"}, .after = {}});
     definition.hook<&XrPlugin::endFrames>(core::Stages::kEndFrame);
 }
 

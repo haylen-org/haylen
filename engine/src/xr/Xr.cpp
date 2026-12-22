@@ -369,18 +369,18 @@ void Xr::hear(Session& session, const SessionClient::Event& event) {
     switch (event.kind) {
     case SessionClient::EventKind::StateChanged: {
         const bool over = event.state == Session::State::Stopping || event.state == Session::State::Lost || event.state == Session::State::Ended;
-        answer(session, over ? Opening{.refusal = Refusal::Failed, .message = "The runtime of XR ended the session before it began."} : Opening{});
+        answer(session, over ? Opening{.session = nullptr, .refusal = Refusal::Failed, .message = "The runtime of XR ended the session before it began."} : Opening{});
         engine->getEvents().emit(SessionStateChanged{.state = event.state, .mode = session.getMode()});
         return;
     }
     case SessionClient::EventKind::Denied:
-        answer(session, {.refusal = Refusal::Denied, .message = std::string(event.message)});
+        answer(session, {.session = nullptr, .refusal = Refusal::Denied, .message = std::string(event.message)});
         return;
     case SessionClient::EventKind::Unsupported:
-        answer(session, {.refusal = Refusal::Unsupported, .message = std::string(event.message)});
+        answer(session, {.session = nullptr, .refusal = Refusal::Unsupported, .message = std::string(event.message)});
         return;
     case SessionClient::EventKind::Failed:
-        answer(session, {.refusal = Refusal::Failed, .message = std::string(event.message)});
+        answer(session, {.session = nullptr, .refusal = Refusal::Failed, .message = std::string(event.message)});
         return;
     case SessionClient::EventKind::BoundsChanged:
         engine->getEvents().emit(BoundsChanged{.area = std::abs(math::Geometry2D::signedArea(session.getBounds()))});
