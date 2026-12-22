@@ -112,6 +112,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
         for (std::uint8_t define = 0; define < defines; ++define) {
             read.defines.push_back(cursor.readString());
         }
+        read.constant = cursor.readString();
 
         features.push_back(std::move(read));
     }

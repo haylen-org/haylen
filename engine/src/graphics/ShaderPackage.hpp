@@ -19,7 +19,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 12;
+    static constexpr std::uint32_t kVersion = 13;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
@@ -48,9 +48,11 @@ class ShaderPackage final {
     static constexpr std::size_t kMaxIndexLength = std::size_t{64} << 20;
     static constexpr std::size_t kMaxChunkLength = std::size_t{64} << 20;
 
+    // A feature of the variants, with the defines it compiles with, or with the boolean constant of a feature of "@constant", which the code of the targets that specialize constants keeps at the id of the place of the feature.
     struct Feature {
         std::string_view name{};
         std::vector<std::string_view> defines{};
+        std::string_view constant{};
     };
 
     // What the source says about a member of a uniform block or a texture for the inspectors of materials, with the bits of its flags that the format gives a color and a range.

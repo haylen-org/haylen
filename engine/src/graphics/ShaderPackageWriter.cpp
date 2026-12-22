@@ -63,6 +63,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         for (const std::string_view define : feature.defines) {
             index.writeString(define);
         }
+        index.writeString(feature.constant);
     }
 
     index.writeCount(contents.properties.size(), 2);
