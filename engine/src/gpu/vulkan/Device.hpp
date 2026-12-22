@@ -30,6 +30,7 @@
 #include "gpu/SamplerRules.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "gpu/vulkan/DescriptorCache.hpp"
+#include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/LayoutCache.hpp"
 #include "gpu/vulkan/ReadbackQueue.hpp"
 #include "gpu/vulkan/RenderPassCache.hpp"
@@ -598,8 +599,9 @@ class Device final : public gpu::Device {
     // The stages that wait for the fence of a video frame, and that its barrier, which takes the frame from its producer, waits for in turn.
     static constexpr VkPipelineStageFlags kFrameWaitStages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 
-    // The semaphores of the fences of the video frames that the open frame imported, which its submission waits for.
-    std::vector<VkSemaphore> frameWaits;
+    // The semaphores of the fences of the video frames that the open frame imported, which its submission waits for, and the values that its semaphores wait for.
+    std::vector<HardwareBuffers::Fence> frameWaits;
+    std::vector<std::uint64_t> waitValues;
     std::vector<VkPipelineStageFlags> waitStages;
     std::vector<VkSemaphore> signalSemaphores;
 };

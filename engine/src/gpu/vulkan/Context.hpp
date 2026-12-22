@@ -113,7 +113,7 @@ class Context final {
         return displayTiming;
     }
 
-    // Whether the device draws into the buffers of the platform that the compositor of the window shows, and hands their fences to it, which the frames that present with the transactions of the window need.
+    // Whether the device has the extensions of the buffers of the platform, which the frames that present with the transactions of the window draw into and the video frames of producers come in.
     [[nodiscard]] bool hasHardwareBuffers() const noexcept {
         return hardwareBuffers;
     }

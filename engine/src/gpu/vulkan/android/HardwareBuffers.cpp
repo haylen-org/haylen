@@ -18,6 +18,23 @@ std::span<const char* const> HardwareBuffers::getExtensions() noexcept {
     return kExtensions;
 }
 
+bool HardwareBuffers::needsTimelines() noexcept {
+    return false;
+}
+
+std::uint8_t HardwareBuffers::getFrameImports() noexcept {
+    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Kind::HardwareBuffer));
+}
+
+std::uint8_t HardwareBuffers::getFrameFormats() noexcept {
+    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8));
+}
+
+// Android hands its buffers from a queue outside Vulkan, whose contents the device keeps by taking them in an undefined layout, as Vulkan allows for the buffers of Android.
+HardwareBuffers::Acquire HardwareBuffers::getAcquire() noexcept {
+    return {.queueFamily = VK_QUEUE_FAMILY_FOREIGN_EXT, .layout = VK_IMAGE_LAYOUT_UNDEFINED};
+}
+
 // The buffer takes the color format of the swapchain, which the formats of `AHardwareBuffer` hold for the formats that Android gives the surfaces of windows.
 std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& context, VkExtent2D extent, VkFormat format) {
     std::uint32_t bufferFormat = 0;
@@ -41,7 +58,7 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& conte
         throw std::runtime_error(std::format("Android refused a buffer of {} by {} pixels for the frames that move native views with the window.", extent.width, extent.height));
     }
 
-    Image made{.buffer = buffer};
+    Image made{.buffer = buffer, .format = VK_FORMAT_R8G8B8A8_UNORM};
     try {
         const VolkDeviceTable& vk = context.getFunctions();
         const VkDevice device = context.getDevice();
@@ -68,8 +85,9 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& conte
 }
 
 // The buffer of a producer, such as a frame that a plugin drew, is read as it is, so its size and its format of colors must be those of the frame.
-std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, std::uint64_t handle, VkExtent2D extent) {
-    auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(handle));
+std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, const gpu::Device::ExternalFrame& frame) {
+    auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(frame.handle));
+    const VkExtent2D extent{static_cast<std::uint32_t>(frame.width), static_cast<std::uint32_t>(frame.height)};
     AHardwareBuffer_Desc held{};
     AHardwareBuffer_describe(buffer, &held);
     if (held.width != extent.width || held.height != extent.height || held.layers != 1 || (held.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
@@ -85,7 +103,7 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
         return std::nullopt;
     }
 
-    Image made{.buffer = buffer};
+    Image made{.buffer = buffer, .format = VK_FORMAT_R8G8B8A8_UNORM};
     try {
         const VkExternalMemoryImageCreateInfo external{.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, .pNext = nullptr, .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID};
         const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = &external, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {extent.width, extent.height, 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_SAMPLED_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
@@ -107,14 +125,14 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
 }
 
 // The producer keeps its fence open until the device lets go of the frame, so the semaphore takes a copy, which Vulkan owns once the import succeeds.
-VkSemaphore HardwareBuffers::importFence(const Context& context, int fence) {
+HardwareBuffers::Fence HardwareBuffers::importFence(const Context& context, const gpu::Device::ExternalFrame& frame) {
     const VolkDeviceTable& vk = context.getFunctions();
     const VkDevice device = context.getDevice();
     const VkSemaphoreCreateInfo info{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = nullptr, .flags = 0};
     VkSemaphore semaphore = VK_NULL_HANDLE;
     Context::check(vk.vkCreateSemaphore(device, &info, nullptr, &semaphore), "make a semaphore of a video frame");
 
-    const int copy = dup(fence);
+    const int copy = dup(static_cast<int>(frame.fence));
     if (copy < 0) {
         vk.vkDestroySemaphore(device, semaphore, nullptr);
         throw std::runtime_error("Android refused a copy of the fence of a video frame.");
@@ -128,7 +146,7 @@ VkSemaphore HardwareBuffers::importFence(const Context& context, int fence) {
     }
 
     Context::check(result, "wait for the fence of a video frame");
-    return semaphore;
+    return {.semaphore = semaphore};
 }
 
 void HardwareBuffers::destroy(const Context& context, const Image& image) noexcept {

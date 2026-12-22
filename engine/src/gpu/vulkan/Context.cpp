@@ -206,12 +206,9 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         extensions.push_back("VK_KHR_portability_subset");
     }
 
-    // The frames that present with the transactions of the window draw into buffers of the platform, which every extension that draws into them and hands their fences to the compositor brings together.
+    // The frames that present with the transactions of the window and the video frames of producers live in buffers of the platform, which every extension that draws into them, imports them and hands over their fences brings together.
     const std::span<const char* const> bufferExtensions = HardwareBuffers::getExtensions();
-    hardwareBuffers = !bufferExtensions.empty() && std::ranges::all_of(bufferExtensions, has);
-    if (hardwareBuffers) {
-        extensions.insert(extensions.end(), bufferExtensions.begin(), bufferExtensions.end());
-    }
+    const bool bufferExtensionsPresent = !bufferExtensions.empty() && std::ranges::all_of(bufferExtensions, has);
 
     // A present that carries an id lets the device wait until the display shows it, which both extensions bring together.
     const bool presentWaitExtensions = swapchain && has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
@@ -282,6 +279,13 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         extensions.push_back(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME);
     }
 
+    // The fences of Direct3D wait as the timeline semaphores of Vulkan 1.2.
+    const bool timelines = HardwareBuffers::needsTimelines();
+    hardwareBuffers = bufferExtensionsPresent && (!timelines || (core12 && vulkan12Features.timelineSemaphore == VK_TRUE));
+    if (hardwareBuffers) {
+        extensions.insert(extensions.end(), bufferExtensions.begin(), bufferExtensions.end());
+    }
+
     presentWait = presentWaitExtensions && presentIdFeatures.presentId == VK_TRUE && presentWaitFeatures.presentWait == VK_TRUE;
     if (presentWait) {
         extensions.push_back(VK_KHR_PRESENT_ID_EXTENSION_NAME);
@@ -298,7 +302,8 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     enabledFeatures.multiDrawIndirect = supported.features.multiDrawIndirect;
     VkPhysicalDeviceVulkan12Features enabledVulkan12{};
     enabledVulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-    enabledVulkan12.drawIndirectCount = VK_TRUE;
+    enabledVulkan12.drawIndirectCount = drawIndirectCount ? VK_TRUE : VK_FALSE;
+    enabledVulkan12.timelineSemaphore = hardwareBuffers && timelines ? VK_TRUE : VK_FALSE;
     VkPhysicalDeviceTextureCompressionASTCHDRFeatures enabledAstcHdr{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_HDR_FEATURES, .pNext = nullptr, .textureCompressionASTC_HDR = VK_TRUE};
     VkPhysicalDevicePresentWaitFeaturesKHR enabledPresentWait{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .pNext = nullptr, .presentWait = VK_TRUE};
     VkPhysicalDevicePresentIdFeaturesKHR enabledPresentId{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &enabledPresentWait, .presentId = VK_TRUE};
@@ -322,7 +327,7 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         enabledTail = &enabledDensityMaps.pNext;
     }
 
-    if (core12 && drawIndirectCount) {
+    if (core12 && (drawIndirectCount || enabledVulkan12.timelineSemaphore == VK_TRUE)) {
         *enabledTail = &enabledVulkan12;
         enabledTail = &enabledVulkan12.pNext;
     }

@@ -2,8 +2,24 @@
 
 namespace haylen::gpu::vulkan {
 
-// The windows of Windows and Linux take every frame through the swapchain, whose compositors take no buffers of the app in a transaction of the window.
+// A system that runs Vulkan over another graphics API takes every frame through the swapchain and has no buffers of producers that Vulkan imports.
 std::span<const char* const> HardwareBuffers::getExtensions() noexcept {
+    return {};
+}
+
+bool HardwareBuffers::needsTimelines() noexcept {
+    return false;
+}
+
+std::uint8_t HardwareBuffers::getFrameImports() noexcept {
+    return 0;
+}
+
+std::uint8_t HardwareBuffers::getFrameFormats() noexcept {
+    return 0;
+}
+
+HardwareBuffers::Acquire HardwareBuffers::getAcquire() noexcept {
     return {};
 }
 
@@ -11,12 +27,12 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context&, VkEx
     return std::nullopt;
 }
 
-std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context&, std::uint64_t, VkExtent2D) {
+std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context&, const gpu::Device::ExternalFrame&) {
     return std::nullopt;
 }
 
-VkSemaphore HardwareBuffers::importFence(const Context&, int) {
-    return VK_NULL_HANDLE;
+HardwareBuffers::Fence HardwareBuffers::importFence(const Context&, const gpu::Device::ExternalFrame&) {
+    return {};
 }
 
 void HardwareBuffers::destroy(const Context&, const Image&) noexcept {}

@@ -17,9 +17,13 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/WindowFrames.cpp"
 )
-# The frames that present with the transactions of the window draw into the hardware buffers of Android, which the other systems lack.
+# The buffers of the platform are the hardware buffers of Android, which the frames that present with the transactions of the window draw into and video frames come in, the shared textures of Direct3D 11 of the video frames of Windows and the DMA-BUFs of the video frames of Linux.
 if(ANDROID)
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/android/HardwareBuffers.cpp")
+elseif(WIN32)
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/windows/HardwareBuffers.cpp")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/linux/HardwareBuffers.cpp")
 else()
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/HardwareBuffers.cpp")
 endif()

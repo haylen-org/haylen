@@ -159,8 +159,8 @@ void Device::fillCapabilities() {
 
     // A device with the extensions of the buffers of the platform samples the video frames of producers in those buffers.
     if (context->hasHardwareBuffers()) {
-        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::HardwareBuffer));
-        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+        capabilities.frameImports = HardwareBuffers::getFrameImports();
+        capabilities.frameFormats = HardwareBuffers::getFrameFormats();
     }
 
     // The resolves of depth take every depth format by the modes that the GPU reports for them, and transient images take no memory on a GPU with memory that it allocates only as the tiles of a pass need it.
@@ -560,17 +560,21 @@ void Device::commit() {
     stagingMemory.flush(staging);
     uniformMemory.flush(uniforms);
 
-    // The video frames that the frame imported wait for their producers before any command of the frame reads them.
-    for (const VkSemaphore fence : frameWaits) {
-        waitSemaphores.push_back(fence);
+    // The video frames that the frame imported wait for their producers before any command of the frame reads them, a timeline semaphore of a fence of Direct3D for its value, while the values of the binary semaphores are ignored.
+    const bool timelines = std::ranges::any_of(frameWaits, [](const HardwareBuffers::Fence& fence) { return fence.timeline; });
+    waitValues.assign(waitSemaphores.size(), 0);
+    for (const HardwareBuffers::Fence& fence : frameWaits) {
+        waitSemaphores.push_back(fence.semaphore);
         waitStages.push_back(kFrameWaitStages);
+        waitValues.push_back(fence.value);
     }
 
     frameWaits.clear();
+    const VkTimelineSemaphoreSubmitInfo values{.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .waitSemaphoreValueCount = static_cast<std::uint32_t>(waitValues.size()), .pWaitSemaphoreValues = waitValues.data(), .signalSemaphoreValueCount = 0, .pSignalSemaphoreValues = nullptr};
     const std::array<VkCommandBuffer, 2> commands{frame.uploads, frame.graphics};
     const VkSubmitInfo submit{
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-        .pNext = nullptr,
+        .pNext = timelines ? &values : nullptr,
         .waitSemaphoreCount = static_cast<std::uint32_t>(waitSemaphores.size()),
         .pWaitSemaphores = waitSemaphores.data(),
         .pWaitDstStageMask = waitStages.data(),
@@ -1293,15 +1297,14 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
         return {};
     }
 
-    const VkExtent2D extent{static_cast<std::uint32_t>(desc.width), static_cast<std::uint32_t>(desc.height)};
     Retired::Queue::Hold imageRoom = releases.hold();
-    const std::optional<HardwareBuffers::Image> made = HardwareBuffers::importFrame(*context, desc.handle, extent);
+    const std::optional<HardwareBuffers::Image> made = HardwareBuffers::importFrame(*context, desc);
     if (!made) {
         ImageRules::refuseFrame();
     }
 
     imageRoom.keep();
-    ImageRecord record{.image = made->image, .format = VK_FORMAT_R8G8B8A8_UNORM, .description = description, .frameMemory = made->memory, .frameHold = std::move(hold)};
+    ImageRecord record{.image = made->image, .format = made->format, .description = description, .frameMemory = made->memory, .frameHold = std::move(hold)};
     context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
     try {
         Retired::Queue::Hold viewRoom = releases.hold();
@@ -1309,10 +1312,10 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
         viewRoom.keep();
         if (desc.fence >= 0) {
             Retired::Queue::Hold fenceRoom = releases.hold();
-            const VkSemaphore fence = HardwareBuffers::importFence(*context, static_cast<int>(desc.fence));
+            const HardwareBuffers::Fence fence = HardwareBuffers::importFence(*context, desc);
             fenceRoom.keep();
             frameWaits.push_back(fence);
-            releases.retire(Retired::Semaphore{.semaphore = fence}, nextSerial);
+            releases.retire(Retired::Semaphore{.semaphore = fence.semaphore}, nextSerial);
         }
     } catch (...) {
         releaseImage(record, nextSerial);
@@ -1320,7 +1323,8 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     }
 
     const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
-    const VkImageMemoryBarrier acquire{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_SHADER_READ_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT, .dstQueueFamilyIndex = context->getQueueFamily(), .image = record.image, .subresourceRange = range};
+    const HardwareBuffers::Acquire producer = HardwareBuffers::getAcquire();
+    const VkImageMemoryBarrier acquire{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_SHADER_READ_BIT, .oldLayout = producer.layout, .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .srcQueueFamilyIndex = producer.queueFamily, .dstQueueFamilyIndex = context->getQueueFamily(), .image = record.image, .subresourceRange = range};
     vk.vkCmdPipelineBarrier(frames[frameIndex].uploads, kFrameWaitStages, ImageLayouts::getStages(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL), 0, 0, nullptr, 0, nullptr, 1, &acquire);
     return {images.add(std::move(record))};
 }

@@ -10,8 +10,13 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
+
+#if defined(HAYLEN_GPU_VULKAN)
+#include <volk.h>
+#endif
 
 namespace haylen::test {
 
@@ -49,8 +54,14 @@ class PlatformBuffer::Native final {
             return reinterpret_cast<ID3D12Device*>(static_cast<std::uintptr_t>(handles.device))->GetAdapterLuid();
         }
 
+#if defined(HAYLEN_GPU_VULKAN)
+        if (handles.api == gpu::Api::Vulkan) {
+            return getVulkanLuid(handles);
+        }
+#endif
+
         if (handles.api != gpu::Api::Direct3D11) {
-            throw std::runtime_error("The GPU tests share textures of Direct3D 11 only with the devices of Direct3D 11 and 12.");
+            throw std::runtime_error("The GPU tests share textures of Direct3D 11 only with the devices of Direct3D 11, Direct3D 12 and Vulkan.");
         }
 
         Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
@@ -63,6 +74,24 @@ class PlatformBuffer::Native final {
 
         return description.AdapterLuid;
     }
+
+#if defined(HAYLEN_GPU_VULKAN)
+    [[nodiscard]] static LUID getVulkanLuid(const gpu::NativeHandles& handles) {
+        VkPhysicalDeviceIDProperties identity{};
+        identity.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
+        VkPhysicalDeviceProperties2 properties{};
+        properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        properties.pNext = &identity;
+        vkGetPhysicalDeviceProperties2(reinterpret_cast<VkPhysicalDevice>(static_cast<std::uintptr_t>(handles.physicalDevice)), &properties);
+        if (identity.deviceLUIDValid != VK_TRUE) {
+            throw std::runtime_error("The GPU of the device of Vulkan names no adapter of Windows.");
+        }
+
+        LUID luid{};
+        std::memcpy(&luid, identity.deviceLUID, sizeof(luid));
+        return luid;
+    }
+#endif
 
     static void check(HRESULT result, const char* message) {
         if (FAILED(result)) {
