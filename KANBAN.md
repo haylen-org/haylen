@@ -14961,7 +14961,7 @@ Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de á
 - **Complexity:** 8
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-521](#kb-521), [KB-526](#kb-526)
-- **Progress:** No `main`: a contribuição `android.manifest` com atributos e filhos do `<application>` e da `HaylenActivity`, e os serviços `haylen.platform.NativeHandles`, `MainThread` e `WindowsMessages` com os provedores da Apple, do Android, do Windows, do Linux e da página da web. Faltam `fileType` com `fileOpened`, o contêiner compartilhado, `companionApp` e `appVariant`.
+- **Progress:** No `main`: a contribuição `android.manifest` com atributos e filhos do `<application>` e da `HaylenActivity`, os serviços `haylen.platform.NativeHandles`, `MainThread` e `WindowsMessages` com os provedores da Apple, do Android, do Windows, do Linux e da página da web, e a contribuição `fileType` com o evento `fileOpened` em todos os backends. Faltam o contêiner compartilhado (`haylen.storage.SharedContainer`), `companionApp` e `appVariant`.
 
 #### Description
 
