@@ -57,7 +57,7 @@ core::Json WindowFrame::buildTree(ui::Ui& ui) const {
     const math::Vec2 place = ui.getContext().toDesign(math::Vec2{left, safe.y + kMargin});
 
     core::Json body{{"kind", "column"}, {"id", Window::kBodyId}, {"children", window->buildBody()}};
-    core::Json area{{"kind", "scroll"}, {"scrollbar", true}, {"grow", 1}, {"children", core::Json::array({std::move(body)})}};
+    core::Json area{{"kind", "scroll"}, {"scrollbar", true}, {"fill", true}, {"grow", 1}, {"children", core::Json::array({std::move(body)})}};
     core::Json frame{{"kind", "window"}, {"id", kWindowId}, {"theme", ui::Theme::kDebugName}, {"title", std::string(window->getTitle())}, {"closable", true}, {"x", place.x}, {"y", place.y}, {"width", width}, {"height", height}};
     frame["children"] = core::Json::array({std::move(area)});
     return {{"kind", "column"}, {"children", core::Json::array({std::move(frame)})}};

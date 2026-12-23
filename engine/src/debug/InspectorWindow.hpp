@@ -24,10 +24,12 @@ class InspectorWindow final : public Window {
     static constexpr std::string_view kTitle = "Inspector";
     static constexpr double kRefreshSeconds = 0.25;
     static constexpr math::Vec2 kSize{460.0F, 1000.0F};
-    static constexpr float kTableHeight = 560.0F;
-    static constexpr float kFieldsHeight = 240.0F;
+    // The least heights of the table and of the editor under it, which grow in the same proportion into the room that the window has.
+    static constexpr float kTableHeight = 240.0F;
+    static constexpr float kFieldsHeight = 120.0F;
     static constexpr std::string_view kOpenRoot = "scenes";
     static constexpr std::string_view kHint = "The values of the app. Select a value to change it, and the app shows the change where it reads that value.";
+    static constexpr std::string_view kEditorHint = "Select a value above to edit it here.";
     static constexpr std::string_view kPickLabel = "Pick on the screen";
 
     // The window lists the values of the inspector, and offers the pick on the screen when `development` is on.

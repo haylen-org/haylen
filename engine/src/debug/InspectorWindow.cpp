@@ -36,7 +36,7 @@ void InspectorWindow::close() {
     debug.setInspectorVisible(false);
 }
 
-// A body that shows again starts from the first refresh, with the root of the scenes open and no edit.
+// A body that shows again starts from the first refresh, with the root of the scenes open and no edit. The table and the editor keep their places from the start, so a selection shows its fields on a screen of any height and moves no row.
 core::Json InspectorWindow::buildBody() {
     branches.clear();
     rows.clear();
@@ -58,9 +58,9 @@ core::Json InspectorWindow::buildBody() {
     return core::Json::array({
         {{"kind", "label"}, {"id", "status"}, {"text", kHint}, {"color", "textMuted"}},
         {{"kind", "toggle"}, {"id", "pick"}, {"text", kPickLabel}, {"checked", shownPicking}, {"visible", picks}},
-        {{"kind", "treeTable"}, {"id", "values"}, {"height", kTableHeight}, {"selection", "single"}, {"expanded", core::Json::array({kOpenRoot})}, {"columns", columns}, {"items", core::Json::array()}},
-        {{"kind", "label"}, {"id", "editing"}, {"text", ""}, {"visible", false}},
-        {{"kind", "inspector"}, {"id", "fields"}, {"height", kFieldsHeight}, {"visible", false}},
+        {{"kind", "treeTable"}, {"id", "values"}, {"height", kTableHeight}, {"grow", kTableHeight / kFieldsHeight}, {"selection", "single"}, {"expanded", core::Json::array({kOpenRoot})}, {"columns", columns}, {"items", core::Json::array()}},
+        {{"kind", "label"}, {"id", "editing"}, {"text", kEditorHint}},
+        {{"kind", "inspector"}, {"id", "fields"}, {"height", kFieldsHeight}, {"grow", 1}},
     });
     // clang-format on
 }
@@ -209,10 +209,9 @@ void InspectorWindow::showEditor(ui::Gui& gui) {
         }
     }
 
-    const bool shown = !fieldKeys.empty();
-    gui.set("editing", {{"visible", shown}, {"text", shown ? std::format("Fields of \"{}\"", fieldsBranch) : std::string()}});
+    gui.set("editing", {{"text", fieldKeys.empty() ? std::string(kEditorHint) : std::format("Fields of \"{}\"", fieldsBranch)}});
     if (fields != shownFields) {
-        gui.set("fields", {{"visible", shown}, {"properties", fields}, {"values", std::move(values)}});
+        gui.set("fields", {{"properties", fields}, {"values", std::move(values)}});
         shownFields = std::move(fields);
         return;
     }
