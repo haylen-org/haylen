@@ -149,10 +149,10 @@ void CrowdState2D::followPath(std::size_t slot, float deltaSeconds) {
         return;
     }
 
-    // A corner that the agent sees past is skipped, so the path shortens as the agent moves.
+    // A corner that the agent passes with its radius on a straight way to the next one is skipped, so the path shortens as the agent moves.
     const float optimization = agent.options.pathOptimizationRange;
     if (agent.options.optimizeVisibility && agent.corner < last && links[agent.corner] == 0 && math::Vec2::distance(agent.position, points[agent.corner]) <= optimization) {
-        if (!query.raycast(mesh->getGraph(), agent.position, points[agent.corner + 1], getQuery(agent))) {
+        if (query.isWayClear(mesh->getGraph(), agent.position, points[agent.corner + 1], getQuery(agent))) {
             ++agent.corner;
         }
     }

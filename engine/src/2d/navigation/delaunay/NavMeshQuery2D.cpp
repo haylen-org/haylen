@@ -50,6 +50,18 @@ bool NavMeshQuery2D::hasRoom(math::Vec2 spot, float radius) const noexcept {
     return std::ranges::none_of(nearWalls, [&](const math::Segment2D& wall) { return math::Geometry2D::distanceToSegment(wall, spot) < radius - NavGraph2D::kEdgeTolerance; });
 }
 
+bool NavMeshQuery2D::hasRoom(const math::Segment2D& part, math::Vec2 start, float radius) const noexcept {
+    // clang-format off
+    return std::ranges::none_of(nearWalls, [&](const math::Segment2D& wall) {
+        // A way on the mesh crosses no wall, so an end of the part or of the wall is where they come closest.
+        const float fromPart = std::min(math::Geometry2D::distanceToSegment(wall, part.start), math::Geometry2D::distanceToSegment(wall, part.end));
+        const float fromWall = std::min(math::Geometry2D::distanceToSegment(part, wall.start), math::Geometry2D::distanceToSegment(part, wall.end));
+        const float room = std::min(radius, math::Geometry2D::distanceToSegment(wall, start));
+        return std::min(fromPart, fromWall) < room - NavGraph2D::kEdgeTolerance;
+    });
+    // clang-format on
+}
+
 bool NavMeshQuery2D::canStep(math::Vec2 from, math::Vec2 to) const noexcept {
     // clang-format off
     return std::ranges::none_of(nearWalls, [&](const math::Segment2D& wall) {
@@ -565,6 +577,23 @@ std::optional<NavRayHit2D> NavMeshQuery2D::raycast(const NavGraph2D& graph, math
     const math::Vec2 wall = corners[(walked.wall + 1U) % 3U] - corners[walked.wall];
     const float distance = math::Vec2::distance(start, walked.point);
     return NavRayHit2D{.hit = {.point = walked.point, .normal = wall.getNormalized().getPerpendicular(), .distance = distance, .fraction = length > 0.0F ? distance / length : 0.0F, .index = 0}, .polygon = graph.getReference(walked.node)};
+}
+
+bool NavMeshQuery2D::isWayClear(const NavGraph2D& graph, math::Vec2 start, math::Vec2 end, const NavMesh2D::QueryOptions& options) {
+    if (raycast(graph, start, end, options)) {
+        return false;
+    }
+
+    math::Segment2D part{start, start};
+    for (std::size_t index = 1; index <= kWayParts; ++index) {
+        part = {part.end, math::Vec2::lerp(start, end, static_cast<float>(index) / static_cast<float>(kWayParts))};
+        collectNearWalls(graph, math::Rect2D::fromMinMax(math::Vec2::min(part.start, part.end), math::Vec2::max(part.start, part.end)).expanded(options.radius));
+        if (!hasRoom(part, start, options.radius)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void NavMeshQuery2D::flood(const NavGraph2D& graph, std::uint32_t start, math::Vec2 center, float radius, const NavQueryFilter2D& filter, std::size_t maxNodes) {

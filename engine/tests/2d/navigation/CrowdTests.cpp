@@ -17,7 +17,7 @@
 
 namespace haylen::navigation2d {
 
-// Steps crowds on navigation meshes of 2D: many agents that cross a plaza around its pillars, the same steps on one thread and on many, agents that overlap and push apart, agents that cross links by their kind and the reads and writes of every agent at once.
+// Steps crowds on navigation meshes of 2D: many agents that cross a plaza around its pillars, the same steps on one thread and on many, agents that overlap and push apart, an agent that rounds the end of a wall, agents that cross links by their kind and the reads and writes of every agent at once.
 class Crowd2DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 0.1F;
@@ -149,6 +149,30 @@ TEST_F(Crowd2DTest, PushesOverlappingAgentsApartWithoutAvoidance) {
             EXPECT_GT(math::Vec2::distance(crowd.getPosition(ids[first]), crowd.getPosition(ids[second])), 15.0F);
         }
     }
+}
+
+// The mesh reaches up to the walls, so an agent that sees the next corner of its path past the end of a wall still walks around that end with its radius.
+TEST_F(Crowd2DTest, KeepsItsRadiusFromTheWallsAsItShortensItsPath) {
+    SourceGeometry2D source;
+    source.addBox({0.0F, 0.0F}, {400.0F, 300.0F});
+    source.addBox({0.0F, -150.0F}, {10.0F, 200.0F}, 0.0F, SourceGeometry2D::kNone);
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, {});
+    Crowd2D crowd(mesh, {.maxAgents = 1, .maxAgentRadius = 16.0F});
+    const Crowd2D::AgentId id = crowd.addAgent({.position = {-200.0F, 0.0F}, .radius = 16.0F, .maxSpeed = 60.0F, .anticipateTurns = false});
+    const math::Vec2 target{200.0F, 0.0F};
+    ASSERT_TRUE(crowd.setTarget(id, target));
+
+    float closest = 16.0F;
+    for (int step = 0; step < 300 && math::Vec2::distance(crowd.getPosition(id), target) > 2.0F; ++step) {
+        crowd.step(0.05F, nullptr);
+        if (const std::optional<NavMesh2D::WallHit> wall = mesh.findDistanceToWall(crowd.getPosition(id), closest)) {
+            closest = wall->distance;
+        }
+    }
+
+    // It turns once it comes within half of its radius of a corner, which cuts the turn a little.
+    EXPECT_LT(math::Vec2::distance(crowd.getPosition(id), target), 2.0F);
+    EXPECT_GT(closest, 12.0F);
 }
 
 TEST_F(Crowd2DTest, CrossesLinksByTheirKindAndReportsEachEntry) {

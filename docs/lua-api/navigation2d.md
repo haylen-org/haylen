@@ -1232,11 +1232,11 @@ Adds an agent and returns its id. The agent starts at the point of the mesh clos
 | `maxSpeed` | `120` | Its top speed. |
 | `maxAcceleration` | `600` | How fast its velocity changes, in units per second squared. |
 | `collisionRange` | 12 times the radius | How far it looks for the agents it avoids and pushes apart. |
-| `pathOptimizationRange` | 30 times the radius | How far ahead it shortens its corridor when it sees past a corner. |
+| `pathOptimizationRange` | 30 times the radius | How close to a corner it skips it, once a straight way to the next corner has room for its radius. |
 | `separation` | `false` | Whether it also pushes away from close neighbors, with the weight `separationWeight`, `2` by default. |
 | `avoidance` | `'high'` | How many of its closest neighbors it avoids: `'none'` walks straight at them, and `'low'`, `'medium'` and `'high'` avoid more of the closest ones. |
 | `anticipateTurns` | `true` | Whether it rounds the next corner instead of walking to it. |
-| `optimizeVisibility` | `true` | Whether it shortens its corridor to corners it sees. |
+| `optimizeVisibility` | `true` | Whether it skips the corners that it can leave out with room for its radius. |
 | `optimizeTopology` | `true` | Whether it looks for a shorter corridor now and then. |
 | `filter` | every area at cost 1 | A [`NavQueryFilter2D`](#navqueryfilter2d) of the mesh. |
 | `linkTraversal` | `'automatic'` | How it crosses a link: `'automatic'` by the kind of the link, a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`, or `'manual'`, which waits at the start of the link until [`crowd:completeLink`](#crowdcompletelinkid). |

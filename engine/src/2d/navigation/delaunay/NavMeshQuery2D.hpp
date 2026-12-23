@@ -27,6 +27,9 @@ class NavMeshQuery2D final {
 
     [[nodiscard]] std::optional<NavMesh2D::Location> findNearest(const NavGraph2D& graph, math::Vec2 point, const NavMesh2D::QueryOptions& options);
     [[nodiscard]] std::optional<NavRayHit2D> raycast(const NavGraph2D& graph, math::Vec2 start, math::Vec2 end, const NavMesh2D::QueryOptions& options);
+
+    // Whether the straight way between the points stays on the mesh and keeps the radius of the options away from every wall, or as far as the start is from a wall that the start is closer to.
+    [[nodiscard]] bool isWayClear(const NavGraph2D& graph, math::Vec2 start, math::Vec2 end, const NavMesh2D::QueryOptions& options);
     [[nodiscard]] std::optional<NavMesh2D::Location> moveAlongSurface(const NavGraph2D& graph, math::Vec2 start, math::Vec2 end, const NavMesh2D::QueryOptions& options);
     [[nodiscard]] std::optional<NavMesh2D::WallHit> findDistanceToWall(const NavGraph2D& graph, math::Vec2 point, float radius, const NavMesh2D::QueryOptions& options);
     [[nodiscard]] std::optional<NavMesh2D::Location> findRandomPoint(const NavGraph2D& graph, math::Random& random, const NavMesh2D::QueryOptions& options) const;
@@ -90,6 +93,9 @@ class NavMeshQuery2D final {
     // A slide runs this far inside the wall it follows, so its walk does not stop on that wall again at once.
     static constexpr float kSlideInset = NavGraph2D::kEdgeTolerance * 0.5F;
     static constexpr std::size_t kRandomTries = 16;
+
+    // The walls near a way are collected for one of these parts of it after another, so a way that a wall near its start blocks never reads the walls near its end.
+    static constexpr std::size_t kWayParts = 8;
     static const NavQueryFilter2D kDefaultFilter;
 
     [[nodiscard]] static const NavQueryFilter2D& getFilter(const NavMesh2D::QueryOptions& options) noexcept;
@@ -110,6 +116,9 @@ class NavMeshQuery2D final {
     // Returns the point itself when it is the radius away from every wall, otherwise the closest point within twice the radius that is, when the point can step straight to it.
     [[nodiscard]] std::optional<NavGraph2D::Nearest> findRoom(const NavGraph2D& graph, const NavGraph2D::Nearest& point, float radius, const NavQueryFilter2D& filter);
     [[nodiscard]] bool hasRoom(math::Vec2 spot, float radius) const noexcept;
+
+    // Whether a part of a way from the start keeps the radius away from the walls in `nearWalls`, as `isWayClear` does.
+    [[nodiscard]] bool hasRoom(const math::Segment2D& part, math::Vec2 start, float radius) const noexcept;
     [[nodiscard]] bool canStep(math::Vec2 from, math::Vec2 to) const noexcept;
 
     // Fills `spots` with the places where the spot with room closest to the point may lie.
