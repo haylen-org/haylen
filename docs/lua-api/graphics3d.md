@@ -1312,7 +1312,7 @@ end, {owner = self})
 
 #### graphics3d.setParameters(name, values)
 
-Sets the parameters of the scene of the collection `name`, which the uniform blocks `scene_<name>` of surface shaders, raw shaders and post materials read in every view from the next frame, as the [surface shaders guide](../3d/surfaces.md#parameters-that-materials-share) explains. The table `values` gives a uniform by its name a number, a `Vec2`, a `Vec3`, a `Mat4`, a color or a list of numbers, and the uniforms that it leaves out keep their values. Each value takes finite numbers, and the names of the collection and of its uniforms hold letters, digits and underscores.
+Sets the parameters of the scene of the collection `name`, which the uniform blocks `scene_<name>` of surface shaders, raw shaders and post materials read in every view from the next frame, as the [surface shaders guide](../3d/surfaces.md#parameters-that-materials-share) explains. The table `values` gives a uniform by its name a number, a `Vec2`, a `Vec3`, a `Mat4`, a color or a list of numbers, and the uniforms that it leaves out keep their values. Each value takes finite numbers, and the names of the collection and of its uniforms hold letters, digits and underscores. A name that ends in `_before` belongs to a uniform that Haylen fills with what the frame before drew, so a call that sets one raises `The parameter "<name>_before" of the scene holds what the frame before drew of "<name>", which Haylen keeps by itself. Set "<name>" alone.`
 
 ```lua
 local m = require('haylen.math')
@@ -7610,6 +7610,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The origin of the waves must be a finite place.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The name of a collection of parameters is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
 | `The name of a parameter is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
+| `The parameter "<name>_before" of the scene holds what the frame before drew of "<name>", which Haylen keeps by itself. Set "<name>" alone.` | Raised by `graphics3d.setParameters` for a name that ends in `_before`. |
 | `The parameter "<name>" of the collection "<collection>" takes one finite number or more.` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
 | `Tables of parameters only accept string keys.` | Raised by `graphics3d.setParameters`, `camera:updateParameters` and the property `parameters` of a camera for a value without a name. |
 | `The parameters "<collection>" of a camera take a table of values, such as { point = m.vec3(0, 1, 0) }.` | Raised when the property `parameters` of a camera gives a collection anything but a table. |

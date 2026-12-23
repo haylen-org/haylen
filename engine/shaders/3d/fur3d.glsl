@@ -15,13 +15,14 @@ void haylen_vertex(inout HaylenVertex v) {
     vec3 pull = vec3(0.0, -fur_shape.y, 0.0);
 
     // The gusts lean the strands as far as they lean a plant that takes the whole sway of the wind.
-    float gust = haylen_wind_gust(v.world_position, v.time) + 0.25 * haylen_wind_flutter(v.world_position, v.time, 10.0);
-    pull += wind_direction.xyz * (wind_direction.w * fur_shape.z * gust);
+    float gust = haylen_wind_gust(v, v.world_position) + 0.25 * haylen_wind_flutter(v, v.world_position, 10.0);
+    vec4 wind = haylen_wind_direction(v);
+    pull += wind.xyz * (wind.w * fur_shape.z * gust);
 
     // A bender, such as a hand that strokes the coat, combs the strands inside it away from its center.
-    int benders = haylen_wind_bender_count();
+    int benders = haylen_wind_bender_count(v);
     for (int index = 0; index < benders; ++index) {
-        vec4 bender = wind_benders[index];
+        vec4 bender = haylen_wind_bender(v, index);
         vec3 away = v.world_position - bender.xyz;
         float distance = length(away);
         pull += away * (2.0 * clamp(1.0 - distance / bender.w, 0.0, 1.0) / max(distance, 1e-4));

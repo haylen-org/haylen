@@ -16,13 +16,14 @@ void haylen_vertex(inout HaylenVertex v) {
 
     // Each copy, placed by its own matrix, takes the gust where its root stands, so a field sways in waves and no plant tears apart.
     vec3 root = v.model[3].xyz;
-    float strength = wind_direction.w * foliage_bend.y;
-    vec2 lean = wind_direction.xz * (strength * haylen_wind_gust(root, v.time));
+    vec4 wind = haylen_wind_direction(v);
+    float strength = wind.w * foliage_bend.y;
+    vec2 lean = wind.xz * (strength * haylen_wind_gust(v, root));
 
     // A bender pushes the plant away from its center over the ground, by how near the center comes to the stem between its root and its top, and a plant that takes no push skips them all.
-    int benders = foliage_bend.w > 0.0 ? haylen_wind_bender_count() : 0;
+    int benders = foliage_bend.w > 0.0 ? haylen_wind_bender_count(v) : 0;
     for (int index = 0; index < benders; ++index) {
-        vec4 bender = wind_benders[index];
+        vec4 bender = haylen_wind_bender(v, index);
         vec2 away = root.xz - bender.xz;
         float above = bender.y - clamp(bender.y, root.y, root.y + height);
         float push = clamp(1.0 - length(vec3(away, above)) / bender.w, 0.0, 1.0) * foliage_bend.w;
@@ -32,7 +33,7 @@ void haylen_vertex(inout HaylenVertex v) {
     // A stem never lies lower than a full lean, and its top comes down as it leans, since a stem keeps its length.
     lean /= max(length(lean), 1.0);
     float bend = share * share * height;
-    float flutter = haylen_wind_flutter(v.world_position, v.time, 1.0) * strength * foliage_bend.z * bend * 0.25;
+    float flutter = haylen_wind_flutter(v, v.world_position, 1.0) * strength * foliage_bend.z * bend * 0.25;
     v.world_position += vec3(lean.x, -0.5 * dot(lean, lean), lean.y) * bend + (vec3(0.0, 1.0, 0.0) + v.world_normal) * flutter;
 }
 @end

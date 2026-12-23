@@ -14538,11 +14538,13 @@ void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time
 }
 
 void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers) {
+    Parameters3D::checkSceneName(uniform);
     state->parameters.set(collection, uniform, numbers);
     state->forgetParameters();
 }
 
 void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, math::Color color) {
+    Parameters3D::checkSceneName(uniform);
     state->parameters.set(collection, uniform, color);
     state->forgetParameters();
 }
@@ -15058,6 +15060,7 @@ void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.drawing = false;
     current.sessions.endFrame(current.frame);
+    current.parameters.keepDrawn();
     current.transitions.clear();
     current.lensImages.resize(current.lenses.size());
     current.lenses.clear();

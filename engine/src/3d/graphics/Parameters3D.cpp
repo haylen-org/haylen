@@ -62,8 +62,36 @@ bool Parameters3D::remove(std::string_view collection) noexcept {
 }
 
 const Parameters3D::Collection* Parameters3D::find(std::string_view collection) const noexcept {
-    const auto found = std::ranges::find(collections, collection, &Collection::name);
+    return findCollection(collections, collection);
+}
+
+const Parameters3D::Collection* Parameters3D::findCollection(const std::vector<Collection>& collections, std::string_view name) noexcept {
+    const auto found = std::ranges::find(collections, name, &Collection::name);
     return found != collections.end() ? &*found : nullptr;
+}
+
+const Parameters3D::Value* Parameters3D::findValue(const Collection& collection, std::string_view uniform) noexcept {
+    const auto found = std::ranges::find(collection.values, uniform, &Value::name);
+    return found != collection.values.end() ? &*found : nullptr;
+}
+
+std::optional<std::string_view> Parameters3D::findBase(const Place& place, std::string_view uniform) noexcept {
+    if (place.ofView || !uniform.ends_with(kBeforeSuffix)) {
+        return std::nullopt;
+    }
+
+    return uniform.substr(0, uniform.size() - kBeforeSuffix.size());
+}
+
+const Parameters3D::Value& Parameters3D::getDrawn(std::string_view collection, const Value& now) const noexcept {
+    const Collection* drawn = findCollection(drawnCollections, collection);
+    const Value* value = drawn != nullptr ? findValue(*drawn, now.name) : nullptr;
+    return value != nullptr && value->numbers.size() == now.numbers.size() ? *value : now;
+}
+
+// The copy reuses the storage of the last one, so a frame whose collections keep their shape allocates nothing.
+void Parameters3D::keepDrawn() {
+    drawnCollections = collections;
 }
 
 std::optional<Parameters3D::Place> Parameters3D::findPlace(const graphics::Shader::Block& block) noexcept {
@@ -77,6 +105,12 @@ std::optional<Parameters3D::Place> Parameters3D::findPlace(const graphics::Shade
     }
 
     return std::nullopt;
+}
+
+void Parameters3D::checkSceneName(std::string_view uniform) {
+    if (uniform.ends_with(kBeforeSuffix)) {
+        throw std::invalid_argument(std::format("The parameter \"{}\" of the scene holds what the frame before drew of \"{}\", which Haylen keeps by itself. Set \"{}\" alone.", uniform, uniform.substr(0, uniform.size() - kBeforeSuffix.size()), uniform.substr(0, uniform.size() - kBeforeSuffix.size())));
+    }
 }
 
 void Parameters3D::checkMaterialUniform(const graphics::Shader& shader, std::string_view uniform) {
@@ -112,9 +146,15 @@ void Parameters3D::pack(const graphics::Shader& shader, std::size_t block, std::
             continue;
         }
 
-        const auto value = std::ranges::find(collection->values, uniform.name, &Value::name);
-        if (value == collection->values.end()) {
-            throw std::invalid_argument(std::format("The parameters \"{}\" of the {} hold no \"{}\", which the shader \"{}\" reads. Set it with \"{}\".", collection->name, owner, uniform.name, shader.getName(), place->ofView ? "camera:updateParameters" : "graphics3d.setParameters"));
+        const std::optional<std::string_view> base = findBase(*place, uniform.name);
+        const std::string_view name = base.value_or(uniform.name);
+        const Value* value = findValue(*collection, name);
+        if (value == nullptr) {
+            throw std::invalid_argument(std::format("The parameters \"{}\" of the {} hold no \"{}\", which the shader \"{}\" reads. Set it with \"{}\".", collection->name, owner, name, shader.getName(), place->ofView ? "camera:updateParameters" : "graphics3d.setParameters"));
+        }
+
+        if (base) {
+            value = &getDrawn(collection->name, *value);
         }
 
         const std::size_t expected = graphics::ShaderValues::getCount(uniform);
@@ -129,16 +169,27 @@ void Parameters3D::pack(const graphics::Shader& shader, std::size_t block, std::
 
 std::uint64_t Parameters3D::digestScene(const graphics::Shader& shader, std::uint64_t digest) const {
     core::Fnv1a<std::uint64_t> hash(digest);
-    for (const graphics::Shader::Block& block : shader.getBlocks()) {
-        const std::optional<Place> place = findPlace(block);
+    // clang-format off
+    const auto mix = [&hash](const Value& value) {
+        for (const float number : value.numbers) {
+            hash.mix(std::bit_cast<std::uint32_t>(number));
+        }
+    };
+    // clang-format on
+    const std::vector<graphics::Shader::Block>& blocks = shader.getBlocks();
+    for (std::size_t index = 0; index < blocks.size(); ++index) {
+        const std::optional<Place> place = findPlace(blocks[index]);
         const Collection* collection = place && !place->ofView ? find(place->collection) : nullptr;
         if (collection == nullptr) {
             continue;
         }
 
-        for (const Value& value : collection->values) {
-            for (const float number : value.numbers) {
-                hash.mix(std::bit_cast<std::uint32_t>(number));
+        std::ranges::for_each(collection->values, mix);
+        for (const graphics::Shader::Uniform& uniform : shader.getUniforms()) {
+            const std::optional<std::string_view> base = uniform.block == index ? findBase(*place, uniform.name) : std::nullopt;
+            const Value* value = base ? findValue(*collection, *base) : nullptr;
+            if (value != nullptr) {
+                mix(getDrawn(collection->name, *value));
             }
         }
     }

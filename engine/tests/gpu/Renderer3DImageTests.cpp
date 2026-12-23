@@ -3834,6 +3834,28 @@ TEST_P(GpuRenderer3DTest, BlursEachObjectAlongItsOwnMotion) {
     const graphics::Image blurred = readMoving();
     EXPECT_GE(countSmeared(blurred, kMovingRow), 4);
     EXPECT_EQ(countSmeared(blurred, kStillRow), 0);
+
+    // A wind that turns around in every frame sways the top of a plant, whose motion comes from the parameters that the frame before drew, however often the app wrote them, and ends with the wind.
+    constexpr int kSwayingRow = 25;
+    constexpr float kSwing = 0.8F;
+    graphics3d::Material3D foliage = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .shader = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getShaders().getSurface("foliage")});
+    foliage.set("foliage_color", math::Color::white());
+    foliage.set("foliage_bend", std::array{5.0F, 1.0F, 0.0F, 0.0F});
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {foliage}, .transform = getSquare({kSize * 0.5F, kSize * 0.5F}, kReach)}));
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
+    int drawn = 0;
+    // clang-format off
+    const graphics::Image swaying = readScene([&renderer, &drawn](graphics2d::Renderer2D&) {
+        const float side = ++drawn % 2 == 0 ? -1.0F : 1.0F;
+        graphics3d::Wind3D wind{.direction = {0.0F, 0.0F, 1.0F}, .strength = kSwing, .gustStrength = 0.0F, .flutter = 0.0F};
+        wind.writeTo(renderer);
+        wind.direction = {side, 0.0F, 0.0F};
+        wind.writeTo(renderer);
+    }, 4);
+    // clang-format on
+    EXPECT_GE(countSmeared(swaying, kSwayingRow), 4);
+    EXPECT_EQ(countSmeared(readScene(), kSwayingRow), 0);
 }
 
 // A radial blur that zooms spreads a white square away from the center of the view and leaves its middle white, and one that spins mixes the border of two walls the more the farther it lies from the center.

@@ -195,10 +195,14 @@ A uniform block whose name starts with `scene_` reads the collection of the rest
 layout(binding=1) uniform scene_wind {
     vec3 wind_push;
     float wind_time;
+    vec3 wind_push_before;
+    float wind_time_before;
 };
 
 void haylen_vertex(inout HaylenVertex v) {
-    v.world_position += wind_push * sin(wind_time + v.world_position.x) * v.uv.y;
+    vec3 push = v.previous ? wind_push_before : wind_push;
+    float time = v.previous ? wind_time_before : wind_time;
+    v.world_position += push * sin(time + v.world_position.x) * v.uv.y;
 }
 @end
 
@@ -223,6 +227,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 ```
 
 The function [`graphics3d.setParameters`](../lua-api/graphics3d.md#graphics3dsetparametersname-values) sets the parameters of the scene, and [`camera:updateParameters`](../lua-api/graphics3d.md#cameraupdateparametersname-values) those of a camera, so two views of one world open the walls around two players. A call keeps the uniforms that it leaves out.
+
+A uniform of a `scene_` block whose name ends in `_before` holds what the frame before drew of the parameter without that ending. Haylen fills it by itself, however often the app sets the parameter in a frame, and the app never sets it. A surface that moves its vertices by a parameter reads it where `v.previous` is true, as `wind_push_before` above, so temporal antialiasing and motion blur know how far each point moved. In the first frame of a parameter both uniforms hold the same value.
 
 ```lua
 function MyScene:update(dt)
@@ -954,7 +960,7 @@ function scene:update(dt)
 end
 ```
 
-A surface shader of an app sways in the same wind through the library `haylen/3d/wind3d.glsl`. It pastes the block `haylen_wind3d` into its vertex block, which takes the uniform binding 1. The function `haylen_wind_gust(place, time)` gives the share of its strength that the wind blows with there, `haylen_wind_flutter(point, time, fine)` the flutter of the leaves, whose waves are `fine` times as short, and `wind_direction` holds the direction with the strength in `w`. The first `haylen_wind_bender_count()` entries of `wind_benders` are the benders, each a center with its radius in `w`. Pass `v.time` as the time, so the shadows and the motion of the surface follow its image.
+A surface shader of an app sways in the same wind through the library `haylen/3d/wind3d.glsl`. It pastes the block `haylen_wind3d` into its vertex block, which takes the uniform binding 1. Every function takes the vertex `v`, so the shadows and the motion of the surface follow its image. The function `haylen_wind_direction(v)` gives the direction with the strength in `w`, `haylen_wind_gust(v, place)` the share of its strength that the wind blows with at a place and `haylen_wind_flutter(v, point, fine)` the flutter of the leaves, whose waves are `fine` times as short. The function `haylen_wind_bender_count(v)` counts the benders, and `haylen_wind_bender(v, index)` gives the center of each one with its radius in `w`.
 
 ```glsl
 @include haylen/3d/surface3d.glsl
@@ -965,8 +971,9 @@ A surface shader of an app sways in the same wind through the library `haylen/3d
 
 // A flag hangs from the pole at x 0 of its mesh and swings farther toward its free end.
 void haylen_vertex(inout HaylenVertex v) {
-    float reach = max(v.object_position.x, 0.0) * wind_direction.w * haylen_wind_gust(v.model[3].xyz, v.time);
-    v.world_position += wind_direction.xyz * reach + v.world_normal * reach * haylen_wind_flutter(v.world_position, v.time, 1.0);
+    vec4 wind = haylen_wind_direction(v);
+    float reach = max(v.object_position.x, 0.0) * wind.w * haylen_wind_gust(v, v.model[3].xyz);
+    v.world_position += wind.xyz * reach + v.world_normal * reach * haylen_wind_flutter(v, v.world_position, 1.0);
 }
 @end
 
