@@ -156,6 +156,8 @@ block.minLodLevel = 0
 
 The fade starts once the programs of every part are ready, so no part is ever missing. Before the parts leave the memory, `block.minLodLevel = 1` brings the joined mesh back, and `block.lodLevel` reads `1` once it shows. The parts leave after `lodFadeDuration`, when the fade is over. While a group holds a level, rays meet the members of that level.
 
+The [cells of a world](world-cells.md) do all of this for the nodes of a place: they load it around the viewers, hold its far view until it stands and let it go behind them.
+
 ## Occluders
 
 An occluder is a shape that hides what lies behind it, such as a wall, a floor between two stories, a house or a large rock, so a camera skips the instances it cannot see through it. The app adds it with `world:addOccluder`, as a rectangle or as a mesh, and draws the wall or the rock itself with instances of its own, so an occluder never reaches the GPU. A rectangle has a `size` in meters on the plane of `x` and `y` of its `transform` and hides from both of its sides. The option `layers` limits an occluder to the cameras whose layers share a bit with its own.

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "3d/nodes/NodeList3DBinding.hpp"
+#include "3d/nodes/WorldCells3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -142,6 +143,7 @@ int Nodes3DBinding::nodeLookAt(lua_State* L) {
 
 int Nodes3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
+        {"newWorldCells", &lua::Binding::native<&WorldCells3DBinding::create>},
         {"tree", &lua::Binding::native<&tree>},
         {nullptr, nullptr},
     });
@@ -156,6 +158,7 @@ void Nodes3DBinding::install(lua_State* L) {
     NodeBinding::addTreeMembers(trees);
     trees.function("add", &lua::Binding::native<&add>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
     NodeList3D::install(L);
+    WorldCells3DBinding::install(L);
 
     lua::ClassBuilder<Node3D> nodes(L);
     NodeBinding::addNodeMembers(nodes);

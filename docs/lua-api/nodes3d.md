@@ -12,6 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
+| [`nodes3d.newWorldCells(world, options)`](#nodes3dnewworldcellsworld-options) | The cells of a large world, which load around its viewers | [WorldCells3D](#worldcells3d) |
 | [`nodes3d.tree(world)`](#nodes3dtreeworld) | The 3D tree of a world | [NodeTree3D](#nodetree3d) |
 
 The descriptions, prefabs and components that trees of both dimensions share belong to [`haylen.nodes`](nodes.md).
@@ -464,6 +465,154 @@ scene.push({
 })
 ```
 
+## WorldCells3D
+
+The type `WorldCells3D` holds the cells of a world that is too large to load at once, such as the districts of a city. Each cell is a prefab in its place, which loads as a viewer comes near and leaves as every viewer goes away. The [world cells guide](../3d/world-cells.md) explains the states, the far views and how to keep what changed.
+
+### nodes3d.newWorldCells(world, options)
+
+Returns the `WorldCells3D` of the 3D tree of the [`World`](nodes.md#world) `world`, without a cell yet. The optional table `options` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `loadDistance` | number | `256` | The distance in meters from a viewer to the bounds of a cell at which its nodes load. |
+| `farDistance` | number | `math.huge` | The distance in meters at which the far view of a cell loads. |
+| `unloadMargin` | number | `64` | How many meters farther than the distance it loaded at a cell leaves. |
+| `maxLoads` | integer | `2` | How many prefabs build at once, from `1` up. |
+| `retryDelay` | number | `5` | The seconds after which a cell that failed tries again while a viewer is near. |
+| `fadeDuration` | number | `0.25` | The seconds that the nodes stay once the far view shows again, at least the longest `lodFadeDuration` of the cameras. |
+| `parent` | Node3D | The root of the tree | The node that holds the cells. |
+| `owner` | table or userdata | The [default owner](events.md#owners) | Destroys the cells when it ends. |
+
+```lua
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    load = function(self)
+        self.cells = nodes3d.newWorldCells(scene.world(self), {loadDistance = 200, owner = self})
+        self.cells:add({
+            name = 'harbor',
+            prefab = 'city/harbor.prefab',
+            farPrefab = 'city/harbor-far.prefab',
+            bounds = m.box3d(m.vec3(-100, 0, -100), m.vec3(100, 60, 100)),
+        })
+        self.cells:loadAsync(m.vec3(0, 2, 0), {owner = self}):await()
+    end,
+    update = function(self, dt)
+        self.cells:update(m.vec3(0, 2, 0), dt)
+    end,
+})
+```
+
+### Properties of the cells
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `loadDistance`, `farDistance`, `unloadMargin`, `maxLoads`, `retryDelay`, `fadeDuration` | number | read and write | The options, which the next update takes. |
+| `root` | Node3D | read | The node that holds the cells, which the app may move and turn but not scale, or `nil` once the cells were destroyed. |
+| `cellCount` | integer | read | The number of cells, in every state. |
+| `progress` | number | read | The share from `0` to `1` of what is in reach of the viewers of the last update that stands or failed. |
+| `destroyed` | boolean | read | Whether the cells ended. |
+
+### cells:add(cell)
+
+Adds a cell, which the next update may load. The table `cell` takes these keys, of which `name`, `prefab` and `bounds` are required:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | | The name of the cell, which no other cell has. |
+| `prefab` | string or [`Prefab`](nodes.md#prefab) | | The nodes of the cell: the path of a `.prefab` file, which the cell reads as it loads, or a prefab. |
+| `bounds` | Box3D | | The box around everything that the cell holds, in the space of the cell. |
+| `farPrefab` | string or [`Prefab`](nodes.md#prefab) | none | A light prefab that shows while the nodes do not. It needs the plugin of 3D graphics, and an app without that plugin shows none. |
+| `position` | Vec3 | `(0, 0, 0)` | The place of the cell in the space of `cells.root`. |
+| `rotation` | Quat | no rotation | The rotation of the cell, normalized as it is set. |
+| `overrides` | table | none | What the nodes change of the prefab, as [`tree:instantiate`](nodes.md#treeinstantiateprefab-options) takes it. |
+| `group` | string | none | A [preload group](assets.md#preload-groups) that loads before the nodes. |
+| `loadDistance` | number | The one of the options | The distance at which the nodes of this cell load. |
+| `farScreenSize` | number | `0` | The share of the view, from `0` to below `1`, under which the far view shows although the nodes stand. |
+
+A group belongs to the cells that name it, so the last cell that needs it unloads it, even when the app preloaded that group itself.
+
+A cell that breaks a rule of this table raises a sentence that names it, as [Errors](#errors) lists. A file that is missing or damaged fails the cell when it loads.
+
+### cells:update(viewers, dt)
+
+Loads the cells that came into reach, nearest first, lets the cells go that left the reach of every viewer, and moves the fades and the retries on by `dt` seconds. The value `viewers` is one Vec3 in the world or a list of them, such as one for each player. Call it once in every update. A viewer that is not finite raises `The viewers of the cells of a world must be finite points.`.
+
+An empty list of viewers makes every cell leave at once: the loads that run are given up, and the cells that stand start to unload. So a game whose player is gone for a moment, such as between a defeat and the next start, must not pass an empty list, or the whole world around the player loads again. It passes the last place of the player until the player is back.
+
+### cells:loadAsync(viewers, options)
+
+Updates the cells for the viewers, as `cells:update(viewers, 0)` does, and returns a promise that resolves once everything in reach stands or failed. The result is a list of strings, one for each part that failed, the name of the cell with the reason, such as `harbor: ` in front of the sentence of a file that is missing, and it is empty when everything stands. The loads go on without another update. The optional table `options` takes `owner` and `cancel`, which give the wait up while the cells go on loading. The promise rejects with the code `cancelled` when they do, and with the message `The cells ended before everything in reach stood.` when the cells end first.
+
+### cells:remove(name)
+
+Takes a cell away with its nodes at once, without an event, and returns whether there was one.
+
+### cells:contains(name)
+
+Returns whether a cell has the name.
+
+### cells:names()
+
+Returns the names of every cell as a list, in the order they were added until a cell is removed, whose place the last one takes.
+
+### cells:state(name)
+
+Returns the state of a cell, one of the [states](#events-of-the-cells).
+
+### cells:node(name)
+
+Returns the root of the nodes of a cell while they stand, in the states `loaded` and `unloading`, and `nil` otherwise.
+
+### cells:count(state)
+
+Returns how many cells are in a state.
+
+### cells:overrides(name)
+
+Returns a copy of the overrides that the next nodes of the cell take, an empty table when there are none.
+
+### cells:setOverrides(name, overrides)
+
+Replaces the overrides of the cell. The nodes that stand keep what they are.
+
+### cells:saveOverrides(name)
+
+Compares the nodes of the cell that stand with their prefab file and keeps the difference as the overrides of the cell, so its next nodes come back as these are. It raises an error for a cell whose nodes do not stand and for a cell with a prefab made in code, which has no file to compare with.
+
+### cells:on(state, listener, options)
+
+Listens to the cells that enter a state and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner.
+
+A listener runs once the call that changed the cell finished its own work, so it may add cells, remove cells or destroy all of them, also while an update runs. A cell that a listener removes tells nothing more.
+
+### cells:destroy()
+
+Destroys the cells with their nodes and unloads their groups. The cells also end with their owner, with the scene and with the world. Ended cells hold no cell, and updating them or adding a cell raises an error.
+
+### Events of the cells
+
+The events carry the names of the states. The listener receives one table with the `name` of the cell, its `state` and, for `failed`, the reason in `error`.
+
+| Event | When |
+| --- | --- |
+| `loading` | The cell started to load its content and its nodes. |
+| `loaded` | The nodes stand and are on, after a load or because a viewer came back while they were leaving. |
+| `unloading` | The cell starts to leave. Its nodes still stand, so this is the place to save what changed in them. |
+| `unloaded` | The nodes are gone, or a load was given up. |
+| `failed` | The cell did not load. It tries again after `retryDelay` while a viewer is near. |
+
+The end of the cells emits nothing, whichever way it comes: a call of `cells:destroy()`, the end of the owner or the unload of the scene. An app that saves what changed in its cells calls `cells:update({}, 0)` first, which emits `unloading` for every loaded cell while its nodes still stand. The `unload` hook of a scene runs before the cells end, so it is the place for that call:
+
+```lua
+function city:unload()
+    self.cells:update({}, 0)
+end
+```
+
 ## Errors
 
 | Message | Cause |
@@ -483,3 +632,23 @@ scene.push({
 | `A node scaled to nothing has no local space to convert a point into.` | Raised by `node:toLocal`, as its section explains. |
 | `A node cannot look at a target at its own place in the world. Give it a target away from the node.` | Raised by `node:lookAt`, as its section explains. |
 | `The node has no event "<event>". Its events are "destroyed", "parentChanged", "childAdded", "childRemoved" and "enabledChanged".` | Raised by `node:on`, as its section explains. |
+| `The parent of the cells of a world must be a node of the tree that holds them.` | Raised by `nodes3d.newWorldCells` for a node of another tree. |
+| `The distances of the cells of a world must be numbers of meters from 0 up, of which only the far distance may be infinite.` | Raised by `nodes3d.newWorldCells` and its properties for a distance out of range. |
+| `The cells of a world need room for at least one load at a time.` | Raised by `nodes3d.newWorldCells` and its properties for a `maxLoads` of `0`. |
+| `The times of the cells of a world must be finite numbers of seconds from 0 up.` | Raised by `nodes3d.newWorldCells` and its properties for a `retryDelay` or `fadeDuration` out of range. |
+| `A cell of a world needs a name.` | Raised by `cells:add` for a cell without a name. |
+| `A cell of a world needs its "bounds", the box around everything that it holds.` | Raised by `cells:add` for a cell without bounds. |
+| `The cell "<name>" needs a prefab.` | Raised by `cells:add` for a cell without a prefab. |
+| `The cell "<name>" takes prefabs of 3D alone.` | Raised by `cells:add` for a prefab of 2D. |
+| `The cell "<name>" needs a finite position and finite bounds whose largest corner does not lie below the smallest one.` | Raised by `cells:add` for an empty box or numbers that are not finite. |
+| `The cell "<name>" needs a load distance in meters from 0 up.` | Raised by `cells:add` for a `loadDistance` out of range. |
+| `The cell "<name>" needs a far screen size from 0 to below 1.` | Raised by `cells:add` for a `farScreenSize` out of range. |
+| `The world already has a cell named "<name>".` | Raised by `cells:add` for a name that another cell has. |
+| `A world holds up to 65536 cells.` | Raised by `cells:add` for one cell more. |
+| `The world has no cell named "<name>".` | Raised by the methods that take the name of a cell. |
+| `The nodes of the cell "<name>" do not stand, so none of their changes can be kept.` | Raised by `cells:saveOverrides`, as its section explains. |
+| `The cell "<name>" has a prefab made in code, which has no file to compare its nodes with. Keep its changes with overrides of your own.` | Raised by `cells:saveOverrides`, as its section explains. |
+| `The viewers of the cells of a world must be finite points.` | Raised by `cells:update` and `cells:loadAsync`. |
+| `The cells of a world move on by a finite number of seconds from 0 up.` | Raised by `cells:update` for a `dt` out of range. |
+| `The cells of the world are gone, so they take no cell anymore.` | Raised by `cells:add` once the cells ended. |
+| `The cells of the world are gone, so nothing updates them anymore.` | Raised by `cells:update` and `cells:loadAsync` once the cells ended. |

@@ -498,6 +498,11 @@ void NodeBinding::pushMissing(lua_State* L, const haylen::nodes::MissingNode& mi
     lua_setfield(L, -2, "changes");
 }
 
+haylen::core::Json NodeBinding::toOverrides(lua_State* L, int index) {
+    haylen::core::Json overrides = lua::JsonConverter::read(L, index);
+    return overrides.is_array() && overrides.empty() ? haylen::core::Json::object() : overrides;
+}
+
 haylen::core::Json NodeBinding::readOverrides(lua_State* L, int options) {
     if (lua_isnoneornil(L, options)) {
         return haylen::core::Json::object();
@@ -506,8 +511,7 @@ haylen::core::Json NodeBinding::readOverrides(lua_State* L, int options) {
     haylen::core::Json overrides = haylen::core::Json::object();
     if (lua_getfield(L, options, "overrides") != LUA_TNIL) {
         lua::Table::requireType(L, "overrides", LUA_TTABLE);
-        const haylen::core::Json read = lua::JsonConverter::read(L, -1);
-        overrides = read.is_array() && read.empty() ? haylen::core::Json::object() : read;
+        overrides = toOverrides(L, -1);
     }
 
     lua_pop(L, 1);

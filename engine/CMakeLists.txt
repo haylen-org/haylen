@@ -226,6 +226,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeObjects3D.cpp
   src/3d/nodes/NodeTree3D.cpp
+  src/3d/nodes/WorldCells3D.cpp
   src/3d/nodes/SoundComponent3D.cpp
   src/3d/spatial/AabbTree3D.cpp
   src/3d/spatial/Bvh.cpp
@@ -2757,7 +2758,7 @@ if(haylen_benchmarks)
   # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-node-benchmark NodeBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
-  # The node benchmark of 3D times the update of a large tree of 3D nodes on the CPU, inside an engine on the headless platform.
+  # The node benchmark of 3D times the update of a large tree of 3D nodes and of the cells of a large world on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-node3d-benchmark Node3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
   # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.

@@ -79,6 +79,34 @@ class NodeBinding final {
         builder.property("name", &lua::Binding::native<&nodeGetName>, &lua::Binding::native<&nodeSetName>).property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).property("parent", &lua::Binding::native<&nodeGetParent>).property("tags", &lua::Binding::native<&nodeTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &lua::Binding::native<&nodeValid>).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("prefab", &lua::Binding::native<&nodePrefab>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldEnabled", &lua::Binding::native<&nodeWorldEnabled>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("reparent", &lua::Binding::native<&nodeReparent>).function("addTag", &lua::Binding::native<&nodeAddTag>).function("removeTag", &lua::Binding::native<&nodeRemoveTag>).function("hasTag", &lua::Binding::native<&nodeHasTag>).function("save", &lua::Binding::native<&nodeSave>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&ComponentBinding::addComponent>).function("component", &lua::Binding::native<&ComponentBinding::component>).function("components", &lua::Binding::native<&ComponentBinding::components>).function("removeComponent", &lua::Binding::native<&ComponentBinding::removeComponent>).function("saveComponents", &lua::Binding::native<&ComponentBinding::saveComponents>).function("loadComponents", &lua::Binding::native<&ComponentBinding::loadComponents>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<NodeType>>);
     }
 
+    // Points `calling` at the state of a Lua call that changes a tree while it lives, and back at the state before it.
+    class CallScope final {
+      public:
+        explicit CallScope(lua_State* L) noexcept : previous(calling) {
+            calling = L;
+        }
+        ~CallScope() {
+            calling = previous;
+        }
+
+        CallScope(const CallScope&) = delete;
+        CallScope& operator=(const CallScope&) = delete;
+
+      private:
+        lua_State* previous;
+    };
+
+    // The state of the Lua call that changes a tree, or null outside of any.
+    [[nodiscard]] static lua_State* getCalling() noexcept {
+        return calling;
+    }
+
+    // Reads the optional overrides of the options at the index, an object of the keys of a description.
+    [[nodiscard]] static haylen::core::Json readOverrides(lua_State* L, int options);
+
+    // Converts the overrides at the index, whose empty table is an object without a change.
+    [[nodiscard]] static haylen::core::Json toOverrides(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 1> kParentFields{"parent"};
     static constexpr std::array<std::string_view, 2> kLoadFields{"parent", "onMissing"};
@@ -99,23 +127,6 @@ class NodeBinding final {
     // The classes of each dimension, by the dimension less two.
     inline static std::array<Classes, 2> classes{};
 
-    // Points `calling` at a state while it lives, and back at the state before it.
-    class CallScope final {
-      public:
-        explicit CallScope(lua_State* L) noexcept : previous(calling) {
-            calling = L;
-        }
-        ~CallScope() {
-            calling = previous;
-        }
-
-        CallScope(const CallScope&) = delete;
-        CallScope& operator=(const CallScope&) = delete;
-
-      private:
-        lua_State* previous;
-    };
-
     [[nodiscard]] static const Classes& getClasses(haylen::nodes::Dimension dimension) noexcept;
     [[nodiscard]] static haylen::nodes::NodeTree* testTree(lua_State* L, int index);
 
@@ -129,9 +140,6 @@ class NodeBinding final {
     // Reads the optional function `onMissing` of the options at the index, which the owner at its index keeps, or an owner index of 0 for none. It hears each change of a node that a prefab lacks as a table with `prefab`, `instance`, `path` and `changes`.
     [[nodiscard]] static haylen::nodes::MissingNode::Listener readMissing(lua_State* L, int options, int owner);
     static void pushMissing(lua_State* L, const haylen::nodes::MissingNode& missing);
-
-    // Reads the optional overrides of the options at the index, an object of the keys of a description.
-    [[nodiscard]] static haylen::core::Json readOverrides(lua_State* L, int options);
 
     // Pushes the data tables of a tree, creating them when asked, and returns whether it pushed them.
     static bool pushDataTables(lua_State* L, const haylen::nodes::NodeTree* tree, bool create);

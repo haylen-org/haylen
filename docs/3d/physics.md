@@ -93,6 +93,8 @@ function Scene:update()
 end
 ```
 
+A world that loads in parts moves the root of its cells the same way, as the [world cells guide](world-cells.md#worlds-of-many-kilometers) shows.
+
 ## Determinism
 
 A world gives the same result to the bit for the same input on every platform, whatever threads its steps run on: Windows, macOS, Linux, iOS and the other Apple platforms, Android and the web, on x64 and on arm64 alike. The method `world:stateHash` hashes the whole state of the world, every body, contact and constraint, bit for bit, so two runs compare one number. A replay checks that it plays back the game it recorded, and the players of a game with rollback or lockstep over the network send each other their inputs alone and check with the hash that they stay in step, a desktop and a phone together.

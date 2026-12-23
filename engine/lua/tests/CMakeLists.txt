@@ -82,6 +82,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/lighting/Environment3DTests.cpp
   3d/navigation/Navigation3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/nodes/WorldCells3DTests.cpp
   3d/particles/Particles3DTests.cpp
   3d/physics/ArticulationTests.cpp
   3d/physics/ChainTests.cpp

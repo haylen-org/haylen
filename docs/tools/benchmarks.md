@@ -66,7 +66,7 @@ The benchmarks of 3D are suites of their own, named after the subject with `3d` 
 | Suite | What it measures |
 | --- | --- |
 | `render3d` | Whole frames of 3D views: lit boxes, a million triangles, a hundred thousand instances, 500 materials, up to a thousand lamps, shadows, water, two eyes in stereo, characters and gaussian splats. |
-| `nodes3d` | The update of a tree of 100 thousand nodes. |
+| `nodes3d` | The update of a tree of 100 thousand nodes, and a world of 65,536 cells around a viewer at rest and one that flies. |
 | `animation3d` | Clips, poses, a crowd of 500 characters of 64 joints and skinning on the CPU. |
 | `physics3d` | Piles of up to 10 thousand boxes, a chain, 100 ragdolls, 100 cars, queries, senses, events and the hand-over of bodies to meshes from Lua. |
 | `navigation3d` | The bake of a navigation mesh and of a volume for flying agents, their paths, and the steps of a crowd of 2000 agents. |

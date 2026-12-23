@@ -321,6 +321,8 @@ local saved = tree:find('crate2'):save()
 print(saved.position[1], saved.children[1].name)
 ```
 
+A world made of many prefabs, too large to stand at once, loads them around the player as [world cells](world-cells.md).
+
 ## Rolling a tree back
 
 A tree joins the [snapshots](../lua-api/snapshots.md) of a simulation as a part, so a network model takes the whole tree back to a step and plays the steps from there again. The tree saves every node with its key, its parent, its place among its siblings, whether it is on, its name, tags and data, its local transform and visibility, and the properties marked `serialize` of every component. A restore takes away the nodes that came after the step, through the `destroyed` events of their going, brings back the nodes that went with their keys, and gives every other node its state without events. The tree also takes back the slots it hands out, so the nodes that the steps add again take the same keys as before, on every machine.

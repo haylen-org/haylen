@@ -25,6 +25,10 @@ Prefab Prefab::parse(core::Json value, std::string path) {
     return prefab;
 }
 
+Prefab Prefab::of(const std::string& path, Dimension dimension) {
+    return parse({{"dimension", static_cast<int>(dimension)}, {"prefab", path}});
+}
+
 std::vector<std::string> Prefab::findPrefabs(const core::Json& description) {
     std::vector<std::string> found;
     collectPrefabs(description, found);

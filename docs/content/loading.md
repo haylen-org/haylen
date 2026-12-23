@@ -294,6 +294,8 @@ return menu
 
 The `boot` group stays loaded for the whole app, while the menu releases its own group when it unloads. The function `assets.unloadGroup` releases the hold of the group, so assets that nothing else holds leave memory, and the group stays defined for a later preload. The [assets reference](../lua-api/assets.md#preload-groups) lists the format of groups and every function and error.
 
+A large 3D world has no single moment to load or unload its groups. Its [cells](../3d/world-cells.md#content-and-memory) name the groups they need instead, and load and unload them around the player.
+
 ## Scenes
 
 The `load` hook of a scene runs before the scene enters, as a task that can await promises. The call `context:preloadAsync(groups)` loads groups as part of it. The load waits for every group, the progress of each group folds into the progress of the load that loading views show, and an asset that fails fails the load. With content that downloads, the same call first brings the assets of the groups that are not on the device. So a scene never knows whether its bytes shipped with the app, arrived earlier, came from a store or download now, as the [optional region](#an-optional-region) shows.

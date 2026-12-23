@@ -22,6 +22,9 @@ class Prefab final {
     // Checks a description, of the `.prefab` file at the path or made in code without a path. Throws `std::invalid_argument` for a description that `NodeSerializer::validate` refuses.
     [[nodiscard]] static Prefab parse(core::Json value, std::string path = {});
 
+    // Makes a prefab of an asset that builds nodes, a `.prefab` file or a model, which loads as the prefab builds. Throws `std::invalid_argument` for an empty path.
+    [[nodiscard]] static Prefab of(const std::string& path, Dimension dimension);
+
     [[nodiscard]] const core::Json& getDescription() const noexcept {
         return description;
     }

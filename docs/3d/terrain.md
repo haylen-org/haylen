@@ -175,6 +175,8 @@ end
 stream({0, 0, 0})
 ```
 
+What stands on the ground, such as houses, props and bodies, streams as the [cells of a world](world-cells.md).
+
 ## Costs
 
 A height query or a normal reads three samples. A ray cast walks only the cells under the ray, and the selection of chunks visits the quadtree once and keeps its storage between calls in C++, so picking the same chunks again allocates nothing. Building the mesh of a chunk reads its samples once, and brushes update only the chunks that hold the samples they changed. The command `haylen engine bench --suite terrain` times each of these parts on a terrain of 1025 samples on a side, as the [benchmarks of the build guide](../tools/build.md#engine-bench) list.

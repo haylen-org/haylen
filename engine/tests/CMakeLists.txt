@@ -199,6 +199,7 @@ set(HAYLEN_TEST_SOURCES
   3d/nodes/Component3DTests.cpp
   3d/nodes/HostileBehaviorGraphs3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/nodes/WorldCells3DTests.cpp
   3d/physics/ArticulationTests.cpp
   3d/physics/BackendRegistryTests.cpp
   3d/physics/BoatTests.cpp
