@@ -83,7 +83,13 @@ class ModelConversion:
             ModelConversion.scale(scale)
         output.parent.mkdir(parents=True, exist_ok=True)
         # The importer of BVH files keeps their first frame on the first frame of the scene, which is the start of the motion.
-        bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB", export_yup=True, export_animations=True, export_extras=True, export_anim_slide_to_zero=kind == "bvh")
+        options = {"use_mesh_vertices": True, "export_vertex_color": "ACTIVE"} if ModelConversion.holds_cloud() else {}
+        bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB", export_yup=True, export_animations=True, export_extras=True, export_anim_slide_to_zero=kind == "bvh", **options)
+
+    @staticmethod
+    def holds_cloud() -> bool:
+        """Whether a mesh of the scenes is a cloud of points, such as the scan of a PLY file, whose points and colors without a material the exporter of glTF writes only when it is asked to."""
+        return any(item.type == "MESH" and item.data.vertices and not item.data.edges for scene in bpy.data.scenes for item in scene.objects)
 
     @staticmethod
     def read(kind: str, source: Path, scale: float) -> None:
