@@ -535,7 +535,6 @@ vec3 haylen_reflect_hair(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
 }
 #endif
 
-// The light that the surface sends toward the eye for each lux that reaches it along `l`: the diffuse share of Lambert that the Fresnel reflection leaves, and the specular reflection of GGX with the light it loses between its microfacets given back, with the layers stretched along a direction, under a sheen and a clear coat, with the diffuse light that passes from behind and the light under a scattering surface, which wraps past the edge between light and shadow and keeps its energy as it does.
 // The light that the base of a point reflects from a light along `l` that lies above it toward `v`, its diffuse light and its reflection, under the layers over it.
 vec3 haylen_reflect_base(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, float n_dot_l) {
     vec3 h = normalize(l + v);
@@ -557,6 +556,7 @@ vec3 haylen_reflect_base(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, float n_dot_
     return (diffuse + fresnel * (specular * lobes.energy)) * n_dot_l;
 }
 
+// The light that the surface sends toward the eye for each lux that reaches it along `l`: the diffuse share of Lambert that the Fresnel reflection leaves, and the specular reflection of GGX with the light it loses between its microfacets given back, with the layers stretched along a direction, under a sheen and a clear coat, with the diffuse light that passes from behind and the light under a scattering surface, which wraps past the edge between light and shadow and keeps its energy as it does.
 vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
 #ifdef HAYLEN_SIMPLE
     // The diffuse light of Lambert, and the highlight of Blinn and Phong scaled so its energy stays as its sharpness changes.
@@ -578,10 +578,6 @@ vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
 #endif
     float n_dot_l = dot(n, l);
     vec3 result = vec3(0.0);
-    vec3 h = normalize(l + v);
-    float n_dot_v = max(dot(n, v), 0.0001);
-    float v_dot_h = max(dot(v, h), 0.0);
-    vec3 fresnel = haylen_fresnel(lobes, v_dot_h);
     if (n_dot_l > 0.0) {
         result = haylen_reflect_base(lobes, n, v, l, n_dot_l);
 #ifdef HAYLEN_LAYERS
@@ -592,6 +588,10 @@ vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
 #endif
     }
 #ifdef HAYLEN_LAYERS
+    vec3 h = normalize(l + v);
+    float n_dot_v = max(dot(n, v), 0.0001);
+    float v_dot_h = max(dot(v, h), 0.0);
+    vec3 fresnel = haylen_fresnel(lobes, v_dot_h);
     vec3 wrap = lobes.scatter_wrap;
     vec3 wrapped = clamp((n_dot_l + wrap) / ((1.0 + wrap) * (1.0 + wrap)), 0.0, 1.0);
     result += (1.0 - fresnel) * lobes.scatter_color * wrapped / kHaylenPi;
