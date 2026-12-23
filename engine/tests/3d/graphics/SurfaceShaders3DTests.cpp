@@ -281,6 +281,15 @@ TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInE
     }
 }
 
+// A surface shader of an app may read the attributes of its instances, a block of the shader library that no surface of the engine reads.
+TEST_F(SurfaceShaders3DTest, DrawsAnAppSurfaceThatReadsTheAttributesOfItsInstances) {
+    const graphics::Shader shader = graphics::Shader::parse(test::MaterialShaders::read("surface-attributes"));
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.model = Material3D::Model::Unlit, .shader = shader})}}));
+    renderWorldEachFrame();
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
 // A surface shader compiled with another version of the shader library, here one whose draw block the library has since made smaller, fails at its first draw with the sentence that names it and says to compile it again, where a draw that reached the device would have broken the contract of the device on the size of the block first.
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceShaderCompiledWithAnotherVersionOfTheLibrary) {
     const std::vector<std::uint8_t> compiled = test::MaterialShaders::read("surface-glow");

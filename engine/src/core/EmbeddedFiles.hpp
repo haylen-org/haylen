@@ -43,32 +43,8 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getTexelsShader();
     [[nodiscard]] static std::span<const std::uint8_t> getAlgorithmsShader();
 
-    // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination through each tone mapping of the engine, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
-    [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getShadow3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getReveal3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getWeighted3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getAgxTone3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getAcesTone3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getReinhardTone3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getCineonTone3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getNeutralTone3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getNoneTone3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getResolve3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getOcclusion3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getDenoise3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getContact3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getReflection3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getHistory3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getSky3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getTaa3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getFxaa3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getSmaa3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getScale3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getBloom3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getFlare3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getShafts3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getExposure3DShader();
+    // The shader package of the blocks of the shader library of 3D that no shader of the engine reads, which only the check of the surface shaders of apps reads, so no app carries it.
+    [[nodiscard]] static std::span<const std::uint8_t> getLibrary3DShader();
 
     // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.
     [[nodiscard]] static std::span<const std::uint8_t> getLtcTable();

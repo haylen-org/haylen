@@ -2275,7 +2275,7 @@ struct Renderer3D::State {
     bool preparedShadowsWait = false;
 
     std::optional<graphics::Shader> meshShader;
-    // The standard surface and the surface shaders of the engine that the app carries, whose bindings of the shader library every surface shader that the renderer draws declares alike.
+    // The standard surface, the surface shaders of the engine that the app carries and the package of the blocks of the library that none of them reads, whose bindings of the shader library every surface shader that the renderer draws declares alike.
     std::vector<graphics::Shader> librarySurfaces;
 
     // The surface of the contours of materials, which `Material3D::prepareContour` takes.
@@ -2988,7 +2988,7 @@ std::optional<std::string> Renderer3D::State::findNearestVariant(const graphics:
     return std::nullopt;
 }
 
-// The renderer fills the bindings of the shader library itself, so a variant of a surface shader compiled with another version of the library never reaches the device. The surface shaders of the engine that the app carries, which were compiled with the library of the engine, tell its bindings for the language of the device.
+// The renderer fills the bindings of the shader library itself, so a variant of a surface shader compiled with another version of the library never reaches the device. The surface shaders of the engine that the app carries and the package `library3d`, which holds the blocks that none of them reads, were compiled with the library of the engine and tell its bindings for the language of the device.
 void Renderer3D::State::checkLibrary(const graphics::Shader& shader, std::string_view variant) const {
     if (!shader.sharesLibraryWith(device, variant, librarySurfaces)) {
         throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Run the app with \"haylen app run\", which compiles its shaders again.", shader.getName()));
@@ -3673,6 +3673,7 @@ void Renderer3D::State::loadShaders() {
 
     meshShader = shaders.get("mesh3d");
     librarySurfaces.push_back(*meshShader);
+    librarySurfaces.push_back(graphics::Shader::parse(core::EmbeddedFiles::getLibrary3DShader()));
     if (shaders.getFeatures().has(Features3D::kContours)) {
         contourShader = shaders.get("contour3d");
         librarySurfaces.push_back(*contourShader);
