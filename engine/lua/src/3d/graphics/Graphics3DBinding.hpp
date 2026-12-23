@@ -90,7 +90,6 @@ class Graphics3DBinding final {
 
     // Adds a pass that every 3D view draws under a name with `addPass(name, {material, point, layers}, {owner})`, which draws the mesh instances whose layers share a bit with `layers` once more with `material`, at the `point` `'surfaces'` or `'overlay'`, and returns the connection that removes it. The pass ends with its owner, and without one it takes the default owner.
     static int addPass(lua_State* L);
-    static constexpr std::array<std::string_view, 2> kDynamicResolutionFields{"budget", "minimum"};
     static constexpr std::array<std::string_view, 4> kPassFields{"material", "point", "layers", "tags"};
 
     // Returns the box in the world of the meshes at a node and below it with `bounds(node)`, such as a model that a camera frames, or nil without one.
@@ -135,10 +134,10 @@ class Graphics3DBinding final {
     static int qualityPreset(lua_State* L);
     static int setQuality(lua_State* L);
     static void pushQuality(lua_State* L, const haylen::graphics3d::Quality3D& value, std::uint32_t budget);
+    static void pushAdaptive(lua_State* L, const std::optional<haylen::graphics3d::Quality3D::Adaptive>& value);
 
-    // Lets the time of the GPU pick how many pixels the views draw with `setDynamicResolution(options)`, or ends it with nil, and returns its options, its scale and whether the device measures that time with `dynamicResolution()`, or nil while it is off.
-    static int setDynamicResolution(lua_State* L);
-    static int dynamicResolution(lua_State* L);
+    // Returns what the renderer takes away from the quality at the moment to keep the frames in their budget with `qualityAdaptation()`: the last step with its reason, the values in use and whether the device measures the time of the GPU, or nil while the quality is not adaptive.
+    static int qualityAdaptation(lua_State* L);
 
     // Returns the tier of the 3D renderer on this device with `tier()`, `'modern'` or `'portable'`, and with `capabilities()` the tier with how each feature, effect and antialiasing runs on the device.
     static int features(lua_State* L);

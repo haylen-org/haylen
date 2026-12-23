@@ -117,7 +117,6 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/Capabilities3DTests.cpp
   3d/graphics/Captions3DTests.cpp
-  3d/graphics/DynamicResolution3DTests.cpp
   3d/graphics/EffectMaterial3DTests.cpp
   3d/graphics/Frame3DTests.cpp
   3d/graphics/Gizmo3DTests.cpp
@@ -156,6 +155,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Parameters3DTests.cpp
   3d/graphics/PostMasks3DTests.cpp
   3d/graphics/PostMaterial3DTests.cpp
+  3d/graphics/QualityController3DTests.cpp
   3d/graphics/Primitives3DTests.cpp
   3d/graphics/ProbeTiles3DTests.cpp
   3d/graphics/RawShaders3DTests.cpp

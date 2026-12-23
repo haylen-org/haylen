@@ -112,6 +112,7 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
 | `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
+| `adaptive` | kept | kept | kept | Whether the renderer lowers the quality while the GPU is too slow for it, which is off until the app asks for it, as [Adaptive quality](#adaptive-quality) explains. A preset leaves it as it is. |
 
 An app without the key `quality` starts with the values of `high` without its antialiasing. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
 
@@ -624,34 +625,69 @@ camera.samples = 1
 
 Where the size of the area is not a whole number of times the size of the view, a pixel of the area that lies between two pixels of the view mixes the two, so all the squares keep one size and none looks wider than its neighbors. One sample in each pixel and no antialiasing keep the edges of the squares clean.
 
-### Dynamic resolution
+### Adaptive quality
 
-A scene costs more in some moments than in others, such as an explosion that covers the screen. The dynamic resolution keeps the frame rate through them: it measures the time that the GPU takes for each frame and draws fewer pixels while that time passes a budget. It is off until the app starts it with [`graphics3d.setDynamicResolution`](../lua-api/graphics3d.md#graphics3dsetdynamicresolutionoptions).
+A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget, and takes it back once there is room. It is off until the app asks for it, and it suits phones and tablets best.
+
+```json
+{
+    "graphics3d": {
+        "quality": {"preset": "medium", "adaptive": true}
+    }
+}
+```
+
+The value `true` takes the defaults, `false` turns it off, and an object names the options that differ from the defaults. The function [`graphics3d.setQualityAsync`](../lua-api/graphics3d.md#graphics3dsetqualityasyncquality-options) takes the same while the app runs:
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 -- The GPU may take 14 milliseconds for a frame, and no view falls below 60 percent of its size on each side.
-graphics3d.setDynamicResolution({budget = 0.014, minimum = 0.6})
+graphics3d.setQualityAsync({adaptive = {budget = 0.014, minimumScale = 0.6}})
 
--- The antialiasing gathers the smaller views at the size of the screen, so a change of the scale hardly shows.
+-- The antialiasing gathers the smaller views at the size of the screen, so a change of their size hardly shows.
 camera.antialiasing = 'temporal'
 camera.upscaling = 'temporal'
 ```
 
-In C++, `Renderer3D::setDynamicResolution` takes the same options:
+| Option | Default | What it does |
+| --- | --- | --- |
+| `budget` | none | The seconds of the GPU that a frame may take. Without it a frame takes nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app, or from the runtime of a session of [XR](../xr/xr.md) that tells its rate. |
+| `minimumScale` | `0.5` | The smallest scale of the views, from 0.25 to 1. |
+| `resolution` | `true` | Whether the views may draw fewer pixels. |
+| `shadows` | `true` | Whether the shadows may take fewer texels. |
+| `probes` | `true` | Whether the reflection probes may draw fewer faces in a frame. |
+| `thermal` | `true` | Whether a hot device keeps a smaller part of the budget, so it cools down before the system slows it. |
+| `powerSaving` | `true` | Whether a device that saves power keeps a smaller part of the budget. |
+
+The renderer takes its steps in this order, so a person sees the first ones least:
+
+1. The views draw fewer pixels, down to four fifths of their size on each side.
+2. The reflection probes draw one face in a frame.
+3. The shadows of spot and point lights take half their texels on a side.
+4. The shadows of directional lights take half their texels on a side.
+5. The views draw fewer pixels again, down to `minimumScale`.
+
+- A step comes once three frames in a row pass the budget, so one slow frame changes nothing. The size of the views falls straight to the one that fits, and the other steps come one at a time.
+- A step goes back after 45 frames in a row that leave room for it. When it did not fit after all, the next try waits twice as long, so the picture never swings between two steps.
+- A step that would change nothing is passed over, such as the shadows of an app whose lights name their own `shadowMapSize`. A value that a light or a probe sets itself never changes, nor does the filter of the shadows.
+- The shadows shrink inside the shadow maps that exist, so no step makes new ones.
+- The time is the one of the whole frame, with the 2D and the GUIs. When these alone pass the budget, the last step holds.
+- The scale of the moment multiplies the `resolutionScale` of each camera, so that number stays the largest size of its views. The views on the screen follow it. A view of a render target, such as a mirror or a map, and the views of an XR session follow it when their camera sets `dynamicResolution = true`, and a camera with `false` keeps its size everywhere. A camera with a `renderHeight` keeps its size too.
+- Every view of a frame draws by one step, both eyes of a headset included. A [capture](#captures), the cells of a [model atlas](model-atlases.md) and a [path traced](path-tracing.md) view always draw the whole quality.
+- Each new size makes the images of the view again, so an effect of the screen starts its history over at a change. The antialiasing goes on when the camera upscales with `'temporal'`.
+
+A device whose [thermal state](../lua-api/system.md#systemthermalstate) is `serious` keeps eight tenths of the budget and one that is `critical` six tenths, and a device that saves power keeps eight tenths. Windows, Linux, browsers and older versions of Android do not tell how hot the device is, so there only the time of the GPU counts.
+
+A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first two steps, and `critical` takes all of them. The log says so once.
+
+The function [`graphics3d.qualityAdaptation`](../lua-api/graphics3d.md#graphics3dqualityadaptation) tells the step of the moment with its reason, and the log names each kind of step as it comes. In C++, the member `adaptive` of `Quality3D` holds the options, and `Renderer3D::getQualityAdaptation` tells the step:
 
 ```cpp
-renderer.setDynamicResolution(haylen::graphics3d::DynamicResolution3D::Options{.budget = 0.014F, .minimum = 0.6F});
+haylen::graphics3d::Quality3D quality = renderer.getQuality();
+quality.adaptive = haylen::graphics3d::Quality3D::Adaptive{.budget = 0.014F, .minimumScale = 0.6F};
+renderer.setQuality(quality);
 ```
-
-- The scale of the moment multiplies the `resolutionScale` of each camera, so that number stays the largest size of its views. The scale moves in steps of 0.05, from 1 down to `minimum`.
-- Without a `budget`, a frame may take nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app. While a session of [XR](../xr/xr.md) runs, it comes from the frame rate of its runtime, where the runtime tells one.
-- The scale falls once three frames in a row pass the budget, straight to the size that fits, so one slow frame changes nothing. It climbs one step after 45 frames in a row that leave room for the larger size, so it never swings between two steps.
-- The time is the one of the whole frame, with the 2D, the GUIs and the shadows. When these alone pass the budget, the views stay at `minimum`.
-- The views on the screen follow the scale. A view of a render target, such as a mirror or a map, and the views of an XR session follow it when their camera sets `dynamicResolution = true`, and a camera with `false` keeps its size everywhere. A camera with a `renderHeight` and every [capture](#captures) keep their size too.
-- Each new size makes the images of the view again, so an effect of the screen starts its history over at a change. The antialiasing goes on when the camera upscales with `'temporal'`.
-- A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, keeps every view at its whole size, and the log says so once.
 
 ### Variable rate shading
 
@@ -679,7 +715,7 @@ In C++, `Camera3D::variableRateShading` and `Camera3D::shadingRateContrast` are 
 - The first frame of a view and the frame after a [cut](../lua-api/graphics3d.md#cameracut) or a new size of the view shade every pixel, since they hold no light of the frame before. So do the [captures](#captures), a [debug view](performance.md#seeing-why-with-a-debug-view) and the two eyes that draw in one pass.
 - The view keeps a G-buffer with the motion of its surfaces and the light of the frame before, as the [effects of the screen](post-processing.md#effects-of-the-screen) do. A view without such effects or `'temporal'` antialiasing pays for them, so the shading saves time where its surfaces are costly, such as with many lights and soft shadows. Compare the time of the GPU with and without it, in a [GPU capture](../tools/developer-tools.md#gpu-captures) or a [trace](../lua-api/debug.md), before you keep it on.
 
-It runs on Direct3D 12 and on Vulkan, on the GPUs that hold the rates of the tiles in an image, which the number `shadingRateTile` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells. On every other device the capability is `unsupported`, the view shades every pixel, and the log says so once. The rate maps of Metal give whole rows and columns of a view one rate, so they cannot follow contrast or motion. On Apple devices, on the web and on every device without the rates, the [dynamic resolution](#dynamic-resolution) and the upscaling [`'temporal'`](#upscaling) save the same kind of work.
+It runs on Direct3D 12 and on Vulkan, on the GPUs that hold the rates of the tiles in an image, which the number `shadingRateTile` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells. On every other device the capability is `unsupported`, the view shades every pixel, and the log says so once. The rate maps of Metal give whole rows and columns of a view one rate, so they cannot follow contrast or motion. On Apple devices, on the web and on every device without the rates, the [adaptive quality](#adaptive-quality) and the upscaling [`'temporal'`](#upscaling) save the same kind of work.
 
 ## Captures
 

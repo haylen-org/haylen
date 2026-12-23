@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "3d/graphics/ShadowPlanner3D.hpp"
@@ -234,7 +236,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheOriginMoves) {
     const auto place = [&](math::Vec3 point) {
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
-        planner.begin(plan, camera, Quality3D::Shadows{});
+        planner.begin(plan, camera, Quality3D::Shadows{}, {});
         EXPECT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{point.x, point.y, point.z, 1.0F};
         return math::Vec2{clip.x, clip.y} * (static_cast<float>(planner.getAtlasHeight()) * 0.25F);
@@ -269,7 +271,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(turn) * 0.01F);
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
-        planner.begin(plan, camera, Quality3D::Shadows{});
+        planner.begin(plan, camera, Quality3D::Shadows{}, {});
         ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             const math::Mat4& lookup = plan.cascades[cascade].viewProjection;
@@ -304,7 +306,7 @@ TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), turn);
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
-        planner.begin(plan, camera, Quality3D::Shadows{});
+        planner.begin(plan, camera, Quality3D::Shadows{}, {});
         ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         float start = camera.nearPlane;
         for (std::size_t cascade = 0; cascade + 1 < plan.cascadeCount; ++cascade) {
@@ -328,10 +330,26 @@ TEST_F(ShadowPlanner3DTest, CoversTheCopiesOfABatch) {
     camera.position = {0.0F, 3.0F, 8.0F};
     const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     ShadowPlanner3D::Plan plan;
-    planner.begin(plan, camera, Quality3D::Shadows{});
+    planner.begin(plan, camera, Quality3D::Shadows{}, {});
     ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
     const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{far.x, far.y, far.z, 1.0F};
     EXPECT_LE(std::max(std::abs(clip.x), std::abs(clip.y)), 1.0F);
+}
+
+// While the renderer lowers the quality the cascades take a part of their texels, unless their light names them itself.
+TEST_F(ShadowPlanner3DTest, DrawsTheCascadesWithThePartOfTheirTexelsThatTheViewLeaves) {
+    static_cast<void>(addAt(opaque, 0.0F));
+    lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.4F, -1.0F, 0.3F}, .castsShadows = true};
+    const Camera3D camera;
+    const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
+    for (const auto& [own, side] : {std::pair{std::optional<int>(), 512.0F}, {std::optional(1024), 1024.0F}}) {
+        sun.shadowMapSize = own;
+        ShadowPlanner3D::Plan plan;
+        planner.begin(plan, camera, Quality3D::Shadows{}, {.sun = 0.5F});
+        ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
+        EXPECT_EQ(plan.cascades[0].pixels.width, side);
+        EXPECT_EQ(plan.sunFollows, !own.has_value());
+    }
 }
 
 // Particles that nothing holds may be anywhere, so their bounds change neither the size nor the depth of the cascades, which would blur and lift every other shadow, while they still cast.
@@ -342,7 +360,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
     camera.position = {0.0F, 3.0F, 8.0F};
     const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     ShadowPlanner3D::Plan before;
-    planner.begin(before, camera, Quality3D::Shadows{});
+    planner.begin(before, camera, Quality3D::Shadows{}, {});
     ASSERT_GT(planner.addSun(before, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
 
     constexpr float kReach = RenderWorld3D::kBoundless;
@@ -352,7 +370,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
     const Mesh3D loose = Mesh3D::create(device, data, {.bounds = math::Box3D{{-kReach, -kReach, -kReach}, {kReach, kReach, kReach}}});
     static_cast<void>(world.add({.mesh = loose, .materials = {opaque}}));
     ShadowPlanner3D::Plan after;
-    planner.begin(after, camera, Quality3D::Shadows{});
+    planner.begin(after, camera, Quality3D::Shadows{}, {});
     ASSERT_GT(planner.addSun(after, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
     for (std::size_t cascade = 0; cascade < before.cascadeCount; ++cascade) {
         EXPECT_EQ(after.cascades[cascade].viewProjection, before.cascades[cascade].viewProjection);

@@ -390,7 +390,7 @@ class Camera3D final {
     // The height in pixels that the view draws whatever the size of its area, which takes the place of the resolution scale and gives the width the same scale, such as 180 for the large pixels of pixel art, or none for the resolution scale.
     std::optional<int> renderHeight{};
 
-    // Whether the view draws at the scale of `Renderer3D::setDynamicResolution` on top of its resolution scale, or none for the views on the screen alone, so the views of render targets, such as mirrors, and of XR sessions follow it only when their camera says so. A view with a render height and a capture never follow it.
+    // Whether the view draws at the scale that the adaptive quality picks on top of its resolution scale, or none for the views on the screen alone, so the views of render targets, such as mirrors, and of XR sessions follow it only when their camera says so. A view with a render height and a capture never follow it.
     std::optional<bool> dynamicResolution{};
 
     // How a view below the size of its area comes to that size. A view above it averages its pixels down whatever the upscaling. The upscaling `Temporal` needs an antialiasing that upscales, such as `temporal`, and stretches the view where the device cannot run it.
@@ -405,7 +405,7 @@ class Camera3D final {
     // The largest share of the light between two neighbors that one shading over both may lose under the variable rate shading, from 0 for tiles of one color alone to 1. A higher contrast saves more time and shows softer textures.
     float shadingRateContrast = 0.05F;
 
-    // How the view follows paths of light through its world in place of drawing its surfaces, or none to draw them. The view shows its surfaces until every pixel holds a path, and again whenever the camera or the world changes. It keeps its whole resolution scale under a dynamic resolution, and a device that cannot trace draws the surfaces, for the reason that the log says once.
+    // How the view follows paths of light through its world in place of drawing its surfaces, or none to draw them. The view shows its surfaces until every pixel holds a path, and again whenever the camera or the world changes. It keeps its whole resolution scale under an adaptive quality, and a device that cannot trace draws the surfaces, for the reason that the log says once.
     std::optional<PathTracing3D> pathTracing{};
 
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.

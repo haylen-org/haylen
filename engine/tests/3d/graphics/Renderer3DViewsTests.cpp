@@ -273,13 +273,14 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     EXPECT_EQ(engine.getError(), nullptr);
 }
 
-// Without a budget of its own, the dynamic resolution takes the time between two frames from the session that paces them, here a headset of 72 hertz beside a window of 60 hertz.
-TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheDynamicResolution) {
+// Without a budget of its own, the adaptive quality takes the time between two frames from the session that paces them, here a headset of 72 hertz beside a window of 60 hertz.
+TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheAdaptiveQuality) {
     core::Engine& engine = fixture.engine();
     getGpu().measureFrames(0.014);
-    getRenderer().setDynamicResolution(DynamicResolution3D::Options{});
+    getRenderer().setQuality({.adaptive = Quality3D::Adaptive{}});
     fixture.frames(20);
-    EXPECT_EQ(getRenderer().getDynamicResolution().getScale(), 1.0F);
+    ASSERT_TRUE(getRenderer().getQualityAdaptation().has_value());
+    EXPECT_EQ(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
 
     runtime.grant(xr::Session::Mode::ImmersiveVr);
     static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
@@ -290,7 +291,7 @@ TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheDynamicRe
     provided->report(xr::Session::State::Ready);
     provided->report(xr::Session::State::Focused);
     fixture.frames(20);
-    EXPECT_LT(getRenderer().getDynamicResolution().getScale(), 1.0F);
+    EXPECT_LT(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
     EXPECT_EQ(engine.getError(), nullptr);
 }
 

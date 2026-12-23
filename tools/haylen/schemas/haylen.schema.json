@@ -249,7 +249,26 @@
                                 },
                                 "antialiasing": {"type": ["string", "null"], "description": "The antialiasing that every camera starts with, or null for none."},
                                 "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with, or 0 for the count that suits the device."},
-                                "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."}
+                                "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
+                                "adaptive": {
+                                    "description": "Whether the renderer lowers the quality while the GPU takes longer for the frames than their budget: true with the defaults, false, or an object with the options that differ from them.",
+                                    "anyOf": [
+                                        {"type": "boolean"},
+                                        {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "budget": {"type": "number", "exclusiveMinimum": 0, "description": "The seconds of the GPU that a frame may take, nine tenths of the time between two frames without it."},
+                                                "minimumScale": {"type": "number", "minimum": 0.25, "maximum": 1, "default": 0.5, "description": "The smallest scale of the views, which multiplies the resolution scale of the cameras."},
+                                                "resolution": {"type": "boolean", "default": true, "description": "Whether the views may draw fewer pixels."},
+                                                "shadows": {"type": "boolean", "default": true, "description": "Whether the shadows may take fewer texels."},
+                                                "probes": {"type": "boolean", "default": true, "description": "Whether the reflection probes may draw fewer faces in a frame."},
+                                                "thermal": {"type": "boolean", "default": true, "description": "Whether a hot device keeps a smaller part of the budget."},
+                                                "powerSaving": {"type": "boolean", "default": true, "description": "Whether a device that saves power keeps a smaller part of the budget."}
+                                            }
+                                        }
+                                    ]
+                                }
                             }
                         }
                     ]

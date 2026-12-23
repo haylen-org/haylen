@@ -7,6 +7,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace haylen::graphics3d {
 
@@ -37,8 +38,15 @@ Quality3D Quality3D::getPreset(Preset preset) {
 }
 
 Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start, std::uint32_t budget) {
+    // clang-format off
+    const auto readPreset = [&start](const core::JsonReader& name) {
+        Quality3D preset = getPreset(name.readName<Preset>());
+        preset.adaptive = start.adaptive;
+        return preset;
+    };
+    // clang-format on
     if (reader.getValue().is_string()) {
-        return getPreset(reader.readName<Preset>());
+        return readPreset(reader);
     }
 
     if (!reader.getValue().is_object()) {
@@ -47,7 +55,7 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
 
     reader.requireObject(kKeys);
     const std::optional<core::JsonReader> preset = reader.find("preset");
-    Quality3D quality = preset ? getPreset(preset->readName<Preset>()) : start;
+    Quality3D quality = preset ? readPreset(*preset) : start;
     if (const std::optional<core::JsonReader> values = reader.find("shadows")) {
         quality.readShadows(*values);
     }
@@ -83,7 +91,44 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
         quality.resolutionScale = readResolutionScale(*scale);
     }
 
+    if (const std::optional<core::JsonReader> values = reader.find("adaptive")) {
+        quality.readAdaptive(*values);
+    }
+
     return quality;
+}
+
+// The value `true` takes the defaults, `false` holds the quality, and an object takes the defaults for the options that it leaves out.
+void Quality3D::readAdaptive(const core::JsonReader& reader) {
+    if (reader.getValue().is_boolean()) {
+        adaptive = reader.readBool() ? std::optional(Adaptive{}) : std::nullopt;
+        return;
+    }
+
+    if (!reader.getValue().is_object()) {
+        reader.fail("true, false or an object with the options that change");
+    }
+
+    reader.requireObject(Adaptive::kKeys);
+    Adaptive options;
+    if (const std::optional<core::JsonReader> seconds = reader.find("budget")) {
+        options.budget = seconds->readFloat();
+        if (*options.budget <= 0.0F) {
+            seconds->fail("a number of seconds above 0, such as 0.014");
+        }
+    }
+
+    if (const std::optional<core::JsonReader> scale = reader.find("minimumScale")) {
+        options.minimumScale = scale->readFloat(kMinAdaptiveScale, 1.0F);
+    }
+
+    for (const auto& [key, field] : {std::pair{"resolution", &Adaptive::resolution}, {"shadows", &Adaptive::shadows}, {"probes", &Adaptive::probes}, {"thermal", &Adaptive::thermal}, {"powerSaving", &Adaptive::powerSaving}}) {
+        if (const std::optional<core::JsonReader> value = reader.find(key)) {
+            options.*field = value->readBool();
+        }
+    }
+
+    adaptive = options;
 }
 
 void Quality3D::readShadows(const core::JsonReader& reader) {
@@ -150,6 +195,14 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
 
     if (samples != 0 && samples != 1 && samples != 2 && samples != 4 && samples != 8) {
         throw std::invalid_argument(std::format("The samples of a quality of 3D must be 1, 2, 4 or 8, or 0 for the count that suits the device, not {}.", samples));
+    }
+
+    if (adaptive && adaptive->budget && !(std::isfinite(*adaptive->budget) && *adaptive->budget > 0.0F)) {
+        throw std::invalid_argument("The budget of an adaptive quality of 3D must be a finite number of seconds above 0, such as 0.014.");
+    }
+
+    if (adaptive && !(adaptive->minimumScale >= kMinAdaptiveScale && adaptive->minimumScale <= 1.0F)) {
+        throw std::invalid_argument(std::format("The smallest scale of an adaptive quality of 3D must be a number from {} to 1.", kMinAdaptiveScale));
     }
 
     Camera3D::checkResolutionScale(resolutionScale);

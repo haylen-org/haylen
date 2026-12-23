@@ -20,12 +20,12 @@
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Degradation3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
-#include "haylen/3d/graphics/DynamicResolution3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/Quality3D.hpp"
+#include "haylen/3d/graphics/QualityAdaptation3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -47,6 +47,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/ThermalState.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -160,7 +161,7 @@ class Renderer3D final : public graphics::FrameSource {
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
 
-    // Looks for the cells of the image whose instances, surfaces or light changed since they drew, and draws the world through the camera into the cells that `ViewCells3D::collectChanged` found then, each inside its own area, while the other cells keep their pictures. The view covers the area, in pixels of the image, which takes in every changed cell, draws before every view of the frame and is false while the shader packages of 3D still read. Clouds of splats and outlines show in no cell, and a transmissive surface shows no light behind it, since each of them reads the pixels around it. `renderCells` throws `std::invalid_argument` for a camera that does not clear to a color or that takes effects, a named antialiasing, automatic exposure, stereo, a resolution scale, a render height or the dynamic resolution, and `std::logic_error` outside the drawing of a frame.
+    // Looks for the cells of the image whose instances, surfaces or light changed since they drew, and draws the world through the camera into the cells that `ViewCells3D::collectChanged` found then, each inside its own area, while the other cells keep their pictures. The view covers the area, in pixels of the image, which takes in every changed cell, draws before every view of the frame and is false while the shader packages of 3D still read. Clouds of splats and outlines show in no cell, and a transmissive surface shows no light behind it, since each of them reads the pixels around it. `renderCells` throws `std::invalid_argument` for a camera that does not clear to a color or that takes effects, a named antialiasing, automatic exposure, stereo, a resolution scale, a render height or the scale of the adaptive quality, and `std::logic_error` outside the drawing of a frame.
     void findChangedCells(const RenderWorld3D& world, ViewCells3D& cells);
     bool renderCells(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const std::shared_ptr<ViewCells3D>& cells, const math::Rect2D& area);
 
@@ -363,12 +364,12 @@ class Renderer3D final : public graphics::FrameSource {
     // Whether the person asked the system for less motion, which the effects of the lens of the views follow. The 3D plugin hands the renderer the setting of the accessibility of the platform in every frame.
     void setReducedMotion(bool value) noexcept;
 
-    // Lets the time of the GPU pick how many pixels the views draw, as `DynamicResolution3D` describes, or gives every view its whole resolution scale again with none, the default. A device whose capability `gpuTiming` is false keeps the whole scale, which the log says once. Throws `std::invalid_argument` as `DynamicResolution3D::Options::check` does.
-    void setDynamicResolution(const std::optional<DynamicResolution3D::Options>& options);
-    [[nodiscard]] const DynamicResolution3D& getDynamicResolution() const noexcept;
+    // What the renderer takes away from the quality at the moment to keep the frames in their budget, or none while the `adaptive` of the quality is off.
+    [[nodiscard]] std::optional<QualityAdaptation3D> getQualityAdaptation() const;
 
-    // The time of the last frame that the GPU finished, or none where the device does not measure it, and the seconds between two frames of the app, which the dynamic resolution follows. The 3D plugin hands the renderer both in every frame.
-    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) noexcept;
+    // How hot the device is and whether it saves power, and then the time of the last frame that the GPU finished, or none where the device does not measure it, with the seconds between two frames of the app, which the adaptive quality follows. The 3D plugin hands the renderer them in every frame.
+    void setHeat(platform::ThermalState thermal, bool powerSaving) noexcept;
+    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval);
 
     // How far the path traced image of the view that the camera drew in the last frame is, `Preparing` for a camera that drew none since it last changed, or none for a camera without path tracing.
     [[nodiscard]] std::optional<PathTracing3D::Progress> findPathTracing(const Camera3D& camera) const;

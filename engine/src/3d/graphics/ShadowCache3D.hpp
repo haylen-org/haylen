@@ -26,12 +26,14 @@ class ShadowCache3D final {
         [[nodiscard]] bool operator==(const Key&) const noexcept = default;
     };
 
-    // A tile of the cache: what it shows, the buffer of the instances of its world in this frame, the most texels a view wants on its side, its side and its pixels in the atlas, whether a view asked for it in this frame, the digest of what it shows and of what it held when it last drew, and its tile with its casters and what the blocks of the views hold for it.
+    // A tile of the cache: what it shows, the buffer of the instances of its world in this frame, the most texels a view wants on its side with the largest part of them that a view leaves it, the part that its side took last, its side and its pixels in the atlas, whether a view asked for it in this frame, the digest of what it shows and of what it held when it last drew, and its tile with its casters and what the blocks of the views hold for it.
     struct Entry {
         Key key;
         lighting3d::Light3D light;
         std::size_t buffer = 0;
         float texels = 0.0F;
+        float share = 1.0F;
+        float sizedShare = 1.0F;
         int size = 0;
         int nextSize = 0;
         int wantedSize = 0;
@@ -54,8 +56,8 @@ class ShadowCache3D final {
     // Starts a frame, in which no view asked for a tile yet, with what the quality gives the lights that leave their values to it. Once the planner gave the atlas another size, every tile leaves it and takes a place in the new one.
     void begin(const Quality3D::Shadows& value);
 
-    // Asks for the tile of a face of a light that wants the texels on its side, and returns its entry, which holds the most that any view of the frame wants and which `getPlaced` finds once `place` moved the entries, or nothing once the frame asked for as many tiles as the region holds at the smallest side.
-    [[nodiscard]] std::optional<std::size_t> request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels);
+    // Asks for the tile of a face of a light that wants the texels on its side, of which it takes a part while the renderer lowers the quality, and returns its entry, which holds the most that any view of the frame wants and which `getPlaced` finds once `place` moved the entries, or nothing once the frame asked for as many tiles as the region holds at the smallest side.
+    [[nodiscard]] std::optional<std::size_t> request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels, float share);
 
     // Lets go of the tiles that no view asked for and gives the others their sides and their pixels.
     void place();

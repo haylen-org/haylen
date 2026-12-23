@@ -21,8 +21,8 @@ class ShadowCache3DTest : public ::testing::Test {
   protected:
     static constexpr int kMaxImageSize = 8192;
 
-    [[nodiscard]] std::size_t ask(std::uint32_t light, float texels, std::uint32_t face = 0) {
-        const std::optional<std::size_t> entry = cache.request({.world = &world, .light = light, .face = face}, face == 0 ? spot : point, 0, texels);
+    [[nodiscard]] std::size_t ask(std::uint32_t light, float texels, std::uint32_t face = 0, float share = 1.0F) {
+        const std::optional<std::size_t> entry = cache.request({.world = &world, .light = light, .face = face}, face == 0 ? spot : point, 0, texels, share);
         EXPECT_TRUE(entry.has_value());
         return entry.value_or(0);
     }
@@ -84,6 +84,29 @@ TEST_F(ShadowCache3DTest, KeepsTheSideOfATileWhileWhatTheViewsWantStaysNearIt) {
     EXPECT_EQ(placed(grown).size, 512);
 }
 
+// While the renderer lowers the quality every tile that has texels to give halves, also one whose side would hold on to what it was, and it comes back whole. A view that keeps the whole quality keeps the tile whole for the others.
+TEST_F(ShadowCache3DTest, HalvesTheTilesWhileTheViewsLeaveThemAPartOfTheirTexels) {
+    struct Case {
+        float share;
+        bool shared;
+        int size;
+        int least;
+    };
+
+    for (const Case& given : {Case{1.0F, false, 256, 64}, {0.5F, false, 128, 64}, {0.5F, true, 256, 64}, {0.5F, false, 128, 64}, {1.0F, false, 256, 64}}) {
+        cache.begin(Quality3D::Shadows{});
+        const std::size_t entry = ask(0, 256.0F, 0, given.share);
+        const std::size_t small = ask(1, 10.0F, 0, given.share);
+        if (given.shared) {
+            EXPECT_EQ(ask(0, 100.0F), entry);
+        }
+
+        cache.place();
+        EXPECT_EQ(placed(entry).size, given.size) << given.share;
+        EXPECT_EQ(placed(small).size, given.least) << given.share;
+    }
+}
+
 // The tiles that no view asks for leave the atlas, and the entries that stay keep their tiles where `getPlaced` finds them.
 TEST_F(ShadowCache3DTest, LetsGoOfTheTilesThatNoViewAsksFor) {
     cache.begin(Quality3D::Shadows{});
@@ -108,7 +131,7 @@ TEST_F(ShadowCache3DTest, PlacesEveryTileAgainInAnAtlasOfAnotherSize) {
         planner.resize(size);
         cache.begin(Quality3D::Shadows{.mapSize = size});
         const std::size_t huge = ask(0, 5000.0F);
-        const std::optional<std::size_t> own = cache.request({.world = &world, .light = 1}, small, 0, 5000.0F);
+        const std::optional<std::size_t> own = cache.request({.world = &world, .light = 1}, small, 0, 5000.0F, 1.0F);
         ASSERT_TRUE(own.has_value());
         cache.place();
         EXPECT_EQ(placed(huge).size, size);
@@ -146,7 +169,7 @@ TEST_F(ShadowCache3DTest, HalvesTheLargestTilesWhileTheyDoNotFit) {
         static_cast<void>(ask(static_cast<std::uint32_t>(light), 1.0F));
     }
 
-    EXPECT_FALSE(cache.request({.world = &world, .light = 99999}, spot, 0, 1.0F).has_value());
+    EXPECT_FALSE(cache.request({.world = &world, .light = 99999}, spot, 0, 1.0F, 1.0F).has_value());
 }
 
 } // namespace haylen::graphics3d

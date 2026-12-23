@@ -144,15 +144,25 @@ class ShadowPlanner3D final {
         float farthest = 0.0F;
     };
 
+    // The parts of their texels on a side that the shadows of the directional light and of the spot and point lights take in a view while the renderer lowers the quality, which a light that names its own texels leaves out.
+    struct Shares {
+        float sun = 1.0F;
+        float local = 1.0F;
+    };
+
     // The shadows of one view: what the quality gives the lights that leave their values to it, its cascades, which keep their lists of casters, the footprints of what it holds, its requests for tiles of spot and point lights, whether its lights filter their shadows with percentage-closer soft shadows or with moments, which pick the variants of its surfaces, and whether a light asked for the moments on a device without them.
     struct Plan {
         Quality3D::Shadows quality;
+        Shares shares;
         std::array<Tile, kCascades> cascades;
         std::vector<Footprint> footprints;
         std::vector<Request> requests;
         std::size_t cascadeCount = 0;
         std::size_t localCount = 0;
         bool sun = false;
+
+        // Whether the directional light leaves the texels of its cascades to the quality.
+        bool sunFollows = false;
         bool pcss = false;
         bool moments = false;
         std::size_t momentsRefused = 0;
@@ -212,8 +222,8 @@ class ShadowPlanner3D final {
     // The filter that the shadows take on the device: the one asked for, or the percentage-closer filter for a variance filter on a device without the moments.
     [[nodiscard]] lighting3d::Light3D::ShadowFilter getFilter(lighting3d::Light3D::ShadowFilter asked) const noexcept;
 
-    // Starts the plan of a view, which then holds no tile, with what the quality gives the lights that leave their values to it.
-    void begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality) const noexcept;
+    // Starts the plan of a view, which then holds no tile, with what the quality gives the lights that leave their values to it and the parts of their texels that they take.
+    void begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality, const Shares& shares) const noexcept;
 
     // Plans the cascades of a directional light for a camera with its projection and its view matrix, and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already or the view lies past its shadows. The projection takes no jitter, whose steps would change the size of the texels in every frame.
     [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& projection, const math::Mat4& viewMatrix, const lighting3d::Light3D& light) const;

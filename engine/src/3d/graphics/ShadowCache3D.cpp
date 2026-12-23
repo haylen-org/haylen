@@ -30,10 +30,11 @@ void ShadowCache3D::begin(const Quality3D::Shadows& value) {
     }
 }
 
-std::optional<std::size_t> ShadowCache3D::request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels) {
+std::optional<std::size_t> ShadowCache3D::request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels, float share) {
     const auto found = std::ranges::find(entries, key, &Entry::key);
     if (found != entries.end() && found->requested) {
         found->texels = std::max(found->texels, texels);
+        found->share = std::max(found->share, share);
         return static_cast<std::size_t>(found - entries.begin());
     }
 
@@ -48,6 +49,7 @@ std::optional<std::size_t> ShadowCache3D::request(const Key& key, const lighting
     entry.light = light;
     entry.buffer = buffer;
     entry.texels = texels;
+    entry.share = share;
     entry.requested = true;
     return static_cast<std::size_t>(&entry - entries.data());
 }
@@ -84,6 +86,8 @@ void ShadowCache3D::place() {
             release(entry);
             entry.size = entry.nextSize;
         }
+
+        entry.sizedShare = entry.share;
     }
 
     order.resize(entries.size());
@@ -122,13 +126,16 @@ std::size_t ShadowCache3D::getCapacity() const noexcept {
     return across * across;
 }
 
-// The side holds the texels a view wants, as a power of 2 between the smallest side and the largest of a spot light or a face of a point light, and a tile keeps its side while what the views want stays near it.
+// The side holds the texels a view wants, as a power of 2 between the smallest side and the largest of a spot light or a face of a point light, and a tile keeps its side while what the views want stays near it. Another part of the texels scales the side with it, so a lower quality halves every tile that has texels to give, and one of the smallest side, which may have given less than its part, takes its side afresh once it comes back.
 int ShadowCache3D::chooseSize(const Entry& entry) const noexcept {
-    const int largest = planner.getMaxTileSize(entry.light, quality);
-    const float wanted = std::clamp(entry.texels, static_cast<float>(planner.getMinTileSize()), static_cast<float>(largest));
-    const auto current = static_cast<float>(entry.size);
-    if (entry.size != 0 && wanted <= current * (1.0F + kHysteresis) && wanted >= current * 0.5F * (1.0F - kHysteresis)) {
-        return std::min(entry.size, largest);
+    const int smallest = planner.getMinTileSize();
+    const int whole = planner.getMaxTileSize(entry.light, quality);
+    const int largest = std::max(static_cast<int>(static_cast<float>(whole) * entry.share), smallest);
+    const float wanted = std::clamp(std::min(entry.texels, static_cast<float>(whole)) * entry.share, static_cast<float>(smallest), static_cast<float>(largest));
+    const float current = static_cast<float>(entry.size) * entry.share / entry.sizedShare;
+    const bool known = entry.size > smallest || (entry.size != 0 && entry.share <= entry.sizedShare);
+    if (known && wanted <= current * (1.0F + kHysteresis) && wanted >= current * 0.5F * (1.0F - kHysteresis)) {
+        return std::clamp(static_cast<int>(current), smallest, largest);
     }
 
     return std::min(static_cast<int>(std::bit_ceil(static_cast<unsigned>(std::ceil(wanted)))), largest);

@@ -57,6 +57,7 @@
 #include "3d/graphics/PathTracer3D.hpp"
 #include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
+#include "3d/graphics/QualityController3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -2160,6 +2161,10 @@ struct Renderer3D::State {
     [[nodiscard]] const Quality3D& getPlannedQuality(const View& view) const noexcept;
     void prepareQuality();
     void finishQualityChange();
+    void startAdaptation();
+    void takeAdaptation();
+    void noteUses() noexcept;
+    [[nodiscard]] ShadowPlanner3D::Shares getShadowShares(const View& view) const noexcept;
     void drawSky(SkyJob& job, graphics::FrameSource& source);
     void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
     void drawPreparations(graphics::FrameSource& source);
@@ -2672,7 +2677,9 @@ struct Renderer3D::State {
     // The seconds of the frames so far, which the pulses of outlines follow.
     double elapsedSeconds = 0.0;
     bool reducedMotion = false;
-    DynamicResolution3D dynamicResolution;
+    QualityController3D qualityController;
+    QualityAdaptation3D adaptation;
+    QualityController3D::Uses qualityUses;
     std::optional<gpu::Device::GpuFrameTime> gpuTime;
     double frameInterval = 0.0;
     bool untimedNoted = false;
@@ -2805,6 +2812,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     depth = DepthConvention3D::of(capabilities);
 
     computesClusters = deviceSupport.getTier() == Tier3D::Modern && capabilities.compute;
+    startAdaptation();
 }
 
 // Runs before a lost GPU device goes, whose images and buffers held the frames so far. The views and the worlds start as new ones do, without a history, and a capture measures its whole view again before it goes on with the tile it was at.
@@ -5579,6 +5587,8 @@ void Renderer3D::State::cull(View& view) const {
     view.readsTime = false;
     view.previousDigest = view.digest;
     view.digest = fold(fold(0, view.world->getLightsVersion()), qualityVersion);
+    const ShadowPlanner3D::Shares shares = getShadowShares(view);
+    view.digest = fold(fold(view.digest, std::bit_cast<std::uint32_t>(shares.sun)), std::bit_cast<std::uint32_t>(shares.local));
     view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
     if (const std::optional<RenderWorld3D::Caustics>& caustics = view.world->getCaustics()) {
@@ -6558,7 +6568,7 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
 
 // A view of a group camera takes what the view that leads the group culled, chose and planned through the sight of the group: its draws in their order with the runs of its stream, its lights with their tiles of the shadow atlas, whose shadows the leader draws, and its counts. Its own camera gives the eye of its lights, its clusters and its contact shadows.
 void Renderer3D::State::follow(View& view, const View& leader) const {
-    planner.begin(view.shadows, view.camera, leader.shadows.quality);
+    planner.begin(view.shadows, view.camera, leader.shadows.quality, leader.shadows.shares);
     view.draws = leader.draws;
     view.caps = leader.caps;
     view.capDraws = leader.capDraws;
@@ -7686,7 +7696,7 @@ int Renderer3D::State::writeClusterHalves(View& view, int rows) {
 void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = getLights(view);
     const Camera3D& sight = getSightCamera(view);
-    planner.begin(view.shadows, sight, getPlannedQuality(view).shadows);
+    planner.begin(view.shadows, sight, getPlannedQuality(view).shadows, getShadowShares(view));
     view.shadowLights = 0;
     view.shadowsCut = 0;
     for (std::size_t index = 0; index < taken; ++index) {
@@ -7732,7 +7742,8 @@ void Renderer3D::State::cacheShadows() {
         View& view = views[index];
         const std::span<const lighting3d::Light3D> lights = getLights(view);
         for (ShadowPlanner3D::Request& request : view.shadows.requests) {
-            request.entry = shadowCache.request({.world = view.world.get(), .light = request.light, .face = request.face}, lights[request.light], view.buffer, request.texels);
+            const lighting3d::Light3D& light = lights[request.light];
+            request.entry = shadowCache.request({.world = view.world.get(), .light = request.light, .face = request.face}, light, view.buffer, request.texels, light.shadowMapSize ? 1.0F : view.shadows.shares.local);
         }
     }
 
@@ -12388,7 +12399,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const bool onScreen = sight.capture == 0 && !sight.cells && composer.getCurrentDestination() == 0;
     choosePaths(view, sight);
     const bool dynamic = sight.capture == 0 && !camera.renderHeight && !view.traces && camera.dynamicResolution.value_or(onScreen);
-    const float scale = findScale(camera, sight.height) * (dynamic ? dynamicResolution.getScale() : 1.0F);
+    const float scale = findScale(camera, sight.height) * (dynamic ? adaptation.resolutionScale : 1.0F);
     const int width = scaleSide(sight.width, scale);
     const int height = scaleSide(sight.height, scale);
 
@@ -13252,9 +13263,75 @@ void Renderer3D::State::finishQualityChange() {
     quality = change.value;
     shadowMapSize = 0;
     ++qualityVersion;
+    startAdaptation();
     if (change.done) {
         change.done(true);
     }
+}
+
+// The quality of now takes its options of the adaptation along, which a quality with the same ones goes on with.
+void Renderer3D::State::startAdaptation() {
+    qualityController.start(quality.adaptive);
+    takeAdaptation();
+    if (qualityController.isRunning() && !device.getGpu().getCapabilities().gpuTiming && !untimedNoted) {
+        untimedNoted = true;
+        core::Log::info("This device does not measure the time that the GPU takes for a frame, so the adaptive quality of 3D follows the heat and the power saving of the device alone.");
+    }
+}
+
+// The log names each kind of step once as it comes, and not every scale of the views.
+void Renderer3D::State::takeAdaptation() {
+    const QualityAdaptation3D before = std::exchange(adaptation, qualityController.getAdaptation());
+    if (before.step == adaptation.step && before.reason == adaptation.reason) {
+        return;
+    }
+
+    if (adaptation.step == QualityAdaptation3D::Step::None) {
+        core::Log::info("The 3D views draw the whole quality of the app again.");
+        return;
+    }
+
+    std::string_view step = "the views draw fewer pixels";
+    if (adaptation.step == QualityAdaptation3D::Step::ReflectionProbes) {
+        step = "the reflection probes draw one face in a frame";
+    } else if (adaptation.step == QualityAdaptation3D::Step::LocalShadows) {
+        step = "the shadows of spot and point lights take half their texels on a side";
+    } else if (adaptation.step == QualityAdaptation3D::Step::SunShadows) {
+        step = "the shadows of directional lights take half their texels on a side";
+    }
+
+    std::string_view reason = "the GPU takes longer for a frame than its budget";
+    if (adaptation.reason == QualityAdaptation3D::Reason::Thermal) {
+        reason = "the device is hot";
+    } else if (adaptation.reason == QualityAdaptation3D::Reason::PowerSaving) {
+        reason = "the device saves power";
+    }
+
+    core::Log::info("The adaptive quality of 3D is down to the step where {}, since {}.", step, reason);
+}
+
+// What the views of the frame drew by the values of the quality, which tells the next frame the steps that would save something. A tile of the smallest side has no texels to give.
+void Renderer3D::State::noteUses() noexcept {
+    qualityUses = {.reflectionProbes = quality.reflectionProbes.facesPerFrame > 1 && reflectionProbes.isFollowingQuality()};
+    const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        const View& view = views[index];
+        qualityUses.sunShadows = qualityUses.sunShadows || view.shadows.sunFollows;
+        for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
+            const ShadowCache3D::Entry* entry = request.entry ? &entries[shadowCache.getPlaced(*request.entry)] : nullptr;
+            const bool gives = entry != nullptr && !entry->light.shadowMapSize && (entry->share < 1.0F || entry->size > planner.getMinTileSize());
+            qualityUses.localShadows = qualityUses.localShadows || gives;
+        }
+    }
+}
+
+// The captures, the cells, which keep their pictures over many frames, and the views that gather paths of light draw the whole shadows.
+ShadowPlanner3D::Shares Renderer3D::State::getShadowShares(const View& view) const noexcept {
+    if (view.capture != 0 || view.cells || view.traces) {
+        return {};
+    }
+
+    return {.sun = adaptation.sunShadowScale, .local = adaptation.localShadowScale};
 }
 
 // The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and the environment takes them at once, so the bake that reads them in the next frame runs after they drew.
@@ -13291,7 +13368,7 @@ void Renderer3D::State::drawProbes(graphics::FrameSource& source, bool whole) {
         }
     };
     // clang-format on
-    drawFaces(reflectionProbes, quality.reflectionProbes.facesPerFrame);
+    drawFaces(reflectionProbes, std::min(quality.reflectionProbes.facesPerFrame, adaptation.facesPerFrame));
     drawFaces(lightProbeGrids);
 }
 
@@ -14143,7 +14220,7 @@ bool Renderer3D::renderCells(std::shared_ptr<RenderWorld3D> world, const Camera3
 
     const bool plain = camera.effects.empty() && camera.post.effects.empty() && camera.antialiasing.empty() && !camera.autoExposure && !camera.stereo && camera.resolutionScale == 1.0F && !camera.renderHeight && !camera.dynamicResolution.value_or(false);
     if (!plain || camera.clear != Camera3D::Clear::Color) {
-        throw std::invalid_argument("A camera that draws cells must clear to a color and take no effects, antialiasing by name, automatic exposure, stereo, resolution scale, render height or dynamic resolution, since those mix the pixels of cells next to each other.");
+        throw std::invalid_argument("A camera that draws cells must clear to a color and take no effects, antialiasing by name, automatic exposure, stereo, resolution scale, render height or a scale that the adaptive quality picks, since those mix the pixels of cells next to each other.");
     }
 
     if (current.waitsForShaders()) {
@@ -14680,6 +14757,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     // The tiles of spot and point lights collect their casters at the levels that the views chose, once every view planned its lights.
     current.cacheShadows();
+    current.noteUses();
     current.prepareShadowLayers();
     current.reflectionProbes.prepare();
 
@@ -15063,20 +15141,6 @@ void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
 }
 
-void Renderer3D::setDynamicResolution(const std::optional<DynamicResolution3D::Options>& options) {
-    State& current = *state;
-    if (!options) {
-        current.dynamicResolution.stop();
-        return;
-    }
-
-    current.dynamicResolution.start(*options);
-    if (!current.device.getGpu().getCapabilities().gpuTiming && !current.untimedNoted) {
-        current.untimedNoted = true;
-        core::Log::info("This device does not measure the time that the GPU takes for a frame, so the dynamic resolution keeps every 3D view at its whole resolution scale.");
-    }
-}
-
 std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const Camera3D& camera) const {
     if (!camera.pathTracing) {
         return std::nullopt;
@@ -15095,16 +15159,33 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const Camera3
     return found != state->views.end() ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
 }
 
-const DynamicResolution3D& Renderer3D::getDynamicResolution() const noexcept {
-    return state->dynamicResolution;
+std::optional<QualityAdaptation3D> Renderer3D::getQualityAdaptation() const {
+    requireRunning();
+    if (!state->qualityController.isRunning()) {
+        return std::nullopt;
+    }
+
+    QualityAdaptation3D adaptation = state->adaptation;
+    adaptation.facesPerFrame = std::min(adaptation.facesPerFrame, state->quality.reflectionProbes.facesPerFrame);
+    adaptation.measured = state->device.getGpu().getCapabilities().gpuTiming;
+    return adaptation;
 }
 
-void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) noexcept {
-    state->gpuTime = time;
-    state->frameInterval = interval;
+void Renderer3D::setHeat(platform::ThermalState thermal, bool powerSaving) noexcept {
+    state->qualityController.setHeat(thermal, powerSaving);
+}
+
+void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) {
+    State& current = *state;
+    current.gpuTime = time;
+    current.frameInterval = interval;
     if (time) {
-        state->dynamicResolution.addFrame(*time, interval);
+        current.qualityController.addFrame(*time, interval, current.qualityUses);
+    } else if (!current.device.getGpu().getCapabilities().gpuTiming) {
+        current.qualityController.followHeat();
     }
+
+    current.takeAdaptation();
 }
 
 void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers) {

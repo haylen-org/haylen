@@ -780,7 +780,7 @@ int Camera3DBinding::getDynamicResolution(lua_State* L) {
     return 1;
 }
 
-// Setting `nil` makes the views of the camera follow the dynamic resolution on the screen alone.
+// Setting `nil` makes the views of the camera follow the scale of the adaptive quality on the screen alone.
 int Camera3DBinding::setDynamicResolution(lua_State* L) {
     lua::Userdata::check<Camera3D>(L, 1).dynamicResolution = lua::Stack::read<std::optional<bool>>(L, 3);
     return 0;

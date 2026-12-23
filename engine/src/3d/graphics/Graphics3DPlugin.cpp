@@ -98,6 +98,7 @@
 #include "haylen/nodes/World.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Displays.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
@@ -676,10 +677,11 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     shaders.reset();
 }
 
-// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for and the texts its text size and its contrast, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
+// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for and the texts its text size and its contrast, the adaptive quality follows the time of the GPU and the heat of the device, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     media->videos.update();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
+    renderer.setHeat(engine.getSystem().getThermalState(), engine.getSystem().getPowerSaving().value_or(false));
     renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine));
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);

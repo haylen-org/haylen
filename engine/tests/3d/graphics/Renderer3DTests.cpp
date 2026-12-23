@@ -884,7 +884,7 @@ TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItTo
 }
 
 // The antialiasing of a camera with the upscaling `Temporal` takes the light of a view smaller than its area to the size of the area, where the effects of the lens then run, and keeps its history while the scale of the view changes, also up to the size of the area. A camera whose upscaling asks for more than its antialiasing gives cannot draw.
-TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution) {
+TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheAdaptiveQuality) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const auto lens = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, true);
     const core::Connection glowing = getRenderer().addPostEffect("recordedLens", lens);
@@ -893,7 +893,8 @@ TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution)
     fixture.frames(1);
     const std::pair<int, int> area = lens->size;
 
-    getRenderer().setDynamicResolution(DynamicResolution3D::Options{.budget = 0.010F, .minimum = 0.5F});
+    getRenderer().setQuality({.adaptive = Quality3D::Adaptive{.budget = 0.010F, .minimumScale = 0.5F, .shadows = false, .probes = false}});
+    fixture.frames(1);
     for (std::uint64_t frame = 1; frame <= 3; ++frame) {
         getRenderer().setGpuTime(gpu::Device::GpuFrameTime{.seconds = 0.1, .frame = frame}, 1.0 / 60.0);
     }
@@ -914,7 +915,7 @@ TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution)
     EXPECT_EQ(lens->size, area);
 
     camera.dynamicResolution.reset();
-    getRenderer().setDynamicResolution(std::nullopt);
+    getRenderer().setQuality({});
     fixture.frames(1);
     EXPECT_EQ(lens->size, area);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();

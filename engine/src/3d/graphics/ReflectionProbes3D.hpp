@@ -76,6 +76,11 @@ class ReflectionProbes3D final {
     // Whether a capture runs or a probe that the last drawn frame saw has one to draw.
     [[nodiscard]] bool isCapturing() const noexcept;
 
+    // Whether the frame drew faces of a probe that leaves their count to the quality.
+    [[nodiscard]] bool isFollowingQuality() const noexcept {
+        return followsQuality;
+    }
+
     // Captures every probe again, since its light went with its GPU device.
     void forget() noexcept;
 
@@ -207,6 +212,7 @@ class ReflectionProbes3D final {
     std::vector<Fold> folds;
     std::uint64_t frame = 0;
     double clock = 0.0;
+    bool followsQuality = false;
 };
 
 } // namespace haylen::graphics3d

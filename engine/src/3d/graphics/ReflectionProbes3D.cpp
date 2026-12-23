@@ -19,6 +19,7 @@ ReflectionProbes3D::ReflectionProbes3D(graphics::Device& graphics, graphics::Fra
 
 void ReflectionProbes3D::beginFrame(std::uint64_t value) {
     frame = value;
+    followsQuality = false;
     folds.clear();
     // clang-format off
     std::erase_if(entries, [this](Entry& entry) {
@@ -126,6 +127,7 @@ std::vector<ProbeFace3D> ReflectionProbes3D::takeFaces(bool whole, int facesPerF
         return faces;
     }
 
+    followsQuality = !entry->probe.facesPerFrame;
     const Studio& studio = getStudio(job->subject.resolution);
     const std::size_t most = whole ? kFaces : static_cast<std::size_t>(entry->probe.facesPerFrame.value_or(facesPerFrame));
     for (std::size_t index = 0; index < kFaces && faces.size() < most; ++index) {

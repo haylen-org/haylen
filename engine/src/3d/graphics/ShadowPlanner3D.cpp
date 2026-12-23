@@ -138,13 +138,15 @@ lighting3d::Light3D::ShadowFilter ShadowPlanner3D::getFilter(lighting3d::Light3D
     return moments && !momentsDrawn ? lighting3d::Light3D::ShadowFilter::Pcf : asked;
 }
 
-void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality) const noexcept {
+void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality, const Shares& shares) const noexcept {
     const math::Vec3 forward = camera.getForward();
     plan.quality = quality;
+    plan.shares = shares;
     plan.cascadeCount = 0;
     plan.localCount = 0;
     plan.requests.clear();
     plan.sun = false;
+    plan.sunFollows = false;
     plan.pcss = false;
     plan.moments = false;
     plan.momentsRefused = 0;
@@ -163,7 +165,9 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     }
 
     const auto cascades = static_cast<std::size_t>(shadows.cascades);
-    const int texels = std::min(shadows.mapSize, mapSize);
+    const auto most = static_cast<float>(std::min(shadows.mapSize, mapSize));
+    const auto texels = static_cast<int>(light.shadowMapSize ? most : most * plan.shares.sun);
+    plan.sunFollows = !light.shadowMapSize;
     const math::Mat4 lightView = lookFrom({}, light.direction);
     measureFootprints(plan, world, camera, projection * viewMatrix, lightView);
 

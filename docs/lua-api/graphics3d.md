@@ -108,12 +108,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
 | [`graphics3d.stats()`](#graphics3dstats) | A table | [Views](#views) |
 | [`graphics3d.quality()`](#graphics3dquality) | A table | [Views](#views) |
+| [`graphics3d.qualityAdaptation()`](#graphics3dqualityadaptation) | A table or `nil` | [Views](#views) |
 | [`graphics3d.qualityPreset(name)`](#graphics3dqualitypresetname) | A table | [Views](#views) |
 | [`graphics3d.setQualityAsync(quality, options)`](#graphics3dsetqualityasyncquality-options) | A promise | [Views](#views) |
 | [`graphics3d.setDebugView(name)`](#graphics3dsetdebugviewname) | Nothing | [Views](#views) |
 | [`graphics3d.debugView()`](#graphics3ddebugview) | A string | [Views](#views) |
-| [`graphics3d.setDynamicResolution(options)`](#graphics3dsetdynamicresolutionoptions) | Nothing | [Views](#views) |
-| [`graphics3d.dynamicResolution()`](#graphics3ddynamicresolution) | A table or `nil` | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.encodeSvgAsync(world, camera, options)`](#graphics3dencodesvgasyncworld-camera-options) | A promise of the text of an SVG image | [Views](#views) |
@@ -1568,19 +1567,41 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
+| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. |
 
 ```lua
 local quality = graphics3d.quality()
 print(string.format('%d cascades up to %d meters', quality.shadows.cascades, math.floor(quality.shadows.distance)))
 ```
 
+#### graphics3d.qualityAdaptation()
+
+Returns what the renderer takes away from the quality at the moment to keep the frames in their budget, or `nil` while the `adaptive` of the quality is off. The [rendering guide](../3d/rendering.md#adaptive-quality) explains the steps.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `step` | string | The last step that the renderer took: `'none'`, `'resolution'`, `'reflectionProbes'`, `'localShadows'` or `'sunShadows'`. |
+| `reason` | string | Why it took it: `'none'`, `'gpuTime'`, `'thermal'` or `'powerSaving'`. |
+| `resolutionScale` | number | What multiplies the `resolutionScale` of the cameras, from `minimumScale` to 1. |
+| `localShadowScale` | number | What multiplies the texels on a side of the shadows of spot and point lights, 0.5 or 1. |
+| `sunShadowScale` | number | What multiplies the texels on a side of the shadows of directional lights, 0.5 or 1. |
+| `facesPerFrame` | integer | The faces that a frame draws of a reflection probe that names no value of its own. |
+| `measured` | boolean | Whether the device measures the time of the GPU. |
+
+```lua
+local adaptation = graphics3d.qualityAdaptation()
+if adaptation then
+    print(string.format('The 3D views draw at %d%% of their size.', math.floor(adaptation.resolutionScale * 100 + 0.5)))
+end
+```
+
 #### graphics3d.qualityPreset(name)
 
-Returns a table with the values of the preset `'low'`, `'medium'` or `'high'`, with the fields of [`graphics3d.quality`](#graphics3dquality), such as to show them in a menu. The [rendering guide](../3d/rendering.md#quality) lists them. Another name raises an argument error that lists the presets.
+Returns a table with the values of the preset `'low'`, `'medium'` or `'high'`, with the fields of [`graphics3d.quality`](#graphics3dquality) but `adaptive`, which no preset sets, such as to show them in a menu. The [rendering guide](../3d/rendering.md#quality) lists them. Another name raises an argument error that lists the presets.
 
 #### graphics3d.setQualityAsync(quality, options)
 
-Changes the quality while the app runs, and returns a promise that resolves once the views draw with it. The argument `quality` is the name of a preset, or a table with a `preset` and any field of [`graphics3d.quality`](#graphics3dquality), where the fields that it leaves out keep the values of the preset, or those of the moment without one. The [rendering guide](../3d/rendering.md#quality) explains when a change takes effect.
+Changes the quality while the app runs, and returns a promise that resolves once the views draw with it. The argument `quality` is the name of a preset, or a table with a `preset` and any field of [`graphics3d.quality`](#graphics3dquality), where the fields that it leaves out keep the values of the preset, or those of the moment without one. The field `adaptive` takes `true` for its defaults, `false` or a table whose missing options take their defaults, and stays as it is when the call leaves it out. The [rendering guide](../3d/rendering.md#quality) explains when a change takes effect.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1606,30 +1627,6 @@ The name is `'none'`, `'wireframe'`, `'normals'`, `'uvs'`, `'overdraw'`, `'light
 #### graphics3d.debugView()
 
 Returns the name of the debug view that `graphics3d.setDebugView` picked, `'none'` unless the app or the console picked one.
-
-#### graphics3d.setDynamicResolution(options)
-
-Lets the time that the GPU takes for the frames pick how many pixels the views draw, or gives every view its whole `resolutionScale` again with `nil`, as the [rendering guide](../3d/rendering.md#dynamic-resolution) explains. It is off until the app calls it, and another call changes its options.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `budget` | number | `nil` | The seconds of the GPU that a frame may take, or `nil` for nine tenths of the time between two frames of the app. Another value than a number above 0 raises `The budget of the dynamic resolution must be a finite number of seconds above 0, such as 0.014.` |
-| `minimum` | number | `0.5` | The smallest scale, which multiplies the `resolutionScale` of the cameras. Another value raises `The smallest scale of the dynamic resolution must be a number from 0.25 to 1.` |
-
-```lua
-graphics3d.setDynamicResolution({budget = 0.014, minimum = 0.6})
-```
-
-#### graphics3d.dynamicResolution()
-
-Returns `nil` while the dynamic resolution is off, or a table with its `budget`, its `minimum`, the `scale` of the moment, from `minimum` to 1, and `supported`, which is `false` on a device that does not measure the time of the GPU, where the scale stays at 1.
-
-```lua
-local resolution = graphics3d.dynamicResolution()
-if resolution then
-    print(string.format('The 3D views draw at %d%% of their size.', math.floor(resolution.scale * 100 + 0.5)))
-end
-```
 
 #### graphics3d.stats()
 
@@ -2134,7 +2131,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
 | `resolutionScale` | number | `1` | How many pixels the view draws against the pixels of its area, from 0.25 to 4: above 1 it averages them down as supersampling does, and below 1 it enlarges them by the `upscaling`, as the [rendering guide](../3d/rendering.md#resolution-scale) explains. Another value raises `The resolution scale of a camera must be a number from 0.25 to 4.`, and a view that the scale takes past the largest image of the device raises `A 3D view of <width> by <height> pixels at the resolution scale <scale> draws <width> by <height> pixels, more than this device holds in an image, <size> pixels on a side. Lower the resolution scale of the camera.` when it draws. |
 | `renderHeight` | integer or `nil` | `nil` | The height in pixels that the view draws whatever the size of its area, in place of the `resolutionScale`, with the width at the same scale, such as `180` for [pixel art in 3D](../3d/rendering.md#pixel-art-in-3d). A value below 1 raises `The render height of a camera must be a whole number of pixels of 1 or more.` |
-| `dynamicResolution` | boolean or `nil` | `nil` | Whether the view follows the scale of [`graphics3d.setDynamicResolution`](#graphics3dsetdynamicresolutionoptions), or `nil` for a view on the screen alone. A view with a `renderHeight` never follows it. |
+| `dynamicResolution` | boolean or `nil` | `nil` | Whether the view follows the scale of the [adaptive quality](../3d/rendering.md#adaptive-quality), or `nil` for a view on the screen alone. A view with a `renderHeight` never follows it. |
 | `upscaling` | string | `'linear'` | How a view that draws fewer pixels than its area comes to the size of its area: `'linear'` stretches it, `'sharp'` rebuilds its edges and sharpens it, `'temporal'` gathers its detail over the frames through the antialiasing of the camera, and `'nearest'` shows each pixel as a square, as the [rendering guide](../3d/rendering.md#upscaling) compares. A view of a camera with `'temporal'` and no `antialiasing` raises `The upscaling "temporal" of a 3D camera gathers the samples of its antialiasing, and the camera names none. Set its "antialiasing" to "temporal", or name another upscaling.`, and one whose antialiasing does not upscale raises `The antialiasing "<name>" does not take a 3D view to the size of its area, which the upscaling "temporal" of its camera asks for. Name an antialiasing that does, such as "temporal", or another upscaling.` |
 | `sharpness` | number | `0.5` | How much contrast of fine detail the upscalings `'sharp'` and `'temporal'` bring back, from 0 to 1. Another value raises `The sharpness of a camera must be a number from 0 to 1.` |
 | `variableRateShading` | boolean | `false` | Whether the opaque lit surfaces shade once for two or four pixels in the tiles where nobody sees it, as the [variable rate shading](../3d/rendering.md#variable-rate-shading) describes. A device without it shades every pixel. |

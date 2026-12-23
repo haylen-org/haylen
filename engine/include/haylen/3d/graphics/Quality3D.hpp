@@ -48,7 +48,29 @@ struct Quality3D {
         friend bool operator==(const ReflectionProbes&, const ReflectionProbes&) = default;
     };
 
-    static constexpr std::array<std::string_view, 7> kKeys{"preset", "shadows", "lights", "reflectionProbes", "antialiasing", "samples", "resolutionScale"};
+    // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
+    struct Adaptive {
+        static constexpr std::array<std::string_view, 7> kKeys{"budget", "minimumScale", "resolution", "shadows", "probes", "thermal", "powerSaving"};
+
+        // The seconds of the GPU that a frame may take, or none for nine tenths of the time between two frames of the app.
+        std::optional<float> budget{};
+
+        // The smallest scale of the views, from 0.25 to 1, which multiplies the resolution scale of the cameras.
+        float minimumScale = 0.5F;
+
+        // Whether the steps of the size of the views, of the shadows and of the reflection probes are taken.
+        bool resolution = true;
+        bool shadows = true;
+        bool probes = true;
+
+        // Whether a hot device, and one that saves power, keep a smaller part of the budget.
+        bool thermal = true;
+        bool powerSaving = true;
+
+        friend bool operator==(const Adaptive&, const Adaptive&) = default;
+    };
+
+    static constexpr std::array<std::string_view, 8> kKeys{"preset", "shadows", "lights", "reflectionProbes", "antialiasing", "samples", "resolutionScale", "adaptive"};
 
     Shadows shadows{};
 
@@ -61,10 +83,13 @@ struct Quality3D {
     int samples = 0;
     float resolutionScale = 1.0F;
 
-    // The values of a preset.
+    // How the quality follows the time of the GPU, or none to hold it, the default.
+    std::optional<Adaptive> adaptive{};
+
+    // The values of a preset, which says nothing of `adaptive`.
     [[nodiscard]] static Quality3D getPreset(Preset preset);
 
-    // Reads the name of a preset, or an object that starts from its `preset`, or from the given values without one, and sets the values it names. Throws `std::invalid_argument` with the key for an unknown key, a wrong value and more lights than the budget.
+    // Reads the name of a preset, or an object that starts from its `preset`, or from the given values without one, and sets the values it names. A preset keeps the `adaptive` of the given values. Throws `std::invalid_argument` with the key for an unknown key, a wrong value and more lights than the budget.
     [[nodiscard]] static Quality3D read(const core::JsonReader& reader, const Quality3D& start, std::uint32_t budget);
 
     // Reads one of the values that a camera starts from, which the keys of the section and those of the quality share.
@@ -80,7 +105,10 @@ struct Quality3D {
     friend bool operator==(const Quality3D&, const Quality3D&) = default;
 
   private:
+    static constexpr float kMinAdaptiveScale = 0.25F;
+
     void readShadows(const core::JsonReader& reader);
+    void readAdaptive(const core::JsonReader& reader);
 };
 
 } // namespace haylen::graphics3d
