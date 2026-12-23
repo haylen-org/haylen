@@ -34,7 +34,7 @@ class ReflectionProbe3DBinding final {
     static int refreshReflectionProbe(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 19> kFields{"position", "rotation", "size", "captureOffset", "blendDistance", "boxProjection", "intensity", "priority", "resolution", "update", "updateInterval", "facesPerFrame", "layers", "captureLayers", "nearPlane", "farPlane", "clearColor", "visible", "environment"};
+    static constexpr std::array<std::string_view, 20> kFields{"position", "rotation", "size", "captureOffset", "blendDistance", "boxProjection", "intensity", "priority", "resolution", "update", "updateInterval", "facesPerFrame", "layers", "captureLayers", "nearPlane", "farPlane", "clearColor", "visible", "environment", "turnsEnvironment"};
 
     [[nodiscard]] static haylen::lighting3d::ReflectionProbe3D readOptions(lua_State* L, int index);
 

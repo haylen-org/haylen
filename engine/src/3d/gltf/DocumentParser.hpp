@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -103,6 +104,13 @@ class DocumentParser final {
     [[nodiscard]] bool readNodeFlag(const core::Json& extensions, std::string_view extension, std::string_view key, const std::string& owner) const;
 
     // Reads the lower levels of detail that `MSFT_lod` on an object names, each an object of the same list other than the object itself, or none without the extension.
+    [[nodiscard]] std::optional<Node::LightProbes> readLightProbes(const core::Json& extensions, const std::string& nodeOwner);
+    [[nodiscard]] std::optional<Node::ReflectionProbe> readReflectionProbe(const core::Json& extensions, const std::string& nodeOwner);
+    [[nodiscard]] math::Vec3 readBox(const core::Json& object, const std::string& owner);
+
+    // The side in pixels of the faces of a cube of light, a power of two, and the images of its faces.
+    [[nodiscard]] int readFaceSize(const core::Json& object, std::string_view key, const std::string& owner) const;
+    [[nodiscard]] std::array<std::size_t, 6> readFaces(const core::Json& list, std::string_view key, const std::string& owner) const;
     [[nodiscard]] std::vector<std::size_t> readLevels(const core::Json& extensions, const std::string& owner, std::size_t self, std::size_t count, std::string_view kind);
 
     // Reads the shares of the screen of `MSFT_screencoverage` in the extras of a node with levels of detail: the share below which each level but the lowest gives way to the next, from the highest, and one more below which the lowest gives way to nothing, each below 1 and below the one before it, down to 0 for a level that never gives way. The extension calls the shares a hint, so shares of another count or order stay out as a whole, as if the file held none, and the log says so.

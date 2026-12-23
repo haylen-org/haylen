@@ -8,7 +8,7 @@ from haylen.core.errors.invalid_option_error import InvalidOptionError
 
 
 class LightmapBake:
-    """Bakes the light of the scene that a glTF file of an app shows into lightmaps, in a file of its own beside the model, with the model tool of the desktop SDK."""
+    """Bakes the light of the scene that a glTF file of an app shows into lightmaps and probes, in a file of its own beside the model, with the model tool of the desktop SDK."""
 
     # The option of the tool for each number of a bake, with the least and the most that it takes.
     NUMBERS: ClassVar[dict[str, tuple[float, float]]] = {
@@ -18,8 +18,13 @@ class LightmapBake:
         "--bounces": (0, 64),
         "--light-radius": (0, 100),
         "--sky-intensity": (0, 1_000_000),
+        "--probe-spacing": (0.1, 100),
+        "--probe-resolution": (16, 512),
         "--threads": (1, 1024),
     }
+
+    # The options of the tool that stand alone.
+    FLAGS: ClassVar[tuple[str, ...]] = ("--directional", "--bicubic", "--light-probes", "--reflection-probes")
 
     def __init__(self, tool: ModelTool) -> None:
         self.tool = tool

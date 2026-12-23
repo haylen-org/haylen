@@ -7,20 +7,24 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "model/GltfRepacker.hpp"
 #include "model/LightmapCopies.hpp"
 #include "model/LightmapPages.hpp"
+#include "model/ProbeBaker.hpp"
+#include "model/ProbeRooms.hpp"
 #include "model/ShadowChannels.hpp"
 
 namespace haylen::tools::model {
 
-// Writes the lightmaps of a bake into a glTF file through the extension `HAYLEN_lightmap`: the pages as images that the materials name, the coordinates of the lightmaps as the second set of the meshes, and the place of each copy in its page on its node. The lights that the pages hold leave their nodes, and the extension names them. A reader without the extension draws the file with its own materials.
+// Writes the lightmaps of a bake into a glTF file through the extension `HAYLEN_lightmap`: the pages as images that the materials name, the coordinates of the lightmaps as the second set of the meshes, and the place of each copy in its page on its node. The lights that the pages hold leave their nodes, and the extension names them. The light probes and the reflection probes of the rooms become nodes of the scene through `HAYLEN_light_probes` and `HAYLEN_reflection_probe`. A reader without the extensions draws the file with its own materials.
 class LightmapFile final {
   public:
     // The bytes of the PNG images of a page: its light as RGBM up to the range, as `MeshTools3D::encodeLightmap` writes it, and the directions of the light and the shadow masks, empty for a bake without them.
@@ -37,6 +41,10 @@ class LightmapFile final {
         std::span<const LightmapCopies::Node> nodes{};
         const LightmapPages::Layout& layout;
         std::span<const Page> pages{};
+
+        // The baked light of the rooms, each of which becomes a node of the scene.
+        std::span<const ProbeBaker::Grid> grids{};
+        std::span<const ProbeBaker::Reflection> reflections{};
 
         // The nodes whose lights the pages hold, and the mixed lights, whose nodes keep them.
         std::span<const std::size_t> lights{};
@@ -63,6 +71,16 @@ class LightmapFile final {
     void addPlaces();
     void moveLights();
     void copyAnimations();
+    void addGrids();
+    [[nodiscard]] std::size_t addFloats(gltf::Accessor::Type type, std::size_t count, const std::vector<float>& values);
+    void addReflections();
+
+    // Adds a node at the root of the scene that holds an extension in the middle of a room.
+    void addRoom(std::string_view kind, const ProbeRooms::Room& room, std::string_view extension, core::Json value);
+
+    // Adds a PNG image and returns its place among the images.
+    [[nodiscard]] std::size_t addImage(const std::string& name, const std::vector<std::uint8_t>& image);
+    [[nodiscard]] static core::Json toJson(math::Vec3 value);
 
     // Gives the primitives of a mesh, in every variant, the materials of a page.
     void setMaterials(core::Json& mesh, std::size_t page);

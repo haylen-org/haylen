@@ -386,6 +386,27 @@ TEST_F(ReaderRulesTest, RefusesCopiesThatBreakTheirRules) {
     EXPECT_EQ(copies(turnFirstCopy), Problem::NotUnit);
 }
 
+// A grid of light probes holds nine colors for each probe, and the faces of a reflection probe are six images.
+TEST_F(ReaderRulesTest, RefusesProbesThatBreakTheirRules) {
+    // clang-format off
+    const auto grid = [](std::size_t colors) {
+        return [colors](test::GltfFiles::File& file) {
+            const std::vector<float> light(colors * 3);
+            const std::size_t accessor = test::GltfFiles::addAccessor(file, light, "VEC3", colors);
+            file.document["extensionsUsed"] = {"HAYLEN_light_probes"};
+            file.document["nodes"][0]["extensions"]["HAYLEN_light_probes"] = {{"size", {1.0, 1.0, 1.0}}, {"counts", {2, 2, 2}}, {"harmonics", accessor}};
+        };
+    };
+    const auto withoutImages = [](test::GltfFiles::File& file) {
+        file.document["extensionsUsed"] = {"HAYLEN_reflection_probe"};
+        file.document["nodes"][0]["extensions"]["HAYLEN_reflection_probe"] = {{"size", {1.0, 1.0, 1.0}}, {"resolution", 16}, {"faces", {0, 1, 2, 3, 4, 5}}};
+    };
+    // clang-format on
+    EXPECT_EQ(problemOf(grid(72)), std::nullopt);
+    EXPECT_EQ(problemOf(grid(71)), Problem::AttributeCount);
+    EXPECT_EQ(problemOf(withoutImages), Problem::InvalidIndex);
+}
+
 // Doubles come only from a file that requires `KHR_accessor_float64`, are never normalized and go only where floats go.
 TEST_F(ReaderRulesTest, RefusesDoublesThatBreakTheirRules) {
     const auto doubles = [](const Change& change) { return problemOfFile("float64.glb", change); };

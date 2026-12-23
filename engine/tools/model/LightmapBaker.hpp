@@ -25,6 +25,7 @@
 #include "model/LightmapPages.hpp"
 #include "model/LightmapRegion.hpp"
 #include "model/LightmapTexels.hpp"
+#include "model/ProbeBaker.hpp"
 #include "model/ShadowChannels.hpp"
 #include "model/StillNodes.hpp"
 
@@ -46,13 +47,19 @@ class LightmapBaker final {
         bool directional = false;
         bool bicubic = false;
 
+        // Whether the bake also makes the light for what moves, a grid of light probes with a probe at least every so many meters, and what the rooms look like for what mirrors them, a cube with so many pixels along each side of a face.
+        bool lightProbes = false;
+        float probeSpacing = 1.5F;
+        bool reflectionProbes = false;
+        std::uint32_t probeResolution = 128;
+
         // The threads that the bake runs on, every processor of the machine with 0. The light is the same for any count.
         std::uint32_t threads = 0;
 
         static void describe(core::TypeBuilder<Options>& type);
     };
 
-    // What to bake: the app folder, the model and the output in its content, the panorama of the content or the color that lights the scene from around it, in place of the image-based light of the file, the nodes that the app moves, the nodes whose lights stay out of the lightmaps and the nodes of the mixed lights, whose bounced light and shadows bake while the app draws their direct light.
+    // What to bake: the app folder, the model and the output in its content, the panorama of the content or the color that lights the scene from around it, in place of the image-based light of the file, the nodes that the app moves, the nodes of the rooms that take probes of their own in place of one box around the whole scene, the nodes whose lights stay out of the lightmaps and the nodes of the mixed lights, whose bounced light and shadows bake while the app draws their direct light.
     struct Request {
         std::filesystem::path app{};
         std::string model{};
@@ -60,11 +67,12 @@ class LightmapBaker final {
         std::string sky{};
         std::optional<math::Color> skyColor{};
         std::vector<std::string> moving{};
+        std::vector<std::string> rooms{};
         std::vector<std::string> realTime{};
         std::vector<std::string> mixed{};
         Options options{};
 
-        // Hears the share of the texels that are done, in percent, as it grows.
+        // Hears the share of the bake that is done, in percent, as it grows.
         std::function<void(int percent)> progress{};
     };
 
@@ -74,17 +82,18 @@ class LightmapBaker final {
         std::size_t mixed = 0;
         std::size_t texels = 0;
         std::vector<LightmapPages::Size> pages{};
+
+        // The probes that the bake made, by the names of their rooms, whose light is in the file.
+        std::vector<ProbeBaker::Grid> grids{};
+        std::vector<ProbeBaker::Reflection> reflections{};
         std::vector<LightmapCopies::Skipped> skipped{};
         std::size_t bytes = 0;
     };
 
-    // Throws `std::invalid_argument` with a sentence that names the file for an output that is no glTF file beside the model, for a model that holds lightmaps already or shows no mesh that takes one, and for a mesh that does not fit a page.
+    // Throws `std::invalid_argument` with a sentence that names the file for an output that is no glTF file beside the model, for a model that holds lightmaps already or shows no mesh that takes one, and for a mesh that does not fit a page or a room that does not fit a grid of probes.
     [[nodiscard]] static Result bake(const Request& request);
 
   private:
-    // The share of the rays of a texel that meet the back of a wall from which on the texel lies inside it.
-    static constexpr float kInside = 0.5F;
-
     // The nodes whose lights bake whole, the mixed lights by their nodes, and all of them in the scene.
     struct Lights {
         std::vector<std::size_t> nodes{};
@@ -103,6 +112,8 @@ class LightmapBaker final {
 
     static void checkRequest(const Request& request);
     static void checkSource(const gltf::Document& document);
+    [[nodiscard]] static ProbeBaker::Options getProbeOptions(const Options& options) noexcept;
+    [[nodiscard]] static unsigned getThreads(const Options& options) noexcept;
 
     // Marks the nodes of the names in a list of every node of the file.
     [[nodiscard]] static std::vector<bool> findLights(const gltf::Document& document, const std::vector<std::string>& names);
@@ -119,7 +130,7 @@ class LightmapBaker final {
 
     // The share of the direct light of the mixed lights of each channel that reaches the points of a texel, 0 where none of them shines.
     [[nodiscard]] math::Vec4 getMask(std::span<const LightmapTexels::Surface> points, std::uint32_t seed) const;
-    void report(std::size_t texels);
+    void report(std::size_t finished);
 
     // Writes a finished region into a page, with the border around it.
     static void place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page);
@@ -133,6 +144,9 @@ class LightmapBaker final {
     std::span<const ShadowChannels::Light> mixed;
     std::vector<LightTracer> tracers;
     std::size_t texels = 0;
+
+    // The texels of the bake with what the probes take, and those that are done.
+    std::size_t work = 0;
     std::size_t done = 0;
     int percent = 0;
 };

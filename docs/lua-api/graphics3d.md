@@ -1212,6 +1212,7 @@ The properties of the `reflectionProbe3d` component, which `node:addComponent('r
 | `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws. |
 | `farPlane` | number | `100` | The farthest distance in meters that a capture draws. |
 | `clearColor` | Color | black | The color behind the surfaces of a capture in a world without an environment. |
+| `turnsEnvironment` | boolean | `false` | Whether the environment that the probe shows instead of a capture turns with the box. |
 | `visible` | boolean | `true` | Whether the probe gives its light while its node is on. |
 
 ### The light probe grid component
@@ -5929,6 +5930,7 @@ A reflection probe of a render world, which keeps its world alive and lets the s
 | `farPlane` | number | `100` | The farthest distance in meters that a capture draws. Planes out of order raise `The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.` |
 | `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The clear color of a reflection probe must hold finite numbers.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The sky that the probe shows instead of a capture of the world. |
+| `turnsEnvironment` | boolean | `false` | Whether that sky turns with the box, as [baked reflections](../3d/reflection-probes.md#baked-reflections) do. |
 | `visible` | boolean | `true` | Whether the probe gives its light. |
 | `valid` | boolean | | Whether it is still in its world. |
 

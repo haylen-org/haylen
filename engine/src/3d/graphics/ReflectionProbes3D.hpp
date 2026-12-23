@@ -103,12 +103,13 @@ class ReflectionProbes3D final {
         }
     };
 
-    // The environment of a probe that captures nothing, as its light holds it.
+    // The environment of a probe that captures nothing, as its light holds it, with the turn of the box that it follows.
     struct Source {
         std::uint32_t id = 0;
         std::uint32_t version = 0;
         std::uint32_t revision = 0;
         bool complete = false;
+        math::Quat turn = math::Quat::identity();
 
         friend bool operator==(const Source&, const Source&) = default;
     };

@@ -116,7 +116,11 @@ class GltfRepacker final {
     void renameSkins();
     void renameAnimations();
     void renameInstances();
+
+    // Leaves the nodes that a preparation added after those of the document, whose probes name the accessors that `add` returned.
+    void renameProbes();
     void renameImages();
+    void renameFaces(const std::vector<std::size_t>& places);
 
     // Gives the items of a list of an extension of the document, such as its videos, the new places of the buffer views that they take as a whole.
     void renameResources(std::string_view extension, std::string_view list);

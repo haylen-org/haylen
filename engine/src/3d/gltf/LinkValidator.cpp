@@ -409,6 +409,7 @@ void LinkValidator::validateNodes() {
 
     for (std::size_t index = 0; index < nodes.size(); ++index) {
         const Node& node = nodes[index];
+        validateProbes(node, index);
         if (!node.mesh) {
             continue;
         }
@@ -454,6 +455,47 @@ void LinkValidator::validateInstances(const Node& node, std::size_t index) {
 
         count = elements;
         useAccessorView(attribute.accessor, ViewUse::Vertices, attributeOwner);
+    }
+}
+
+// The light of a grid gives nine colors for each probe, and its weights one number.
+void LinkValidator::validateProbes(const Node& node, std::size_t index) {
+    if (node.reflectionProbe) {
+        validateFaces(node.reflectionProbe->faces, "the reflection probe of node " + std::to_string(index));
+    }
+
+    if (!node.lightProbes) {
+        return;
+    }
+
+    const Node::LightProbes& probes = *node.lightProbes;
+    const std::uint64_t count = std::uint64_t{probes.counts[0]} * probes.counts[1] * probes.counts[2];
+    const std::string owner = "the light probes of node " + std::to_string(index);
+    const std::string harmonicsOwner = "the harmonics of " + owner;
+    requireFormat(probes.harmonics, {{Type::Vec3, Component::Float, false}}, harmonicsOwner);
+    useAccessorView(probes.harmonics, ViewUse::Other, harmonicsOwner);
+    if (document.accessors[probes.harmonics].count != count * Node::kProbeHarmonics) {
+        diagnostics.invalid(Problem::AttributeCount, harmonicsOwner + " do not hold " + std::to_string(Node::kProbeHarmonics) + " colors for each of its " + std::to_string(count) + " probes");
+    }
+
+    if (!probes.weights) {
+        return;
+    }
+
+    const std::string weightsOwner = "the weights of " + owner;
+    requireFormat(*probes.weights, {{Type::Scalar, Component::Float, false}}, weightsOwner);
+    useAccessorView(*probes.weights, ViewUse::Other, weightsOwner);
+    if (document.accessors[*probes.weights].count != count) {
+        diagnostics.invalid(Problem::AttributeCount, weightsOwner + " do not hold one number for each of its " + std::to_string(count) + " probes");
+    }
+}
+
+void LinkValidator::validateFaces(const std::array<std::size_t, 6>& faces, const std::string& owner) const {
+    for (const std::size_t image : faces) {
+        const std::string& mimeType = document.images[image].mimeType;
+        if (!mimeType.empty() && mimeType != "image/png" && mimeType != "image/jpeg") {
+            diagnostics.invalid(Problem::InvalidImage, owner + " takes image " + std::to_string(image) + " of the media type \"" + mimeType + "\" as a face, which takes only PNG and JPEG images");
+        }
     }
 }
 
@@ -745,12 +787,7 @@ void LinkValidator::validateImageLights() {
     for (std::size_t index = 0; index < document.imageLights.size(); ++index) {
         const std::string owner = Diagnostics::item("image light", index);
         for (const std::array<std::size_t, 6>& faces : document.imageLights[index].specularImages) {
-            for (const std::size_t image : faces) {
-                const std::string& mimeType = document.images[image].mimeType;
-                if (!mimeType.empty() && mimeType != "image/png" && mimeType != "image/jpeg") {
-                    diagnostics.invalid(Problem::InvalidImage, owner + " takes image " + std::to_string(image) + " of the media type \"" + mimeType + "\" as a face, which takes only PNG and JPEG images");
-                }
-            }
+            validateFaces(faces, owner);
         }
     }
 }

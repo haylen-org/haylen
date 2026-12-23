@@ -271,7 +271,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         }
     }
 
-    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior, .lines = lines, .points = points};
+    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior, .lines = lines, .points = points, .lightProbeGrid = lightProbeGrid, .reflectionProbe = reflectionProbe};
     media = std::make_unique<ModelMedia3D>(engine, audio::MixerClient(mixerObject));
     copies = std::make_unique<ModelCopies3D>(types, *media);
     behavior->setCopies(copies.get(), media.get(), types);

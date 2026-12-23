@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -128,7 +129,8 @@ class GltfBinding final {
     // Pushes the table of an object of a list of the graph, its name and its index, or nil for no object.
     static void pushReference(lua_State* L, int graph, const char* list, std::optional<std::size_t> index);
     static void setReference(lua_State* L, int graph, const char* key, const char* list, std::optional<std::size_t> index);
-    static void setIndices(lua_State* L, int graph, const char* key, const char* list, const std::vector<std::size_t>& indices);
+    static void pushIndices(lua_State* L, int graph, const char* list, std::span<const std::size_t> indices);
+    static void setIndices(lua_State* L, int graph, const char* key, const char* list, std::span<const std::size_t> indices);
     static void setAttributes(lua_State* L, int graph, const char* key, const std::vector<haylen::gltf::Mesh::Attribute>& attributes);
     static void setTextureInfo(lua_State* L, int graph, const char* key, const std::optional<haylen::gltf::Material::TextureInfo>& texture);
     static void setJson(lua_State* L, const char* key, const haylen::core::Json& value);

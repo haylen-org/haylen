@@ -34,6 +34,8 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Handle.hpp"
@@ -889,6 +891,48 @@ TEST_F(Model3DTest, GivesTheImageLightOfItsSceneAsAnEnvironment) {
     EXPECT_EQ(options.resolution, 16);
     EXPECT_TRUE(options.faces[0] == model.getTextures()[light.faces[0]]);
     EXPECT_FALSE(load("cube.glb").getEnvironment());
+}
+
+// The probes that a bake left in a file light and mirror every copy of the model, and what a reflection probe shows turns with the copy.
+TEST_F(Model3DTest, GivesTheBakedProbesOfItsFileToItsNodes) {
+    test::GltfFiles::File file = unpack("image-light.glb");
+    core::Json& document = file.document;
+    std::vector<float> values(std::size_t{8} * 9 * 3);
+    for (std::size_t value = 0; value < values.size(); ++value) {
+        values[value] = static_cast<float>(value);
+    }
+
+    const std::size_t light = test::GltfFiles::addAccessor(file, values, "VEC3", values.size() / 3);
+    document["extensionsUsed"] = {"EXT_lights_image_based", "HAYLEN_light_probes", "HAYLEN_reflection_probe"};
+    // clang-format off
+    document["nodes"].push_back(core::Json::parse(R"({"name": "Room", "extensions": {
+        "HAYLEN_light_probes": {"size": [4, 3, 5], "counts": [2, 2, 2], "blendDistance": 0.25},
+        "HAYLEN_reflection_probe": {"size": [4, 3, 5], "captureOffset": [0.5, 0, -1], "blendDistance": 0.25, "resolution": 16, "faces": [0, 1, 2, 3, 4, 5], "intensity": 1.5}
+    }})"));
+    // clang-format on
+    document["nodes"][1]["extensions"]["HAYLEN_light_probes"]["harmonics"] = light;
+    document["scenes"][0]["nodes"].push_back(1);
+    app.package().setFile("content/room.glb", test::GltfFiles::glb(file));
+    const Model3D model = load("room.glb");
+    const nodes3d::Node3D room = graphics().instantiate(model, *tree, {}, {}).find("Room");
+
+    const lighting3d::LightProbeGrid3D grid = graphics().getLightProbeGrid(room.findComponent(graphics().getLightProbeGridType()));
+    EXPECT_EQ(grid.size, (math::Vec3{4.0F, 3.0F, 5.0F}));
+    EXPECT_EQ(grid.blendDistance, 0.25F);
+    ASSERT_TRUE(grid.probes);
+    EXPECT_EQ(grid.probes->getHarmonics()[1].colors[2], (math::Vec3{33.0F, 34.0F, 35.0F}));
+
+    const lighting3d::ReflectionProbe3D probe = graphics().getReflectionProbe(room.findComponent(graphics().getReflectionProbeType()));
+    EXPECT_EQ(probe.size, (math::Vec3{4.0F, 3.0F, 5.0F}));
+    EXPECT_EQ(probe.captureOffset, (math::Vec3{0.5F, 0.0F, -1.0F}));
+    EXPECT_EQ(probe.blendDistance, 0.25F);
+    EXPECT_TRUE(probe.turnsEnvironment);
+    ASSERT_TRUE(probe.environment);
+    const lighting3d::Environment3D::Options& shown = probe.environment->getOptions();
+    EXPECT_EQ(shown.sky, lighting3d::Environment3D::Sky::Faces);
+    EXPECT_EQ(shown.intensity, 1.5F);
+    EXPECT_EQ(shown.resolution, 16);
+    EXPECT_TRUE(shown.faces[5] == model.getTextures().back());
 }
 
 // The copies of a node of `EXT_mesh_gpu_instancing` become the batch of its mesh component, each its translation times its rotation times its scale in the space of the node, and the app takes the batch back.

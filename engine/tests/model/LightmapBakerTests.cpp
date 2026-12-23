@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -14,13 +15,18 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/GltfEnvironment3D.hpp"
+#include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightHarmonics3D.hpp"
+#include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -76,8 +82,24 @@ class LightmapBakerTest : public ::testing::Test {
         app.write("haylen.json", R"({"name": "Lightmap Test", "identifier": "com.haylen.app.lightmap"})");
     }
 
-    // Writes a room of the squares as the mesh of node 0, with the light at the place of node 1.
-    void write(const std::vector<Square>& squares, math::Vec3 light) {
+    // The six walls of a cube around the origin, that far from it, which face its middle or away from it.
+    [[nodiscard]] static std::vector<Square> makeWalls(float reach, bool inward) {
+        std::vector<Square> walls;
+        for (const math::Vec3& axis : {math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}}) {
+            const math::Vec3 across = math::Vec3{axis.y, axis.z, axis.x} * (2.0F * reach);
+            const math::Vec3 down = math::Vec3{axis.z, axis.x, axis.y} * (2.0F * reach);
+            for (const float side : {-1.0F, 1.0F}) {
+                const math::Vec3 corner = axis * (side * reach) - (across + down) * 0.5F;
+                const bool along = inward == (side > 0.0F);
+                walls.push_back({.corner = corner, .across = along ? across : down, .down = along ? down : across});
+            }
+        }
+
+        return walls;
+    }
+
+    // Writes a room of the squares as the mesh of node 0, with the light at the place of node 1. The squares give off light of the glow, and the rotation turns the node of the room.
+    void write(const std::vector<Square>& squares, math::Vec3 light, float glow = 0.0F, const math::Quat& rotation = math::Quat::identity()) {
         std::vector<float> positions;
         std::vector<float> normals;
         std::vector<std::uint16_t> indices;
@@ -101,8 +123,8 @@ class LightmapBakerTest : public ::testing::Test {
         test::GltfFiles::File file;
         file.document = {{"asset", {{"version", "2.0"}}}, {"scene", 0}, {"scenes", {{{"nodes", {0, 1}}}}}, {"extensionsUsed", {"KHR_lights_punctual"}}};
         file.document["extensions"]["KHR_lights_punctual"]["lights"] = {{{"type", "point"}, {"intensity", 1.0}}};
-        file.document["nodes"] = {{{"name", "Room"}, {"mesh", 0}}, {{"name", "Lamp"}, {"translation", {light.x, light.y, light.z}}, {"extensions", {{"KHR_lights_punctual", {{"light", 0}}}}}}};
-        file.document["materials"] = {{{"pbrMetallicRoughness", {{"baseColorFactor", {0.5, 0.5, 0.5, 1.0}}, {"metallicFactor", 0.0}}}}};
+        file.document["nodes"] = {{{"name", "Room"}, {"mesh", 0}, {"rotation", {rotation.x, rotation.y, rotation.z, rotation.w}}}, {{"name", "Lamp"}, {"translation", {light.x, light.y, light.z}}, {"extensions", {{"KHR_lights_punctual", {{"light", 0}}}}}}};
+        file.document["materials"] = {{{"pbrMetallicRoughness", {{"baseColorFactor", {0.5, 0.5, 0.5, 1.0}}, {"metallicFactor", 0.0}}}, {"emissiveFactor", {glow, glow, glow}}}};
         const std::size_t position = test::GltfFiles::addAccessor(file, positions, "VEC3", positions.size() / 3);
         file.document["accessors"][position]["min"] = {lowest.x, lowest.y, lowest.z};
         file.document["accessors"][position]["max"] = {highest.x, highest.y, highest.z};
@@ -129,6 +151,20 @@ class LightmapBakerTest : public ::testing::Test {
         return {.model = graphics3d::ModelData3D::fromGltf(gltf::Reader::read(*package, model), {}, graphics::ImageDecoders{}, {})};
     }
 
+    // The light of the six faces of the one reflection probe of a baked file, four numbers a pixel, times its intensity.
+    [[nodiscard]] std::array<std::vector<float>, 6> readReflection(std::string_view model) const {
+        const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+        const gltf::Document document = gltf::Reader::read(*package, model);
+        const gltf::Node::ReflectionProbe& probe = document.nodes.back().reflectionProbe.value();
+        std::array<std::vector<float>, 6> faces;
+        for (std::size_t face = 0; face < faces.size(); ++face) {
+            faces[face] = graphics3d::GltfEnvironment3D::readFaceLight(document, graphics::ImageDecoders{}, probe.faces[face], probe.resolution);
+            std::ranges::for_each(faces[face], [&probe](float& value) { value *= probe.intensity; });
+        }
+
+        return faces;
+    }
+
     [[nodiscard]] std::string readFile(std::string_view model) const {
         std::ifstream stream(app.getPath() / "content" / model, std::ios::binary);
         return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
@@ -141,9 +177,7 @@ class LightmapBakerTest : public ::testing::Test {
 
 // The walls of a closed room take all the light of its lamp, `4 * pi` lumens, and what each bounce scatters, so walls of 24 square meters that scatter half of it hold twice the light that reaches them first.
 TEST_F(LightmapBakerTest, KeepsTheLightOfAClosedRoom) {
-    const std::vector<Square> walls{
-        {.corner = {-1.0F, -1.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, 1.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 0.0F, 2.0F}}, {.corner = {-1.0F, -1.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 2.0F, 0.0F}}, {.corner = {-1.0F, -1.0F, 1.0F}, .across = {0.0F, 2.0F, 0.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, -1.0F, -1.0F}, .across = {0.0F, 2.0F, 0.0F}, .down = {0.0F, 0.0F, 2.0F}}, {.corner = {1.0F, -1.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {0.0F, 2.0F, 0.0F}},
-    };
+    const std::vector<Square> walls = makeWalls(1.0F, true);
     write(walls, {0.2F, 0.1F, -0.1F});
     const std::string source = readFile("models/room.glb");
     for (const auto& [bounces, factor] : {std::pair{"0", 1.0F}, std::pair{"16", 2.0F}}) {
@@ -226,10 +260,72 @@ TEST_F(LightmapBakerTest, KeepsWhereTheLightComesFrom) {
     }
 }
 
+// Every direction in a closed room whose walls glow and scatter half of the light shows twice the glow, wherever the eye stands. The faces of the box are the walls that the room shows, not the outside of them.
+TEST_F(LightmapBakerTest, BakesTheLightOfARoomForWhatMovesInIt) {
+    std::vector<Square> squares = makeWalls(1.5F, true);
+    const std::vector<Square> outside = makeWalls(1.8F, false);
+    squares.insert(squares.end(), outside.begin(), outside.end());
+    write(squares, {0.2F, 0.1F, -0.1F}, 0.25F);
+    ASSERT_EQ(run("models/lit.glb", {"--density", "1", "--samples", "256", "--bounces", "16", "--real-time", "Lamp", "--light-probes", "--reflection-probes", "--probe-resolution", "16", "--room", "Room"}), 0) << errors.str();
+    EXPECT_NE(output.str().find("Baked 3 by 3 by 3 light probes in the room \"Room\", a box of 3.0 by 3.0 by 3.0 meters."), std::string::npos) << output.str();
+    const Lit lit = read("models/lit.glb");
+    ASSERT_EQ(lit.model.nodes.size(), 4U);
+    ASSERT_TRUE(lit.model.nodes[2].lightProbes);
+    const lighting3d::LightProbes3D& probes = lit.model.nodes[2].lightProbes->probes.value();
+    EXPECT_EQ(std::ranges::count(probes.getWeights(), 1.0F), 27);
+    float sum = 0.0F;
+    for (const lighting3d::LightHarmonics3D& probe : probes.getHarmonics()) {
+        for (const math::Vec3& normal : {math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, -1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}}) {
+            const float illuminance = probe.getIlluminance(normal).y;
+            EXPECT_NEAR(illuminance, std::numbers::pi_v<float> * 0.5F, 0.1F);
+            sum += illuminance;
+        }
+    }
+
+    EXPECT_NEAR(sum / (27.0F * 3.0F), std::numbers::pi_v<float> * 0.5F, 0.01F);
+
+    for (const std::vector<float>& face : readReflection("models/lit.glb")) {
+        for (std::size_t pixel = 0; pixel < face.size(); pixel += 4) {
+            ASSERT_NEAR(face[pixel], 0.5F, 0.02F) << pixel / 4;
+        }
+    }
+
+    // The app draws the direct light of a mixed lamp on what moves, so the probes leave it out.
+    write(makeWalls(1.5F, true), {0.2F, 0.1F, -0.1F});
+    ASSERT_EQ(run("models/mixed.glb", {"--density", "1", "--samples", "64", "--bounces", "0", "--mixed", "Lamp", "--light-probes"}), 0) << errors.str();
+    EXPECT_EQ(read("models/mixed.glb").model.nodes[2].lightProbes->probes->getHarmonics()[0], lighting3d::LightHarmonics3D{});
+}
+
+// A glowing board stands up and to the right of the middle of each face, as a camera inside a turned room sees it, so a face that is turned, mirrored or swapped shows it elsewhere.
+TEST_F(LightmapBakerTest, ShowsEachSideOfARoomInItsFaceOfTheReflection) {
+    struct View {
+        math::Vec3 forward{};
+        math::Vec3 up{};
+    };
+
+    const std::array<View, 6> views{{{{1.0F, 0.0F, 0.0F}, math::Vec3::up()}, {{-1.0F, 0.0F, 0.0F}, math::Vec3::up()}, {{0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}}, {{0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}, {{0.0F, 0.0F, 1.0F}, math::Vec3::up()}, {{0.0F, 0.0F, -1.0F}, math::Vec3::up()}}};
+    std::vector<Square> boards;
+    for (const auto& [forward, up] : views) {
+        const math::Vec3 right = math::Vec3::cross(forward, up);
+        boards.push_back({.corner = forward * 2.0F + right * 0.6F + up * 0.6F, .across = right * 0.8F, .down = up * 0.8F});
+    }
+
+    write(boards, {}, 1.0F, math::Quat::fromAxisAngle({1.0F, 2.0F, 3.0F}, 0.7F));
+    ASSERT_EQ(run("models/lit.glb", {"--density", "1", "--samples", "64", "--bounces", "0", "--real-time", "Lamp", "--reflection-probes", "--probe-resolution", "16", "--room", "Room"}), 0) << errors.str();
+    const std::array<std::vector<float>, 6> faces = readReflection("models/lit.glb");
+    for (std::size_t face = 0; face < faces.size(); ++face) {
+        for (const std::size_t row : {4U, 11U}) {
+            for (const std::size_t column : {4U, 11U}) {
+                EXPECT_EQ(faces[face][(row * 16 + column) * 4] > 0.5F, row == 4U && column == 11U) << "Face " << face << ", row " << row << ", column " << column;
+            }
+        }
+    }
+}
+
 TEST_F(LightmapBakerTest, WritesTheSameBytesOnAnyCountOfThreads) {
     write({{.corner = {-1.0F, 0.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, 0.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 2.0F, 0.0F}}}, {0.0F, 1.0F, 0.0F});
-    ASSERT_EQ(run("models/one.glb", {"--threads", "1", "--sky-color", "#87B5E0", "--directional"}), 0) << errors.str();
-    ASSERT_EQ(run("models/many.glb", {"--threads", "7", "--sky-color", "#87B5E0", "--directional"}), 0) << errors.str();
+    ASSERT_EQ(run("models/one.glb", {"--threads", "1", "--sky-color", "#87B5E0", "--directional", "--light-probes", "--reflection-probes", "--probe-resolution", "16"}), 0) << errors.str();
+    ASSERT_EQ(run("models/many.glb", {"--threads", "7", "--sky-color", "#87B5E0", "--directional", "--light-probes", "--reflection-probes", "--probe-resolution", "16"}), 0) << errors.str();
     EXPECT_TRUE(readFile("models/one.glb") == readFile("models/many.glb"));
 
     // A lit scene lost the lights that it was baked from, so it bakes no more.

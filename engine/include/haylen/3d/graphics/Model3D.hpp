@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -60,6 +61,8 @@ class Model3D final {
         void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
         [[nodiscard]] std::vector<Material3D> getSlots(std::span<const std::optional<std::size_t>> slotMaterials);
         [[nodiscard]] lighting3d::Environment3D makeEnvironment(const ModelData3D::Environment& environment) const;
+        [[nodiscard]] lighting3d::Environment3D makeReflections(const ModelData3D::Reflections& reflections) const;
+        void setFaces(lighting3d::Environment3D::Options& options, const std::array<std::size_t, 6>& faces) const;
 
         const ModelData3D* data;
         bool keepContent = true;

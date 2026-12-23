@@ -7,6 +7,7 @@
 
 #include "common/CommandLine.hpp"
 #include "model/ClipPreparer.hpp"
+#include "model/ProbeRooms.hpp"
 
 namespace haylen::tools::model {
 
@@ -25,6 +26,9 @@ class ModelTool final {
     void runFracture(common::CommandLine& arguments);
     void runImpostors(common::CommandLine& arguments);
     void runLightmaps(common::CommandLine& arguments);
+
+    // Where the probes of a room stand and how large their box is, as the end of a sentence.
+    [[nodiscard]] static std::string describeRoom(const ProbeRooms::Room& room);
     void runPrepare(common::CommandLine& arguments);
     void runTexture(common::CommandLine& arguments);
     void runVertexAnimation(common::CommandLine& arguments);

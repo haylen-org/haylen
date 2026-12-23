@@ -71,11 +71,14 @@ class BakeScene final {
     // The first surface that a ray meets, past those that it goes through: the holes of masked surfaces, blended ones as often as their alpha lets it, and transmissive ones, whose color tints what the ray brings back. The seed decides what a ray goes through.
     [[nodiscard]] std::optional<Hit> trace(math::Ray3D ray, std::uint32_t seed, math::Vec3& tint) const;
 
+    // Whether the ray met the back of a surface that shows none, so it started inside a wall.
+    [[nodiscard]] bool isInside(const Hit& hit) const noexcept;
+
     // The share of each color of light that comes through along a ray, 0 for a ray that a surface stops.
     [[nodiscard]] math::Vec3 getPassage(math::Ray3D ray, std::uint32_t seed) const;
 
-    // What the surface shows at a hit, blurred over the part of it that a ray after that distance stands for.
-    [[nodiscard]] ModelSurfaces::Look getLook(const Hit& hit) const;
+    // What the surface shows at a hit, blurred over the part of it that the ray stands for, by the steradians that the ray covers.
+    [[nodiscard]] ModelSurfaces::Look getLook(const Hit& hit, float solidAngle) const;
 
     // The light of a light at a point whose surface faces along the normal, from the point of the source of the light that the numbers pick, or nothing for a point that it does not reach.
     [[nodiscard]] static std::optional<Reach> illuminate(const lighting3d::Light3D& light, math::Vec3 point, math::Vec3 normal, math::Vec2 numbers);
@@ -88,9 +91,6 @@ class BakeScene final {
   private:
     // The most surfaces that one ray goes through before the next one stops it.
     static constexpr int kMaxLayers = 32;
-
-    // The share of the square of its distance that the look of a hit averages over.
-    static constexpr float kFootprint = 0.01F;
 
     [[nodiscard]] static spatial3d::MeshBvh makeTree(const ModelSurfaces& model);
     void collectGlow();

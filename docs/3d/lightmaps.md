@@ -1,6 +1,6 @@
 # 💡 3D lightmaps
 
-This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line, which things take a lightmap, what stays real time, how one material lights many copies and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
+This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line, which things take a lightmap, what stays real time, how one material lights many copies, how the same bake lights what moves and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
 
 ## Why a lightmap
 
@@ -62,7 +62,7 @@ A mesh takes a lightmap when it stands still, a material of it is lit and it has
 - What the app moves. The bake cannot see the code of the app or the [behavior graphs](behaviors.md) of a file, so name those nodes with `--moving`, such as `--moving "Front door"`. The option repeats.
 - Meshes whose material has a surface shader of its own or is an [impostor](surfaces.md#impostors), which read no lightmap.
 
-What stays out throws no baked shadow and no baked light either, since it will stand elsewhere later. It takes the light of the world while the app runs: the lights that stayed, the ambient light and the [light probes](light-probes.md) around it.
+What stays out throws no baked shadow and no baked light either, since it will stand elsewhere later. It takes the light of the world while the app runs: the lights that stayed, the ambient light and the [light probes](#light-for-what-moves) around it.
 
 A light whose intensity, color or place an animation changes stays in real time by itself. Name a light that the app switches with `--real-time`, such as `--real-time Lamp`.
 
@@ -98,6 +98,39 @@ Three more limits hold:
 - A mixed light casts its other shadows by the [shadow method](lighting.md#shadow-volumes) `'map'`. Another method raises an error.
 
 The option `shadowMask` of a [light](../lua-api/graphics3d.md#lightinstance3d) names its channel, `'red'`, `'green'`, `'blue'` or `'alpha'`, and the option `shadowMask` of a [material](materials.md#relief-details-and-baked-light) its image. A model sets both.
+
+## Light for what moves
+
+A walker takes no lightmap, since each step puts it in other light. The same command bakes two more things into the file for it:
+
+```sh
+haylen app bake lightmaps samples/my-game --model models/house.glb --light-probes --reflection-probes --room Kitchen --room Hall
+```
+
+- The option `--light-probes` bakes a [grid of light probes](light-probes.md). A character, a door or a particle that takes light then takes the light of the place where it is, such as the red that the wall beside it throws back.
+- The option `--reflection-probes` bakes what a room looks like into a [reflection probe](reflection-probes.md#baked-reflections). A smooth floor, a car or a glass then mirrors the room and not the sky.
+
+Name each room with `--room`, by the node that holds its walls. The option repeats. The bake looks for the walls from a clear place in the room and lays the box of the probes against them, so the light of one room ends within 25 centimeters past its walls, about their thickness, and a floor mirrors the walls where they stand. A chair in front of a wall or a window in it does not move the box. Without `--room`, one box stands around the whole scene, which fits a yard or a level of one hall.
+
+```text
+Baked 5 by 3 by 6 light probes in the room "Kitchen", a box of 5.6 by 2.8 by 7.1 meters.
+Baked a reflection probe with faces of 128 pixels in the room "Kitchen", a box of 5.6 by 2.8 by 7.1 meters.
+```
+
+The probes of a grid stand at most `--probe-spacing` meters apart, 1.5 by default. A probe that ends up inside a wall or a cupboard counts for nothing, and the light there comes from the probes beside it. A grid holds at most 64 probes along an axis and 16384 in all, and a room that takes more stops the bake with the numbers of the room. The option `--probe-resolution` is the side of a face of a reflection probe in pixels, 128 by default. Raise it to 256 for a room with a mirror.
+
+The app loads the file as before. Each room becomes a node of the model, with a `lightProbeGrid3d` or a `reflectionProbe3d` component, so nothing captures the world while the app runs:
+
+```lua
+local house = graphics3d.instantiate(assets.load('model3d', 'models/house-lit.glb'), tree)
+house:find('Light probes of Kitchen'):component('lightProbeGrid3d'):set('intensity', 1.2)
+```
+
+Three things to know:
+
+- The grid holds the bounced light and the direct light of the baked lamps. It leaves out the direct light of a [mixed light](#mixed-lights), which the renderer draws on a walker itself.
+- The baked lamps give a walker soft light without a shadow of its own on the floor. Make the lamp mixed whose shadow matters.
+- What moves is in neither of them, so no mirror shows the walkers. The [reflections of the screen](post-processing.md) add them where the view sees them.
 
 ## Normal maps in baked light
 
@@ -142,6 +175,8 @@ The image holds light as RGBM: the light is the color times the fourth power of 
 - The layers of a map texture share one size. A material with a lightmap and other maps, such as a clear coat, therefore keeps all of them at the size of the largest one.
 - A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density. The option `--directional` adds a second image of that size, and mixed lights a third one.
 - Each of the three images takes one read for a pixel, or four with `--bicubic`, so a lit pixel reads from 1 to 12 texels of baked light.
+- A light probe takes 108 bytes in the file, and a reflection probe of 128 pixels the PNG images of its six faces. The probes cost a frame what [light probes](light-probes.md#what-a-grid-costs) and [reflection probes](reflection-probes.md#what-probes-cost) cost that the app adds itself, without their captures.
+- A light probe takes the bake as long as 16 texels, and a reflection probe as long as the pixels of its faces.
 - The bake holds each page in full precision, which takes 64 MiB on the machine that bakes for a page of 2048 texels and 1 GiB for one of 8192, and several times that while it finishes a mesh that fills such a page alone.
 - The vertex stage reads one texel for each vertex of a copy that has a place of its own.
 - The lightmaps of the file are PNG images, which the build leaves as they are: a profile of [`models`](models.md#images) skips the ones inside the file, and a rule of `textures` skips the ones that a `.gltf` file names beside it. The compressed formats of a profile, UASTC, ETC1S, ASTC and BC7, store blocks of 4 by 4 texels. A small error of the alpha changes the light four times as much, so dark corners would show blocks up to 30 percent too bright or too dark.

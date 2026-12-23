@@ -129,6 +129,16 @@ void ImagePreparer::findUses() {
         }
     }
 
+    for (const gltf::Node& node : document.nodes) {
+        if (!node.reflectionProbe) {
+            continue;
+        }
+
+        for (const std::size_t image : node.reflectionProbe->faces) {
+            uses[image].pixels = true;
+        }
+    }
+
     const core::Json* procedurals = document.extensions.is_object() && document.extensions.contains("KHR_texture_procedurals") ? &document.extensions["KHR_texture_procedurals"] : nullptr;
     if (procedurals == nullptr) {
         return;

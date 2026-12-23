@@ -71,6 +71,9 @@ struct ReflectionProbe3D {
     // The sky that the probe shows instead of a capture of the world, such as a cube that an artist made or that a tool baked. Its reflection intensity and its rotation apply, and the probe captures nothing.
     std::optional<Environment3D> environment{};
 
+    // Whether that sky turns with the box, as what a tool baked along the axes of a room does when the room turns, while the sky of the world outside stays where it is.
+    bool turnsEnvironment = false;
+
     bool visible = true;
 
     friend bool operator==(const ReflectionProbe3D&, const ReflectionProbe3D&) = default;

@@ -139,6 +139,10 @@ std::optional<BakeScene::Hit> BakeScene::trace(math::Ray3D ray, std::uint32_t se
     return std::nullopt;
 }
 
+bool BakeScene::isInside(const Hit& hit) const noexcept {
+    return !hit.front && !surfaces.isDoubleSided(surfaces.getTriangles()[hit.triangle]);
+}
+
 math::Vec3 BakeScene::getPassage(math::Ray3D ray, std::uint32_t seed) const {
     math::Vec3 tint{1.0F, 1.0F, 1.0F};
     if (solid) {
@@ -148,8 +152,8 @@ math::Vec3 BakeScene::getPassage(math::Ray3D ray, std::uint32_t seed) const {
     return trace(ray, seed, tint) ? math::Vec3{} : tint;
 }
 
-ModelSurfaces::Look BakeScene::getLook(const Hit& hit) const {
-    const float footprint = std::max(hit.distance * hit.distance * kFootprint, 1.0e-12F);
+ModelSurfaces::Look BakeScene::getLook(const Hit& hit, float solidAngle) const {
+    const float footprint = std::max(hit.distance * hit.distance * solidAngle, 1.0e-12F);
     return surfaces.getLook({.triangle = hit.triangle, .shares = hit.shares, .front = hit.front, .samples = areas[hit.triangle] / footprint});
 }
 

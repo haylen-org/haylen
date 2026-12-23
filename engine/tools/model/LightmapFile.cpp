@@ -1,11 +1,13 @@
 #include "model/LightmapFile.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <format>
 #include <string>
 
 #include "3d/gltf/FormatNames.hpp"
+#include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "model/MeshRepacker.hpp"
 
 namespace haylen::tools::model {
@@ -18,6 +20,8 @@ GltfRepacker::File LightmapFile::write(const gltf::Document& document, core::Jso
     file.addPlaces();
     file.moveLights();
     file.copyAnimations();
+    file.addGrids();
+    file.addReflections();
     GltfRepacker::markExtension(file.repacker.getJson(), gltf::FormatNames::kLightmap, false);
     return file.repacker.write(file.written, false);
 }
@@ -49,12 +53,17 @@ void LightmapFile::addPages() {
 
 core::Json LightmapFile::addTexture(const std::string& name, const std::vector<std::uint8_t>& image, std::size_t sampler) {
     core::Json& json = repacker.getJson();
-    const std::size_t source = json["images"].size();
     const std::size_t texture = json["textures"].size();
-    json["images"].push_back({{"name", name}});
-    repacker.replaceImage(source, image, "image/png");
-    json["textures"].push_back({{"source", source}, {"sampler", sampler}});
+    json["textures"].push_back({{"source", addImage(name, image)}, {"sampler", sampler}});
     return {{"index", texture}, {"texCoord", 1}};
+}
+
+std::size_t LightmapFile::addImage(const std::string& name, const std::vector<std::uint8_t>& image) {
+    core::Json& images = repacker.getJson()["images"];
+    const std::size_t place = images.size();
+    images.push_back({{"name", name}});
+    repacker.replaceImage(place, image, "image/png");
+    return place;
 }
 
 // A mesh that no node draws may show once an app names it, so it keeps its materials too.
@@ -247,6 +256,61 @@ void LightmapFile::copyAnimations() {
             animation["channels"].push_back(std::move(channel));
         }
     }
+}
+
+void LightmapFile::addGrids() {
+    for (const ProbeBaker::Grid& grid : content.grids) {
+        constexpr std::size_t kFloats = lighting3d::LightHarmonics3D::kCount * 3;
+        std::vector<float> values;
+        values.reserve(grid.harmonics.size() * kFloats);
+        for (const lighting3d::LightHarmonics3D& probe : grid.harmonics) {
+            for (const math::Vec3& color : probe.colors) {
+                values.insert(values.end(), {color.x, color.y, color.z});
+            }
+        }
+
+        core::Json value{{"size", toJson(grid.room.size)}, {"counts", grid.counts}, {"harmonics", addFloats(gltf::Accessor::Type::Vec3, values.size() / 3, values)}};
+        if (!grid.weights.empty()) {
+            value["weights"] = addFloats(gltf::Accessor::Type::Scalar, grid.weights.size(), grid.weights);
+        }
+
+        addRoom("Light probes", grid.room, gltf::FormatNames::kLightProbes, std::move(value));
+    }
+}
+
+std::size_t LightmapFile::addFloats(gltf::Accessor::Type type, std::size_t count, const std::vector<float>& values) {
+    GltfRepacker::Data data{.type = type, .count = count, .bytes = std::vector<std::uint8_t>(values.size() * sizeof(float))};
+    std::memcpy(data.bytes.data(), values.data(), data.bytes.size());
+    return repacker.add(std::move(data));
+}
+
+void LightmapFile::addReflections() {
+    for (const ProbeBaker::Reflection& reflection : content.reflections) {
+        std::array<std::size_t, 6> faces{};
+        for (std::size_t face = 0; face < faces.size(); ++face) {
+            faces[face] = addImage(std::format("Reflection {} of {}", face, reflection.room.name.empty() ? std::string_view("the scene") : std::string_view(reflection.room.name)), reflection.faces[face]);
+        }
+
+        core::Json value{{"size", toJson(reflection.room.size)}, {"captureOffset", toJson(reflection.room.eye)}, {"resolution", reflection.resolution}, {"faces", faces}, {"intensity", reflection.intensity}};
+        addRoom("Reflection probe", reflection.room, gltf::FormatNames::kReflectionProbe, std::move(value));
+    }
+}
+
+void LightmapFile::addRoom(std::string_view kind, const ProbeRooms::Room& room, std::string_view extension, core::Json value) {
+    core::Json& json = repacker.getJson();
+    if (room.blendDistance) {
+        value["blendDistance"] = *room.blendDistance;
+    }
+
+    core::Json node{{"name", room.name.empty() ? std::string(kind) : std::format("{} of {}", kind, room.name)}, {"translation", toJson(room.center)}, {"rotation", {room.rotation.x, room.rotation.y, room.rotation.z, room.rotation.w}}};
+    node["extensions"][extension] = std::move(value);
+    json["scenes"][document.scene.value_or(0)]["nodes"].push_back(json["nodes"].size());
+    json["nodes"].push_back(std::move(node));
+    GltfRepacker::markExtension(json, extension, false);
+}
+
+core::Json LightmapFile::toJson(math::Vec3 value) {
+    return {value.x, value.y, value.z};
 }
 
 } // namespace haylen::tools::model

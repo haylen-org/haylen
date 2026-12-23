@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -220,6 +221,25 @@ TEST_F(WriterTest, KeepsEveryLayerOfAMaterial) {
     }
 
     file.document["extensionsUsed"] = used;
+    expectSame(file);
+}
+
+// The probes that a bake leaves in the nodes of a file keep their boxes, their light and the images of their faces.
+TEST_F(WriterTest, KeepsBakedProbes) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    core::Json& document = file.document;
+    const std::vector<float> harmonics(std::size_t{2} * 2 * 3 * 9 * 3, 0.25F);
+    const std::vector<float> weights(std::size_t{2} * 2 * 3, 1.0F);
+    const std::size_t light = test::GltfFiles::addAccessor(file, harmonics, "VEC3", harmonics.size() / 3);
+    const std::size_t weight = test::GltfFiles::addAccessor(file, weights, "SCALAR", weights.size());
+    const std::uint32_t offset = test::GltfFiles::append(file.binary, std::vector<float>{0.0F});
+    document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", 4}});
+    document["buffers"][0]["byteLength"] = file.binary.size();
+    document["images"] = {{{"bufferView", document["bufferViews"].size() - 1}, {"mimeType", "image/png"}}};
+    document["extensionsUsed"] = {"HAYLEN_light_probes", "HAYLEN_reflection_probe"};
+    core::Json& extensions = document["nodes"][0]["extensions"];
+    extensions["HAYLEN_light_probes"] = {{"size", {4.0, 3.0, 5.0}}, {"counts", {2, 2, 3}}, {"blendDistance", 0.25}, {"harmonics", light}, {"weights", weight}};
+    extensions["HAYLEN_reflection_probe"] = {{"size", {4.0, 3.0, 5.0}}, {"captureOffset", {0.5, 0.0, -1.0}}, {"blendDistance", 0.25}, {"resolution", 64}, {"faces", {0, 0, 0, 0, 0, 0}}, {"intensity", 1.5}};
     expectSame(file);
 }
 

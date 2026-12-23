@@ -84,6 +84,12 @@ local studio = lighting3d.newEnvironment({sky = 'studio'})
 world:addReflectionProbe({size = m.vec3(8, 4, 8), environment = studio})
 ```
 
+The sky stays where it is while the box turns, as the sky of a world does. With `turnsEnvironment` it turns with the box, which is right for faces that show the walls of a room along the axes of its box.
+
+## Baked reflections
+
+The command [`haylen app bake lightmaps`](lightmaps.md#light-for-what-moves) with `--reflection-probes` works out what the rooms of a glTF file look like, while the app is built, and writes it into the baked model. Each place of the model then brings its probes, a `reflectionProbe3d` component with an environment on a node of its own, so nothing captures while the app runs and the first frame mirrors the room. The probes follow the model wherever it stands and turns, since their `turnsEnvironment` is on. A probe folds its light again for each turn, so a room that turns in every frame, such as the cabin of a wheel, costs a small pass in each of them.
+
 ## Which surfaces take probes
 
 Every lit surface that mirrors the environment takes probes, also batches, skinned characters, terrains and [surface shaders](surfaces.md), and the light behind a [transmissive](materials.md) surface comes from them where it lies outside the view. A material with a [reflection environment of its own](environment.md#the-reflection-environment-of-a-material) mirrors that one alone, and a material of a [model](materials.md#models-of-a-material) that reflects no environment takes no probes. Probes change what a surface mirrors and leave the ambient light of the environment as it is, which [light probes](light-probes.md) change.

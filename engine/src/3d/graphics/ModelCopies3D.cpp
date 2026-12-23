@@ -14,10 +14,12 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/LightProbeGridComponent3D.hpp"
 #include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelMedia3D.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
+#include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -437,7 +439,7 @@ void ModelCopies3D::Change::refreshNodes(const Copy& copy, std::vector<nodes3d::
     }
 }
 
-// The nodes join in the order of a walk from the roots of the scene of the copy, so a node that the file gained joins under the node of its parent, and its new descendants join with it. A bone that gained a mesh, a camera or a light gains the node that follows it.
+// The nodes join in the order of a walk from the roots of the scene of the copy, so a node that the file gained joins under the node of its parent, and its new descendants join with it. A bone that gained a part, such as a mesh, gains the node that follows it.
 void ModelCopies3D::Change::placeNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed) const {
     const std::optional<std::size_t> scene = copy.scene ? after.findScene(*copy.scene) : after.getScene();
     if (!scene) {
@@ -453,8 +455,7 @@ void ModelCopies3D::Change::placeNodes(const Copy& copy, std::vector<nodes3d::No
         walk.pop_back();
         walk.insert(walk.end(), nodes[node].children.rbegin(), nodes[node].children.rend());
         const auto known = previousNodes.find(currentKeys[node]);
-        const bool hasParts = nodes[node].mesh || nodes[node].camera || nodes[node].light;
-        const bool gainedFollower = known != previousNodes.end() && nodes[node].bone && before.getNodes()[known->second].bone && hasParts;
+        const bool gainedFollower = known != previousNodes.end() && nodes[node].bone && before.getNodes()[known->second].bone && nodes[node].holdsParts();
         if (placed[node].isValid() || (known != previousNodes.end() && !gainedFollower)) {
             continue;
         }
@@ -469,7 +470,7 @@ void ModelCopies3D::Change::placeNodes(const Copy& copy, std::vector<nodes3d::No
     }
 }
 
-// A node that stays keeps its transform and the components that the app gave it, and takes the parts of the new file: its mesh, and its camera and light once the file gains them, which the app may have changed since and so keep their values.
+// A node that stays keeps its transform and the components that the app gave it, and takes the parts of the new file: its mesh, and its camera and light once the file gains them, which the app may have changed since and so keep their values. The baked light around it is that of the new file, unless the app changed or removed it or gave the node its own.
 void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
     const ModelData3D::Node& was = before.getNodes()[from];
     const ModelData3D::Node& is = after.getNodes()[to];
@@ -488,6 +489,23 @@ void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const 
         ModelInstancer3D::addLight(after, to, node, types);
     } else if (!is.light && was.light && light.isValid()) {
         light.remove();
+    }
+
+    refreshBox<LightProbeGridComponent3D>(node, types.lightProbeGrid, was.lightProbes, is.lightProbes);
+    refreshBox<ReflectionProbeComponent3D>(node, types.reflectionProbe, was.reflectionProbe, is.reflectionProbe);
+}
+
+template <typename Type, typename Value> void ModelCopies3D::Change::refreshBox(const nodes3d::Node3D& node, const std::shared_ptr<const nodes::ComponentType>& type, const std::optional<Value>& was, const std::optional<Value>& is) {
+    nodes::Component component = node.findComponent(type);
+    const bool untouched = was ? component.isValid() && Type::Pool::get(component) == *was : !component.isValid();
+    if (!untouched) {
+        return;
+    }
+
+    if (is) {
+        Type::Pool::set(component.isValid() ? component : node.addComponent(type), *is);
+    } else if (component.isValid()) {
+        component.remove();
     }
 }
 

@@ -50,24 +50,27 @@ class AppTexturesTest:
         document = {
             "materials": [{"extensions": {"HAYLEN_lightmap": {"lightMapTexture": {"index": 1, "texCoord": 1}, "range": 8}}}],
             "textures": [{"source": 2}, {"source": 1}],
-            "images": [{"uri": "sky.png"}, {"uri": "house%20light.png"}, {"uri": "bricks.png"}],
+            "images": [{"uri": "sky.png"}, {"uri": "house%20light.png"}, {"uri": "bricks.png"}, {"uri": "mirror.png"}],
+            "nodes": [{"extensions": {"HAYLEN_reflection_probe": {"faces": [3, 3, 3, 3, 3, 3]}}}],
             "extensions": {"EXT_lights_image_based": {"lights": [{"specularImages": [[0, 0, 0, 0, 0, 0]]}]}},
         }
-        for path in ("models/house light.png", "models/bricks.png", "models/sky.png"):
+        for path in ("models/house light.png", "models/bricks.png", "models/mirror.png", "models/sky.png"):
             fixture.file(path)
         page = "content/models/house light.png"
+        mirror = "content/models/mirror.png"
         sky = "content/models/sky.png"
-        assert fixture.assets.update(fixture.layout("ios")) == ["content/models/bricks.png", page, sky]
+        assert fixture.assets.update(fixture.layout("ios")) == ["content/models/bricks.png", page, mirror, sky]
 
         # The model starts to name the image and stops again while the app runs.
         model = fixture.file("models/house.gltf", json.dumps(document).encode())
         assert fixture.assets.update(fixture.layout("ios")) == []
         assert fixture.layout("ios").files()[page] == fixture.app / page
+        assert fixture.layout("ios").files()[mirror] == fixture.app / mirror
         assert fixture.layout("ios").files()[sky] == fixture.app / sky
         fixture.assets.update(fixture.layout("ios"))
-        assert fixture.tooling.output.getvalue().count("since it holds the light of a model") == 2
+        assert fixture.tooling.output.getvalue().count("since it holds the light of a model") == 3
         model.unlink()
-        assert fixture.assets.update(fixture.layout("ios")) == [page, sky]
+        assert fixture.assets.update(fixture.layout("ios")) == [page, mirror, sky]
         assert fixture.layout("ios").files()[page] != fixture.app / page
 
     def test_a_texture_keeps_the_path_of_its_image_besides_the_suffix_of_openexr(self):

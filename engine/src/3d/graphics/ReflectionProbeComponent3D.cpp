@@ -29,6 +29,7 @@ void ReflectionProbeComponent3D::Settings::describe(core::TypeBuilder<Settings>&
     type.nested<&Settings::value, &Probe::nearPlane>("nearPlane", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::value, &Probe::farPlane>("farPlane", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::value, &Probe::clearColor>("clearColor", {.flags = saved});
+    type.nested<&Settings::value, &Probe::turnsEnvironment>("turnsEnvironment", {.flags = saved});
     type.nested<&Settings::value, &Probe::visible>("visible", {.flags = saved});
 }
 

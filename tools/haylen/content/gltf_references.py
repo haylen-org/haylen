@@ -14,9 +14,10 @@ class GltfReferences:
     HEADER = struct.Struct("<4sIIII")
     # The scheme that starts a URI which names no file beside the model, such as `data:`.
     SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
-    # The extensions whose images hold light, which no compressed format keeps: the baked light of a material and the light around a scene.
+    # The extensions whose images hold light, which no compressed format keeps: the baked light of a material, the light around a scene and the baked reflections of a room.
     LIGHTMAP = "HAYLEN_lightmap"
     IMAGE_LIGHTS = "EXT_lights_image_based"
+    REFLECTION_PROBE = "HAYLEN_reflection_probe"
 
     @staticmethod
     def read(file: Path) -> dict[str, object]:
@@ -38,13 +39,16 @@ class GltfReferences:
 
     @staticmethod
     def lights(document: dict[str, object], path: str) -> tuple[str, ...]:
-        """The package paths of the images beside a glTF file at a package path that hold light, the baked light of its materials and the faces of its image-based lights."""
+        """The package paths of the images beside a glTF file at a package path that hold light, the baked light of its materials and the faces of its image-based lights and of the reflection probes of its nodes."""
         baked = [GltfReferences.extension(material, GltfReferences.LIGHTMAP) for material in GltfReferences.objects(document, "materials")]
         named = [texture.get("index") for light in baked for texture in light.values() if isinstance(texture, dict)]
         sources = [texture.get("source") for index, texture in enumerate(GltfReferences.objects(document, "textures")) if index in named]
         for light in GltfReferences.objects(GltfReferences.extension(document, GltfReferences.IMAGE_LIGHTS), "lights"):
             levels = light.get("specularImages")
             sources += [image for level in levels if isinstance(level, list) for image in level] if isinstance(levels, list) else []
+        for node in GltfReferences.objects(document, "nodes"):
+            faces = GltfReferences.extension(node, GltfReferences.REFLECTION_PROBE).get("faces")
+            sources += faces if isinstance(faces, list) else []
         return GltfReferences.resolve([image.get("uri") for index, image in enumerate(GltfReferences.objects(document, "images")) if index in sources], path)
 
     @staticmethod

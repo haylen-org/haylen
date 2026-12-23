@@ -20,6 +20,7 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
 
@@ -232,17 +233,32 @@ Model3D Model3D::Upload::finish() {
         made->environment = makeEnvironment(*data->environment);
     }
 
+    for (const ModelData3D::Reflections& reflections : data->reflections) {
+        made->nodes[reflections.node].reflectionProbe->environment = makeReflections(reflections);
+    }
+
     return Model3D(std::move(made));
 }
 
 lighting3d::Environment3D Model3D::Upload::makeEnvironment(const ModelData3D::Environment& environment) const {
     using Options = lighting3d::Environment3D::Options;
     Options options{.sky = lighting3d::Environment3D::Sky::Faces, .intensity = environment.intensity, .rotation = environment.rotation, .ambient = lighting3d::Environment3D::Ambient::Harmonics, .ambientHarmonics = environment.harmonics, .ambientIntensity = environment.intensity, .resolution = environment.resolution};
-    for (std::size_t face = 0; face < options.faces.size(); ++face) {
-        options.faces[face] = made->textures[environment.faces[face]];
-    }
-
+    setFaces(options, environment.faces);
     return lighting3d::Environment3D::create(options);
+}
+
+// A probe gives reflections alone, so its environment holds no ambient light.
+lighting3d::Environment3D Model3D::Upload::makeReflections(const ModelData3D::Reflections& reflections) const {
+    using Options = lighting3d::Environment3D::Options;
+    Options options{.sky = lighting3d::Environment3D::Sky::Faces, .intensity = reflections.intensity, .ambient = lighting3d::Environment3D::Ambient::Color, .ambientColor = math::Color::black(), .resolution = reflections.resolution};
+    setFaces(options, reflections.faces);
+    return lighting3d::Environment3D::create(options);
+}
+
+void Model3D::Upload::setFaces(lighting3d::Environment3D::Options& options, const std::array<std::size_t, 6>& faces) const {
+    for (std::size_t face = 0; face < faces.size(); ++face) {
+        options.faces[face] = made->textures[faces[face]];
+    }
 }
 
 Model3D Model3D::share(std::shared_ptr<const Model3D> owner) noexcept {

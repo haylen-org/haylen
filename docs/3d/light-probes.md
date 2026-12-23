@@ -136,6 +136,8 @@ world:addLightProbeGrid({size = m.vec3(6, 3, 6), probes = probes})
 
 The probes run along x first, then along z and then along y, and their light lies along the axes of the grid, so it turns with the grid. The `weights` of the probes say how much each one counts. Give 0 to a probe inside a wall, and the light around it comes from the probes beside it.
 
+The command [`haylen app bake lightmaps`](lightmaps.md#light-for-what-moves) with `--light-probes` bakes such grids for the rooms of a glTF file while the app is built. Use it for a place that stands still, since its probes hold every bounce and cost no capture.
+
 The same harmonics light things that no grid reaches. The function `probes:sample` answers the light at a place of the grid, from 0 to 1 along each axis, which the `ambientHarmonics` of an environment take from its `colors`.
 
 ## Grids of nodes

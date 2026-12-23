@@ -127,10 +127,11 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
     }
 
     request.moving = arguments.takeList("moving");
+    request.rooms = arguments.takeList("room");
     request.realTime = arguments.takeList("real-time");
     request.mixed = arguments.takeList("mixed");
     request.options = arguments.takeOptions<LightmapBaker::Options>();
-    request.progress = [this](int percent) { output << std::format("Progress: {} percent of the texels.\n", percent) << std::flush; };
+    request.progress = [this](int percent) { output << std::format("Progress: {} percent of the light.\n", percent) << std::flush; };
     arguments.finish();
 
     const LightmapBaker::Result result = LightmapBaker::bake(request);
@@ -147,7 +148,20 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
         output << std::format("Packed a lightmap of {} by {} texels.\n", page.width, page.height);
     }
 
+    for (const ProbeBaker::Grid& grid : result.grids) {
+        output << std::format("Baked {} by {} by {} light probes {}.\n", grid.counts[0], grid.counts[1], grid.counts[2], describeRoom(grid.room));
+    }
+
+    for (const ProbeBaker::Reflection& reflection : result.reflections) {
+        output << std::format("Baked a reflection probe with faces of {} pixels {}.\n", reflection.resolution, describeRoom(reflection.room));
+    }
+
     output << std::format("Wrote the scene into \"{}\" in {} bytes.\n", request.output, result.bytes);
+}
+
+std::string ModelTool::describeRoom(const ProbeRooms::Room& room) {
+    const std::string place = room.name.empty() ? std::string("around the scene") : std::format("in the room \"{}\"", room.name);
+    return std::format("{}, a box of {:.1f} by {:.1f} by {:.1f} meters", place, room.size.x, room.size.y, room.size.z);
 }
 
 void ModelTool::runPrepare(common::CommandLine& arguments) {

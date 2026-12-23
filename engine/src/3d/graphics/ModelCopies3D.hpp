@@ -104,6 +104,9 @@ class ModelCopies3D final {
         void refreshNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed, std::vector<nodes3d::Node3D>& lost) const;
         void placeNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed) const;
         void refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
+
+        // Gives a node the probes of the new file in place of those of the file before.
+        template <typename Type, typename Value> static void refreshBox(const nodes3d::Node3D& node, const std::shared_ptr<const nodes::ComponentType>& type, const std::optional<Value>& was, const std::optional<Value>& is);
         void refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
         void refreshMeshes(nodes::ComponentPool& pool) const;
 

@@ -115,6 +115,14 @@ std::vector<bool> MeshSource::findKept(const Document& document) {
 
     for (const Node& node : document.nodes) {
         keep(node.instanceAttributes);
+        if (!node.lightProbes) {
+            continue;
+        }
+
+        kept[node.lightProbes->harmonics] = true;
+        if (node.lightProbes->weights) {
+            kept[*node.lightProbes->weights] = true;
+        }
     }
 
     for (const Skin& skin : document.skins) {

@@ -1431,6 +1431,8 @@ void DocumentParser::readNodes() {
             }
         }
 
+        node.lightProbes = readLightProbes(node.extensions, owner);
+        node.reflectionProbe = readReflectionProbe(node.extensions, owner);
         node.lods = readLevels(node.extensions, owner, index, counts.nodes, "node");
         node.lodCoverages = readCoverages(node, owner);
         if (const core::Json* light = findObject(node.extensions, FormatNames::kLightsPunctual, owner)) {
@@ -1456,6 +1458,87 @@ void DocumentParser::readNodes() {
 
         document.nodes.push_back(std::move(node));
     }
+}
+
+std::optional<Node::LightProbes> DocumentParser::readLightProbes(const core::Json& extensions, const std::string& nodeOwner) {
+    const core::Json* object = findObject(extensions, FormatNames::kLightProbes, nodeOwner);
+    if (object == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string owner = Diagnostics::key(FormatNames::kLightProbes, nodeOwner);
+    const core::Json& along = require(*object, "counts", owner);
+    if (!along.is_array() || along.size() != 3) {
+        wrongType("counts", owner, "3 whole numbers");
+    }
+
+    Node::LightProbes probes{.size = readBox(*object, owner)};
+    for (std::size_t axis = 0; axis < probes.counts.size(); ++axis) {
+        probes.counts[axis] = static_cast<std::uint32_t>(readInteger(along[axis], "counts", owner, 1, Node::kMaxProbesAlongAxis));
+    }
+
+    probes.blendDistance = readOptionalFloat(*object, "blendDistance", owner).value_or(probes.blendDistance);
+    requireRange(probes.blendDistance, 0.0, std::numeric_limits<double>::max(), "blendDistance", owner);
+    probes.harmonics = readIndex(*object, "harmonics", owner, counts.accessors, "accessor");
+    probes.weights = readOptionalIndex(*object, "weights", owner, counts.accessors, "accessor");
+    return probes;
+}
+
+std::optional<Node::ReflectionProbe> DocumentParser::readReflectionProbe(const core::Json& extensions, const std::string& nodeOwner) {
+    const core::Json* object = findObject(extensions, FormatNames::kReflectionProbe, nodeOwner);
+    if (object == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string owner = Diagnostics::key(FormatNames::kReflectionProbe, nodeOwner);
+    Node::ReflectionProbe probe{.size = readBox(*object, owner)};
+    if (find(*object, "captureOffset") != nullptr) {
+        const std::vector<float> offset = readFloats(*object, "captureOffset", owner, 3);
+        probe.captureOffset = {offset[0], offset[1], offset[2]};
+    }
+
+    probe.blendDistance = readOptionalFloat(*object, "blendDistance", owner).value_or(probe.blendDistance);
+    requireRange(probe.blendDistance, 0.0, std::numeric_limits<double>::max(), "blendDistance", owner);
+    probe.resolution = readFaceSize(*object, "resolution", owner);
+    probe.faces = readFaces(require(*object, "faces", owner), "faces", owner);
+    probe.intensity = readOptionalFloat(*object, "intensity", owner).value_or(1.0F);
+    requireRange(probe.intensity, 0.0, std::numeric_limits<double>::max(), "intensity", owner);
+    return probe;
+}
+
+// The size of the box of a probe or of a grid of probes, above 0 along each axis.
+math::Vec3 DocumentParser::readBox(const core::Json& object, const std::string& owner) {
+    const std::vector<float> size = readFloats(object, "size", owner, 3);
+    if (std::ranges::min(size) <= 0.0F) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("size", owner) + " is not above 0 along each axis");
+    }
+
+    return {size[0], size[1], size[2]};
+}
+
+int DocumentParser::readFaceSize(const core::Json& object, std::string_view key, const std::string& owner) const {
+    const std::uint64_t size = readInteger(require(object, key, owner), key, owner, 1, std::numeric_limits<int>::max());
+    if ((size & (size - 1)) != 0) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key(key, owner) + " is not a power of two");
+    }
+
+    return static_cast<int>(size);
+}
+
+// Several faces may name one image.
+std::array<std::size_t, 6> DocumentParser::readFaces(const core::Json& list, std::string_view key, const std::string& owner) const {
+    std::array<std::size_t, 6> faces{};
+    if (!list.is_array() || list.size() != faces.size()) {
+        wrongType(key, owner, "the six images of the faces of a cube");
+    }
+
+    for (std::size_t face = 0; face < faces.size(); ++face) {
+        const std::uint64_t image = readInteger(list[face], key, owner, 0, std::numeric_limits<std::uint64_t>::max());
+        requireIndex(image, key, owner, counts.images, "image");
+        faces[face] = static_cast<std::size_t>(image);
+    }
+
+    return faces;
 }
 
 void DocumentParser::readSkins() {
@@ -1644,12 +1727,7 @@ void DocumentParser::readImageLights() {
             light.irradianceCoefficients[band] = {readFloat(color[0], "irradianceCoefficients", owner), readFloat(color[1], "irradianceCoefficients", owner), readFloat(color[2], "irradianceCoefficients", owner)};
         }
 
-        const std::uint64_t size = readInteger(require(object, "specularImageSize", owner), "specularImageSize", owner, 1, std::numeric_limits<int>::max());
-        if ((size & (size - 1)) != 0) {
-            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("specularImageSize", owner) + " is not a power of two");
-        }
-
-        light.specularImageSize = static_cast<int>(size);
+        light.specularImageSize = readFaceSize(object, "specularImageSize", owner);
         const core::Json& levels = require(object, "specularImages", owner);
         if (!levels.is_array() || levels.empty()) {
             diagnostics.invalid(Problem::WrongType, Diagnostics::key("specularImages", owner) + " is not a list of levels of six images");
@@ -1657,18 +1735,7 @@ void DocumentParser::readImageLights() {
 
         countObjects(levels.size());
         for (const core::Json& level : levels) {
-            if (!level.is_array() || level.size() != 6) {
-                diagnostics.invalid(Problem::WrongType, Diagnostics::key("specularImages", owner) + " holds a level that does not name six images");
-            }
-
-            std::array<std::size_t, 6> faces{};
-            for (std::size_t face = 0; face < faces.size(); ++face) {
-                const std::uint64_t image = readInteger(level[face], "specularImages", owner, 0, std::numeric_limits<std::uint64_t>::max());
-                requireIndex(image, "specularImages", owner, counts.images, "image");
-                faces[face] = static_cast<std::size_t>(image);
-            }
-
-            light.specularImages.push_back(faces);
+            light.specularImages.push_back(readFaces(level, "specularImages", owner));
         }
 
         light.extras = readExtras(object);

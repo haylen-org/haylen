@@ -41,6 +41,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "runtime/Owners.hpp"
 
@@ -623,13 +624,16 @@ void GltfBinding::setReference(lua_State* L, int graph, const char* key, const c
     lua_setfield(L, -2, key);
 }
 
-void GltfBinding::setIndices(lua_State* L, int graph, const char* key, const char* list, const std::vector<std::size_t>& indices) {
+void GltfBinding::pushIndices(lua_State* L, int graph, const char* list, std::span<const std::size_t> indices) {
     lua_createtable(L, static_cast<int>(indices.size()), 0);
     for (std::size_t index = 0; index < indices.size(); ++index) {
         pushReference(L, graph, list, indices[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
+}
 
+void GltfBinding::setIndices(lua_State* L, int graph, const char* key, const char* list, std::span<const std::size_t> indices) {
+    pushIndices(L, graph, list, indices);
     lua_setfield(L, -2, key);
 }
 
@@ -886,12 +890,7 @@ void GltfBinding::fillImageLight(lua_State* L, int graph, const haylen::gltf::Im
     set(L, "specularImageSize", light.specularImageSize);
     lua_createtable(L, static_cast<int>(light.specularImages.size()), 0);
     for (std::size_t level = 0; level < light.specularImages.size(); ++level) {
-        lua_createtable(L, static_cast<int>(light.specularImages[level].size()), 0);
-        for (std::size_t face = 0; face < light.specularImages[level].size(); ++face) {
-            pushReference(L, graph, "images", light.specularImages[level][face]);
-            lua_rawseti(L, -2, static_cast<lua_Integer>(face + 1));
-        }
-
+        pushIndices(L, graph, "images", light.specularImages[level]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(level + 1));
     }
 
@@ -1347,6 +1346,27 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     setAttributes(L, graph, "instanceAttributes", node.instanceAttributes);
     set(L, "lightMapPlace", node.lightMapPlace);
     set(L, "shadowMask", node.shadowMask);
+    if (node.lightProbes) {
+        lua_createtable(L, 0, 5);
+        set(L, "size", node.lightProbes->size);
+        set(L, "blendDistance", node.lightProbes->blendDistance);
+        set(L, "counts", haylen::math::Vec3{static_cast<float>(node.lightProbes->counts[0]), static_cast<float>(node.lightProbes->counts[1]), static_cast<float>(node.lightProbes->counts[2])});
+        setReference(L, graph, "harmonics", "accessors", node.lightProbes->harmonics);
+        setReference(L, graph, "weights", "accessors", node.lightProbes->weights);
+        lua_setfield(L, -2, "lightProbes");
+    }
+
+    if (node.reflectionProbe) {
+        lua_createtable(L, 0, 6);
+        set(L, "size", node.reflectionProbe->size);
+        set(L, "blendDistance", node.reflectionProbe->blendDistance);
+        set(L, "captureOffset", node.reflectionProbe->captureOffset);
+        set(L, "resolution", node.reflectionProbe->resolution);
+        setIndices(L, graph, "faces", "images", node.reflectionProbe->faces);
+        set(L, "intensity", node.reflectionProbe->intensity);
+        lua_setfield(L, -2, "reflectionProbe");
+    }
+
     setIndices(L, graph, "lods", "nodes", node.lods);
     set(L, "lodCoverages", node.lodCoverages);
     set(L, "visible", node.visible);

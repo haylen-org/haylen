@@ -23,6 +23,9 @@ class GltfEnvironment3D final {
     // The linear light of an image that is a face of an image-based light with a side of so many pixels, four floats for each pixel. Throws as `read` does.
     [[nodiscard]] static std::vector<float> readFaceLight(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side);
 
+    // Appends the light of the six faces of a cube, images with a side of so many pixels, to the textures and returns their places there. Throws as `read` does.
+    [[nodiscard]] static std::array<std::size_t, 6> readFaces(const gltf::Document& document, const graphics::ImageDecoders& decoders, const std::array<std::size_t, 6>& images, int side, std::vector<ModelData3D::Texture>& textures);
+
   private:
     // Harmonics of irradiance hold the light of each band through the cosine lobe of that band, which the radiance of a light divides out.
     static constexpr std::array<float, 9> kCosineLobes{3.14159265F, 2.09439510F, 2.09439510F, 2.09439510F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F};

@@ -34,12 +34,18 @@ std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Docu
         environment.harmonics[index] = light.irradianceCoefficients[index] / kCosineLobes[index];
     }
 
-    for (std::size_t face = 0; face < environment.faces.size(); ++face) {
-        environment.faces[face] = textures.size();
-        textures.push_back(readFace(document, decoders, light.specularImages.front()[face], light.specularImageSize));
+    environment.faces = readFaces(document, decoders, light.specularImages.front(), light.specularImageSize, textures);
+    return environment;
+}
+
+std::array<std::size_t, 6> GltfEnvironment3D::readFaces(const gltf::Document& document, const graphics::ImageDecoders& decoders, const std::array<std::size_t, 6>& images, int side, std::vector<ModelData3D::Texture>& textures) {
+    std::array<std::size_t, 6> faces{};
+    for (std::size_t face = 0; face < faces.size(); ++face) {
+        faces[face] = textures.size();
+        textures.push_back(readFace(document, decoders, images[face], side));
     }
 
-    return environment;
+    return faces;
 }
 
 std::optional<std::size_t> GltfEnvironment3D::findLight(const gltf::Document& document) {

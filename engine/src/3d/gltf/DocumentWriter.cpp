@@ -318,6 +318,23 @@ void DocumentWriter::writeNodeExtensions(core::Json& extensions, const Node& nod
         }
     }
 
+    if (core::Json* probes = ObjectWriter::open(extensions, FormatNames::kLightProbes, node.lightProbes.has_value())) {
+        (*probes)["size"] = ObjectWriter::numbers(node.lightProbes->size);
+        (*probes)["counts"] = node.lightProbes->counts;
+        ObjectWriter::set(*probes, "blendDistance", ObjectWriter::number(node.lightProbes->blendDistance), 1.0);
+        (*probes)["harmonics"] = node.lightProbes->harmonics;
+        ObjectWriter::setIndex(*probes, "weights", node.lightProbes->weights);
+    }
+
+    if (core::Json* probe = ObjectWriter::open(extensions, FormatNames::kReflectionProbe, node.reflectionProbe.has_value())) {
+        (*probe)["size"] = ObjectWriter::numbers(node.reflectionProbe->size);
+        ObjectWriter::set(*probe, "captureOffset", ObjectWriter::numbers(node.reflectionProbe->captureOffset), {0.0, 0.0, 0.0});
+        ObjectWriter::set(*probe, "blendDistance", ObjectWriter::number(node.reflectionProbe->blendDistance), 0.5);
+        (*probe)["resolution"] = node.reflectionProbe->resolution;
+        (*probe)["faces"] = node.reflectionProbe->faces;
+        ObjectWriter::set(*probe, "intensity", ObjectWriter::number(node.reflectionProbe->intensity), 1.0);
+    }
+
     if (core::Json* levels = ObjectWriter::open(extensions, FormatNames::kLod, !node.lods.empty())) {
         (*levels)["ids"] = node.lods;
     }

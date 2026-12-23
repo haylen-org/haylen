@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -19,6 +20,7 @@
 #include "model/GltfFileWriter.hpp"
 #include "model/LightmapFilter.hpp"
 #include "model/ModelSurfaces.hpp"
+#include "model/ProbeRooms.hpp"
 #include "model/SampleSequence.hpp"
 
 namespace haylen::tools::model {
@@ -33,6 +35,10 @@ void LightmapBaker::Options::describe(core::TypeBuilder<Options>& type) {
     type.field<&Options::skyIntensity>("skyIntensity", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1000000.0, .step = 0.1}, .hint = "The factor of the light of the sky."});
     type.field<&Options::directional>("directional", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the bake keeps where the light of each texel comes from, by which normal maps shade it."});
     type.field<&Options::bicubic>("bicubic", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the materials read the lightmaps through a cubic filter, which rounds the edges of large texels."});
+    type.field<&Options::lightProbes>("lightProbes", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the bake makes light probes, which light what moves through the scene."});
+    type.field<&Options::probeSpacing>("probeSpacing", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.1, .max = 100.0, .step = 0.1}, .unit = "meters", .hint = "The most meters between two light probes."});
+    type.field<&Options::reflectionProbes>("reflectionProbes", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the bake makes reflection probes, which smooth surfaces mirror."});
+    type.field<&Options::probeResolution>("probeResolution", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 16.0, .max = 512.0, .step = 1.0}, .unit = "pixels", .hint = "The side of a face of a reflection probe, a power of 2."});
     type.field<&Options::threads>("threads", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1024.0, .step = 1.0}, .unit = "threads", .hint = "The threads that the bake runs on, every processor of the machine with 0."});
     type.defaults();
 }
@@ -61,16 +67,23 @@ LightmapBaker::Result LightmapBaker::bake(const Request& request) {
 
     const ModelSurfaces surfaces(document, model, "");
     const BakeScene scene(surfaces, std::move(lights.lights), readSky(*package, document, request));
+    const bool takesProbes = request.options.lightProbes || request.options.reflectionProbes;
+    const std::vector<ProbeRooms::Room> rooms = takesProbes ? ProbeRooms::find(document, model, still, scene, request.rooms) : std::vector<ProbeRooms::Room>{};
+    const ProbeBaker probeBaker(scene, rooms, getProbeOptions(request.options), document.file);
     LightmapBaker baker(request, copies, scene, lights.mixed);
     const LightmapPages::Layout layout = baker.pack();
+    baker.work = baker.texels + probeBaker.getWork();
     std::vector<LightmapFile::Page> pages;
     for (std::size_t page = 0; page < layout.pages.size(); ++page) {
         pages.push_back(baker.bakePage(layout, page));
     }
 
+    ProbeBaker::Result probes = probeBaker.bake([&baker](std::size_t finished) { baker.report(finished); });
     GltfFileWriter original(*package, request.model);
-    GltfRepacker::File file = LightmapFile::write(document, original.getJson(), {.meshes = copies.getMeshes(), .nodes = copies.getNodes(), .layout = layout, .pages = pages, .lights = lights.nodes, .mixed = lights.mixed, .bicubic = request.options.bicubic});
+    GltfRepacker::File file = LightmapFile::write(document, original.getJson(), {.meshes = copies.getMeshes(), .nodes = copies.getNodes(), .layout = layout, .pages = pages, .grids = probes.grids, .reflections = probes.reflections, .lights = lights.nodes, .mixed = lights.mixed, .bicubic = request.options.bicubic});
     Result result{.lights = lights.nodes.size(), .mixed = lights.mixed.size(), .texels = baker.texels, .pages = layout.pages, .skipped = {copies.getSkipped().begin(), copies.getSkipped().end()}};
+    result.grids = std::move(probes.grids);
+    result.reflections = std::move(probes.reflections);
     for (const LightmapCopies::Node& node : copies.getNodes()) {
         result.copies += node.copies.size();
     }
@@ -98,6 +111,22 @@ void LightmapBaker::checkRequest(const Request& request) {
     if (!request.sky.empty() && request.skyColor) {
         throw std::invalid_argument("A bake takes one sky. Give \"--sky\" or \"--sky-color\".");
     }
+
+    if (!request.rooms.empty() && !request.options.lightProbes && !request.options.reflectionProbes) {
+        throw std::invalid_argument("The option \"--room\" names where probes stand, but the bake makes none. Add \"--light-probes\", \"--reflection-probes\" or both.");
+    }
+
+    if (!std::has_single_bit(request.options.probeResolution)) {
+        throw std::invalid_argument(std::format("The option \"--probe-resolution\" takes a power of 2 from 16 to 512, such as 128, not {}.", request.options.probeResolution));
+    }
+}
+
+ProbeBaker::Options LightmapBaker::getProbeOptions(const Options& options) noexcept {
+    return {.lightProbes = options.lightProbes, .reflections = options.reflectionProbes, .spacing = options.probeSpacing, .resolution = static_cast<int>(options.probeResolution), .samples = options.samples, .bounces = options.bounces, .threads = getThreads(options)};
+}
+
+unsigned LightmapBaker::getThreads(const Options& options) noexcept {
+    return options.threads == 0 ? EncoderThreads::getCount() : options.threads;
 }
 
 void LightmapBaker::checkSource(const gltf::Document& document) {
@@ -305,7 +334,7 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
     region.directions.resize(request.options.directional ? count : 0);
     region.masks.resize(mixed.empty() ? 0 : count);
     const std::uint32_t own = SampleSequence::mix(seed, 0);
-    const unsigned threads = request.options.threads == 0 ? EncoderThreads::getCount() : request.options.threads;
+    const unsigned threads = getThreads(request.options);
     std::atomic<int> next = 0;
     // clang-format off
     EncoderThreads::run(std::min(threads, static_cast<unsigned>(region.height)), [&](unsigned) {
@@ -340,7 +369,7 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
 
                 const float length = region.normals[texel].getLength();
                 region.normals[texel] = length > 0.0F ? region.normals[texel] / length : points[0].normal;
-                region.counts[texel] = inside < kInside ? 1 : 0;
+                region.counts[texel] = inside < LightTracer::kInside ? 1 : 0;
             }
         }
     });
@@ -414,7 +443,7 @@ std::uint8_t LightmapBaker::toByte(float share) noexcept {
 
 void LightmapBaker::report(std::size_t finished) {
     done += finished;
-    const int now = static_cast<int>(done * 100 / texels);
+    const int now = static_cast<int>(done * 100 / work);
     if (now > percent && request.progress) {
         percent = now;
         request.progress(percent);

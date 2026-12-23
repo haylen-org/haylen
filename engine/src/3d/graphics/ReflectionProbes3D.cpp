@@ -236,7 +236,8 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
 // The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it. The sky of an atmosphere changes with the sun and that of a shader with the sun and the time, so a probe goes on asking for them.
 void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& world) {
     const lighting3d::Environment3D& environment = *entry.probe.environment;
-    const bool same = entry.source && entry.source->id == environment.getId() && entry.source->version == environment.getVersion();
+    const math::Quat turn = entry.probe.turnsEnvironment ? entry.probe.rotation : math::Quat::identity();
+    const bool same = entry.source && entry.source->id == environment.getId() && entry.source->version == environment.getVersion() && entry.source->turn == turn;
     const lighting3d::Environment3D::Options& options = environment.getOptions();
     const bool followsWorld = options.sky == lighting3d::Environment3D::Sky::Atmosphere || options.sky == lighting3d::Environment3D::Sky::Shader;
     if (entry.failed || entry.refusedAt || (same && entry.source->complete && !followsWorld)) {
@@ -249,7 +250,7 @@ void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& wo
         return;
     }
 
-    const Source source{.id = environment.getId(), .version = environment.getVersion(), .revision = bake->revision, .complete = bake->complete};
+    const Source source{.id = environment.getId(), .version = environment.getVersion(), .revision = bake->revision, .complete = bake->complete, .turn = turn};
     if (entry.source == source) {
         return;
     }
@@ -258,7 +259,7 @@ void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& wo
     entry.source = source;
     if (!landed) {
         const math::Quat rotation = options.sky == lighting3d::Environment3D::Sky::Atmosphere ? math::Quat::identity() : options.rotation.getNormalized();
-        land(entry, *bake, options.resolution, rotation, bake->reflectionIntensity);
+        land(entry, *bake, options.resolution, turn * rotation, bake->reflectionIntensity);
     }
 }
 

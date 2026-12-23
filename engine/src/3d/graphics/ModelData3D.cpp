@@ -18,6 +18,7 @@
 #include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/graphics/GltfProbes3D.hpp"
 #include "3d/graphics/GltfSounds3D.hpp"
 #include "3d/graphics/GltfStrokes3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
@@ -55,6 +56,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     }
 
     data.readShapes(document, options, &device);
+    data.reflections = GltfProbes3D::readReflections(document, decoders, data.textures, data.nodes);
     data.readBehaviors(document);
     data.keepData = options.keepData;
     if (options.mergeStatic) {
@@ -204,6 +206,10 @@ void ModelData3D::readNodes(const gltf::Document& document) {
         if (source.light) {
             node.light = readLight(document.lights[*source.light]);
             node.light->shadowMask = readShadowMask(source);
+        }
+
+        if (source.lightProbes) {
+            node.lightProbes = GltfProbes3D::readGrid(document, index);
         }
 
         node.emitter = source.audioEmitter;

@@ -1783,6 +1783,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Gizmo3D.cpp
     src/3d/graphics/Glitch3D.cpp
     src/3d/graphics/GltfEnvironment3D.cpp
+    src/3d/graphics/GltfProbes3D.cpp
     src/3d/graphics/GltfSounds3D.cpp
     src/3d/graphics/GltfMaterial3D.cpp
     src/3d/graphics/GltfMesh3D.cpp

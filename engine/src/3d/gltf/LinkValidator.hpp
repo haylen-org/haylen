@@ -69,6 +69,10 @@ class LinkValidator final {
     void validateAttributes(const std::vector<Mesh::Attribute>& attributes, const std::string& owner, bool morph);
     void validateNodes();
     void validateInstances(const Node& node, std::size_t index);
+    void validateProbes(const Node& node, std::size_t index);
+
+    // Fails for a face of a cube of light in a format that takes an extension of the file.
+    void validateFaces(const std::array<std::size_t, 6>& faces, const std::string& owner) const;
     void validateSkins();
     void validateAnimations();
     void requireOneTarget(std::set<std::string, std::less<>>& targets, const std::string& target, const std::string& owner) const;

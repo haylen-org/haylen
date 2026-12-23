@@ -12,9 +12,11 @@
 
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/LightProbeGridComponent3D.hpp"
 #include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
+#include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/core/Json.hpp"
@@ -110,7 +112,7 @@ void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, co
         properties.scale = {1.0F, 1.0F, 1.0F};
         made = tree.add(root, properties);
     } else if (source.bone) {
-        if (source.mesh || source.camera || source.light || source.emitter) {
+        if (source.holdsParts() || source.emitter) {
             placed[node] = addBoneFollower(node, source.name);
             addParts(node, placed[node]);
         }
@@ -169,6 +171,14 @@ void ModelInstancer3D::addParts(std::size_t node, const nodes3d::Node3D& holder)
 
     if (source.light) {
         addLight(model, node, holder, types);
+    }
+
+    if (source.lightProbes) {
+        addLightProbes(model, node, holder, types);
+    }
+
+    if (source.reflectionProbe) {
+        addReflectionProbe(model, node, holder, types);
     }
 }
 
@@ -269,6 +279,14 @@ void ModelInstancer3D::addCamera(const Model3D& model, std::size_t node, const n
 
 void ModelInstancer3D::addLight(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
     LightComponent3D::setLight(holder.addComponent(types.light), *model.getNodes()[node].light);
+}
+
+void ModelInstancer3D::addLightProbes(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
+    LightProbeGridComponent3D::Pool::set(holder.addComponent(types.lightProbeGrid), *model.getNodes()[node].lightProbes);
+}
+
+void ModelInstancer3D::addReflectionProbe(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
+    ReflectionProbeComponent3D::Pool::set(holder.addComponent(types.reflectionProbe), *model.getNodes()[node].reflectionProbe);
 }
 
 nodes3d::NodeProperties3D ModelInstancer3D::getProperties(std::size_t node) const {

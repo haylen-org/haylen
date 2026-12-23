@@ -132,6 +132,7 @@ GltfRepacker::File GltfRepacker::write(const std::set<std::size_t>& written, boo
     renameSkins();
     renameAnimations();
     renameInstances();
+    renameProbes();
     renameImages();
     renameResources("KHR_texture_video", "videos");
     renameResources("KHR_audio_emitter", "audio");
@@ -297,7 +298,21 @@ void GltfRepacker::renameInstances() {
     }
 }
 
-// The images that a preparation leaves out move the others up, so the textures and the image-based lights name the new places.
+void GltfRepacker::renameProbes() {
+    for (std::size_t node = 0; node < document.nodes.size(); ++node) {
+        if (!document.nodes[node].lightProbes) {
+            continue;
+        }
+
+        core::Json& probes = json["nodes"][node]["extensions"][gltf::FormatNames::kLightProbes];
+        probes["harmonics"] = keep(probes["harmonics"].get<std::size_t>(), Use::Other);
+        if (probes.contains("weights")) {
+            probes["weights"] = keep(probes["weights"].get<std::size_t>(), Use::Other);
+        }
+    }
+}
+
+// The images that a preparation leaves out move the others up, so the textures and the cubes of light name the new places.
 void GltfRepacker::renameImages() {
     if (!json.contains("images")) {
         return;
@@ -336,13 +351,26 @@ void GltfRepacker::renameImages() {
         }
     }
 
+    renameFaces(places);
+}
+
+void GltfRepacker::renameFaces(const std::vector<std::size_t>& places) {
+    // clang-format off
+    const auto rename = [&places](core::Json& faces) {
+        for (core::Json& image : faces) {
+            image = places[image.get<std::size_t>()];
+        }
+    };
+    // clang-format on
     if (!document.imageLights.empty()) {
         for (core::Json& light : json["extensions"]["EXT_lights_image_based"]["lights"]) {
-            for (core::Json& level : light["specularImages"]) {
-                for (core::Json& image : level) {
-                    image = places[image.get<std::size_t>()];
-                }
-            }
+            std::ranges::for_each(light["specularImages"], rename);
+        }
+    }
+
+    for (std::size_t node = 0; node < document.nodes.size(); ++node) {
+        if (document.nodes[node].reflectionProbe) {
+            rename(json["nodes"][node]["extensions"][gltf::FormatNames::kReflectionProbe]["faces"]);
         }
     }
 }
