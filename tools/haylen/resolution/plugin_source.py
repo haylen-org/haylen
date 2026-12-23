@@ -146,7 +146,7 @@ class PluginSource:
     def checkout(self, address: str, ref: str) -> Path:
         """Fetches a repository at a branch, tag or commit into its checkout and returns it. A checkout of a commit is fetched once, since a commit never changes."""
         checkout = Repository.PLUGIN_CHECKOUTS / hashlib.sha256(f"{address}\n{ref}".encode()).hexdigest()[:16]
-        if PluginSource.COMMIT.fullmatch(ref) and (checkout / ".git").is_dir() and self.head(checkout) == ref:
+        if PluginSource.COMMIT.fullmatch(ref) and (checkout / ".git").is_dir() and self.holds(checkout, ref):
             return checkout
 
         self.terminal.step(f'Fetching the plugin repository `{address}` at "{ref}"')
@@ -163,6 +163,11 @@ class PluginSource:
                 details=error.details,
             ) from error
         return checkout
+
+    def holds(self, checkout: Path, commit: str) -> bool:
+        """Whether a checkout is at a commit, which one whose fetch failed, such as without a network, is not, since it holds no commit yet."""
+        answer = self.process.attempt(["git", "-C", checkout, "rev-parse", "HEAD"])
+        return answer.code == 0 and answer.text.strip() == commit
 
     def head(self, checkout: Path) -> str:
         return self.process.capture(["git", "-C", checkout, "rev-parse", "HEAD"]).strip()

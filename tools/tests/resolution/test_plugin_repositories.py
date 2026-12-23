@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
@@ -113,6 +114,18 @@ class PluginRepositoriesTest:
         with pytest.raises(InvalidManifestError, match=re.escape('which "haylen.lock" does not pin to a commit')):
             PluginRepositoriesTest.version(app, Configuration.RELEASE)
         assert PluginRepositoriesTest.version(app, Configuration.DEBUG) == "1.1.0"
+
+    def test_a_pinned_commit_that_could_not_be_fetched_is_fetched_by_the_next_build(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        repository = PluginRepositoriesTest.repository(fixture)
+        pinned = PluginRepositoriesTest.git(repository, "rev-parse", "HEAD")
+        app = fixture.app({"plugins": {"kit": {"git": "../repositories/kit.git", "ref": pinned, "path": "plugins/kit"}}})
+
+        repository.rename(repository.with_name("away"))
+        with pytest.raises(BuildError, match="cannot be fetched"):
+            PluginRepositoriesTest.version(app, Configuration.RELEASE)
+        repository.with_name("away").rename(repository)
+        assert PluginRepositoriesTest.version(app, Configuration.RELEASE) == "1.0.0"
 
     def test_a_lock_that_names_another_ref_pins_nothing(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
