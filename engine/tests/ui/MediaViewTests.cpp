@@ -106,12 +106,13 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
         return gui;
     }
 
-    // Runs frames until the view reported a pixel, which a read from the GPU hands over a frame or more later.
-    const test::RecordedEvent& waitForPixel() {
-        for (int frame = 0; frame < 10 && std::ranges::count(getEventNames(), "pixel") == 0; ++frame) {
-            frames();
-        }
+    [[nodiscard]] bool wasReported(std::string_view event) const {
+        return std::ranges::count(getEventNames(), "view:" + std::string(event)) > 0;
+    }
 
+    // Runs frames until the view reported the pixel at a place of the image, which a read from the GPU hands to a worker that decodes it.
+    const test::RecordedEvent& waitForPixel(int x, int y) {
+        EXPECT_TRUE(getFixture().frameUntil([&] { return wasReported("pixel") && findLastEvent("pixel").value.at("x") == x && findLastEvent("pixel").value.at("y") == y; }));
         return findLastEvent("pixel");
     }
 
@@ -143,9 +144,7 @@ TEST_F(MediaViewTest, ZoomsAroundThePointerDragsAndReportsThePixel) {
 
     pointer(platform::Event::Type::MouseMove, view.getCenter() + math::Vec2{1.0F, 1.0F});
     frames();
-    const test::RecordedEvent& pixel = waitForPixel();
-    EXPECT_EQ(pixel.value.at("x").get<int>(), 12);
-    EXPECT_EQ(pixel.value.at("y").get<int>(), 10);
+    const test::RecordedEvent& pixel = waitForPixel(12, 10);
     EXPECT_EQ(pixel.value.at("color").get<std::string>().size(), 9U);
     EXPECT_TRUE(pixel.value.at("delayed").get<bool>());
 }
@@ -264,7 +263,7 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     EXPECT_NEAR(getTime(*gui), 1.0, 0.01);
 
     gui->set("view", {{"video", "videos/broken.mp4"}});
-    ASSERT_TRUE(getFixture().frameUntil([this] { return std::ranges::count(getEventNames(), "fail") > 0; }));
+    ASSERT_TRUE(getFixture().frameUntil([this] { return wasReported("fail"); }));
 
     const test::RecordedEvent& failed = findLastEvent("fail");
     EXPECT_NE(failed.value.at("message").get<std::string>().find("no video this platform decodes"), std::string::npos);

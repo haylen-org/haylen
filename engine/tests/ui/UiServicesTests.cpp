@@ -574,6 +574,7 @@ TEST_F(UiServicesTest, PosesTheScreensOfATransitionWithTheEffectOfAPlugin) {
     EXPECT_EQ(resultOf([&] { navigation.push(stack, settings.getClient(), {.effect = "test.lift"}); }), HAYLEN_RESULT_INVALID);
     frames(kSettleFrames);
     EXPECT_FALSE(hasText("Settings"));
+    navigation.closeStack(stack);
 }
 
 // Tabs of a plugin keep a stack for each tab, a split shows a list and its detail in two areas, and a presentation shows a screen over every GUI until the plugin dismisses it.

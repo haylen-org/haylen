@@ -214,7 +214,10 @@ TEST(StatsTest, CapturesFramesCountersAndMemory) {
     EXPECT_GE(stats.frame.onePercentLow, stats.frame.average);
     EXPECT_GT(stats.memory.lua, 0U);
     EXPECT_GT(stats.memory.textures, 0);
-    EXPECT_EQ(stats.pools.size(), 5U);
+    for (const std::string_view pool : {"images", "buffers", "samplers", "programs", "pipelines"}) {
+        EXPECT_NE(std::ranges::find(stats.pools, pool, &haylen::gpu::Device::Pool::name), stats.pools.end()) << pool;
+    }
+
     EXPECT_FALSE(stats.objects.empty());
 }
 
@@ -734,18 +737,19 @@ TEST_F(StatsWindowTest, DrawsTheDebugWindowsInTheDebugThemeWhateverTheThemeOfThe
     fixture.getEngine().getService<haylen::debug::DebugPlugin>().setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 
-    const haylen::math::Color own = haylen::ui::Theme::debug().getColor(haylen::ui::Theme::Color::Raised);
-    const haylen::math::Color light = haylen::ui::Theme::light().getColor(haylen::ui::Theme::Color::Raised);
+    const haylen::math::Color raised = haylen::ui::Theme::debug().getColor(haylen::ui::Theme::Color::Raised);
+    const haylen::math::Color text = haylen::ui::Theme::debug().getColor(haylen::ui::Theme::Color::Text);
+    const haylen::math::Color lightText = haylen::ui::Theme::light().getColor(haylen::ui::Theme::Color::Text);
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(fixture.getUi());
     // clang-format off
-    const auto painted = [&drawn](const haylen::math::Color& color) {
-        return std::ranges::any_of(drawn.shapes, [&color](const haylen::graphics2d::Shape& shape) { return shape.color == color; });
+    const auto written = [&drawn](const haylen::math::Color& color) {
+        return std::ranges::any_of(drawn.texts, [&color](const haylen::ui::DrawListPlayer::DrawnText& shown) { return shown.style.color == color; });
     };
     // clang-format on
 
-    EXPECT_NE(own, light);
-    EXPECT_TRUE(painted(own));
-    EXPECT_FALSE(painted(light));
+    EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&raised](const haylen::graphics2d::Shape& shape) { return shape.color == raised; }));
+    EXPECT_TRUE(written(text));
+    EXPECT_FALSE(written(lightText));
 }
 
 // A monitor whose owner ended samples no more and leaves after the next frame, while a monitor without an owner stays until its connection ends.

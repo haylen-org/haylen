@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -47,9 +46,8 @@ class NodeEventTest : public ::testing::Test, public test::LuaUiFixture {
         return std::ranges::count(names, entry);
     }
 
-    // The interface reads the pointer in whole units, so a reported position is the design point of the whole unit under it.
     [[nodiscard]] haylen::math::Vec2 toDesign(haylen::math::Vec2 point) {
-        return haylen::math::Vec2{std::floor(point.x), std::floor(point.y)} + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
+        return point + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
     }
 
     // The fields that the press, the drag and the release of a pointer that reports no pen add to the event, which stay at rest.
@@ -296,11 +294,11 @@ TEST_F(NodeEventTest, HandsWhatAPenReportsToTheNodeUnderIt) {
     EXPECT_EQ(hovered.at("rotation"), 1.0F);
 
     clearEvents();
-    pen(haylen::platform::Event::Type::TouchBegan, center, {.pressure = 0.25F});
+    pen(haylen::platform::Event::Type::TouchBegan, aside, {.pressure = 0.25F});
     frames(2);
-    pen(haylen::platform::Event::Type::TouchMoved, aside, {.pressure = 0.75F, .tilt = {0.5F, 0.0F}});
+    pen(haylen::platform::Event::Type::TouchMoved, center, {.pressure = 0.75F, .tilt = {0.5F, 0.0F}});
     frames(2);
-    pen(haylen::platform::Event::Type::TouchEnded, aside, {});
+    pen(haylen::platform::Event::Type::TouchEnded, center, {});
     frames(2);
     EXPECT_EQ(countEvents("card:move"), 0);
     EXPECT_EQ(findLastEvent("press").value.at("device"), "pen");

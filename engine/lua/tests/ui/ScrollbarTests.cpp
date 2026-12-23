@@ -528,7 +528,7 @@ TEST_F(ScrollbarTest, ScrollsTheRowsOfALongComboWithoutABar) {
 
     auto gui = mount(marked(R"({"kind": "combo", "id": "pick", "width": 300, "selected": "i1", "items": [)" + items + "]}"));
     click(getBounds(*gui, "pick").getCenter());
-    frames(3);
+    frames(getTransitionFrames());
     const std::span<const haylen::ui::OverlayCollector::Entry> open = getUi().getFocus().getOverlays().getEntries();
     ASSERT_EQ(open.size(), 1U);
     const haylen::math::Rect2D popup = open.front().frame;

@@ -659,7 +659,7 @@ TEST_F(MessageTest, KeepsTheMessagesInsideTheAreaOfTheApp) {
 TEST_F(MessageTest, ReportsMistakesFromLua) {
     getFixture().runLua("ui = require('haylen.ui') shown = ui.showMessage{text = 'Hi'}");
     EXPECT_NE(getFixture().lua("ui.showMessage{text = 'Hi', color = 'red'}").find("Unknown option \"color\"."), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.showMessage{text = 'Hi', style = 'dialog'}").find("The property \"style\" of a \"message\" must be \"toast\", \"snackbar\" or \"banner\"."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.showMessage{text = 'Hi', style = 'dialog'}").find("No message style is named \"dialog\". Use \"toast\", \"snackbar\", \"banner\" or a style that the app or a plugin added."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.showMessage{text = 'Hi', priority = 'urgent'}").find("must be \"low\", \"normal\" or \"high\""), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.showMessage{duration = 2}").find("A message needs a \"title\" or a \"text\"."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.showMessage{text = 'Hi', onShow = 5}").find("function expected"), std::string::npos);

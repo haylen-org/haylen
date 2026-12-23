@@ -44,7 +44,7 @@ TEST_F(LanguageProviderTest, AnswersInTheCall) {
     mountEditor();
     type(U"pr");
     frames(2);
-    EXPECT_EQ(getFixture().lua("return string.format('%s %s %d %d %s %d', seen.language, seen.document, seen.position.line, seen.position.column, seen.text, tostring(seen.trigger))"), "lua main.lua 1 2 p nil");
+    EXPECT_EQ(getFixture().lua("return string.format('%s %s %d %d %s %s', seen.language, seen.document, seen.position.line, seen.position.column, seen.text, tostring(seen.trigger))"), "lua main.lua 1 2 p nil");
 
     key(input::Key::Enter);
     frames(2);

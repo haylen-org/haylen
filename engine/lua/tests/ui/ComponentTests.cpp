@@ -42,7 +42,7 @@ namespace haylen::lua::ui {
 class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
   protected:
     // A sound of a tenth of a second for the views that play one.
-    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}}) {}
+    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}, {"content/art/photo.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0xFF336699))}}) {}
 
     // Mounts a node of a kind of a script that paints, runs a frame and returns the error that its paint stopped the app with, which it clears.
     std::string paintError(std::string_view kind) {

@@ -51,7 +51,7 @@ TEST_F(UiFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
     fixture.runLua("ui.setTheme(ui.addTheme({name = 'plain', fonts = {heading = {font = 'story'}}}))");
     fixture.frames(2);
     EXPECT_NE(fixture.lua("return screen:bounds('heading').width"), bold);
-    EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The theme font \"body\" must set \"bold\" to \"true\" or \"false\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The key \"fonts.body.bold\" of the table of \"ui.addTheme\" needs true or false, not \"yes\"."), std::string::npos);
 
     // The text of the UI draws with the family that answers a name, the family that covers it while its owner lives and the one before it once that owner ends.
     const std::string story = fixture.lua("return screen:bounds('heading').width");

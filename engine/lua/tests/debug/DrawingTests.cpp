@@ -81,7 +81,7 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
 
     static_cast<void>(drawFrame(texture));
     EXPECT_TRUE(kinds.empty());
-    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "marks", "physics2d"}));
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "marks", "navigation2d", "navigation3d", "physics2d", "physics3d"}));
 
     plugin.setDrawing("marks", true);
     static_cast<void>(drawFrame(texture));
@@ -95,13 +95,13 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
     EXPECT_EQ(plugin.getDrawings(), readDrawingNames());
     plugin.setDrawKey(std::nullopt);
     press(haylen::input::Key::F4);
-    EXPECT_EQ(plugin.getDrawings().size(), 3U);
+    EXPECT_EQ(plugin.getDrawings(), readDrawingNames());
 
     kinds.clear();
     drawer.disconnect();
     static_cast<void>(drawFrame(texture));
     EXPECT_TRUE(kinds.empty());
-    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "physics2d"}));
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "navigation2d", "navigation3d", "physics2d", "physics3d"}));
 }
 
 // A drawer whose owner ended draws no more and leaves after the next canvas, while a drawer without an owner stays until its connection ends.
@@ -128,7 +128,7 @@ TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) 
     EXPECT_TRUE(unownedDrawer.isConnected());
 
     unownedDrawer.disconnect();
-    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "physics2d"}));
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "navigation2d", "navigation3d", "physics2d", "physics3d"}));
 }
 
 // The bounds outline every textured quad and name each sprite after the path of the texture the assets loaded it from.
@@ -247,7 +247,7 @@ TEST_F(DebugDrawingTest, KeepsTheDrawingsOutOfCanvasesThatTurnThemOff) {
 
 TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     fixture.runLua("debugging = require('haylen.debug') graphics2d = require('haylen.graphics2d')");
-    EXPECT_EQ(fixture.lua("return tostring(debugging.drawing('bounds2d')) .. ' ' .. #debugging.drawings() .. ' ' .. table.concat(debugging.drawingNames(), ',') .. ' ' .. debugging.drawKey()"), "false 0 bounds2d,physics2d f4");
+    EXPECT_EQ(fixture.lua("return tostring(debugging.drawing('bounds2d')) .. ' ' .. #debugging.drawings() .. ' ' .. table.concat(debugging.drawingNames(), ',') .. ' ' .. debugging.drawKey()"), "false 0 bounds2d,navigation2d,navigation3d,physics2d,physics3d f4");
     EXPECT_EQ(fixture.lua("debugging.setDrawing('bounds2d', true) return tostring(debugging.drawing('bounds2d')) .. ' ' .. debugging.drawings()[1]"), "true bounds2d");
     EXPECT_EQ(fixture.lua("debugging.setDrawing('bounds2d', false) debugging.setDrawing('paths', false) return tostring(debugging.drawing('bounds2d')) .. ' ' .. #debugging.drawings()"), "false 0");
     EXPECT_EQ(fixture.lua("debugging.setDrawKey('f6') local key = debugging.drawKey() debugging.setDrawKey(nil) return key .. ' ' .. tostring(debugging.drawKey())"), "f6 nil");
@@ -265,8 +265,8 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. table.concat(debugging.drawingNames(), ',')"), "screen bounds2d,paths,physics2d");
-    EXPECT_EQ(fixture.lua("connection:disconnect() return table.concat(debugging.drawingNames(), ',')"), "bounds2d,physics2d");
+    EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. table.concat(debugging.drawingNames(), ',')"), "screen bounds2d,navigation2d,navigation3d,paths,physics2d,physics3d");
+    EXPECT_EQ(fixture.lua("connection:disconnect() return table.concat(debugging.drawingNames(), ',')"), "bounds2d,navigation2d,navigation3d,physics2d,physics3d");
     EXPECT_NE(fixture.lua("debugging.addDrawer('', function() end)").find("a drawing needs a name"), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.addDrawer('x', function() end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
 }

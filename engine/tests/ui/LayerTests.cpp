@@ -81,6 +81,12 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
         return layer;
     }
 
+    // The place of a layer in the stack, from the bottom, or the size of the stack for a layer it does not hold.
+    [[nodiscard]] std::size_t findLayer(const Layer& layer) {
+        const std::span<const LayerStack::Entry> stack = getUi().getLayers().getLayers();
+        return static_cast<std::size_t>(std::ranges::find_if(stack, [&layer](const LayerStack::Entry& entry) { return entry.layer.get() == &layer; }) - stack.begin());
+    }
+
     // A button in the top left corner of the screen, with the rest of the screen empty.
     std::shared_ptr<Gui> mountButton() {
         return mount(R"({"kind": "stack", "children": [{"kind": "button", "id": "play", "text": "Play", "width": 300, "height": 120, "align": "start"}]})");
@@ -101,13 +107,14 @@ TEST_F(LayerTest, OrdersLayersAroundTheGuisAndDrawsThemFromTheBottom) {
     const auto later = addLayer(5, {}, "later");
     frames(2);
 
+    // Layers of plugins, such as the one of the panels of 3D, lie among them.
     const std::span<const LayerStack::Entry> stack = getUi().getLayers().getLayers();
-    ASSERT_EQ(stack.size(), 5U);
-    EXPECT_EQ(stack[0].layer, under);
-    EXPECT_EQ(stack[1].order, Layer::kGuiOrder);
-    EXPECT_EQ(stack[2].layer, over);
-    EXPECT_EQ(stack[3].layer, later);
-    EXPECT_EQ(stack[4].order, Layer::kDebugOrder);
+    const auto guis = static_cast<std::size_t>(std::ranges::find(stack, Layer::kGuiOrder, &LayerStack::Entry::order) - stack.begin());
+    EXPECT_LT(findLayer(*under), guis);
+    EXPECT_LT(guis, findLayer(*over));
+    EXPECT_LT(findLayer(*over), findLayer(*later));
+    ASSERT_LT(findLayer(*later), stack.size());
+    EXPECT_EQ(stack.back().order, Layer::kDebugOrder);
     ASSERT_GE(drawn.size(), 3U);
     EXPECT_EQ((std::vector<std::string>(drawn.end() - 3, drawn.end())), (std::vector<std::string>{"under", "over", "later"}));
 
@@ -119,7 +126,9 @@ TEST_F(LayerTest, OrdersLayersAroundTheGuisAndDrawsThemFromTheBottom) {
     // A layer leaves the stack once its owner ends.
     owner.end();
     frames();
-    EXPECT_EQ(getUi().getLayers().getLayers().size(), 2U);
+    const std::size_t count = getUi().getLayers().getLayers().size();
+    EXPECT_EQ(findLayer(*under), count);
+    EXPECT_EQ(findLayer(*later), count);
 }
 
 TEST_F(LayerTest, ALayerAboveTheGuisTakesThePointerFromAButton) {

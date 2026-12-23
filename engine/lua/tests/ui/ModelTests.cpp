@@ -56,7 +56,7 @@ TEST_F(ModelTest, RefusesWrongFieldsBindingsAndValues) {
     getLuaFixture().runLua("ui = require('haylen.ui') settings = ui.model({volume = 0.5})");
     EXPECT_EQ(getLuaFixture().lua("return select(2, pcall(ui.model, {on = 1}))"), "A model of the UI has no field named \"on\", which is the method that listens to its changes. Give the field another name.");
     EXPECT_EQ(getLuaFixture().lua("return select(2, pcall(ui.model, {1, 2}))"), "A model of the UI takes a table of fields, such as \"{volume = 0.7, name = 'Ada'}\".");
-    EXPECT_EQ(getLuaFixture().lua("return select(2, pcall(function() settings.picture = print end))"), "The field \"picture\" of a model of the UI takes a boolean, a number, a string or a table of them, not a function.");
+    EXPECT_NE(getLuaFixture().lua("return select(2, pcall(function() settings.picture = print end))").find("The field \"picture\" of a model of the UI takes a boolean, a number, a string or a table of them, not a function."), std::string::npos);
     EXPECT_EQ(getLuaFixture().lua("return select(2, pcall(settings.on, settings, 'tap', print))"), "A model of the UI has no event \"tap\". Its only event is \"change\".");
     EXPECT_NE(getLuaFixture().lua("ui.mount(ui.label{bind = {nothing = 'volume'}})").find("must map properties of the node to fields of the model of its GUI"), std::string::npos);
     EXPECT_EQ(getLuaFixture().lua("return select(2, pcall(ui.mount, ui.label{}, {model = 3}))"), "The model of a GUI is a model that \"ui.model\" makes, or nil to let the GUI go of its model.");

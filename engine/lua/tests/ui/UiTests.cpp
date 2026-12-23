@@ -579,7 +579,7 @@ TEST(UiThemeTest, ReadsAndAddsThemes) {
     EXPECT_EQ(fixture.lua("return ui.themeColor('background'):toHex()"), "#FF101418");
     EXPECT_EQ(fixture.lua("local font = ui.themeFont('title') return font.font .. ' ' .. font.size .. ' ' .. tostring(ui.themeSurface('panel')) .. ' ' .. ui.themeImageFilter()"), "default 48.0 nil nearest");
     EXPECT_EQ(fixture.lua("return tostring(ui.themeFont('monospace').ligatures) .. ' ' .. tostring(ui.themeFont('body').ligatures)"), "false true");
-    EXPECT_NE(fixture.lua("ui.addTheme({name = 'joined', fonts = {body = {ligatures = 'no'}}})").find("The theme font \"body\" must set \"ligatures\" to \"true\" or \"false\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'joined', fonts = {body = {ligatures = 'no'}}})").find("The key \"fonts.body.ligatures\" of the table of \"ui.addTheme\" needs true or false, not \"no\"."), std::string::npos);
 
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
@@ -635,7 +635,7 @@ TEST(UiThemeTest, FollowsTheContrastAndTransparencyOfTheSystem) {
     EXPECT_EQ(fixture.lua("ui.setTheme('calm') return ui.themeColor('text'):toHex()"), "#FFFFFFFF");
     EXPECT_EQ(fixture.lua("ui.setTheme('bold') return ui.themeColor('text'):toHex()"), "#FF00FF00");
     EXPECT_EQ(fixture.lua("ui.setTheme('soft') return ui.themeColor('text'):toHex()"), "#FF00FF00");
-    EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', highContrast = 3})").find("The high contrast theme of a theme must be the name of a theme or \"false\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', highContrast = 3})").find("The key \"highContrast\" of the table of \"ui.addTheme\" needs the name of a theme or false, not 3."), std::string::npos);
     fixture.runLua("ui.addTheme({name = 'lost', highContrast = 'missing'})");
     EXPECT_NE(fixture.lua("ui.setTheme('lost')").find("The theme \"lost\" names the high contrast theme \"missing\", which the UI does not know."), std::string::npos);
 }
@@ -1018,9 +1018,10 @@ TEST_F(UiTest, ReadsTheSidesOfAPaddingBackInTheirForm) {
 // A popup that has no room below its anchor opens above it, and the area of popups lies inside the display.
 TEST_F(UiTest, PlacesAPopupInsideAnArea) {
     fixture.runLua("ui = require('haylen.ui')");
-    EXPECT_EQ(fixture.lua("local placed = ui.placePopup({x = 100, y = 600, width = 200, height = 40}, {x = 240, y = 300}, {0, 0, 1000, 800}, {gap = 4}) return placed.side .. ' ' .. placed.frame.y .. ' ' .. placed.arrow"), "top 296 100");
-    EXPECT_EQ(fixture.lua("local placed = ui.placePopup({850, 100, 100, 40}, {200, 100}, {0, 0, 1000, 800}, {side = 'right', align = 'center', gap = 4}) return placed.side .. ' ' .. placed.frame.x"), "left 646");
+    EXPECT_EQ(fixture.lua("local placed = ui.placePopup({x = 100, y = 600, width = 200, height = 40}, {x = 240, y = 300}, {0, 0, 1000, 800}, {gap = 4}) return placed.side .. ' ' .. placed.frame.y .. ' ' .. placed.arrow"), "top 296.0 100.0");
+    EXPECT_EQ(fixture.lua("local placed = ui.placePopup({850, 100, 100, 40}, {200, 100}, {0, 0, 1000, 800}, {side = 'right', align = 'center', gap = 4}) return placed.side .. ' ' .. placed.frame.x"), "left 646.0");
     EXPECT_NE(fixture.lua("return ui.placePopup({0, 0, 10, 10}, {10, 10}, {0, 0, 100, 100}, {edge = 'top'})").find("Unknown option \"edge\""), std::string::npos);
+    fixture.frames(1);
     EXPECT_EQ(fixture.lua("local area = ui.popupArea() return tostring(area.width > 0 and area.height > 0)"), "true");
 }
 

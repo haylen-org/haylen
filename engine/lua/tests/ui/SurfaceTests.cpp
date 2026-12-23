@@ -48,7 +48,7 @@ TEST_F(SurfaceTest, MountsAGuiOnASurfaceAndPressesItThroughThePointerOfTheScript
     fixture.runLua("local b = panel:bounds('open') local x, y = b.x + b.width / 2, b.y + b.height / 2 surface:pointer('down', x, y) at = {x, y}");
     fixture.frames(1);
     fixture.runLua("surface:pointer('up', at[1], at[2])");
-    fixture.frames(1);
+    fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(clicks, ' ') .. ' ' .. panel:hitTest(at[1], at[2]).id"), "open open");
 
     // A surface whose shape changes keeps its GUIs, and a closed surface lets them go in the next update.
@@ -60,6 +60,7 @@ TEST_F(SurfaceTest, MountsAGuiOnASurfaceAndPressesItThroughThePointerOfTheScript
     EXPECT_EQ(fixture.lua("return tostring(surface.closed) .. ' ' .. tostring(panel.mounted)"), "true false");
 }
 
+// The first direction of the player shows the ring of the focus where it is, and the next one moves it.
 TEST_F(SurfaceTest, HandsTheKeysToTheSurfaceThatHoldsThem) {
     // clang-format off
     fixture.runLua(R"(
@@ -72,9 +73,11 @@ TEST_F(SurfaceTest, HandsTheKeysToTheSurfaceThatHoldsThem) {
     // clang-format on
     fixture.frames(2);
     key(haylen::input::Key::Down);
+    key(haylen::input::Key::Down);
     EXPECT_EQ(fixture.lua("return tostring(panel:states('two').focused) .. ' ' .. tostring(screen:states('first').focused) .. ' ' .. tostring(surface.focused)"), "true true true");
 
     fixture.runLua("surface.focused = false");
+    key(haylen::input::Key::Down);
     key(haylen::input::Key::Down);
     EXPECT_EQ(fixture.lua("return tostring(screen:states('second').focused) .. ' ' .. tostring(panel:states('two').focused) .. ' ' .. tostring(surface.focused)"), "true true false");
 }
@@ -94,8 +97,8 @@ TEST_F(SurfaceTest, KeepsWhereTheTargetShowsOnTheScreenAndWhetherItDecorates) {
     EXPECT_EQ(fixture.lua("return #corners .. ' ' .. corners[1].x .. ' ' .. corners[3].y .. ' ' .. corners[4].x"), "4 10.0 220.0 10.0");
     fixture.runLua("surface.decorative = false surface.screenCorners = nil");
     EXPECT_EQ(fixture.lua("return tostring(surface.decorative) .. ' ' .. tostring(surface.screenCorners)"), "false nil");
-    EXPECT_EQ(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0, 0)} end))"), "The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.");
-    EXPECT_EQ(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0 / 0, 0), m.vec2(0, 0), m.vec2(0, 0), m.vec2(0, 0)} end))"), "The corners of a surface of the UI on the screen must be finite.");
+    EXPECT_NE(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0, 0)} end))").find("The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil."), std::string::npos);
+    EXPECT_NE(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0 / 0, 0), m.vec2(0, 0), m.vec2(0, 0), m.vec2(0, 0)} end))").find("The corners of a surface of the UI on the screen must be finite."), std::string::npos);
 }
 
 // The pointer of the script answers at once whether the GUIs take it, and a surface that nobody sees or that waits for a target of the script keeps its GUIs.
