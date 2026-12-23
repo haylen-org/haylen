@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
+#include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/audio/Listener.hpp"
@@ -398,6 +399,9 @@ class Camera3D final {
 
     // The largest share of the light between two neighbors that one shading over both may lose under the variable rate shading, from 0 for tiles of one color alone to 1. A higher contrast saves more time and shows softer textures.
     float shadingRateContrast = 0.05F;
+
+    // How the view follows paths of light through its world in place of drawing its surfaces, or none to draw them. The view shows its surfaces until every pixel holds a path, and again whenever the camera or the world changes. It keeps its whole resolution scale under a dynamic resolution, and a device that cannot trace draws the surfaces, for the reason that the log says once.
+    std::optional<PathTracing3D> pathTracing{};
 
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
     std::optional<gpu::Device::PixelFormat> colorFormat{};

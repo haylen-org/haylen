@@ -24,6 +24,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/NativeScopeTests.cpp"
   "${haylen_tests_dir}/gpu/NativeSurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/PassTests.cpp"
+  "${haylen_tests_dir}/gpu/PathTracer3DTests.cpp"
   "${haylen_tests_dir}/gpu/PipelineCacheTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer2DImageTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer3DImageTests.cpp"
@@ -35,6 +36,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/TextureReadTests.cpp"
   "${haylen_tests_dir}/gpu/TextureSimulationTests.cpp"
   "${haylen_tests_dir}/gpu/TextureTests.cpp"
+  "${haylen_tests_dir}/gpu/TraceScene3DTests.cpp"
   "${haylen_tests_dir}/gpu/XrSessionTests.cpp"
   "${haylen_tests_dir}/gpu/support/CompressedBlocks.cpp"
   "${haylen_tests_dir}/gpu/support/GpuFixture.cpp"
@@ -115,6 +117,8 @@ endif()
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/conformance.glsl" SYMBOL getConformanceShader)
 # The terms of the reflection of the shader library of 3D compile into the programs that write them, so the tests compare each one with its formula.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/brdf-terms.glsl" SYMBOL getBrdfTermsShader)
+# The compute program that follows rays through a traced scene of 3D, which the tests compare with a search through every triangle.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/traced-rays.glsl" SYMBOL getTracedRaysShader)
 # The materials of the image tests compile into every variant of a material that the shader library declares, the way the tooling compiles the materials of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/scattered-sampling.glsl" SYMBOL getScatteredSamplingShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/backdrop-shift.glsl" SYMBOL getBackdropShiftShader)

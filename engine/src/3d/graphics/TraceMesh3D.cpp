@@ -45,7 +45,7 @@ TraceMesh3D TraceMesh3D::build(const Source& source) {
         const std::size_t begin = std::min<std::size_t>(source.submeshes[submesh].firstIndex, indices.size());
         const std::size_t end = std::min<std::size_t>(begin + source.submeshes[submesh].indexCount, indices.size());
         for (std::size_t corner = begin; corner + 3 <= end; corner += 3) {
-            const Words triangle{indices[corner], indices[corner + 1], indices[corner + 2], static_cast<std::uint32_t>(submesh)};
+            const Words triangle{indices[corner] - source.firstVertex, indices[corner + 1] - source.firstVertex, indices[corner + 2] - source.firstVertex, static_cast<std::uint32_t>(submesh)};
             if (std::max({triangle[0], triangle[1], triangle[2]}) >= source.vertexCount) {
                 continue;
             }

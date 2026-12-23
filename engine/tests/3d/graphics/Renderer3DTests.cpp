@@ -39,6 +39,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
+#include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PointData3D.hpp"
 #include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
@@ -3260,6 +3261,50 @@ TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost)
     EXPECT_GE(getGpu().getLastFrame().passes.size(), firstPasses);
     ASSERT_TRUE(fixture.frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }));
     EXPECT_TRUE(captured.has_value()) << failure;
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The image of a path traced view gathers its samples over the frames, stays as it is once it has them all, and starts over when the camera or the world moves.
+TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.normals.assign(3, {0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    const MeshInstance3D instance = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true}), .materials = {Material3D::create()}});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_FALSE(getRenderer().findPathTracing(camera).has_value());
+
+    // clang-format off
+    const auto isDone = [this] {
+        return getRenderer().findPathTracing(camera)->state == PathTracing3D::State::Done;
+    };
+    // clang-format on
+    camera.pathTracing = PathTracing3D{.samples = 2};
+    ASSERT_TRUE(fixture.frameUntil(isDone));
+    EXPECT_EQ(getRenderer().findPathTracing(camera)->samples, 2);
+    EXPECT_EQ(getRenderer().findPathTracing(camera)->total, 2);
+    fixture.frames(1);
+    EXPECT_TRUE(isDone());
+    const int still = getGpu().getLastFrame().dispatches;
+
+    camera.position.x += 0.5F;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Tracing);
+    EXPECT_LT(getRenderer().findPathTracing(camera)->samples, 2);
+    EXPECT_GT(getGpu().getLastFrame().dispatches, still);
+    ASSERT_TRUE(fixture.frameUntil(isDone));
+
+    world->setTransform(instance, placedAt({0.0F, 0.5F, 0.0F}));
+    fixture.frames(1);
+    EXPECT_FALSE(isDone());
+    ASSERT_TRUE(fixture.frameUntil(isDone));
+
+    // A camera whose near plane leans cannot trace, and says why.
+    camera.obliquePlane = math::Plane3D{.normal = {0.0F, 0.0F, -1.0F}, .distance = 2.0F};
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Unsupported);
+    EXPECT_FALSE(getRenderer().findPathTracing(camera)->reason.empty());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

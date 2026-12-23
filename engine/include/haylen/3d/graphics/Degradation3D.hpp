@@ -44,6 +44,7 @@ struct Degradation3D {
         ReflectionProbes,
         ReflectionProbeTiles,
         VariableRateShading,
+        PathTracing,
     };
 
     Kind kind = Kind::Effect;
@@ -57,7 +58,7 @@ struct Degradation3D {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Degradation3D::Kind> : EnumTable<haylen::graphics3d::Degradation3D::Kind> {
-    static constexpr std::array<Entry, 32> kNames{{{"effect", Value::Effect}, {"postEffect", Value::PostEffect}, {"antialiasing", Value::Antialiasing}, {"colorFormat", Value::ColorFormat}, {"environment", Value::Environment}, {"samples", Value::Samples}, {"sampleResolve", Value::SampleResolve}, {"transparency", Value::Transparency}, {"transmission", Value::Transmission}, {"transmissionBlur", Value::TransmissionBlur}, {"stencil", Value::Stencil}, {"splats", Value::Splats}, {"outlines", Value::Outlines}, {"autoExposure", Value::AutoExposure}, {"shadows", Value::Shadows}, {"shadowsCut", Value::ShadowsCut}, {"shadowAtlas", Value::ShadowAtlas}, {"shadowTiles", Value::ShadowTiles}, {"shadowEdges", Value::ShadowEdges}, {"shadowFilter", Value::ShadowFilter}, {"shadowTransmittance", Value::ShadowTransmittance}, {"screenShadows", Value::ScreenShadows}, {"screenShadowsCut", Value::ScreenShadowsCut}, {"caustics", Value::Caustics}, {"anchors", Value::Anchors}, {"sceneDepth", Value::SceneDepth}, {"debugDepth", Value::DebugDepth}, {"debugDrawings", Value::DebugDrawings}, {"streamedLevels", Value::StreamedLevels}, {"reflectionProbes", Value::ReflectionProbes}, {"reflectionProbeTiles", Value::ReflectionProbeTiles}, {"variableRateShading", Value::VariableRateShading}}};
+    static constexpr std::array<Entry, 33> kNames{{{"effect", Value::Effect}, {"postEffect", Value::PostEffect}, {"antialiasing", Value::Antialiasing}, {"colorFormat", Value::ColorFormat}, {"environment", Value::Environment}, {"samples", Value::Samples}, {"sampleResolve", Value::SampleResolve}, {"transparency", Value::Transparency}, {"transmission", Value::Transmission}, {"transmissionBlur", Value::TransmissionBlur}, {"stencil", Value::Stencil}, {"splats", Value::Splats}, {"outlines", Value::Outlines}, {"autoExposure", Value::AutoExposure}, {"shadows", Value::Shadows}, {"shadowsCut", Value::ShadowsCut}, {"shadowAtlas", Value::ShadowAtlas}, {"shadowTiles", Value::ShadowTiles}, {"shadowEdges", Value::ShadowEdges}, {"shadowFilter", Value::ShadowFilter}, {"shadowTransmittance", Value::ShadowTransmittance}, {"screenShadows", Value::ScreenShadows}, {"screenShadowsCut", Value::ScreenShadowsCut}, {"caustics", Value::Caustics}, {"anchors", Value::Anchors}, {"sceneDepth", Value::SceneDepth}, {"debugDepth", Value::DebugDepth}, {"debugDrawings", Value::DebugDrawings}, {"streamedLevels", Value::StreamedLevels}, {"reflectionProbes", Value::ReflectionProbes}, {"reflectionProbeTiles", Value::ReflectionProbeTiles}, {"variableRateShading", Value::VariableRateShading}, {"pathTracing", Value::PathTracing}}};
 };
 
 } // namespace haylen::core

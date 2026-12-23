@@ -92,6 +92,7 @@ Camera3D PlanarCamera3D::makeCamera(const Camera3D& camera, math::Vec3 eye, cons
     result.rotation = result.getOrientation();
     result.obliquePlane = obliquePlane;
     result.effects.clear();
+    result.pathTracing.reset();
     result.logarithmicDepth = false;
     result.jitter = {};
     result.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};

@@ -384,6 +384,10 @@ void Camera3D::checkScale() const {
     checkResolutionScale(resolutionScale);
     checkSharpness(sharpness);
     checkShadingRateContrast(shadingRateContrast);
+    if (pathTracing) {
+        pathTracing->check();
+    }
+
     if (renderHeight) {
         checkRenderHeight(*renderHeight);
     }

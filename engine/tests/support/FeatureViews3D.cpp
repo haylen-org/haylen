@@ -121,6 +121,10 @@ void FeatureViews3D::addCameras() {
     features.variableRateShading = true;
     cameras.push_back(features);
 
+    graphics3d::Camera3D traced = camera;
+    traced.pathTracing = graphics3d::PathTracing3D{};
+    cameras.push_back(traced);
+
     graphics3d::Camera3D effects = camera;
     for (const graphics3d::Capabilities3D::Entry& entry : capabilities.effects) {
         effects.effects.push_back(entry.name);

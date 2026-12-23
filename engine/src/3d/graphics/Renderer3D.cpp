@@ -42,11 +42,13 @@
 #include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
+#include "3d/graphics/MaterialBlocks3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshEdges3D.hpp"
 #include "3d/graphics/OcclusionBuffer3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
+#include "3d/graphics/PathTracer3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -477,6 +479,9 @@ struct Renderer3D::State {
         Deformations3D deformations{};
         InstanceAttributes3D attributes{};
         Stream shadowStream{};
+
+        // The scene that the paths of the views of the world meet, which lives while a view traces it.
+        std::unique_ptr<TraceScene3D> scene{};
     };
 
     // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
@@ -680,6 +685,9 @@ struct Renderer3D::State {
         std::uint64_t id = 0;
         std::uint64_t number = 0;
         std::uint64_t frames = 0;
+
+        // The frames of the tile in which its path traced image began over.
+        std::uint64_t restarts = 0;
         graphics::RenderTarget target{};
         graphics::RenderTarget exposure{};
         graphics::Image image{};
@@ -976,6 +984,7 @@ struct Renderer3D::State {
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
+        float ambientIntensity = 1.0F;
         std::vector<ReflectionEnvironment> reflectionEnvironments;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
@@ -1105,6 +1114,12 @@ struct Renderer3D::State {
         bool coarse = false;
         bool measuredRates = false;
 
+        // Whether the view traces paths, why its camera cannot, the image that the paths gather, and the scene whose surfaces that image shows in the stead of their draws, none while the view draws them.
+        bool traces = false;
+        std::string_view pathRefusal{};
+        std::unique_ptr<PathTracer3D> tracer;
+        const TraceScene3D* traced = nullptr;
+
         // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame of the same area, and whether it drew it at the same size too, which the effects that keep images of the size of the view need, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
         std::uint64_t slotFrame = 0;
@@ -1193,46 +1208,6 @@ struct Renderer3D::State {
         std::vector<PostMaskPass> postMasks;
         std::size_t postMaskCount = 0;
         std::vector<std::size_t> postMaskOfEffect;
-    };
-
-    // The material block of the standard surface, `mesh3d_material` of `mesh3d.glsl`, laid out under the std140 rules.
-    struct MaterialBlock {
-        std::array<float, 4> baseColor{};
-        std::array<float, 4> settings{};
-        std::array<float, 4> surface{};
-        std::array<float, 4> emission{};
-        std::array<float, 4> transmission{};
-        std::array<float, 4> attenuation{};
-        std::array<float, 4> volume{};
-        std::array<float, 4> projection{};
-        std::array<float, 4> model{};
-        std::array<float, 4> sky{};
-        std::array<std::array<float, 4>, 10> textures{};
-    };
-
-    // The two rows of the turn of the texture coordinates of a texture or a map, as the standard surface reads them.
-    struct TransformRows {
-        std::array<float, 4> first{};
-        std::array<float, 4> second{};
-    };
-
-    // The block of the extensions of the standard surface, `mesh3d_extensions` of `mesh3d.glsl`, laid out under the std140 rules, with two rows for each map of the material.
-    struct ExtensionsBlock {
-        std::array<float, 4> clearcoat{};
-        std::array<float, 4> sheen{};
-        std::array<float, 4> specular{};
-        std::array<float, 4> iridescence{};
-        std::array<float, 4> anisotropy{};
-        std::array<float, 4> diffuseTransmission{};
-        std::array<float, 4> flakes{};
-        std::array<float, 4> flakeColor{};
-        std::array<float, 4> subsurface{};
-        std::array<float, 4> subsurfaceRadius{};
-        std::array<float, 4> relief{};
-        std::array<float, 4> displacement{};
-        std::array<float, 4> shading{};
-        std::array<float, 4> transmissionScatter{};
-        std::array<std::array<float, 4>, 54> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -1854,7 +1829,6 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::uint64_t getPlainBits(const Mesh3D& mesh, const Material3D& material, bool shadowed) noexcept;
     [[nodiscard]] static std::uint64_t getMeshBits(const Mesh3D& mesh, const Material3D::Options& options) noexcept;
-    [[nodiscard]] static int getModelNumber(Material3D::Model model) noexcept;
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
     [[nodiscard]] static bool isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept;
@@ -1929,9 +1903,6 @@ struct Renderer3D::State {
 
     // The channel of the occlusion image that a light takes, or 0 for a light without one.
     [[nodiscard]] static int getChannel(const LightRecord& record) noexcept;
-    [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept;
-    [[nodiscard]] static ExtensionsBlock makeExtensionsBlock(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static TransformRows makeTransformRows(const Material3D::TextureTransform& transform) noexcept;
     static void checkCoordinates(const Mesh3D& mesh, const Material3D& material);
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
     void bindMaps(gpu::Device::Bindings& bindings, const Material3D& material) const;
@@ -1994,6 +1965,11 @@ struct Renderer3D::State {
     void measureSurfaces(View& view);
     void prepareSurfaces(View& view);
     static void releaseSteps(View& view);
+    void choosePaths(View& view, const Sight& sight);
+    void updateScenes();
+    void planPaths(View& view, const WorldBuffer& buffer);
+    void drawPaths(const View& view, Applied& applied);
+    [[nodiscard]] static bool showsPaths(const View& view, const Draw& draw, const Material3D& material) noexcept;
     void prepareShadingRates(View& view);
     void measureShadingRates(View& view);
     [[nodiscard]] static bool shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept;
@@ -2179,7 +2155,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
     void drawSurfaces(View& view);
-    void drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass);
+    void drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
     void drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied);
@@ -2394,6 +2370,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> exposureShader;
     std::optional<graphics::Shader> historyShader;
     std::optional<graphics::ComputeProgram> shadingRateProgram;
+    std::optional<PathTracer3D::Programs> pathPrograms;
     std::optional<graphics::Shader> skyShader;
     std::optional<graphics::Shader> scaleShader;
     std::optional<graphics::Shader> presentShader;
@@ -2415,6 +2392,8 @@ struct Renderer3D::State {
     double elapsedSeconds = 0.0;
     bool reducedMotion = false;
     DynamicResolution3D dynamicResolution;
+    std::optional<gpu::Device::GpuFrameTime> gpuTime;
+    double frameInterval = 0.0;
     bool untimedNoted = false;
     Parameters3D parameters;
     std::vector<PackedParameters> packedParameters;
@@ -2459,6 +2438,7 @@ struct Renderer3D::State {
 
     // The active view of each world that the last frame showed, which leaves with the next frame.
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
+    std::optional<TraceMeshes3D> traceMeshes;
     std::vector<WorldBuffer> buffers;
     std::vector<std::uint32_t> changedRecords;
     std::vector<std::uint8_t> recordMarks;
@@ -2540,6 +2520,7 @@ void Renderer3D::State::forgetImages() {
     views.clear();
     viewCount = 0;
     buffers.clear();
+    traceMeshes.reset();
     meshEdges.clear();
     shadowCache.forgetDrawn();
     shadowsHeld = 0;
@@ -2555,6 +2536,7 @@ void Renderer3D::State::forgetImages() {
         job.step = CaptureStep::Measure;
         job.number = ++captureNumber;
         job.frames = 0;
+        job.restarts = 0;
         job.exposure = {};
     }
 
@@ -3222,12 +3204,12 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
 
     if (!material.hasShader()) {
         if (declares(kMaterialBlock)) {
-            const MaterialBlock block = makeMaterialBlock(options, alpha, noise);
+            const MaterialBlocks3D::Surface block = MaterialBlocks3D::makeSurface(options, static_cast<float>(alpha), noise);
             gpu.applyUniforms(kMaterialBlock, std::as_bytes(std::span(&block, 1)));
         }
 
         if (declares(kExtensionsBlock)) {
-            const ExtensionsBlock block = makeExtensionsBlock(options);
+            const MaterialBlocks3D::Extensions block = MaterialBlocks3D::makeExtensions(options);
             gpu.applyUniforms(kExtensionsBlock, std::as_bytes(std::span(&block, 1)));
         }
 
@@ -3513,74 +3495,6 @@ std::uint64_t Renderer3D::State::getIdentity(const RenderWorld3D::Instances& ins
     return (static_cast<std::uint64_t>(instances.generations[slot]) << 32U) | slot;
 }
 
-// The number of a model as the standard surface reads it, a shading model of `haylen/3d/surface3d.glsl` for the models that the lights reach, and what a surface without lights shows for the others, by the numbers of `mesh3d.glsl`.
-int Renderer3D::State::getModelNumber(Material3D::Model model) noexcept {
-    switch (model) {
-    case Material3D::Model::Lit:
-    case Material3D::Model::Unlit:
-        break;
-    case Material3D::Model::Toon:
-    case Material3D::Model::Matcap:
-        return 1;
-    case Material3D::Model::Hair:
-    case Material3D::Model::Normal:
-        return 2;
-    case Material3D::Model::ShadowOnly:
-    case Material3D::Model::Depth:
-        return 3;
-    case Material3D::Model::Lambert:
-    case Material3D::Model::Distance:
-        return 4;
-    case Material3D::Model::BlinnPhong:
-        return 5;
-    }
-
-    return 0;
-}
-
-// A texture of sRGB values that the sampler does not decode, such as the bytes of an image or the half floats of an image of Display P3, reaches the program as it is, and the program decodes it. A material without a normal texture takes a normal scale of 0, so the white texture in its place leaves the normal of the surface as it is.
-Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept {
-    const math::Color base = options.baseColor.getLinear();
-    const math::Color emissive = options.emissiveColor.getLinear();
-    const math::Color attenuation = options.attenuationColor.getLinear();
-    const float baseEncoded = options.baseColorTexture.isSampledEncoded() ? 1.0F : 0.0F;
-    const float emissiveEncoded = options.emissiveTexture.isSampledEncoded() ? 1.0F : 0.0F;
-    const float normalScale = options.normalTexture.isValid() ? options.normalScale : 0.0F;
-    const float strength = options.emissiveStrength;
-    // The fade runs from 0 at its start to 1 at its end, whichever way the distances go.
-    const bool fades = options.fadeStart != options.fadeEnd;
-    const float fadeScale = fades ? 1.0F / (options.fadeEnd - options.fadeStart) : 0.0F;
-    MaterialBlock block{
-        .baseColor = {base.r, base.g, base.b, base.a},
-        .settings = {options.alphaCutoff, baseEncoded, static_cast<float>(alpha), noise},
-        .surface = {options.metallic, options.roughness, normalScale, options.occlusionStrength},
-        .emission = {emissive.r * strength, emissive.g * strength, emissive.b * strength, emissiveEncoded},
-        .transmission = {options.transmission, options.ior, options.thickness, 1.0F / options.attenuationDistance},
-        .attenuation = {attenuation.r, attenuation.g, attenuation.b, static_cast<float>(options.refraction)},
-        .volume = {options.dispersion, options.fadeStart, fadeScale, fades ? 1.0F : 0.0F},
-        .projection = {static_cast<float>(options.projection), options.projectionScale, options.projectionSharpness, options.stochasticTiling ? 1.0F : 0.0F},
-        .model = {static_cast<float>(getModelNumber(options.model)), options.rangeStart, 1.0F / (options.rangeEnd - options.rangeStart), options.matcapTexture.isSampledEncoded() ? 1.0F : 0.0F},
-        .sky = {static_cast<float>(options.environmentMapping), static_cast<float>(options.environmentBlend), options.environmentStrength, 0.0F},
-    };
-
-    // Every texture reads the half of its eye by the layout of the material, in the fourth number of its first row.
-    const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
-    for (std::size_t index = 0; index < transforms.size(); ++index) {
-        const TransformRows rows = makeTransformRows(*transforms[index]);
-        block.textures[index * 2] = rows.first;
-        block.textures[index * 2][3] = static_cast<float>(options.imageLayout);
-        block.textures[index * 2 + 1] = rows.second;
-    }
-
-    return block;
-}
-
-// The rows of a texture transform turn its texture coordinates by the texture transform of glTF, the scale, then the turn and then the offset, and name its set of texture coordinates in the fourth number of the second row.
-Renderer3D::State::TransformRows Renderer3D::State::makeTransformRows(const Material3D::TextureTransform& transform) noexcept {
-    const std::array<std::array<float, 4>, 2> rows = transform.getRows();
-    return {.first = rows[0], .second = rows[1]};
-}
-
 // The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
 void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material3D& material) const {
     const Material3D::Options& options = material.getOptions();
@@ -3637,46 +3551,6 @@ void Renderer3D::State::checkCoordinates(const Mesh3D& mesh, const Material3D& m
     }
 
     throw std::invalid_argument("A texture or a map of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the \"texCoord\" of its transform to 0.");
-}
-
-// The rows of each map of the material turn its texture coordinates as those of a texture do, and name its layer and its wraps besides its set of texture coordinates, whose codes are the values of `graphics::Texture::Wrap`.
-Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const Material3D::Options& options) noexcept {
-    const math::Color sheen = options.sheenColor.getLinear();
-    const math::Color specular = options.specularColor.getLinear();
-    const math::Color diffuse = options.diffuseTransmissionColor.getLinear();
-    const math::Color flake = options.flakeColor.getLinear();
-    const math::Color subsurface = options.subsurfaceColor.getLinear();
-    const math::Color scatter = options.transmissionScatterColor.getLinear();
-    const math::Color& radiusScale = options.subsurfaceRadiusScale;
-    const float radius = options.subsurfaceRadius;
-    ExtensionsBlock block{
-        .clearcoat = {options.clearcoat, options.clearcoatRoughness, options.clearcoatNormalScale, options.retroreflection},
-        .sheen = {sheen.r, sheen.g, sheen.b, options.sheenRoughness},
-        .specular = {specular.r, specular.g, specular.b, options.specular},
-        .iridescence = {options.iridescence, options.iridescenceIor, options.iridescenceThicknessMinimum, options.iridescenceThicknessMaximum},
-        .anisotropy = {options.anisotropy, std::cos(options.anisotropyRotation), std::sin(options.anisotropyRotation), 0.0F},
-        .diffuseTransmission = {diffuse.r, diffuse.g, diffuse.b, options.diffuseTransmission},
-        .flakes = {options.flakes, options.flakeDensity, options.flakeTilt, options.flakeRoughness},
-        .flakeColor = {flake.r, flake.g, flake.b, 0.0F},
-        .subsurface = {subsurface.r, subsurface.g, subsurface.b, options.subsurface},
-        .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
-        .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, options.bumpScale},
-        .displacement = {options.displacementScale, options.displacementBias, options.normalSpace == Material3D::NormalSpace::Object && options.normalTexture.isValid() ? 1.0F : 0.0F, 0.0F},
-        .shading = {options.toonBands, options.toonSoftness, options.hairShift, options.transmissionScatterAnisotropy},
-        .transmissionScatter = {scatter.r, scatter.g, scatter.b, options.transmissionScatter},
-    };
-
-    const std::array<const Material3D::Map*, 27> maps = Material3D::getMaps(options);
-    for (std::size_t index = 0; index < maps.size(); ++index) {
-        const Material3D::Map& map = *maps[index];
-        TransformRows rows = makeTransformRows(map.transform);
-        rows.first[3] = static_cast<float>(map.layer);
-        rows.second[3] += 2.0F * static_cast<float>(map.wrapU) + 8.0F * static_cast<float>(map.wrapV);
-        block.maps[index * 2] = rows.first;
-        block.maps[index * 2 + 1] = rows.second;
-    }
-
-    return block;
 }
 
 // A material without the texture of a slot reads the white texture of the device there.
@@ -4110,6 +3984,108 @@ void Renderer3D::State::prepareShadingRates(View& view) {
     view.needs.motion = true;
     view.needs.previousLight = true;
     view.shadingRates.prepare(device, view.width, view.height);
+}
+
+// The views that the app sees trace the paths of their cameras, while those that answer the engine, such as picks and the faces of reflection probes, draw their surfaces.
+void Renderer3D::State::choosePaths(View& view, const Sight& sight) {
+    const Camera3D& camera = *sight.camera;
+    const bool asked = camera.pathTracing && view.debugView == DebugView3D::None && !sight.picks && !sight.prepares && !sight.probeFace && !sight.measuresWhole && !sight.cells;
+    const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::PathTracing) : ViewEffect3D::Support{};
+    view.traces = asked && support.state == ViewEffect3D::Support::State::Supported;
+    view.pathRefusal = {};
+    degradations.add(Degradation3D::Kind::PathTracing, asked && !view.traces ? 1 : 0, support.reason, core::Log::Level::Info);
+    if (!view.traces) {
+        view.tracer.reset();
+        return;
+    }
+
+    if (sight.eye) {
+        view.pathRefusal = "The views of two eyes trace no paths, since the head of the person moves in every frame. Give the path tracing to a camera of one view.";
+    } else if (camera.obliquePlane) {
+        view.pathRefusal = "A camera with an oblique plane traces no paths. Take the plane away from the camera that traces them.";
+    }
+}
+
+// The scenes of the worlds whose views trace paths take what changed in their worlds, and those of the others leave.
+void Renderer3D::State::updateScenes() {
+    const std::span<const View> drawn = std::span<const View>(views).first(viewCount);
+    for (std::size_t index = 0; index < buffers.size(); ++index) {
+        WorldBuffer& buffer = buffers[index];
+        // clang-format off
+        const bool traced = buffer.drawn && std::ranges::any_of(drawn, [index](const View& view) { return view.traces && view.buffer == index; });
+        // clang-format on
+        if (!traced) {
+            buffer.scene.reset();
+            continue;
+        }
+
+        if (!traceMeshes) {
+            traceMeshes.emplace(device, jobs);
+        }
+
+        if (!buffer.scene) {
+            buffer.scene = std::make_unique<TraceScene3D>(device, composer, jobs, shaders, *traceMeshes);
+        }
+
+        buffer.scene->update(*buffer.world.lock(), buffer.changed, frame);
+    }
+
+    if (traceMeshes) {
+        traceMeshes->collect(frame);
+    }
+}
+
+// The view shows its paths from the frame that gives every pixel a sample, and its surfaces until then.
+void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
+    if (!view.traces) {
+        return;
+    }
+
+    if (!pathPrograms) {
+        pathPrograms.emplace(device, shaders);
+    }
+
+    if (!view.tracer) {
+        view.tracer = std::make_unique<PathTracer3D>(device, ltcCells);
+    }
+
+    PathTracer3D::Frame planned{
+        .options = *view.camera.pathTracing,
+        .scene = *buffer.scene,
+        .viewMatrix = view.viewMatrix,
+        .projection = view.steadyProjection,
+        .nearPlane = view.camera.nearPlane,
+        .width = view.width,
+        .height = view.height,
+        .layers = view.camera.layers,
+        .refusal = view.pathRefusal,
+        .worldChanged = buffer.changed,
+        .gpuTime = gpuTime,
+        .interval = frameInterval,
+    };
+    if (view.environment) {
+        const EnvironmentBaker3D::Bake& bake = *view.environment;
+        planned.sky = PathTracer3D::Sky{.cube = bake.cube, .turn = getSkyTurn(view.environmentRotation), .diffuse = view.ambientIntensity, .reflected = bake.reflectionIntensity, .lastLevel = bake.levels - 1, .revision = bake.revision};
+    }
+
+    view.tracer->update(*pathPrograms, planned);
+    view.traced = view.tracer->shows() ? buffer.scene.get() : nullptr;
+    const PathTracing3D::Progress& progress = view.tracer->getProgress();
+    degradations.add(Degradation3D::Kind::PathTracing, progress.state == PathTracing3D::State::Unsupported ? 1 : 0, progress.reason, core::Log::Level::Info);
+}
+
+// Whether the image of the paths shows the surface of the draw, so the view draws only its depth.
+bool Renderer3D::State::showsPaths(const View& view, const Draw& draw, const Material3D& material) noexcept {
+    return view.traced != nullptr && draw.part == Part::Surface && view.traced->replaces(draw.place, material);
+}
+
+// The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
+void Renderer3D::State::drawPaths(const View& view, Applied& applied) {
+    drawDepthSurfaces(view, Queue::Mask, getViewBits(view), true, true);
+    view.tracer->draw(*pathPrograms, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight});
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+    applied = {};
 }
 
 // The images of the steps between the surfaces of a view and its output leave, and the next frame that needs them makes them again.
@@ -8089,7 +8065,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
 }
 
 // Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth and those that test a stencil, which the pass of the view fills in the order of its draws. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
-void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass) {
+void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
     for (const Draw& draw : view.draws) {
@@ -8099,6 +8075,10 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
         }
 
         if ((isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
+            continue;
+        }
+
+        if (pathsOnly && !showsPaths(view, draw, material)) {
             continue;
         }
 
@@ -9371,6 +9351,15 @@ void Renderer3D::State::drawView(const View& view) {
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     Applied applied;
     bool skyDrawn = (view.camera.clear != Camera3D::Clear::Image || backgroundDepth) && view.camera.clear != Camera3D::Clear::Environment;
+    if (view.traced != nullptr) {
+        if (!skyDrawn) {
+            drawBackground(view);
+            skyDrawn = true;
+        }
+
+        drawPaths(view, applied);
+    }
+
     DrawPass current = DrawPass::View;
     bool addedCleared = false;
     for (std::size_t index = 0; index < overlays; ++index) {
@@ -9379,7 +9368,7 @@ void Renderer3D::State::drawView(const View& view) {
         const Material3D::Options& options = material.getOptions();
         const Queue queue = getQueue(material);
         const Queue drawQueue = getDrawQueue(draw);
-        if (isUntoned(material)) {
+        if (isUntoned(material) || showsPaths(view, draw, material)) {
             continue;
         }
 
@@ -9444,6 +9433,13 @@ void Renderer3D::State::drawView(const View& view) {
     if (weighing) {
         layOverlays(view, overlays, !addedCleared);
     } else {
+        // The paths may show every surface that would draw in the passes after the one of the view, the last of which ends its image.
+        if (view.traced != nullptr && view.split && current == DrawPass::View) {
+            current = view.blendsAdded ? DrawPass::Added : DrawPass::Light;
+            beginBlendedPass(view, current, !addedCleared, true, "haylen-blended3d-pass");
+            composer.endPass();
+        }
+
         resolveAdded(view, current);
     }
 
@@ -9661,7 +9657,7 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
         const Draw& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
-        if (isUntoned(material)) {
+        if (isUntoned(material) || showsPaths(view, draw, material)) {
             continue;
         }
 
@@ -9705,7 +9701,7 @@ std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first,
     for (std::size_t index = first; index < end; ++index) {
         const Draw& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isUntoned(material) || (view.weightedDraws > 0 && isWeighted(view, instances, draw, material))) {
+        if (isUntoned(material) || showsPaths(view, draw, material) || (view.weightedDraws > 0 && isWeighted(view, instances, draw, material))) {
             continue;
         }
 
@@ -9801,7 +9797,7 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as wireframes do too, and as overlays do after the weighted surfaces.
 bool Renderer3D::State::isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && draw.part != Part::Wireframe && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
+    return view.weighs && !showsPaths(view, draw, material) && draw.part != Part::Wireframe && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -9939,7 +9935,7 @@ void Renderer3D::State::drawReactive(const View& view) {
         }
 
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && material.getOptions().reactive && !isUntoned(material)) {
+        if (getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && material.getOptions().reactive && !isUntoned(material) && !showsPaths(view, draw, material)) {
             drawRevealage(view, draw, applied, Revealed::Reactive);
         }
     }
@@ -10948,6 +10944,7 @@ void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, 
     view.environment = environments.request(*environment, frame);
     const math::Quat& rotation = environment->getOptions().rotation;
     view.environmentRotation = camera.environment ? rotation.getNormalized() : (world.getEnvironmentRotation() * rotation).getNormalized();
+    view.ambientIntensity = environment->getOptions().ambientIntensity;
     degradations.add(Degradation3D::Kind::Environment, view.environment ? 0 : 1, deviceSupport.getReason(Degradation3D::Kind::Environment), core::Log::Level::Info);
 }
 
@@ -11053,7 +11050,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
 
     const Camera3D& camera = shown == DebugView3D::None ? given : view.debugCamera;
     const bool onScreen = sight.capture == 0 && !sight.cells && composer.getCurrentDestination() == 0;
-    const bool dynamic = sight.capture == 0 && !camera.renderHeight && camera.dynamicResolution.value_or(onScreen);
+    choosePaths(view, sight);
+    const bool dynamic = sight.capture == 0 && !camera.renderHeight && !view.traces && camera.dynamicResolution.value_or(onScreen);
     const float scale = findScale(camera, sight.height) * (dynamic ? dynamicResolution.getScale() : 1.0F);
     const int width = scaleSide(sight.width, scale);
     const int height = scaleSide(sight.height, scale);
@@ -11150,7 +11148,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.lightWidth = lightWidth;
     view.lightHeight = lightHeight;
     const float enlarged = std::max(static_cast<float>(lightWidth) / static_cast<float>(width), static_cast<float>(lightHeight) / static_cast<float>(height));
-    const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && view.resolved);
+    const bool showedPaths = std::exchange(view.traced, nullptr) != nullptr;
+    const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && (view.resolved || showedPaths));
     view.jittered = jitters;
     view.jitter = jitters ? view.antialiasing->getJitter(getEffectFrame(view), enlarged) : math::Vec2{};
     static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
@@ -11790,6 +11789,7 @@ void Renderer3D::State::readCapture(CaptureJob& job) {
             running.step = CaptureStep::Drawing;
             running.number = ++captureNumber;
             running.frames = 0;
+            running.restarts = 0;
             return;
         }
 
@@ -11810,7 +11810,16 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
         job.step = CaptureStep::Drawing;
         job.number = ++captureNumber;
         job.frames = 0;
+        job.restarts = 0;
         return;
+    }
+
+    // A tile waits for every sample of its paths, unless the world goes on changing under it.
+    if (view.tracer && view.tracer->isGathering()) {
+        job.restarts += view.tracer->startedOver() ? 1U : 0U;
+        if (job.restarts < kMaxTileFrames) {
+            return;
+        }
     }
 
     ++job.frames;
@@ -13244,6 +13253,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         current.writeInstances(buffer, *world);
     }
 
+    current.updateScenes();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
@@ -13310,6 +13320,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
 
+        current.planPaths(view, buffer);
         if (view.coarse) {
             view.shadingRates.write(current.device, {.width = view.width, .height = view.height, .contrast = view.camera.shadingRateContrast, .exposure = view.exposure, .number = view.slotFrame, .stillFrames = view.stillFrames});
             current.stats.uploadedBytes += ShadingRates3D::kBlockSize;
@@ -13417,6 +13428,14 @@ void Renderer3D::State::renderView(View& view) {
     }
 
     cullCopies(view);
+    if (view.tracer) {
+        TraceScene3D& scene = *buffers[view.buffer].scene;
+        composer.pushDebugGroup("haylen-paths3d");
+        scene.renderTextures();
+        view.tracer->trace(*pathPrograms, composer, scene);
+        composer.popDebugGroup();
+    }
+
     composer.pushDebugGroup("haylen-shadows3d");
     drawShadows(view);
     composer.popDebugGroup();
@@ -13441,6 +13460,7 @@ void Renderer3D::State::renderView(View& view) {
 
         composer.pushDebugGroup("haylen-effects3d");
         runEffects(view);
+        view.settling = view.settling || (view.tracer && view.tracer->isGathering());
         drawScreenShadows(view);
         measureShadingRates(view);
         composer.popDebugGroup();
@@ -13517,11 +13537,31 @@ void Renderer3D::setDynamicResolution(const std::optional<DynamicResolution3D::O
     }
 }
 
+std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const Camera3D& camera) const {
+    if (!camera.pathTracing) {
+        return std::nullopt;
+    }
+
+    const ViewEffect3D::Support support = state->deviceSupport.getSupport(Degradation3D::Kind::PathTracing);
+    if (support.state != ViewEffect3D::Support::State::Supported) {
+        return PathTracing3D::Progress{.state = PathTracing3D::State::Unsupported, .total = camera.pathTracing->samples, .reason = support.reason};
+    }
+
+    // clang-format off
+    const auto found = std::ranges::find_if(state->views, [this, &camera](const State::View& view) {
+        return view.tracer && view.capture == 0 && view.drawnFrame == state->frame && view.givenCamera == camera;
+    });
+    // clang-format on
+    return found != state->views.end() ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
+}
+
 const DynamicResolution3D& Renderer3D::getDynamicResolution() const noexcept {
     return state->dynamicResolution;
 }
 
 void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) noexcept {
+    state->gpuTime = time;
+    state->frameInterval = interval;
     if (time) {
         state->dynamicResolution.addFrame(*time, interval);
     }

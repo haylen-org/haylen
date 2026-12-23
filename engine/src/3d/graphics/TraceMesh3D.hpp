@@ -19,7 +19,7 @@ struct TraceMesh3D {
     // Four words of a storage buffer, where a number with a fraction keeps the bits of its float.
     using Words = std::array<std::uint32_t, 4>;
 
-    // What the buffers of a mesh hold on the GPU: the bytes of each vertex buffer with the bytes from one vertex to the next, the place of each attribute in them, and the indices with the submeshes of the first level.
+    // What the buffers of a mesh hold on the GPU: the bytes of each vertex buffer with the bytes from one vertex to the next, the place of each attribute in them, and the indices with the submeshes of the first level and the number that they give the first vertex.
     struct Source {
         std::vector<std::vector<std::byte>> vertices;
         std::vector<int> strides;
@@ -28,6 +28,7 @@ struct TraceMesh3D {
         gpu::Device::IndexType indexType = gpu::Device::IndexType::Uint16;
         std::vector<MeshData3D::Submesh> submeshes;
         std::uint32_t vertexCount = 0;
+        std::uint32_t firstVertex = 0;
     };
 
     // The vectors that a node takes, and those that a vertex takes in `details`.

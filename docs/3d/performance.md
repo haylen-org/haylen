@@ -133,6 +133,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `reflectionProbes` | The [reflection probes](reflection-probes.md), which give their surfaces no light. | Probes |
 | `reflectionProbeTiles` | The reflection probes that show their captures at a smaller resolution because the probes in sight ask for more room than their pages have. | Probes |
 | `variableRateShading` | The [variable rate shading](rendering.md#variable-rate-shading), which shades every pixel instead. | Views |
+| `pathTracing` | The [path tracing](path-tracing.md) of cameras, whose views draw their surfaces instead. | Views |
 
 The lights, decals and reflection probes past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut` and `waitingDraws`.
 

@@ -23,6 +23,7 @@
 #include "haylen/3d/graphics/DynamicResolution3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
+#include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -358,6 +359,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // The time of the last frame that the GPU finished, or none where the device does not measure it, and the seconds between two frames of the app, which the dynamic resolution follows. The 3D plugin hands the renderer both in every frame.
     void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) noexcept;
+
+    // How far the path traced image of the view that the camera drew in the last frame is, `Preparing` for a camera that drew none since it last changed, or none for a camera without path tracing.
+    [[nodiscard]] std::optional<PathTracing3D::Progress> findPathTracing(const Camera3D& camera) const;
 
     // Sets a uniform of a collection of the parameters of the scene, which the blocks `scene_<collection>` of the shaders of surfaces, raw materials and post materials read in every view from the next frame, takes a collection away and returns them all, as `Parameters3D` describes, while `Camera3D::parameters` holds those of each view.
     void setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers);

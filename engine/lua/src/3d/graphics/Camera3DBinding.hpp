@@ -37,7 +37,7 @@ class Camera3DBinding final {
     [[nodiscard]] static haylen::math::Rect2D readDestination(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 43> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "occlusionCulling", "lodFadeDuration", "depthPrepass", "transparency", "debugView", "jitter", "antialiasing", "samples", "resolutionScale", "renderHeight", "dynamicResolution", "upscaling", "sharpness", "variableRateShading", "shadingRateContrast", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "parameters", "target"};
+    static constexpr std::array<std::string_view, 44> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "occlusionCulling", "lodFadeDuration", "depthPrepass", "transparency", "debugView", "jitter", "antialiasing", "samples", "resolutionScale", "renderHeight", "dynamicResolution", "upscaling", "sharpness", "variableRateShading", "shadingRateContrast", "pathTracing", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "parameters", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
@@ -45,6 +45,7 @@ class Camera3DBinding final {
     static constexpr std::array<std::string_view, 5> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes", "lenses"};
     static constexpr std::array<std::string_view, 7> kLensFields{"displayWidth", "separation", "height", "displayDistance", "fieldOfView", "distortion", "aberration"};
     static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
+    static constexpr std::array<std::string_view, 4> kPathTracingFields{"samples", "bounces", "denoise", "frameTime"};
     static constexpr std::array<std::string_view, 6> kPostFields{"effects", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading"};
     static constexpr std::array<std::string_view, 3> kMaskFields{"layers", "stencil", "invert"};
     static constexpr std::array<std::string_view, 11> kGradingFields{"temperature", "tint", "hue", "saturation", "contrast", "brightness", "lift", "gamma", "gain", "lut", "lutStrength"};
@@ -63,6 +64,9 @@ class Camera3DBinding final {
     [[nodiscard]] static haylen::graphics3d::Camera3D::Lenses readLenses(lua_State* L, int index);
     static int getAutoExposure(lua_State* L);
     static int setAutoExposure(lua_State* L);
+    static int getPathTracing(lua_State* L);
+    static int setPathTracing(lua_State* L);
+    static int pathTracingProgress(lua_State* L);
     static void pushGrading(lua_State* L, const haylen::graphics3d::Camera3D::Grading& grading);
     [[nodiscard]] static haylen::graphics3d::Camera3D::Grading readGrading(lua_State* L, int index);
     static int getPost(lua_State* L);

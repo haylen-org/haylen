@@ -1,0 +1,92 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "3d/graphics/TraceMesh3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+
+namespace haylen::core {
+class JobSystem;
+} // namespace haylen::core
+
+namespace haylen::graphics {
+class Buffer;
+class Device;
+} // namespace haylen::graphics
+
+namespace haylen::graphics3d {
+
+// The meshes that rays walk through, each made once from the vertices and the indices that the mesh holds on the GPU, which come back in a few frames, on a worker. A mesh whose content changes is made again.
+class TraceMeshes3D final {
+  public:
+    TraceMeshes3D(graphics::Device& graphics, core::JobSystem& workers) noexcept;
+
+    // The mesh as rays read it with a number that no other content of any mesh takes, or none with whether it is still made. A mesh that neither waits nor is there failed to come back from the GPU, which the log says.
+    struct Found {
+        std::shared_ptr<const TraceMesh3D> mesh{};
+        std::uint64_t revision = 0;
+        bool waits = false;
+    };
+
+    [[nodiscard]] Found find(const Mesh3D& mesh, std::uint64_t frame);
+
+    // Lets go of the meshes that no ray asked for in a while.
+    void collect(std::uint64_t frame);
+
+    // Lets go of every mesh, whose buffers went with their GPU device.
+    void clear() noexcept;
+
+  private:
+    static constexpr std::uint64_t kKeptFrames = 300;
+
+    // The content that a mesh was made from: its buffers on the GPU, its place in those of a pool, and the version of its vertices, indices and draw range.
+    struct Key {
+        std::uint64_t vertices = 0;
+        std::uint64_t indices = 0;
+        std::uint32_t firstVertex = 0;
+        std::uint32_t firstIndex = 0;
+        std::uint32_t version = 0;
+
+        [[nodiscard]] bool operator==(const Key&) const noexcept = default;
+    };
+
+    struct Entry {
+        std::optional<Key> key{};
+        Found found{};
+        std::uint64_t frame = 0;
+    };
+
+    // The buffers of a mesh on their way back from the GPU, with the count of those that are missing and the reason of one that failed.
+    struct Reading {
+        Key key{};
+        TraceMesh3D::Source source{};
+        std::size_t missing = 0;
+        bool failed = false;
+        std::string error{};
+    };
+
+    [[nodiscard]] static Key getKey(const Mesh3D& mesh) noexcept;
+    [[nodiscard]] static TraceMesh3D::Source describe(const Mesh3D& mesh);
+    void read(const Mesh3D& mesh, const Key& key);
+    void readPart(std::uint32_t id, const std::shared_ptr<Reading>& reading, const graphics::Buffer& buffer, std::size_t offset, std::vector<std::byte>& target);
+    void build(std::uint32_t id, const Key& key, TraceMesh3D::Source source);
+    void fail(std::uint32_t id, const Key& key, const std::string& error);
+
+    // The entry of the mesh that still waits for the content, or null once the mesh changed or left.
+    [[nodiscard]] Entry* findWaiting(std::uint32_t id, const Key& key) noexcept;
+
+    graphics::Device& device;
+    core::JobSystem& jobs;
+    std::unordered_map<std::uint32_t, Entry> entries;
+    std::uint64_t revisions = 0;
+    core::LifetimeSource owner;
+};
+
+} // namespace haylen::graphics3d

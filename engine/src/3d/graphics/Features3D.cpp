@@ -29,7 +29,7 @@ Features3D Features3D::readSection(const core::Json& section) {
         const core::Json& entry = (*found)[index];
         const std::optional<std::size_t> place = entry.is_string() ? find(entry.get_ref<const std::string&>()) : std::nullopt;
         if (!place) {
-            throw std::invalid_argument(std::format("Item {} of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"readyMaterials\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\", \"weightedTransparency\" and \"wireframes\".", index + 1));
+            throw std::invalid_argument(std::format("Item {} of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"pathTracing\", \"readyMaterials\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\", \"weightedTransparency\" and \"wireframes\".", index + 1));
         }
 
         const std::uint32_t bit = std::uint32_t{1} << *place;

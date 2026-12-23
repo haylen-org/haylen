@@ -244,6 +244,23 @@ TEST_F(Renderer3DTest, TheOwnerOrTheCancellationGivesUpACapture) {
     EXPECT_NE(lua("graphics3d.captureAsync(world, camera, {width = 64, height = 64, timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
 }
 
+// A camera traces the paths of its view by the options that the app gives, tells how far the image is, and draws surfaces again without them.
+TEST_F(Renderer3DTest, TracesTheViewOfACameraAndTellsItsProgress) {
+    EXPECT_EQ(lua("return tostring(camera.pathTracing) .. ' ' .. tostring(camera:pathTracingProgress())"), "nil nil");
+    fixture.runLua("camera.pathTracing = {samples = 3, denoise = false}");
+    EXPECT_EQ(lua("local paths = camera.pathTracing return string.format('%d %d %s %.4f', paths.samples, paths.bounces, paths.denoise, paths.frameTime)"), "3 8 false 0.0333");
+    EXPECT_EQ(lua("return graphics3d.newCamera({pathTracing = {bounces = 2}}).pathTracing.bounces"), "2");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("local progress = camera:pathTracingProgress() return progress.state .. ' ' .. progress.samples .. ' ' .. progress.total .. ' ' .. tostring(progress.reason)"), "preparing 0 3 nil");
+    EXPECT_TRUE(fixture.frameUntil([this] { return lua("return camera:pathTracingProgress().state") == "done"; }));
+
+    EXPECT_NE(lua("camera.pathTracing = {samples = 0}").find("The samples of the path tracing of a camera must be a whole number from 1 to 65536."), std::string::npos);
+    EXPECT_NE(lua("camera.pathTracing = {frameTime = 0}").find("The frame time of the path tracing of a camera must be a finite number of seconds above 0"), std::string::npos);
+    EXPECT_NE(lua("camera.pathTracing = {passes = 1}").find("Unknown option \"passes\"."), std::string::npos);
+    fixture.runLua("camera.pathTracing = nil");
+    EXPECT_EQ(lua("return tostring(camera:pathTracingProgress())"), "nil");
+}
+
 // A camera names the antialiasing of its view, the built-in temporal, fast approximate and subpixel morphological ones or one with options of its own that joins under a name of its own and leaves with its owner, cuts its history, and an instance teleports without motion, while the options take their checks.
 TEST_F(Renderer3DTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
     // clang-format off

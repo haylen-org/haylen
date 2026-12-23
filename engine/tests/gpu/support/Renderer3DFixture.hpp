@@ -62,6 +62,9 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
     // Reads the light of the target of `useLight` as the view drew it in its frame of the count, as `readScene` reads its image.
     [[nodiscard]] graphics::Device::TargetLight readLight(int frame);
 
+    // Reads the light of the target of `useLight` as the last frame left it.
+    [[nodiscard]] graphics::Device::TargetLight readTargetLight();
+
     std::unique_ptr<LoggedErrors> errors;
     std::unique_ptr<OffscreenSurface> surface;
     std::unique_ptr<EngineFixture> fixture;

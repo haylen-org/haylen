@@ -74,7 +74,7 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
             capabilities.maxFragmentStorageBuffers = 0;
             capabilities.compute = false;
             capabilities.multisampledTextures = false;
-        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}},
+        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::PathTracing, none}}},
         {.name = "no half floats", .limit = [](Device::Capabilities& capabilities) {
             capabilities.getFormat(Format::Rgba16Float).render = false;
             capabilities.getFormat(Format::Rgba16Float).blend = false;

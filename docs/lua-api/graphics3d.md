@@ -1781,7 +1781,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth` and `variableRateShading`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -2001,6 +2001,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `sharpness` | number | `0.5` | How much contrast of fine detail the upscalings `'sharp'` and `'temporal'` bring back, from 0 to 1. Another value raises `The sharpness of a camera must be a number from 0 to 1.` |
 | `variableRateShading` | boolean | `false` | Whether the opaque lit surfaces shade once for two or four pixels in the tiles where nobody sees it, as the [variable rate shading](../3d/rendering.md#variable-rate-shading) describes. A device without it shades every pixel. |
 | `shadingRateContrast` | number | `0.05` | The largest share of the light between two neighbor pixels that one shading may lose with `variableRateShading`, from 0 to 1. Another value raises `The contrast of the shading rates of a camera must be a number from 0 to 1.` |
+| `pathTracing` | table or `nil` | `nil` | The [path tracing](../3d/path-tracing.md) of the views of the camera, with `samples`, `512`, `bounces`, `8`, `denoise`, `true`, and `frameTime`, `0.033` seconds, or `nil` for views that draw their surfaces. A table takes the defaults for what it leaves out, and reading the property returns a copy. Samples outside 1 to 65536 raise `The samples of the path tracing of a camera must be a whole number from 1 to 65536.`, bounces outside 1 to 32 raise `The bounces of the path tracing of a camera must be a whole number from 1 to 32.`, a frame time that is not above 0 raises `The frame time of the path tracing of a camera must be a finite number of seconds above 0, such as 0.033.`, and an unknown key raises `Unknown option "<key>".`. |
 | `colorFormat` | string or `nil` | `nil` | The format of the image that the view draws its light into: `'rgba16Float'`, half floats with alpha, `'rg11B10Float'`, packed floats without alpha at half the memory, so the view covers what lies under it, or `'rgba8Srgb'`, 8 bits that keep the light compressed as `x / (1 + x)`, where opaque surfaces take the colors of floats while translucent surfaces and the edges that samples smooth mix the compressed light, so a translucent surface over bright light comes out darker, as the [rendering guide](../3d/rendering.md#color-formats) measures. `nil` takes the format of [`graphics3d.colorFormat`](#graphics3dcolorformat). Another format raises `A camera draws its light into "rgba16Float", "rg11B10Float" or "rgba8Srgb", not into "<format>".`, and a format the device does not draw, blend and filter raises `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` when the camera draws. |
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
@@ -2154,6 +2155,17 @@ Starts the history of the views of the camera over in the next frame they draw, 
 camera.position = m.vec3(0, 20, 0)
 camera:lookAt(m.vec3(0, 0, 0))
 camera:cut()
+```
+
+### camera:pathTracingProgress()
+
+Returns how far the image of a camera with `pathTracing` is, or `nil` for a camera without it. The table holds the `state`, the `samples` that every pixel holds, the `total` that the image gathers and, for a view that cannot trace, the `reason` as a sentence. The `state` is `'preparing'` until the image starts, also for a camera that drew no view since it last changed, `'tracing'` while it gathers and smooths its paths, `'done'` once it is finished and `'unsupported'` for a device or a camera that cannot trace, as the [path tracing guide](../3d/path-tracing.md#how-the-image-gathers) explains.
+
+```lua
+camera.pathTracing = {samples = 1024}
+
+local progress = camera:pathTracingProgress()
+print(progress.state, progress.samples / progress.total)
 ```
 
 ### camera:project(point, destination)

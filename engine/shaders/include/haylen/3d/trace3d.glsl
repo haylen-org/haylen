@@ -176,3 +176,16 @@ bool haylen_trace(vec3 origin, vec3 direction, float farthest, bool any_hit, out
     return found;
 }
 @end
+
+// The direction that two signed values of 16 bits of the octahedral encoding hold, such as the normal of a vertex of `haylen_trace3d`, which holds the lowest value twice without one.
+@block haylen_trace_directions
+vec3 haylen_trace_unpack_direction(uint packed) {
+    ivec2 halves = ivec2(int(packed << 16u) >> 16, int(packed) >> 16);
+    vec2 folded = clamp(vec2(halves) / 32767.0, vec2(-1.0), vec2(1.0));
+    vec3 direction = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
+    float under = max(-direction.z, 0.0);
+    direction.x += direction.x >= 0.0 ? -under : under;
+    direction.y += direction.y >= 0.0 ? -under : under;
+    return normalize(direction);
+}
+@end

@@ -122,7 +122,10 @@ graphics::Image Renderer3DFixture::readTarget(const graphics::RenderTarget& sour
 
 graphics::Device::TargetLight Renderer3DFixture::readLight(int frame) {
     drawFrames(frame);
+    return readTargetLight();
+}
 
+graphics::Device::TargetLight Renderer3DFixture::readTargetLight() {
     std::optional<graphics::Device::TargetLight> light;
     std::string failure;
     bool done = false;

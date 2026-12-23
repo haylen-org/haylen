@@ -1797,6 +1797,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Mesh3D.cpp
     src/3d/graphics/MeshComponent3D.cpp
     src/3d/graphics/MeshData3D.cpp
+    src/3d/graphics/MaterialBlocks3D.cpp
     src/3d/graphics/MeshDeformation3D.cpp
     src/3d/graphics/MeshEdges3D.cpp
     src/3d/graphics/MeshInspector3D.cpp
@@ -1841,6 +1842,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/OccluderMesh3D.cpp
     src/3d/graphics/OcclusionBuffer3D.cpp
     src/3d/graphics/OrbitControl3D.cpp
+    src/3d/graphics/PathPace3D.cpp
+    src/3d/graphics/PathTracer3D.cpp
+    src/3d/graphics/PathTracing3D.cpp
     src/3d/graphics/Pixelation3D.cpp
     src/3d/graphics/PluginCameraControl3D.cpp
     src/3d/graphics/Pointer3D.cpp
@@ -1916,7 +1920,11 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TextComponent3D.cpp
     src/3d/graphics/TextMesher3D.cpp
     src/3d/graphics/TextPath3D.cpp
+    src/3d/graphics/TraceMaterials3D.cpp
     src/3d/graphics/TraceMesh3D.cpp
+    src/3d/graphics/TraceMeshes3D.cpp
+    src/3d/graphics/TraceScene3D.cpp
+    src/3d/graphics/TraceTextures3D.cpp
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/VertexLayout3D.cpp
@@ -2261,6 +2269,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/probe3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/preskin3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/culling3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/pathtrace3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")

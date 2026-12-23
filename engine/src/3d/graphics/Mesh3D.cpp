@@ -672,6 +672,10 @@ std::uint32_t Mesh3D::getFirstIndex() const noexcept {
     return state->block ? state->block->getFirstIndex() : 0U;
 }
 
+std::uint32_t Mesh3D::getFirstVertex() const noexcept {
+    return state->block ? state->block->getFirstVertex() : 0U;
+}
+
 std::uint32_t Mesh3D::getPoolId() const noexcept {
     return state->block ? state->block->getPoolId() : 0U;
 }
