@@ -57,10 +57,9 @@ class HeadlessPlayerTest : public ::testing::Test {
 
 // The player loads the library of each plugin that the list of "--plugins" names, from the folder of the list, and every engine adds the plugin of its entry after the built-ins.
 TEST_F(HeadlessPlayerTest, LoadsTheLibrariesOfThePluginsOfTheApp) {
-    const std::string library = test::TestPaths::getPluginTestLibrary().generic_string();
-    std::filesystem::create_directories(build.getPath() / "libraries");
-    std::filesystem::copy_file(library, build.getPath() / "libraries" / std::filesystem::path(library).filename());
-    const auto [status, lines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": "libraries/)" + std::filesystem::path(library).filename().generic_string() + R"(", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": [], "parameters": {}}]})");
+    // The library stays loaded for the rest of the process, so it lies outside the folder that leaves with the test.
+    const std::string library = std::filesystem::proximate(test::TestPaths::getPluginTestLibrary(), build.getPath()).generic_string();
+    const auto [status, lines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + library + R"(", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": [], "parameters": {}}]})");
     EXPECT_EQ(status, 0);
     EXPECT_TRUE(logged(lines, "The counter of C started."));
 }
