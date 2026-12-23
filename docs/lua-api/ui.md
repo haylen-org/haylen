@@ -5231,7 +5231,7 @@ ui.mount(ui.column{id = 'editor', keys = {'f2', 'delete'}, actions = {'uiMenu'},
             print('The editor opens its menu.')
         end
     end,
-    ui.textField{id = 'title', text = 'Untitled'},
+    ui.textField{id = 'title', value = 'Untitled'},
     ui.button{id = 'save', text = 'Save'},
 })
 ```
@@ -5375,6 +5375,8 @@ Creates tabs that each keep a stack in the area of the node `id` of the mounted 
 A list that is missing raises `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.`, and a tab that is not a table raises `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.`. An `onChange` that is not a function raises `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.`. An empty list raises `Navigation tabs need at least one tab.`, a repeated id raises `The navigation tab "<id>" is given more than once.`, a selected id that no tab has raises `There is no navigation tab with the id "<id>".` a tab without an id raises `Every navigation tab needs an id.`, a root that is not a function raises `The "root" option is a function that returns a screen.` and a root that returns no screen raises `A screen is a table with a "build" method, not <type>.`.
 
 ```lua
+local ui = require('haylen.ui')
+
 local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {
     {id = 'home', root = function() return Home() end},
     {id = 'library', root = function() return Library() end},
@@ -5397,6 +5399,8 @@ Creates a list and its detail and returns their [`NavigationSplit`](#navigations
 A missing area raises `A navigation split names the area of its list with "primary", such as {gui = frame, id = "list"}.` or the same sentence for `detail`, a missing root raises `A screen is a table with a "build" method, not nil.` and a placeholder that is not a function raises `The "placeholder" option is a function that returns a screen.`.
 
 ```lua
+local ui = require('haylen.ui')
+
 local split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox(), placeholder = function() return Pick() end}
 split:showDetail(Chat(person))
 ```
@@ -6455,6 +6459,8 @@ A `Message`, named `haylen.Message` in messages, is a toast, a snackbar or a ban
 Changes what the message says and how it looks with the options `title`, `text`, `icon`, `action`, `tone`, `variant`, `indicator`, `progress`, `closable` and `duration` of [`ui.showMessage`](#uishowmessageoptions), such as the progress of an upload. A `duration` starts its time again. The other options of `ui.showMessage` raise `Unknown option "<key>".`, and wrong values raise the errors of `ui.showMessage`.
 
 ```lua
+local ui = require('haylen.ui')
+
 local upload = ui.showMessage{text = 'Uploading the save', indicator = 'progress', duration = 0}
 upload:update{progress = 0.5}
 upload:update{text = 'Save uploaded', tone = 'success', indicator = 'icon', duration = 2}
@@ -6465,6 +6471,8 @@ upload:update{text = 'Save uploaded', tone = 'success', indicator = 'icon', dura
 Lets the message go with the reason `'dismissed'`. A message that shows leaves the screen, and a message that waits leaves the queue at once. A message that leaves already stays as it is.
 
 ```lua
+local ui = require('haylen.ui')
+
 local syncing = ui.showMessage{text = 'Syncing your library', indicator = 'busy', duration = 0}
 library.sync():await()
 syncing:dismiss()
