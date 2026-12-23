@@ -143,7 +143,11 @@ bool ComponentStyle::isSameLayout(const StyleBlock& first, const StyleBlock& sec
     const bool sized = a.width == b.width && a.height == b.height && a.minWidth == b.minWidth && a.maxWidth == b.maxWidth && a.minHeight == b.minHeight && a.maxHeight == b.maxHeight;
     const bool bordered = getWidth(a.border.top) == getWidth(b.border.top) && getWidth(a.border.end) == getWidth(b.border.end) && getWidth(a.border.bottom) == getWidth(b.border.bottom) && getWidth(a.border.start) == getWidth(b.border.start);
     const bool text = first.text.font == second.text.font && first.text.size == second.text.size && first.text.bold == second.text.bold && first.text.italic == second.text.italic;
-    return sized && bordered && text && a.padding == b.padding && a.margin == b.margin;
+
+    // A length that names a token of the theme holds no value of its own until the style resolves, so its token tells the change.
+    const auto lengths = std::span(a.tokens).first(static_cast<std::size_t>(BoxStyle::Slot::RadiusTopStart));
+    const bool named = std::equal(lengths.begin(), lengths.end(), b.tokens.begin());
+    return sized && bordered && text && named && a.padding == b.padding && a.margin == b.margin;
 }
 
 // The values that take room are compared one part at a time, so a style whose colors alone change repaints without laying anything out.

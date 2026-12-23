@@ -79,6 +79,16 @@ TEST_F(ThemeTokenTest, ResolvesTokenReferencesAndFollowsASwitch) {
     EXPECT_FLOAT_EQ(getPadding(*gui, "box")->left, 30.0F);
 }
 
+// A style that changes from one space of the theme to another moves the content of the node, as a change of a number does.
+TEST_F(ThemeTokenTest, LaysOutAgainWhenAStyleNamesAnotherSpace) {
+    auto gui = mount(R"({"kind": "row", "id": "box", "width": 200, "height": 100, "style": {"padding": "space.small"}, "children": [{"kind": "label", "id": "name", "text": "A"}]})");
+    frames(2);
+    const float narrow = getComponent(*gui, "name").getBounds().x;
+    gui->set("box", {{"style", {{"padding", "space.large"}}}});
+    frames(2);
+    EXPECT_GT(getComponent(*gui, "name").getBounds().x, narrow);
+}
+
 // A switch that changes one color records the paint again only for the kinds of nodes that read it.
 TEST_F(ThemeTokenTest, RepaintsOnlyTheKindsThatReadAChangedToken) {
     addTheme(R"({"name": "calm", "colors": {"danger": "#FFC80000"}})");
