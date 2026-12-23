@@ -1,6 +1,9 @@
 import hashlib
 import json
+import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,8 +26,9 @@ class ContractGenerator:
 
     STAMP = re.compile(r'^// The command "haylen engine contract" generates this file from `([^`]+)`, and the digest of the rest of the file is `([0-9a-f]{64})`\.$')
 
-    # The bound of one run of "clang-format" on one generated file, which takes far less.
-    FORMAT_SECONDS = 60
+    # The bound of the run of "clang-format" on every generated file, which takes a few seconds.
+    FORMAT_SECONDS = 600
+    FORMAT_STYLE = ".clang-format"
 
     # The library whose public headers hold the layers of a context that names no `layer`.
     CORE = "core"
@@ -153,18 +157,32 @@ class ContractGenerator:
             scripted = LuaProviderWriter(description).files() | LuaClientWriter(description).files()
             for relative, text in scripted.items():
                 sources[self.paths.scripted / relative] = (self.shown(self.paths.description), text)
-        outputs = {path: self.stamped(source, self.formatted(process, path, text)) for path, (source, text) in sources.items()}
+        formatted = self.formatted(process, {path: text for path, (_, text) in sources.items()})
+        outputs = {path: self.stamped(source, formatted[path]) for path, (source, _) in sources.items()}
         if self.paths.reference is not None:
             outputs[self.paths.reference] = ReferenceWriter(description).page()
         return outputs
 
-    def formatted(self, process: Process, path: Path, text: str) -> str:
-        """Formats a generated file as `clang-format` formats the file at its path."""
-        command = [self.clang_format, "--style=file", f"--assume-filename={path}"]
-        finished = process.attempt(command, cwd=self.paths.root, seconds=ContractGenerator.FORMAT_SECONDS, text=text)
-        if finished.code != 0:
-            raise OutdatedContractError(f'The command "clang-format" could not format the generated file `{self.shown(path)}`: {finished.error_text.strip()}', origin=self.shown(path))
-        return finished.text
+    def formatted(self, process: Process, texts: dict[Path, str]) -> dict[Path, str]:
+        """Formats the generated files as `clang-format` formats the files at their paths, in one run over a copy of them in a folder of its own that mirrors the root, since each run of the tool takes longer to start than to format a file."""
+        with tempfile.TemporaryDirectory() as folder:
+            mirror = Path(folder)
+            style = self.paths.root / ContractGenerator.FORMAT_STYLE
+            if style.is_file():
+                shutil.copyfile(style, mirror / ContractGenerator.FORMAT_STYLE)
+
+            copies = {path: mirror / path.relative_to(self.paths.root) for path in texts}
+            for path, copy in copies.items():
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_text(texts[path], encoding="utf-8", newline="\n")
+
+            listed = mirror / "files.txt"
+            listed.write_text("\n".join(str(copy) for copy in copies.values()), encoding="utf-8")
+            finished = process.attempt([self.clang_format, "--style=file", "-i", f"--files={listed}"], cwd=mirror, seconds=ContractGenerator.FORMAT_SECONDS)
+            if finished.code != 0:
+                reason = finished.error_text.replace(f"{mirror}{os.sep}", "").strip()
+                raise OutdatedContractError(f'The command "clang-format" could not format the generated files: {reason}', origin=self.shown(self.paths.description))
+            return {path: copy.read_text(encoding="utf-8") for path, copy in copies.items()}
 
     @staticmethod
     def stamped(source: str, text: str) -> str:
