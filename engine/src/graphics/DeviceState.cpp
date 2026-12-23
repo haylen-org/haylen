@@ -83,7 +83,7 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
     settleColorSpace(options, data.format);
     const bool mipmaps = options.mipmaps.value_or(false);
     options.mipmaps = mipmaps;
-    options = samplers.settle(options);
+    samplers.check(options);
     const int layers = getLayers(data);
     auto resource = std::make_shared<TextureResource>();
     resource->image = createStagedImage(data, mipmaps, resource->mipLevels);
@@ -122,7 +122,7 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
 
 Texture DeviceState::createBlockTexture(const gpu::Device::ImageDesc& shape, Texture::Options options) {
     settleColorSpace(options, shape.format);
-    options = samplers.settle(options);
+    samplers.check(options);
     auto resource = std::make_shared<TextureResource>();
     resource->image = makeImage(shape);
     std::size_t bytes = 0;
@@ -206,7 +206,7 @@ std::size_t DeviceState::getImageBytes(int width, int height, gpu::Device::Pixel
 RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Options options, const RenderTarget::Options& attachments) {
     options.mipmaps = options.mipmaps.value_or(false);
     options.announcesLoss = attachments.announcesLoss;
-    options = samplers.settle(options);
+    samplers.check(options);
     auto resource = std::make_shared<RenderTargetResource>();
     resource->options = attachments;
     const bool multisampled = attachments.samples > 1;
@@ -226,7 +226,8 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
             sampling.filter = Texture::Filter::Nearest;
             sampling.mipmaps = false;
             sampling.anisotropy = 1;
-            resource->depthTexture = createTargetTexture({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-render-target"}, samplers.settle(sampling));
+            samplers.check(sampling);
+            resource->depthTexture = createTargetTexture({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-render-target"}, sampling);
         }
 
         if (multisampled || !attachments.depthTexture) {
@@ -255,7 +256,7 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
         resource->depth = own(gpu->importImage(*images.depth));
     }
 
-    const Texture::Options options = samplers.settle({.announcesLoss = false});
+    const Texture::Options options{.announcesLoss = false};
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);
     texture->image = own(gpu->importImage(images.color));
     texture->sampler = samplers.get(options);

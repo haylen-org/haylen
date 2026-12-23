@@ -380,7 +380,10 @@ class Device final {
     bool advanceCompiles();
 
     // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample.
-    [[nodiscard]] gpu::Device::Sampler getSampler(Texture::Options options);
+    [[nodiscard]] gpu::Device::Sampler getSampler(const Texture::Options& options);
+
+    // Returns the samples of anisotropic filtering that the texture takes on the device, those that its options ask for or those that the device chose for its filters.
+    [[nodiscard]] int getAnisotropy(const Texture& texture) const noexcept;
 
     // The pixel format of the offscreen images that the renderers draw into before they reach the screen.
     [[nodiscard]] gpu::Device::PixelFormat getOffscreenFormat() const noexcept;

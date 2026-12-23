@@ -99,6 +99,16 @@ class Texture final {
             return mipmaps.value_or(getMinFilter() == Filter::Linear);
         }
 
+        // The samples of anisotropic filtering that a sampler of the options takes on a device with `most` of them: those that the options ask for, or the most for a texture whose filters are all linear and that has mipmaps, and otherwise one.
+        [[nodiscard]] constexpr int getAnisotropy(int most) const noexcept {
+            return anisotropy.value_or(takesAnisotropy() ? most : 1);
+        }
+
+        // Tells whether lookups with the options may take several samples along the longer side of the texture.
+        [[nodiscard]] constexpr bool takesAnisotropy() const noexcept {
+            return mipmaps.value_or(false) && filter == Filter::Linear && getMinFilter() == Filter::Linear && getMipFilter() == Filter::Linear;
+        }
+
         // Sets the wrap of every axis.
         constexpr void setWrap(Wrap value) noexcept {
             wrapU = value;

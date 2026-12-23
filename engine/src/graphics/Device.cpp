@@ -447,7 +447,7 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
 
     validateSize(image.getWidth(), image.getHeight(), getMaxTextureSize());
     options.mipmaps = options.hasMipmaps();
-    options = state->samplers.settle(options);
+    state->samplers.check(options);
     DeviceState::settleColorSpace(options, gpu::Device::PixelFormat::Rgba8);
 
     auto resource = std::make_shared<TextureResource>();
@@ -473,7 +473,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     }
 
     options.mipmaps = options.mipmaps.value_or(data.levels.size() > 1);
-    options = state->samplers.settle(options);
+    state->samplers.check(options);
     DeviceState::settleColorSpace(options, data.format);
     const std::span<const std::span<const std::byte>> levels = *options.mipmaps ? data.levels : data.levels.first(1);
 
@@ -584,7 +584,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
     validateStorage(shape, options);
     const bool mipmaps = options.mipmaps.value_or(false);
     options.mipmaps = mipmaps;
-    options = state->samplers.settle(options);
+    state->samplers.check(options);
     DeviceState::settleColorSpace(options, shape.format);
 
     const int layers = DeviceState::getLayers(shape);
@@ -873,7 +873,7 @@ Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::strin
         throw std::invalid_argument("An attachment that draws sample has one sample and one mip level, and keeps what its passes leave in it.");
     }
 
-    Texture made = state->createTargetTexture(shape, state->samplers.settle({.filter = filter, .announcesLoss = false}));
+    Texture made = state->createTargetTexture(shape, {.filter = filter, .announcesLoss = false});
     setTextureLabel(made, label);
     return made;
 }
@@ -1431,8 +1431,13 @@ void Device::finishUploads() {
     state->streams.convert(*this);
 }
 
-gpu::Device::Sampler Device::getSampler(Texture::Options options) {
-    return state->samplers.get(state->samplers.settle(options));
+gpu::Device::Sampler Device::getSampler(const Texture::Options& options) {
+    state->samplers.check(options);
+    return state->samplers.get(options);
+}
+
+int Device::getAnisotropy(const Texture& texture) const noexcept {
+    return texture.getOptions().getAnisotropy(state->gpu->getCapabilities().maxAnisotropy);
 }
 
 gpu::Device::PixelFormat Device::getOffscreenFormat() const noexcept {

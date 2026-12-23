@@ -696,7 +696,8 @@ TEST(DeviceTest, CreatesReplacesAndReleasesResources) {
     const graphics::Texture texture = device.createTexture(graphics::Image(4, 2, math::Color::white()), {.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat});
     EXPECT_TRUE(texture.isValid());
     EXPECT_EQ(texture.getSize(), math::Vec2(4.0F, 2.0F));
-    EXPECT_EQ(texture.getOptions(), (graphics::Texture::Options{.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat, .mipmaps = true, .anisotropy = 16, .colorSpace = graphics::Texture::ColorSpace::Srgb}));
+    EXPECT_EQ(texture.getOptions(), (graphics::Texture::Options{.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat, .mipmaps = true, .colorSpace = graphics::Texture::ColorSpace::Srgb}));
+    EXPECT_EQ(device.getAnisotropy(texture), 16);
     EXPECT_NE(texture.getId(), 0U);
 
     device.replaceTexture(texture, graphics::Image(8, 8));

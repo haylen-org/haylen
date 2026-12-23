@@ -759,7 +759,8 @@ int GraphicsBinding::textureWrapW(lua_State* L) {
 }
 
 int GraphicsBinding::textureAnisotropy(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getOptions().anisotropy.value_or(1));
+    const haylen::graphics::Texture& texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().getAnisotropy(texture));
     return 1;
 }
 

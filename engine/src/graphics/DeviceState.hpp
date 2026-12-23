@@ -182,7 +182,7 @@ struct DeviceState {
         return GpuObject<Handle>(graveyard, handle);
     }
 
-    // Creates a texture that passes draw into, with the sampling of the options, which the caller settled and which give it every mip level or one.
+    // Creates a texture that passes draw into, with the sampling of the options, which the caller checked and which give it every mip level or one.
     [[nodiscard]] Texture createTargetTexture(gpu::Device::ImageDesc shape, Texture::Options options);
 };
 
