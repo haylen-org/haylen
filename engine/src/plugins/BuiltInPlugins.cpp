@@ -50,7 +50,7 @@
 
 namespace haylen::plugins {
 
-const std::array<BuiltInPlugins::Optional, 15> BuiltInPlugins::kOptional{{
+const std::array<BuiltInPlugins::Optional, 16> BuiltInPlugins::kOptional{{
     {.id = "haylen.physics2d"},
     {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
@@ -66,6 +66,7 @@ const std::array<BuiltInPlugins::Optional, 15> BuiltInPlugins::kOptional{{
     {.id = "haylen.navigation3d.recast", .needs = {"haylen.navigation3d"}},
     {.id = "haylen.audio.miniaudio"},
     {.id = "haylen.audio.vorbis"},
+    {.id = "haylen.net.webrtc"},
 }};
 
 void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup, std::span<const core::AppPlugins::BuiltIn> linked, std::span<const std::string> added) {
@@ -122,6 +123,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<xr::XrPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     net::Quic::addPlugin(set);
+    addLinked(set, linked, "haylen.net.webrtc");
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<net::RemoteFilesPlugin>());
     set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeLibraries, setup.pluginStreams));

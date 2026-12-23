@@ -127,6 +127,75 @@ if(VARN_ENABLE_TLS)
   haylen_disable_warnings(ngtcp2_static ngtcp2_crypto_ossl_static)
 endif()
 
+# The data channels of WebRTC of the platforms without a browser come from libdatachannel, which joins the streams of SCTP of usrsctp and the paths of ICE of libjuice under the DTLS of the OpenSSL that Varn builds, so a build without the TLS of Varn, such as the web, whose browser brings WebRTC, and a port take none of them. The three projects compile into libraries of the engine from their sources, without the media, the WebSockets, the servers and the programs that they also bring, and with nothing of their own checks of the system, since what the headers of each platform hold is known.
+# The project of usrsctp publishes no releases, so its latest commit of the fork that libdatachannel builds with is pinned, and plog is the log of libdatachannel, whose headers no source of the engine reaches.
+if(VARN_ENABLE_TLS AND NOT HAYLEN_PORT_PLATFORM)
+  CPMAddPackage(
+    NAME libdatachannel
+    URL "https://github.com/paullouisageneau/libdatachannel/archive/refs/tags/v0.25.0.tar.gz"
+    URL_HASH SHA256=319a49bce81255bbac4ee28d1e3a8e12b1466030705319de4a4ed566541dc34a
+    DOWNLOAD_ONLY YES
+  )
+  CPMAddPackage(
+    NAME libjuice
+    URL "https://github.com/paullouisageneau/libjuice/archive/refs/tags/v1.7.6.tar.gz"
+    URL_HASH SHA256=eeff67ebd5c163e219d93dc1957ec0c60bf9d9e3df5fcf4e7560fdd71d4db062
+    DOWNLOAD_ONLY YES
+  )
+  CPMAddPackage(
+    NAME usrsctp
+    URL "https://github.com/paullouisageneau/usrsctp/archive/b80710d09ae9e5921d32fa23d1f9db22fa851c83.tar.gz"
+    URL_HASH SHA256=aca2934d38e0b60150e7c76364ab974ffb7e7e69121ea9c3cb625c6c6aee4246
+    DOWNLOAD_ONLY YES
+  )
+  CPMAddPackage(
+    NAME plog
+    URL "https://github.com/SergiusTheBest/plog/archive/refs/tags/1.1.11.tar.gz"
+    URL_HASH SHA256=d60b8b35f56c7c852b7f00f58cbe9c1c2e9e59566c5b200512d0cdbb6309a7c2
+    DOWNLOAD_ONLY YES
+  )
+  find_package(Threads REQUIRED)
+
+  file(GLOB usrsctp_sources "${usrsctp_SOURCE_DIR}/usrsctplib/*.c" "${usrsctp_SOURCE_DIR}/usrsctplib/netinet/*.c" "${usrsctp_SOURCE_DIR}/usrsctplib/netinet6/*.c")
+  add_library(haylen-usrsctp STATIC ${usrsctp_sources})
+  target_include_directories(haylen-usrsctp SYSTEM PUBLIC "${usrsctp_SOURCE_DIR}/usrsctplib")
+  target_compile_definitions(haylen-usrsctp PRIVATE __Userspace__ SCTP_SIMPLE_ALLOCATOR SCTP_PROCESS_LEVEL_LOCKS)
+  target_link_libraries(haylen-usrsctp PRIVATE Threads::Threads)
+
+  file(GLOB juice_sources "${libjuice_SOURCE_DIR}/src/*.c")
+  add_library(haylen-juice STATIC ${juice_sources})
+  target_include_directories(haylen-juice SYSTEM PUBLIC "${libjuice_SOURCE_DIR}/include" PRIVATE "${libjuice_SOURCE_DIR}/src" "${libjuice_SOURCE_DIR}/include/juice")
+  target_compile_definitions(haylen-juice PUBLIC JUICE_STATIC PRIVATE USE_NETTLE=0 NO_SERVER)
+  target_link_libraries(haylen-juice PRIVATE Threads::Threads)
+
+  file(GLOB datachannel_sources "${libdatachannel_SOURCE_DIR}/src/*.cpp" "${libdatachannel_SOURCE_DIR}/src/impl/*.cpp")
+  add_library(haylen-datachannel STATIC ${datachannel_sources})
+  target_include_directories(haylen-datachannel SYSTEM PUBLIC "${libdatachannel_SOURCE_DIR}/include" PRIVATE "${libdatachannel_SOURCE_DIR}/include/rtc" "${libdatachannel_SOURCE_DIR}/src" "${plog_SOURCE_DIR}/include")
+  target_compile_definitions(haylen-datachannel PUBLIC RTC_STATIC RTC_ENABLE_MEDIA=0 RTC_ENABLE_WEBSOCKET=0 PRIVATE RTC_EXPORTS USE_GNUTLS=0 USE_NICE=0 RTC_SYSTEM_JUICE=0)
+  target_link_libraries(haylen-datachannel PRIVATE haylen-juice haylen-usrsctp OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+
+  # The headers of the system that usrsctp reaches: only the SDK of macOS holds the routes of Apple platforms, whose socket addresses carry their length.
+  if(WIN32)
+    foreach(target IN ITEMS haylen-juice haylen-datachannel)
+      target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    endforeach()
+    target_link_libraries(haylen-usrsctp PRIVATE ws2_32 iphlpapi)
+    target_link_libraries(haylen-juice PRIVATE ws2_32 bcrypt)
+    target_link_libraries(haylen-datachannel PRIVATE ws2_32)
+  elseif(APPLE)
+    target_compile_definitions(haylen-usrsctp PRIVATE HAVE_SYS_QUEUE_H HAVE_NETINET_IP_ICMP_H HAVE_SA_LEN HAVE_SIN_LEN HAVE_SIN6_LEN HAVE_SCONN_LEN __APPLE_USE_RFC_2292)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+      target_compile_definitions(haylen-usrsctp PRIVATE HAVE_NET_ROUTE_H)
+    endif()
+  else()
+    target_compile_definitions(haylen-usrsctp PRIVATE HAVE_SYS_QUEUE_H HAVE_NETINET_IP_ICMP_H HAVE_LINUX_IF_ADDR_H HAVE_LINUX_RTNETLINK_H HAVE_NET_ROUTE_H _GNU_SOURCE)
+  endif()
+
+  haylen_disable_warnings(haylen-usrsctp haylen-juice haylen-datachannel)
+  haylen_check_dependency_memory(haylen-usrsctp haylen-juice haylen-datachannel)
+  set(HAYLEN_DATA_CHANNELS ON)
+endif()
+
 # SDL opens the window, runs the frames and reads the input and the controllers of every platform but Android and the platforms of ports, which bring their own platform layer. It builds as a static library with its video, event and gamepad subsystems alone, whose gamepads read their own motion sensors, since the engine plays sound through miniaudio and draws through its own devices, and it rumbles controllers through their gamepads without its haptic subsystem. Linux builds keep X11, Wayland and udev, whose libraries SDL loads when the app starts, and Apple builds keep Metal, which the window hands to the Metal device.
 set(haylen_sdl_options
   "SDL_SHARED OFF" "SDL_STATIC ON" "SDL_TEST_LIBRARY OFF" "SDL_TESTS OFF" "SDL_EXAMPLES OFF" "SDL_INSTALL OFF" "SDL_UNINSTALL OFF"

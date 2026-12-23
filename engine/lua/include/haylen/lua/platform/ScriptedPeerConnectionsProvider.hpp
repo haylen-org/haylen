@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec6bc8d734cc817aad2793372c36c921ca585a283336b8bd22bee3e4d65c0982`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fc6ba3ba19832b436a8649699dfbc1e59d1b89dec87e3b929bc384dc52865c3e`.
 #pragma once
 
 #include <lua.hpp>
@@ -16,7 +16,7 @@
 
 namespace haylen::lua::platform {
 
-// The provider of the service `haylen.platform.PeerConnections` that a Lua table gives, calling the method of the table with the name of each function. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.
+// The provider of the service `haylen.platform.PeerConnections` that a Lua table gives, calling the method of the table with the name of each function. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the web provides it with the WebRTC of the browser, the plugin `haylen.net.webrtc` of the engine provides it on the other platforms, and a port brings its own.
 class ScriptedPeerConnectionsProvider final : public haylen::platform::PeerConnectionsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedPeerConnectionsProvider() noexcept : ScriptedProvider(kName) {}

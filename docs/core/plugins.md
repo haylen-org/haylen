@@ -279,6 +279,7 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.navigation2d.delaunay` | The backend `delaunay` of 2D navigation, with its constrained Delaunay triangulation. | `haylen.navigation2d` |
 | `haylen.navigation3d` | The navigation of 3D with its registry of backends, and the terrains of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
 | `haylen.navigation3d.recast` | The backend `recast` of 3D navigation, with Recast and Detour. | `haylen.navigation3d` |
+| `haylen.net.webrtc` | The WebRTC connections of the [WebRTC sessions](../network/architecture.md#webrtc) of `haylen.net` on every platform but the web, whose browser brings its own, with the library of data channels. | Nothing |
 | `haylen.particles2d` | The particles of 2D. | `haylen.physics2d` |
 | `haylen.physics2d` | The 2D physics worlds and their registry of backends. | Nothing |
 | `haylen.physics2d.box2d` | The backend `box2d` of 2D physics, with Box2D. | `haylen.physics2d` |

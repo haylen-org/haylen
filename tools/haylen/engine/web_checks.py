@@ -25,6 +25,7 @@ from haylen.model.product_request import ProductRequest
 from haylen.model.web_site_files import WebSiteFiles
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.pipeline.report_printer import ReportPrinter
+from haylen.sdk.host_tools import HostTools
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.emscripten import Emscripten
@@ -166,6 +167,10 @@ class WebChecks:
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
     GAMEPADS_MODES: ClassVar[dict[str, str]] = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
+    # The WebRTC check: one match between the headless player of this machine and a page over data channels, where the page connects and then, with a page in the Worker mode, the native app does.
+    WEB_RTC_STEPS: ClassVar[list[str]] = ["waited for the page", "reached the page", "reached the native app", "heard the page leave"]
+    WEB_RTC_MODES: ClassVar[dict[str, str]] = {"page": "connects to a native app", "native": "answers a native app in the Worker mode"}
+    HEADLESS_PLAYER = HostTools.Tool(name="haylen-headless", title="headless player", purpose="which plays the native side of the WebRTC check")
     # The XR check: a page with the WebXR of a headset that the driver moves, presses, hides and takes off draws both eyes of a session through WebGL2 once a key asks for it, while a page that draws through WebGPU in a browser without the binding of WebXR and WebGPU, or that runs the app in the Worker mode, tells the app why it runs no session.
     XR_STEPS: ClassVar[list[str]] = [
         "told the mode that the headset runs",
@@ -351,6 +356,7 @@ class WebChecks:
             "gestures": self.gestures,
             "clipboard": self.clipboard,
             "gamepads": self.gamepads,
+            "webRtc": self.web_rtc,
             "loading": self.loading,
             "contextLoss": self.context_loss,
             "nativeViews": self.native_views,
@@ -646,6 +652,20 @@ class WebChecks:
                 WebChecks.check_steps(report, WebChecks.GAMEPADS_STEPS, f"The page of the gamepads check in a browser that {browser}")
         self.context.terminal.success(
             "Two gamepads of the Gamepad API took a slot each, the second one kept its slot while the first one was gone, and the first one took its slot again once it connected again, with the runtime on the page and in the Worker mode."
+        )
+
+    def web_rtc(self, api: str | None) -> None:
+        app = WebChecks.DATA / "web-rtc"
+        site = self.site(app)
+        player = HostTools.locate(self.context, self.pipeline.registry, WebChecks.HEADLESS_PLAYER)
+        with ServedSite(site) as served:
+            for mode, page in WebChecks.WEB_RTC_MODES.items():
+                query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if mode == "native" else []))
+                self.context.terminal.step(f"Running the WebRTC check of the web with a page that {page}")
+                report = self.drive("web-rtc-check.mjs", (), "the WebRTC check of the web", served.page(query), str(player), str(app), mode)
+                WebChecks.check_steps(report, WebChecks.WEB_RTC_STEPS, f"The match of the WebRTC check with a page that {page}")
+        self.context.terminal.success(
+            "A page and a native app played one match over data channels: each took the ordered messages of the other in order, messages that may be lost and the largest message, and the native app heard the page leave, whichever side connected, with the runtime on the page and in the Worker mode."
         )
 
     def xr(self, api: str | None) -> None:

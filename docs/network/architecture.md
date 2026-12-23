@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions of the browser, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -203,7 +203,7 @@ A whole token has at most 1024 bytes. The C++ API `net::ConnectToken` signs and 
 
 ## WebRTC
 
-A WebRTC session connects the player of a page to other players over the data channels of WebRTC, which browsers carry directly between two players where their networks allow it and through a TURN server where they do not. The session holds the peer of its player, so a match runs on it as it runs on the local network. Every connection opens three channels, one for each channel of the peer, so a message of the `unreliable` channel is sent once and never again. The largest message is 256 KiB on the reliable channels and 1200 bytes on the unreliable one, which fits in one packet of a network.
+A WebRTC session connects the players of a match over the data channels of WebRTC, which run directly between two players where their networks allow it and through a TURN server where they do not. A page of a browser, a desktop, a phone and a TV all open them, so a player in a browser plays straight with a player in a native app. Two native players also have the [UDP session](#udp-sessions), which needs no signals on a network that both reach. The session holds the peer of its player, so a match runs on it as it runs on the local network. Every connection opens three channels, one for each channel of the peer, so a message of the `unreliable` channel is sent once and never again. The largest message is 256 KiB on the reliable channels and 1200 bytes on the unreliable one, which fits in one packet of a network.
 
 The app gives every player its ID, such as the ID of its lobby, and carries the signals between two players, since WebRTC needs a way to reach a player before the connection exists. The session hands each signal to the app with `receive`, the app sends it to the other player through its server or a WebSocket, and that player hands it to its session with `signal`. One of the two players connects, and the other answers the first signal it gets.
 
@@ -252,7 +252,15 @@ haylen::net::Peer peer = session->addPeer(haylen::net::Peer::Role::Member, 1);
 session->connect(2);
 ```
 
-The page carries the connections through the service `haylen.platform.PeerConnections` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and their events reach the engine at the next frame. The round trip of `stats` is the one that the browser measures, and its loss is `0`, since the reliable channels send again what was lost. The tests `WebRtcSessionTest` run the suite `PeerContractTest` on a session whose connections a fake platform carries in memory.
+The session connects through the service `haylen.platform.PeerConnections` of the plugin contract. The runtime of the web provides it with the `RTCPeerConnection` of the page, which also serves the worker that runs the engine in the Worker mode. The other platforms get it from the optional plugin `haylen.net.webrtc` of the engine, which runs the data channels with libdatachannel over the OpenSSL that Varn builds. An app that opens no WebRTC session removes the plugin in the `engine` section of `haylen.json`, so its binary holds none of that library, and a port that provides the service itself removes it too. The events of every connection reach the engine at the next frame, also in an app that redraws on change. The round trip of `stats` is the one that the browser or the library measures, and its loss is `0`, since the reliable channels send again what was lost.
+
+Both sides follow the same rules, with a few limits to know:
+
+- A native app reaches a TURN server over UDP alone, while a browser also reaches one over TCP and TLS. Give the session an address over UDP, such as `turn:turn.example.com:3478`, next to the others. A session that names no TURN server over UDP logs a warning on a native app and connects without a relay.
+- A browser hides the local addresses of its device behind random names that end in `.local`, unless the person let the page use the microphone or the camera. A native app that cannot look such a name up connects through its own address, which it hands the page. So a page and an app on one network find each other, unless the network keeps its devices apart.
+- The systems that guard the local network guard these connections too, so an app that plays with the devices around it declares what [the permission to reach the local network](networking.md#permission-to-reach-the-local-network) lists.
+
+The tests `WebRtcConnectionsTest` run the suites `PeerContractTest` and `PeerMembersContractTest` on sessions whose connections run over the sockets of the machine, and the [WebRTC check](../tools/testing.md#the-webrtc-check-of-the-web) of the web plays a match between a page and the headless player.
 
 ## WebTransport
 
@@ -372,7 +380,7 @@ A WebSocket of the engine, the WebSocket server, the UDP sessions and the QUIC c
 | Transport | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
 | --- | --- | --- | --- | --- |
 | Local network | Yes | Yes | Yes | Yes |
-| WebRTC session | No, since the engine holds no library of WebRTC | No, for the same reason | No, for the same reason | Yes, through the `RTCPeerConnection` of the page |
+| WebRTC session | Yes, through the plugin `haylen.net.webrtc` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the `RTCPeerConnection` of the page |
 | WebTransport session | Server and client, through QUIC | Server and client, through QUIC | Server and client, through QUIC | Client alone, through the `WebTransport` of the browser, since a page cannot accept connections |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
 | WebSocket session | Server and client | Server and client | Server and client | Client alone, since a page cannot accept connections |

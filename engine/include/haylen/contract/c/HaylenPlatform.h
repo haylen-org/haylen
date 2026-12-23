@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bce2aa6c9a280ac3444c9344addd0121341aab8aa6adacaa22fd9c5d39b7003a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bda885b07188caebae4de98223d344237643cfa1b48c689c362c7e123b2cd50d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1542,7 +1542,7 @@ typedef struct HaylenPlatformWebSocketsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformPeerConnectionsTable`.
 static const char HAYLEN_PLATFORM_PEER_CONNECTIONS_SERVICE[] = "haylen.platform.PeerConnections";
 
-// The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.
+// The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the web provides it with the WebRTC of the browser, the plugin `haylen.net.webrtc` of the engine provides it on the other platforms, and a port brings its own.
 typedef struct HaylenPlatformPeerConnectionsTable {
     // Makes a connection with the configuration of its network, which starts once `offer` asks it to on one side and the first signal of that side reaches the other, and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.
     HaylenResult (*open)(void* self, HaylenString configuration, HaylenCallback events, HaylenObject* result, HaylenError* error);

@@ -15,6 +15,7 @@ Haylen gives an app three modules for the network. The modules `http` and `socke
 | Serve HTTP or WebSockets from the app itself, such as a tool on the local network or a test server | `http.createServer` and `http.createApp` | `http` of Varn |
 | Play a session of players through one interface on any transport, or several players inside one app | `net.newLocalNetwork` and the methods of a peer | [`haylen.net`](../lua-api/net.md#netnewlocalnetworkoptions) |
 | Run a fast match between native apps and a dedicated server, whose state may get lost while commands must arrive | `net.newUdpSession` and the methods of a peer | [`haylen.net`](../lua-api/net.md#netnewudpsessionoptions) |
+| Connect players straight with each other, a page of a browser included | `net.newWebRtcSession` and the methods of a peer | [`haylen.net`](../lua-api/net.md#netnewwebrtcsessionoptions) |
 | Pack messages into small binary data | `net.encodeMessagePack` and `net.decodeMessagePack` | [`haylen.net`](../lua-api/net.md#netencodemessagepackvalue) |
 | Know whether the device is online | `haylen.networkState()` and the events `networkOnline` and `networkOffline` | [`haylen`](../lua-api/haylen.md#haylennetworkstate) |
 
@@ -653,11 +654,12 @@ A handler or a route runs as a task, so it may `:await()`. A handler that fails 
 | --- | --- | --- | --- | --- |
 | WebSocket client, `haylen.net` | Yes | Yes | Yes | Yes, as a WebSocket of the page |
 | WebTransport client, `haylen.net` | Yes, through the QUIC of the engine | Yes, through the QUIC of the engine | Yes, through the QUIC of the engine | Yes, through the `WebTransport` of the page, in a browser that has it |
+| WebRTC between players, `haylen.net` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the `RTCPeerConnection` of the page |
 | HTTP client, `http.client` | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
 | HTTP and WebSocket server, `http.createServer` and `http.createApp` | Yes | Yes | Yes | No |
 | TCP and UDP, `socket` | Yes | Yes | Yes | No |
 
-The test project checks each row. The tests `NET-001` to `NET-006` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet.
+The test project checks each row. The tests `NET-001` to `NET-006` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet, and `NET-015` connects two players inside the app over WebRTC.
 
 ### The browser
 

@@ -212,11 +212,11 @@ local client = network:addPeer('client')
 
 ### net.newWebRtcSession(options)
 
-Makes a session of WebRTC connections between the player of this app and other players, over the data channels that a browser carries, and returns a [`WebRtcSession`](#webrtcsession). The app carries the signals that find the way between two players, such as through its server or a WebSocket. Only the browser build offers WebRTC, and other platforms raise `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webrtc) explains it.
+Makes a session of WebRTC connections between the player of this app and other players, so a page of a browser and a native app play straight with each other, and returns a [`WebRtcSession`](#webrtcsession). The app carries the signals that find the way between two players, such as through its server or a WebSocket. The browser build connects through the WebRTC of the browser, and the other builds through the plugin `haylen.net.webrtc` of the engine. An app that removes that plugin raises `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webrtc) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. |
+| `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. A native app reaches a TURN server over UDP alone. |
 
 ```lua
 local net = require('haylen.net')
@@ -1061,7 +1061,7 @@ print(client:maxMessageSize('unreliable')) -- 1200
 
 ### peer:stats(player)
 
-Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`, and `relayed`, whether a server between the two players carries the messages, as a [lobby server](#netconnectlobbiesname-options) does while no direct connection is open. A peer of WebRTC reports the round trip that the browser measures, and a loss of `0`, since its reliable channels send again what was lost. A peer of a WebSocket loses nothing, and its round trip is the one of the last ping of the socket of a client, and `0` on the server.
+Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`, and `relayed`, whether a server between the two players carries the messages, as a [lobby server](#netconnectlobbiesname-options) does while no direct connection is open. A peer of WebRTC reports the round trip that the browser or the engine measures, and a loss of `0`, since its reliable channels send again what was lost. A peer of a WebSocket loses nothing, and its round trip is the one of the last ping of the socket of a client, and `0` on the server.
 
 ```lua
 local stats = client:stats(server.localPlayer)
@@ -1177,7 +1177,7 @@ Returns the list of what the session asks of the app since the last call, in ord
 | Kind | Meaning |
 | --- | --- |
 | `'signal'` | A signal for the player `player`, which the app carries to that player as it is and hands to its session with `session:signal`. |
-| `'failed'` | The connection to the player `player` failed with the sentence `text` of the browser and the `code` of the failure, which is `'failed'`. The app may connect again. |
+| `'failed'` | The connection to the player `player` failed with the sentence `text` that says why and the `code` of the failure, which is `'failed'`. The app may connect again. |
 
 ```lua
 for _, item in ipairs(session:receive()) do
@@ -2390,7 +2390,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network needs messages of 1 byte or more on every channel.` | The option `maxReliableSize` or `maxUnreliableSize` of `net.newLocalNetwork` is `0`. |
 | `A local network advances by a finite step of 0 seconds or more.` | The step of `network:advance` is negative or not finite. |
 | `A local network holds one server at most.` | The method `network:addPeer` adds a second server. |
-| `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.` | The function `net.newWebRtcSession` ran outside the browser build. |
+| `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.` | The function `net.newWebRtcSession` ran in an app that removes the plugin `haylen.net.webrtc`, or on a port without WebRTC. |
 | `Every item of "iceServers" is a table with "urls" and, for a TURN server, "username" and "credential".` | An item of the option `iceServers` is not a table. |
 | `Every ICE server of a WebRTC session needs one address or more in "urls".` | An item of the option `iceServers` has no address. |
 | `The player of a WebRTC session has an ID above 0.` | The method `session:addPeer` got the ID `0`. |

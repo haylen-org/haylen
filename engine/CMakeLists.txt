@@ -1976,6 +1976,20 @@ haylen_add_plugin(haylen.audio.vorbis CLASS haylen::audio::VorbisPlugin HEADER h
     src/audio/VorbisPlugin.cpp
     src/audio/VorbisStream.cpp
 )
+# A build without the data channels of WebRTC keeps the plugin, which provides nothing there, so the list of the plugins is the same on every platform.
+if(HAYLEN_DATA_CHANNELS)
+  set(webrtc_libraries haylen-datachannel)
+  set(webrtc_sources
+      src/net/webrtc/WebRtcConnection.cpp
+      src/net/webrtc/WebRtcConnections.cpp
+      src/net/webrtc/WebRtcPlugin.cpp
+      src/net/webrtc/WebRtcWire.cpp
+  )
+else()
+  set(webrtc_libraries)
+  set(webrtc_sources src/net/unavailable/WebRtcPlugin.cpp)
+endif()
+haylen_add_plugin(haylen.net.webrtc CLASS haylen::net::WebRtcPlugin HEADER haylen/net/WebRtcPlugin.hpp LIBRARIES ${webrtc_libraries} SOURCES ${webrtc_sources})
 haylen_add_built_in_plugins()
 
 # The shader packages of 2D, in the folder `2d`, the filters of the composition of the frame and the conversion of the frames of streams, which every renderer shares, are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.

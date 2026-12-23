@@ -1147,7 +1147,7 @@ The test library of the engine called through "haylen.native" and Varn "ffi", it
 
 #### Network (NET)
 
-HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP, and the state of a match that a server shares with a player. The tests are in `source/categories/network/`. The code `NET-007` is retired and never used again, since the reconnection test shows the queue of a socket that reconnects.
+HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP and one over WebRTC, and the state of a match that a server shares with a player. The tests are in `source/categories/network/`. The code `NET-007` is retired and never used again, since the reconnection test shows the queue of a socket that reconnects.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1164,6 +1164,7 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 | `NET-012` | Raw WebTransport | Streams, a datagram, a stream that the server gives up and a close with a code, on a raw session with a WebTransport server inside the app. | web |
 | `NET-013` | UDP match | A player joins a match over UDP, hears its numbered messages back in order and keeps its place when the network changes or the app comes back from the background. | web |
 | `NET-014` | Replicated state | A server shares its buoys with a player over a network inside the app with latency and loss, as differences to what the player confirmed, near the player alone and within its bytes, and the player joins in the middle. |  |
+| `NET-015` | WebRTC match | Two players of the app find each other over WebRTC, send each other messages in order, a message that may be lost and a large one, and one hears the other leave. |  |
 
 #### Platform (PLT)
 

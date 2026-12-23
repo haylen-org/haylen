@@ -16,6 +16,11 @@ class PeerTest : public ::testing::Test {
         return {{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.net.quic"]}})"}};
     }
 
+    // An app that leaves out the WebRTC of the engine, so its platform has no connections of it.
+    static std::map<std::string, std::string> withoutWebRtc() {
+        return {{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.net.webrtc"]}})"}};
+    }
+
     // Plays frames until the Lua condition answers true, as the frames of the engine carry the connections, and answers whether it did within the bound.
     static bool playUntil(test::LuaFixture& fixture, const std::string& condition) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
@@ -280,7 +285,7 @@ TEST_F(PeerTest, JoinsAUdpSessionWithKeysAndATokenFromLua) {
 }
 
 TEST_F(PeerTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
-    test::LuaFixture fixture;
+    test::LuaFixture fixture(withoutWebRtc());
 
     EXPECT_NE(failureOf(fixture, "require('haylen.net').newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})").find("unsupported: This platform has no WebRTC connections"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({servers = {}})").find("Unknown option \"servers\""), std::string::npos);

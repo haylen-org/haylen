@@ -91,6 +91,7 @@ class BuiltInPlugins:
         Plugin("haylen.navigation3d.recast", "haylen::navigation3d::recast::Recast3DPlugin", "haylen/3d/navigation/recast/Recast3DPlugin.hpp", ("haylen.navigation3d",), ()),
         Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", (), ()),
         Plugin("haylen.audio.vorbis", "haylen::audio::VorbisPlugin", "haylen/audio/VorbisPlugin.hpp", (), ()),
+        Plugin("haylen.net.webrtc", "haylen::net::WebRtcPlugin", "haylen/net/WebRtcPlugin.hpp", (), ()),
     )
 
     @staticmethod

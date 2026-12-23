@@ -784,6 +784,11 @@ if(HAYLEN_QUIC)
   target_sources(haylen-tests PRIVATE net/quic/Http3ConnectionTests.cpp net/quic/WebTransportServerTests.cpp)
   target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
 endif()
+# The tests of the data channels of WebRTC run where the engine builds them, and its private headers name the library that carries them.
+if(HAYLEN_DATA_CHANNELS)
+  target_sources(haylen-tests PRIVATE net/webrtc/WebRtcConnectionsTests.cpp)
+  target_link_libraries(haylen-tests PRIVATE haylen-datachannel)
+endif()
 # The tests of the OpenXR runtime run where the engine builds OpenXR, and check what needs no headset.
 if(HAYLEN_OPENXR)
   target_sources(haylen-tests PRIVATE runtime/openxr/BodyRestTests.cpp runtime/openxr/ConversionsTests.cpp runtime/openxr/FaceSharesTests.cpp runtime/openxr/ProfilesTests.cpp)

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7b5a561dff6d0039530dcfdfed6b591ec5a72fb31b736f41bc75017fac2b175b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `45cf75bfe4822eb7433a556fcb38976752fd8fc324a9fb27a230b465177b6b09`.
 #pragma once
 
 #include <array>
@@ -18,7 +18,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.PeerConnections`, which calls the table of its provider. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.
+// The client of the service `haylen.platform.PeerConnections`, which calls the table of its provider. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the web provides it with the WebRTC of the browser, the plugin `haylen.net.webrtc` of the engine provides it on the other platforms, and a port brings its own.
 class PeerConnectionsClient final {
   public:
     // What happened to a connection.

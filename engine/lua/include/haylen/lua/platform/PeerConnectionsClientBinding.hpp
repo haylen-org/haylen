@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `caa4d29fcdb3309752114f95da371df7448c4c2a911217d101b61c0381e14e3d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1162dbbcdb52a92f802e5aa2316af63016400f43785c806745748f8e2526bf47`.
 #pragma once
 
 #include <array>
@@ -11,7 +11,7 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.PeerConnections` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.
+// The client of the service `haylen.platform.PeerConnections` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the web provides it with the WebRTC of the browser, the plugin `haylen.net.webrtc` of the engine provides it on the other platforms, and a port brings its own.
 class PeerConnectionsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.PeerConnections";

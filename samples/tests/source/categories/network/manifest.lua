@@ -2,7 +2,7 @@
 return {
     prefix = 'NET',
     title = 'Network',
-    description = 'HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection, connection events and a chat, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP, and the state of a match that a server shares with a player.',
+    description = 'HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection, connection events and a chat, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP and one over WebRTC, and the state of a match that a server shares with a player.',
     tests = {
         {code = 'NET-001', dimension = '2d', title = 'HTTP requests', description = 'GET and POST over HTTPS with JSON, showing the status, the headers and the body.', module = 'http'},
         {code = 'NET-002', dimension = '2d', title = 'Download progress', description = 'A response streamed in chunks with a progress bar, then saved to the user folder.', module = 'download'},
@@ -30,5 +30,6 @@ return {
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'headless'},
             unsupported = {web = 'Browsers open no UDP socket, so the browser build has no UDP sessions.'}},
         {code = 'NET-014', dimension = '2d', title = 'Replicated state', description = 'A server shares its buoys with a player over a network inside the app with latency and loss, as differences to what the player confirmed, near the player alone and within its bytes, and the player joins in the middle.', module = 'replicated-state'},
+        {code = 'NET-015', dimension = '2d', title = 'WebRTC match', description = 'Two players of the app find each other over WebRTC, send each other messages in order, a message that may be lost and a large one, and one hears the other leave.', module = 'web-rtc-match'},
     },
 }
