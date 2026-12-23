@@ -3405,7 +3405,7 @@ class HaylenPageVideos {
 
     heard(video, samples) {
         if (this.page.worker !== null) {
-            this.page.worker.post({ type: "videoSound", id: video.id, samples }, [samples.buffer]);
+            this.page.worker.post({ type: "videoSound", id: video.id, samples, seeks: video.seeks }, [samples.buffer]);
         } else {
             video.samples.push(samples);
         }
@@ -3435,13 +3435,13 @@ class HaylenPageVideos {
 
         const element = video.element;
         const state = this.describe(video);
-        const posted = JSON.stringify(state);
+        const posted = JSON.stringify([state, video.seeks]);
         if (posted !== video.posted) {
             video.posted = posted;
-            this.page.worker.post({ type: "videoState", id: video.id, state });
+            this.page.worker.post({ type: "videoState", id: video.id, state, seeks: video.seeks });
         }
 
-        if (!video.capturing && element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && element.currentTime !== video.sentTime && element.videoWidth > 0) {
+        if (!video.capturing && !element.seeking && element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && element.currentTime !== video.sentTime && element.videoWidth > 0) {
             this.capture(video);
         }
 
@@ -3450,17 +3450,18 @@ class HaylenPageVideos {
 
     capture(video) {
         const time = video.element.currentTime;
+        const seeks = video.seeks;
         video.capturing = true;
         createImageBitmap(video.element).then((bitmap) => {
             video.capturing = false;
-            video.sentTime = time;
 
-            if (!this.videos.has(video.id)) {
+            if (!this.videos.has(video.id) || video.seeks !== seeks) {
                 bitmap.close();
                 return;
             }
 
-            this.page.worker.post({ type: "videoFrame", id: video.id, bitmap, time }, [bitmap]);
+            video.sentTime = time;
+            this.page.worker.post({ type: "videoFrame", id: video.id, bitmap, seeks }, [bitmap]);
         }, (error) => {
             video.capturing = false;
             video.error = "The browser could not capture a picture of the video: " + error.message;
@@ -3468,7 +3469,7 @@ class HaylenPageVideos {
     }
 
     open(id, type, parts) {
-        const video = { id, url: URL.createObjectURL(new Blob(parts, { type })), element: null, canvas: null, context: null, shownTime: -1, error: "", tap: null, samples: [], waitingForUser: false, capturing: false, sentTime: -1, posted: "" };
+        const video = { id, url: URL.createObjectURL(new Blob(parts, { type })), element: null, canvas: null, context: null, shownTime: -1, error: "", tap: null, samples: [], waitingForUser: false, capturing: false, sentTime: -1, seeks: 0, posted: "" };
         this.videos.set(id, video);
         const element = document.createElement("video");
         element.playsInline = true;
@@ -3514,7 +3515,7 @@ class HaylenPageVideos {
         });
     }
 
-    // Copies the newest picture into `pixels`, the RGBA bytes of `width` by `height` in wasm memory. The answer is 0 while no new picture shows, 1 for a picture, 2 at the end and 3 for an error.
+    // Copies the newest picture into `pixels`, the RGBA bytes of `width` by `height` in wasm memory. An element that seeks still shows the picture it left, whatever its time and its ready state say. The answer is 0 while no new picture shows, 1 for a picture, 2 at the end and 3 for an error.
     frame(id, pixels, width, height) {
         const video = this.videos.get(id);
         const element = video.element;
@@ -3527,7 +3528,7 @@ class HaylenPageVideos {
             return 2;
         }
 
-        if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || element.currentTime === video.shownTime || width <= 0 || height <= 0) {
+        if (element.seeking || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || element.currentTime === video.shownTime || width <= 0 || height <= 0) {
             return 0;
         }
 
@@ -3553,6 +3554,7 @@ class HaylenPageVideos {
         video.shownTime = -1;
         video.sentTime = -1;
         video.samples = [];
+        ++video.seeks;
     }
 
     time(id) {

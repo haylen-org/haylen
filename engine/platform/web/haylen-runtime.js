@@ -1338,7 +1338,7 @@ class HaylenVideoDecoder {
         this.parts.delete(id);
 
         if (this.runtime.hostedInWorker) {
-            this.posted.set(id, { state: HaylenVideoDecoder.describeUnknown(), bitmap: null, canvas: null, context: null, samples: [] });
+            this.posted.set(id, { state: HaylenVideoDecoder.describeUnknown(), bitmap: null, canvas: null, context: null, samples: [], seeks: 0 });
         }
 
         this.runtime.page.video.open(id, type, parts);
@@ -1390,6 +1390,8 @@ class HaylenVideoDecoder {
         if (this.runtime.hostedInWorker) {
             const video = this.posted.get(id);
             video.samples = [];
+            video.state = { ...video.state, ended: false, time: seconds };
+            ++video.seeks;
             if (video.bitmap !== null) {
                 video.bitmap.close();
                 video.bitmap = null;
@@ -1413,10 +1415,10 @@ class HaylenVideoDecoder {
         this.runtime.page.video.close(id);
     }
 
-    // What the page posted of a video in the Worker mode: its newest picture, what its element knows or its sound.
+    // What the page posted of a video in the Worker mode: its newest picture, what its element knows or its sound. What it posted before it heard of the last seek belongs to the time that the video left.
     receive(message) {
         const video = this.posted.get(message.id);
-        if (video === undefined) {
+        if (video === undefined || message.seeks !== video.seeks) {
             if (message.bitmap) {
                 message.bitmap.close();
             }
