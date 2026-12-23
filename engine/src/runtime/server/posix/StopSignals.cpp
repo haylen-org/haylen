@@ -3,7 +3,8 @@
 #include <pthread.h>
 #include <signal.h>
 
-#include <system_error>
+#include <format>
+#include <stdexcept>
 
 namespace haylen::platform::server {
 
@@ -14,7 +15,7 @@ void StopSignals::listen() {
     sigaddset(&signals, SIGINT);
     sigaddset(&signals, SIGTERM);
     if (const int error = pthread_sigmask(SIG_BLOCK, &signals, nullptr); error != 0) {
-        throw std::system_error(error, std::generic_category(), "The server could not take the stop signals of the system");
+        throw std::runtime_error(std::format("The server cannot stop when the system asks it to, since the system refused to hand it the stop signals with the error {}.", error));
     }
 
     waiter = std::thread(&StopSignals::wait, this);

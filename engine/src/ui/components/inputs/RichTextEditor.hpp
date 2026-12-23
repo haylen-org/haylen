@@ -147,8 +147,8 @@ class RichTextEditor final : public TextEditor {
     static constexpr std::string_view kNumberedOpen = "[ol]";
     static constexpr std::string_view kNumberedClose = "[/ol]";
 
-    [[nodiscard]] static Imported importMarkup(std::string_view markup);
-    [[nodiscard]] static SpanStyle importStyle(const text::RichTextDocument& document, const text::RichTextDocument::Style& style);
+    [[nodiscard]] static Imported importMarkup(const PropertyReader& reader, std::string_view name, std::string_view markup);
+    [[nodiscard]] static SpanStyle importStyle(const PropertyReader& reader, std::string_view name, const text::RichTextDocument& document, const text::RichTextDocument::Style& style);
     [[nodiscard]] static std::uint32_t intern(std::vector<SpanStyle>& table, const SpanStyle& style);
 
     // Writes a line as markup, its text with the tags of its spans from the byte it starts at inside the tags of its list, with the number of a numbered line, and the text with its brackets escaped.

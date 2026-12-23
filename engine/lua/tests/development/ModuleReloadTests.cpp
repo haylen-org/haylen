@@ -1104,13 +1104,14 @@ table.insert(package.searchers, 1, function(name)
 end)
 )"}});
     const std::string missing = "local ok, message = pcall(require, 'missing') return message";
-    EXPECT_EQ(lua(missing), "module 'missing' not found:\n\tno field package.preload['missing']\n\tno file 'source/missing.lua' or 'source/missing/init.lua' in the app package");
+    const std::string sentence = "The module \"missing\" was not found. No module of the engine or of a plugin has this name. The app package has no file \"source/missing.lua\" or \"source/missing/init.lua\".";
+    EXPECT_EQ(lua(missing), sentence);
     EXPECT_EQ(lua("local ok, message = pcall(require, 'ghost') return tostring(ok) .. ' ' .. message .. ' ' .. tostring(package.loaded.ghost)"), "false The package file \"test/source/ghost.lua\" was not found. nil");
-    EXPECT_EQ(lua("local searchers = package.searchers package.searchers = nil local ok, message = pcall(require, 'missing') package.searchers = searchers return message"), "'package.searchers' must be a table");
+    EXPECT_EQ(lua("local searchers = package.searchers package.searchers = nil local ok, message = pcall(require, 'missing') package.searchers = searchers return message"), "The field \"searchers\" of \"package\" must be a table of functions, which find the modules of \"require\".");
 
     fixture.reset();
     test::LuaFixture shipped({{"source/main.lua", ""}});
-    EXPECT_EQ(shipped.lua(missing), "module 'missing' not found:\n\tno field package.preload['missing']\n\tno file 'source/missing.lua' or 'source/missing/init.lua' in the app package");
+    EXPECT_EQ(shipped.lua(missing), sentence);
 }
 
 TEST_F(ModuleReloadTest, ReportsTheModeAndRejectsCallsOutsideAModuleLoad) {

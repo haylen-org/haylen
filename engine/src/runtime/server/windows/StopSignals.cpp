@@ -2,7 +2,8 @@
 
 #include <windows.h>
 
-#include <system_error>
+#include <format>
+#include <stdexcept>
 
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
@@ -11,7 +12,7 @@ namespace haylen::platform::server {
 
 void StopSignals::listen() {
     if (SetConsoleCtrlHandler(&StopSignals::handleConsole, TRUE) == FALSE) {
-        throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "The server could not take the stop events of the console");
+        throw std::runtime_error(std::format("The server cannot stop when the console asks it to, since Windows refused to hand it the stop events with the error {}.", GetLastError()));
     }
 
     listening = true;

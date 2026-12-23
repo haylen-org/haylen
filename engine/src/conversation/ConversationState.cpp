@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <format>
 #include <span>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 #include "core/VariantJson.hpp"
@@ -254,65 +256,91 @@ core::Json ConversationState::save() const {
 }
 
 std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& saved) {
-    try {
-        auto restored = std::make_shared<ConversationState>(std::move(graph), added, core::Json(), 0);
-        ConversationState& state = *restored;
-        const std::optional<std::size_t> found = state.conversation->findNode(saved.at("node").get<std::string>());
-        if (!found) {
-            throw std::invalid_argument(std::format("the conversation has no node \"{}\"", saved.at("node").get<std::string>()));
-        }
-
-        state.node = *found;
-        state.step = std::min(saved.at("step").get<std::size_t>(), state.conversation->getNode(state.node).steps.size());
-        state.started = saved.at("started").get<bool>();
-        state.finished = saved.at("finished").get<bool>();
-        state.variables = saved.at("variables");
-        for (const auto& [name, count] : saved.at("visits").items()) {
-            if (const std::optional<std::size_t> visited = state.conversation->findNode(name)) {
-                state.visits[*visited] = count.get<std::int64_t>();
-            }
-        }
-
-        state.chosen = readList(saved, "chosen").get<std::vector<std::string>>();
-        if (saved.contains("line") && saved.at("line").is_object()) {
-            const core::Json& shown = saved.at("line");
-            state.line = Line{.speaker = shown.at("speaker").get<std::string>(), .text = shown.at("text").get<std::string>(), .tags = readList(shown, "tags").get<std::vector<std::string>>()};
-        }
-
-        const std::vector<Conversation::Choice>& offered = state.conversation->getNode(state.node).choices;
-        for (const core::Json& index : readList(saved, "choices")) {
-            const std::size_t place = index.get<std::size_t>();
-            if (place >= offered.size()) {
-                throw std::invalid_argument(std::format("the node \"{}\" has no choice {}", saved.at("node").get<std::string>(), place + 1));
-            }
-
-            state.choices.push_back({.index = place, .text = offered[place].text});
-        }
-
-        const std::vector<std::string> numbers = saved.at("random").get<std::vector<std::string>>();
-        if (numbers.size() != 4) {
-            throw std::invalid_argument("the state of its generator has the wrong size");
-        }
-
-        state.random.restore({std::stoull(numbers[0]), std::stoull(numbers[1]), std::stoull(numbers[2]), std::stoull(numbers[3])});
-
-        if (!state.variables.is_object()) {
-            throw std::invalid_argument("its variables are not an object");
-        }
-
-        return restored;
-    } catch (const std::exception& error) {
-        throw std::invalid_argument(std::format("The saved conversation does not fit this conversation: {}.", error.what()));
+    const core::JsonReader reader = core::JsonReader::fromSubject(saved, "saved conversation");
+    auto restored = std::make_shared<ConversationState>(std::move(graph), added, core::Json(), 0);
+    ConversationState& state = *restored;
+    const core::JsonReader place = reader.at("node");
+    const std::string name = place.readText();
+    const std::optional<std::size_t> found = state.conversation->findNode(name);
+    if (!found) {
+        place.failBecause(std::format("names the node \"{}\", which the conversation lacks.", name));
     }
+
+    state.node = *found;
+    state.step = std::min(reader.at("step").readWhole<std::size_t>(), state.conversation->getNode(state.node).steps.size());
+    state.started = reader.at("started").readBool();
+    state.finished = reader.at("finished").readBool();
+    state.variables = reader.at("variables").requireObject().getValue();
+    state.random.restore(readRandom(reader.at("random")));
+
+    const core::JsonReader counts = reader.at("visits");
+    for (const auto& [visited, count] : counts.requireObject().getValue().items()) {
+        if (const std::optional<std::size_t> index = state.conversation->findNode(visited)) {
+            state.visits[*index] = counts.at(visited).readInteger();
+        }
+    }
+
+    state.chosen = readTexts(reader, "chosen");
+    if (const std::optional<core::JsonReader> shown = reader.find("line"); shown && !shown->getValue().is_null()) {
+        state.line = Line{.speaker = shown->at("speaker").readText(), .text = shown->at("text").readText(), .tags = readTexts(*shown, "tags")};
+    }
+
+    const std::vector<Conversation::Choice>& offered = state.conversation->getNode(state.node).choices;
+    for (const core::JsonReader& item : readList(reader, "choices")) {
+        const auto index = item.readWhole<std::size_t>();
+        if (index >= offered.size()) {
+            item.failBecause(std::format("names the choice {}, which the node \"{}\" of the conversation lacks.", index + 1, name));
+        }
+
+        state.choices.push_back({.index = index, .text = offered[index].text});
+    }
+
+    return restored;
 }
 
 // A save that went through Lua holds its empty lists as empty tables, which come back as empty objects, and leaves out what was nil.
-core::Json ConversationState::readList(const core::Json& saved, const char* key) {
-    if (!saved.contains(key) || (saved.at(key).is_object() && saved.at(key).empty())) {
-        return core::Json::array();
+std::vector<core::JsonReader> ConversationState::readList(const core::JsonReader& saved, std::string_view key) {
+    std::vector<core::JsonReader> items;
+    const std::optional<core::JsonReader> list = saved.find(key);
+    if (!list || (list->isObject() && list->size() == 0)) {
+        return items;
     }
 
-    return saved.at(key);
+    list->requireList();
+    for (std::size_t index = 0; index < list->size(); ++index) {
+        items.push_back(list->item(index));
+    }
+
+    return items;
+}
+
+std::vector<std::string> ConversationState::readTexts(const core::JsonReader& saved, std::string_view key) {
+    std::vector<std::string> texts;
+    for (const core::JsonReader& item : readList(saved, key)) {
+        texts.push_back(item.readText());
+    }
+
+    return texts;
+}
+
+// The numbers of the generator fill 64 bits, which the numbers of a save may not hold, so the save keeps them as texts.
+math::Random::State ConversationState::readRandom(const core::JsonReader& saved) {
+    math::Random::State state{};
+    if (saved.requireList().size() != state.size()) {
+        saved.fail(std::format("a list of {} whole numbers written as texts", state.size()));
+    }
+
+    for (std::size_t index = 0; index < state.size(); ++index) {
+        const core::JsonReader item = saved.item(index);
+        const std::string digits = item.readText();
+        const char* end = digits.data() + digits.size();
+        const std::from_chars_result read = std::from_chars(digits.data(), end, state[index]);
+        if (read.ec != std::errc{} || read.ptr != end) {
+            item.fail("a whole number from 0 written as a text");
+        }
+    }
+
+    return state;
 }
 
 } // namespace haylen::conversation

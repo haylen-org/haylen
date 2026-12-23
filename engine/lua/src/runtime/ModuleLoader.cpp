@@ -1,0 +1,116 @@
+#include "runtime/ModuleLoader.hpp"
+
+#include <lua.hpp>
+
+#include <stdexcept>
+#include <string>
+
+#include "haylen/lua/Binding.hpp"
+
+namespace haylen::lua {
+
+void ModuleLoader::install(lua_State* L, lua_CFunction packageSearcher) {
+    lua_pushcfunction(L, &Binding::native<&require>);
+    lua_setglobal(L, "require");
+
+    lua_getglobal(L, "package");
+    lua_createtable(L, 2, 0);
+    lua_pushcfunction(L, &searchPreloaded);
+    lua_rawseti(L, -2, 1);
+    lua_pushcfunction(L, packageSearcher);
+    lua_rawseti(L, -2, 2);
+    lua_setfield(L, -2, "searchers");
+    lua_pop(L, 1);
+}
+
+int ModuleLoader::require(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    if (pushLoaded(L, name)) {
+        return 1;
+    }
+
+    findLoader(L, name);
+    return run(L, name);
+}
+
+bool ModuleLoader::pushLoaded(lua_State* L, const char* name) {
+    lua_settop(L, 1);
+    lua_getfield(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+    lua_getfield(L, 2, name);
+    if (lua_toboolean(L, -1) != 0) {
+        return true;
+    }
+
+    lua_pop(L, 1);
+    return false;
+}
+
+void ModuleLoader::findLoader(lua_State* L, const char* name) {
+    lua_getfield(L, 2, "package");
+    if (lua_type(L, -1) != LUA_TTABLE || lua_getfield(L, -1, "searchers") != LUA_TTABLE) {
+        throw std::runtime_error("The field \"searchers\" of \"package\" must be a table of functions, which find the modules of \"require\".");
+    }
+
+    const int searchers = lua_gettop(L);
+    std::string reports;
+    for (int index = 1;; ++index) {
+        if (lua_rawgeti(L, searchers, index) == LUA_TNIL) {
+            throw std::runtime_error("The module \"" + std::string(name) + "\" was not found." + reports);
+        }
+
+        lua_pushstring(L, name);
+        lua_call(L, 1, 2);
+        if (lua_isfunction(L, -2) != 0) {
+            break;
+        }
+
+        if (lua_type(L, -2) == LUA_TSTRING) {
+            reports += " ";
+            reports += lua_tostring(L, -2);
+        }
+
+        lua_pop(L, 2);
+    }
+
+    // Only the loader and its data stay, without the package table and the searchers.
+    lua_copy(L, -2, 3);
+    lua_copy(L, -1, 4);
+    lua_settop(L, 4);
+}
+
+int ModuleLoader::run(lua_State* L, const char* name) {
+    lua_pushvalue(L, 3);
+    lua_pushvalue(L, 1);
+    lua_pushvalue(L, 4);
+    lua_call(L, 2, 1);
+    if (!lua_isnil(L, -1)) {
+        lua_setfield(L, 2, name);
+    } else {
+        lua_pop(L, 1);
+    }
+
+    // A module that returns nothing and gives `package.loaded` no value counts as loaded with the value true.
+    if (lua_getfield(L, 2, name) == LUA_TNIL) {
+        lua_pushboolean(L, 1);
+        lua_copy(L, -1, -2);
+        lua_setfield(L, 2, name);
+    }
+
+    lua_pushvalue(L, 4);
+    return 2;
+}
+
+// The modules of the engine, of Varn and of plugins wait in the preload table of the state until a script requires them.
+int ModuleLoader::searchPreloaded(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    lua_getfield(L, LUA_REGISTRYINDEX, LUA_PRELOAD_TABLE);
+    if (lua_getfield(L, -1, name) == LUA_TNIL) {
+        lua_pushliteral(L, "No module of the engine or of a plugin has this name.");
+        return 1;
+    }
+
+    lua_pushliteral(L, ":preload:");
+    return 2;
+}
+
+} // namespace haylen::lua

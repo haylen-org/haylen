@@ -37,7 +37,7 @@ void SearchersService::remove(HaylenHandle searcher) {
     entries->remove(searcher);
 }
 
-// The searcher that `require` calls with the name of a module: the loader of the first source that a searcher of a plugin gives, or the sentence that `require` adds to its error when none knows the name. A searcher may remove another as it searches, so the searchers of the call are the ones of its start.
+// The searcher that `require` calls with the name of a module: the loader of the first source that a searcher of a plugin gives, or the sentence that `require` adds to its error when plugins added searchers and none knows the name. A searcher may remove another as it searches, so the searchers of the call are the ones of its start.
 int SearchersService::search(lua_State* L) {
     const auto& service = *static_cast<const SearchersService*>(lua_touserdata(L, lua_upvalueindex(1)));
     const std::string name = luaL_checkstring(L, 1);
@@ -64,7 +64,11 @@ int SearchersService::search(lua_State* L) {
         return 2;
     }
 
-    lua_pushliteral(L, "no searcher of a plugin has the module");
+    if (searchers.empty()) {
+        return 0;
+    }
+
+    lua_pushliteral(L, "No searcher of a plugin finds it.");
     return 1;
 }
 

@@ -258,7 +258,7 @@ const std::optional<lighting3d::Environment3D>& Model3D::getEnvironment() const 
 
 const Model3D::State& Model3D::getState() const {
     if (!state) {
-        throw std::logic_error("This model holds nothing. Load a model with the asset type \"model3d\" or make one with \"Model3D::create\".");
+        throw std::logic_error("This model holds nothing. Load a model with the asset type \"model3d\" or make one from its meshes.");
     }
 
     return *state;

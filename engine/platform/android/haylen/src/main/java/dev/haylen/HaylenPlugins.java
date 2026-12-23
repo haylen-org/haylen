@@ -230,7 +230,7 @@ final class HaylenPlugins {
         try {
             Class<?> type = Class.forName(className, true, application.getClassLoader());
             if (!HaylenPlugin.class.isAssignableFrom(type)) {
-                Log.e(TAG, "The plugin \"" + id + "\" names the class \"" + className + "\", which does not extend \"dev.haylen.plugin.HaylenPlugin\", so the app runs without its native part.");
+                Log.e(TAG, "The plugin \"" + id + "\" names the class \"" + className + "\", which does not extend \"HaylenPlugin\", so the app runs without its native part.");
                 return null;
             }
 

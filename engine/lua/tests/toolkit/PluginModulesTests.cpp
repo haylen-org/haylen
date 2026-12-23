@@ -208,7 +208,7 @@ TEST_F(PluginModulesTest, ASearcherOfAPluginFindsTheModulesThatNoOtherModuleTake
     const HaylenHandle handle = getSearchers(engine).add(levels.getClient(), 0);
 
     EXPECT_EQ(fixture.lua("return require('levels.forest').name"), "levels.forest");
-    EXPECT_NE(fixture.lua("return require('levels.desert')").find("no searcher of a plugin has the module"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('levels.desert')").find("No searcher of a plugin finds it."), std::string::npos);
     EXPECT_NE(fixture.lua("return require('levels.broken')").find("The source of the Lua module \"levels.broken\" that a searcher of a plugin found does not compile"), std::string::npos);
 
     // A searcher that leaves finds nothing more, while a module that a script already required stays.

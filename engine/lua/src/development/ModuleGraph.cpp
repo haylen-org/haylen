@@ -12,6 +12,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "runtime/ModuleLoader.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::development {
@@ -256,79 +257,17 @@ void ModuleGraph::setSnapshot(lua_State* L, std::string_view path, int index) {
 int ModuleGraph::require(lua_State* L) {
     auto& graph = *static_cast<ModuleGraph*>(lua_touserdata(L, lua_upvalueindex(1)));
     const std::string name = luaL_checkstring(L, 1);
-    lua_settop(L, 1);
-    lua_getfield(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
-    lua_getfield(L, 2, name.c_str());
-    if (lua_toboolean(L, -1) != 0) {
+    if (ModuleLoader::pushLoaded(L, name.c_str())) {
         graph.recordRequire(L, name);
         return 1;
     }
 
-    lua_pop(L, 1);
-
-    findLoader(L, name.c_str());
+    ModuleLoader::findLoader(L, name.c_str());
     if (lua_type(L, 3) == LUA_TFUNCTION && lua_iscfunction(L, 3) == 0 && lua_type(L, 4) == LUA_TSTRING && std::string_view(lua_tostring(L, 4)).ends_with(".lua")) {
         return graph.load(L, name, lua_tostring(L, 4));
     }
 
-    lua_pushvalue(L, 3);
-    lua_pushvalue(L, 1);
-    lua_pushvalue(L, 4);
-    lua_call(L, 2, 1);
-    if (!lua_isnil(L, -1)) {
-        lua_setfield(L, 2, name.c_str());
-    } else {
-        lua_pop(L, 1);
-    }
-
-    if (lua_getfield(L, 2, name.c_str()) == LUA_TNIL) {
-        lua_pushboolean(L, 1);
-        lua_copy(L, -1, -2);
-        lua_setfield(L, 2, name.c_str());
-    }
-
-    lua_pushvalue(L, 4);
-    return 2;
-}
-
-// Asks every searcher of `package.searchers` in order and raises the error of the `require` of Lua, which lists what each searcher reported, when none finds the module, so a missing module reads the same in development and in a shipped app.
-void ModuleGraph::findLoader(lua_State* L, const char* name) {
-    lua_getfield(L, 2, "package");
-    if (lua_type(L, -1) != LUA_TTABLE || lua_getfield(L, -1, "searchers") != LUA_TTABLE) {
-        luaL_error(L, "'package.searchers' must be a table");
-    }
-
-    const int searchers = lua_gettop(L);
-    luaL_Buffer message;
-    luaL_buffinit(L, &message);
-    luaL_addstring(&message, "\n\t");
-    for (int index = 1;; ++index) {
-        if (lua_rawgeti(L, searchers, index) == LUA_TNIL) {
-            lua_pop(L, 1);
-            luaL_buffsub(&message, 2);
-            luaL_pushresult(&message);
-            luaL_error(L, "module '%s' not found:%s", name, lua_tostring(L, -1));
-        }
-
-        lua_pushstring(L, name);
-        lua_call(L, 1, 2);
-        if (lua_isfunction(L, -2) != 0) {
-            break;
-        }
-
-        if (lua_isstring(L, -2) != 0) {
-            lua_pop(L, 1);
-            luaL_addvalue(&message);
-            luaL_addstring(&message, "\n\t");
-        } else {
-            lua_pop(L, 2);
-        }
-    }
-
-    // Only the loader and its data stay, at indices 3 and 4, without the package table, the searchers and the placeholder of the message buffer.
-    lua_copy(L, -2, 3);
-    lua_copy(L, -1, 4);
-    lua_settop(L, 4);
+    return ModuleLoader::run(L, name.c_str());
 }
 
 // A module that a module requires, while it loads or later, is one it depends on. The caller is the function one level up, the one that called `require`.

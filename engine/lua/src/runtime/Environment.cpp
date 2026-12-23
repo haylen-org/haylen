@@ -18,6 +18,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/port/Contract.hpp"
 #include "runtime/ErrorReader.hpp"
+#include "runtime/ModuleLoader.hpp"
 
 namespace haylen::lua {
 
@@ -233,12 +234,12 @@ int Environment::searchPackage(lua_State* L) {
             return 2;
         }
 
-        std::string message = "no file '" + candidates.front() + "'";
+        std::string message = "The app package has no file \"" + candidates.front() + "\"";
         if (candidates.size() > 1) {
-            message += " or '" + candidates.back() + "'";
+            message += " or \"" + candidates.back() + "\"";
         }
 
-        message += " in the app package";
+        message += ".";
         lua_pushstring(L, message.c_str());
         return 1;
     });
@@ -462,16 +463,8 @@ void Environment::install(haylen::core::Engine& engine, lua_State* L) {
     lua_setfield(L, LUA_REGISTRYINDEX, Runtime::kEngineKey);
 
     // Only preloaded native modules and package modules can be required, besides the modules that the searchers of plugins find once the script plugin adds its searcher, so an app behaves the same from a folder, a zip or the browser.
+    ModuleLoader::install(L, &searchPackage);
     lua_getglobal(L, "package");
-    lua_createtable(L, 2, 0);
-    lua_getfield(L, -2, "searchers");
-    lua_rawgeti(L, -1, 1);
-    lua_rawseti(L, -3, 1);
-    lua_pop(L, 1);
-    lua_pushcfunction(L, &searchPackage);
-    lua_rawseti(L, -2, 2);
-    lua_setfield(L, -2, "searchers");
-
     lua_pushliteral(L, "");
     lua_setfield(L, -2, "path");
     lua_pushliteral(L, "");

@@ -263,6 +263,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
   src/runtime/Jobs.cpp
+  src/runtime/ModuleLoader.cpp
   src/runtime/ModulesService.cpp
   src/runtime/Owners.cpp
   src/runtime/PropertySlots.cpp

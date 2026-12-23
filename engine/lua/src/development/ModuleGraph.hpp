@@ -101,8 +101,6 @@ class ModuleGraph final {
     static int beginFirstLoad(lua_State* L);
     static int finishFirstLoad(lua_State* L);
 
-    // Finds the loader of a module the way `require` does, leaving the loader and its data on the stack.
-    static void findLoader(lua_State* L, const char* name);
     void recordRequire(lua_State* L, const std::string& name);
     int load(lua_State* L, const std::string& name, const std::string& path);
     void abandonFirstLoad(lua_State* L, const std::string& path, int chunk, int owner, std::size_t depth);

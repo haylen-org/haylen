@@ -37,7 +37,7 @@ void Modules::checkName(std::string_view name, bool replacement) const {
 
 // A missing module has no instance that could name it, and the names of C++ types differ by compiler, so the message names neither.
 void Modules::throwMissing() {
-    throw std::logic_error("The Lua state has no module of the requested type. Add it with \"ScriptPlugin::addModule\" before code asks for it.");
+    throw std::logic_error("Code of the app asks for a Lua module that the Lua state does not hold. Add the module to the script plugin before code asks for it.");
 }
 
 } // namespace haylen::lua

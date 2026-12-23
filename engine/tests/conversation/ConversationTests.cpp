@@ -341,9 +341,23 @@ TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
     EXPECT_EQ(restored->getChoices().size(), state.getChoices().size());
     EXPECT_EQ(restored->getVisits("greeting"), 2);
 
-    haylen::core::Json broken = saved;
-    broken["node"] = "forge";
-    EXPECT_THROW(static_cast<void>(ConversationState::restore(smith, extensions, broken)), std::invalid_argument);
+    // clang-format off
+    const auto refusal = [&](const char* key, haylen::core::Json value) -> std::string {
+        haylen::core::Json broken = saved;
+        broken[key] = std::move(value);
+        try {
+            static_cast<void>(ConversationState::restore(smith, extensions, broken));
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return "";
+    };
+    // clang-format on
+    EXPECT_EQ(refusal("node", "forge"), "The key \"node\" of the saved conversation names the node \"forge\", which the conversation lacks.");
+    EXPECT_EQ(refusal("choices", {99}), "The key \"choices[0]\" of the saved conversation names the choice 100, which the node \"" + std::string(state.getNodeName()) + "\" of the conversation lacks.");
+    EXPECT_EQ(refusal("random", {"1", "2", "3", "four"}), "The key \"random[3]\" of the saved conversation needs a whole number from 0 written as a text, not \"four\".");
+    EXPECT_EQ(refusal("variables", 3), "The key \"variables\" of the saved conversation needs an object, not 3.");
 }
 
 TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) {

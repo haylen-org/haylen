@@ -42,13 +42,7 @@ void RichTextEditor::readMarkup(PropertyReader& reader, std::string_view name, I
 
     std::string markup;
     reader.read(name, what, markup);
-    Imported imported;
-    try {
-        imported = importMarkup(markup);
-    } catch (const std::invalid_argument& problem) {
-        reader.fail(name, problem.what());
-    }
-
+    Imported imported = importMarkup(reader, name, markup);
     if (!resetText(imported.text)) {
         formatting.snapshots.clear();
     }
@@ -66,8 +60,8 @@ void RichTextEditor::readMarkup(PropertyReader& reader, std::string_view name, I
     record();
 }
 
-// Every paragraph of the markup is a line, and a line break inside a paragraph starts another line. The problems are the ends of sentences that name the property, which the GUI reports.
-RichTextEditor::Imported RichTextEditor::importMarkup(std::string_view markup) {
+// Every paragraph of the markup is a line, and a line break inside a paragraph starts another line. The reader names the property in the sentence of a problem.
+RichTextEditor::Imported RichTextEditor::importMarkup(const PropertyReader& reader, std::string_view name, std::string_view markup) {
     using Paragraph = text::RichTextDocument::Paragraph;
     using Inline = text::RichTextDocument::Inline;
     text::RichTextDocument document;
@@ -75,14 +69,14 @@ RichTextEditor::Imported RichTextEditor::importMarkup(std::string_view markup) {
         document = text::RichText::parse(markup);
     } catch (const std::invalid_argument& problem) {
         const std::string_view sentence = problem.what();
-        throw std::invalid_argument("holds markup that does not read: " + std::string(sentence.substr(0, sentence.ends_with('.') ? sentence.size() - 1 : sentence.size())));
+        reader.fail(name, "holds markup that does not read: " + std::string(sentence.substr(0, sentence.ends_with('.') ? sentence.size() - 1 : sentence.size())));
     }
 
     Imported imported;
     for (std::size_t index = 0; index < document.paragraphs.size(); ++index) {
         const Paragraph& paragraph = document.paragraphs[index];
         if (paragraph.kind != Paragraph::Kind::Text || paragraph.dropCap || paragraph.align || paragraph.direction) {
-            throw std::invalid_argument("holds a rule, a table, a drop cap or a paragraph with its own alignment or direction, which the rich text editor does not edit");
+            reader.fail(name, "holds a rule, a table, a drop cap or a paragraph with its own alignment or direction, which the rich text editor does not edit");
         }
 
         ListKind list = ListKind::None;
@@ -91,12 +85,12 @@ RichTextEditor::Imported RichTextEditor::importMarkup(std::string_view markup) {
         } else if (!paragraph.marker.empty() && paragraph.marker.front() >= U'0' && paragraph.marker.front() <= U'9') {
             list = ListKind::Numbered;
         } else if (!paragraph.marker.empty()) {
-            throw std::invalid_argument("holds a list counted in letters or roman numerals, while the numbered lists of the rich text editor count in digits");
+            reader.fail(name, "holds a list counted in letters or roman numerals, while the numbered lists of the rich text editor count in digits");
         }
 
         const float level = list == ListKind::None ? 0.0F : 1.0F;
         if (paragraph.indent != level || paragraph.hang != 0.0F) {
-            throw std::invalid_argument("holds an indented paragraph or a nested list, which the rich text editor does not edit");
+            reader.fail(name, "holds an indented paragraph or a nested list, which the rich text editor does not edit");
         }
 
         if (index > 0) {
@@ -112,7 +106,7 @@ RichTextEditor::Imported RichTextEditor::importMarkup(std::string_view markup) {
             }
 
             if (piece.kind != Inline::Kind::Text) {
-                throw std::invalid_argument("holds an image, an icon or a pause, which the rich text editor does not edit");
+                reader.fail(name, "holds an image, an icon or a pause, which the rich text editor does not edit");
             }
 
             const std::size_t from = imported.text.size();
@@ -120,7 +114,7 @@ RichTextEditor::Imported RichTextEditor::importMarkup(std::string_view markup) {
                 core::Utf8::append(imported.text, codePoint);
             }
 
-            const std::uint32_t value = intern(imported.table, importStyle(document, document.styles[piece.style]));
+            const std::uint32_t value = intern(imported.table, importStyle(reader, name, document, document.styles[piece.style]));
             const std::size_t to = imported.text.size();
             if (value == 0 || from == to) {
                 continue;
@@ -137,10 +131,10 @@ RichTextEditor::Imported RichTextEditor::importMarkup(std::string_view markup) {
     return imported;
 }
 
-RichTextEditor::SpanStyle RichTextEditor::importStyle(const text::RichTextDocument& document, const text::RichTextDocument::Style& style) {
+RichTextEditor::SpanStyle RichTextEditor::importStyle(const PropertyReader& reader, std::string_view name, const text::RichTextDocument& document, const text::RichTextDocument::Style& style) {
     const bool kept = !style.mono && !style.background && style.outlineWidth == 0.0F && !style.shadow && !style.glow && !style.gradient && style.alpha == 1.0F && !style.hint && style.effects.empty() && style.revealSpeed == 1.0F && style.sizeFactor == 1.0F;
     if (!kept) {
-        throw std::invalid_argument("holds a style that the rich text editor does not edit, which edits bold, italic, underlined and struck text, colors, fonts, sizes in points and links");
+        reader.fail(name, "holds a style that the rich text editor does not edit, which edits bold, italic, underlined and struck text, colors, fonts, sizes in points and links");
     }
 
     return {

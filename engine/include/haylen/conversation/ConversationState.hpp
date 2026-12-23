@@ -12,6 +12,7 @@
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/conversation/Extensions.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Random.hpp"
@@ -82,7 +83,7 @@ class ConversationState final {
 
     [[nodiscard]] core::Json save() const;
 
-    // Rebuilds a state from `save`, and throws `std::invalid_argument` when the save does not fit the conversation.
+    // Rebuilds a state from `save`, and throws `std::invalid_argument` with the sentence that names the key of the save that does not fit the conversation.
     [[nodiscard]] static std::shared_ptr<ConversationState> restore(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& saved);
 
   private:
@@ -97,7 +98,9 @@ class ConversationState final {
     [[nodiscard]] core::Json evaluate(const Expression& expression) const;
     void runAdded(const Conversation::Step& action);
     [[nodiscard]] bool allows(const std::optional<Expression>& condition) const;
-    [[nodiscard]] static core::Json readList(const core::Json& saved, const char* key);
+    [[nodiscard]] static std::vector<core::JsonReader> readList(const core::JsonReader& saved, std::string_view key);
+    [[nodiscard]] static std::vector<std::string> readTexts(const core::JsonReader& saved, std::string_view key);
+    [[nodiscard]] static math::Random::State readRandom(const core::JsonReader& saved);
 
     std::shared_ptr<const Conversation> conversation;
     const Extensions& extensions;

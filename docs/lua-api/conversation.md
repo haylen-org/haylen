@@ -334,12 +334,10 @@ print(state.line.key) -- smith.hello
 
 Returns a new [`ConversationState`](#conversationstate) that resumes from the table `saved`, which [`state:save()`](#statesave) returned. It stands at the same node and step, with the same line, choices, variables, visits, used choices and generator. A save still fits a conversation that changed since, such as after an update of the app, while the node it stands at and the choices it offered still exist. Visits of nodes that the conversation lost are dropped, and a step past the end of its node counts as the end.
 
-A save that does not fit raises `The saved conversation does not fit this conversation: <reason>.`. The reason is one of these, or the message of the JSON reader when a key is missing or has the wrong type:
+A save that does not fit raises a sentence that names its key and the reason, such as these, or that the key is missing or needs another kind of value:
 
-- `the conversation has no node "<node>"`
-- `the node "<node>" has no choice <number>`
-- `the state of its generator has the wrong size`
-- `its variables are not an object`
+- `The key "node" of the saved conversation names the node "<node>", which the conversation lacks.`
+- `The key "choices[0]" of the saved conversation names the choice <number>, which the node "<node>" of the conversation lacks.`
 
 ```lua
 local assets = require('haylen.assets')
@@ -584,7 +582,7 @@ These messages are raised by the functions and methods. The [file errors](#file-
 | `Another function of conversations takes the name "<name>".`, or `Another kind of step of conversations takes the name "<key>".` | The name or the key is taken. |
 | `The variables of a conversation are an object of values by name.` | The option `variables` of `talk:start` is a list or not a table. |
 | `The option "seed" of "start" is invalid: <reason>.` | The option `seed` of `talk:start` is not an integer. |
-| `The saved conversation does not fit this conversation: <reason>.` | The save of `talk:restore` is broken or belongs to another conversation. |
+| `The key "<key>" of the saved conversation <reason>.`, or `The saved conversation lacks the key "<key>".` | The save of `talk:restore` is broken or belongs to another conversation. |
 | `The conversation waits for a choice. Call "choose" with one of its choices.` | The method `state:advance` ran while choices wait. |
 | `The conversation has finished. Start it again to go on.` | The method `state:advance` ran after the walk ended. |
 | `The conversation offers no choices now.` | The method `state:choose` ran while no choice waits. |

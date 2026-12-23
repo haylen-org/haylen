@@ -57,9 +57,9 @@ TEST(EnvironmentTest, RequiresModulesFromThePackageOnly) {
     EXPECT_EQ(fixture.lua("return require('app.world').name"), "world");
     EXPECT_EQ(fixture.lua("return require('app.config') == require('app.config')"), "true");
     EXPECT_EQ(fixture.lua("return package.path .. package.cpath"), "");
-    EXPECT_NE(fixture.lua("return require('app.missing')").find("no file 'source/app/missing.lua' or 'source/app/missing/init.lua' in the app package"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('app.missing')").find("The module \"app.missing\" was not found. No module of the engine or of a plugin has this name. The app package has no file \"source/app/missing.lua\" or \"source/app/missing/init.lua\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return require('app.broken')").find("source/app/broken.lua"), std::string::npos);
-    EXPECT_NE(fixture.lua("return require('app.outside')").find("no file 'source/app/outside.lua'"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('app.outside')").find("no file \"source/app/outside.lua\""), std::string::npos);
     EXPECT_NE(fixture.lua("return require('os.missing')").find("error: "), std::string::npos);
 }
 
@@ -82,10 +82,10 @@ TEST(EnvironmentTest, RequiresTheModulesOfThePluginsOfTheApp) {
     EXPECT_EQ(fixture.lua("return select(2, require('ads-kit.formats'))"), "plugins/ads-kit/source/formats/init.lua");
     EXPECT_EQ(fixture.lua("return require('ads-kit.formats').name"), "formats");
     EXPECT_NE(fixture.lua("return require('ads-kit.broken')").find("plugins/ads-kit/source/broken.lua"), std::string::npos);
-    EXPECT_NE(fixture.lua("return require('ads-kit.missing')").find("no file 'plugins/ads-kit/source/missing.lua' or 'plugins/ads-kit/source/missing/init.lua' in the app package"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('ads-kit.missing')").find("no file \"plugins/ads-kit/source/missing.lua\" or \"plugins/ads-kit/source/missing/init.lua\"."), std::string::npos);
 
     // Only the plugins that `haylen.json` lists have modules, so the folder of any other plugin is invisible.
-    EXPECT_NE(fixture.lua("return require('other')").find("no file 'source/other.lua' or 'source/other/init.lua' in the app package"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('other')").find("no file \"source/other.lua\" or \"source/other/init.lua\"."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
