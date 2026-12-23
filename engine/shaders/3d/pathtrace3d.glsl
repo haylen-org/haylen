@@ -1,4 +1,4 @@
-// The programs of the path traced views of 3D. `pathtrace3d` follows one path of light for each pixel of a range of tiles through the world and adds what it finds to the sums of the pixels, `pathtrace3d_sky` writes the table by which the paths pick directions of a bright sky, `pathtrace3d_smooth` takes the last noise out of a finished image, `pathtrace3d_show` draws the image over the sky of its view, and `pathtrace3d_texture` and `pathtrace3d_layer` copy a texture and a layer of a texture array into the array that the materials of the paths read.
+// The programs of the path traced views of 3D. `pathtrace3d` follows one path of light for each pixel of a range of tiles through the world and adds what it finds to the sums of the pixels, `pathtrace3d_sky` writes the table by which the paths pick directions of a bright sky, `pathtrace3d_smooth` takes the last noise out of a finished image, and `pathtrace3d_show` draws the image over the sky of its view.
 @include haylen/screen.glsl
 @include haylen/tone.glsl
 @include haylen/3d/brdf3d.glsl
@@ -849,61 +849,3 @@ void main() {
 @end
 
 @program pathtrace3d_show screen_vs pathtrace3d_show_fs
-
-@block pathtrace3d_copy
-// The mip level that a lookup reads, the lookups along each side of the texels that a pixel covers, 1 over the side of the layer in pixels, and whether the sampler decodes the colors, which the layer keeps with the curve of sRGB, with the layer of an array.
-layout(binding=0) uniform pathtrace3d_copy_params {
-    vec4 copy_settings;
-    vec4 copy_source;
-};
-
-in vec2 uv;
-out vec4 frag_color;
-
-vec4 copy_read(vec2 place);
-
-void main() {
-    int lookups = int(copy_settings.y + 0.5);
-    vec4 sum = vec4(0.0);
-    for (int row = 0; row < 16; ++row) {
-        if (row >= lookups) {
-            break;
-        }
-        for (int column = 0; column < 16; ++column) {
-            if (column >= lookups) {
-                break;
-            }
-            vec2 share = (vec2(column, row) + 0.5) / float(lookups) - 0.5;
-            sum += copy_read(uv + share * copy_settings.z);
-        }
-    }
-    vec4 value = sum / float(lookups * lookups);
-    frag_color = copy_settings.w > 0.5 ? vec4(haylen_encode_srgb(value.rgb), value.a) : value;
-}
-@end
-
-@fs pathtrace3d_texture_fs
-layout(binding=0) uniform texture2D copy_image;
-layout(binding=0) uniform sampler copy_sampler;
-@include_block haylen_encode
-@include_block pathtrace3d_copy
-
-vec4 copy_read(vec2 place) {
-    return textureLod(sampler2D(copy_image, copy_sampler), place, copy_settings.x);
-}
-@end
-
-@program pathtrace3d_texture screen_vs pathtrace3d_texture_fs
-
-@fs pathtrace3d_layer_fs
-layout(binding=0) uniform texture2DArray copy_image;
-layout(binding=0) uniform sampler copy_sampler;
-@include_block haylen_encode
-@include_block pathtrace3d_copy
-
-vec4 copy_read(vec2 place) {
-    return textureLod(sampler2DArray(copy_image, copy_sampler), vec3(place, copy_source.x), copy_settings.x);
-}
-@end
-
-@program pathtrace3d_layer screen_vs pathtrace3d_layer_fs

@@ -76,9 +76,9 @@ class TraceTextures3D final {
         gpu::Device::PixelFormat::Rg11B10Float, gpu::Device::PixelFormat::R16Float, gpu::Device::PixelFormat::Rg16Float, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::R32Float, gpu::Device::PixelFormat::Rg32Float, gpu::Device::PixelFormat::Rgba32Float, gpu::Device::PixelFormat::Bc4Snorm, gpu::Device::PixelFormat::Bc5Snorm, gpu::Device::PixelFormat::Bc6hUfloat, gpu::Device::PixelFormat::Bc6hFloat, gpu::Device::PixelFormat::EacR11Snorm, gpu::Device::PixelFormat::EacRg11Snorm, gpu::Device::PixelFormat::Astc4x4Hdr, gpu::Device::PixelFormat::Astc5x4Hdr, gpu::Device::PixelFormat::Astc5x5Hdr, gpu::Device::PixelFormat::Astc6x5Hdr, gpu::Device::PixelFormat::Astc6x6Hdr, gpu::Device::PixelFormat::Astc8x5Hdr, gpu::Device::PixelFormat::Astc8x6Hdr, gpu::Device::PixelFormat::Astc8x8Hdr, gpu::Device::PixelFormat::Astc10x5Hdr, gpu::Device::PixelFormat::Astc10x6Hdr, gpu::Device::PixelFormat::Astc10x8Hdr, gpu::Device::PixelFormat::Astc10x10Hdr, gpu::Device::PixelFormat::Astc12x10Hdr, gpu::Device::PixelFormat::Astc12x12Hdr,
     });
 
-    static constexpr std::string_view kPackage = "pathtrace3d";
-    static constexpr std::string_view kTextureProgram = "pathtrace3d_texture";
-    static constexpr std::string_view kLayerProgram = "pathtrace3d_layer";
+    static constexpr std::string_view kPackage = "tracetextures3d";
+    static constexpr std::string_view kTextureProgram = "tracetextures3d_texture";
+    static constexpr std::string_view kLayerProgram = "tracetextures3d_layer";
 
     // The most lookups along each side of the texels that a pixel of a layer covers, which the programs bound their loops by.
     static constexpr float kMaxLookups = 16.0F;
