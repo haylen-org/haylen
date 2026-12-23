@@ -2027,6 +2027,15 @@ class HaylenAccessibilityMirror {
         }
     }
 
+    // Takes the elements off the page, once the worker that held them ended.
+    release() {
+        this.layer?.remove();
+        this.layer = null;
+        this.nodes.clear();
+        this.scale = 0;
+        this.focused = 0;
+    }
+
     // Texts that come together are said together, while a text that interrupts takes the place of the one before it.
     announce(text, interrupt) {
         if (!this.layer) {
@@ -3932,7 +3941,9 @@ class HaylenPointerLock {
         this.page.callEngine("haylen_web_raw_mouse", ["number"], [raw ? 1 : 0]);
     }
 
+    // Lets the pointer go for an app that ended, so no later press locks it again.
     release() {
+        this.wanted = false;
         if (this.isLocked()) {
             document.exitPointerLock();
         }
@@ -4008,7 +4019,9 @@ class HaylenWakeLock {
         });
     }
 
+    // Lets the screen turn off, also when the page shows again.
     release() {
+        this.kept = false;
         if (this.lock) {
             this.lock.release();
         }
@@ -4816,6 +4829,17 @@ class HaylenNativeViews {
         this.overlays.set(id, overlay);
         host?.ensureLayer().appendChild(canvas);
         return canvas;
+    }
+
+    // Ends every view and overlay, once the worker that held them ended without releasing them.
+    releaseEvery() {
+        for (const id of [...this.views.keys()]) {
+            this.release(id);
+        }
+
+        for (const id of [...this.overlays.keys()]) {
+            this.releaseOverlay(id);
+        }
     }
 
     updateOverlay(id, x, y, width, height, layer, visible) {
@@ -6482,6 +6506,8 @@ class HaylenWorkerBridge {
         page.video.closeAll();
         page.audio.outputs.clear();
         page.outputs.closeAll();
+        page.nativeViews.releaseEvery();
+        page.accessibility.release();
         page.wakeLock.release();
         page.pointerLock.release();
         page.device.stopEvery();

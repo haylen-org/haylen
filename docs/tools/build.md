@@ -1448,7 +1448,7 @@ Everything else stays in the worker: the user data in IndexedDB, the WebSockets 
 | Function | Meaning |
 | --- | --- |
 | `Module.haylen.editor.heartbeat()` | The milliseconds since the worker last answered, which grow while code of the app holds the worker, such as code whose [execution budget](../core/lua.md#the-execution-budget) has not run out yet, code outside development, which has no budget, or a native function that runs long. |
-| `Module.haylen.editor.terminate()` | Ends the worker at once, rejects every request that waits with the code `terminated` and releases what the page holds for the runtime: the web parts of the plugins, which stop with their `stop(context)`, its audio contexts, text fields, videos, outputs, locks and the reports of the system that it follows. It resolves once the audio contexts closed, and the page then starts a new runtime for the next project. |
+| `Module.haylen.editor.terminate()` | Ends the worker at once, rejects every request that waits with the code `terminated` and releases what the page holds for the runtime: the web parts of the plugins, which stop with their `stop(context)`, its audio contexts, text fields, videos, outputs, native views, the elements of screen readers, locks and the reports of the system that it follows. It resolves once the audio contexts closed, and the page then starts a new runtime for the next project. |
 
 A `dispose` ends the worker too, once the user data reached its database. The Worker mode has limits that come from the browser:
 
