@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/3d/graphics/Degradation3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
@@ -385,6 +386,9 @@ class Renderer3D final : public graphics::FrameSource {
     [[nodiscard]] const ActiveView* findActiveView(const RenderWorld3D& world) const noexcept;
 
     [[nodiscard]] const Stats& getStats() const noexcept;
+
+    // What the views of the last frame drew with less than the app asked for, because of the device or of a limit, one entry for each kind and name, which hold until the next frame. The lights and decals past their limits and the draws that wait stand in the statistics alone.
+    [[nodiscard]] std::span<const Degradation3D> getDegradations() const noexcept;
     [[nodiscard]] static Memory readMemory();
     void reportStats(debug::Counters& counters) const override;
 

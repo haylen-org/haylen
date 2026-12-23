@@ -1435,6 +1435,7 @@ Returns a table with what the 3D views of the last frame drew and the memory tha
 | `uploadedBytes` | integer | The bytes of instances, lights and the other streams of 3D that the frame sent to the GPU. |
 | `pipelines` | integer | The pipelines that the GPU device holds, those of 2D included. |
 | `memory` | table | Estimated bytes of GPU memory: `textures`, `targets` for the render targets, and `meshes` for the vertices, indices, skins and morph targets of the meshes and for the whole buffers of the mesh pools. Textures and render targets of 2D count too. |
+| `degraded` | list | What the views drew with less than the app asked for, because of the device or of a limit, as the [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains. Each entry is a table with its `kind`, the `name` of the effect or antialiasing for the kinds that have one, the `reason` as a sentence and the `count`. |
 | `gpuPasses` | list or `nil` | The passes of the whole frame with their times, as [`debug.frame()`](debug.md#debugframe) returns them, while [`debug.setPassTiming`](debug.md#debugsetpasstimingenabled) is on. |
 
 ```lua

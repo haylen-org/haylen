@@ -77,6 +77,16 @@ TEST_F(Renderer3DTest, ReturnsTheStatisticsOfTheLastFrame) {
     EXPECT_EQ(lua("return tostring(graphics3d.stats().memory.meshes == before)"), "true");
 }
 
+// The statistics list what the last frame drew with less than the app asked for, such as the shadows of a second sun, and nothing once the app asks for less.
+TEST_F(Renderer3DTest, ListsWhatTheLastFrameDrewWithLess) {
+    fixture.runLua("first = world:addLight({castsShadows = true}) second = world:addLight({castsShadows = true})");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("local degraded = graphics3d.stats().degraded return table.concat({#degraded, degraded[1].kind, tostring(degraded[1].name), degraded[1].count, #degraded[1].reason > 0 and 'told' or 'silent'}, ' ')"), "1 shadowsCut nil 1 told");
+    fixture.runLua("second.castsShadows = false");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return #graphics3d.stats().degraded"), "0");
+}
+
 // A camera names the effects of its view, the built-in ambient occlusion among them, an ambient occlusion with options of its own joins under a name of its own and leaves with its owner, and its options take their checks.
 TEST_F(Renderer3DTest, RunsTheEffectsThatTheCameraNames) {
     fixture.runLua("world:addLight({type = 'ambient'}) camera.effects = {'ambientOcclusion'}");

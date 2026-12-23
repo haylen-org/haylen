@@ -28,6 +28,7 @@
 #include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
+#include "3d/graphics/Degradations3D.hpp"
 #include "3d/graphics/DepthPyramid3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/InstanceAssembly3D.hpp"
@@ -923,7 +924,8 @@ struct Renderer3D::State {
         std::vector<Draw> occluderDraws;
         DepthPyramid3D pyramid;
         std::size_t lightsCut = 0;
-        bool wantsShadows = false;
+        std::size_t shadowLights = 0;
+        std::size_t shadowsCut = 0;
         std::vector<std::shared_ptr<ViewEffect3D>> effects;
         std::vector<std::string_view> effectNames;
         std::shared_ptr<ToneEntry> tone;
@@ -984,7 +986,8 @@ struct Renderer3D::State {
         // The lights that cast their shadows as volumes or onto a plane, with the stencil image that they mark their shadows in, and whether a light asked for them on a device that draws no such image.
         std::array<ScreenShadow, 3> screenShadows{};
         std::size_t screenShadowCount = 0;
-        bool screenShadowsRefused = false;
+        std::size_t screenShadowsRefused = 0;
+        std::size_t screenShadowsCut = 0;
         ScreenShadows3D screenStencil;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> surfaceDepths;
         std::size_t depthIndex = 0;
@@ -1819,7 +1822,7 @@ struct Renderer3D::State {
     void checkAntialiasing(const Camera3D& camera) const;
     [[nodiscard]] bool gathersSamples(const Camera3D& camera) const;
     void findAntialiasing(View& view, const Camera3D& camera);
-    [[nodiscard]] bool reportsOnce(const std::shared_ptr<void>& value);
+    void noteSupport(Degradation3D::Kind kind, std::string_view subject, std::string_view name, bool runs, std::string_view reason);
     [[nodiscard]] static math::Mat4 applyJitter(const math::Mat4& projection, math::Vec2 jitter, int width, int height) noexcept;
     [[nodiscard]] static bool drawsGBuffer(const View& view) noexcept;
     void prepareAntialiasing(View& view);
@@ -1943,6 +1946,8 @@ struct Renderer3D::State {
     void cacheShadows();
     void prepareShadows();
     void prepareShadowLayers();
+    void noteShadows();
+    [[nodiscard]] std::size_t countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const;
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeLinks(WorldBuffer& buffer, const RenderWorld3D& world);
@@ -2090,7 +2095,7 @@ struct Renderer3D::State {
     void resolveView(const View& view, std::size_t index);
     [[nodiscard]] gpu::Device::Image getAdded(const View& view);
     void adaptExposure(View& view);
-    [[nodiscard]] bool canAdapt(const Camera3D& camera);
+    [[nodiscard]] bool canAdapt(const Camera3D& camera) const;
     [[nodiscard]] static math::Color getClearLight(const View& view) noexcept;
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program, bool layers);
@@ -2126,7 +2131,6 @@ struct Renderer3D::State {
 
     // The format of the depth of the views that draw surfaces with a stencil, none on a device that draws no depth with a stencil the way the views need theirs, and whether the log told that the device draws none.
     std::optional<gpu::Device::PixelFormat> stencilDepthFormat;
-    bool stencilWarned = false;
     Tier3D tier = Tier3D::Portable;
 
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
@@ -2156,6 +2160,9 @@ struct Renderer3D::State {
     std::size_t indexCapacity = 0;
     int defaultSamples = 1;
 
+    // The samples of a pixel that a view asks for when its camera names none.
+    static constexpr int kDefaultSamples = 4;
+
     // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, the transmittance map at half its size, and whether the log told that the device draws no moments or no transmittance map.
     ShadowPlanner3D planner;
     ShadowCache3D shadowCache;
@@ -2169,15 +2176,10 @@ struct Renderer3D::State {
     graphics::Texture shadowLayers;
     std::array<MomentsScratch, 6> momentsScratch;
     std::optional<graphics::Shader> tilesShader;
-    bool shadowsWarned = false;
 
     // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, their programs, and whether the log told that the device draws none.
     std::optional<gpu::Device::PixelFormat> screenStencilFormat;
     std::optional<graphics::Shader> screenShadowsShader;
-    bool screenShadowsWarned = false;
-    bool momentsWarned = false;
-    bool transmittanceWarned = false;
-    bool causticsWarned = false;
     bool localDrawn = false;
     bool preparedShadowsWait = false;
 
@@ -2207,8 +2209,6 @@ struct Renderer3D::State {
     std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
     std::optional<SplatDrawer3D> splatDrawer;
-    bool weighingWarned = false;
-    bool transmissionWarned = false;
     graphics::GpuObject<gpu::Device::Image> shadowStandIn;
     float frameSeconds = 0.0F;
 
@@ -2236,24 +2236,21 @@ struct Renderer3D::State {
     static constexpr math::Color kShadowVolumeColor{0.98F, 0.75F, 0.18F, 1.0F};
     static constexpr std::array<math::Color, ShadowPlanner3D::kCascades> kCascadeColors{{{0.95F, 0.25F, 0.25F, 0.3F}, {0.25F, 0.85F, 0.35F, 0.3F}, {0.30F, 0.50F, 1.0F, 0.3F}, {0.98F, 0.85F, 0.25F, 0.3F}}};
     std::optional<graphics::Shader> debugShader;
-    bool debugDepthWarned = false;
-    bool debugFullWarned = false;
-    bool outlinesWarned = false;
-    bool exposureWarned = false;
-    bool eightBitsNoted = false;
     bool prepassNoted = false;
 
-    // Whether a view of the last frame adapted its exposure or ran an effect that still settles, the count of the frames, which starts at 1, and the effects that the log told how they run on the device.
+    // Whether a view of the last frame adapted its exposure or ran an effect that still settles, and the count of the frames, which starts at 1.
     bool settling = false;
     std::uint64_t frame = 0;
-    std::vector<std::weak_ptr<void>> reported;
+
+    // What the views of the frame draw with less than the app asked for.
+    Degradations3D degradations;
+
     // The cells of the table of rectangle lights as floats, which the modern tier reads from a storage buffer of its own and the portable tier from the first rows of the data image of each view, and the sampler that blends texels, which the moments of the shadows read through.
     std::vector<float> ltcCells;
     graphics::Buffer ltcBuffer;
     graphics::GpuObject<gpu::Device::Image> blackTexel;
     graphics::GpuObject<gpu::Device::Image> blackLayers;
     gpu::Device::Sampler linearSampler{};
-    bool averageWarned = false;
     std::vector<View> views;
     std::size_t viewCount = 0;
 
@@ -2307,10 +2304,9 @@ struct Renderer3D::State {
     AnchorProbes3D anchors;
     EnvironmentBaker3D environments;
     DecalAtlas3D decalAtlas;
-    bool environmentsNoted = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics, degradations), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -3682,7 +3678,7 @@ bool Renderer3D::State::drawsSamples(int samples, gpu::Device::PixelFormat forma
 
 // A view takes 4 samples where the device draws them in its format and its depth, or else 2, or else 1.
 int Renderer3D::State::getDefaultSamples(gpu::Device::PixelFormat format) const noexcept {
-    for (const int samples : {4, 2}) {
+    for (const int samples : {kDefaultSamples, 2}) {
         if (drawsSamples(samples, format)) {
             return samples;
         }
@@ -3701,17 +3697,13 @@ bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat form
 void Renderer3D::State::prepareTarget(View& view) {
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split && view.untonedDraws == 0;
     const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
+    degradations.add(Degradation3D::Kind::SampleResolve, view.samples > 1 && !weighted ? 1 : 0, "This device resolves the samples of 3D views by their plain average, since it reads no samples one by one in the format of the views, so the edges of very bright surfaces may show steps.", core::Log::Level::Info);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
     const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U) + (view.untonedDraws > 0 ? 1U : 0U);
     const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.targetDepthFormat == view.depthFormat && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth && view.target.getColorCount() == colors;
     if (kept) {
         return;
-    }
-
-    if (view.samples > 1 && !weighted && !averageWarned) {
-        averageWarned = true;
-        core::Log::info("This device resolves the samples of 3D views by their plain average, since it reads no samples one by one in the format of the views, so the edges of very bright surfaces may show steps.");
     }
 
     view.weighted = weighted;
@@ -3750,10 +3742,9 @@ void Renderer3D::State::measureSurfaces(View& view) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     view.stencilDepth = stencilDepthFormat.has_value() && (view.stencilDraws > 0 || (view.stencilDepth && view.history));
     view.depthFormat = view.stencilDepth ? *stencilDepthFormat : depthFormat;
-    if (view.stencilDraws > 0 && !view.stencilDepth && !stencilWarned) {
-        stencilWarned = true;
-        core::Log::warning("This device draws no depth image with a stencil that 3D views can use, so the materials with a stencil draw as if they had none.");
-    }
+    const bool sorted = view.camera.transparency == Camera3D::Transparency::Weighted && !view.weighs;
+    degradations.add(Degradation3D::Kind::Transparency, sorted ? view.blendedDraws : 0, "This device draws or blends no images of half floats with the samples of the view, which weighted transparency adds its surfaces into, so 3D views whose cameras ask for weighted transparency draw their blended surfaces sorted from back to front.");
+    degradations.add(Degradation3D::Kind::Stencil, view.stencilDepth ? 0 : view.stencilDraws, "This device draws no depth image with a stencil that 3D views can use, so the materials with a stencil draw as if they had none.");
 
     const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
     view.blendsAdded = depthOnly && view.blendedDraws > 0;
@@ -3767,10 +3758,7 @@ void Renderer3D::State::measureSurfaces(View& view) {
 
     view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value() && capabilities.getFormat(depthFormat).sample;
     view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded || view.splatDraws > 0;
-    if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
-        transmissionWarned = true;
-        core::Log::warning("This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
-    }
+    degradations.add(Degradation3D::Kind::Transmission, view.transmits ? 0 : view.transmissiveDraws, "This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
 }
 
 // A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
@@ -3944,8 +3932,8 @@ void Renderer3D::State::findEffects(View& view) {
 
         const ViewEffect3D& effect = *entry.value;
         const ViewEffect3D::Support support = effect.getSupport(tier, capabilities);
-        if (support.state != ViewEffect3D::Support::State::Supported && reportsOnce(entry.value)) {
-            core::Log::warning("The effect of 3D views \"{}\" {} on this device. {}", name, support.state == ViewEffect3D::Support::State::Fallback ? "runs another way" : "does not run", support.reason);
+        if (support.state != ViewEffect3D::Support::State::Supported) {
+            noteSupport(Degradation3D::Kind::Effect, "effect", name, support.state == ViewEffect3D::Support::State::Fallback, support.reason);
         }
 
         if (support.state == ViewEffect3D::Support::State::Unsupported) {
@@ -3964,18 +3952,11 @@ void Renderer3D::State::findEffects(View& view) {
     }
 }
 
-// Whether the effect or the antialiasing has not been reported yet, which it is from now on.
-bool Renderer3D::State::reportsOnce(const std::shared_ptr<void>& value) {
-    // clang-format off
-    const bool known = std::ranges::any_of(reported, [&value](const std::weak_ptr<void>& seen) {
-        return !seen.owner_before(value) && !value.owner_before(seen);
-    });
-    // clang-format on
-    if (!known) {
-        reported.push_back(value);
+// An effect or an antialiasing that runs another way or not at all on the device joins what the frame draws with less, and the log says so once.
+void Renderer3D::State::noteSupport(Degradation3D::Kind kind, std::string_view subject, std::string_view name, bool runs, std::string_view reason) {
+    if (degradations.count(kind, name, 1, reason)) {
+        core::Log::warning("The {} of 3D views \"{}\" {} on this device. {}", subject, name, runs ? "runs another way" : "does not run", reason);
     }
-
-    return !known;
 }
 
 // The antialiasing that the camera names must be connected, since a view would otherwise show edges that the camera asked to smooth.
@@ -4025,8 +4006,8 @@ void Renderer3D::State::findAntialiasing(View& view, const Camera3D& camera) {
         support = {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It reads the reactive mask of the view, which its blended surfaces draw into an image of one byte with blending, and this device blends no such image."};
     }
 
-    if (support.state != Antialiasing3D::Support::State::Supported && reportsOnce(entry.value)) {
-        core::Log::warning("The antialiasing of 3D views \"{}\" {} on this device. {}", camera.antialiasing, support.state == Antialiasing3D::Support::State::Fallback ? "runs another way" : "does not run", support.reason);
+    if (support.state != Antialiasing3D::Support::State::Supported) {
+        noteSupport(Degradation3D::Kind::Antialiasing, "antialiasing", camera.antialiasing, support.state == Antialiasing3D::Support::State::Fallback, support.reason);
     }
 
     if (support.state == Antialiasing3D::Support::State::Unsupported) {
@@ -4099,8 +4080,8 @@ void Renderer3D::State::findPostEffects(View& view) {
             support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "The camera gives it a mask, which tells the surfaces in sight by the depth of the view, and this device samples no depth image of the format of 3D views."};
         }
 
-        if (support.state != PostEffect3D::Support::State::Supported && reportsOnce(entry.value)) {
-            core::Log::warning("The effect of the lens of 3D views \"{}\" {} on this device. {}", name, support.state == PostEffect3D::Support::State::Fallback ? "runs another way" : "does not run", support.reason);
+        if (support.state != PostEffect3D::Support::State::Supported) {
+            noteSupport(Degradation3D::Kind::PostEffect, "effect of the lens", name, support.state == PostEffect3D::Support::State::Fallback, support.reason);
         }
 
         if (support.state == PostEffect3D::Support::State::Unsupported) {
@@ -5451,7 +5432,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.decalLayers = leader.decalLayers;
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
-    view.wantsShadows = leader.wantsShadows;
+    view.shadowLights = leader.shadowLights;
     const std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
     writeLights(view, taken);
     for (std::size_t index = 0; index < taken; ++index) {
@@ -5569,6 +5550,8 @@ void Renderer3D::State::prepareSplats(View& view) {
     }
 
     const int layers = getViews(view);
+    const gpu::Device::PixelFormat format = getSplatFormat(view.samples);
+    degradations.add(Degradation3D::Kind::Splats, format == gpu::Device::PixelFormat::Rgba8 ? view.splatDraws : 0, "This device draws or blends no images of half floats with the samples of the view, so clouds of splats keep their colors in 8 bits, which hold nothing brighter than white.", core::Log::Level::Info);
     const bool kept = view.splatLayer.isValid() && view.splatWidth == view.width && view.splatHeight == view.height && view.splatSampleCount == view.samples && view.splatLayers == layers;
     if (kept) {
         return;
@@ -5578,7 +5561,6 @@ void Renderer3D::State::prepareSplats(View& view) {
     view.splatHeight = view.height;
     view.splatSampleCount = view.samples;
     view.splatLayers = layers;
-    const gpu::Device::PixelFormat format = getSplatFormat(view.samples);
     view.splatLayer = makeStepImage(view, view.width, view.height, format, "haylen-splats3d");
     view.splatSamples = {};
     if (view.samples > 1) {
@@ -5995,16 +5977,22 @@ math::Vec3 Renderer3D::State::turnIntoView(const math::Mat4& view, math::Vec3 ve
 // The first three directional, spot and point lights that the view takes in its order and that ask for contact shadows take the green, blue and alpha channels of the occlusion image in turn, where the effects of the view write them, and the fourth extra of each holds its channel.
 void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) const {
     view.contactCount = 0;
+    view.screenShadowsCut = 0;
     const bool written = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Green)) != 0;
     if (!written) {
         return;
     }
 
     const std::span<const lighting3d::Light3D> lights = view.world->getLights();
-    for (std::size_t index = 0; index < taken && view.contactCount < view.contactLights.size(); ++index) {
+    for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
         const bool casting = light.type == lighting3d::Light3D::Type::Directional || light.type == lighting3d::Light3D::Type::Spot || light.type == lighting3d::Light3D::Type::Point;
         if (!light.contactShadows || !casting) {
+            continue;
+        }
+
+        if (view.contactCount == view.contactLights.size()) {
+            ++view.screenShadowsCut;
             continue;
         }
 
@@ -6024,7 +6012,7 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
 // The directional, spot and point lights that cast their shadows as volumes or onto a plane take the channels of the occlusion image that contact shadows leave, in the order of the view, or share the channel of their own contact shadows, so the first three lights of the view that take a channel cast them. The fourth extra of each holds its channel.
 void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const {
     view.screenShadowCount = 0;
-    view.screenShadowsRefused = false;
+    view.screenShadowsRefused = 0;
     const std::span<const lighting3d::Light3D> lights = view.world->getLights();
     std::size_t channels = view.contactCount;
     for (std::size_t index = 0; index < taken; ++index) {
@@ -6035,13 +6023,14 @@ void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const
         }
 
         if (!screenStencilFormat) {
-            view.screenShadowsRefused = true;
+            ++view.screenShadowsRefused;
             continue;
         }
 
         float& channel = view.lightRecords[index].extra[3];
         if (channel < 0.5F) {
             if (channels == view.screenShadows.size()) {
+                ++view.screenShadowsCut;
                 continue;
             }
 
@@ -6282,7 +6271,8 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = view.world->getLights();
     const Camera3D& sight = getSightCamera(view);
     planner.begin(view.shadows, sight);
-    view.wantsShadows = false;
+    view.shadowLights = 0;
+    view.shadowsCut = 0;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
         const bool casting = light.type == lighting3d::Light3D::Type::Directional || light.type == lighting3d::Light3D::Type::Spot || light.type == lighting3d::Light3D::Type::Point;
@@ -6290,7 +6280,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
             continue;
         }
 
-        view.wantsShadows = true;
+        ++view.shadowLights;
         if (!shadowFormat) {
             continue;
         }
@@ -6300,13 +6290,16 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         const auto height = static_cast<float>(view.tile.height);
         switch (light.type) {
         case lighting3d::Light3D::Type::Directional:
+            view.shadowsCut += view.shadows.sun ? 1 : 0;
             first = planner.addSun(view.shadows, *view.world, sight, view.planningViewProjection, view.planningInverse, light);
             break;
         case lighting3d::Light3D::Type::Spot:
             first = planner.addSpot(view.shadows, place, index, light, view.planningViewProjection, sight.getUp(), height);
+            view.shadowsCut += first == 0.0F ? 1 : 0;
             break;
         case lighting3d::Light3D::Type::Point:
             first = planner.addPoint(view.shadows, place, index, light, view.planningViewProjection, sight.getUp(), height);
+            view.shadowsCut += first == 0.0F ? 1 : 0;
             break;
         case lighting3d::Light3D::Type::Ambient:
         case lighting3d::Light3D::Type::Hemisphere:
@@ -6341,6 +6334,7 @@ void Renderer3D::State::cacheShadows() {
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < viewCount; ++index) {
         View& view = views[index];
+        std::optional<std::size_t> cut;
         for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
             if (request.entry) {
                 const ShadowCache3D::Entry& entry = entries[shadowCache.getPlaced(*request.entry)];
@@ -6354,6 +6348,9 @@ void Renderer3D::State::cacheShadows() {
                 continue;
             }
 
+            // The faces of a point light ask one after the other, so the light counts once.
+            view.shadowsCut += cut != request.index ? 1 : 0;
+            cut = request.index;
             for (std::size_t other = 0; other < viewCount; ++other) {
                 if (views[other].leader == index) {
                     views[other].lightRecords[request.index].extra[2] = 0.0F;
@@ -6408,17 +6405,13 @@ void Renderer3D::State::cacheShadows() {
 
 // The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows, the atlas of the moments the first time a light takes a variance filter, and the transmittance map the first time a tile has transparent casters. A device that samples no depth format draws its views without shadows, one without the moments filters the shadows of their lights by the percentage-closer filter, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones, which the log says once.
 void Renderer3D::State::prepareShadows() {
-    bool wanted = false;
     bool planned = false;
     bool moments = false;
-    bool refused = false;
     bool transparent = false;
     for (std::size_t index = 0; index < viewCount; ++index) {
         const ShadowPlanner3D::Plan& plan = views[index].shadows;
-        wanted = wanted || views[index].wantsShadows;
         planned = planned || plan.hasTiles();
         moments = moments || plan.moments;
-        refused = refused || plan.momentsRefused;
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             transparent = transparent || !plan.cascades[cascade].transparent.empty();
         }
@@ -6426,25 +6419,6 @@ void Renderer3D::State::prepareShadows() {
 
     for (const ShadowCache3D::Entry& entry : shadowCache.getEntries()) {
         transparent = transparent || !entry.tile.transparent.empty();
-    }
-
-    if (wanted && !shadowFormat && !shadowsWarned) {
-        shadowsWarned = true;
-        if (device.getGpu().getCapabilities().depthReadsBesideComparisons) {
-            core::Log::warning("This device draws into no depth image that it also samples, so the lights of 3D cast no shadows on it.");
-        } else {
-            core::Log::warning("This device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, so the lights of 3D cast no shadows on it.");
-        }
-    }
-
-    if (refused && !momentsWarned) {
-        momentsWarned = true;
-        core::Log::warning("This device draws into no images of half floats that it also filters, which the \"vsm\" and \"evsm\" shadow filters of 3D lights keep their moments in, so those lights filter their shadows with \"pcf\".");
-    }
-
-    if (wanted && shadowFormat && !planner.drawsTransmittance() && !transmittanceWarned) {
-        transmittanceWarned = true;
-        core::Log::warning("This device draws into no images of half floats that it also blends, which the shadows of transparent 3D surfaces keep the light they let through in, so transmissive surfaces cast whole shadows and blended surfaces cast none.");
     }
 
     if (planned && !shadowAtlas.isValid()) {
@@ -6459,6 +6433,64 @@ void Renderer3D::State::prepareShadows() {
     if (moments || transparent) {
         prepareShadowLayers();
     }
+
+    noteShadows();
+}
+
+// The views of a group camera share the plan of the shadows of the view leading them, whose lights count once.
+void Renderer3D::State::noteShadows() {
+    std::size_t lights = 0;
+    std::size_t cut = 0;
+    std::size_t refused = 0;
+    std::size_t translucent = 0;
+    std::size_t caustics = 0;
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        const View& view = views[index];
+        if (view.leader != index) {
+            continue;
+        }
+
+        lights += view.shadowLights;
+        cut += view.shadowsCut;
+        refused += view.shadows.momentsRefused;
+        translucent += view.shadows.hasTiles() ? view.blendedDraws + view.transmissiveDraws : 0;
+        for (const ShadowPlanner3D::Tile& tile : std::span(view.shadows.cascades).first(view.shadows.cascadeCount)) {
+            caustics += countCaustics(tile, view.world->getInstances());
+        }
+    }
+
+    for (const ShadowCache3D::Entry& entry : shadowCache.getEntries()) {
+        caustics += countCaustics(entry.tile, entry.key.world->getInstances());
+    }
+
+    if (!shadowFormat) {
+        const bool reads = device.getGpu().getCapabilities().depthReadsBesideComparisons;
+        degradations.add(Degradation3D::Kind::Shadows, lights, reads ? "This device draws into no depth image that it also samples, so the lights of 3D cast no shadows on it." : "This device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, so the lights of 3D cast no shadows on it.");
+        return;
+    }
+
+    const bool blends = device.getGpu().getCapabilities().getFormat(*shadowFormat).compareFilter;
+    degradations.add(Degradation3D::Kind::ShadowsCut, cut, "The shadow atlas holds the shadow maps of one directional light and of a bounded number of spot and point lights in a 3D view, so the lights past them light without shadows. Turn \"castsShadows\" off on the lights whose shadows matter least.");
+    degradations.add(Degradation3D::Kind::ShadowAtlas, planner.isHalved() ? lights : 0, "The images of this device are smaller than the whole shadow atlas, so the shadow maps of 3D take half their size on a side.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::ShadowTiles, shadowCache.getReducedCount(), "The spot and point lights in sight ask for more texels than the shadow atlas holds, so the largest of their shadow maps draw at a smaller size.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::ShadowEdges, blends ? 0 : lights, "This device blends no comparisons of the shadow maps of 3D, so the edges of the shadows show the texels of the maps.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::ShadowFilter, refused, "This device draws into no images of half floats that it also filters, which the \"vsm\" and \"evsm\" shadow filters of 3D lights keep their moments in, so those lights filter their shadows with \"pcf\".");
+    degradations.add(Degradation3D::Kind::ShadowTransmittance, planner.drawsTransmittance() ? 0 : translucent, "This device draws into no images of half floats that it also blends, which the shadows of transparent 3D surfaces keep the light they let through in, so transmissive surfaces cast whole shadows and blended surfaces cast none.");
+    degradations.add(Degradation3D::Kind::Caustics, caustics, "The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
+}
+
+// The transparent casters of a tile whose materials focus caustics on a device whose tier draws none.
+std::size_t Renderer3D::State::countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const {
+    if (tier == Tier3D::Modern) {
+        return 0;
+    }
+
+    // clang-format off
+    return static_cast<std::size_t>(std::ranges::count_if(tile.transparent, [&instances](const ShadowPlanner3D::Caster& caster) {
+        const std::uint32_t slot = instances.meshes[caster.place].getSubmeshes(caster.level)[caster.submesh].material;
+        return getMaterial(instances.materials[caster.place], slot).getOptions().caustics;
+    }));
+    // clang-format on
 }
 
 // The transmittance map and the moments lie over the shadow atlas at half its size, so a tile reads them at the texture coordinates of its depths, as two layers of one image of half floats, which the lit surfaces read through one texture unit. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it.
@@ -7381,11 +7413,6 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const std::uint32_t bits = getCasterBits(pass, mesh, material);
     const bool focuses = (bits & ShadowPlanner3D::kCausticsBit) != 0;
     const bool preskinned = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
-    if (pass.transmittance && tier != Tier3D::Modern && material.getOptions().caustics && !causticsWarned) {
-        causticsWarned = true;
-        core::Log::warning("The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
-    }
-
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -7669,11 +7696,7 @@ void Renderer3D::State::collectOutlines(View& view) {
     }
 
     if (!device.getGpu().getCapabilities().getFormat(depthFormat).sample) {
-        if (!outlinesWarned) {
-            outlinesWarned = true;
-            core::Log::warning("This device samples no depth image that it draws into, which the outlines of mesh instances read to tell the parts in sight from the hidden ones, so 3D views draw no outlines.");
-        }
-
+        degradations.add(Degradation3D::Kind::Outlines, view.world->getOutlinedCount(), "This device samples no depth image that it draws into, which the outlines of mesh instances read to tell the parts in sight from the hidden ones, so 3D views draw no outlines.");
         return;
     }
 
@@ -8199,11 +8222,8 @@ gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shad
 
 // A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image warns once that their lights cast no shadows.
 void Renderer3D::State::prepareScreenShadows(View& view) {
-    if (view.screenShadowsRefused && !screenShadowsWarned) {
-        screenShadowsWarned = true;
-        core::Log::warning("This device draws no depth with stencil, which the volumes and planar shadows of lights need, so the lights of 3D views that cast their shadows as volumes or onto a plane cast none.");
-    }
-
+    degradations.add(Degradation3D::Kind::ScreenShadows, view.screenShadowsRefused, "This device draws no depth with stencil, which the volumes and planar shadows of lights need, so the lights of 3D views that cast their shadows as volumes or onto a plane cast none.");
+    degradations.add(Degradation3D::Kind::ScreenShadowsCut, view.screenShadowsCut, "The contact shadows, the shadow volumes and the planar shadows of the lights of a 3D view share three channels of one image, so the lights past them cast none of these.");
     if (view.screenShadowCount == 0) {
         view.screenStencil.release();
         return;
@@ -9013,6 +9033,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
     if (view.transmits) {
         // The copy keeps a mip level down to one pixel where the device makes the smaller levels of the format of the view, and the shadows of a frame without an atlas read a stand-in of one texel, which no light reads.
         const bool levels = gpu.getCapabilities().getFormat(view.format).mipmaps;
+        degradations.add(Degradation3D::Kind::TransmissionBlur, levels ? 0 : view.transmissiveDraws, "This device makes no smaller levels of the light of 3D views, which rough transmissive surfaces read, so the light behind them stays sharp.", core::Log::Level::Info);
         const int count = levels ? static_cast<int>(std::bit_width(static_cast<unsigned>(std::max(view.width, view.height)))) : 1;
         const bool copyKept = view.lightCopy.isValid() && view.copyWidth == view.width && view.copyHeight == view.height && view.copyLevels == count && view.copyLayers == layers && view.copyFormat == view.format;
         if (!copyKept) {
@@ -10117,10 +10138,7 @@ void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, 
     view.environment = environments.request(*environment, frame);
     const math::Quat& rotation = environment->getOptions().rotation;
     view.environmentRotation = camera.environment ? rotation.getNormalized() : (world.getEnvironmentRotation() * rotation).getNormalized();
-    if (!view.environment && !environmentsNoted) {
-        environmentsNoted = true;
-        core::Log::info("This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.");
-    }
+    degradations.add(Degradation3D::Kind::Environment, view.environment ? 0 : 1, "This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.", core::Log::Level::Info);
 }
 
 // The scale and offset of the texture coordinates of the image across the view: the image fills the view when stretched, fills its longer side and loses the edges of the other when it covers, and fills its shorter side with bars along the other when the view contains it.
@@ -10285,10 +10303,6 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.format = format;
     view.compresses = format == gpu::Device::PixelFormat::Rgba8Srgb;
     view.unsignedLight = format != gpu::Device::PixelFormat::Rgba16Float;
-    if (view.compresses && !camera.colorFormat && !eightBitsNoted) {
-        eightBitsNoted = true;
-        core::Log::info("This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.");
-    }
     // An antialiasing that gathers samples over frames moves the projection by its jitter of the frame, and the steady projection without it tells when the view holds still. A view whose antialiasing shows the image it kept draws without jitter, so the effects that read its depth after the antialiasing stay as still as that image.
     findAntialiasing(view, camera);
     const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && view.resolved);
@@ -10342,15 +10356,15 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const bool measures = sight.capture == 0 && anchors.plan({.camera = camera, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame, .samplesDepth = device.getGpu().getCapabilities().getFormat(depthFormat).sample});
     view.anchorCamera = measures ? &camera : nullptr;
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && canWeigh(samples);
-    if (camera.transparency == Camera3D::Transparency::Weighted && !view.weighs && !weighingWarned) {
-        weighingWarned = true;
-        core::Log::warning("This device draws or blends no images of half floats with the samples of the view, which weighted transparency adds its surfaces into, so 3D views whose cameras ask for weighted transparency draw their blended surfaces sorted from back to front.");
-    }
     view.tone = toneMappings.find(camera.post.toneMapping)->second;
     if (sight.picks) {
         return viewCount++;
     }
 
+    const bool fewer = !camera.samples && samples < kDefaultSamples && !gathersSamples(camera);
+    degradations.add(Degradation3D::Kind::ColorFormat, view.compresses && !camera.colorFormat ? 1 : 0, "This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, "This device draws fewer than 4 samples in each pixel of a 3D view, so the edges of its surfaces show more steps.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::AutoExposure, camera.autoExposure && !view.adapts ? 1 : 0, "This device draws into no images of one channel of half floats, which an automatic exposure measures, so 3D views keep the exposure of their cameras.");
     ++stats.views;
     world->seeParts({.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt});
     return viewCount++;
@@ -10394,20 +10408,14 @@ Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camer
     return {.camera = &camera, .position = camera.getEyePosition(eye), .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area, .eye = eye};
 }
 
-// A view adapts its exposure where the device draws into images of one channel of half floats, and keeps the exposure of its camera elsewhere, which the log says once.
-bool Renderer3D::State::canAdapt(const Camera3D& camera) {
+// A view adapts its exposure where the device draws into images of one channel of half floats, and keeps the exposure of its camera elsewhere.
+bool Renderer3D::State::canAdapt(const Camera3D& camera) const {
     if (!camera.autoExposure) {
         return false;
     }
 
     camera.autoExposure->check();
-    const bool able = device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::R16Float).render;
-    if (!able && !exposureWarned) {
-        exposureWarned = true;
-        core::Log::warning("This device draws into no images of one channel of half floats, which an automatic exposure measures, so 3D views keep the exposure of their cameras.");
-    }
-
-    return able;
+    return device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::R16Float).render;
 }
 
 // The light of the view goes into the logarithms of its luminance, which shrink to their average in one texel, and the exposure of the frame before moves toward the one that takes that average to middle gray, by the speeds of the camera over the time of the frame.
@@ -11925,6 +11933,10 @@ const Renderer3D::Stats& Renderer3D::getStats() const noexcept {
     return state->stats;
 }
 
+std::span<const Degradation3D> Renderer3D::getDegradations() const noexcept {
+    return state->degradations.getEntries();
+}
+
 Renderer3D::Memory Renderer3D::readMemory() {
     // clang-format off
     const auto bytesOf = [](std::string_view name) {
@@ -11961,6 +11973,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("waitingDraws3D", "3D draws waiting for their pipelines", stats.waitingDraws);
     counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
     counters.add("stereoViews3D", "3D views of two eyes in one pass", stats.stereoViews);
+    counters.add("degraded3D", "3D features drawn with less", state->degradations.getEntries().size());
 }
 
 void Renderer3D::beginFrame(graphics::FrameComposer&) {
@@ -11970,6 +11983,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->preparedShadowsWait = false;
     state->forgetParameters();
     state->stats = {};
+    state->degradations.begin();
     state->activeViews.clear();
     ++state->frame;
     state->environments.endFrame(state->frame);
@@ -12108,6 +12122,9 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     current.prepareShadows();
+
+    // The budget of the streaming logs its own warning.
+    static_cast<void>(current.degradations.count(Degradation3D::Kind::StreamedLevels, {}, current.device.getStreaming().reduced, "The streamed textures and meshes that the app draws need more memory than the streaming budget, so some draw with smaller levels. Raise the budget with \"graphics.setStreaming\"."));
 
     // The palettes, the morph weights and the attributes of the worlds that the frame draws reach their images before the textures of the frame upload, and before the renderer takes the changes of the worlds, which the teleports of their instances are part of.
     for (State::WorldBuffer& buffer : current.buffers) {
@@ -12608,10 +12625,7 @@ void Renderer3D::State::gatherDebugLines(View& view) {
 // A view whose lines test their depth keeps the depth of its surfaces in a G-buffer, where the device samples the depth images of the views and the app keeps the variants of the surfaces that draw a G-buffer.
 void Renderer3D::State::prepareDebug(View& view) {
     view.debugTests = false;
-    if (view.debug->isFull() && !debugFullWarned) {
-        debugFullWarned = true;
-        core::Log::warning("A 3D view drew more than {} lines or {} bytes of labels of debug drawings in a frame, so it left the rest out. Draw less in the drawers of the debug drawings.", DebugDraw3D::kMaxLines, DebugDraw3D::kMaxLabelBytes);
-    }
+    degradations.add(Degradation3D::Kind::DebugDrawings, view.debug->isFull() ? 1 : 0, "A 3D view drew more lines or labels of debug drawings than a frame keeps, so it left the rest out. Draw less in the drawers of the debug drawings.");
 
     const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
     if (!view.showsShadows && std::ranges::none_of(lines, [](const DebugDraw3D::Line& line) { return line.style.depthTest; })) {
@@ -12626,17 +12640,7 @@ void Renderer3D::State::prepareDebug(View& view) {
         return;
     }
 
-    if (debugDepthWarned) {
-        return;
-    }
-
-    debugDepthWarned = true;
-    if (samples) {
-        core::Log::warning("The app leaves out both \"screenEffects\" and \"transmission\" in \"graphics3d.features\" of \"haylen.json\", which keep the depth of the surfaces of 3D views, so the lines of the debug drawings of 3D draw over every surface. Add one of them to hide the lines behind surfaces.");
-        return;
-    }
-
-    core::Log::warning("This device samples no depth image of 3D views, so the lines of the debug drawings of 3D draw over every surface.");
+    degradations.add(Degradation3D::Kind::DebugDepth, 1, samples ? "The app leaves out both \"screenEffects\" and \"transmission\" in \"graphics3d.features\" of \"haylen.json\", which keep the depth of the surfaces of 3D views, so the lines of the debug drawings of 3D draw over every surface. Add one of them to hide the lines behind surfaces." : "This device samples no depth image of 3D views, so the lines of the debug drawings of 3D draw over every surface.");
 }
 
 void Renderer3D::State::DebugDrawerEntry::disconnect() {

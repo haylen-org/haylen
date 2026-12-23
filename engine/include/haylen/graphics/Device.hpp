@@ -98,7 +98,7 @@ class Device final {
         int layers = 1;
     };
 
-    // The memory that the levels of the streamed textures and meshes take, next to what the last frame that drew asked for within the budget and without it, with how many textures and meshes stream and how many of them load levels.
+    // The memory that the levels of the streamed textures and meshes take, next to what the last frame that drew asked for within the budget and without it, with how many textures and meshes stream, how many of them load levels and how many of those that the frame drew get smaller levels than it asked for, since the budget holds no more.
     struct StreamingStats {
         std::size_t budget = 0;
         std::size_t bytes = 0;
@@ -106,6 +106,7 @@ class Device final {
         std::size_t textures = 0;
         std::size_t meshes = 0;
         std::size_t loading = 0;
+        std::size_t reduced = 0;
     };
 
     // The memory that the levels of the streamed textures and meshes take at most until an app sets its own budget.

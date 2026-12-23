@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "3d/graphics/Degradations3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -22,7 +23,7 @@
 
 namespace haylen::graphics3d {
 
-AnchorProbes3D::AnchorProbes3D(graphics::Device& graphics) : device(graphics) {}
+AnchorProbes3D::AnchorProbes3D(graphics::Device& graphics, Degradations3D& record) : device(graphics), degradations(record) {}
 
 void AnchorProbes3D::add(const std::shared_ptr<Anchor3D>& anchor) {
     if (contains(*anchor)) {
@@ -69,7 +70,7 @@ bool AnchorProbes3D::plan(const Plan& request) {
     }
 
     // An anchor that stops counting forgets where it was measured, so it measures again once it counts.
-    bool counted = false;
+    std::size_t counted = 0;
     bool moved = false;
     for (Entry& entry : entries) {
         const std::shared_ptr<Anchor3D> anchor = entry.anchor.lock();
@@ -82,20 +83,16 @@ bool AnchorProbes3D::plan(const Plan& request) {
             continue;
         }
 
-        counted = true;
+        ++counted;
         moved = moved || entry.measuredPoint != anchor->getWorldPoint() || entry.measuredRadius != anchor->getOptions().occlusionRadius;
     }
 
-    if (!counted) {
+    if (counted == 0) {
         return false;
     }
 
     if (!request.samplesDepth) {
-        if (!depthWarned) {
-            depthWarned = true;
-            core::Log::warning("This device samples no depth image of 3D views, so 3D anchors cannot tell when surfaces cover them and always show.");
-        }
-
+        degradations.add(Degradation3D::Kind::Anchors, counted, "This device samples no depth image of 3D views, so 3D anchors cannot tell when surfaces cover them and always show.");
         return false;
     }
 

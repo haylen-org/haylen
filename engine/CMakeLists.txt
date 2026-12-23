@@ -1705,6 +1705,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Deformations3D.cpp
     src/3d/graphics/Denoiser3D.cpp
     src/3d/graphics/DepthOfField3D.cpp
+    src/3d/graphics/Degradations3D.cpp
     src/3d/graphics/DepthPyramid3D.cpp
     src/3d/graphics/DrawOptions3D.cpp
     src/3d/graphics/EdgeLines3D.cpp

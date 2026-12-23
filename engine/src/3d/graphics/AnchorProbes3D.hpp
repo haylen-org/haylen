@@ -26,6 +26,7 @@ namespace haylen::graphics3d {
 
 class Anchor3D;
 class Camera3D;
+class Degradations3D;
 class Shaders3D;
 
 // Measures how much of each anchor that the renderer holds the view of its camera sees. The first view of a camera in a frame measures its anchors when something changed since it last measured them, the camera, the world or the points of the anchors, and no read of its last measure waits: it draws one texel for each anchor from the depth of its G-buffer and reads the texels back, and each anchor takes its share a frame or more later, which its fade covers. A frame that changes nothing measures nothing and allocates nothing.
@@ -51,7 +52,7 @@ class AnchorProbes3D final {
         ViewEffect3D::Reconstruction reconstruction;
     };
 
-    explicit AnchorProbes3D(graphics::Device& graphics);
+    AnchorProbes3D(graphics::Device& graphics, Degradations3D& record);
 
     // The renderer measures an anchor from its next frame while anything else owns it, and adding it twice changes nothing.
     void add(const std::shared_ptr<Anchor3D>& anchor);
@@ -112,10 +113,10 @@ class AnchorProbes3D final {
     void deliver(const Camera3D* camera, const std::optional<graphics::Image>& image, const std::string& error);
 
     graphics::Device& device;
+    Degradations3D& degradations;
     std::optional<graphics::Shader> shader;
     std::vector<Entry> entries;
     std::vector<Slot> slots;
-    bool depthWarned = false;
     core::LifetimeSource reads;
 };
 

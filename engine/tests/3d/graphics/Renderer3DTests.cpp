@@ -15,6 +15,7 @@
 #include <numeric>
 #include <optional>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1994,6 +1995,10 @@ TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloat
     EXPECT_EQ(frame.passes[0].draws, 2);
     EXPECT_EQ(fixture.engine().getService<graphics3d::Renderer3D>().getStats().shadowTiles, 1U);
     EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("\"vsm\" and \"evsm\"") != std::string::npos; }), 1);
+    const std::span<const Degradation3D> degraded = fixture.engine().getService<graphics3d::Renderer3D>().getDegradations();
+    const auto filtered = std::ranges::find(degraded, Degradation3D::Kind::ShadowFilter, &Degradation3D::kind);
+    ASSERT_NE(filtered, degraded.end());
+    EXPECT_EQ(filtered->count, 1U);
 }
 
 TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
@@ -3256,6 +3261,12 @@ TEST_F(Renderer3DTest, LeavesOutTheEffectsThatTheDeviceCannotRunAndSaysWhyOnce) 
     fixture.frames(3);
     EXPECT_EQ(missing->runs, 0);
     EXPECT_EQ(other->runs, 3);
+    const std::span<const Degradation3D> degraded = getRenderer().getDegradations();
+    ASSERT_EQ(degraded.size(), 2U);
+    EXPECT_EQ(degraded[0].name, "missing");
+    EXPECT_EQ(degraded[1].name, "other");
+    EXPECT_EQ(degraded[1].reason, "It takes a simpler way.");
+    EXPECT_EQ(degraded[1].count, 1U);
     ASSERT_EQ(warnings.size(), 2U);
     EXPECT_TRUE(warnings[0].ends_with("The effect of 3D views \"missing\" does not run on this device. It needs a device of tomorrow.")) << warnings[0];
     EXPECT_TRUE(warnings[1].ends_with("The effect of 3D views \"other\" runs another way on this device. It takes a simpler way.")) << warnings[1];

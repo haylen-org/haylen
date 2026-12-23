@@ -16,7 +16,8 @@ namespace haylen::graphics3d {
 
 ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, int maxImageSize, bool moments, bool transmittance) noexcept : depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance) {
     // A device whose images stay below the full atlas takes an atlas of half the size, with tiles of half the size.
-    if (maxImageSize < atlasWidth) {
+    halved = maxImageSize < atlasWidth;
+    if (halved) {
         atlasWidth /= 2;
         atlasHeight /= 2;
         cascadeSize /= 2;
@@ -127,7 +128,7 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
     plan.sun = false;
     plan.pcss = false;
     plan.moments = false;
-    plan.momentsRefused = false;
+    plan.momentsRefused = 0;
     plan.block.forward = {forward.x, forward.y, forward.z, 0.0F};
     plan.block.atlasTexel = {1.0F / static_cast<float>(atlasWidth), 1.0F / static_cast<float>(atlasHeight), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
 }
@@ -246,7 +247,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     plan.sun = true;
     plan.pcss = plan.pcss || filter == lighting3d::Light3D::ShadowFilter::Pcss;
     plan.moments = plan.moments || filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
-    plan.momentsRefused = plan.momentsRefused || filter != light.shadowFilter;
+    plan.momentsRefused += filter != light.shadowFilter ? 1 : 0;
     plan.block.forward[3] = static_cast<float>(cascades);
     plan.block.fade = {farDistance, 1.0F / (farDistance * kDistanceFade), 1.0F / kCascadeBlend, 0.0F};
     return 1.0F;
@@ -322,7 +323,7 @@ void ShadowPlanner3D::addRequest(Plan& plan, std::uint32_t place, std::size_t in
     ++plan.localCount;
     plan.pcss = plan.pcss || filter == lighting3d::Light3D::ShadowFilter::Pcss;
     plan.moments = plan.moments || filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
-    plan.momentsRefused = plan.momentsRefused || filter != light.shadowFilter;
+    plan.momentsRefused += face == 0 && filter != light.shadowFilter ? 1 : 0;
 }
 
 // The reach of a spot light is the sphere around its cone, from the light to its range, whose middle lies halfway along its direction: it holds the light, the point of the cone at its range and the rim of the cone.

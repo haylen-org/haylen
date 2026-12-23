@@ -344,8 +344,9 @@ int Graphics3DBinding::maxViewLights(lua_State* L) {
 // Returns what the views of the last frame drew with the pipelines that exist, the memory in bytes and, while the passes are timed, the time of each pass of the GPU.
 int Graphics3DBinding::stats(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::graphics3d::Renderer3D::Stats& drawn = engine.getService<haylen::graphics3d::Renderer3D>().getStats();
-    lua_createtable(L, 0, static_cast<int>(kStatsFields.size()) + 3);
+    const haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
+    const haylen::graphics3d::Renderer3D::Stats& drawn = renderer.getStats();
+    lua_createtable(L, 0, static_cast<int>(kStatsFields.size()) + 4);
     for (const auto& [name, field] : kStatsFields) {
         lua::Stack::push(L, drawn.*field);
         lua_setfield(L, -2, name);
@@ -372,7 +373,31 @@ int Graphics3DBinding::stats(lua_State* L) {
         lua_setfield(L, -2, "gpuPasses");
     }
 
+    pushDegradations(L, renderer.getDegradations());
+    lua_setfield(L, -2, "degraded");
+
     return 1;
+}
+
+// What the frame drew with less than the app asked for as a list of tables, whose name is absent for the kinds without one.
+void Graphics3DBinding::pushDegradations(lua_State* L, std::span<const haylen::graphics3d::Degradation3D> degradations) {
+    lua_createtable(L, static_cast<int>(degradations.size()), 0);
+    for (std::size_t index = 0; index < degradations.size(); ++index) {
+        const haylen::graphics3d::Degradation3D& degradation = degradations[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::graphics3d::Degradation3D::Kind>::name(degradation.kind));
+        lua_setfield(L, -2, "kind");
+        if (!degradation.name.empty()) {
+            lua::Stack::push(L, degradation.name);
+            lua_setfield(L, -2, "name");
+        }
+
+        lua::Stack::push(L, degradation.reason);
+        lua_setfield(L, -2, "reason");
+        lua::Stack::push(L, degradation.count);
+        lua_setfield(L, -2, "count");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
 }
 
 // While a pick looks for its hit, the world tells the inspector which Lua value the tags of its instances name.

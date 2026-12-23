@@ -68,9 +68,14 @@ TEST_F(TextureStreamingTest, GivesTheBudgetToTheTexturesThatTheFramesShow) {
     ASSERT_TRUE(showUntil(app, {first, second}, [&] { return first.getLoadedLevel() == 0 && second.getLoadedLevel() == 0; }));
     EXPECT_EQ(third.getLoadedLevel(), 3);
 
+    EXPECT_EQ(app.engine().getGraphics().getStreaming().reduced, 0U);
     ASSERT_TRUE(showUntil(app, {second, third}, [&] { return third.getLoadedLevel() == 0; }));
     EXPECT_EQ(first.getLoadedLevel(), 3);
     EXPECT_EQ(second.getLoadedLevel(), 0);
+
+    // The three at once need more than the budget holds, so one of them shows smaller levels than the frames ask for.
+    ASSERT_TRUE(showUntil(app, {first, second, third}, [&] { return app.engine().getGraphics().getStreaming().reduced > 0; }));
+    ASSERT_TRUE(showUntil(app, {second, third}, [&] { return third.getLoadedLevel() == 0 && second.getLoadedLevel() == 0; }));
 
     app.engine().handleEvent({.type = platform::Event::Type::LowMemory, .memoryLevel = platform::Event::MemoryLevel::Critical});
     EXPECT_EQ(second.getLoadedLevel(), 3);

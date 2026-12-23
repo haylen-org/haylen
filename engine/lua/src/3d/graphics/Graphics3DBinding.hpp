@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -137,6 +138,7 @@ class Graphics3DBinding final {
     static int tier(lua_State* L);
     static int maxViewLights(lua_State* L);
     static int stats(lua_State* L);
+    static void pushDegradations(lua_State* L, std::span<const haylen::graphics3d::Degradation3D> degradations);
 
     // Returns the format that the views of cameras without a color format draw their light into on this device with `colorFormat()`, `rgba16Float`, or `rgba8Srgb` where the device draws, blends or filters no half floats.
     static int colorFormat(lua_State* L);

@@ -319,6 +319,7 @@ Device::StreamingStats Streaming::getStats() const noexcept {
         stats.wantedBytes += getBytes(*entry, entry->seen == frame ? entry->wanted : getSmallest(*entry));
         ++(entry->resource->getKind() == StreamedResource::Kind::Texture ? stats.textures : stats.meshes);
         stats.loading += entry->coming ? 1 : 0;
+        stats.reduced += entry->seen == frame && !entry->failed && entry->target > entry->wanted ? 1 : 0;
     }
 
     return stats;

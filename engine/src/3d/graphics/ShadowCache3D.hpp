@@ -34,6 +34,7 @@ class ShadowCache3D final {
         float texels = 0.0F;
         int size = 0;
         int nextSize = 0;
+        int wantedSize = 0;
         std::optional<math::Rect2D> pixels;
         bool requested = false;
         bool drawn = false;
@@ -73,6 +74,11 @@ class ShadowCache3D final {
         return moves[requested];
     }
 
+    // How many tiles of the frame are smaller than their views want, since the region has no room for them all.
+    [[nodiscard]] std::size_t getReducedCount() const noexcept {
+        return reduced;
+    }
+
     [[nodiscard]] std::span<const Entry> getEntries() const noexcept {
         return entries;
     }
@@ -93,6 +99,7 @@ class ShadowCache3D final {
     std::vector<std::uint32_t> order;
     std::vector<std::size_t> moves;
     std::size_t asked = 0;
+    std::size_t reduced = 0;
 };
 
 } // namespace haylen::graphics3d

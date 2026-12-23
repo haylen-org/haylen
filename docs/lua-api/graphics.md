@@ -179,6 +179,7 @@ Returns a table with what the streamed textures and meshes hold and need.
 | `textures` | integer | The count of the streamed textures. |
 | `meshes` | integer | The count of the streamed meshes. |
 | `loading` | integer | The count of the loads of levels under way. |
+| `reduced` | integer | The count of the textures and meshes of the last frame that get smaller levels than it asked for, since the budget holds no more. |
 
 ```lua
 local graphics = require('haylen.graphics')

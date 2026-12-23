@@ -20,6 +20,53 @@ print(string.format('%d draw calls with %d triangles and %d changes of pipeline.
 print(string.format('%d tiles of shadows drew %d instances.', stats.shadowTiles, stats.shadowCasters))
 ```
 
+## What a device draws with less
+
+Some devices lack what a feature needs, and some features have a limit. A view then draws the closest thing that works, and the engine says it once in the log. The list `degraded` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) tells it for the last frame, so an app sees on each device what differs. An empty list means that the views drew everything as the app asked.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+for _, entry in ipairs(graphics3d.stats().degraded) do
+    print(string.format('%s %s: %d. %s', entry.kind, entry.name or '', entry.count, entry.reason))
+end
+```
+
+In C++, `Renderer3D::getDegradations` returns the same entries.
+
+| Kind | What draws with less | What `count` counts |
+| --- | --- | --- |
+| `effect` | An effect of the screen that runs another way or not at all, by its `name`. | Views |
+| `postEffect` | An effect of the lens that runs another way or not at all, by its `name`. | Views |
+| `antialiasing` | An antialiasing that runs another way or not at all, by its `name`. | Views |
+| `colorFormat` | The light of the views, which stays in 8 bits. | Views |
+| `environment` | The environments, which the views draw without. | Views |
+| `samples` | The samples of each pixel, fewer than 4 for a camera that names no count. | Views |
+| `sampleResolve` | The samples, which mix by their plain average, so very bright edges may show steps. | Views |
+| `transparency` | Weighted transparency, whose surfaces draw sorted instead. | Surfaces |
+| `transmission` | Transmissive surfaces, which show no light behind them. | Surfaces |
+| `transmissionBlur` | Rough transmissive surfaces, which show the light behind them sharp. | Surfaces |
+| `stencil` | Materials with a stencil, which draw as if they had none. | Surfaces |
+| `splats` | Clouds of splats, whose colors stop at white. | Clouds |
+| `outlines` | The outlines of instances, which do not draw. | Instances |
+| `autoExposure` | The automatic exposure, which keeps the exposure of the camera. | Views |
+| `shadows` | The shadow maps, which the device cannot draw. | Lights |
+| `shadowsCut` | The lights past those that the shadow atlas holds, which light without shadows. | Lights |
+| `shadowAtlas` | The shadow maps, which take half their size on a side. | Lights |
+| `shadowTiles` | The shadow maps of spot and point lights that shrink because many lights share the atlas. | Shadow maps |
+| `shadowEdges` | The edges of shadows, which show the texels of their maps. | Lights |
+| `shadowFilter` | The filters `'vsm'` and `'evsm'`, which draw as `'pcf'`. | Lights |
+| `shadowTransmittance` | The shadows of blended and transmissive surfaces, whole or absent. | Surfaces |
+| `screenShadows` | The shadow volumes and planar shadows, which the device cannot draw. | Lights |
+| `screenShadowsCut` | The lights past the three that a view gives contact shadows, shadow volumes or planar shadows. | Lights |
+| `caustics` | Caustics, which only tint the shadow. | Casters |
+| `anchors` | The occlusion of anchors, which always show. | Anchors |
+| `debugDepth` | The lines of the debug drawings, which draw over every surface. | Views |
+| `debugDrawings` | The debug drawings past the limit of a frame, which are left out. | Views |
+| `streamedLevels` | Streamed textures and meshes that show smaller levels because the [budget](../lua-api/graphics.md#graphicsstreaming) is full. | Textures and meshes |
+
+The lights and decals past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut` and `waitingDraws`.
+
 ## Which tool fits which problem
 
 | What the frame has too much of | What helps |

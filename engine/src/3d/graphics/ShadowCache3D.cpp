@@ -58,10 +58,12 @@ void ShadowCache3D::place() {
     entries.resize(kept);
 
     for (Entry& entry : entries) {
-        entry.nextSize = chooseSize(entry);
+        entry.wantedSize = chooseSize(entry);
+        entry.nextSize = entry.wantedSize;
     }
 
     fitRegion();
+    reduced = static_cast<std::size_t>(std::ranges::count_if(entries, [](const Entry& entry) { return entry.nextSize < entry.wantedSize; }));
     for (Entry& entry : entries) {
         if (entry.nextSize != entry.size) {
             release(entry);

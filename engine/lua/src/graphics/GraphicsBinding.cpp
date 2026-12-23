@@ -466,7 +466,7 @@ int GraphicsBinding::setStreaming(lua_State* L) {
 
 int GraphicsBinding::streaming(lua_State* L) {
     const haylen::graphics::Device::StreamingStats stats = lua::Runtime::getEngine(L).getGraphics().getStreaming();
-    lua_createtable(L, 0, 6);
+    lua_createtable(L, 0, 7);
     lua::Stack::push(L, static_cast<double>(stats.budget) / kMegabyte);
     lua_setfield(L, -2, "budget");
     lua::Stack::push(L, stats.bytes);
@@ -479,6 +479,8 @@ int GraphicsBinding::streaming(lua_State* L) {
     lua_setfield(L, -2, "meshes");
     lua::Stack::push(L, stats.loading);
     lua_setfield(L, -2, "loading");
+    lua::Stack::push(L, stats.reduced);
+    lua_setfield(L, -2, "reduced");
     return 1;
 }
 

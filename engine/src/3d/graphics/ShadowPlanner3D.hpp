@@ -148,7 +148,7 @@ class ShadowPlanner3D final {
         bool sun = false;
         bool pcss = false;
         bool moments = false;
-        bool momentsRefused = false;
+        std::size_t momentsRefused = 0;
         Block block;
 
         [[nodiscard]] bool hasTiles() const noexcept {
@@ -168,6 +168,10 @@ class ShadowPlanner3D final {
 
     // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, the largest for a spot light and the largest for a face of a point light.
     [[nodiscard]] math::Rect2D getLocalRegion() const noexcept;
+    // Whether the atlas takes half its size on a device whose images are smaller than the whole one.
+    [[nodiscard]] bool isHalved() const noexcept {
+        return halved;
+    }
     [[nodiscard]] int getMinTileSize() const noexcept {
         return minTileSize;
     }
@@ -260,6 +264,7 @@ class ShadowPlanner3D final {
     int atlasHeight = 2048;
     int cascadeSize = 1024;
     int minTileSize = 64;
+    bool halved = false;
     int maxSpotSize = 1024;
 };
 
