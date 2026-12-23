@@ -100,6 +100,7 @@ class Editor final {
 
     void reportStarted(core::Engine& engine);
     void reportStartFailed(const core::Json& error);
+    void cancelRuns();
     static void reportStopped() noexcept;
     void reportFrame(core::Engine& engine);
 

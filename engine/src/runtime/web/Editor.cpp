@@ -345,6 +345,7 @@ int Editor::clearFiles() {
         requireEditable();
         touched.clear();
         Player::stage(std::make_shared<io::OverlayPackage>(createEditorPackage()));
+        cancelRuns();
         return ++revision;
     });
     // clang-format on
@@ -412,9 +413,18 @@ int Editor::stopApp() {
     // clang-format off
     return Call::answer(lastError, [this] {
         Player::stop();
+        cancelRuns();
         return revision;
     });
     // clang-format on
+}
+
+// An app that waits for its GPU device when the page stops it never starts, so the runs that wait for its start end with the stop.
+void Editor::cancelRuns() {
+    const core::Json error{{"code", "notRunning"}, {"message", "The app was stopped before it started."}};
+    for (const PendingRequest& pending : std::exchange(pendingRuns, {})) {
+        completeRequest(pending.request, false, error);
+    }
 }
 
 bool Editor::loadsPlugins() noexcept {
