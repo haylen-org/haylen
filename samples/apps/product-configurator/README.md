@@ -12,7 +12,7 @@ On a wide window the options sit in a card beside the chair, and on a narrow one
 
 | Part | What it shows |
 | --- | --- |
-| The chair | A render world under the light of a studio, with the chair on a round floor, its shadow and ambient occlusion, seen through a camera that an orbit control turns. |
+| The chair | A render world in the light of a room of high dynamic range, whose window, softbox and strip light the metal legs mirror, with the chair on a round floor, its shadow and ambient occlusion, seen through a camera that an orbit control turns. |
 | Options | The name and price of the chair and a row for each part, Fabric, Legs and Arms, with the choice that the person picked and its swatch. A row opens the choices of its part in the stack of the card. |
 | Choices of a part | Five fabrics, four finishes of the legs or three kinds of arms, each with what it adds to the price. The chair takes a choice as soon as it is picked, so the person compares them on the chair. |
 | Look from | The front, the side and above, where the orbit control eases the camera. |
@@ -36,7 +36,7 @@ The app looks like a calm showroom of warm paper, ink and clay, in the default f
 | Clay, the accent | `#C7744F` |
 | Lines | `#E3DCD1` |
 
-- Light. A neutral sky over a warm bounce of the floor and one soft key from the front left that casts the shadow, at the exposure and the neutral tone mapping that show the fabrics in the colors of their swatches.
+- Light. A room of plaster walls and a clay floor with a tall window on the left, a softbox under the ceiling and a strip light on the right, painted as the panorama `content/environments/showroom.hdr` by `tools/generate-environment.py`, and one soft key from the front left that casts the shadow, at the exposure and the neutral tone mapping that show the fabrics in the colors of their swatches. The view shows the paper of the app behind the chair in place of the room.
 - Sizes. The chair is 0.82 meters wide, 0.84 meters tall and 0.9 meters deep, on a floor of 3 meters around it. The interface keeps its size in points on every screen, with a card of options 440 units wide beside the chair and a bar 76 units tall.
 - Shapes. Rounded boxes with soft edges for the upholstery, tapered legs and round swatches with a thin ring, which the app draws as SVG at run time.
 

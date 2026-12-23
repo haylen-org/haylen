@@ -1,8 +1,10 @@
--- The showroom: the render world of the chair on a round floor under the soft light of a studio, the camera that the person turns around the chair and the notes that point at its parts, which follow the choices that the person picks.
+-- The showroom: the render world of the chair on a round floor in the light of a room painted as a panorama of high dynamic range, the camera that the person turns around the chair and the notes that point at its parts, which follow the choices that the person picks.
+local assets = require('haylen.assets')
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
+local lighting3d = require('haylen.lighting3d')
 local m = require('haylen.math')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
@@ -18,9 +20,9 @@ Showroom.reach = m.box3d({-0.7, 0, -0.7}, {0.7, 0.9, 0.7})
 Showroom.center = m.vec3(0, 0.4, 0)
 Showroom.start = m.vec3(0.55, 0.45, 1)
 
--- The light of the studio: a neutral sky over a warm bounce of the floor and a soft key from the front left that grounds the chair with its shadow. The exposure and the neutral curve show the fabrics in the colors of their samples, and the backdrop is light that the exposure brings back to the paper of the app.
+-- The light of the showroom: the room around the chair, whose tall window, softbox and strip light the metals of the chair mirror, and a soft key from the side of the window that grounds the chair with its shadow. The panorama gives a surface that faces up the light of a white sky of the radiance 1, so its intensity is the illuminance of the room over pi. The exposure and the neutral curve show the fabrics in the colors of their samples, and the backdrop is light that the exposure brings back to the paper of the app.
 Showroom.exposure = 0.35
-Showroom.skyIntensity = 3.2
+Showroom.roomIntensity = 3.2 / math.pi
 Showroom.keyIntensity = 4.7
 Showroom.keyDirection = m.vec3(0.45, -0.8, -0.4)
 Showroom.backdrop = {{0, '#FFEFEBE4'}, {1, '#FFE4DDD2'}}
@@ -58,7 +60,8 @@ function Showroom:init(owner)
 end
 
 function Showroom:light()
-    self.world:addLight({type = 'hemisphere', color = m.color('#FFF4F1EC'), groundColor = m.color('#FFD8CDBE'), intensity = Showroom.skyIntensity})
+    local room = assets.texture('environments/showroom.hdr', {filter = 'linear'})
+    self.world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = room, intensity = Showroom.roomIntensity})
     self.world:addLight({type = 'directional', color = m.color('#FFFFF6EA'), intensity = Showroom.keyIntensity, direction = Showroom.keyDirection, castsShadows = true, shadowCascades = 1, shadowDistance = 8, sourceAngle = 0.03})
 end
 
