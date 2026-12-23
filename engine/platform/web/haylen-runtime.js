@@ -157,6 +157,11 @@ class HaylenEditorHost {
     // The player calls it once it ended, after a dispose.
     reportShutdown() {
         this.disposed = true;
+        for (const pending of this.pending.values()) {
+            pending.reject(HaylenEngineCalls.failure("disposed", "The runtime was disposed of before it answered the request."));
+        }
+
+        this.pending.clear();
         if (this.ending) {
             this.ending();
         }

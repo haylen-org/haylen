@@ -1165,7 +1165,7 @@ The contract has a version, `Module.haylen.editor.protocol`, which is `6`. A lat
 const answer = await Module.haylen.editor.request(method, params);
 ```
 
-Each request gets an id, which its answer carries as `request`, and a promise. The promise resolves once the request completed, and rejects with an `Error` whose `code` is a stable code and whose message is a sentence for the person. The codes are `invalidRequest`, `invalidPath`, `missingFile`, `projectBudget`, `package` for bytes that are no zipped package, `notEditable` for the runtime of a release, `notRunning` when no app plays or a stop ended the app before it started, `unsupported`, `disposed`, `terminated` for a worker that the editor terminated and `failed`. A request made before the runtime started waits for it.
+Each request gets an id, which its answer carries as `request`, and a promise. The promise resolves once the request completed, and rejects with an `Error` whose `code` is a stable code and whose message is a sentence for the person. The codes are `invalidRequest`, `invalidPath`, `missingFile`, `projectBudget`, `package` for bytes that are no zipped package, `notEditable` for the runtime of a release, `notRunning` when no app plays or a stop ended the app before it started, `unsupported`, `disposed` for a request that the end of the runtime left without an answer or that came after it, `terminated` for a worker that the editor terminated and `failed`. A request made before the runtime started waits for it.
 
 | Request | Params | Answer |
 | --- | --- | --- |
