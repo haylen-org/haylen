@@ -37,10 +37,12 @@ namespace haylen::graphics3d {
 struct Mesh3D::State final : graphics::Device::Content {
     void write(graphics::Device& device) override;
     void writeBarycentrics(graphics::Device& device, std::uint32_t firstVertex, std::uint32_t count) const;
+    void writeDrawArguments(graphics::Device& device) const;
 
     std::uint32_t id = 0;
     std::uint32_t version = 1;
     bool dynamic = false;
+    bool computed = false;
     Layout layout = Layout::Interleaved;
     std::uint32_t vertexCount = 0;
     std::uint32_t indexCount = 0;
@@ -49,6 +51,7 @@ struct Mesh3D::State final : graphics::Device::Content {
     std::shared_ptr<const MeshPool3D::Block> block;
     std::vector<graphics::Buffer> buffers;
     graphics::Buffer indexBuffer;
+    graphics::Buffer drawArguments;
     std::vector<MeshData3D::Submesh> submeshes;
     std::vector<MeshData3D::Lod> lods;
     math::Box3D box;
@@ -116,9 +119,14 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         throw std::invalid_argument("A mesh holds at most 4294967295 vertices and as many indices.");
     }
 
+    if (options.written) {
+        checkWritten(device, options);
+    }
+
     auto state = std::make_shared<State>();
     state->id = ++State::lastId;
     state->dynamic = options.dynamic;
+    state->computed = options.written;
     state->layout = options.pool != nullptr ? options.pool->getLayout() : options.layout;
     state->vertexCount = static_cast<std::uint32_t>(data.getVertexCount());
     state->indexCount = static_cast<std::uint32_t>(data.getIndexCount());
@@ -144,7 +152,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     state->submeshes = data.getSubmeshes();
     state->lods = data.lods;
-    std::tie(state->box, state->sphere) = MeshData3D::computeBounds(data.positions);
+    std::tie(state->box, state->sphere) = options.bounds ? measureBox(*options.bounds) : MeshData3D::computeBounds(data.positions);
     if (!options.dynamic) {
         state->repeatSizes = RepeatSizes3D(data);
     }
@@ -167,6 +175,9 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     mesh.packVertices(data, vertices, 0);
     std::vector<std::byte> indexBytes = mesh.packIndices(corners);
     mesh.makeBuffers(device, vertices, indexBytes, options);
+    if (options.written && state->lods.empty() && mesh.getSubmeshes().size() == 1) {
+        mesh.makeDrawArguments(device, options);
+    }
 
     mesh.holdContent(device, std::move(vertices), std::move(indexBytes), options);
 
@@ -230,6 +241,17 @@ void Mesh3D::State::write(graphics::Device& device) {
     } else if (!stagedBarycentrics.empty()) {
         writeBarycentrics(device, 0, vertexCount);
     }
+
+    if (drawArguments.isValid()) {
+        writeDrawArguments(device);
+    }
+}
+
+// One copy of every index, from the first one of the index buffer on.
+void Mesh3D::State::writeDrawArguments(graphics::Device& device) const {
+    const std::array<std::uint32_t, 5> arguments{indexCount, 1, 0, 0, 0};
+    static_assert(sizeof(arguments) == gpu::Device::kIndexedDrawArgumentsSize);
+    device.writeBuffer(drawArguments, 0, std::as_bytes(std::span(arguments)));
 }
 
 // Writes the bytes that a dynamic mesh keeps of the barycentric coordinates of a range of its vertices.
@@ -341,6 +363,28 @@ void Mesh3D::checkPool(const MeshPool3D& pool, const MeshData3D& data, const Opt
     }
 }
 
+// The CPU never sees what a compute program writes, so nothing that it keeps of the vertices would be true.
+void Mesh3D::checkWritten(graphics::Device& device, const Options& options) {
+    if (!device.getGpu().getCapabilities().compute) {
+        throw std::invalid_argument("This device runs no compute programs, so none writes the vertices of a mesh. Make the mesh without the option \"written\".");
+    }
+
+    if (!options.dynamic || options.pool != nullptr || options.pickable || options.keepData) {
+        throw std::invalid_argument("A mesh whose vertices a compute program writes needs the option \"dynamic\" and takes no \"pool\", \"pickable\" or \"keepData\".");
+    }
+
+    if (!options.bounds) {
+        throw std::invalid_argument("A mesh whose vertices a compute program writes needs the option \"bounds\", the box around every vertex that the program writes, since only the GPU knows them.");
+    }
+}
+
+// A device without indirect draws keeps the buffer as storage, so one program writes it on every device.
+void Mesh3D::makeDrawArguments(graphics::Device& device, const Options& options) const {
+    const graphics::Buffer::Usage usage{.storage = true, .indirect = device.getGpu().getCapabilities().indirectBuffers};
+    state->drawArguments = device.createBuffer(gpu::Device::kIndexedDrawArgumentsSize, {.usage = usage, .update = graphics::Buffer::Update::Dynamic, .label = options.label, .announcesLoss = false});
+    state->writeDrawArguments(device);
+}
+
 // A mesh of a pool writes into its place in the buffers of the pool, and any other mesh makes buffers of its own.
 void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<std::byte>> vertices, std::span<const std::byte> indices, const Options& options) const {
     if (state->block) {
@@ -355,7 +399,7 @@ void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<s
 
     const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
     for (const std::vector<std::byte>& bytes : vertices) {
-        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true, .copySource = !options.dynamic}, .update = update, .label = options.label, .keepContent = options.keepContent}));
+        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true, .storage = options.written, .copySource = !options.dynamic || options.written}, .update = update, .label = options.label, .keepContent = options.keepContent}));
     }
 
     state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true, .copySource = !options.dynamic}, .update = update, .label = options.label, .keepContent = options.keepContent});
@@ -467,6 +511,14 @@ void Mesh3D::buildShadowVolume(graphics::Device& device, const MeshData3D& data,
         .indices = device.createBuffer(std::as_bytes(std::span(geometry.indices)), {.usage = {.index = true}, .label = options.label, .keepContent = options.keepContent}),
         .indexCount = static_cast<std::uint32_t>(geometry.indices.size()),
     };
+}
+
+const graphics::Buffer& Mesh3D::getDrawArguments() const noexcept {
+    return state->drawArguments;
+}
+
+bool Mesh3D::isWritten() const noexcept {
+    return state->computed;
 }
 
 bool Mesh3D::isDynamic() const noexcept {
@@ -613,7 +665,7 @@ std::span<const std::byte> Mesh3D::getIndexBytes() const noexcept {
 }
 
 std::span<const std::byte> Mesh3D::getVertexBytes(std::size_t buffer) const noexcept {
-    return buffer < state->staged.size() ? std::span<const std::byte>(state->staged[buffer]) : std::span<const std::byte>{};
+    return buffer < state->staged.size() && !state->computed ? std::span<const std::byte>(state->staged[buffer]) : std::span<const std::byte>{};
 }
 
 std::uint32_t Mesh3D::getFirstIndex() const noexcept {
@@ -809,12 +861,7 @@ const math::Sphere3D& Mesh3D::getSphere() const noexcept {
 }
 
 void Mesh3D::setBounds(const math::Box3D& box) {
-    if (!(box.min.isFinite() && box.max.isFinite() && box.min.x <= box.max.x && box.min.y <= box.max.y && box.min.z <= box.max.z)) {
-        throw std::invalid_argument("The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.");
-    }
-
-    const std::array<math::Vec3, 2> corners{box.min, box.max};
-    const auto [measured, sphere] = MeshData3D::computeBounds(corners);
+    const auto [measured, sphere] = measureBox(box);
     if (measured == state->box && sphere == state->sphere) {
         return;
     }
@@ -825,8 +872,25 @@ void Mesh3D::setBounds(const math::Box3D& box) {
     state->boundsChange = ++State::boundsChanges;
 }
 
+std::pair<math::Box3D, math::Sphere3D> Mesh3D::measureBox(const math::Box3D& box) {
+    if (!(box.min.isFinite() && box.max.isFinite() && box.min.x <= box.max.x && box.min.y <= box.max.y && box.min.z <= box.max.z)) {
+        throw std::invalid_argument("The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.");
+    }
+
+    const std::array<math::Vec3, 2> corners{box.min, box.max};
+    return MeshData3D::computeBounds(corners);
+}
+
 const std::optional<Mesh3D::DrawRange>& Mesh3D::getDrawRange() const noexcept {
     return state->drawRange;
+}
+
+void Mesh3D::markWritten() {
+    if (!state->computed) {
+        throw std::logic_error("No compute program writes the vertices of the mesh. Make the mesh with \"written\" set to true.");
+    }
+
+    ++state->version;
 }
 
 void Mesh3D::setDrawRange(const std::optional<DrawRange>& value) {

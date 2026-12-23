@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, buildings of tiles that fit together, meshes that cut and join each other, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -16,8 +16,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural3d.combineAsync(first, second, options)`](#procedural3dcombineasyncfirst-second-options) | A promise of the same mesh, or of `nil` | [Combining meshes](#combining-meshes) |
 | [`procedural3d.erode(ground)`](#procedural3derodeground) | Worn heights with their marks | [Erosion](#erosion) |
 | [`procedural3d.erodeAsync(ground)`](#procedural3derodeasyncground) | A promise of the same heights | [Erosion](#erosion) |
+| [`procedural3d.metaballs(balls, options)`](#procedural3dmetaballsballs-options) | The mesh of balls that melt into each other, or `nil` | [Metaballs](#metaballs) |
+| [`procedural3d.metaballsAsync(balls, options)`](#procedural3dmetaballsasyncballs-options) | A promise of the same mesh, or of `nil` | [Metaballs](#metaballs) |
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
+| [`procedural3d.newMetaballMesh(options)`](#procedural3dnewmetaballmeshoptions) | A mesh of balls that move in every frame | [MetaballMesh3D](#metaballmesh3d) |
 | [`procedural3d.newTileGrid(options)`](#procedural3dnewtilegridoptions) | A box of cells with tiles | [TileGrid3D](#tilegrid3d) |
 | [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
 | [`procedural3d.scatter(options)`](#procedural3dscatteroptions) | The places of things on a surface, in batches | [Scattering](#scattering) |
@@ -716,6 +719,101 @@ local rules = procedural3d.waveFunctionCollapseRules({tiles = {{}, {turns = 4}},
 print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:allowed(1, 0, 'right')) -- true true false
 ```
 
+## Metaballs
+
+Metaballs are balls that melt into each other where they come near, such as slime, lava or drops. A ball alone is a sphere, and two balls that meet become one surface. The [guide](../3d/procedural.md#balls-that-melt) shows when to use them.
+
+The balls come as a list of tables:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `position` | `Vec3` | `{0, 0, 0}` | The center of the ball in meters. |
+| `radius` | number | `0.5` | The radius in meters that the ball has alone. |
+| `strength` | number | `1` | How hard the ball pulls. A value above 1 swells it, and one below 0 carves the balls around it. |
+| `color` | `Color` | white | The linear color of the ball, which blends with the colors of the others where they melt. |
+
+Many balls that move come faster as a [`FloatBuffer`](collections.md#floatbuffer) with 8 numbers for each ball: `x`, `y`, `z`, radius, strength, red, green and blue. A surface takes up to 1024 balls.
+
+### procedural3d.metaballs(balls, options)
+
+Returns the [`MeshData3D`](graphics3d.md#meshdata3d) of the closed surface of the balls, with smooth normals and colors, or `nil` when no ball reaches into the box. It suits a shape that is built once. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `box` | `Box3D` | from `{-2, -2, -2}` to `{2, 2, 2}` | The space that holds the balls. A ball that leaves it ends flat at its side. |
+| `spacing` | number | `0.1` | The size of a cell in meters. Smaller cells give a smoother surface with more triangles. The box holds up to 2097152 cells. |
+| `reach` | number | `2` | How far a ball pulls at the others, in radii of its own, above 1 and up to 8. A longer reach melts balls that lie farther apart. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local puddle = procedural3d.metaballs({
+    {position = {-0.5, 0, 0}, radius = 0.6},
+    {position = {0.4, 0.1, 0}, radius = 0.5},
+    {position = {0, 0.7, 0}, radius = 0.4, strength = -1},
+}, {spacing = 0.05})
+local mesh = graphics3d.newMesh(puddle)
+```
+
+### procedural3d.metaballsAsync(balls, options)
+
+Builds the surface on a worker thread, as [`procedural3d.metaballs`](#procedural3dmetaballsballs-options) does, and resolves with the mesh or `nil`.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local blob = procedural3d.metaballsAsync({{radius = 1}, {position = {1.4, 0, 0}}}, {spacing = 0.03}):await()
+    local mesh = graphics3d.newMesh(blob)
+end)
+```
+
+## MetaballMesh3D
+
+A mesh on the GPU whose surface follows balls that move, made by [`procedural3d.newMetaballMesh`](#procedural3dnewmetaballmeshoptions). It has these properties, which are read only:
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `mesh` | [`Mesh3D`](graphics3d.md#mesh3d) | The mesh, which any material draws and which shows each update by itself. |
+| `maxTriangles` | integer | The most triangles that it holds. |
+| `computed` | boolean | Whether compute programs on the GPU build the surface. They compile in the background from the first update on, and the worker threads build the surface until then, or always where it is `false`. |
+
+### procedural3d.newMetaballMesh(options)
+
+Returns a `MetaballMesh3D` without a surface, which its first update brings. The table `options` takes the keys `box`, `spacing` and `reach` of [`procedural3d.metaballs`](#procedural3dmetaballsballs-options) and these ones:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `maxTriangles` | integer | by the box | The most triangles of the surface, from 1 to 1048576. The default suits a surface about twice as large as the sides of the box. Triangles past it stay out, and the log says so once. |
+| `compute` | boolean | `true` | Whether the GPU builds the surface where the device has compute programs. `false` leaves the work to the worker threads on every device. |
+
+### metaballs:update(balls)
+
+Gives the mesh the surface of the balls in this frame. Call it before the frame renders, such as in the `update` of a scene, and only when the balls moved. The bounds of the mesh follow the balls.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local Slime = {drops = procedural3d.newMetaballMesh({spacing = 0.08}), time = 0}
+
+function Slime.update(dt)
+    Slime.time = Slime.time + dt
+    local balls = {{radius = 0.6}}
+    for drop = 1, 6 do
+        local angle = Slime.time + drop
+        balls[drop + 1] = {position = {math.cos(angle), math.sin(angle * 1.3) * 0.8, math.sin(angle)}, radius = 0.3}
+    end
+
+    Slime.drops:update(balls)
+end
+```
+
+After the GPU lost its content, the mesh takes the surface of its last balls again by itself.
+
 ## Combining meshes
 
 These functions join, cut and intersect closed meshes, such as a door in a wall or a tunnel through a hill. They need the plugin `haylen.procedural3d.manifold`, which is off by default, so the app names it in `engine.add` of `haylen.json`. The [guide](../3d/procedural.md#cutting-and-joining-meshes) shows when to use them and when to dig a distance field instead.
@@ -775,6 +873,14 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The triangles of the <first or second> mesh of a boolean must face out of a space that they close, but they face into it. Turn them around.` | A mesh that is inside out. |
 | `The triangles of the <first or second> mesh of a boolean must face out of a space that they close, but they close none. Give the mesh a thickness.` | A flat mesh with two sides. |
 | `These two meshes make more triangles together than a mesh holds. Simplify them before you combine them.` | A result that is too large. |
+| `The box of metaballs needs finite corners and a size above 0 along every axis.` | A `box` without room. |
+| `The spacing of metaballs must be a number of meters above 0.` | A `spacing` that is not above 0. |
+| `The reach of metaballs must be a number of radii above 1 and up to 8.` | A `reach` out of its range. |
+| `The box of the metaballs holds more than 2097152 cells. Give it a longer "spacing" or a smaller "box".` | Too many cells. |
+| `Metaballs take at most 1024 balls, not <count>.` | Too many balls. |
+| `The ball <place> of the metaballs needs a finite position and strength and a radius above 0.` | A ball with a `radius` of 0 or below, or with a number that is not finite. |
+| `A buffer of balls holds 8 numbers for each one, its x, y, z, radius, strength, red, green and blue, and this one holds <count>.` | A `FloatBuffer` whose length is no multiple of 8. |
+| `The mesh of metaballs holds from 1 to 1048576 triangles.` | A `maxTriangles` out of its range. |
 | `A distance field needs at least 2 samples along each axis.` | A `width`, `height` or `depth` below 2. |
 | `A distance field holds up to 33554432 samples. Split a larger world into several fields, or make the spacing larger.` | Too many samples together. |
 | `The spacing of a distance field must be above 0 and finite, and its origin finite.` | A `spacing` that is not above 0. |

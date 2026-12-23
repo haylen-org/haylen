@@ -9,6 +9,7 @@
 #include "3d/procedural/DistanceField3DBinding.hpp"
 #include "3d/procedural/Erosion3DBinding.hpp"
 #include "3d/procedural/MeshBooleans3DBinding.hpp"
+#include "3d/procedural/Metaballs3DBinding.hpp"
 #include "3d/procedural/SurfaceScatter3DBinding.hpp"
 #include "3d/procedural/TileGrid3DBinding.hpp"
 #include "3d/procedural/VoxelVolume3DBinding.hpp"
@@ -85,7 +86,7 @@ std::shared_ptr<FloatBuffer> Procedural3DBinding::toBuffer(std::span<const hayle
 }
 
 int Procedural3DBinding::open(lua_State* L) {
-    lua_createtable(L, 0, 17);
+    lua_createtable(L, 0, 20);
     DistanceField3DBinding::addFunctions(L);
     VoxelVolume3DBinding::addFunctions(L);
     Erosion3DBinding::addFunctions(L);
@@ -93,6 +94,7 @@ int Procedural3DBinding::open(lua_State* L) {
     TileGrid3DBinding::addFunctions(L);
     WaveFunctionCollapse3DBinding::addFunctions(L);
     MeshBooleans3DBinding::addFunctions(L);
+    Metaballs3DBinding::addFunctions(L);
     return 1;
 }
 
@@ -101,6 +103,7 @@ void Procedural3DBinding::install(lua_State* L) {
     VoxelVolume3DBinding::install(L);
     TileGrid3DBinding::install(L);
     WaveFunctionCollapse3DBinding::install(L);
+    Metaballs3DBinding::install(L);
     lua::Binding::preload(L, "haylen.procedural3d", &lua::Binding::native<&open>);
 }
 

@@ -73,6 +73,8 @@ int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options, const
 Mesh3D::Options Mesh3DBinding::readSettings(const lua::Options& fields, std::string& label) {
     Mesh3D::Options settings;
     fields.read("dynamic", settings.dynamic);
+    fields.read("written", settings.written);
+    fields.read("bounds", settings.bounds);
     fields.read("pickable", settings.pickable);
     fields.read("keepData", settings.keepData);
     fields.read("keepContent", settings.keepContent);
@@ -494,6 +496,28 @@ int Mesh3DBinding::getAttributes(lua_State* L) {
     return 1;
 }
 
+int Mesh3DBinding::getVertexBuffers(lua_State* L) {
+    const std::span<const haylen::graphics::Buffer> buffers = lua::Userdata::check<Mesh3D>(L, 1).getVertexBuffers();
+    lua_createtable(L, static_cast<int>(buffers.size()), 0);
+    for (std::size_t place = 0; place < buffers.size(); ++place) {
+        lua::Stack::push(L, buffers[place]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(place + 1));
+    }
+
+    return 1;
+}
+
+int Mesh3DBinding::getDrawArguments(lua_State* L) {
+    const haylen::graphics::Buffer& arguments = lua::Userdata::check<Mesh3D>(L, 1).getDrawArguments();
+    if (arguments.isValid()) {
+        lua::Stack::push(L, arguments);
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 1;
+}
+
 int Mesh3DBinding::getPool(lua_State* L) {
     MeshPool3D pool = lua::Userdata::check<Mesh3D>(L, 1).getPool();
     if (pool.isValid()) {
@@ -657,7 +681,7 @@ int Mesh3DBinding::getMorphTargetCount(lua_State* L) {
 }
 
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("keepData", &lua::Binding::method<&Mesh3D::hasKeptData>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("streamed", &lua::Binding::method<&Mesh3D::isStreamed>).property("loadedLevel", &lua::Binding::method<&Mesh3D::getLoadedLevel>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").method<&Mesh3D::requestLevel>("requestLevel").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).function("repeatSize", &lua::Binding::native<&repeatSize>).function("data", &lua::Binding::native<&readKeptData>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("written", &lua::Binding::method<&Mesh3D::isWritten>).property("vertexBuffers", &lua::Binding::native<&getVertexBuffers>).property("drawArguments", &lua::Binding::native<&getDrawArguments>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("keepData", &lua::Binding::method<&Mesh3D::hasKeptData>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("streamed", &lua::Binding::method<&Mesh3D::isStreamed>).property("loadedLevel", &lua::Binding::method<&Mesh3D::getLoadedLevel>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").method<&Mesh3D::requestLevel>("requestLevel").method<&Mesh3D::markWritten>("markWritten").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).function("repeatSize", &lua::Binding::native<&repeatSize>).function("data", &lua::Binding::native<&readKeptData>).install();
 }
 
 } // namespace haylen::lua::graphics3d

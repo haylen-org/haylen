@@ -133,6 +133,37 @@ wave:updateVertices({positions = {m.vec3(0, 1.5, 0)}, first = 3})
 wave:setBounds(m.box3d({0, 0, 0}, {1, 1.5, 0}))
 ```
 
+### Vertices that the GPU writes
+
+A compute program can move the vertices of a mesh, so nothing travels from the CPU. A mesh made with `dynamic = true` and `written = true` gives its vertex buffers to a [dispatch](../lua-api/graphics.md#graphicsdispatchprogram-options) as storage buffers. The CPU never sees those vertices, so the option `bounds` names the box around every place that they reach. A box that is too small makes the mesh vanish at the edge of the view. Each frame that writes the vertices calls `mesh:markWritten()`, so the shadows follow:
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local Cloth = {}
+
+function Cloth.load(cloth, data)
+    cloth.program = graphics.newComputeProgram(assets.shader('shaders/cloth.shader'), 'move')
+    cloth.mesh = graphics3d.newMesh(data, {dynamic = true, written = true, bounds = m.box3d({-2, -2, -2}, {2, 2, 2})})
+end
+
+function Cloth.update(cloth)
+    graphics.dispatch(cloth.program, {groups = {cloth.mesh.vertexCount // 64 + 1}, bindings = {cloth_vertices = cloth.mesh.vertexBuffers[1]}})
+    cloth.mesh:markWritten()
+end
+```
+
+The attributes of a vertex lie one after another in the order of `mesh.attributes`, in 32-bit floats: three for a position and a normal, four for a tangent and a color, and two for texture coordinates. A device without compute programs, such as WebGL2, refuses the option, so such a mesh needs another way there.
+
+A program that fills only a part of the mesh, such as a surface that grows and shrinks, also writes how much of it draws. Bind `mesh.drawArguments` as a storage buffer of `uint` and write the count of the indices, three for each triangle, into its first place. Leave the four places after it as they are. The GPU then draws that many, and the CPU never waits for the count. Several copies of the mesh, the views of both eyes of a headset, a mesh with a `drawRange` and a device without `indirectBuffers` draw every triangle instead, so make one mesh with one copy for each surface, and give the three corners of each triangle past the count one place, where it covers nothing.
+
+When the GPU loses its content, the mesh comes back with the vertices that it was made with and with all its triangles. Dispatch the program again after the event [`graphicsRestored`](../lua-api/graphics.md#events), or the mesh keeps that first shape. A program that runs in every frame needs nothing more.
+
+The [metaballs](procedural.md#balls-that-melt) work this way and bring the other way too.
+
 ## Skinned and morphed meshes
 
 A skinned mesh bends with the joints of a skeleton, such as a character that walks, and a mesh with morph targets moves its vertices toward shapes of its own, such as a face that smiles. The GPU does both in the vertex stage, so the vertex buffers keep the shape that the mesh was made in and each [instance](render-worlds.md#skinned-and-morphed-instances) of the mesh in a world takes a pose of its own. The morph targets move a vertex first, and the skin then bends the result.

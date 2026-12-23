@@ -69,6 +69,15 @@ TEST_F(Mesh3DTest, UpdatesADynamicMeshAndItsDrawRange) {
     EXPECT_EQ(lua("return tostring(mesh.drawRange)"), "nil");
 }
 
+// Only the GPU knows the vertices that a compute program writes, so the app says where they lie, and the program tells the draw how many of them count.
+TEST_F(Mesh3DTest, LetsAComputeProgramWriteTheVertices) {
+    fixture.runLua("square.dynamic, square.written, square.bounds = true, true, m.box3d({-4, -4, -4}, {4, 4, 4}) mesh = graphics3d.newMesh(square) mesh:markWritten()");
+    EXPECT_EQ(lua("return mesh.box.max.x .. ' ' .. #mesh.vertexBuffers .. ' ' .. mesh.drawArguments.size"), "4.0 1 20");
+
+    fixture.runLua("square.bounds = nil");
+    EXPECT_NE(lua("graphics3d.newMesh(square)").find("needs the option \"bounds\""), std::string::npos);
+}
+
 TEST_F(Mesh3DTest, AnswersWithClearSentencesForWrongMeshes) {
     EXPECT_NE(lua("graphics3d.newMesh({positions = {m.vec3(0, 0, 0)}, uvs = {}})").find("Unknown option \"uvs\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMesh({indices = {1, 2, 3}})").find("A mesh needs the positions of its vertices."), std::string::npos);

@@ -792,6 +792,9 @@ struct Renderer3D::State {
     struct IndexRange {
         std::uint32_t first = 0;
         std::uint32_t count = 0;
+
+        // The arguments of the indirect draw of a mesh whose indices the GPU counts, or no buffer.
+        gpu::Device::Buffer arguments{};
     };
 
     // An environment that the materials of the draws of a view reflect in place of the environment of the view, with its bake of the frame and the lights block of the view with the reflection of that environment, in a buffer of its own that the lit draws of those materials bind, and whether a draw of the frame lists it.
@@ -1842,6 +1845,7 @@ struct Renderer3D::State {
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
     [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
     std::size_t drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins);
+    void drawIndices(const IndexRange& range, int copies, bool oneView) const;
     void countDraw(std::size_t triangles) noexcept;
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
@@ -2784,7 +2788,9 @@ std::optional<Renderer3D::State::IndexRange> Renderer3D::State::getIndexRange(co
         return std::nullopt;
     }
 
-    return IndexRange{.first = mesh.getFirstIndex() + first, .count = end - first};
+    const graphics::Buffer& arguments = mesh.getDrawArguments();
+    const bool counted = arguments.isValid() && arguments.getUsage().indirect && end - first == mesh.getIndexCount();
+    return IndexRange{.first = mesh.getFirstIndex() + first, .count = end - first, .arguments = counted ? arguments.getGpuBuffer() : gpu::Device::Buffer{}};
 }
 
 const graphics::Shader& Renderer3D::State::getSurfaceShader(const Material3D& material) const noexcept {
@@ -2924,12 +2930,22 @@ std::size_t Renderer3D::State::drawRange(const Stream& stream, const Draw& draw,
     if (joins && draw.culling > 0) {
         gpu.drawIndirect(stream.culling.getDraw(draw.culling - 1));
     } else {
-        gpu.draw(static_cast<int>(range.first), static_cast<int>(range.count), copies);
+        drawIndices(range, copies, joins);
     }
 
     const auto instances = static_cast<std::size_t>(copies);
     countDraw(instances * (range.count / 3));
     return instances;
+}
+
+// The GPU counts the indices of one copy of a mesh that a compute program writes, in a pass of one view as every indirect draw. A draw of several copies takes every index, whose triangles past the count cover nothing.
+void Renderer3D::State::drawIndices(const IndexRange& range, int copies, bool oneView) const {
+    gpu::Device& gpu = device.getGpu();
+    if (oneView && copies == 1 && range.arguments.isValid()) {
+        gpu.drawIndirect({.arguments = range.arguments});
+    } else {
+        gpu.draw(static_cast<int>(range.first), static_cast<int>(range.count), copies);
+    }
 }
 
 void Renderer3D::State::countDraw(std::size_t triangles) noexcept {
@@ -8247,7 +8263,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         applied.ink = ink;
     }
 
-    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
+    drawIndices(*range, copies, getViews(view) == 1);
     countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 
@@ -9829,7 +9845,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
         applied.version = material.getVersion();
     }
 
-    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
+    drawIndices(*range, copies, getViews(view) == 1);
     countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 

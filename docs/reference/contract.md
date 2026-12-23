@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 285 of the contract.
+The engine follows version 286 of the contract.
 
 ## The context ai
 
@@ -11708,7 +11708,7 @@ In Lua: Booleans run on the workers of the task pool, where Lua never runs, and 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(boolean: object<Boolean3D>, owner: owner)` | `handle<Boolean>` | `frame` | `invalid`, `stale` | Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. |
+| `add(boolean: object<Boolean3D>, owner: owner)` | `handle<Boolean>` | `frame` | `invalid`, `stale` | Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. The object stays valid until the plugin that added it stops, also after its entry left, since a worker may still call it. |
 | `remove(boolean: handle<Boolean>)` | Nothing | `frame` | `stale` | Removes a boolean. |
 | `getLatest()` | `object<Boolean3D>` | `frame` | `notFound` | Returns the boolean that combines the meshes of the app, which is the one added last, such as one that a boolean of a plugin wraps. |
 

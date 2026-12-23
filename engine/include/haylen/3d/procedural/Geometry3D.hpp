@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -30,6 +31,9 @@ struct Geometry3D {
     [[nodiscard]] bool isEmpty() const noexcept {
         return indices.empty();
     }
+
+    // Adds a triangle between three vertices, besides one whose vertices share a place, which has no area.
+    void addTriangle(const std::array<std::uint32_t, 3>& vertices);
 
     // Gives every vertex whose normal is zero the mean normal of its triangles, weighted by their areas, or up where the triangles have no area.
     void completeNormals();

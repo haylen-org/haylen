@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, buildings of tiles that fit together, meshes that cut and join each other, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -324,6 +324,44 @@ A set of pieces can run into a corner where nothing fits. The generator then sta
 
 Names suit a set that an artist makes with rules in mind. The option `sample` suits a set that already has an example: paint a small [`TileGrid3D`](../lua-api/procedural3d.md#tilegrid3d), and the generator learns which pieces touch and how often each one appears. With `turned`, it also learns the sample as it looks from the other three sides.
 
+## Balls that melt
+
+Slime, lava, drops of water and soft monsters have no fixed form. Metaballs draw them as balls that pull at each other: a ball alone is a sphere, two balls that come near grow a bridge, and then they become one body. The engine walks through a grid of small cells and puts triangles where the pull of the balls reaches the surface.
+
+The function `procedural3d.newMetaballMesh` makes a mesh for balls that move. Give it a box that holds them, and call `update` in each frame that moves them:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local Lava = {}
+
+function Lava.load(scene, world)
+    scene.lava = procedural3d.newMetaballMesh({box = m.box3d({-2, 0, -2}, {2, 5, 2}), spacing = 0.08})
+    local material = graphics3d.newMaterial({baseColor = '#FFFFFFFF', roughness = 0.25})
+    world:add({mesh = scene.lava.mesh, materials = {material}})
+    scene.time = 0
+end
+
+function Lava.update(scene, dt)
+    scene.time = scene.time + dt
+    local balls = {{position = {0, 0.4, 0}, radius = 1, color = m.color(1, 0.1, 0.01)}}
+    for blob = 1, 5 do
+        local height = 2.4 + 2 * math.sin(scene.time * 0.5 + blob * 1.3)
+        balls[blob + 1] = {position = {math.sin(blob * 2) * 0.5, height, math.cos(blob * 2) * 0.5}, radius = 0.35, color = m.color(1, 0.6, 0.01)}
+    end
+
+    scene.lava:update(balls)
+end
+```
+
+The colors of the balls blend where they melt, and a material multiplies its own color by them. A ball with a `strength` below 0 carves the others instead, such as a bubble that opens in slime.
+
+A device with compute programs builds the surface on the GPU, so nothing but the balls travels there. Until those programs compiled, and on every other device, such as a browser with WebGL2, the worker threads build the same surface and upload it. The property `computed` tells whether the device has the programs. The mesh has room for `maxTriangles`, and triangles past it stay out, so raise it when parts of the surface are missing. The log says so once. Give each surface one instance of its own, since several copies of one mesh in a batch or a run draw the whole room of the mesh for each copy.
+
+A shape that never moves needs no such mesh. The function `procedural3d.metaballs` returns its triangles once, for a mesh, a collision shape or a file. Those triangles are the same to the bit on every platform, while the ones of the GPU are only for the screen.
+
 ## Cutting and joining meshes
 
 A level needs a window in a wall, a tunnel through a cliff or a column that grows out of the floor without a seam. A boolean makes them from meshes that already exist. The function `procedural3d.combine` joins two closed meshes with `'union'`, cuts one out of the other with `'subtract'` or keeps what both share with `'intersect'`.
@@ -403,12 +441,13 @@ The generators have their own costs:
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |
 | A scatter | The draws, which are the things for `'random'` and the area over the square of the `spacing` times the `attempts` for `'poisson'`. Each thing takes 64 bytes. |
+| Metaballs | The cells that the balls reach times the balls near each one. On the 16 threads of an Apple silicon Mac that ran other work too, 16 balls in 64000 cells took 2 milliseconds, and 64 balls in 512000 cells took 16. |
 | A boolean | The triangles of both meshes. Two meshes of 1000 triangles took 5 milliseconds on an Apple silicon Mac, and two of 16000 took 49. |
 | Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TileGrid3D`, `WaveFunctionCollapse3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TileGrid3D`, `WaveFunctionCollapse3D`, `Metaballs3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -422,6 +461,8 @@ DistanceField3D rock({.width = 41, .height = 41, .depth = 41, .origin = {-5.0F, 
 rock.apply({.shape = {.radius = 4.0F}});
 const auto mesh = haylen::graphics3d::MeshData3D::fromGeometry(SurfaceExtraction3D::extract(rock, {}));
 ```
+
+The class `graphics3d::MetaballMesh3D` keeps the surface of a `Metaballs3D` in a mesh on the GPU, as `procedural3d.newMetaballMesh` does.
 
 The class `graphics3d::MeshBooleans3D` combines meshes through a boolean of the registry `haylen.procedural3d.Booleans3D`. The function `combine` takes the one that the engine picks:
 

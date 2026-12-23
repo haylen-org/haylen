@@ -51,6 +51,12 @@ class Mesh3D final {
         bool dynamic = false;
         bool pickable = false;
 
+        // Whether compute programs write the vertices of a dynamic mesh, whose vertex buffers then also serve as storage buffers that code reads back. `markWritten` tells that a dispatch of the frame writes them. The CPU never sees those vertices, so such a mesh takes its bounds from `bounds`.
+        bool written = false;
+
+        // The box around the vertices in place of the one of the data, as `setBounds` gives it later.
+        std::optional<math::Box3D> bounds{};
+
         // Whether the mesh keeps its data on the CPU, which costs about as much memory as it takes on the GPU, for code that reads the mesh later, such as an export of it to a file. An update of a dynamic mesh changes that data too.
         bool keepData = false;
 
@@ -173,6 +179,12 @@ class Mesh3D final {
     [[nodiscard]] bool isDynamic() const noexcept;
     [[nodiscard]] bool isPickable() const noexcept;
 
+    // Whether compute programs write the vertices of the mesh.
+    [[nodiscard]] bool isWritten() const noexcept;
+
+    // The arguments that the renderer draws a mesh of the option `written` with, one record of five words for an indirect draw of indices, whose first word counts the indices and whose others stay as they are. A compute program that fills a part of the mesh writes that word, so the GPU draws as many triangles as it wrote and the CPU never reads the count. The word holds every index of the mesh when it is made and once a lost GPU device was replaced. The buffer is invalid for another mesh and for one with levels of detail or several submeshes. A draw of several copies, a view of both eyes, a mesh with a draw range and a device without `indirectBuffers` take every triangle of the mesh instead, so the program gives the triangles past its count one place for their corners.
+    [[nodiscard]] const graphics::Buffer& getDrawArguments() const noexcept;
+
     [[nodiscard]] bool hasKeptData() const noexcept;
 
     // The data of a mesh made with the option `keepData`, which any thread may read, or null. It stays as it is when an update changes the mesh, which then keeps new data.
@@ -211,7 +223,7 @@ class Mesh3D final {
     [[nodiscard]] std::span<const int> getStrides() const noexcept;
     [[nodiscard]] const graphics::Buffer& getIndexBuffer() const noexcept;
 
-    // The bytes of the vertices of a dynamic mesh in one of its vertex buffers as the GPU holds them, or nothing for another mesh, whose buffers `graphics::Device::readBuffer` reads back.
+    // The bytes of the vertices of a dynamic mesh in one of its vertex buffers as the GPU holds them, or nothing for another mesh and for one whose vertices compute programs write, whose buffers `graphics::Device::readBuffer` reads back.
     [[nodiscard]] std::span<const std::byte> getVertexBytes(std::size_t buffer) const noexcept;
 
     // The bytes of the indices of a dynamic mesh as the GPU holds them, up to a whole word, or nothing for another mesh.
@@ -267,6 +279,9 @@ class Mesh3D final {
     // Writes indices from the index at `firstIndex`, before the passes of the frame. Throws `std::logic_error` for a mesh that is not dynamic and `std::invalid_argument` for indices past the end of the mesh or that name a vertex past its last one.
     void updateIndices(graphics::Device& device, std::span<const std::uint32_t> values, std::uint32_t firstIndex);
 
+    // Tells that a dispatch of the frame writes the vertices of a mesh made with the option `written`, so the shadows and the views that keep what the mesh drew draw it again. Throws `std::logic_error` for another mesh.
+    void markWritten();
+
     // Takes the bytes on the GPU of a mesh that was made again from the same data, which every handle of this one then draws. Neither of them lies in a pool.
     void takeContent(const Mesh3D& made) const;
 
@@ -282,6 +297,9 @@ class Mesh3D final {
     explicit Mesh3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void checkPool(const MeshPool3D& pool, const MeshData3D& data, const Options& options);
+    static void checkWritten(graphics::Device& device, const Options& options);
+    [[nodiscard]] static std::pair<math::Box3D, math::Sphere3D> measureBox(const math::Box3D& box);
+    void makeDrawArguments(graphics::Device& device, const Options& options) const;
     void makeBuffers(graphics::Device& device, std::span<const std::vector<std::byte>> vertices, std::span<const std::byte> indices, const Options& options) const;
 
     // Writes the values of the attributes of every vertex of the data into the bytes of each vertex buffer, from the first vertex on, laid out as the mesh lays them.

@@ -71,7 +71,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves.",
+          "documentation": "Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. The object stays valid until the plugin that added it stops, also after its entry left, since a worker may still call it.",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [

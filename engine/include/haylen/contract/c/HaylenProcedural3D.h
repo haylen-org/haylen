@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `01ca58c332e747a033431a9ec199beaa34804c91cdfc5765f294ce13b71c2068`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `8488de5d45e43ed24bc2f946a0e57788e90715c40da6d2ff69878cb60c91742d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -57,7 +57,7 @@ static const char HAYLEN_PROCEDURAL3D_BOOLEANS3D_SERVICE[] = "haylen.procedural3
 
 // The booleans of meshes that plugins add, such as the optional built-in plugin `haylen.procedural3d.manifold`. The one added last combines the meshes of the app.
 typedef struct HaylenProcedural3DBooleans3DTable {
-    // Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves.
+    // Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. The object stays valid until the plugin that added it stops, also after its entry left, since a worker may still call it.
     HaylenResult (*add)(void* self, HaylenObject boolean, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a boolean.
     HaylenResult (*remove)(void* self, HaylenHandle boolean, HaylenError* error);

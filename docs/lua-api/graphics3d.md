@@ -2692,6 +2692,9 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `indexType` | string | `'uint16'` or `'uint32'`. |
 | `layout` | string | `'interleaved'` or `'separatePositions'`. |
 | `dynamic` | boolean | Whether it takes new vertices and indices. |
+| `written` | boolean | Whether compute programs write its vertices. |
+| `vertexBuffers` | list of [`Buffer`](graphics.md#buffer) | The buffers with its vertices, one for the layout `'interleaved'` and two for `'separatePositions'`, or those of its pool. |
+| `drawArguments` | [`Buffer`](graphics.md#buffer) | The five 32-bit integers that draw a mesh made with `written`, whose first one counts the indices that the draw takes, or `nil` for another mesh and for one with levels of detail or several submeshes. |
 | `pickable` | boolean | Whether it keeps its triangles on the CPU for [`mesh:raycast`](#meshraycastray) and [`world:raycast`](#worldraycastray-options). |
 | `keepData` | boolean | Whether it keeps its data on the CPU for [`mesh:data`](#meshdata). |
 | `shadowVolume` | boolean | Whether it keeps the shadow volume that lights of the shadow method `'volume'` extrude. |
@@ -2718,7 +2721,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `keepData`, `keepContent`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `written`, `bounds`, `pickable`, `keepData`, `keepContent`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2740,6 +2743,8 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `generateNormals` | number | none | Generates the normals with this smoothing angle in radians, from 0 to pi. |
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
+| `written` | boolean | `false` | Whether compute programs write the vertices of a dynamic mesh, whose `vertexBuffers` then bind as storage buffers, as the [meshes guide](../3d/meshes.md#vertices-that-the-gpu-writes) shows. It needs `bounds` and takes no `pool`, `pickable` or `keepData`. |
+| `bounds` | [`Box3D`](math.md#box3d) | the box around the positions | The box around the vertices, which decides whether a view and its shadows draw the mesh. A mesh with `written` needs it, since only the GPU knows its vertices. |
 | `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates, indices, skin and morph targets on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
 | `keepData` | boolean | `false` | Whether the mesh keeps its data on the CPU for [`mesh:data`](#meshdata) and for the export of its nodes, which costs about as much memory as the mesh takes on the GPU. The updates of a dynamic mesh change that data too. |
 | `keepContent` | boolean | `true` | Whether the engine keeps a compressed copy of the bytes of the mesh, which brings it back after the [GPU lost it](../graphics/rhi.md#the-app-goes-on). Without it, the mesh draws nothing from then on, and the app makes it again when [`graphicsRestored`](graphics.md#events) comes. A dynamic mesh always comes back. |
@@ -2822,6 +2827,18 @@ local graphics3d = require('haylen.graphics3d')
 
 local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}, dynamic = true})
 mesh:updateIndices({1, 3, 2})
+```
+
+### mesh:markWritten()
+
+Tells the renderer that a dispatch of this frame writes the vertices of a mesh made with `written`, so its shadows and the views that keep their image draw it again. Another mesh raises `No compute program writes the vertices of the mesh. Make the mesh with "written" set to true.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local cloth = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true, written = true, bounds = m.box3d({-1, -1, -1}, {2, 2, 1})})
+cloth:markWritten()
 ```
 
 ### mesh:setBounds(box)
@@ -7094,6 +7111,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A vertex animation bakes at a finite number of frames per second above 0.` | Raised by `graphics3d.bakeVertexAnimationAsync` for another `framesPerSecond`. |
 | `The model "<name>" has no node named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a `node` that the model lacks. |
 | `The model "<name>" has <count> nodes named "<name>", so the name tells none of them. Rename the node in the source of the model, so no other node has its name.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a `node` whose name several nodes have. |
+| `This device runs no compute programs, so none writes the vertices of a mesh. Make the mesh without the option "written".` | Raised by `graphics3d.newMesh` with `written` on a device without compute programs, such as WebGL2. |
+| `A mesh whose vertices a compute program writes needs the option "dynamic" and takes no "pool", "pickable" or "keepData".` | Raised by `graphics3d.newMesh` with `written` beside one of them. |
+| `A mesh whose vertices a compute program writes needs the option "bounds", the box around every vertex that the program writes, since only the GPU knows them.` | Raised by `graphics3d.newMesh` with `written` and without `bounds`. |
 | `The model "<name>" has no clip named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a name of `clips` or `heldClips` that the model lacks. |
 | `The model "<name>" has no clips to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model without animations. |
 | `The model "<name>" shows no mesh to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model whose scene shows no triangles. |

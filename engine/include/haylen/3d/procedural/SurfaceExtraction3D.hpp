@@ -35,11 +35,7 @@ class SurfaceExtraction3D final {
   private:
     using Cells = DistanceField3D::Cells;
 
-    class MarchingCubes;
     class SurfaceNets;
-
-    // A surface through a sample itself gives several vertices one place, and the triangles between them, which have no area, stay out.
-    static void addTriangle(Geometry3D& geometry, const std::array<std::uint32_t, 3>& vertices);
 };
 
 } // namespace haylen::procedural3d

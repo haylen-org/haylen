@@ -3,6 +3,7 @@
 #include <bit>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
+#include "haylen/3d/procedural/Metaballs3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
 #include "haylen/3d/procedural/SurfaceScatter3D.hpp"
 #include "haylen/3d/procedural/TileGrid3D.hpp"
@@ -18,6 +20,7 @@
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/3d/procedural/WaveFunctionCollapse3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/PoissonDisk3D.hpp"
@@ -114,6 +117,21 @@ class GeneratorHashes3DTest : public ::testing::Test {
         return hash.getValue();
     }
 
+    // Balls on a spiral that leaves the box, every fourth of which carves the others.
+    static std::uint64_t hashMetaballs() {
+        std::vector<Metaballs3D::Ball> balls;
+        for (int ball = 0; ball < 24; ++ball) {
+            const auto step = static_cast<float>(ball);
+            balls.push_back({.position = {0.09F * step - 1.0F, 0.31F * static_cast<float>(ball % 7) - 0.9F, 0.23F * static_cast<float>(ball % 11) - 1.1F}, .radius = 0.25F + 0.02F * static_cast<float>(ball % 5), .strength = ball % 4 == 3 ? -0.7F : 1.0F, .color = {0.04F * step, 0.5F, 1.0F - 0.04F * step, 1.0F}});
+        }
+
+        core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+        Metaballs3D metaballs({.box = {.min = {-1.3F, -1.3F, -1.3F}, .max = {1.3F, 1.3F, 1.3F}}, .spacing = 0.07F});
+        Geometry3D geometry;
+        metaballs.build(balls, jobs, geometry);
+        return hashGeometry(geometry);
+    }
+
     static std::uint64_t hashPoissonPoints() {
         math::Random random(18);
         core::Fnv1a<std::uint64_t> hash;
@@ -196,6 +214,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"erosion", 11247796265540141460U, [] { return hashErosion(); }},
         {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
         {"booleans", 8652213577118404526U, [] { return hashBooleans(); }},
+        {"metaballs", 10856973190681683852U, [] { return hashMetaballs(); }},
         {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},
         {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},

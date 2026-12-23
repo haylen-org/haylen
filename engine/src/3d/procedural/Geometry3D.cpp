@@ -4,6 +4,15 @@
 
 namespace haylen::procedural3d {
 
+void Geometry3D::addTriangle(const std::array<std::uint32_t, 3>& vertices) {
+    const math::Vec3 first = positions[vertices[0]];
+    const math::Vec3 second = positions[vertices[1]];
+    const math::Vec3 third = positions[vertices[2]];
+    if (first != second && second != third && third != first) {
+        indices.insert(indices.end(), vertices.begin(), vertices.end());
+    }
+}
+
 void Geometry3D::completeNormals() {
     std::vector<bool> missing(normals.size());
     bool any = false;

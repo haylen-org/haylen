@@ -194,6 +194,31 @@ TEST_F(Procedural3DTest, ScattersOverAGroundAndOverAMesh) {
     EXPECT_NE(lua("procedural3d.scatter({})").find("A scatter stands on a \"mesh\" or on a \"ground\", one of the two."), std::string::npos);
 }
 
+// Drops move in every frame on a mesh that a compute program or the task pool fills, and a statue of balls builds once.
+TEST_F(Procedural3DTest, MeltsBallsThatMove) {
+    // clang-format off
+    fixture.runLua(R"(
+        balls = {{position = {-0.4, 0, 0}, color = '#FFFF0000'}, {position = {0.4, 0, 0}, radius = 0.6}}
+        numbers = require('haylen.collections').newFloatBuffer(16)
+        numbers:set(1, {-0.4, 0, 0, 0.5, 1, 1, 0, 0, 0.4, 0, 0, 0.6, 1, 1, 1, 1})
+        melted, same = procedural3d.metaballs(balls), procedural3d.metaballs(numbers, {reach = 2})
+        later = procedural3d.metaballsAsync(balls)
+        drops, still = procedural3d.newMetaballMesh({spacing = 0.2}), procedural3d.newMetaballMesh({box = m.box3d({-1, -1, -1}, {1, 1, 1}), maxTriangles = 5000, compute = false})
+        drops:update(balls) still:update(numbers)
+    )");
+    // clang-format on
+    await("later");
+    fixture.runLua("drops:update(balls)");
+    EXPECT_EQ(lua("return tostring(melted.vertexCount > 500) .. ' ' .. tostring(same.vertexCount == melted.vertexCount) .. ' ' .. tostring(done[1].vertexCount == melted.vertexCount) .. ' ' .. tostring(melted:has('color')) .. ' ' .. tostring(procedural3d.metaballs({}))"), "true true true true nil");
+    EXPECT_EQ(lua("return tostring(drops.computed and drops.mesh.written and drops.mesh.drawRange == nil) .. ' ' .. tostring(still.computed) .. ' ' .. still.maxTriangles .. ' ' .. still.mesh.vertexCount .. ' ' .. tostring(still.mesh.drawRange.indexCount > 500)"), "true false 5000 15000 true");
+
+    fixture.runLua("still:update({})");
+    EXPECT_EQ(lua("return still.mesh.drawRange.indexCount"), "0");
+    EXPECT_NE(lua("still:update({{radius = 0}})").find("The ball 1 of the metaballs needs a finite position and strength and a radius above 0."), std::string::npos);
+    EXPECT_NE(lua("still:update({{size = 1}})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.newMetaballMesh({maxTriangles = 0})").find("The mesh of metaballs holds from 1 to 1048576 triangles."), std::string::npos);
+}
+
 // An app without the plugin reads which key of its `haylen.json` brings it.
 TEST_F(Procedural3DTest, NamesThePluginThatCombinesMeshes) {
     fixture.runLua("box = require('haylen.graphics3d').primitives.box()");

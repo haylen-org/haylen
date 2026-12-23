@@ -9,197 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "3d/procedural/MarchingCubes3D.hpp"
+
 namespace haylen::procedural3d {
-
-// Walks the cells layer by layer and shares each vertex between the cells around its edge, which it finds in the edges of the two planes of samples around the layer.
-class SurfaceExtraction3D::MarchingCubes final {
-  public:
-    MarchingCubes(const DistanceField3D& source, const Cells& range, float value) : field(source), cells(range), level(value), columns(range.end.x - range.first.x + 1) {
-        const std::size_t samples = static_cast<std::size_t>(columns) * static_cast<std::size_t>(range.end.y - range.first.y + 1);
-        for (std::vector<Edges>& plane : planes) {
-            plane.assign(samples, kNoEdges);
-        }
-    }
-
-    [[nodiscard]] Geometry3D build() {
-        for (int z = cells.first.z; z < cells.end.z; ++z) {
-            for (int y = cells.first.y; y < cells.end.y; ++y) {
-                for (int x = cells.first.x; x < cells.end.x; ++x) {
-                    addCell(x, y, z);
-                }
-            }
-
-            std::swap(planes[0], planes[1]);
-            std::ranges::fill(planes[1], kNoEdges);
-        }
-
-        geometry.completeNormals();
-        return std::move(geometry);
-    }
-
-  private:
-    static constexpr std::uint32_t kNoVertex = std::numeric_limits<std::uint32_t>::max();
-    static constexpr int kCorners = 8;
-    static constexpr int kEdges = 12;
-
-    // The vertices on the edges that leave a sample along each axis.
-    using Edges = std::array<std::uint32_t, 3>;
-    static constexpr Edges kNoEdges{kNoVertex, kNoVertex, kNoVertex};
-
-    // The corners of a cell carry their steps along x, y and z in their three bits. An edge runs from its corner along its axis.
-    struct Edge {
-        int corner = 0;
-        int axis = 0;
-    };
-
-    // The corners of the six faces of a cell, each in the order that runs counter-clockwise seen from outside the cell.
-    static constexpr std::array<std::array<int, 4>, 6> kFaces{{{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}}};
-
-    // The edges that the triangles of a cell take, three for each triangle, for one choice of the corners inside the solid.
-    struct Case {
-        std::array<std::uint8_t, 36> edges{};
-        int count = 0;
-    };
-
-    [[nodiscard]] static constexpr int findEdge(int from, int to) {
-        const int axis = (from ^ to) == 1 ? 0 : ((from ^ to) == 2 ? 1 : 2);
-        return axis * 4 + getPlaceOnAxis(std::min(from, to), axis);
-    }
-
-    // The place of a corner among the four that start an edge along the axis.
-    [[nodiscard]] static constexpr int getPlaceOnAxis(int corner, int axis) {
-        const int x = corner & 1;
-        const int y = (corner >> 1) & 1;
-        const int z = (corner >> 2) & 1;
-        if (axis == 0) {
-            return y + z * 2;
-        }
-
-        return axis == 1 ? x + z * 2 : x + y * 2;
-    }
-
-    [[nodiscard]] static constexpr Edge getEdge(int edge) {
-        const int axis = edge / 4;
-        for (int corner = 0; corner < kCorners; ++corner) {
-            if (((corner >> axis) & 1) == 0 && getPlaceOnAxis(corner, axis) == edge % 4) {
-                return {corner, axis};
-            }
-        }
-
-        return {};
-    }
-
-    // The surface crosses each face of a cell in lines that part the corners inside the solid from the others. Every run of inside corners around the face takes a line of its own, a rule that both cells of the face follow, so their triangles meet without a crack. The lines of the six faces join into loops, and each loop becomes a fan of triangles.
-    [[nodiscard]] static constexpr Case makeCase(unsigned inside) {
-        std::array<int, kEdges> next{};
-        next.fill(-1);
-        for (const std::array<int, 4>& face : kFaces) {
-            for (std::size_t side = 0; side < 4; ++side) {
-                const int corner = face[side];
-                const int previous = face[(side + 3) % 4];
-                if (((inside >> corner) & 1U) == 0 || ((inside >> previous) & 1U) != 0) {
-                    continue;
-                }
-
-                std::size_t last = side;
-                while (((inside >> face[(last + 1) % 4]) & 1U) != 0) {
-                    ++last;
-                }
-                next[static_cast<std::size_t>(findEdge(previous, corner))] = findEdge(face[last % 4], face[(last + 1) % 4]);
-            }
-        }
-
-        Case result;
-        for (int start = 0; start < kEdges; ++start) {
-            if (next[static_cast<std::size_t>(start)] < 0) {
-                continue;
-            }
-
-            int second = std::exchange(next[static_cast<std::size_t>(start)], -1);
-            int third = std::exchange(next[static_cast<std::size_t>(second)], -1);
-            while (third != start) {
-                for (const int edge : {start, second, third}) {
-                    result.edges[static_cast<std::size_t>(result.count++)] = static_cast<std::uint8_t>(edge);
-                }
-
-                second = third;
-                third = std::exchange(next[static_cast<std::size_t>(second)], -1);
-            }
-        }
-
-        return result;
-    }
-
-    [[nodiscard]] static constexpr std::array<Case, 256> makeCases() {
-        std::array<Case, 256> cases{};
-        for (unsigned inside = 0; inside < cases.size(); ++inside) {
-            cases[inside] = makeCase(inside);
-        }
-
-        return cases;
-    }
-
-    [[nodiscard]] static constexpr std::array<Edge, kEdges> makeEdges() {
-        std::array<Edge, kEdges> edges{};
-        for (int edge = 0; edge < kEdges; ++edge) {
-            edges[static_cast<std::size_t>(edge)] = getEdge(edge);
-        }
-
-        return edges;
-    }
-
-    void addCell(int x, int y, int z) {
-        static constexpr std::array<Case, 256> kCases = makeCases();
-        static constexpr std::array<Edge, kEdges> kEdgeList = makeEdges();
-        unsigned inside = 0;
-        for (int corner = 0; corner < kCorners; ++corner) {
-            const float distance = field.getSample(x + (corner & 1), y + ((corner >> 1) & 1), z + ((corner >> 2) & 1));
-            inside |= (distance < level ? 1U : 0U) << corner;
-        }
-
-        const Case& shape = kCases[inside];
-        for (int triangle = 0; triangle < shape.count; triangle += 3) {
-            std::array<std::uint32_t, 3> vertices{};
-            for (std::size_t corner = 0; corner < 3; ++corner) {
-                const Edge& edge = kEdgeList[shape.edges[static_cast<std::size_t>(triangle) + corner]];
-                vertices[corner] = findVertex(x + (edge.corner & 1), y + ((edge.corner >> 1) & 1), z + ((edge.corner >> 2) & 1), edge.axis, z);
-            }
-
-            addTriangle(geometry, vertices);
-        }
-    }
-
-    [[nodiscard]] std::uint32_t findVertex(int x, int y, int z, int axis, int layer) {
-        const std::size_t sample = static_cast<std::size_t>(y - cells.first.y) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(x - cells.first.x);
-        std::uint32_t& vertex = planes[static_cast<std::size_t>(z - layer)][sample][static_cast<std::size_t>(axis)];
-        if (vertex == kNoVertex) {
-            vertex = addVertex({x, y, z}, {x + (axis == 0 ? 1 : 0), y + (axis == 1 ? 1 : 0), z + (axis == 2 ? 1 : 0)});
-        }
-
-        return vertex;
-    }
-
-    [[nodiscard]] std::uint32_t addVertex(const spatial3d::Cell& from, const spatial3d::Cell& to) {
-        const float start = field.getSample(from.x, from.y, from.z) - level;
-        const float end = field.getSample(to.x, to.y, to.z) - level;
-        const float share = start / (start - end);
-        const math::Vec3 gradient = math::Vec3::lerp(field.getGradient(from.x, from.y, from.z), field.getGradient(to.x, to.y, to.z), share);
-        geometry.positions.push_back(math::Vec3::lerp(field.getPlace(from.x, from.y, from.z), field.getPlace(to.x, to.y, to.z), share));
-        geometry.normals.push_back(gradient.isZero() ? gradient : gradient.getNormalized());
-        if (field.hasColors()) {
-            geometry.colors.push_back(math::Color::lerp(field.getColor(from.x, from.y, from.z), field.getColor(to.x, to.y, to.z), share));
-        }
-
-        return static_cast<std::uint32_t>(geometry.positions.size() - 1);
-    }
-
-    const DistanceField3D& field;
-    Cells cells;
-    float level;
-    int columns;
-    std::array<std::vector<Edges>, 2> planes{};
-    Geometry3D geometry{};
-};
 
 // Puts a vertex in the middle of the crossings of each cell and a quad around each edge that the surface crosses, between the vertices of the four cells around it. The cells before the region give the quads of its first edges their other vertices, so regions side by side share no quad and leave no gap.
 class SurfaceExtraction3D::SurfaceNets final {
@@ -346,8 +158,8 @@ class SurfaceExtraction3D::SurfaceNets final {
         const float first = math::Vec3::distanceSquared(geometry.positions[corners[0]], geometry.positions[corners[2]]);
         const float second = math::Vec3::distanceSquared(geometry.positions[corners[1]], geometry.positions[corners[3]]);
         const std::size_t start = first <= second ? 0 : 1;
-        addTriangle(geometry, {corners[start], corners[start + 1], corners[start + 2]});
-        addTriangle(geometry, {corners[start], corners[start + 2], corners[(start + 3) % 4]});
+        geometry.addTriangle({corners[start], corners[start + 1], corners[start + 2]});
+        geometry.addTriangle({corners[start], corners[start + 2], corners[(start + 3) % 4]});
     }
 
     const DistanceField3D& field;
@@ -358,15 +170,6 @@ class SurfaceExtraction3D::SurfaceNets final {
     std::array<std::vector<std::uint32_t>, 2> layers{};
     Geometry3D geometry{};
 };
-
-void SurfaceExtraction3D::addTriangle(Geometry3D& geometry, const std::array<std::uint32_t, 3>& vertices) {
-    const math::Vec3 first = geometry.positions[vertices[0]];
-    const math::Vec3 second = geometry.positions[vertices[1]];
-    const math::Vec3 third = geometry.positions[vertices[2]];
-    if (first != second && second != third && third != first) {
-        geometry.indices.insert(geometry.indices.end(), vertices.begin(), vertices.end());
-    }
-}
 
 Geometry3D SurfaceExtraction3D::extract(const DistanceField3D& field, const Options& options) {
     if (!std::isfinite(options.level)) {
@@ -379,7 +182,9 @@ Geometry3D SurfaceExtraction3D::extract(const DistanceField3D& field, const Opti
     }
 
     if (options.method == Method::MarchingCubes) {
-        return MarchingCubes(field, *cells, options.level).build();
+        Geometry3D geometry;
+        MarchingCubes3D(field, *cells, options.level, geometry).build();
+        return geometry;
     }
 
     return SurfaceNets(field, *cells, options.level).build();

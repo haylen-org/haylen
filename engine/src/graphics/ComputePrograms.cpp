@@ -89,8 +89,12 @@ ComputeProgram::Dispatch ComputePrograms::bind(const ComputeProgram& program, st
 }
 
 void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_list<Named> named, int groups) {
+    dispatch(program, named, std::array{groups, 1, 1});
+}
+
+void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_list<Named> named, const std::array<int, 3>& groups) {
     ComputeProgram::Dispatch made = bind(program, named);
-    made.groups = {groups, 1, 1};
+    made.groups = groups;
     composer.dispatch(program, made);
 }
 

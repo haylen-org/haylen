@@ -19,6 +19,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/LifetimeTests.cpp"
   "${haylen_tests_dir}/gpu/Material3DTests.cpp"
   "${haylen_tests_dir}/gpu/MemoryTrimTests.cpp"
+  "${haylen_tests_dir}/gpu/MetaballMesh3DTests.cpp"
   "${haylen_tests_dir}/gpu/NativeScopeTests.cpp"
   "${haylen_tests_dir}/gpu/NativeSurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/PassTests.cpp"
