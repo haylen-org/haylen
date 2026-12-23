@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "2d/graphics/PathTessellation.hpp"
+#include "haylen/math/Math.hpp"
 #include "math/CurveFlattener.hpp"
 
 namespace haylen::graphics2d {
@@ -37,9 +38,9 @@ class Path::Flattener final {
         from = point;
     }
 
-    // Every step of an arc turns by the angle whose chord strays from the circle by the tolerance.
+    // Every step of an arc turns by the angle whose chord strays from the circle by the tolerance. An arc of whole turns ends exactly at its first point, since an end that the rounding of its angle moved past that point would close with an edge that runs back over the first one.
     void arc(const Arc& part) {
-        const math::Vec2 first = part.center + math::Vec2{std::cos(part.startAngle), std::sin(part.startAngle)} * part.radius;
+        const math::Vec2 first = getPoint(part, part.startAngle);
         if (!active) {
             from = first;
         }
@@ -49,10 +50,12 @@ class Path::Flattener final {
 
         const float share = part.radius > 0.0F ? std::min(tolerance / part.radius, 1.0F) : 1.0F;
         const int count = math::CurveFlattener::getSteps(std::fabs(part.sweep) / (2.0F * std::acos(1.0F - share)));
-        for (int step = 1; step <= count; ++step) {
-            const float angle = part.startAngle + part.sweep * static_cast<float>(step) / static_cast<float>(count);
-            add(part.center + math::Vec2{std::cos(angle), std::sin(angle)} * part.radius);
+        for (int step = 1; step < count; ++step) {
+            add(getPoint(part, part.startAngle + part.sweep * static_cast<float>(step) / static_cast<float>(count)));
         }
+
+        const bool turnsWhole = std::fabs(part.sweep) > math::Math::kPi && std::fabs(std::remainder(part.sweep, math::Math::kTau)) < kTurnRounding;
+        add(turnsWhole ? first : getPoint(part, part.startAngle + part.sweep));
     }
 
     // A closed outline drops its last point when it returns to the first, and the next line starts from the first point again.
@@ -85,6 +88,13 @@ class Path::Flattener final {
     }
 
   private:
+    // How far in radians a sweep may stray from whole turns by the rounding of the angles that an app takes it from.
+    static constexpr float kTurnRounding = 1.0e-5F;
+
+    [[nodiscard]] static math::Vec2 getPoint(const Arc& arc, float angle) noexcept {
+        return arc.center + math::Vec2{std::cos(angle), std::sin(angle)} * arc.radius;
+    }
+
     void begin() {
         if (active) {
             return;
@@ -114,15 +124,13 @@ Path::Path() : tessellation(std::make_unique<PathTessellation>()) {}
 
 Path::~Path() = default;
 
-Path::Path(const Path& other) : verbs(other.verbs), points(other.points), arcs(other.arcs), current(other.current), start(other.start), hasCurrent(other.hasCurrent), open(other.open), tessellation(std::make_unique<PathTessellation>()) {}
+Path::Path(const Path& other) : verbs(other.verbs), points(other.points), arcs(other.arcs), hasCurrent(other.hasCurrent), open(other.open), tessellation(std::make_unique<PathTessellation>()) {}
 
 // The tessellation stays with the path it belongs to, and builds again on its next draw only if the commands it takes differ.
 Path& Path::operator=(const Path& other) {
     verbs = other.verbs;
     points = other.points;
     arcs = other.arcs;
-    current = other.current;
-    start = other.start;
     hasCurrent = other.hasCurrent;
     open = other.open;
     return *this;
@@ -144,8 +152,6 @@ void Path::moveTo(math::Vec2 point) {
     requireFinite(point);
     verbs.push_back(Verb::Move);
     points.push_back(point);
-    current = point;
-    start = point;
     hasCurrent = true;
     open = true;
 }
@@ -155,7 +161,6 @@ void Path::lineTo(math::Vec2 point) {
     requireCurrent();
     verbs.push_back(Verb::Line);
     points.push_back(point);
-    current = point;
     open = true;
 }
 
@@ -165,7 +170,6 @@ void Path::quadraticTo(math::Vec2 control, math::Vec2 point) {
     requireCurrent();
     verbs.push_back(Verb::Quadratic);
     points.insert(points.end(), {control, point});
-    current = point;
     open = true;
 }
 
@@ -176,7 +180,6 @@ void Path::cubicTo(math::Vec2 first, math::Vec2 second, math::Vec2 point) {
     requireCurrent();
     verbs.push_back(Verb::Cubic);
     points.insert(points.end(), {first, second, point});
-    current = point;
     open = true;
 }
 
@@ -190,12 +193,6 @@ void Path::arc(math::Vec2 center, float radius, float startAngle, float sweep) {
     verbs.push_back(Verb::Arc);
     arcs.push_back({.center = center, .radius = radius, .startAngle = startAngle, .sweep = sweep});
 
-    if (!open) {
-        start = center + math::Vec2{std::cos(startAngle), std::sin(startAngle)} * radius;
-    }
-
-    const float end = startAngle + sweep;
-    current = center + math::Vec2{std::cos(end), std::sin(end)} * radius;
     hasCurrent = true;
     open = true;
 }
@@ -206,7 +203,6 @@ void Path::close() {
     }
 
     verbs.push_back(Verb::Close);
-    current = start;
     open = false;
 }
 
@@ -214,8 +210,6 @@ void Path::clear() noexcept {
     verbs.clear();
     points.clear();
     arcs.clear();
-    current = {};
-    start = {};
     hasCurrent = false;
     open = false;
 }

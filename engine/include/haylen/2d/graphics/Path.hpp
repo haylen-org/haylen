@@ -31,7 +31,7 @@ class Path final {
         Close,
     };
 
-    // A part of the circle around the center, from the start angle, measured clockwise from the x axis, turning clockwise by the sweep, or counterclockwise when the sweep is negative.
+    // A part of the circle around the center, from the start angle, measured clockwise from the x axis, turning clockwise by the sweep, or counterclockwise when the sweep is negative. A sweep of whole turns ends exactly at the first point.
     struct Arc {
         math::Vec2 center{};
         float radius = 0.0F;
@@ -106,9 +106,7 @@ class Path final {
     std::vector<math::Vec2> points;
     std::vector<Arc> arcs;
 
-    // Where the next line starts and where the open outline started, and whether there is a point to continue from.
-    math::Vec2 current{};
-    math::Vec2 start{};
+    // Whether there is a point to continue from, and whether an outline is open.
     bool hasCurrent = false;
     bool open = false;
     std::unique_ptr<PathTessellation> tessellation;

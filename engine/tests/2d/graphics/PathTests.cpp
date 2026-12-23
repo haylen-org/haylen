@@ -147,6 +147,35 @@ TEST(PathCommand2DTest, FlattensCurvesAndArcsWithinTheTolerance) {
     EXPECT_EQ(outlines.points.back(), (haylen::math::Vec2{200.0F, 0.0F}));
 }
 
+// A circle closes at its first point whatever its radius, its center, its start and its direction, so its edges turn one way all around and the closing edge never runs back over the first one.
+TEST(PathCommand2DTest, ClosesWholeTurnsAtTheirFirstPoint) {
+    Path path;
+    Path::Outlines outlines;
+    for (const haylen::math::Vec2 center : {haylen::math::Vec2{0.0F, 0.0F}, haylen::math::Vec2{420.0F, 150.0F}}) {
+        for (const float direction : {1.0F, -1.0F}) {
+            for (int size = 1; size <= 200; ++size) {
+                const float radius = static_cast<float>(size) * 0.37F;
+                path.clear();
+                path.arc(center, radius, static_cast<float>(size % 7), direction * haylen::math::Math::kTau);
+                path.close();
+                path.flatten(0.25F, outlines);
+                ASSERT_EQ(outlines.counts.size(), 1U) << radius;
+
+                const std::size_t count = outlines.points.size();
+                int turned = 0;
+                for (std::size_t index = 0; index < count; ++index) {
+                    const haylen::math::Vec2 corner = outlines.points[(index + 1) % count];
+                    const haylen::math::Vec2 before = corner - outlines.points[index];
+                    const haylen::math::Vec2 after = outlines.points[(index + 2) % count] - corner;
+                    turned += haylen::math::Vec2::cross(before, after) * direction > 0.0F ? 1 : 0;
+                }
+
+                EXPECT_EQ(turned, static_cast<int>(count)) << radius;
+            }
+        }
+    }
+}
+
 // A line after a close starts a new outline at the start of the one that closed, an arc joins the point before it with a line, an outline without a line drops, and commands without a point to continue from or with values that cannot draw throw.
 TEST(PathCommand2DTest, StartsOutlinesClosesThemAndRejectsMisuse) {
     Path path;
