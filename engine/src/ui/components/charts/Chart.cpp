@@ -267,8 +267,9 @@ void Chart::measureRanges() {
         low = 0.0;
         high = 1.0;
     } else if (low == high) {
-        low -= 0.5;
-        high += 0.5;
+        const double spread = getSpread(low);
+        low -= spread * 0.5;
+        high += spread * 0.5;
     }
 
     domain = {.low = low, .high = high};
@@ -308,8 +309,13 @@ void Chart::measureRanges() {
 
     range = {.low = minimum ? static_cast<double>(*minimum) : bottom, .high = maximum ? static_cast<double>(*maximum) : top};
     if (range.high <= range.low) {
-        range.high = range.low + 1.0;
+        range.high = range.low + getSpread(range.low);
     }
+}
+
+// Values far from zero, such as a time in nanoseconds, take a range wide enough for the precision of a number of that size.
+double Chart::getSpread(double value) noexcept {
+    return std::max(1.0, std::fabs(value) * 1.0e-6);
 }
 
 bool Chart::hasType(SeriesType type) const noexcept {

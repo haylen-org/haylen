@@ -134,6 +134,7 @@ class Chart final : public Component {
 
     void countBins();
     void measureRanges();
+    [[nodiscard]] static double getSpread(double value) noexcept;
     [[nodiscard]] bool hasType(SeriesType type) const noexcept;
     [[nodiscard]] bool isPointsOnly() const noexcept;
     [[nodiscard]] std::size_t getSlotCount() const noexcept;
