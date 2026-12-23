@@ -615,4 +615,4 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | `The scatter placed more instances than a float buffer holds. Scatter a smaller region.` | Raised by `terrain:scatter` over a very large region with a small `spacing`. |
 | `Terrain tiles keep at most <limit> tiles around the viewer, so the "unloadRadius" of tiles of <size> meters reaches too far.` | Raised by `terrain3d.newTiles`. |
 | `The viewer of terrain tiles must be a finite point.` | Raised by `tiles:update`. |
-| `The terrain of a tile takes the options that the tiles give it.` | Raised when a tile gets a terrain of another size or resolution than the one that `tiles:newTile` makes. |
+| `The terrain of a tile takes the options that the tiles give it.` | Raised when a tile gets a terrain of another size, resolution or place than the one that `tiles:newTile` makes for its column and row. |

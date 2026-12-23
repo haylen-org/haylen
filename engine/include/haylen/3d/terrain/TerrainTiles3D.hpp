@@ -60,7 +60,7 @@ class TerrainTiles3D final {
 
     [[nodiscard]] bool isWanted(Key key) const noexcept;
 
-    // Places the terrain of a tile that the streaming waits for, which the tiles then share with the app and move to its place in the grid, and returns it. Throws `std::invalid_argument` for a tile that it does not wait for, such as one it let go while it loaded, or a missing terrain or one whose options besides the position are not those of the tile.
+    // Places the terrain of a tile that the streaming waits for, which the tiles then share with the app and move to its place in the grid, and returns it. Throws `std::invalid_argument` for a tile that it does not wait for, such as one it let go while it loaded, or a missing terrain or one whose options are not those that `getTileOptions` gave for the tile since the streaming waits for it.
     Terrain3D& place(Key key, std::shared_ptr<Terrain3D> terrain);
 
     [[nodiscard]] Terrain3D* find(Key key) noexcept;
@@ -87,6 +87,8 @@ class TerrainTiles3D final {
 
     [[nodiscard]] std::optional<std::size_t> findSlot(Key key) const noexcept;
     [[nodiscard]] float getDistance(Key key, math::Vec3 viewer) const noexcept;
+    [[nodiscard]] math::Vec3 getPlace(math::Vec3 grid, Key key) const noexcept;
+    [[nodiscard]] bool isMadeFor(Key key, math::Vec3 position) const noexcept;
     [[nodiscard]] const Terrain3D* findAt(float x, float z) const noexcept;
     void shareEdges(Key key, Terrain3D& terrain) const;
     void refreshTiles();
@@ -94,6 +96,10 @@ class TerrainTiles3D final {
     Options options;
     std::vector<Slot> slots;
     std::vector<Key> waiting;
+
+    // Where the grid stood before it moved while it waits for tiles, since a tile that loads carries the place that it was made for.
+    std::vector<math::Vec3> stood;
+
     std::vector<TerrainLod3D::Tile> tiles;
     Changes changes;
 };
