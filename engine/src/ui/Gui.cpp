@@ -27,15 +27,15 @@ namespace haylen::ui {
 
 debug::ObjectCounter& Gui::counter = *new debug::ObjectCounter("Gui", debug::ObjectCounter::Kind::Native);
 
-// Points the context at the event queue of the GUI while it draws, and away from it afterwards even when drawing fails.
+// Points the context at the event queue of the GUI while it draws or unmounts, and back at the queue before it afterwards even when drawing fails, since a node that draws may run a script that unmounts another GUI.
 class Gui::EventScope final {
   public:
-    EventScope(Context& drawing, EventQueue& queue) : context(drawing) {
+    EventScope(Context& drawing, EventQueue& queue) : context(drawing), outer(drawing.getEventQueue()) {
         context.setEventQueue(&queue);
     }
 
     ~EventScope() {
-        context.setEventQueue(nullptr);
+        context.setEventQueue(outer);
     }
 
     EventScope(const EventScope&) = delete;
@@ -43,6 +43,7 @@ class Gui::EventScope final {
 
   private:
     Context& context;
+    EventQueue* outer;
 };
 
 // Records the nodes of the GUI into its display list and hands out its handles while it lives, and gives the context back the list and the table of the GUI it drew before.
@@ -101,6 +102,30 @@ Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Pla
 
 Gui::~Gui() = default;
 
+// The nodes leave while the table of handles and the motions still exist, since each node gives back its slot of both as it goes.
+void Gui::end() {
+    root.reset();
+    ids.clear();
+    nodeCount = 0;
+    displayList.clear();
+    states.clear();
+    changedNodes.clear();
+    remaking.clear();
+    relayoutRoots.clear();
+    ancestors.clear();
+    preparations.clear();
+    bound.clear();
+    model.reset();
+    anchor.reset();
+    events.clear();
+    delivered.clear();
+    delivery = nullptr;
+}
+
+void Gui::failEnded() {
+    throw std::logic_error("The UI has ended, so this GUI holds no nodes anymore.");
+}
+
 // A node joins the table of the GUI and takes over the state that a node of its key left.
 void Gui::adopt(Component& component) {
     component.handle = nodes.add(component);
@@ -144,6 +169,7 @@ void Gui::release(Component& component) {
 }
 
 GuiHandover::Kept Gui::saveHandover() const {
+    checkLiving();
     GuiHandover::Kept kept{.root = root->getKey()};
     saveHandoverFrom(*root, kept);
     return kept;
@@ -166,6 +192,7 @@ void Gui::saveHandoverFrom(const Component& component, GuiHandover::Kept& kept) 
 }
 
 void Gui::takeHandover(Context& context, GuiHandover::Kept& kept) {
+    checkLiving();
     takeHandoverFrom(context, *root, kept);
 }
 
@@ -319,6 +346,7 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
 }
 
 Component* Gui::find(std::string_view id) const {
+    checkLiving();
     const auto found = ids.find(id);
     return found != ids.end() ? found->second : nullptr;
 }
@@ -352,6 +380,7 @@ Collection& Gui::getCollection(std::string_view id) const {
 }
 
 void Gui::checkNotPreparing() const {
+    checkLiving();
     if (preparing) {
         throw std::logic_error("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.");
     }
@@ -413,6 +442,7 @@ void Gui::listBound(const Component& component) {
 }
 
 void Gui::setModel(std::shared_ptr<Model> value) {
+    checkLiving();
     model = std::move(value);
     for (Bound& entry : bound) {
         entry.revision = 0;
@@ -611,13 +641,22 @@ void Gui::listen(std::string_view id, Component::Notice notice, bool value) {
 }
 
 void Gui::attach(Delivery handler) {
+    checkLiving();
     delivery = std::move(handler);
     arrived = true;
 }
 
-EventQueue Gui::detach() {
+// The events that the nodes report as they stop drawing leave with the events that wait, since nobody hears a GUI that unmounted.
+EventQueue Gui::detach(Context& context) {
+    checkLiving();
     EventQueue unmounts(registry.getTypes());
     collectUnmounts(*root, unmounts);
+    {
+        const EventScope scope(context, events);
+        root->endMount(context);
+    }
+
+    displayList.clear();
     events.clear();
     delivery = nullptr;
     arrived = false;
@@ -663,6 +702,7 @@ void Gui::describeElements(std::string_view id, std::vector<DrawnElements::Eleme
 
 // The root places itself in the direction it sets for the GUI.
 void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose) {
+    checkLiving();
     if (!visible) {
         skip(context);
         return;
@@ -808,6 +848,7 @@ void Gui::forgetRelayoutRoots() noexcept {
 }
 
 math::Vec2 Gui::measure(Context& context, float width) {
+    checkLiving();
     LayoutContext layout(context);
     const bool writing = root->pushWriting(context);
     const math::Vec2 size = root->measure(layout, Constraints::forWidth(width));
@@ -819,6 +860,7 @@ math::Vec2 Gui::measure(Context& context, float width) {
 }
 
 void Gui::setAnchor(std::shared_ptr<GuiAnchor> value) {
+    checkLiving();
     if (value && placement == Placement::Region) {
         throw std::invalid_argument("A GUI that a navigation screen shows lays out in the area of its stack, so it cannot follow an anchor.");
     }
@@ -828,10 +870,12 @@ void Gui::setAnchor(std::shared_ptr<GuiAnchor> value) {
 }
 
 void Gui::locate(const GuiAnchor::Frame& frame) {
+    checkLiving();
     spot = anchor ? anchor->locate(frame) : GuiAnchor::Spot{};
 }
 
 void Gui::skip(Context& context) {
+    checkLiving();
     if (std::exchange(arrived, false)) {
         reportMounts(*root);
     }
@@ -841,11 +885,13 @@ void Gui::skip(Context& context) {
     root->noticeStoppedDrawing(context);
 }
 
-std::size_t Gui::getMotionCount() const noexcept {
+std::size_t Gui::getMotionCount() const {
+    checkLiving();
     return motions->getRunningCount();
 }
 
 void Gui::collectShared(std::vector<Component*>& found) const {
+    checkLiving();
     collectShared(*root, found);
 }
 
@@ -860,15 +906,18 @@ void Gui::collectShared(Component& component, std::vector<Component*>& found) {
 }
 
 void Gui::shareFrom(Component& node, const math::Rect2D& source, const math::Rect2D& area, float share) {
+    checkLiving();
     motions->shareFrom(node, source, area, share);
 }
 
 void Gui::setSharedHidden(Component& node, bool hidden) {
+    checkLiving();
     motions->setHidden(node, hidden);
 }
 
 // A node that belongs to no GUI, such as a node of a collection cell, answers as the nearest node around it that does.
-Component* Gui::hitTest(math::Vec2 point) const noexcept {
+Component* Gui::hitTest(math::Vec2 point) const {
+    checkLiving();
     const std::optional<std::size_t> hit = displayList.hitTest(point);
     const std::span<const DisplayList::Entry> entries = displayList.getEntries();
     for (std::int32_t index = hit ? static_cast<std::int32_t>(*hit) : DisplayList::kNone; index != DisplayList::kNone; index = entries[static_cast<std::size_t>(index)].parent) {
@@ -881,6 +930,7 @@ Component* Gui::hitTest(math::Vec2 point) const noexcept {
 }
 
 const EventQueue& Gui::takeEvents() {
+    checkLiving();
     delivered.clear();
     delivered.swap(events);
     return delivered;

@@ -37,7 +37,7 @@ class Context;
 class Model;
 class MotionSet;
 
-// A mounted tree of components. A node is an object with `kind`, an optional `id`, `children` and its properties, and ids are unique within the GUI. Events wait in a queue until the owner takes them.
+// A tree of components that the UI mounts. A node is an object with `kind`, an optional `id`, `children` and its properties, and ids are unique within the GUI. Events wait in a queue until the owner takes them. The stop of the UI ends every GUI that still lives, mounted or not, so its nodes never outlive the kinds that made them, and every call on an ended GUI but `isEnded` throws `std::logic_error`.
 class Gui final {
   public:
     // Hands over an event at once, for the unmount of nodes that leave, whose handlers end with them.
@@ -52,21 +52,38 @@ class Gui final {
     Gui(const Gui&) = delete;
     Gui& operator=(const Gui&) = delete;
 
-    [[nodiscard]] Component& getRoot() noexcept {
+    // Destroys the nodes of the GUI and lets go of its model and its anchor, as the UI does with every GUI when it stops.
+    void end();
+    [[nodiscard]] bool isEnded() const noexcept {
+        return root == nullptr;
+    }
+
+    // Throws `std::logic_error` once the GUI ended.
+    void checkLiving() const {
+        if (isEnded()) {
+            failEnded();
+        }
+    }
+
+    [[nodiscard]] Component& getRoot() {
+        checkLiving();
         return *root;
     }
-    [[nodiscard]] const Component& getRoot() const noexcept {
+    [[nodiscard]] const Component& getRoot() const {
+        checkLiving();
         return *root;
     }
     [[nodiscard]] Component* find(std::string_view id) const;
 
     // The node of a handle, or nothing once the node left the GUI.
-    [[nodiscard]] Component* findNode(NodeHandle handle) const noexcept {
+    [[nodiscard]] Component* findNode(NodeHandle handle) const {
+        checkLiving();
         return nodes.find(handle);
     }
 
     // The nodes that changed since the GUI last began to draw, each once, with what changed in their `Component::getInvalidation`.
-    [[nodiscard]] std::span<const NodeHandle> getChangedNodes() const noexcept {
+    [[nodiscard]] std::span<const NodeHandle> getChangedNodes() const {
+        checkLiving();
         return changedNodes;
     }
 
@@ -79,7 +96,8 @@ class Gui final {
 
     // Returns the current value of every property of a node, which reads back into the same node, or nothing for an unknown id.
     [[nodiscard]] std::optional<core::Json> getProperties(std::string_view id) const;
-    [[nodiscard]] Placement getPlacement() const noexcept {
+    [[nodiscard]] Placement getPlacement() const {
+        checkLiving();
         return placement;
     }
 
@@ -103,9 +121,9 @@ class Gui final {
     // Makes the node report one of the events every kind reports, such as its presses, or stop reporting it.
     void listen(std::string_view id, Component::Notice notice, bool value);
 
-    // The UI plugin attaches a GUI it mounts, whose nodes then report that they joined it the next time it draws, and detaches it when it unmounts, which returns the unmount events of its nodes for the plugin to deliver at once.
+    // The UI plugin attaches a GUI it mounts, whose nodes then report that they joined it the next time it draws, and detaches it when it unmounts with the context it drew with. Its nodes then stop drawing and let go of what they hold only while their GUI is mounted, and it returns their unmount events for the plugin to deliver at once.
     void attach(Delivery handler);
-    [[nodiscard]] EventQueue detach();
+    [[nodiscard]] EventQueue detach(Context& context);
 
     // Lets the nodes that prepare themselves do it before the GUIs draw, such as collections that bind their cells and run their binders. Meanwhile the GUI refuses to replace nodes or to unmount.
     void prepare(Context& context);
@@ -123,15 +141,17 @@ class Gui final {
     void skip(Context& context);
 
     // The nodes as the GUI drew them in its last frame, which is empty once it stopped drawing.
-    [[nodiscard]] const DisplayList& getDisplayList() const noexcept {
+    [[nodiscard]] const DisplayList& getDisplayList() const {
+        checkLiving();
         return displayList;
     }
 
     // Returns the topmost node of the last frame that takes a point in UI units, or null where every node lets the point through.
-    [[nodiscard]] Component* hitTest(math::Vec2 point) const noexcept;
+    [[nodiscard]] Component* hitTest(math::Vec2 point) const;
 
     // Reports an event of a node that hears input between two drawings of the GUI, such as a key that the node takes, which waits with the events its nodes report while they draw.
     template <typename T> void emit(const Component& node, const T& event) {
+        checkLiving();
         node.writeBound();
         events.push(node.getId(), event);
     }
@@ -140,12 +160,13 @@ class Gui final {
     [[nodiscard]] const EventQueue& takeEvents();
 
     // Whether events wait for the owner to take them.
-    [[nodiscard]] bool hasEvents() const noexcept {
+    [[nodiscard]] bool hasEvents() const {
+        checkLiving();
         return !events.empty();
     }
 
     // How many nodes of the GUI move: their style, their place in the layout or as a shared element.
-    [[nodiscard]] std::size_t getMotionCount() const noexcept;
+    [[nodiscard]] std::size_t getMotionCount() const;
 
     // Lists the nodes that name a `transitionId`, which a change of screens pairs with the nodes of the same name in the other screen.
     void collectShared(std::vector<Component*>& found) const;
@@ -156,36 +177,43 @@ class Gui final {
     // Hides a node, such as the shared element of the screen that leaves while its pair flies, or shows it again and ends its flight.
     void setSharedHidden(Component& node, bool hidden);
 
-    [[nodiscard]] bool isVisible() const noexcept {
+    [[nodiscard]] bool isVisible() const {
+        checkLiving();
         return visible;
     }
-    void setVisible(bool value) noexcept {
+    void setVisible(bool value) {
+        checkLiving();
         visible = value;
     }
 
     // Anchors the GUI to what places it in every frame, such as a point of a 3D world that a camera sees, or lets it go with null, so it lays out in its placement again. An anchored GUI draws its root at the size the root measures where its anchor puts it, ignoring the anchor property of its root, under the other GUIs of its layer, farther GUIs under nearer ones, and draws nothing while its anchor hides it. Throws `std::invalid_argument` for a GUI of the region placement, which the area of its region places.
     void setAnchor(std::shared_ptr<GuiAnchor> value);
-    [[nodiscard]] const std::shared_ptr<GuiAnchor>& getAnchor() const noexcept {
+    [[nodiscard]] const std::shared_ptr<GuiAnchor>& getAnchor() const {
+        checkLiving();
         return anchor;
     }
 
     // Asks the anchor where the GUI goes in the frame, which the UI plugin does before it orders the GUIs it draws, and returns the spot the anchor gave last.
     void locate(const GuiAnchor::Frame& frame);
-    [[nodiscard]] const GuiAnchor::Spot& getSpot() const noexcept {
+    [[nodiscard]] const GuiAnchor::Spot& getSpot() const {
+        checkLiving();
         return spot;
     }
 
     // Binds the nodes of the GUI to the fields of a model, or lets them go with null. Before the GUI draws, each node takes the value of every field that its `bind` names and the model holds, first all of them and then each field that changed, and the node writes the values that the person changes into those fields as it reports the change.
     void setModel(std::shared_ptr<Model> value);
-    [[nodiscard]] const std::shared_ptr<Model>& getModel() const noexcept {
+    [[nodiscard]] const std::shared_ptr<Model>& getModel() const {
+        checkLiving();
         return model;
     }
 
     // GUIs that share the focus form one navigation space, so directions and Tab move the focus between them, such as from the pages of an app to the bars around them.
-    [[nodiscard]] bool hasSharedFocus() const noexcept {
+    [[nodiscard]] bool hasSharedFocus() const {
+        checkLiving();
         return sharedFocus;
     }
-    void setSharedFocus(bool value) noexcept {
+    void setSharedFocus(bool value) {
+        checkLiving();
         sharedFocus = value;
     }
 
@@ -207,6 +235,7 @@ class Gui final {
         std::uint64_t revision = 0;
     };
 
+    [[noreturn]] static void failEnded();
     static void collectIds(const Component& component, std::vector<std::string>& found);
     static void collectPreparations(Component& component, std::vector<Component*>& found);
     [[nodiscard]] static std::size_t countNodes(const Component& component);

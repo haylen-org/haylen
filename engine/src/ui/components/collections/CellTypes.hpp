@@ -38,6 +38,15 @@ class CellTypes final {
     // Lets go of the cells beyond `limit` in every pool, once the cells a pass released found their new items.
     void trim(std::size_t limit);
 
+    // Visits every detached cell that waits in a pool.
+    template <typename Visit> void forEachPooled(const Visit& visit) const {
+        for (const std::vector<std::shared_ptr<CollectionCell>>& pool : pools) {
+            for (const std::shared_ptr<CollectionCell>& cell : pool) {
+                visit(*cell);
+            }
+        }
+    }
+
   private:
     static constexpr std::size_t kMaxTypes = 4096;
 

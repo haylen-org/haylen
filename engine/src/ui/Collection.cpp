@@ -2092,6 +2092,24 @@ void Collection::drawingStopped(Context& context) {
     }
 }
 
+// The cells that wait in the pools for their next item keep their nodes, so they hear it too.
+void Collection::mountEnded(Context& context) {
+    // clang-format off
+    const auto endMount = [&](CollectionCell& cell) {
+        const Context::EventRedirect redirect(context, *this, cell);
+        cell.root->endMount(context);
+    };
+    // clang-format on
+
+    for (const std::shared_ptr<CollectionCell>& cell : cells) {
+        endMount(*cell);
+    }
+
+    if (types) {
+        types->forEachPooled(endMount);
+    }
+}
+
 void Collection::noticeReleasedCells(Context& context) {
     for (const std::shared_ptr<CollectionCell>& cell : released) {
         const Context::EventRedirect redirect(context, *this, *cell);

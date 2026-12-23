@@ -12,6 +12,7 @@
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -176,7 +177,8 @@ class Ui final {
         return languageProviders;
     }
 
-    [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe) const;
+    // Makes a GUI from a tree, which the UI ends when it stops, mounted or not and whoever still holds it, so the nodes of a kind never outlive the UI that knows the kind.
+    [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe);
 
     // GUIs draw in layer order, and GUIs on the same layer in the order they were mounted. A GUI of a scene draws only while its scene shows and goes into the image of its scene during a transition, so it travels with its scene, while a GUI of no scene draws above the scenes the app runs, on the screen above a transition too, where it takes no input until the transition ends. Mounting and unmounting publish `guiMounted` and `guiUnmounted` with the shared pointer of the GUI. A GUI whose collections bind cells or whose composite nodes make their children refuses to unmount. A GUI whose owner ended unmounts at the start of the next update. Throws `std::invalid_argument` for a GUI of the region placement, which only the navigation mounts as the GUI of a screen.
     void mount(std::shared_ptr<ui::Gui> gui, int layer = 0, const std::shared_ptr<const core::Scene>& scene = nullptr, core::Lifetime lifetime = {});
@@ -366,6 +368,7 @@ class Ui final {
 
     // Unmounts the GUIs whose owner ended, and the GUIs of the surfaces that ended, which leave the UI.
     void unmountEnded();
+    void endGuis();
     void endSurfaces();
     [[nodiscard]] ui::SurfaceRunner& findRunner(const ui::Surface& surface) const;
     void receiveOutputInput(const platform::Event& input);
@@ -436,6 +439,9 @@ class Ui final {
     std::optional<float> textScale;
     std::optional<platform::SystemColors> forcedColors;
     std::unique_ptr<ui::GuiHost> host;
+
+    // Every GUI that the UI made and that something still holds, which end when the UI stops.
+    core::LiveObjects<ui::Gui> guis;
 
     // The surfaces of the UI with the sources of the pictures, fonts and sounds that their contexts share with the context of the screen, the surface that holds the keys, and the navigation that the screen reads while a surface holds them.
     ui::Context::Sources contextSources;

@@ -537,7 +537,10 @@ class Context final {
         return frameWake;
     }
 
-    // Events go to the queue of the GUI being drawn.
+    // Events go to the queue of the GUI being drawn, or nowhere between the drawings of GUIs.
+    [[nodiscard]] EventQueue* getEventQueue() const noexcept {
+        return events;
+    }
     void setEventQueue(EventQueue* value) noexcept {
         events = value;
     }

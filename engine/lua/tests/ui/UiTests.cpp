@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -13,12 +15,18 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/layers/Layer.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -61,6 +69,44 @@ class UiTest : public ::testing::Test {
             fixture.frames(1);
         }
     }
+
+    // A node of a kind of a plugin, which counts itself as it goes.
+    class CountedNode final : public haylen::ui::Component {
+      public:
+        explicit CountedNode(int& destroyedNodes) noexcept : destroyed(destroyedNodes) {}
+        ~CountedNode() override {
+            ++destroyed;
+        }
+
+        static void describe(haylen::ui::KindBuilder<CountedNode>& builder) {
+            builder.name("CountedNode");
+        }
+
+      protected:
+        [[nodiscard]] haylen::math::Vec2 measureContent(haylen::ui::LayoutContext&, const haylen::ui::Constraints&) override {
+            return {10.0F, 10.0F};
+        }
+        void render(haylen::ui::Context&, const haylen::math::Rect2D&) override {}
+
+      private:
+        int& destroyed;
+    };
+
+    // What the kind of a plugin holds, which leaves with the kind and keeps how many of its nodes were gone by then.
+    class KindResource final {
+      public:
+        KindResource(const int& destroyedNodes, std::optional<int>& gone) noexcept : destroyed(destroyedNodes), goneNodes(gone) {}
+        ~KindResource() {
+            goneNodes = destroyed;
+        }
+
+        KindResource(const KindResource&) = delete;
+        KindResource& operator=(const KindResource&) = delete;
+
+      private:
+        const int& destroyed;
+        std::optional<int>& goneNodes;
+    };
 
     // A layer of a plugin above the GUIs that covers an area and takes the key F2.
     class PanelLayer final : public haylen::ui::Layer {
@@ -976,6 +1022,29 @@ TEST_F(UiTest, PlacesAPopupInsideAnArea) {
     EXPECT_EQ(fixture.lua("local placed = ui.placePopup({850, 100, 100, 40}, {200, 100}, {0, 0, 1000, 800}, {side = 'right', align = 'center', gap = 4}) return placed.side .. ' ' .. placed.frame.x"), "left 646");
     EXPECT_NE(fixture.lua("return ui.placePopup({0, 0, 10, 10}, {10, 10}, {0, 0, 100, 100}, {edge = 'top'})").find("Unknown option \"edge\""), std::string::npos);
     EXPECT_EQ(fixture.lua("local area = ui.popupArea() return tostring(area.width > 0 and area.height > 0)"), "true");
+}
+
+// A script holds its GUIs until its state closes, after the plugins stopped, so the UI ends them before the kinds of plugins leave.
+TEST_F(UiTest, EndsTheGuisThatAScriptHoldsBeforeTheKindsOfPluginsLeave) {
+    int destroyed = 0;
+    std::optional<int> goneNodes;
+    // clang-format off
+    const haylen::core::Connection kind = getEngine().getService<haylen::ui::Ui>().getComponents().add<CountedNode>("counted", [&destroyed, resource = std::make_shared<KindResource>(destroyed, goneNodes)] {
+        return std::make_unique<CountedNode>(destroyed);
+    }, {});
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        shown = ui.mount(ui.column{ui.node('counted', {id = 'shown'})})
+        closed = ui.mount(ui.column{ui.node('counted', {id = 'closed'})})
+        closed:unmount()
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(destroyed, 0);
+
+    fixture.restart();
+    EXPECT_EQ(destroyed, 2);
+    EXPECT_EQ(goneNodes, 2);
 }
 
 TEST_F(UiTest, WrapsAColumnIntoLinesThatScriptsCapAndAlign) {

@@ -842,6 +842,9 @@ class Component {
     // Runs in the first frame a component that was drawn is no longer drawn, because it or its GUI was hidden, so it lets go of what it held.
     virtual void drawingStopped(Context&) {}
 
+    // Runs when the GUI of the component unmounts, after the component heard that it stopped drawing, so it lets go of what lasts only while its GUI is mounted, such as the view of a native view. The app may keep the GUI and mount it again.
+    virtual void mountEnded(Context&) {}
+
     // A kind that reports presses itself, such as a touch button that follows every finger, leaves out the press, release and drag every kind reports.
     [[nodiscard]] virtual bool reportsPresses() const noexcept {
         return false;
@@ -1001,6 +1004,10 @@ class Component {
     // Updates the effects of the node in place for the bounds it draws in, hands them to the backend and returns their place among the effects of the frame.
     std::size_t pushEffect(Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity);
     void noticeStoppedDrawing(Context& context);
+    void stopDrawing(Context& context);
+
+    // Tells the node and the nodes inside it that their GUI unmounted, which comes between two frames, when the nodes that drew in the last one did not hear yet that they stop.
+    void endMount(Context& context);
     void describeDrawnElements(Context& context, const math::Rect2D& bounds);
     void recordPaint(Context& context);
     [[nodiscard]] math::Rect2D getPaintArea() const noexcept;
@@ -1116,6 +1123,9 @@ class Component {
     // The place of the node in the template of a collection cell.
     int identity = -1;
     std::uint64_t drawnFrame = 0;
+
+    // Whether the node drew and did not hear yet that it stopped drawing.
+    bool drawsNow = false;
     double hoverStarted = -1.0;
     std::uint16_t listening = 0;
 

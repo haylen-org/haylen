@@ -690,6 +690,32 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
     EXPECT_EQ(resultOf([&] { kinds.remove(handle); }), HAYLEN_RESULT_STALE);
 }
 
+// An app may hold a GUI for longer than the UI runs, mounted or not, so the stop of the UI ends each one while the kinds of its nodes still exist.
+TEST_F(UiServicesTest, EndsTheGuisThatAnAppStillHoldsAsItStops) {
+    DialKind& kind = dialKind.emplace(addDialType());
+    static_cast<void>(getEngine().getClient<ComponentKindsClient>().add("dial", {.type = kind.type}, kind.getClient(), getEngine().getClient<core::LifetimesClient>().create({})));
+    const std::string tree = R"({"kind": "column", "children": [{"kind": "dial", "id": "volume", "level": 3}]})";
+    const std::shared_ptr<Gui> mounted = mount(tree);
+    const std::shared_ptr<Gui> closed = mount(tree);
+    const std::shared_ptr<Gui> neverMounted = getUi().createGui(core::Json::parse(tree));
+    EXPECT_TRUE(getUi().unmount(*closed));
+    frames(2);
+    ASSERT_EQ(kind.dials.size(), 3U);
+    EXPECT_EQ(kind.destroyed, 0);
+
+    getFixture().restart();
+    EXPECT_EQ(kind.destroyed, 3);
+    for (const std::shared_ptr<Gui>& gui : {mounted, closed, neverMounted}) {
+        EXPECT_TRUE(gui->isEnded());
+        try {
+            gui->set("volume", {{"level", 5}});
+            FAIL() << "An ended GUI has no node to change.";
+        } catch (const std::logic_error& error) {
+            EXPECT_STREQ(error.what(), "The UI has ended, so this GUI holds no nodes anymore.");
+        }
+    }
+}
+
 TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();

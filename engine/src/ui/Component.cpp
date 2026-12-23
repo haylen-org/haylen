@@ -971,13 +971,14 @@ void Component::draw(Context& context) {
     }
 
     const math::Rect2D bounds = layoutBounds.translated(context.getTranslation() + transform->offset);
-    const bool appeared = drawnFrame == 0 || drawnFrame + 1 != context.getFrame();
+    const bool appeared = !drawsNow || drawnFrame + 1 < context.getFrame();
     drawnBounds = bounds;
     unliftedBounds = layoutBounds.translated(context.getUnliftedTranslation() + transform->offset);
     drawnFrame = context.getFrame();
     if (GuiInspector& inspector = context.getInspector(); inspector.isRecording()) {
         inspector.noteDrawn(context, *this, bounds);
     }
+    drawsNow = true;
 
     // A node of a collection cell, which its GUI never builds, takes a handle of the GUI that draws it as it first draws, so the pointer and screen readers reach it as they reach every node.
     if (handle.isNull() && nodeTable == nullptr) {
@@ -1642,42 +1643,62 @@ void Component::requestFocus(Context& context) {
     focusRequestPresses = context.getBackend().getPressCount();
 }
 
-// A node that stops drawing lets go of the pointer, so a hover or a press never stays on while it is hidden, and puts back what the focus carries from it, so nothing drops a payload whose source is gone.
 void Component::noticeStoppedDrawing(Context& context) {
-    if (drawnFrame != 0 && drawnFrame + 1 == context.getFrame()) {
-        drawingStopped(context);
-
-        DragSession& drag = context.getDrag();
-        if (!id.empty() && drag.isCarried() && drag.isFrom(id)) {
-            drag.cancel();
-        }
-
-        dragOver = false;
-
-        // A node that no longer draws is neither under the pointer, pressed nor focused.
-        pointerState.clear();
-        if (!interaction.isEmpty()) {
-            interaction.clear();
-            invalidate(Invalidation::kPaint | Invalidation::kStyle);
-        }
-
-        if (std::exchange(hovered, false) && isListening(Notice::Hover)) {
-            context.emit(*this, Hovered{.hovered = false, .device = context.getBackend().getPointer().getDevice()});
-        }
-
-        if (const std::optional<int> button = std::exchange(pressedButton, std::nullopt); button && isListening(Notice::Release)) {
-            const PointerFrame& pointer = context.getBackend().getPointer();
-            const math::Vec2 point = context.toDesign(pointer.getLastPosition());
-            context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false, .pointer = readPointer(pointer)});
-        }
-
-        if (isListening(Notice::Hide)) {
-            context.emit(*this, Hidden{});
-        }
+    if (drawsNow && drawnFrame != context.getFrame()) {
+        stopDrawing(context);
     }
 
     for (const auto& child : children) {
         child->noticeStoppedDrawing(context);
+    }
+}
+
+void Component::endMount(Context& context) {
+    if (drawsNow) {
+        stopDrawing(context);
+    }
+
+    mountEnded(context);
+    for (const auto& child : children) {
+        child->endMount(context);
+    }
+
+    for (const auto& child : departing) {
+        child->endMount(context);
+    }
+}
+
+// A node that stops drawing lets go of the pointer, so a hover or a press never stays on while it is hidden, and puts back what the focus carries from it, so nothing drops a payload whose source is gone.
+void Component::stopDrawing(Context& context) {
+    drawsNow = false;
+    drawingStopped(context);
+
+    DragSession& drag = context.getDrag();
+    if (!id.empty() && drag.isCarried() && drag.isFrom(id)) {
+        drag.cancel();
+    }
+
+    dragOver = false;
+
+    // A node that no longer draws is neither under the pointer, pressed nor focused.
+    pointerState.clear();
+    if (!interaction.isEmpty()) {
+        interaction.clear();
+        invalidate(Invalidation::kPaint | Invalidation::kStyle);
+    }
+
+    if (std::exchange(hovered, false) && isListening(Notice::Hover)) {
+        context.emit(*this, Hovered{.hovered = false, .device = context.getBackend().getPointer().getDevice()});
+    }
+
+    if (const std::optional<int> button = std::exchange(pressedButton, std::nullopt); button && isListening(Notice::Release)) {
+        const PointerFrame& pointer = context.getBackend().getPointer();
+        const math::Vec2 point = context.toDesign(pointer.getLastPosition());
+        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false, .pointer = readPointer(pointer)});
+    }
+
+    if (isListening(Notice::Hide)) {
+        context.emit(*this, Hidden{});
     }
 }
 

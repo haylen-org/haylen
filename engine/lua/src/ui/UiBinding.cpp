@@ -420,7 +420,9 @@ void UiBinding::pushCell(lua_State* L, const haylen::ui::NodeEvent::Cell& cell) 
 }
 
 haylen::ui::Gui& UiBinding::checkGui(lua_State* L) {
-    return lua::Userdata::check<haylen::ui::Gui>(L, 1);
+    haylen::ui::Gui& gui = lua::Userdata::check<haylen::ui::Gui>(L, 1);
+    gui.checkLiving();
+    return gui;
 }
 
 // Mounts a tree with `mount(tree[, {placement = 'safe' or 'screen', layer = 0, owner = scene, sharedFocus = false, model = model, surface = surface}])` and returns the GUI. A GUI with an owner is unmounted when the owner is released, such as a scene when it unloads, and a GUI on a surface lays out and takes its input there.

@@ -122,6 +122,7 @@ class NativeView final : public Component {
     void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
+    void mountEnded(Context& context) override;
     void saveKeptState(NodeStateStore::State& state) const override;
     void restoreKeptState(const NodeStateStore::State& state) override;
 

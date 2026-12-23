@@ -226,14 +226,6 @@ void Ui::stop(core::Engine& engine) {
     engine.getService<input::Input>().setControlAreas({});
     engine.getService<input::ActionMaps>().setCapture({});
 
-    // Pending image and sound loads finish into libraries that no longer exist, so they drop their result.
-    images.reset();
-    sounds.reset();
-    videos.reset();
-    themeAssets.clear();
-    shownFamilies.clear();
-    libraryRevision.reset();
-
     // No GUI is left to report events, and listeners holding functions of scripts let go before their runtime closes.
     if (navigation) {
         navigation->closeAll();
@@ -246,13 +238,17 @@ void Ui::stop(core::Engine& engine) {
     textEditMenuView.reset();
     textHandlesView.reset();
     messageView.reset();
-    if (host) {
-        for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-            static_cast<void>(entry.gui->detach());
-        }
-    }
-
+    endGuis();
     host.reset();
+
+    // Pending image and sound loads finish into libraries that no longer exist, so they drop their result.
+    images.reset();
+    sounds.reset();
+    videos.reset();
+    themeAssets.clear();
+    shownFamilies.clear();
+    libraryRevision.reset();
+
     surfaces.clear();
     contextSources = {};
     events.clear();
@@ -273,6 +269,18 @@ void Ui::stop(core::Engine& engine) {
     engine.getService<input::AppTextField>().setTakenOver(false);
     owner = nullptr;
     pluginLifetime = {};
+}
+
+// The nodes of every GUI go while their kinds and what they draw with still exist, so what a script or an app holds afterwards is an ended GUI. An app may mount a GUI that it made itself, so the mounted GUIs end first.
+void Ui::endGuis() {
+    if (host) {
+        for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
+            entry.gui->end();
+        }
+    }
+
+    guis.forEach([](ui::Gui& gui) { gui.end(); });
+    guis.clear();
 }
 
 ui::Backend& Ui::getBackend() {
@@ -782,8 +790,10 @@ void Ui::addCapture(input::ActionMap::Capture& capture, const std::vector<input:
     }
 }
 
-std::shared_ptr<ui::Gui> Ui::createGui(const core::Json& tree, ui::Placement placement) const {
-    return std::make_shared<ui::Gui>(getComponents(), tree, placement);
+std::shared_ptr<ui::Gui> Ui::createGui(const core::Json& tree, ui::Placement placement) {
+    auto gui = std::make_shared<ui::Gui>(getComponents(), tree, placement);
+    guis.add(gui);
+    return gui;
 }
 
 void Ui::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene, core::Lifetime lifetime) {
@@ -957,7 +967,13 @@ void Ui::attach(const std::shared_ptr<ui::Gui>& gui) {
 
 // GUIs are only mounted while the plugin runs, so a GUI that is found has an engine to report to.
 bool Ui::unmount(const ui::Gui& gui) {
-    const std::shared_ptr<ui::Gui> unmounted = host ? host->remove(gui) : nullptr;
+    if (!host) {
+        return false;
+    }
+
+    // The host knows the surface of the GUI, and so the context it drew with, only while the GUI is mounted.
+    ui::Context& drawnWith = getContext(gui);
+    const std::shared_ptr<ui::Gui> unmounted = host->remove(gui);
     if (!unmounted) {
         return false;
     }
@@ -967,7 +983,7 @@ bool Ui::unmount(const ui::Gui& gui) {
         runner->forget(*unmounted);
     }
 
-    const ui::EventQueue unmounts = unmounted->detach();
+    const ui::EventQueue unmounts = unmounted->detach(drawnWith);
     for (std::size_t index = 0; index < unmounts.size(); ++index) {
         deliverAtOnce(*unmounted, unmounts[index]);
     }

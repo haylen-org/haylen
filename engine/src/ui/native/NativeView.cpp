@@ -209,6 +209,13 @@ void NativeView::drawingStopped(Context& context) {
     platformView->hide();
 }
 
+// A GUI that mounts again makes its view again, and asks once more for a view that failed.
+void NativeView::mountEnded(Context&) {
+    platformView.reset();
+    failedRequest.reset();
+    invalidatePaint();
+}
+
 // The view goes on to the node that takes the place of this one when its GUI builds it again, which keeps it if it asks for the same view.
 void NativeView::saveKeptState(NodeStateStore::State& state) const {
     state.nativeView = platformView;

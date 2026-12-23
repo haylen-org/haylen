@@ -363,6 +363,7 @@ class Collection : public Component {
     void arrangeContent(LayoutContext& layoutPass, const math::Rect2D& bounds) override;
     void render(Context& context, const math::Rect2D& bounds) override;
     void drawingStopped(Context& context) override;
+    void mountEnded(Context& context) override;
     void saveKeptState(NodeStateStore::State& state) const override;
     void restoreKeptState(const NodeStateStore::State& state) override;
 
