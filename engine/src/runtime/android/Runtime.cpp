@@ -149,10 +149,6 @@ void Runtime::start(GameActivity* first) {
 
     starting = first;
     stopping = false;
-    ended = false;
-    started = false;
-    quitRequested = false;
-    quitOrdered = false;
     frameRequested = false;
     running = true;
     thread = std::thread(&Runtime::run, this);
@@ -294,6 +290,33 @@ void Runtime::run() {
 
     Process::getCurrent().setWindow(&window);
     window.setRunning(true);
+    openApp();
+    if (starting != nullptr) {
+        activity = starting;
+    } else {
+        Player::handleEvent({.type = Event::Type::WindowDetached});
+        startApp();
+    }
+
+    loop();
+
+    // The messages that came before the thread stopped still run, so no thread that waits for one of them waits for ever.
+    end();
+    activity = nullptr;
+    handleMessages();
+    graphics.release();
+    window.setRunning(false);
+    Process::getCurrent().setWindow(nullptr);
+    ALooper_removeFd(looper, messages.getDescriptor());
+}
+
+// Reads the package and the settings of the app that starts next.
+void Runtime::openApp() {
+    started = false;
+    ended = false;
+    quitRequested = false;
+    quitOrdered = false;
+
     // Android starts apps without a command line, so a debuggable app takes the development server from the intent that launched it, and every app takes its launch arguments from that intent.
     std::vector<std::string> arguments{"haylen"};
     if (std::string server = parts.activity->getDevelopmentServer(); !server.empty()) {
@@ -328,24 +351,6 @@ void Runtime::run() {
     const core::AppConfig::Window& config = Player::getOpeningConfig().window;
     window.setMaxPixelDensity(config.maxPixelDensity);
     graphics.configure({.sampleCount = config.sampleCount, .vsync = config.vsync});
-
-    if (starting != nullptr) {
-        activity = starting;
-    } else {
-        Player::handleEvent({.type = Event::Type::WindowDetached});
-        startApp();
-    }
-
-    loop();
-
-    // The messages that came before the thread stopped still run, so no thread that waits for one of them waits for ever.
-    end();
-    activity = nullptr;
-    handleMessages();
-    graphics.release();
-    window.setRunning(false);
-    Process::getCurrent().setWindow(nullptr);
-    ALooper_removeFd(looper, messages.getDescriptor());
 }
 
 // A display of a plugin that shows the app draws its frames at the refresh of the display, also without an activity.
@@ -436,7 +441,7 @@ void Runtime::handle(MessageQueue::Signal signal) {
     }
 }
 
-// An activity that comes while the app runs without one gives it its window again.
+// An activity that comes while the app runs without one gives it its window again, and one that comes after the app quit, while its own activity still ends, starts the app anew.
 void Runtime::attachActivity(GameActivity& attached) {
     {
         const std::scoped_lock lock(threadMutex);
@@ -444,6 +449,11 @@ void Runtime::attachActivity(GameActivity& attached) {
     }
 
     activity = &attached;
+    if (ended) {
+        openApp();
+        return;
+    }
+
     Player::handleEvent({.type = Event::Type::WindowAttached});
 }
 

@@ -134,6 +134,7 @@ class Runtime final {
     void finishWith(const MessageQueue::Payload& payload);
     void start(GameActivity* first);
     void run();
+    void openApp();
     void loop();
     [[nodiscard]] bool isDone();
     void handleMessages();
