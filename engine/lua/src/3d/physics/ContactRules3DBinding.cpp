@@ -99,6 +99,7 @@ void ContactRules3DBinding::readIgnored(lua_State* L, int index, ContactRules3D&
     const int count = pushList(L, index, "ignore");
     for (int item = 1; item <= count; ++item) {
         lua_rawgeti(L, -1, item);
+        lua::Table::requireItemType(L, "ignore", item, LUA_TTABLE);
         const int rule = lua_absindex(L, -1);
         const lua::Options sides(L, rule, {kSideFields});
         rules.ignoredCategories.push_back({.first = readSide(L, rule, "first", 0), .second = readSide(L, rule, "second", 0)});
@@ -114,6 +115,7 @@ void ContactRules3DBinding::readGroups(lua_State* L, int index, ContactRules3D& 
     const int count = pushList(L, index, "ignoreGroups");
     for (int item = 1; item <= count; ++item) {
         lua_rawgeti(L, -1, item);
+        lua::Table::requireItemType(L, "ignoreGroups", item, LUA_TTABLE);
         const lua::Options sides(L, -1, {kSideFields});
         ContactRules3D::IgnoredGroups groups;
         sides.read("first", groups.first);
@@ -131,6 +133,7 @@ void ContactRules3DBinding::readMaterials(lua_State* L, int index, ContactRules3
     const int count = pushList(L, index, "materials");
     for (int item = 1; item <= count; ++item) {
         lua_rawgeti(L, -1, item);
+        lua::Table::requireItemType(L, "materials", item, LUA_TTABLE);
         const int rule = lua_absindex(L, -1);
         const lua::Options values(L, rule, {kSideFields, kMaterialFields});
         ContactRules3D::Material material{.first = readSide(L, rule, "first", 0), .second = readSide(L, rule, "second", ~std::uint32_t{0})};

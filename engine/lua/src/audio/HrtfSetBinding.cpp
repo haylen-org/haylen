@@ -42,6 +42,7 @@ int HrtfSetBinding::newHrtfSet(lua_State* L) {
     responses.reserve(count);
     for (std::size_t index = 1; index <= count; ++index) {
         lua_rawgeti(L, list, static_cast<lua_Integer>(index));
+        lua::Table::requireItemType(L, "responses", static_cast<lua_Integer>(index), LUA_TTABLE);
         responses.push_back(readResponse(L, lua_gettop(L)));
         lua_pop(L, 1);
     }

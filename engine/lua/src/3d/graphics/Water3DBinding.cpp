@@ -19,6 +19,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "math/GerstnerWaves3DBinding.hpp"
 #include "math/WaveSpectrum3DBinding.hpp"
 
@@ -77,7 +78,7 @@ int Water3DBinding::addWater(lua_State* L) {
     }
 
     if (fields.push("spectrum")) {
-        options.spectrum = lua::math::WaveSpectrum3DBinding::read(L, lua_gettop(L));
+        options.spectrum = lua::ValueCheck::inField("spectrum", [L] { return lua::math::WaveSpectrum3DBinding::read(L, -1); });
         lua_pop(L, 1);
     }
 

@@ -835,6 +835,25 @@ TEST(OptionsTest, ChecksTheKeysAndValuesOfAnOptionTable) {
     EXPECT_NE(fixture.lua("return checkOptions({data = {callback = print}})").find("The option \"data\" of \"checkOptions\" is invalid: A function cannot be converted to JSON."), std::string::npos);
 }
 
+// Options that are missing or no table are an argument error, and those inside another table name the function, since their place on the stack tells a person nothing.
+TEST(OptionsTest, RefusesAValueThatIsNoTable) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    // clang-format off
+    constexpr lua_CFunction read = [](lua_State* state) -> int {
+        static constexpr std::array<std::string_view, 1> kFields{"scale"};
+        const Options outer(state, 1, {kFields});
+        lua_getfield(state, 1, "scale");
+        const Options inner(state, -1, {kFields});
+        return 0;
+    };
+    // clang-format on
+    lua_register(L, "nestOptions", &Binding::native<read>);
+
+    EXPECT_NE(fixture.lua("return nestOptions()").find("bad argument #1 to 'nestOptions' (table expected, got no value)"), std::string::npos);
+    EXPECT_NE(fixture.lua("return nestOptions({scale = 2})").find("A value of \"nestOptions\" is invalid: table expected, got number."), std::string::npos);
+}
+
 TEST(BindingTest, RefusesAModuleNameThatIsTaken) {
     test::LuaFixture fixture;
     lua_State* L = fixture.lua();

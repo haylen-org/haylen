@@ -13,6 +13,7 @@ namespace haylen::lua {
 // Reads the options table at an index: it raises `Unknown option "<key>".` for a key that none of the lists of accepted names holds, and reads each field that a binding asks for into its target.
 class Options final {
   public:
+    // Raises the error of a value that is no table, as `ValueCheck` raises it: the argument error of a positive index and the error of a value of the running function for a negative one. An argument that a caller may leave out goes through `find`.
     Options(lua_State* L, int index, std::span<const Table::FieldNames> accepted);
     Options(lua_State* L, int index, std::initializer_list<Table::FieldNames> accepted) : Options(L, index, std::span<const Table::FieldNames>(accepted.begin(), accepted.size())) {}
 

@@ -1,8 +1,11 @@
 #include "haylen/lua/Options.hpp"
 
+#include "haylen/lua/ValueCheck.hpp"
+
 namespace haylen::lua {
 
 Options::Options(lua_State* L, int index, std::span<const Table::FieldNames> accepted) : Options(L, index) {
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     Table::checkFields(L, table, accepted);
 }
 
