@@ -33,6 +33,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
 | [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
 | [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
+| [`graphics3d.modelVideos(root)`](#graphics3dmodelvideosroot) | A list of `Video` | [Model3D](#model3d) |
 | [`graphics3d.newVertexAnimation(data, name)`](#graphics3dnewvertexanimationdata-name) | A new vertex animation on the GPU | [VertexAnimation3D](#vertexanimation3d) |
 | [`graphics3d.newVertexAnimationData(options)`](#graphics3dnewvertexanimationdataoptions) | A new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
 | [`graphics3d.newVertexAnimationDataAsync(options)`](#graphics3dnewvertexanimationdataasyncoptions) | A promise of a new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
@@ -2540,6 +2541,18 @@ graphics3d.setMaterialVariant(placed, chair.materialVariants[2])
 ### graphics3d.materialVariant(root)
 
 Returns the name of the variant of the materials that the copy of a model with the root `root` shows, or `nil` for the materials of the file. A node that is no root of a copy raises as `setMaterialVariant` does.
+
+### graphics3d.modelVideos(root)
+
+Returns the list of the [`Video`](video.md#video) values of `KHR_texture_video` that the copy of a model with the root `root` plays in its materials, in the order of the textures of the file, or an empty list for a model without videos. Every copy of one model shares its videos, so a change reaches all of them. The videos start muted, and the app gives them their sound. A node that is no root of a copy raises as `setMaterialVariant` does.
+
+```lua
+local screen = assets.load('models/television.glb'):instantiate(tree)
+for _, clip in ipairs(graphics3d.modelVideos(screen)) do
+    clip.muted = false
+    clip:play()
+end
+```
 
 ### graphics3d.newModelAsync(bytes, options)
 
@@ -5529,7 +5542,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The node <node> of the glTF file "<path>" is a level of detail of node <first> without a mesh. Give the node with the levels of "MSFT_lod" and each of its levels a mesh, since the levels of a node are the levels of its mesh.` | A level of `MSFT_lod` has no mesh. |
 | `The node <node> of the glTF file "<path>" is a lower level of detail of node <first> with children, copies, a camera, a light or another skin. Keep only a mesh with the skin of node <first> on it, since its mesh takes the place of the mesh of that node.` | A level of `MSFT_lod` holds more than a mesh. |
 | `The image <index> of the glTF file "<path>" is a face of an image-based light whose faces are squares of <size> pixels, but it is <width> by <height> pixels. Make the faces of the light in the tool that made the file again.` | A face of `EXT_lights_image_based` has another size. |
-| `The KTX2 image <index> of the glTF file "<path>" is a map of a layer of a material, which takes the pixels of one flat image of low dynamic range. Give the map a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.` | A map of a material layer, such as that of a clearcoat, is a KTX2 image of another kind. |
+| `The KTX2 image <index> of the glTF file "<path>" is a map of a layer of a material or the picture of a texture before its video plays, which takes the pixels of one flat image of low dynamic range. Give it a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.` | A map of a material layer, such as that of a clearcoat, or the image of a texture with a video is a KTX2 image of another kind. |
 | `The gaussian splats of mesh <mesh> of the glTF file "<path>" lie in two color spaces, which one cloud of a mesh does not draw. Export every primitive of splats of the mesh in one color space.` | The primitives of splats of a mesh disagree on their color space. |
 | `The gaussian splats of mesh <mesh> of the glTF file "<path>" do not draw. <problem>` | The splats of a file break a rule of [Splats3D](#splats3d), which `<problem>` names. |
 | `The compressed gaussian splats of mesh <mesh> of the glTF file "<path>" are <count>, while the attributes of their primitive hold <size> vertices. Export the model again from the tool that made it.` | The compressed splats of a file do not match their attributes. |

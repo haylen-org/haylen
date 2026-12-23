@@ -42,9 +42,10 @@ Returns a [`Video`](#video) of `file`, a [`VideoFile`](#videofile) that [`assets
 | `muted` | boolean | `false` | Silences the sound and keeps the volume. |
 | `bus` | string | `'music'` | The bus of [`haylen.audio`](audio.md) that the sound plays on. |
 | `processMode` | string | `'inherit'` | Whether the pause of the game holds the video, its picture and its sound. The modes `'inherit'` and `'pausable'` hold it, `'whenPaused'` plays only while the game is paused, `'always'` never holds it and `'disabled'` always does. |
+| `target` | Texture | none | A flat [`dynamic` texture](graphics.md#graphicsnewtexturewidth-height-options) that shows the picture in place of one of the video, such as one that repeats and keeps mipmaps. It keeps the pixels it holds until the first frame, and takes the size of the video with it. |
 | `owner` | table or userdata | the default owner | Releases the video when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. |
 
-A path that no asset loads raises the error of the asset, such as `The package file "<package>/content/<path>" was not found.`, an unknown option raises `Unknown option "<key>".`, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist. Add it with "audio.addBus" first.`. A rate out of range raises `The rate of a video must be from 0.25 to 4.`, and a negative volume raises `The volume of a video must be zero or positive.`.
+A path that no asset loads raises the error of the asset, such as `The package file "<package>/content/<path>" was not found.`, an unknown option raises `Unknown option "<key>".`, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist. Add it with "audio.addBus" first.`. A rate out of range raises `The rate of a video must be from 0.25 to 4.`, and a negative volume raises `The volume of a video must be zero or positive.`. A `target` of another kind raises `A video shows only in a flat texture whose pixels change in place, and not in a view of another texture. Make the texture with the option "dynamic".`.
 
 ```lua
 local video = require('haylen.video')
@@ -96,12 +97,13 @@ A `Video` is a video file that plays into a texture. The functions `video.load` 
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `texture` | Texture | read | The picture, transparent until the first frame shows. It keeps its handle when the video loops or seeks. |
+| `texture` | Texture | read | The picture, transparent until the first frame shows, or the `target` of the options. It keeps its handle when the video loops or seeks. |
 | `file` | [`VideoFile`](#videofile) or `nil` | read | The file the video plays, or `nil` while the asset of its path still loads in the background. |
 | `width`, `height` | integer | read | The size of the picture in pixels, 0 until the video is ready. |
 | `duration` | number | read | The length in seconds, 0 until the video is ready. |
 | `time` | number | read and write | The time the playback is at, in seconds. It stops at the duration, where the video waits for its last frame before it ends, so it never depends on how fast the decoder runs. Setting it seeks. |
 | `playing` | boolean | read | Whether the video plays. |
+| `seeking` | boolean | read | Whether the picture of the time that the video opened at or moved to is still to come. |
 | `completed` | boolean | read | Whether the video played to its end. |
 | `state` | string | read | `'loading'`, `'ready'` or `'failed'`. |
 | `error` | string or `nil` | read | Why the video failed. |
@@ -181,6 +183,26 @@ clip:on('ready', function()
 end)
 ```
 
+### clip:follow(seconds)
+
+Moves the playback to the time `seconds` that another clock gives, such as an animation, a slider or the clock of a match. Call it in every frame, and leave the video paused. A time past the end starts again from the start of a video that loops, and stays at the end of any other. The video shows the next frames as they decode while the time moves ahead in small steps, and it seeks when the time jumps. It seeks once at a time: a new jump waits for the picture of the one before, so a slider that a person drags shows pictures on the way. A time that is not finite raises `A video follows a finite number of seconds.`.
+
+```lua
+local scene = require('haylen.scene')
+local video = require('haylen.video')
+
+scene.push({
+    enter = function(self)
+        self.elapsed = 0
+        self.clip = video.load('videos/lesson.mp4', {muted = true, owner = self})
+    end,
+    update = function(self, dt)
+        self.elapsed = self.elapsed + dt * 0.5
+        self.clip:follow(self.elapsed)
+    end,
+})
+```
+
 ### clip:on(event, fn, options)
 
 Calls `fn` every time the video reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The [events](#events) section lists the events and what their listeners receive. The table `options` may hold an `owner`, and the listener ends with it, like the listeners of [`haylen.events`](events.md#owners). Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a reload of the module ends it. Other keys raise `Unknown option "<key>".`, and an unknown event raises `The video has no event "<event>". Its events are "ready", "complete" and "error".`.
@@ -197,7 +219,7 @@ end)
 
 ### clip:release()
 
-Stops the video and its sound for good. The texture keeps the last frame it showed, and a later `play` or `seek` raises `The video was released, so it no longer plays.`.
+Stops the video and its sound for good. The texture keeps the last frame it showed, and a later `play`, `seek` or `follow` raises `The video was released, so it no longer plays.`.
 
 ```lua
 local video = require('haylen.video')
@@ -264,6 +286,8 @@ end)
 | `The rate of a video must be from 0.25 to 4.` | The option or property `rate` is out of range. |
 | `The volume of a video must be zero or positive.` | The option or property `volume` is negative. |
 | `A video seeks to a finite number of seconds.` | The time of `clip:seek` or of the property `time` is not finite. |
+| `A video follows a finite number of seconds.` | The time of `clip:follow` is not finite. |
+| `A video shows only in a flat texture whose pixels change in place, and not in a view of another texture. Make the texture with the option "dynamic".` | The option `target` of `video.load` or `video.loadAsync` is a texture of another kind. |
 | `The audio bus "<bus>" does not exist. Add it with "audio.addBus" first.` | The option `bus` of `video.load` or `video.loadAsync` names a bus that the mixer does not have. |
-| `The video was released, so it no longer plays.` | The method `clip:play` or `clip:seek` ran after `clip:release`. |
+| `The video was released, so it no longer plays.` | The method `clip:play`, `clip:seek` or `clip:follow` ran after `clip:release`. |
 | `The video has no event "<event>". Its events are "ready", "complete" and "error".` | The method `clip:on` names another event. |

@@ -17,7 +17,7 @@ Adds an extension of glTF that the code of the app reads itself and returns its 
 | `owner` | table or userdata | the [default owner](events.md#owners) | The owner that the extension ends with. |
 | `read` | function or nil | `nil` | The reader `function(data, object, document)` of the extension, which runs after every read of a document that uses it. |
 
-The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#document) in the alphabetical order of the lists, from `accessors` to `textures`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read.
+The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#document) in the alphabetical order of the lists, from `accessors` to `videos`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -189,8 +189,8 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `type` of a light | `'directional'`, `'point'`, `'spot'` |
 | `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'pointer'` |
 | `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
-| `object` of a pointer | `'node'`, `'mesh'`, `'camera'`, `'light'`, `'material'` |
-| `property` of a pointer | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'visible'`, `'selectable'`, `'hoverable'`, `'orthographicXmag'`, `'orthographicYmag'`, `'orthographicZnear'`, `'orthographicZfar'`, `'perspectiveAspectRatio'`, `'perspectiveYfov'`, `'perspectiveZnear'`, `'perspectiveZfar'`, `'color'`, `'intensity'`, `'range'`, `'spotInnerConeAngle'`, `'spotOuterConeAngle'`, `'baseColorFactor'`, `'metallicFactor'`, `'roughnessFactor'`, `'alphaCutoff'`, `'emissiveFactor'`, `'normalScale'`, `'occlusionStrength'`, `'emissiveStrength'`, `'ior'`, `'dispersion'`, `'transmissionFactor'`, `'thicknessFactor'`, `'attenuationDistance'`, `'attenuationColor'`, `'clearcoatFactor'`, `'clearcoatRoughnessFactor'`, `'clearcoatNormalScale'`, `'specularFactor'`, `'specularColorFactor'`, `'sheenColorFactor'`, `'sheenRoughnessFactor'`, `'iridescenceFactor'`, `'iridescenceIor'`, `'iridescenceThicknessMinimum'`, `'iridescenceThicknessMaximum'`, `'anisotropyStrength'`, `'anisotropyRotation'`, `'diffuseTransmissionFactor'`, `'diffuseTransmissionColorFactor'`, `'scatterStrengthFactor'`, `'multiscatterColorFactor'`, `'scatterAnisotropy'`, `'retroreflectionFactor'`, `'textureOffset'`, `'textureRotation'`, `'textureScale'` |
+| `object` of a pointer | `'node'`, `'mesh'`, `'camera'`, `'light'`, `'material'`, `'texture'` |
+| `property` of a pointer | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'visible'`, `'selectable'`, `'hoverable'`, `'orthographicXmag'`, `'orthographicYmag'`, `'orthographicZnear'`, `'orthographicZfar'`, `'perspectiveAspectRatio'`, `'perspectiveYfov'`, `'perspectiveZnear'`, `'perspectiveZfar'`, `'color'`, `'intensity'`, `'range'`, `'spotInnerConeAngle'`, `'spotOuterConeAngle'`, `'baseColorFactor'`, `'metallicFactor'`, `'roughnessFactor'`, `'alphaCutoff'`, `'emissiveFactor'`, `'normalScale'`, `'occlusionStrength'`, `'emissiveStrength'`, `'ior'`, `'dispersion'`, `'transmissionFactor'`, `'thicknessFactor'`, `'attenuationDistance'`, `'attenuationColor'`, `'clearcoatFactor'`, `'clearcoatRoughnessFactor'`, `'clearcoatNormalScale'`, `'specularFactor'`, `'specularColorFactor'`, `'sheenColorFactor'`, `'sheenRoughnessFactor'`, `'iridescenceFactor'`, `'iridescenceIor'`, `'iridescenceThicknessMinimum'`, `'iridescenceThicknessMaximum'`, `'anisotropyStrength'`, `'anisotropyRotation'`, `'diffuseTransmissionFactor'`, `'diffuseTransmissionColorFactor'`, `'scatterStrengthFactor'`, `'multiscatterColorFactor'`, `'scatterAnisotropy'`, `'retroreflectionFactor'`, `'textureOffset'`, `'textureRotation'`, `'textureScale'`, `'videoPlayhead'`, `'videoLoop'` |
 | `texture` of a pointer | `'baseColor'`, `'metallicRoughness'`, `'normal'`, `'occlusion'`, `'emissive'`, `'clearcoat'`, `'clearcoatRoughness'`, `'clearcoatNormal'`, `'specular'`, `'specularColor'`, `'sheenColor'`, `'sheenRoughness'`, `'iridescence'`, `'iridescenceThickness'`, `'anisotropy'`, `'diffuseTransmission'`, `'diffuseTransmissionColor'`, `'scatterStrength'`, `'multiscatterColor'`, `'transmission'`, `'thickness'`, `'retroreflection'` |
 | `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
 | `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'`, `'decoded'` |
@@ -212,13 +212,14 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `nodes` | list | [Nodes](#nodes). |
 | `meshes` | list | [Meshes](#meshes) with their primitives. |
 | `materials` | list | [Materials](#materials). |
-| `textures` | list | Textures, each `{index, name, sampler, source, image}`, where `source` is the PNG or JPEG image of the texture and `image` is the one it shows: its KTX2 image of `KHR_texture_basisu`, else its WebP image of `EXT_texture_webp`, else its `source`. Each of them may be nil. |
+| `textures` | list | Textures, each `{index, name, sampler, source, image, video}`, where `source` is the PNG or JPEG image of the texture and `image` is the one it shows: its KTX2 image of `KHR_texture_basisu`, else its WebP image of `EXT_texture_webp`, else its `source`. The `video` of `KHR_texture_video` is `{source, playhead, autoplay, loop}`, the [video](#videos) that plays in place of the image, the time in seconds that it starts at, whether it plays by itself and whether it starts again at its end. Each of them may be nil. |
 | `samplers` | list | Samplers, each `{index, name, magFilter, minFilter, wrapS, wrapT}`, with nil filters that the renderer chooses. |
 | `images` | list | Images, each `{index, name, storage, bufferView, uri, path, mimeType}`. The `uri` and `path`, the path in the content folder, are those of an image in a file beside the document. |
 | `cameras` | list | [Cameras](#cameras). |
 | `lights` | list | [Lights](#lights) of `KHR_lights_punctual`. |
 | `imageLights` | list | [Image lights](#image-lights) of `EXT_lights_image_based`. |
 | `lightProfiles` | list | [Light profiles](#light-profiles) of `EXT_lights_ies`. |
+| `videos` | list | [Videos](#videos) of `KHR_texture_video`. |
 | `skins` | list | Skins, each `{index, name, inverseBindMatrices, skeleton, joints}`, with an accessor, a node and a list of nodes. |
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
@@ -260,6 +261,10 @@ An image light is `{index, name, rotation, intensity, irradianceCoefficients, sp
 ### Light profiles
 
 A light profile is `{index, name, storage, bufferView, uri, path}`, the IES file of `EXT_lights_ies` that the point lights of nodes shine by, whose text lies in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a profile in a file beside the document, which the reader reads with the buffers and the images. The function [`document:readLightProfile`](#documentreadlightprofileprofile) gives its text, which [`graphics3d.newLightProfile`](graphics3d.md#graphics3dnewlightprofiletext-name) reads.
+
+### Videos
+
+A video is `{index, name, storage, bufferView, uri, path, mimeType}`, a file of `KHR_texture_video` that textures play, whose bytes lie in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a video in a file beside the document. The reader only checks that the package holds that file, since a video streams while it plays, so [`video.load`](video.md#videoloadfile-options) takes the `path`. The function [`document:readVideo`](#documentreadvideovideo) gives the bytes of any other video. The `mimeType` may name the codecs, such as `'video/webm;codecs=vp9'`.
 
 ### Animations
 
@@ -312,6 +317,18 @@ Returns the text of the IES file of a light profile of the document as a string,
 ```lua
 local profile = document.lightProfiles[1]
 local light = graphics3d.newLightProfile(document:readLightProfile(profile), profile.name)
+```
+
+### document:readVideo(video)
+
+Returns the encoded bytes of a video of the document as a string, for a video of `document.videos`. A video in a file beside the document has no bytes in it and gives an empty string.
+
+```lua
+local assets = require('haylen.assets')
+local video = require('haylen.video')
+
+local source = document.videos[1]
+local clip = video.load(assets.decode('screen.webm', document:readVideo(source), 'video'), {autoplay = true})
 ```
 
 ### document:decodeImage(image, options)

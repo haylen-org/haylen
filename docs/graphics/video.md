@@ -130,11 +130,23 @@ local tour = video.load('videos/museum-360.mp4', {autoplay = true, loop = true})
 local camera = graphics3d.newCamera({clear = 'image', background = {image = tour.texture, projection = 'equirect360'}})
 ```
 
+The option `target` of [`video.load`](../lua-api/video.md#videoloadfile-options) plays the video in a texture that the app made. Use it when the picture needs a sampling of its own, such as a clip that repeats across a wall and stays sharp from far with mipmaps, or a still picture that shows until the first frame. The texture is flat and `dynamic`.
+
+```lua
+local graphics = require('haylen.graphics')
+local video = require('haylen.video')
+
+local wall = graphics.newTexture(1280, 720, {dynamic = true, fill = '#FF203040', wrap = 'repeat', filter = 'linear', mipmaps = true})
+local waves = video.load('videos/waves.mp4', {autoplay = true, loop = true, muted = true, target = wall})
+```
+
+A glTF file of `KHR_texture_video` carries videos in its materials, which the copies of the [model](../3d/models.md#videos-of-gltf) play by themselves.
+
 ## Playing, pausing and seeking
 
 The methods [`clip:play`](../lua-api/video.md#clipplay), [`clip:pause`](../lua-api/video.md#clippause) and [`clip:seek`](../lua-api/video.md#clipseekseconds) control the playback, and the properties `loop` and `rate` change it while it plays. A video that still loads starts once it is ready, so code can call `play` right after `load`. A seek shows the frame of the new time as soon as the decoder reaches it.
 
-The video tells what happens through three events of [`clip:on`](../lua-api/video.md#cliponevent-fn-options): `ready`, `complete` and `error`. They reach Lua on the frame thread, so a listener may change scenes or the UI. A video that loops never reports `ended`.
+The video tells what happens through three events of [`clip:on`](../lua-api/video.md#cliponevent-fn-options): `ready`, `complete` and `error`. They reach Lua on the frame thread, so a listener may change scenes or the UI. A video that loops never reports `complete`.
 
 ```lua
 local input = require('haylen.input')
@@ -165,7 +177,27 @@ end
 scene.push(Intro)
 ```
 
-The `time` of a video follows the real clock, not the time scale of the app. A slow motion effect of the game therefore does not slow a cutscene down, while the `rate` of the video does, with its sound faster and higher or slower and lower. The time stops at the duration, where the video waits for its last frame before it ends. So `ended` comes after the last frame showed, even on a slow device.
+The `time` of a video follows the real clock, not the time scale of the app. A slow motion effect of the game therefore does not slow a cutscene down, while the `rate` of the video does, with its sound faster and higher or slower and lower. The time stops at the duration, where the video waits for its last frame before it ends. So `complete` comes after the last frame showed, even on a slow device.
+
+## Following another clock
+
+Sometimes the time of a video comes from somewhere else: a slider that a person drags, an animation that moves a door while a screen beside it plays, or a clock that several players share. Leave the video paused and call [`clip:follow`](../lua-api/video.md#clipfollowseconds) with that time in every frame. Small steps ahead play the frames in their order, and a jump seeks. A new jump waits until the picture of the one before it arrived, so the decoder never falls behind a slider that moves fast. The property `seeking` tells that a picture is still to come, for example to show a spinner over the video.
+
+```lua
+local ui = require('haylen.ui')
+local video = require('haylen.video')
+
+local clip = video.load('videos/engine-assembly.mp4', {muted = true})
+clip:on('ready', function()
+    ui.setImage('@assembly', clip.texture)
+    ui.mount(ui.column{gap = 12,
+        ui.image{image = '@assembly', aspectRatio = 16 / 9},
+        ui.slider{value = 0, min = 0, max = clip.duration, onChange = function(event)
+            clip:follow(event.value)
+        end},
+    })
+end)
+```
 
 ## Sound
 
