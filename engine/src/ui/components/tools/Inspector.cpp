@@ -317,7 +317,7 @@ void Inspector::refreshTypes() {
         const core::Json label{{"kind", "label"}, {"width", labelWidth}, {"wrap", false}, {"bind", {{"text", "label"}, {"tooltip", "hint"}}}};
         const core::Json editor{{"kind", "row"}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"bind", {{"enabled", "editable"}}}, {"children", core::Json::array({cell})}};
         const core::Json unit{{"kind", "label"}, {"wrap", false}, {"bind", {{"text", "unit"}, {"visible", "hasUnit"}}}};
-        const core::Json row{{"kind", "row"}, {"gap", "space.medium"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
+        const core::Json row{{"kind", "row"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
         rowTypes[std::string(cellType)] = {{"template", row}, {"interactive", false}};
     });
     // clang-format on
