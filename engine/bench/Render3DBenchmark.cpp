@@ -1,0 +1,741 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <format>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/animation/Skinning3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/graphics/WaterExclusions3D.hpp"
+#include "haylen/3d/graphics/WaterWaves3D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/io/MemoryPackage.hpp"
+#include "haylen/lua/Application.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec4.hpp"
+#include "platform/SdkShaders.hpp"
+#include "support/BenchmarkApp.hpp"
+#include "support/BenchmarkFrames.hpp"
+#include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkShaders.hpp"
+#include "support/BenchmarkTable.hpp"
+
+namespace haylen::bench {
+
+// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, batches, skinned characters and the bodies of a physics world.
+class Render3DBenchmark final {
+  public:
+    static int run(BenchmarkGpu& gpu) {
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-render3d-benchmark");
+        gpu.install(app.getDevice());
+        std::map<std::string, std::vector<std::uint8_t>> files;
+        files.emplace("haylen.json", bytes(R"({"name": "Render 3D Benchmark", "identifier": "com.haylen.app.render3dbenchmark", "design": {"width": 1920, "height": 1080}})"));
+        files.emplace("source/main.lua", std::vector<std::uint8_t>{});
+        // The benchmark plays its package as the players of an SDK do, with the shader packages of 3D of the build, since rows of 3D without them would time frames that draw nothing.
+        const std::optional<std::filesystem::path> shaders = BenchmarkShaders::find();
+        if (!shaders) {
+            std::fprintf(stderr, "The render benchmark of 3D found no shader packages of 3D of the build. Run it with \"haylen engine bench\", which builds them with it.\n");
+            return 1;
+        }
+
+        const std::shared_ptr<io::Package> package = platform::SdkShaders::mount(std::make_shared<io::MemoryPackage>("render3d-benchmark", std::move(files)), shaders);
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
+
+        gpu.printDevice(engine);
+        BenchmarkTable::printTitles("Scene", BenchmarkFrames::kColumns);
+        BenchmarkFrames frames(engine, gpu);
+        readShaders3D(engine);
+        measureViews3D(engine, frames);
+        measureTriangles3D(engine, frames);
+        measureInstances3D(engine, frames);
+        measureMaterials3D(engine, frames);
+        measureSpots3D(engine, frames);
+        measureWater3D(engine, frames);
+        measureCrowd3D(engine, frames);
+        measureBatches3D(engine, frames);
+        measureSkinning3D(engine, frames);
+        measureBodies3D(engine, frames);
+        const bool failed = engine.getError() != nullptr;
+        engine.stop();
+        return failed ? 1 : 0;
+    }
+
+  private:
+    // An effect of the screen that draws nothing and declares the channels of the occlusion image it writes, so two views of the same G-buffer differ only in the program of their lit surfaces: the plain one, or the one that reads the light of the screen.
+    class ScreenLightProbe final : public graphics3d::ViewEffect3D {
+      public:
+        explicit ScreenLightProbe(gpu::Device::ColorMask channels) : written(channels) {}
+
+        [[nodiscard]] Support getSupport(graphics3d::Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Needs getNeeds(graphics3d::Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Outputs getOutputs(graphics3d::Tier3D, const gpu::Device::Capabilities&) const override {
+            return {.occlusion = written};
+        }
+        bool render(const Surfaces&) override {
+            return false;
+        }
+        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+            return {};
+        }
+
+      private:
+        gpu::Device::ColorMask written;
+    };
+
+    [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
+        return {text.begin(), text.end()};
+    }
+
+    // The views of 3D draw once the shader packages of 3D read on the I/O pool, so the benchmark reads them before it measures a view.
+    static void readShaders3D(core::Engine& engine) {
+        const graphics3d::Shaders3D& shaders = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders();
+        shaders.preload();
+        while (!shaders.isLoaded()) {
+            engine.frame(BenchmarkFrames::kFrameSeconds);
+        }
+    }
+
+    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then in stereo, a view for each of two eyes, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, then with an outline around every surface, which adds the G-buffer, the mask, the search and the edge over the whole screen, and then in the row `lights-1000` with 1000 lamps over the boxes, all of which the view takes and its clusters hand to the surfaces they reach.
+    static void measureViews3D(core::Engine& engine, BenchmarkFrames& frames) {
+        graphics3d::MeshData3D data;
+        const std::array<math::Vec3, 6> normals{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
+        for (const math::Vec3 normal : normals) {
+            const math::Vec3 side = std::abs(normal.y) > 0.5F ? math::Vec3{1.0F, 0.0F, 0.0F} : math::Vec3{0.0F, 1.0F, 0.0F};
+            const math::Vec3 across = math::Vec3::cross(normal, side);
+            const auto base = static_cast<std::uint32_t>(data.positions.size());
+            for (const std::array<float, 2> corner : {std::array{-0.5F, -0.5F}, std::array{0.5F, -0.5F}, std::array{0.5F, 0.5F}, std::array{-0.5F, 0.5F}}) {
+                data.positions.push_back(normal * 0.5F + side * corner[0] + across * corner[1]);
+                data.normals.push_back(normal);
+            }
+
+            data.indices.insert(data.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+        }
+
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, -60.0F}, {-60.0F, 0.0F, -60.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), data);
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        std::vector<graphics3d::MeshInstance3D> instances;
+        instances.push_back(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}}));
+        for (int index = 0; index < 768; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 32) * 1.6F - 25.0F, 0.5F + static_cast<float>(index % 3) * 0.4F, -static_cast<float>(index / 32) * 1.6F};
+            instances.push_back(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.37F), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 6.0F, 8.0F};
+        camera.lookAt({0.0F, 0.0F, -12.0F});
+
+        const int samples = engine.getService<haylen::graphics3d::Renderer3D>().getDefaultSamples();
+        for (const int count : {1, samples}) {
+            camera.samples = count;
+            const std::string name = count == 1 ? std::string("3D view, 768 lit boxes with shadows, 1 sample") : std::format("3D view, 768 lit boxes with shadows, {} samples", count);
+            // clang-format off
+            frames.measure(name, [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
+
+        // The same view for two eyes side by side, each a view of its own, as an app shows on a 3D display.
+        graphics3d::Camera3D eyes = camera;
+        eyes.samples = samples;
+        eyes.stereo = graphics3d::Camera3D::Stereo{};
+        // clang-format off
+        frames.measure(std::format("3D view, 768 lit boxes in stereo, {} samples", samples), [world, eyes](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, eyes);
+        });
+        // clang-format on
+
+        graphics3d::Camera3D occluded = camera;
+        occluded.samples = samples;
+        occluded.effects = {"ambientOcclusion"};
+        // clang-format off
+        frames.measure(std::format("3D view, 768 lit boxes with occlusion, {} samples", samples), [world, occluded](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, occluded);
+        });
+        // clang-format on
+
+        // Every surface of the view draws an outline of 3 points, so the mask, the search and the edge cover the whole screen.
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setOutline(instance, graphics3d::RenderWorld3D::Outline{.color = {1.0F, 0.8F, 0.2F, 1.0F}, .width = 3.0F});
+        }
+
+        camera.samples = samples;
+        // clang-format off
+        frames.measure(std::format("3D view, 768 lit boxes with outlines, {} samples", samples), [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setOutline(instance, std::nullopt);
+        }
+
+        measureScreenLight(engine, frames);
+
+        camera.samples = samples;
+        int lamps = 0;
+        for (const int count : {256, 1000}) {
+            for (; lamps < count; ++lamps) {
+                const math::Vec3 place{static_cast<float>(lamps % 40) * 1.3F - 26.0F, 1.6F, -static_cast<float>(lamps / 40) * 1.3F + 4.0F};
+                const math::Color color{0.5F + 0.5F * static_cast<float>(lamps % 3) / 2.0F, 0.7F, 1.0F - 0.5F * static_cast<float>(lamps % 5) / 4.0F, 1.0F};
+                static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .color = color, .intensity = 2.0F, .position = place, .range = 3.0F}));
+            }
+
+            // clang-format off
+            frames.measure(std::format("lights-{}, 768 lit boxes, {} samples", count, samples), [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
+
+        // The camera turns a little in every frame, so the view lists the lights of its clusters again in every frame, through compute programs on a device with compute and on the CPU elsewhere.
+        const auto turn = std::make_shared<float>(0.0F);
+        // clang-format off
+        frames.measure(std::format("lights-1000 turning, 768 lit boxes, {} samples", samples), [world, camera, turn](core::Engine& current) {
+            *turn += 0.002F;
+            graphics3d::Camera3D turned = camera;
+            turned.lookAt({std::sin(*turn) * 4.0F, 0.0F, -12.0F});
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, turned);
+        });
+        // clang-format on
+    }
+
+    // A hundred spot lights that cast shadows, each over a box on a floor, with the tiles of the atlas that the cache keeps while nothing moves, then with one box that moves in every frame, which draws the tile of its spot alone, then with every spot moving, which draws every tile in every frame, and then still again with the soft shadows of the percentage-closer and variance filters.
+    static void measureSpots3D(core::Engine& engine, BenchmarkFrames& frames) {
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-40.0F, 0.0F, 40.0F}, {40.0F, 0.0F, 40.0F}, {40.0F, 0.0F, -40.0F}, {-40.0F, 0.0F, -40.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {0.6F, 0.6F, 0.6F}}));
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}}));
+        std::vector<graphics3d::MeshInstance3D> boxes;
+        std::vector<graphics3d::LightInstance3D> spots;
+        for (int index = 0; index < 100; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 10) * 2.5F - 11.25F, 0.0F, -static_cast<float>(index / 10) * 2.5F};
+            boxes.push_back(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place + math::Vec3{0.3F, 0.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+            spots.push_back(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 30.0F, .position = place + math::Vec3{0.0F, 3.0F, 0.0F}, .range = 4.0F, .outerConeAngle = 0.7F, .castsShadows = true}));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 12.0F, 8.0F};
+        camera.lookAt({0.0F, 0.0F, -12.0F});
+        // clang-format off
+        frames.measure("3D view, 100 spots with shadows, still", [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+
+        auto frame = std::make_shared<int>(0);
+        // clang-format off
+        frames.measure("3D view, 100 spots with shadows, 1 box moving", [world, camera, boxes, frame](core::Engine& current) {
+            const float lift = 0.5F + 0.2F * static_cast<float>(++*frame % 2);
+            world->setTransform(boxes[0], math::Mat4::compose({-10.95F, lift, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        frames.measure("3D view, 100 spots with shadows, all moving", [world, camera, spots, frame](core::Engine& current) {
+            const float sway = ++*frame % 2 == 0 ? 0.05F : -0.05F;
+            for (const graphics3d::LightInstance3D spot : spots) {
+                graphics3d::RenderWorld3D::LightOptions light = world->getLight(spot);
+                light.position.x += sway;
+                world->setLight(spot, light);
+            }
+
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+
+        for (const graphics3d::RenderWorld3D::ShadowFilter filter : {graphics3d::RenderWorld3D::ShadowFilter::Pcss, graphics3d::RenderWorld3D::ShadowFilter::Vsm}) {
+            for (const graphics3d::LightInstance3D spot : spots) {
+                graphics3d::RenderWorld3D::LightOptions light = world->getLight(spot);
+                light.shadowFilter = filter;
+                world->setLight(spot, light);
+            }
+
+            // clang-format off
+            frames.measure(std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<graphics3d::RenderWorld3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
+    }
+
+    // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner.
+    static void measureCrowd3D(core::Engine& engine, BenchmarkFrames& frames) {
+        std::vector<graphics3d::Mesh3D> rocks;
+        for (int kind = 0; kind < 100; ++kind) {
+            const graphics3d::MeshData3D sphere = graphics3d::Primitives3D::sphere({.radius = 0.4F + static_cast<float>(kind % 7) * 0.1F, .widthSegments = 24 + kind % 4 * 4, .heightSegments = 12 + kind % 3 * 2, .tangents = false});
+            rocks.push_back(graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::MeshTools3D::generateLods(sphere, {.levels = 2, .ratio = 0.3F, .maxError = 1.0F, .screenSize = 0.2F})));
+        }
+
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::array<graphics3d::Material3D, 3> materials{graphics3d::Material3D::create({.baseColor = {0.5F, 0.5F, 0.45F, 1.0F}, .roughness = 0.8F}), graphics3d::Material3D::create({.baseColor = {0.6F, 0.5F, 0.4F, 1.0F}, .roughness = 0.8F}), graphics3d::Material3D::create({.baseColor = {0.4F, 0.45F, 0.5F, 1.0F}, .roughness = 0.8F})};
+        std::vector<graphics3d::MeshInstance3D> instances;
+        for (int index = 0; index < 10000; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 100) * 4.0F - 200.0F, 0.5F, -static_cast<float>(index / 100) * 4.0F};
+            const std::vector<graphics3d::Material3D> slots{materials[static_cast<std::size_t>(index % 3)]};
+            instances.push_back(world->add({.mesh = rocks[static_cast<std::size_t>(index % 100)], .materials = slots, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.61F), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 4.0F, 6.0F};
+        camera.lookAt({0.0F, 0.0F, -40.0F});
+        camera.samples = 1;
+        camera.farPlane = 500.0F;
+        // clang-format off
+        const auto draw = [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
+        frames.measure("3D view, 10000 rocks of 100 kinds", draw);
+
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setDrawDistance(instance, 0.0F, 80.0F);
+        }
+
+        frames.measure("3D view, 10000 rocks within 80 meters", draw);
+
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setLodBias(instance, 0.5F);
+        }
+
+        frames.measure("3D view, 10000 rocks, bias of detail 0.5", draw);
+    }
+
+    // A 3D view of a sea of waves that covers the screen over a bank of sand that runs from the shore down to 6 meters under it, with the default samples of the device, once with a hard edge where the water meets the sand, once with a soft edge that fades the water over its first meter of depth, so the difference is what the fade costs, and once with 8 boxes that keep the water out on top of the soft edge, so the difference from the row before is what the boxes cost.
+    static void measureWater3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kWaterSegments = 128;
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        graphics3d::MeshData3D bankData;
+        bankData.positions = {{-60.0F, 1.0F, 20.0F}, {60.0F, 1.0F, 20.0F}, {60.0F, -6.0F, -80.0F}, {-60.0F, -6.0F, -80.0F}};
+        bankData.normals.assign(4, math::Vec3{0.0F, 100.0F, 7.0F}.getNormalized());
+        bankData.indices = {0, 1, 2, 0, 2, 3};
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), bankData), .materials = {graphics3d::Material3D::create({.baseColor = {0.8F, 0.7F, 0.5F, 1.0F}, .roughness = 0.9F})}}));
+
+        graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Blend};
+        options.shader = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("water");
+        graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+        const std::array color{0.02F, 0.17F, 0.19F, 0.85F};
+        const std::array foam{0.92F, 0.96F, 1.0F, 0.3F};
+        const std::array waterSurface{0.05F, 0.25F, 1.1F, 0.4F};
+        sea.set("water_color", color);
+        sea.set("water_foam", foam);
+        sea.set("water_surface", waterSurface);
+        const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.0F}, .wavelength = 8.0F, .amplitude = 0.1F, .steepness = 0.3F}, {.direction = {-1.0F, 0.3F}, .wavelength = 2.5F, .amplitude = 0.027F}});
+        graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
+        const graphics3d::MeshData3D waterData = graphics3d::Primitives3D::plane({.size = {120.0F, 100.0F}, .widthSegments = kWaterSegments, .depthSegments = kWaterSegments, .tangents = false});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), waterData), .materials = {sea}, .transform = math::Mat4::compose({0.0F, 0.0F, -30.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .castsShadows = false}));
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 5.0F, 10.0F};
+        camera.lookAt({0.0F, 0.0F, -10.0F});
+        camera.samples = engine.getService<haylen::graphics3d::Renderer3D>().getDefaultSamples();
+        // clang-format off
+        const auto draw = [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
+        frames.measure("3D water over a bank, hard edge", draw);
+
+        options.softDistance = 1.0F;
+        sea.setOptions(options);
+        frames.measure("3D water over a bank, soft edge", draw);
+
+        std::vector<math::Obb3D> boxes;
+        for (std::size_t index = 0; index < graphics3d::WaterExclusions3D::kMaxBoxes; ++index) {
+            const math::Vec3 center{static_cast<float>(index % 4) * 6.0F - 9.0F, 0.0F, -static_cast<float>(index / 4) * 8.0F - 4.0F};
+            boxes.push_back({.center = center, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.4F), .halfExtents = {1.5F, 0.5F, 0.8F}});
+        }
+
+        graphics3d::WaterExclusions3D::write(sea, boxes);
+        frames.measure("3D water over a bank, soft edge, 8 dry boxes", draw);
+    }
+
+    // A 3D view of 100 thousand lit boxes on a grid of 200 by 500 meters as the copies of two batches of 50 thousand, which draw in one call each in every pass, once with copies that stay and once with copies that all move each frame, so the difference is what writing and uploading the matrices of every copy costs.
+    static void measureBatches3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kColumns = 200;
+        constexpr int kCopies = 50000;
+        graphics3d::MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, -0.5F}, {0.5F, -0.5F, -0.5F}, {0.5F, 0.5F, -0.5F}, {-0.5F, 0.5F, -0.5F}, {-0.5F, -0.5F, 0.5F}, {0.5F, -0.5F, 0.5F}, {0.5F, 0.5F, 0.5F}, {-0.5F, 0.5F, 0.5F}};
+        data.indices = {4, 5, 6, 4, 6, 7, 1, 0, 3, 1, 3, 2, 5, 1, 2, 5, 2, 6, 0, 4, 7, 0, 7, 3, 7, 6, 2, 7, 2, 3, 0, 1, 5, 0, 5, 4};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), data);
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+
+        // The matrices of the copies of each batch by columns, 16 floats each, whose translation starts at the thirteenth float.
+        auto batches = std::make_shared<std::vector<std::pair<graphics3d::MeshInstance3D, std::vector<float>>>>();
+        for (int batch = 0; batch < 2; ++batch) {
+            std::vector<float> copies(static_cast<std::size_t>(kCopies) * 16);
+            for (int index = 0; index < kCopies; ++index) {
+                const int cell = batch * kCopies + index;
+                const math::Vec3 place{static_cast<float>(cell % kColumns) - kColumns / 2.0F, 0.5F, -static_cast<float>(cell / kColumns)};
+                const math::Mat4 copy = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(cell) * 0.37F), {0.6F, 0.6F, 0.6F});
+                for (std::size_t column = 0; column < 4; ++column) {
+                    const math::Vec4 values = copy.getColumn(column);
+                    const std::size_t first = static_cast<std::size_t>(index) * 16 + column * 4;
+                    copies[first] = values.x;
+                    copies[first + 1] = values.y;
+                    copies[first + 2] = values.z;
+                    copies[first + 3] = values.w;
+                }
+            }
+
+            const graphics3d::MeshInstance3D boxes = world->add({.mesh = box, .materials = {clay}});
+            world->setBatch(boxes, std::span<const float>(copies));
+            batches->emplace_back(boxes, std::move(copies));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 40.0F, 30.0F};
+        camera.lookAt({0.0F, 0.0F, -120.0F});
+        camera.samples = 1;
+        // clang-format off
+        frames.measure("3D view, batches of 100000 boxes", [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        frames.measure("3D view, batches of 100000 moving boxes", [world, camera, batches](core::Engine& current) {
+            const auto frame = static_cast<float>(current.getClock().getFrameIndex());
+            for (auto& [boxes, copies] : *batches) {
+                for (std::size_t first = 0; first < copies.size(); first += 16) {
+                    copies[first + 13] = 0.5F + 0.25F * std::sin(copies[first + 12] * 0.1F + frame * 0.05F);
+                }
+
+                world->setBatch(boxes, std::span<const float>(copies));
+            }
+
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+    }
+
+    // 500 characters of a mesh of 64 joints, each in a pose of its own in every frame, bent on the CPU by linear blend skinning into a dynamic mesh of each character that the frame sends again, and then bent on the GPU by the palette of each instance of one skinned mesh, so the difference is what the skinning of the GPU saves the frame thread and the uploads.
+    static void measureSkinning3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr std::size_t kJoints = 64;
+        constexpr std::size_t kSegments = 16;
+        constexpr std::size_t kCharacters = 500;
+
+        // A column of a ring for each joint and one more at its top, each ring following its joint and a share of the joint above it.
+        graphics3d::MeshData3D skinned;
+        std::vector<std::uint16_t> joints;
+        std::vector<float> weights;
+        for (std::size_t ring = 0; ring <= kJoints; ++ring) {
+            const auto lower = static_cast<std::uint16_t>(std::min(ring, kJoints - 1));
+            const auto upper = static_cast<std::uint16_t>(std::min(ring + 1, kJoints - 1));
+            const float share = lower == upper ? 0.0F : 0.3F;
+            for (std::size_t segment = 0; segment <= kSegments; ++segment) {
+                const float angle = math::Math::kTau * static_cast<float>(segment) / static_cast<float>(kSegments);
+                const math::Vec3 normal{std::sin(angle), 0.0F, std::cos(angle)};
+                skinned.positions.push_back({normal.x * 0.12F, static_cast<float>(ring) * 0.028F, normal.z * 0.12F});
+                skinned.normals.push_back(normal);
+                skinned.joints.push_back({lower, upper, 0, 0});
+                skinned.weights.push_back({1.0F - share, share, 0.0F, 0.0F});
+                joints.insert(joints.end(), {lower, upper, 0, 0});
+                weights.insert(weights.end(), {1.0F - share, share, 0.0F, 0.0F});
+            }
+        }
+
+        for (std::size_t ring = 0; ring < kJoints; ++ring) {
+            for (std::size_t segment = 0; segment < kSegments; ++segment) {
+                const auto bottom = static_cast<std::uint32_t>(ring * (kSegments + 1) + segment);
+                const auto top = static_cast<std::uint32_t>(bottom + kSegments + 1);
+                skinned.indices.insert(skinned.indices.end(), {bottom, bottom + 1, top + 1, bottom, top + 1, top});
+            }
+        }
+
+        graphics3d::MeshData3D rest = skinned;
+        rest.joints.clear();
+        rest.weights.clear();
+        const animation3d::SkinWeights3D skin(4, std::move(joints), std::move(weights), kJoints);
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        const auto cpuWorld = std::make_shared<graphics3d::RenderWorld3D>();
+        const auto gpuWorld = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D shared = graphics3d::Mesh3D::create(engine.getGraphics(), skinned);
+        std::vector<graphics3d::Mesh3D> bodies;
+        std::vector<graphics3d::MeshInstance3D> figures;
+        for (std::size_t index = 0; index < kCharacters; ++index) {
+            const math::Mat4 place = math::Mat4::compose({static_cast<float>(index % 25) * 0.8F - 10.0F, 0.0F, -static_cast<float>(index / 25) * 0.8F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+            bodies.push_back(graphics3d::Mesh3D::create(engine.getGraphics(), rest, {.dynamic = true}));
+            static_cast<void>(cpuWorld->add({.mesh = bodies.back(), .materials = {clay}, .transform = place}));
+            figures.push_back(gpuWorld->add({.mesh = shared, .materials = {clay}, .transform = place}));
+        }
+
+        for (const auto& world : {cpuWorld, gpuWorld}) {
+            static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 4.0F, 6.0F};
+        camera.lookAt({0.0F, 0.0F, -8.0F});
+        camera.samples = 1;
+        // clang-format off
+        frames.measure("3D view, 500 characters of 64 joints on CPU", [cpuWorld, camera, rest, skin, bodies, palette = std::vector<math::Mat4>(kJoints), posed = rest, frame = 0](core::Engine& current) mutable {
+            for (std::size_t index = 0; index < bodies.size(); ++index) {
+                posePalette(palette, static_cast<float>(frame) * 0.05F + static_cast<float>(index) * 0.1F);
+                animation3d::Skinning3D::applyLinear(skin, palette, {.positions = rest.positions, .normals = rest.normals, .skinnedPositions = posed.positions, .skinnedNormals = posed.normals});
+                bodies[index].updateVertices(current.getGraphics(), posed, 0);
+            }
+
+            ++frame;
+            current.getService<haylen::graphics3d::Renderer3D>().render(cpuWorld, camera);
+        });
+        frames.measure("3D view, 500 characters of 64 joints on GPU", [gpuWorld, camera, figures, palette = std::vector<math::Mat4>(kJoints), frame = 0](core::Engine& current) mutable {
+            for (std::size_t index = 0; index < figures.size(); ++index) {
+                posePalette(palette, static_cast<float>(frame) * 0.05F + static_cast<float>(index) * 0.1F);
+                gpuWorld->setPalette(figures[index], palette);
+            }
+
+            ++frame;
+            current.getService<haylen::graphics3d::Renderer3D>().render(gpuWorld, camera);
+        });
+        // clang-format on
+    }
+
+    // A sway that grows up the joints of a column, which leans each joint by the square of its height along the phase.
+    static void posePalette(std::span<math::Mat4> palette, float phase) {
+        const float lean = std::sin(phase) * 0.0004F;
+        for (std::size_t joint = 0; joint < palette.size(); ++joint) {
+            const auto height = static_cast<float>(joint);
+            palette[joint] = math::Mat4::compose({lean * height * height, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+        }
+    }
+
+    // The time that placing the instances takes inside the frames of a measurement, which the row of the instances prints under the row of its frame.
+    struct HandOver {
+        double milliseconds = 0.0;
+        int calls = 0;
+    };
+
+    // A bin of 4000 toys of three meshes, each with a tint of its own, under a sun with four cascades of shadows, placed in every frame from the 7 floats of each that 3D physics hands over, once with every toy at rest and once with every toy moving, so the first row shows what toys at rest cost and the second what placing and uploading every toy costs, with the time of the hand-over in C++.
+    static void measureBodies3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kToys = 4000;
+        constexpr int kSide = 20;
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::array<graphics3d::Mesh3D, 3> meshes{graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {0.4F, 0.4F, 0.4F}, .tangents = false})), graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.2F, .widthSegments = 16, .heightSegments = 8, .tangents = false})), graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::cylinder({.topRadius = 0.15F, .bottomRadius = 0.15F, .height = 0.4F, .radialSegments = 16, .tangents = false}))};
+        const graphics3d::Material3D plastic = graphics3d::Material3D::create({.roughness = 0.5F});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {12.0F, 0.2F, 12.0F}, .tangents = false})), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}, .transform = math::Mat4::compose({0.0F, -0.1F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+
+        // The 7 floats of each toy, its position and its rotation, as `physics3d::World::readTransforms` writes them.
+        auto toys = std::make_shared<std::vector<graphics3d::MeshInstance3D>>();
+        auto places = std::make_shared<std::vector<float>>(static_cast<std::size_t>(kToys) * graphics3d::RenderWorld3D::kTransformFloats);
+        for (int index = 0; index < kToys; ++index) {
+            const math::Color tint = math::Color::fromHsv(static_cast<float>(index % 12) / 12.0F, 0.6F, 0.9F);
+            toys->push_back(world->add({.mesh = meshes[static_cast<std::size_t>(index % 3)], .materials = {plastic}, .tint = tint}));
+            const std::span<float> place = std::span(*places).subspan(static_cast<std::size_t>(index) * graphics3d::RenderWorld3D::kTransformFloats, graphics3d::RenderWorld3D::kTransformFloats);
+            const math::Quat rotation = math::Quat::fromAxisAngle(math::Vec3{1.0F, 1.0F, 0.0F}.getNormalized(), static_cast<float>(index) * 0.37F);
+            place[0] = static_cast<float>(index % kSide) * 0.5F - 4.75F;
+            place[1] = 0.2F + static_cast<float>(index / (kSide * kSide)) * 0.45F;
+            place[2] = static_cast<float>(index / kSide % kSide) * 0.5F - 4.75F;
+            place[3] = rotation.x;
+            place[4] = rotation.y;
+            place[5] = rotation.z;
+            place[6] = rotation.w;
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true, .shadowCascades = 4}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 9.0F, 11.0F};
+        camera.lookAt({0.0F, 1.5F, 0.0F});
+        camera.samples = 1;
+        auto handOver = std::make_shared<HandOver>();
+
+        // clang-format off
+        frames.measure("3D view, 4000 toys at rest", [world, camera, toys, places, handOver](core::Engine& current) {
+            const auto started = std::chrono::steady_clock::now();
+            world->writeTransforms(*toys, *places, {});
+            handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            ++handOver->calls;
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        printHandOver(*handOver);
+        *handOver = {};
+        frames.measure("3D view, 4000 moving toys", [world, camera, toys, places, handOver](core::Engine& current) {
+            const auto frame = static_cast<float>(current.getClock().getFrameIndex());
+            for (std::size_t first = 0; first < places->size(); first += graphics3d::RenderWorld3D::kTransformFloats) {
+                (*places)[first + 1] += 0.01F * std::sin((*places)[first] + frame * 0.1F);
+            }
+
+            const auto started = std::chrono::steady_clock::now();
+            world->writeTransforms(*toys, *places, {});
+            handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            ++handOver->calls;
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+        printHandOver(*handOver);
+    }
+
+    static void printHandOver(const HandOver& handOver) {
+        BenchmarkTable::printValue("  Placing the toys in each frame, average ms", std::format("{:.3f}", handOver.milliseconds / std::max(handOver.calls, 1)));
+    }
+
+    // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.
+    static void measureScreenLight(core::Engine& engine, BenchmarkFrames& frames) {
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, -60.0F}, {-60.0F, 0.0F, -60.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.5F})}}));
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
+        const core::Connection plain = renderer.addEffect("benchmarkPlain", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::None));
+        const core::Connection screen = renderer.addEffect("benchmarkScreen", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::Red));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 3.0F, 0.0F};
+        camera.lookAt({0.0F, 0.0F, -1.0F});
+        camera.samples = 1;
+        for (const auto& [effect, name] : {std::pair{"benchmarkPlain", "3D view, lit floor, plain program"}, std::pair{"benchmarkScreen", "3D view, lit floor, light of the screen"}}) {
+            camera.effects = {effect};
+            // clang-format off
+            frames.measure(name, [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
+    }
+
+    // The sun and the sky of the rows that measure geometry and materials, without shadows.
+    static void addDaylight(graphics3d::RenderWorld3D& world) {
+        static_cast<void>(world.addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world.addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+    }
+
+    // A million triangles in 50 still spheres of 20000 triangles, all in view, without shadows.
+    static void measureTriangles3D(core::Engine& engine, BenchmarkFrames& frames) {
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D sphere = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.9F, .widthSegments = 100, .heightSegments = 101, .tangents = false}));
+        const graphics3d::Material3D stone = graphics3d::Material3D::create({.roughness = 0.7F});
+        for (int index = 0; index < 50; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 10) * 2.0F - 9.0F, static_cast<float>(index / 10) * 2.0F - 4.0F, 0.0F};
+            static_cast<void>(world->add({.mesh = sphere, .materials = {stone}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        addDaylight(*world);
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 0.0F, 12.0F};
+        camera.samples = 1;
+        // clang-format off
+        frames.measure("3D view, 1 million still triangles", [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+    }
+
+    // A hundred thousand boxes, each an instance of its own, on a field around the camera, which sees a part of them and culls the rest, still and while it turns.
+    static void measureInstances3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kSide = 400;
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {0.6F, 0.6F, 0.6F}, .tangents = false}));
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        for (int index = 0; index < 100000; ++index) {
+            const math::Vec3 place{static_cast<float>(index % kSide - kSide / 2) * 1.5F, 0.3F, static_cast<float>(index / kSide - 125) * 1.5F};
+            static_cast<void>(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        addDaylight(*world);
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 6.0F, 0.0F};
+        camera.lookAt({0.0F, 0.0F, -30.0F});
+        camera.samples = 1;
+        // clang-format off
+        frames.measure("3D view, 100000 instances with culling", [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        frames.measure("3D view, 100000 instances with culling, turning", [world, camera, turn = 0.0F](core::Engine& current) mutable {
+            turn += 0.01F;
+            camera.lookAt({std::sin(turn) * 30.0F, 0.0F, -std::cos(turn) * 30.0F});
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+    }
+
+    // Five hundred spheres that each draw with a physically based material of their own, over eight textures of base color and eight of roughness and metal that the materials share in turns.
+    static void measureMaterials3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr std::size_t kTextures = 8;
+        std::array<graphics::Texture, kTextures> colors;
+        std::array<graphics::Texture, kTextures> surfaces;
+        for (std::size_t index = 0; index < kTextures; ++index) {
+            const float share = static_cast<float>(index) / static_cast<float>(kTextures - 1);
+            colors[index] = engine.getGraphics().createTexture(graphics::Image(64, 64, math::Color::fromHsv(share * 0.875F, 0.5F, 0.9F)), {.colorSpace = graphics::Texture::ColorSpace::Srgb});
+            surfaces[index] = engine.getGraphics().createTexture(graphics::Image(64, 64, math::Color{1.0F, 0.3F + share * 0.6F, 1.0F - share, 1.0F}), {.colorSpace = graphics::Texture::ColorSpace::Linear});
+        }
+
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D sphere = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.45F, .widthSegments = 24, .heightSegments = 16, .tangents = false}));
+        for (int index = 0; index < 500; ++index) {
+            const auto number = static_cast<std::size_t>(index);
+            const float share = static_cast<float>(index) / 499.0F;
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::fromHsv(share, 0.3F, 1.0F), .baseColorTexture = colors[number % kTextures], .metallic = share, .roughness = 1.0F - share * 0.8F, .metallicRoughnessTexture = surfaces[number / kTextures % kTextures]});
+            const math::Vec3 place{static_cast<float>(index % 25) - 12.0F, static_cast<float>(index / 25) - 9.5F, 0.0F};
+            static_cast<void>(world->add({.mesh = sphere, .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        addDaylight(*world);
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 0.0F, 18.0F};
+        camera.samples = 1;
+        // clang-format off
+        frames.measure("3D view, 500 materials", [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+        // clang-format on
+    }
+};
+
+int BenchmarkProgram::run(int argc, char** argv) {
+    return BenchmarkGpu::run(argc, argv, &Render3DBenchmark::run);
+}
+
+} // namespace haylen::bench

@@ -1,0 +1,40 @@
+#pragma once
+
+#include <array>
+#include <functional>
+#include <string_view>
+
+namespace haylen::core {
+class Engine;
+}
+
+namespace haylen::bench {
+
+class BenchmarkGpu;
+
+// Times the whole frames of a benchmark that draws, each a real frame of the engine whose scene draws the subject of a row, and adds to the times of the row the time of the GPU, the draw calls, the instances, the uploads and the allocations of the frame thread.
+class BenchmarkFrames final {
+  public:
+    using Draw = std::function<void(core::Engine&)>;
+
+    static constexpr double kFrameSeconds = 1.0 / 60.0;
+
+    // The titles of the columns that every row adds to its times.
+    static constexpr std::array<std::string_view, 9> kColumns{"GPU ms", "GPU P50 ms", "GPU P95 ms", "GPU P99 ms", "Draws", "Instances", "Upload KB", "Allocs", "Alloc KB"};
+
+    BenchmarkFrames(core::Engine& measured, BenchmarkGpu& device) noexcept;
+
+    // Draws the frames that warm the subject up and then those that the row times, or says in place of the row that the app stopped with an error.
+    void measure(std::string_view name, Draw draw);
+
+  private:
+    class DrawingScene;
+
+    static constexpr int kWarmupFrames = 30;
+    static constexpr int kFrames = 300;
+
+    core::Engine& engine;
+    BenchmarkGpu& gpu;
+};
+
+} // namespace haylen::bench

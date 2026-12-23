@@ -15,9 +15,6 @@
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
-#include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/graphics/RenderWorld3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -62,7 +59,6 @@ class ParticleBenchmark final {
         measureDraw(engine, gpu, texture);
         measureTrails(engine, gpu, texture);
         measureGpuSimulation(engine, gpu, texture);
-        measureEmitter3D(engine);
         measureLua(engine);
         engine.stop();
         return 0;
@@ -278,21 +274,6 @@ class ParticleBenchmark final {
 
             BenchmarkTable::addRow("GPU simulation of " + std::to_string(count) + (count == 1 ? " emitter of " : " emitters of ") + std::to_string(size) + " particles, update and draw", milliseconds, gpu.getColumns());
         }
-    }
-
-    // An emitter of 3D that keeps about 50 thousand particles alive in a fountain, updated on the CPU and written into the batch of a mesh instance, sorted from the farthest to the nearest for an eye as blended particles draw.
-    static void measureEmitter3D(core::Engine& engine) {
-        particles3d::Emitter3D fountain({.maxParticles = 60000, .rate = 25000.0F, .shape = particles3d::Emitter3D::Shape::Cone, .lifetime = {1.5F, 2.5F}, .speed = {2.0F, 5.0F}, .gravity = {0.0F, -9.81F, 0.0F}, .drag = 0.2F, .startSize = {0.05F, 0.1F}, .endSize = {0.01F, 0.02F}, .spin = {-1.0F, 1.0F}});
-        for (int frame = 0; frame < 180; ++frame) {
-            fountain.update(kStep);
-        }
-
-        BenchmarkTable::measureCold("3D emitter of " + std::to_string(fountain.getCount()) + " particles, update", kFrames, [&fountain] { fountain.update(kStep); });
-
-        graphics3d::RenderWorld3D world;
-        const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(engine.getGraphics(), particles3d::Emitter3D::makeQuad());
-        const graphics3d::MeshInstance3D sparks = world.add({.mesh = quad});
-        BenchmarkTable::measureCold("3D emitter of " + std::to_string(fountain.getCount()) + " particles, sorted into a batch", kFrames, [&fountain, &world, &sparks] { fountain.writeTo(world, sparks, math::Vec3{0.0F, 2.0F, 10.0F}); });
     }
 
     // Updates many emitters from Lua every frame, one call each, which is what scenes full of effects cost the frame thread.

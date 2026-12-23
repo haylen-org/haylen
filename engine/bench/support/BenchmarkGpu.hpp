@@ -68,6 +68,9 @@ class BenchmarkGpu final {
     [[nodiscard]] std::array<BenchmarkTable::Column, 2> getColumns() const;
     [[nodiscard]] BenchmarkTable::Column getGpuColumn() const;
 
+    // The median and the 95th and 99th percentiles of the milliseconds the GPU took for a frame since the measurement started, a dash where the device measures none.
+    [[nodiscard]] std::array<BenchmarkTable::Column, 3> getGpuPercentiles() const;
+
     // The CPU milliseconds of each whole frame since the measurement started.
     [[nodiscard]] std::span<const double> getFrameTimes() const noexcept {
         return frameTimes;
@@ -82,8 +85,7 @@ class BenchmarkGpu final {
     int width = 0;
     int height = 0;
     std::vector<double> frameTimes;
-    double gpuSeconds = 0.0;
-    int gpuFrames = 0;
+    std::vector<double> gpuTimes;
 };
 
 } // namespace haylen::bench

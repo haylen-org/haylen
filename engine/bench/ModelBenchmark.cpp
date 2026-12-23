@@ -1,22 +1,36 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <format>
+#include <map>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/io/MemoryPackage.hpp"
+#include "haylen/lua/Application.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
-// Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions. Then it times the mesh tools on a sphere of about a quarter of a million triangles, as an app runs them on the meshes it loads or makes: welding, simplifying, the levels of detail, the order for the GPU, the meshlets, sampling points, and on smaller meshes the subdivision, the convex hull and the unwrap of a lightmap.
+// Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions. It loads the same file as a `model3d` asset inside an engine on the headless platform, cold from the file, warm from the cache and in the background, whose row times the frames that go on while the model reads and uploads. Then it times the mesh tools on a sphere of about a quarter of a million triangles, as an app runs them on the meshes it loads or makes: welding, simplifying, the levels of detail, the order for the GPU, the meshlets, sampling points, and on smaller meshes the subdivision, the convex hull and the unwrap of a lightmap.
 class ModelBenchmark final {
   public:
     static int run() {
@@ -46,12 +60,70 @@ class ModelBenchmark final {
 
         BenchmarkTable::addRow("Rules of the data, one pass over 1M vertices", rules);
         BenchmarkTable::measure("Read the positions as floats", 10, [&document] { (void)gltf::AccessorReader::readFloats(document, 0); });
+        const bool loaded = measureLoads(file);
         measureMeshTools();
-        return 0;
+        return loaded ? 0 : 1;
     }
 
   private:
     static constexpr std::uint32_t kSide = 1000;
+    static constexpr double kFrameSeconds = 1.0 / 60.0;
+    static constexpr std::chrono::minutes kLoadBound{1};
+
+    // Loads the file as an app does, and returns false with the reason when a load fails. A cold load reads the file and makes its buffers, a warm one finds the model that a handle still holds, and a load in the background spreads its uploads over frames, whose slowest one is the hitch that a player would feel.
+    [[nodiscard]] static bool measureLoads(const std::vector<std::uint8_t>& file) {
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-model-benchmark");
+        std::map<std::string, std::vector<std::uint8_t>> files;
+        files.emplace("haylen.json", bytes(R"({"name": "Model Benchmark", "identifier": "com.haylen.app.modelbenchmark"})"));
+        files.emplace("source/main.lua", std::vector<std::uint8_t>{});
+        files.emplace("content/grid.glb", file);
+        const auto package = std::make_shared<io::MemoryPackage>("model-benchmark", std::move(files));
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
+        assets::Manager& assets = engine.getAssets();
+
+        // A frame after each load destroys the buffers of the model that went away, outside the time of the row.
+        std::vector<double> cold;
+        for (int run = 0; run < 5; ++run) {
+            {
+                const auto start = std::chrono::steady_clock::now();
+                const graphics3d::Model3D model = assets.load<graphics3d::Model3D>("model3d", "grid.glb");
+                cold.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            }
+            engine.frame(kFrameSeconds);
+        }
+
+        BenchmarkTable::addRow("Load the model, cold", cold);
+        {
+            const graphics3d::Model3D held = assets.load<graphics3d::Model3D>("model3d", "grid.glb");
+            BenchmarkTable::measure("Load the model, warm", 1000, [&assets] { (void)assets.load<graphics3d::Model3D>("model3d", "grid.glb"); });
+        }
+
+        engine.frame(kFrameSeconds);
+        const assets::Handle<graphics3d::Model3D> loading = assets.loadAsync<graphics3d::Model3D>("model3d", "grid.glb");
+        std::vector<double> frames;
+        const auto began = std::chrono::steady_clock::now();
+        while (loading.getState() == assets::LoadState::Loading && std::chrono::steady_clock::now() - began < kLoadBound) {
+            const auto start = std::chrono::steady_clock::now();
+            engine.frame(kFrameSeconds);
+            frames.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        }
+
+        const bool ready = loading.getState() == assets::LoadState::Ready;
+        if (ready) {
+            BenchmarkTable::addRow("Frames while the model loads in the background", frames);
+            BenchmarkTable::printValue("Slowest of these frames in ms", std::format("{:.2f}", *std::ranges::max_element(frames)));
+            BenchmarkTable::printValue("Time of the load in the background in ms", std::format("{:.1f}", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count()));
+        } else {
+            std::fprintf(stderr, "The model did not load in the background: %s\n", loading.getError() != nullptr ? loading.getError()->what() : "it took longer than a minute.");
+        }
+
+        engine.stop();
+        return ready;
+    }
+
+    [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
+        return {text.begin(), text.end()};
+    }
 
     static void measureMeshTools() {
         using graphics3d::MeshTools3D;

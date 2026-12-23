@@ -331,7 +331,7 @@ void CountingPlugin::start(haylen::core::Engine&) {
 
 ## Costs
 
-The command `haylen engine bench --suite algorithms` times the parts of 3D navigation on a yard of 200 by 200 meters with 300 boxes of crates and walls, baked with an agent of 0.4 meters and the other settings at their defaults. These are the times of a Release build on an x86-64 cloud machine with 16 threads:
+The command `haylen engine bench --suite navigation3d` times the parts of 3D navigation on a yard of 200 by 200 meters with 300 boxes of crates and walls, baked with an agent of 0.4 meters and the other settings at their defaults. These are the times of a Release build on an x86-64 cloud machine with 16 threads:
 
 | Work | Time | Grows with | Advice |
 | --- | --- | --- | --- |

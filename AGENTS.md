@@ -210,7 +210,7 @@ engine/
   platform/web/           The JavaScript runtime, its engine side in haylen-runtime.js and its page side in haylen-page.js, the splash of every page in haylen-splash.css and haylen-splash.js, the worker of its Worker mode, the audio worklet and the worker of the content store, and the HTML shell of the web apps of CMake projects.
   platform/apple/         The PrivacyInfo.xcprivacy of the engine and the Swift helpers of the bridge, which the Apple SDK installs.
   platform/windows/       The application manifest haylen.manifest, which the player and every Windows app embed.
-  bench/                  The benchmark apps (sprites, core, algorithms, procedural, physics, UI, render, particles, content, models, nodes, animation, 3D animation, text, Lua).
+  bench/                  The benchmark apps (sprites, core, algorithms, procedural, physics, UI, render, particles, content, models, nodes, animation, text, network and Lua, with those of 3D for navigation, physics, render, particles, nodes, animation and terrain).
   tools/common/           The command line that the host tools share.
   tools/content/          The content tool `haylen-content` and its library, which builds, verifies, inspects, compares and publishes protected releases and writes the shader packages of 3D of apps on desktop hosts.
   tools/model/            The model tool `haylen-model` and its library, which encodes the images of apps into KTX2 textures, prepares the meshes of glTF files and bakes the convex hulls of the colliders and the pieces of fracture of glTF files on desktop hosts.

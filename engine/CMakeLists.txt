@@ -2332,6 +2332,11 @@ if(haylen_benchmarks)
   target_link_libraries(haylen-benchmark-gpu PUBLIC haylen::engine haylen::gpu haylen-benchmark-table ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
   haylen_enable_warnings(haylen-benchmark-gpu)
 
+  # The benchmarks of the renderer time whole frames through one helper, which counts the allocations of the frame thread with the allocation functions that it replaces in the programs that link it.
+  add_library(haylen-benchmark-frames STATIC bench/support/BenchmarkAllocations.cpp bench/support/BenchmarkFrames.cpp)
+  target_link_libraries(haylen-benchmark-frames PUBLIC haylen-benchmark-gpu)
+  haylen_enable_warnings(haylen-benchmark-frames)
+
   # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links and every optional plugin of the build, with their Lua modules for a benchmark that runs Lua. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
   function(haylen_add_benchmark target source)
     cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "PACKAGE" "LIBRARIES")
@@ -2407,8 +2412,8 @@ if(haylen_benchmarks)
   # The procedural benchmark times the heavy generation, geometry and destruction algorithms on the CPU, so it is a plain executable on the headless platform.
   haylen_add_benchmark(haylen-procedural-benchmark ProceduralBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::headless)
 
-  # The model benchmark times each step of reading a large glTF file on the CPU, with the pass of the rules of its data on its own.
-  haylen_add_benchmark(haylen-model-benchmark ModelBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine)
+  # The model benchmark times each step of reading a large glTF file on the CPU, with the pass of the rules of its data on its own, its loads as an asset inside an engine on the headless platform, and the mesh tools.
+  haylen_add_benchmark(haylen-model-benchmark ModelBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
   # The 3D animation benchmark times clips, poses, crowds of characters and skinning on the CPU.
   haylen_add_benchmark(haylen-animation3d-benchmark Animation3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine)
@@ -2422,23 +2427,38 @@ if(haylen_benchmarks)
   # The network benchmark times the steps of sessions of players on the local network and counts their allocations, and times how long Lua takes to decode the state of a match on the headless platform.
   haylen_add_benchmark(haylen-net-benchmark NetBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
-  # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
+  # The algorithm benchmark times path finding, crowds of 2D, spatial queries, ray casts and batch math on the CPU. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
   haylen_add_benchmark(haylen-algorithm-benchmark AlgorithmBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine haylen::headless)
+
+  # The navigation benchmark of 3D times the bakes, paths, crowds, obstacles and volumes of 3D navigation on the CPU.
+  haylen_add_benchmark(haylen-navigation3d-benchmark Navigation3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine haylen::headless)
 
   # The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-physics-benchmark PhysicsBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
+
+  # The physics benchmark of 3D times the steps, ragdolls, vehicles, queries, senses, transform sync and the hand-over to meshes from Lua of 3D physics worlds on the CPU, inside an engine on the headless platform.
+  haylen_add_benchmark(haylen-physics3d-benchmark Physics3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
 
   # The UI benchmark times a settings screen, collections of a hundred thousand items, native views and an editor on the headless platform, which is what the frame thread spends on them, and measures the heap bytes of a node and of its style.
   haylen_add_benchmark(haylen-ui-benchmark UiBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
-  haylen_add_benchmark(haylen-render-benchmark RenderBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
+  haylen_add_benchmark(haylen-render-benchmark RenderBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames)
+
+  # The render benchmark of 3D times whole frames of views of 3D the same way, with their lights, shadows, instances, materials, water, crowds and skinned characters.
+  haylen_add_benchmark(haylen-render3d-benchmark Render3DBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames)
 
   # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-particle-benchmark ParticleBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
+  # The particle benchmark of 3D times the simulation of the emitters of 3D and the batches they write on the CPU, inside an engine on the headless platform.
+  haylen_add_benchmark(haylen-particle3d-benchmark Particle3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
+
   # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-node-benchmark NodeBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
+
+  # The node benchmark of 3D times the update of a large tree of 3D nodes on the CPU, inside an engine on the headless platform.
+  haylen_add_benchmark(haylen-node3d-benchmark Node3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
   # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-animation-benchmark AnimationBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)

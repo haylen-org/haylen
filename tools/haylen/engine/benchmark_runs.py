@@ -19,13 +19,18 @@ class BenchmarkRuns:
         "core": "haylen-core-benchmark",
         "algorithms": "haylen-algorithm-benchmark",
         "procedural": "haylen-procedural-benchmark",
+        "navigation3d": "haylen-navigation3d-benchmark",
         "physics": "haylen-physics-benchmark",
+        "physics3d": "haylen-physics3d-benchmark",
         "ui": "haylen-ui-benchmark",
         "render": "haylen-render-benchmark",
+        "render3d": "haylen-render3d-benchmark",
         "particles": "haylen-particle-benchmark",
+        "particles3d": "haylen-particle3d-benchmark",
         "content": "haylen-content-benchmark",
         "models": "haylen-model-benchmark",
         "nodes": "haylen-node-benchmark",
+        "nodes3d": "haylen-node3d-benchmark",
         "animation": "haylen-animation-benchmark",
         "animation3d": "haylen-animation3d-benchmark",
         "terrain": "haylen-terrain-benchmark",
@@ -35,7 +40,7 @@ class BenchmarkRuns:
     SPRITES = "haylen-sprite-benchmark"
     LUA = "haylen-lua-benchmark"
     SUITES = ("sprites", *CPU, "lua")
-    DRAWING = frozenset({"sprites", "physics", "ui", "render", "particles", "nodes", "animation"})
+    DRAWING = frozenset({"sprites", "physics", "ui", "render", "render3d", "particles", "nodes", "animation"})
     # The suites that run only on a desktop: the sprite benchmark, an app with a window of the player, and the content benchmark, which builds releases with the writing side of the content tool.
     DESKTOP_ONLY = frozenset({"sprites", "content"})
     # The package of the Lua benchmark, which its program takes as its argument.

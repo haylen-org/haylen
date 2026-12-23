@@ -216,6 +216,8 @@ The model benchmark, `haylen engine bench --suite models`, reads a skinned grid 
 
 So the rules of the data cost one linear pass, which runs on the task pool and never on the frame thread.
 
+The benchmark also loads the file as a `model3d` asset: cold, which reads the file and makes its buffers, warm, while a handle still holds the model, and in the background. The background row times the frames that go on while the model loads, and the slowest of them is the hitch that a player would feel.
+
 ## Testing
 
 The test files of the reader live in `engine/tests/data/gltf/content/`, made for the project by the module `haylen_art.gltf_fixtures` of `tools/haylen_art`: a cube in each of the three forms, a cylinder, an icosphere, a hierarchy with a mirrored node and instances, a skinned character, morph targets, cameras with a light, lamps of light profiles with the IES file of a desk lamp, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, a texture of a WebP image and one of a KTX2 image of Basis Universal, the cube compressed by the streams of each extension of meshoptimizer and by Draco, from the streams in `engine/tests/data/gltf/streams/` that the encoders of meshoptimizer and Draco made, the cube of quantized attributes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core and the broken files under `invalid/`. The command `uv run python -m haylen_art.gltf_fixtures --check` fails when a file differs from what the tool writes. The fuzzer `haylen-gltf-fuzzer` of `haylen engine fuzz` starts from these files and also fuzzes the binary chunk and the `data:` URIs of documents whose shape is fixed.

@@ -1,5 +1,6 @@
 #include "support/BenchmarkGpu.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <format>
@@ -86,8 +87,7 @@ void BenchmarkGpu::printDevice(core::Engine& engine) const {
 
 void BenchmarkGpu::resetFrames() noexcept {
     frameTimes.clear();
-    gpuSeconds = 0.0;
-    gpuFrames = 0;
+    gpuTimes.clear();
 }
 
 void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
@@ -98,8 +98,7 @@ void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
     frameTimes.push_back(milliseconds);
 
     if (const std::optional<double> seconds = engine.getGraphics().getGpuFrameSeconds()) {
-        gpuSeconds += *seconds;
-        ++gpuFrames;
+        gpuTimes.push_back(*seconds * 1000.0);
     }
 }
 
@@ -110,7 +109,22 @@ std::array<BenchmarkTable::Column, 2> BenchmarkGpu::getColumns() const {
 }
 
 BenchmarkTable::Column BenchmarkGpu::getGpuColumn() const {
-    return {kColumns[1], gpuFrames == 0 ? std::string("-") : std::format("{:.3f}", gpuSeconds * 1000.0 / gpuFrames)};
+    const double total = std::accumulate(gpuTimes.begin(), gpuTimes.end(), 0.0);
+    return {kColumns[1], gpuTimes.empty() ? std::string("-") : std::format("{:.3f}", total / static_cast<double>(gpuTimes.size()))};
+}
+
+std::array<BenchmarkTable::Column, 3> BenchmarkGpu::getGpuPercentiles() const {
+    std::vector<double> sorted = gpuTimes;
+    std::ranges::sort(sorted);
+
+    std::array<BenchmarkTable::Column, 3> columns{{{"GPU P50 ms", "-"}, {"GPU P95 ms", "-"}, {"GPU P99 ms", "-"}}};
+    if (!sorted.empty()) {
+        columns[0].value = std::format("{:.3f}", BenchmarkTable::getPercentile(sorted, 0.5));
+        columns[1].value = std::format("{:.3f}", BenchmarkTable::getPercentile(sorted, 0.95));
+        columns[2].value = std::format("{:.3f}", BenchmarkTable::getPercentile(sorted, 0.99));
+    }
+
+    return columns;
 }
 
 } // namespace haylen::bench
