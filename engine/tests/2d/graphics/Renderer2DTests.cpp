@@ -107,6 +107,20 @@ TEST(Renderer2DTest, SortsByDepthInsideLayers) {
 
     EXPECT_EQ(stats.drawCalls, 4U);
     EXPECT_EQ(stats.textureSwitches, 4U);
+
+    // The depths 0 and -0 are one depth, whose draws keep the order they were recorded in.
+    // clang-format off
+    const Renderer2D::Stats zeros = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Depth});
+        renderer.draw({.texture = texture, .order = {.depth = 0.0F}});
+        renderer.draw({.texture = other, .order = {.depth = -0.0F}});
+        renderer.draw({.texture = texture, .order = {.depth = 0.0F}});
+        renderer.draw({.texture = other, .order = {.depth = -0.0F}});
+    });
+    // clang-format on
+
+    EXPECT_EQ(zeros.drawCalls, 4U);
 }
 
 TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {

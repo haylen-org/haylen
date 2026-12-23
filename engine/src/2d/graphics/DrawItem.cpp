@@ -6,9 +6,9 @@
 
 namespace haylen::graphics2d {
 
-// Maps a float to an unsigned integer with the same order, so depths sort as plain integers.
+// Maps a float to an unsigned integer with the same order, so depths sort as plain integers. The sum with zero makes both zeros one value.
 std::uint32_t DrawItem::sortableFloat(float value) noexcept {
-    const auto bits = std::bit_cast<std::uint32_t>(value);
+    const auto bits = std::bit_cast<std::uint32_t>(value + 0.0F);
     return (bits & 0x80000000U) != 0 ? ~bits : bits | 0x80000000U;
 }
 
