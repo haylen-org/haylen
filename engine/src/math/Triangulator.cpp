@@ -75,14 +75,15 @@ void Triangulator::triangulate(std::span<const Vec2> shapePoints, std::span<cons
     }
 }
 
-// The outlines meet the outlines around them in order of falling area, so the parent of an outline, the smallest outline that encloses it, has its winding before it.
+// The outlines meet the outlines around them in order of falling area, so the parent of an outline, the smallest outline that encloses it, has its winding before it. An outline with a point that is not finite has no area and fills nothing.
 void Triangulator::classify(std::span<const std::uint32_t> counts) {
     outlines.clear();
     order.clear();
     std::uint32_t first = 0;
     for (const std::uint32_t count : counts) {
         const std::span<const Vec2> run = points.subspan(first, count);
-        Outline outline{.first = first, .count = count, .low = run.empty() ? Vec2{} : run.front(), .high = run.empty() ? Vec2{} : run.front(), .area = count >= 3 ? Geometry2D::signedArea(run) : 0.0F};
+        const float area = count >= 3 ? Geometry2D::signedArea(run) : 0.0F;
+        Outline outline{.first = first, .count = count, .low = run.empty() ? Vec2{} : run.front(), .high = run.empty() ? Vec2{} : run.front(), .area = std::isfinite(area) ? area : 0.0F};
         for (const Vec2 point : run) {
             outline.low = Vec2::min(outline.low, point);
             outline.high = Vec2::max(outline.high, point);
