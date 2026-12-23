@@ -12,9 +12,7 @@
 #include "haylen/platform/DesktopClient.hpp"
 #include "runtime/RuntimePlugin.hpp"
 
-namespace haylen::platform::sdl::linux {}
-
-namespace haylen::platform {
+namespace haylen::platform::sdl::linux {
 class Desktop;
 }
 
