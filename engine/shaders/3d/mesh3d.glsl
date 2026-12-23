@@ -299,6 +299,11 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
     return reads;
 }
 
+// The color of a sample in linear light, where the encoded number is 1 for a texture of sRGB values that the sampler does not decode. Every sample decodes before the reads blend, since only linear light blends into the light between two colors.
+vec4 decode_color(vec4 texel, float encoded) {
+    return encoded > 0.5 ? vec4(haylen_decode_srgb(texel.rgb), texel.a) : texel;
+}
+
 // The sample of one plane of the reads, which blends the three places of stochastic tiling.
 vec4 plane_sample(TextureReads reads, int plane) {
 #ifdef HAYLEN_EXTENSIONS
@@ -573,14 +578,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     TextureReads base_reads = texture_reads(kTextureBaseColor, f);
     for (int index = 0; index < kMostReads; ++index) {
         if (index < base_reads.count) {
-            base_reads.samples[index] = textureGrad(sampler2D(base_color_texture, base_color_sampler), base_reads.places[index], base_reads.across[index], base_reads.down[index]);
+            base_reads.samples[index] = decode_color(textureGrad(sampler2D(base_color_texture, base_color_sampler), base_reads.places[index], base_reads.across[index], base_reads.down[index]), material_settings.y);
         }
     }
-    vec4 texel = blend_reads(base_reads);
-    if (material_settings.y > 0.5) {
-        texel.rgb = haylen_decode_srgb(texel.rgb);
-    }
-    result *= texel;
+    result *= blend_reads(base_reads);
 #endif
 #ifdef HAYLEN_COLOR
     result *= f.color;
@@ -638,14 +639,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     TextureReads emissive_reads = texture_reads(kTextureEmissive, f);
     for (int index = 0; index < kMostReads; ++index) {
         if (index < emissive_reads.count) {
-            emissive_reads.samples[index] = textureGrad(sampler2D(emissive_texture, emissive_sampler), emissive_reads.places[index], emissive_reads.across[index], emissive_reads.down[index]);
+            emissive_reads.samples[index] = decode_color(textureGrad(sampler2D(emissive_texture, emissive_sampler), emissive_reads.places[index], emissive_reads.across[index], emissive_reads.down[index]), emission.w);
         }
     }
-    vec3 glow = blend_reads(emissive_reads).rgb;
-    if (emission.w > 0.5) {
-        glow = haylen_decode_srgb(glow);
-    }
-    s.emission *= glow;
+    s.emission *= blend_reads(emissive_reads).rgb;
 #endif
 #ifdef HAYLEN_EXTENSIONS
     if (has_map(kLayerBump)) {

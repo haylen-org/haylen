@@ -515,8 +515,9 @@ TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
     constexpr float kDispersion = 10.0F;
     constexpr float kThickness = 1.0F;
 
-    // The view spans a meter from far away, so its rays run side by side and a pixel spans 1 part in 64 of a meter.
+    // The view spans a meter at the slab from far away, so its rays run side by side and a pixel spans 1 part in 64 of a meter there, and a little more at the wall behind it.
     constexpr float kDistance = 200.0F;
+    constexpr float kWall = 3.0F;
     camera.position = {0.0F, 0.0F, kDistance};
     camera.nearPlane = kDistance - 10.0F;
     camera.farPlane = kDistance + 10.0F;
@@ -524,7 +525,7 @@ TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
 
     coverView({.roughness = 0.0F, .transmission = 1.0F, .ior = kIor, .refraction = graphics3d::Material3D::Refraction::Planar, .thickness = kThickness, .dispersion = kDispersion}, kTurn, 4.0F);
     const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
-    static_cast<void>(world->add({.mesh = makeQuad(8.0F), .materials = {white}, .transform = placedAt({4.0F, 0.0F, -3.0F})}));
+    static_cast<void>(world->add({.mesh = makeQuad(8.0F), .materials = {white}, .transform = placedAt({4.0F, 0.0F, -kWall})}));
     const graphics::Device::TargetLight light = readLight(3);
 
     // The normal of the slab leans to the right, so the glass turns the rays to the left and the edge at the middle of the view shows to the right of it. The white columns of a channel run from that edge to the right side of the view.
@@ -543,7 +544,7 @@ TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
     constexpr float kSpread = (kIor - 1.0F) * 0.025F * kDispersion;
     const std::array<float, 3> iors{kIor - kSpread, kIor, kIor + kSpread};
     for (std::size_t channel = 0; channel < iors.size(); ++channel) {
-        const float expected = kSize * (0.5F - getSlabShift(kThickness, kTurn, iors.at(channel)));
+        const float expected = kSize * (0.5F - getSlabShift(kThickness, kTurn, iors.at(channel)) * kDistance / (kDistance + kWall));
         EXPECT_NEAR(whiteColumns.at(channel), expected, 0.75F) << "Channel " << channel << " bends by an index of refraction of " << iors.at(channel) << ".";
     }
 }
@@ -647,8 +648,8 @@ TEST_P(GpuMaterial3DTest, ScattersFlakesOverTheirShareOfASurface) {
                 covered += part;
                 bare += part < 0.01F ? 1 : 0;
 
-                // A metal reflects an even sky of a radiance of 1 in its own color.
-                if (part > 0.97F) {
+                // A metal reflects an even sky of a radiance of 1 in its own color. The edge of a fleck fades over a pixel, so a part under 0.98 belongs to a pixel that the fleck does not fill.
+                if (part > 0.98F) {
                     expectLight(pixel, color, 0.01F, x, y, "A fleck");
                     ++whole;
                 }
