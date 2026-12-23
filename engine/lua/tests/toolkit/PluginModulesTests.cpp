@@ -189,6 +189,12 @@ TEST_F(PluginModulesTest, AModuleOfAPluginReplacesAModuleOfTheEngineUntilItLeave
     haylen::core::Engine& engine = fixture.engine();
     PluginModule log("return {replaced = true}", {});
     fixture.runLua("engineLog = require('haylen.log')");
+
+    // A replacement that does not compile leaves the module of the engine as it was.
+    PluginModule broken("return {", {});
+    EXPECT_THROW(static_cast<void>(getModules(engine).replace("haylen.log", broken.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.log') == engineLog)"), "true");
+
     const HaylenHandle handle = getModules(engine).replace("haylen.log", log.getClient(), 0);
 
     // A script that required the module of the engine keeps it, and the next `require` gets the module of the plugin.

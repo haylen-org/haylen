@@ -30,6 +30,7 @@ void ModulesService::attach(lua_State* L) {
 void ModulesService::detach() noexcept {
     for (auto& [name, placed] : names) {
         placed.replaced.reset();
+        placed.inState = false;
     }
 
     state = nullptr;
@@ -47,7 +48,7 @@ HaylenHandle ModulesService::replace(std::string_view name, ModuleClient module,
 
 HaylenHandle ModulesService::enter(std::string_view name, ModuleClient module, HaylenOwner owner, bool replacement) {
     const HaylenHandle handle = entries->add(module, owner);
-    const auto [placed, added] = names.emplace(std::string(name), Placed{.handle = handle, .replacement = replacement, .replaced = {}});
+    const auto [placed, added] = names.emplace(std::string(name), Placed{.handle = handle, .replacement = replacement, .inState = false, .replaced = {}});
     if (state == nullptr) {
         return handle;
     }
@@ -138,16 +139,17 @@ void ModulesService::place(const std::string& name, Placed& placed, const Module
 
     lua_setfield(L, -2, name.c_str());
     lua_pop(L, 2);
+    placed.inState = true;
 }
 
-// A module that leaves takes its loader and the value that scripts required out of the state, while the scripts that hold the value keep it, and a replacement puts the loader of the module of the engine back.
+// A module that leaves takes its loader and the value that scripts required out of the state, while the scripts that hold the value keep it, and a replacement puts the loader of the module of the engine back. A module that never reached the state, such as one that did not compile, leaves what is there under its name alone.
 void ModulesService::forget(HaylenHandle handle) {
     for (auto entry = names.begin(); entry != names.end(); ++entry) {
         if (entry->second.handle != handle) {
             continue;
         }
 
-        if (state != nullptr) {
+        if (entry->second.inState) {
             lua_getglobal(state, "package");
             lua_getfield(state, -1, "preload");
             if (entry->second.replaced.isValid()) {

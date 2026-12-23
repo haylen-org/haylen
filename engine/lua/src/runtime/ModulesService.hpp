@@ -36,6 +36,7 @@ class ModulesService final : public ModulesProvider {
     struct Placed {
         HaylenHandle handle = 0;
         bool replacement = false;
+        bool inState = false;
         Reference replaced;
     };
 
