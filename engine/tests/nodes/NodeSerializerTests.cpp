@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -117,6 +119,18 @@ TEST_F(NodeSerializerTest, SavesAndLoadsTheNodesOf3D) {
     const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes(), getNodes().getPrefabKinds());
     EXPECT_EQ(NodeSerializer::save(copy), saved);
     EXPECT_EQ(loadMessage(saved.dump().c_str()), "The description holds 3D nodes, and the tree holds 2D nodes.");
+}
+
+TEST_F(NodeSerializerTest, KeepsACameraWithoutAFarPlaneInTheTextOfASavedNode) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
+    const std::shared_ptr<const ComponentType> camera = getNodes().getComponentTypes().find("camera3d");
+    const nodes3d::Node3D eye = tree->add({.name = "eye"});
+    eye.addComponent(camera).set("farPlane", core::Variant::fromNumber(std::numeric_limits<double>::infinity()));
+
+    const std::string text = NodeSerializer::save(eye).dump();
+    const Node copy = NodeSerializer::load(*tree, {}, core::Json::parse(text), getNodes().getComponentTypes(), getNodes().getPrefabKinds());
+    EXPECT_EQ(copy.findComponent(camera).get("farPlane").getNumber(), std::numeric_limits<double>::infinity());
 }
 
 TEST_F(NodeSerializerTest, NamesTheNodeAndTheKeyOfBadDescriptions) {

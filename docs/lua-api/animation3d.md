@@ -1185,7 +1185,7 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The animator of "<path>" holds no clip named "<clip>" for the timeline. Add the clip to the animator first.` | A segment names a clip that the animator of its node lacks. |
 | `The timeline moves the component type "<type>", which no plugin of the app adds.` | A track names a component type that the app lacks. |
 | `The "<type>" component has no property "<property>" that the timeline can write.` | A track names a property that its component type lacks or only reads. |
-| `The property "<property>" of the "<type>" component holds values that do not travel between keys. Give its keys the interpolation "step".` | A key of a property of text, an enum or a boolean travels to the next key. |
+| `The property "<property>" of the "<type>" component holds values that do not travel between keys. Give its keys the interpolation "step".` | A key of a property of text, an enum or a boolean, or of a number without end, travels to the next key. |
 | `The "<property>" track of "<target>" holds quaternions, which a Bezier curve cannot shape, so its interpolation is "step", "linear" or "cubicSpline".` | A track of rotations takes the interpolation `'bezier'`. |
 | `The "<property>" track of "<target>" has <keys> keys and <count> strings, while each key of a string track holds one string.` | The strings of a track do not match its times. |
 | `The "<property>" track of "<target>" holds numbers, while a string track holds only its strings.` | A string track got `values` or `handles` of numbers. |

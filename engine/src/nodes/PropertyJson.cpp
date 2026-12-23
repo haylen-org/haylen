@@ -1,7 +1,9 @@
 #include "haylen/nodes/PropertyJson.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -41,9 +43,8 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
         }
         break;
     case Kind::Number:
-        if (value.is_number()) {
-            static_cast<void>(toFloat(subject, value));
-            return core::Variant::fromNumber(value.get<double>());
+        if (const std::optional<double> number = readNumber(subject, value)) {
+            return core::Variant::fromNumber(*number);
         }
         break;
     case Kind::String:
@@ -100,25 +101,38 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
 }
 
 float PropertyJson::number(const Subject& subject, const core::Json& value, std::size_t index) {
-    const core::Json& item = value[index];
-    if (!item.is_number()) {
+    const std::optional<double> number = readNumber(subject, value[index]);
+    if (!number) {
         refuse(subject, "an array of numbers");
     }
 
-    return toFloat(subject, item);
+    return static_cast<float>(*number);
 }
 
-// A property that takes a value without end, such as the far plane of a camera, holds the infinity that a script gives it, while a finite number past the range of floats has no float to become.
-float PropertyJson::toFloat(const Subject& subject, const core::Json& value) {
-    if (const auto number = value.get<double>(); !std::isfinite(number)) {
-        return static_cast<float>(number);
+// A property that takes a value without end, such as the far plane of a camera, holds the infinity that a script or a file gives it, while a finite number past the range of floats has no float to become.
+std::optional<double> PropertyJson::readNumber(const Subject& subject, const core::Json& value) {
+    if (value == kInfinity || value == kNegativeInfinity) {
+        return value == kInfinity ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity();
+    }
+
+    if (!value.is_number()) {
+        return std::nullopt;
+    }
+
+    const auto number = value.get<double>();
+    if (!std::isfinite(number)) {
+        return number;
     }
 
     try {
-        return core::JsonNumber::toFloat(value);
+        static_cast<void>(core::JsonNumber::toFloat(value));
     } catch (const std::invalid_argument& error) {
         throw std::invalid_argument("The property \"" + subject.property.getName() + "\" of the \"" + std::string(subject.owner) + "\" component does not fit. " + error.what());
     }
+
+    // The shortest form of the largest float lies a little above it.
+    constexpr double kLargest = std::numeric_limits<float>::max();
+    return std::clamp(number, -kLargest, kLargest);
 }
 
 void PropertyJson::refuse(const Subject& subject, std::string_view expected) {
@@ -184,24 +198,24 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
 
         return value.getInteger();
     case Kind::Number:
-        return value.getNumber();
+        return writeNumber(property, value.getNumber());
     case Kind::String:
         return value.getString();
     case Kind::Vec2: {
         const math::Vec2 vector = value.getVec2();
-        return core::Json::array({vector.x, vector.y});
+        return core::Json::array({writeNumber(property, vector.x), writeNumber(property, vector.y)});
     }
     case Kind::Vec3: {
         const math::Vec3 vector = value.getVec3();
-        return core::Json::array({vector.x, vector.y, vector.z});
+        return core::Json::array({writeNumber(property, vector.x), writeNumber(property, vector.y), writeNumber(property, vector.z)});
     }
     case Kind::Vec4: {
         const math::Vec4 vector = value.getVec4();
-        return core::Json::array({vector.x, vector.y, vector.z, vector.w});
+        return core::Json::array({writeNumber(property, vector.x), writeNumber(property, vector.y), writeNumber(property, vector.z), writeNumber(property, vector.w)});
     }
     case Kind::Quat: {
         const math::Quat rotation = value.getQuat();
-        return core::Json::array({rotation.x, rotation.y, rotation.z, rotation.w});
+        return core::Json::array({writeNumber(property, rotation.x), writeNumber(property, rotation.y), writeNumber(property, rotation.z), writeNumber(property, rotation.w)});
     }
     case Kind::Color:
         return value.getColor().toHex();
@@ -219,6 +233,18 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
     }
 
     throw std::invalid_argument("The property \"" + property.getName() + "\" holds a value that a saved node cannot keep.");
+}
+
+core::Json PropertyJson::writeNumber(const core::TypeDescriptor::Property& property, double value) {
+    if (std::isnan(value)) {
+        throw std::invalid_argument("The property \"" + property.getName() + "\" holds a value that is not a number.");
+    }
+
+    if (std::isinf(value)) {
+        return value > 0.0 ? kInfinity : kNegativeInfinity;
+    }
+
+    return value;
 }
 
 } // namespace haylen::nodes

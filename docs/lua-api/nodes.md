@@ -36,7 +36,7 @@ A description is a table, or the JSON of a `.prefab` file, with the local state 
 | `prefabOptions` | object | none | What the kind of prefab takes. A model takes `scene`, the name of a scene of its file, and a `.prefab` file takes nothing. |
 | `nodes` | object | none | The changes of the nodes under the root of the prefab, by their paths. |
 
-The local state of a node takes the keys of its dimension: the [keys of 2D nodes](nodes2d.md#descriptions-of-2d-nodes) and the [keys of 3D nodes](nodes3d.md#treeaddproperties) without `tags`, `data` and `children`, with a `Vec3` as a list of three numbers and a `Quat` as a list of four. A description names its assets by their package paths, such as the texture of a sprite, and a texture, a font or particles that code made have no path, so a saved description leaves them out.
+The local state of a node takes the keys of its dimension: the [keys of 2D nodes](nodes2d.md#descriptions-of-2d-nodes) and the [keys of 3D nodes](nodes3d.md#treeaddproperties) without `tags`, `data` and `children`, with a `Vec3` as a list of three numbers and a `Quat` as a list of four. A description names its assets by their package paths, such as the texture of a sprite, and a texture, a font or particles that code made have no path, so a saved description leaves them out. A number without end, such as the `farPlane` of a camera that sees everything, is `math.huge` in Lua and the text `"infinity"` or `"-infinity"` in a description, since JSON has no form for it.
 
 ```json
 {
@@ -221,6 +221,7 @@ Every error names the node by its path of names, written here as `<path>`, and t
 - `The node "<path>" holds a "<type>" component, and no component type has that name. Register it in the component types of the nodes plugin.`
 - `The node "<path>" holds a "<type>" component, which does not go on 2D nodes.`, or on 3D nodes.
 - `The "<type>" component of the node "<path>" has no option "<key>".`, and the sentence of the type for a value that it refuses.
+- `The "<type>" component of the node "<path>" cannot be saved. The property "<key>" holds a value that is not a number.` for a component that holds the result of a sum without a value, such as `0 / 0`. The assignment of such a value raises the second sentence alone.
 - `The description of the node "<path>" nests deeper than 64 levels.` for a node below 64 levels of descriptions, and `The description of the node "<path>" nests deeper than 64 levels with the nodes of its prefabs.` where the prefabs reach below them.
 - `The key "prefab" of the node "<path>" must be the path of a ".prefab" file or of a model.`, `The key "prefabOptions" of the node "<path>" must be an object.` and `The key "nodes" of the node "<path>" must be an object of the changes of each node of the prefab by its path.`
 - `The key "nodes" of the node "<path>" is for a node that names its "prefab".`, or the same for `prefabOptions`.

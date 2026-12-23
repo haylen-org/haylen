@@ -180,7 +180,11 @@ core::Json ComponentStore::saveChanges(const Node& node, const ComponentType& ty
         }
 
         if (!property.getFlags().asset || value.getKind() != core::Variant::Kind::String) {
-            saved[property.getName()] = PropertyJson::write(property, value);
+            try {
+                saved[property.getName()] = PropertyJson::write(property, value);
+            } catch (const std::invalid_argument& error) {
+                throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component of the node \"" + node.getPath() + "\" cannot be saved. " + error.what());
+            }
             return;
         }
 

@@ -119,11 +119,14 @@ TimelinePlayer3D::PropertyBinding TimelinePlayer3D::bindProperty(const Timeline3
     const core::Variant::Kind kind = property->getKind();
     const bool travels = core::VariantMath::isAnimatable(kind) && kind != core::Variant::Kind::String && !property->isEnum();
     for (const Timeline3D::Key& key : track.keys) {
-        if (!travels && key.interpolation != animation::Interpolation::Step) {
+        core::Variant value = nodes::PropertyJson::read(track.component, *property, key.value);
+        // No value lies between a number and infinity.
+        const bool endless = value.getKind() == core::Variant::Kind::Number && std::isinf(value.getNumber());
+        if ((!travels || endless) && key.interpolation != animation::Interpolation::Step) {
             throw std::invalid_argument("The property \"" + track.property + "\" of the \"" + track.component + "\" component holds values that do not travel between keys. Give its keys the interpolation \"step\".");
         }
 
-        binding.values.push_back(nodes::PropertyJson::read(track.component, *property, key.value));
+        binding.values.push_back(std::move(value));
     }
 
     binding.travel = kind == core::Variant::Kind::Integer ? core::VariantMath::Interpolation::Integer : core::VariantMath::Interpolation::Linear;
