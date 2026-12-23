@@ -19,6 +19,9 @@ class GltfFileWriter final {
     // Opens the file at `model` of the package, which the glTF reader already took.
     GltfFileWriter(const io::Package& package, std::string_view model);
 
+    GltfFileWriter(const GltfFileWriter&) = delete;
+    GltfFileWriter& operator=(const GltfFileWriter&) = delete;
+
     [[nodiscard]] core::Json& getJson() noexcept {
         return json;
     }
@@ -34,15 +37,17 @@ class GltfFileWriter final {
     // Adds the new buffer and writes the file at `output` of the content of the app, through a temporary file that replaces it at once. Throws `std::runtime_error` when the file cannot be written.
     void write(const std::filesystem::path& app, std::string_view output);
 
+  private:
+    [[nodiscard]] std::vector<std::uint8_t> pack() const;
+
     // Appends a word of 32 bits in the little-endian order of the format.
     static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
 
-  private:
-    [[nodiscard]] std::vector<std::uint8_t> pack() const;
-    [[nodiscard]] std::size_t getJsonLength() const;
-
     std::vector<std::uint8_t> original;
     bool glb = false;
+
+    // The binary chunk of a GLB file, which stays as it is, inside the bytes of the file.
+    std::span<const std::uint8_t> binary;
     core::Json json;
     std::vector<std::uint8_t> data;
 };

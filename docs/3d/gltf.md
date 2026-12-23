@@ -1,6 +1,6 @@
 # 📦 glTF
 
-This guide explains how Haylen reads glTF 2.0 files, the one model format of the engine. It covers the two forms of a file, where their buffers and images come from, the document that the reader makes, the rules it checks, the limits that keep a hostile file harmless, the extensions it knows and what reading costs. The reader makes CPU-side data only, so a renderer, physics or a tool takes what it needs from it, and a [model](models.md) turns a file into meshes, materials and nodes that draw. The [`haylen.gltf` reference](../lua-api/gltf.md) lists every function, field and error of the Lua side.
+This guide explains how Haylen reads and writes glTF 2.0 files, the one model format of the engine. It covers the two forms of a file, where their buffers and images come from, the document that the reader makes, the rules it checks, the limits that keep a hostile file harmless, the extensions it knows and what reading costs. The reader makes CPU-side data only, so a renderer, physics or a tool takes what it needs from it, and a [model](models.md) turns a file into meshes, materials and nodes that draw. The [`haylen.gltf` reference](../lua-api/gltf.md) lists every function, field and error of the Lua side.
 
 ## The two forms of a file
 
@@ -202,6 +202,41 @@ const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPac
 ```
 
 `AccessorReader` reads an accessor as floats with `readFloats`, as doubles with `readDoubles` or as whole unsigned numbers with `readUnsigned`. It checks a document again, since code may change a document after the reader read it, and refuses what the document gives wrong with a `ReadError` that names the file and the accessor: a buffer view or a buffer that the document lacks (`InvalidIndex`), a buffer view outside its buffer (`BufferViewOutOfRange`), an accessor outside its buffer view (`AccessorOutOfRange`), a sparse part whose indices pass the count, do not grow or are not integers (`InvalidSparseIndices` or `AccessorFormat`), more values than the reader holds from one accessor (`LimitExceeded`) and, for `readFloats`, a double beyond the range of a float (`InvalidValue`). An accessor that the document lacks is a wrong call, which throws `std::out_of_range`.
+
+## Writing files
+
+A document writes back as one GLB file, which holds everything that the document names. The buffers and images of a `.gltf` file that lie beside it, or in its `data:` URIs, move into the binary chunk, so the result needs no other file. Use it to join a model of several files into one, to send a model over the network or to export what a tool of your app changed:
+
+```lua
+local async = require('async')
+local gltf = require('haylen.gltf')
+
+async.spawn(function()
+    local document = gltf.readAsync('models/ship.gltf'):await()
+    gltf.writeAsync(document, 'exports/ship.glb'):await()
+end)
+```
+
+The file reads as the same document, and other tools read it as any GLB file:
+
+- **Every object** keeps its place in its list, its name, its `extras` and its extensions, those that Haylen does not know included.
+- **Every number** keeps its value, written with the fewest digits that read as the same float.
+- **Compressed data** stays as it was compressed. The streams of meshoptimizer and the meshes of Draco are copied as they are, so nothing loses quality twice.
+- **Images** keep their bytes. A texture whose image is WebP or KTX2 names it through `EXT_texture_webp` or `KHR_texture_basisu`, and the file requires that extension.
+- **The lists of extensions** name what the file uses, so an extension that no object carries any more leaves them.
+
+Three things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. A value that an extension reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension.
+
+In C++, an app changes the document or builds one of its own before `gltf::Writer` writes it. The writer trusts the document, so read the result once in a tool to check it against the rules of glTF:
+
+```cpp
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
+
+haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/ship.glb");
+document.nodes[0].name = "Hull";
+engine.getStorage().write("exports/ship.glb", haylen::gltf::Writer::write(document));
+```
 
 ## Performance
 

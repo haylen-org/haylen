@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Extensions.hpp"
 #include "haylen/3d/gltf/GltfPlugin.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -37,6 +39,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/storage/UserStorage.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::gltf {
@@ -50,6 +53,10 @@ int GltfBinding::open(lua_State* L) {
         {"readAsync", &lua::Binding::native<&readAsync>},
         {"decode", &lua::Binding::native<&decode>},
         {"decodeAsync", &lua::Binding::native<&decodeAsync>},
+        {"encode", &lua::Binding::native<&encode>},
+        {"encodeAsync", &lua::Binding::native<&encodeAsync>},
+        {"write", &lua::Binding::native<&write>},
+        {"writeAsync", &lua::Binding::native<&writeAsync>},
         {"parsePointer", &lua::Binding::native<&parsePointer>},
         {nullptr, nullptr},
     });
@@ -159,6 +166,77 @@ int GltfBinding::decodeAsync(lua_State* L) {
     }, {.owner = steps->getLifetime()});
     // clang-format on
     promise.tie(L, 3, "gltf.decodeAsync", [steps] { steps->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int GltfBinding::encode(lua_State* L) {
+    const std::vector<std::uint8_t> bytes = haylen::gltf::Writer::write(lua::Userdata::check<Document>(L, 1));
+    lua_pushlstring(L, reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    return 1;
+}
+
+// The task pool shares the document with the app, which never changes it.
+int GltfBinding::encodeAsync(lua_State* L) {
+    const std::shared_ptr<const Document> document = lua::Userdata::checkShared<Document>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    // clang-format off
+    engine.getJobs().run([document] { return haylen::gltf::Writer::write(*document); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        const auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(*result.value));
+        promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
+    }, {.owner = cancellation->getLifetime()});
+    // clang-format on
+    promise.tie(L, 2, "gltf.encodeAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int GltfBinding::write(lua_State* L) {
+    const Document& document = lua::Userdata::check<Document>(L, 1);
+    const std::string path = lua::Stack::read<std::string>(L, 2);
+    lua::Runtime::getEngine(L).getStorage().write(path, haylen::gltf::Writer::write(document));
+    return 0;
+}
+
+int GltfBinding::writeAsync(lua_State* L) {
+    const std::shared_ptr<const Document> document = lua::Userdata::checkShared<Document>(L, 1);
+    std::string path = lua::Stack::read<std::string>(L, 2);
+    lua::Promise::checkOptions(L, 3);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    const haylen::core::Lifetime lifetime = cancellation->getLifetime();
+    // clang-format off
+    const auto finish = [promise](haylen::core::JobSystem::Result<std::monostate> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        promise.resolve(true);
+    };
+    engine.getJobs().run([document] {
+        return haylen::gltf::Writer::write(*document);
+    }, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        static_cast<void>(files.writeAsync(path, std::move(*result.value), finish, lifetime));
+    }, {.owner = lifetime});
+    // clang-format on
+    promise.tie(L, 3, "gltf.writeAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }

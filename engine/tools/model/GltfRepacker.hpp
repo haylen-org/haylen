@@ -67,9 +67,6 @@ class GltfRepacker final {
     // Renames every accessor, image and light profile that the JSON names to its place in the written file, except what a preparation replaced and the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
     [[nodiscard]] File write(const std::set<std::size_t>& written, bool compress);
 
-    // The bytes of a GLB file, with the buffer of the file in its binary chunk.
-    [[nodiscard]] static std::vector<std::uint8_t> toGlb(const File& file);
-
     // Adds an extension to the extensions that the file uses, and to those it requires when `required` is true.
     static void markExtension(core::Json& json, std::string_view extension, bool required);
 

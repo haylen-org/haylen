@@ -185,6 +185,28 @@ TEST_F(GltfTest, ReadsBytesInMemoryWithinTheirLimits) {
     EXPECT_NE(fixture.lua("return refused").find("holds buffers of more than the 16 bytes"), std::string::npos);
 }
 
+// A document that lies in several files writes as one GLB file, as bytes and into the user storage, at once and in the background, and the file reads as the same document.
+TEST_F(GltfTest, WritesADocumentAsOneFile) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') async = require('async') storage = require('haylen.storage') document = gltf.read('cube/cube.gltf')");
+    EXPECT_EQ(fixture.lua("local copy = gltf.decode('cube.glb', gltf.encode(document)) return copy.buffers[1].storage .. ' ' .. copy.images[1].storage .. ' ' .. copy.images[1].name .. ' ' .. copy.meshes[1].primitives[1].indices.count"), "glb bufferView Checker 36");
+    // clang-format off
+    fixture.runLua(R"(
+        gltf.write(document, 'models/now.glb')
+        async.spawn(function()
+            local written = gltf.writeAsync(document, 'models/later.glb'):await()
+            local bytes = gltf.encodeAsync(document):await()
+            local _, message = gltf.writeAsync(document, '../outside.glb'):await()
+            outside = message
+            same = written == true and bytes == storage.readText('models/later.glb') and bytes == storage.readText('models/now.glb')
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(same ~= nil)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(same)"), "true");
+    EXPECT_NE(fixture.lua("return tostring(outside)"), "nil");
+}
+
 // An asynchronous read brings the file and then the files beside it onto the device before it reads them, and a failure rejects its promise with its sentence.
 TEST_F(GltfTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
     test::LuaFixture fixture(files());
@@ -326,6 +348,10 @@ TEST_F(GltfTest, GivesUpReadsAndDecodesWhenTheOwnerOrTheCancellationEndsFirst) {
     fixture.runLua(R"(
         giveUp('gltf.readAsync', 'owner', gltf.readAsync('cube.glb', {owner = owner}))
         giveUp('gltf.readAsync', 'cancel', gltf.readAsync('cube.glb', {cancel = cancellation}))
+        giveUp('gltf.encodeAsync', 'owner', gltf.encodeAsync(document, {owner = owner}))
+        giveUp('gltf.encodeAsync', 'cancel', gltf.encodeAsync(document, {cancel = cancellation}))
+        giveUp('gltf.writeAsync', 'owner', gltf.writeAsync(document, 'owned.glb', {owner = owner}))
+        giveUp('gltf.writeAsync', 'cancel', gltf.writeAsync(document, 'cancelled.glb', {cancel = cancellation}))
         giveUp('document:decodeImageAsync', 'owner', document:decodeImageAsync(document.images[1], {owner = owner}))
         giveUp('document:decodeImageAsync', 'cancel', document:decodeImageAsync(document.images[1], {cancel = cancellation}))
         owner = nil

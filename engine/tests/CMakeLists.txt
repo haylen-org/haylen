@@ -103,6 +103,7 @@ set(HAYLEN_TEST_SOURCES
   3d/gltf/ExtensionsTests.cpp
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp
+  3d/gltf/WriterTests.cpp
   3d/graphics/Anchor3DTests.cpp
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp

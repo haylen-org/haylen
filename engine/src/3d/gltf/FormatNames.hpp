@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -128,6 +129,9 @@ class FormatNames final {
     [[nodiscard]] static std::optional<Accessor::ComponentType> findComponentType(std::uint64_t value) noexcept;
     // The number that the format writes for a type of components, such as 5126 for floats.
     [[nodiscard]] static std::uint64_t getComponentTypeCode(Accessor::ComponentType componentType) noexcept;
+    [[nodiscard]] static std::uint64_t getTargetCode(BufferView::Target target) noexcept;
+    [[nodiscard]] static std::uint64_t getFilterCode(Sampler::Filter filter) noexcept;
+    [[nodiscard]] static std::uint64_t getWrapCode(Sampler::Wrap wrap) noexcept;
     [[nodiscard]] static std::optional<BufferView::Target> findTarget(std::uint64_t value) noexcept;
     [[nodiscard]] static std::optional<Sampler::Filter> findFilter(std::uint64_t value) noexcept;
     [[nodiscard]] static std::optional<Sampler::Wrap> findWrap(std::uint64_t value) noexcept;
@@ -146,6 +150,20 @@ class FormatNames final {
         std::string_view format;
     };
 
+    // The names of the extensions that both the reader and the writer know by name, and the key of the extras that holds the shares of the screen of the levels of detail.
+    static constexpr std::string_view kLightsPunctual = "KHR_lights_punctual";
+    static constexpr std::string_view kGpuInstancing = "EXT_mesh_gpu_instancing";
+    static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
+    static constexpr std::string_view kGaussianSplatting = "KHR_gaussian_splatting";
+    static constexpr std::string_view kSpzCompression = "KHR_gaussian_splatting_compression_spz_2";
+    static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
+    static constexpr std::string_view kLod = "MSFT_lod";
+    static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
+    static constexpr std::string_view kImageLights = "EXT_lights_image_based";
+    static constexpr std::string_view kLightProfiles = "EXT_lights_ies";
+    static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
+    static constexpr std::string_view kAnimationPointer = "KHR_animation_pointer";
+
     // The extensions that compress the bytes of buffer views with the codecs of meshoptimizer, the one of several vendors and the one of Khronos, which adds version 1 of the vertex codec and the color filter.
     static constexpr std::array<std::string_view, 2> kMeshoptExtensions{"EXT_meshopt_compression", "KHR_meshopt_compression"};
 
@@ -156,9 +174,14 @@ class FormatNames final {
 
   private:
     static const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 7> kComponentTypes;
+    static const std::array<std::pair<std::uint64_t, BufferView::Target>, 2> kTargets;
     static const std::array<std::pair<std::uint64_t, Sampler::Filter>, 6> kFilters;
     static const std::array<std::pair<std::uint64_t, Sampler::Wrap>, 3> kWraps;
     static const std::array<std::pair<std::string_view, std::string_view>, 3> kImageExtensions;
+
+    template <typename Value, std::size_t Size> [[nodiscard]] static std::uint64_t findCode(const std::array<std::pair<std::uint64_t, Value>, Size>& table, Value value) noexcept {
+        return std::ranges::find(table, value, &std::pair<std::uint64_t, Value>::second)->first;
+    }
 
     template <typename Key, typename Value, std::size_t Size> [[nodiscard]] static std::optional<Value> lookUp(const std::array<std::pair<Key, Value>, Size>& table, Key key) noexcept {
         for (const auto& [name, value] : table) {

@@ -91,6 +91,14 @@ class GltfBinding final {
     static int decode(lua_State* L);
     static int decodeAsync(lua_State* L);
 
+    // Returns the bytes of the GLB file of a document as a string with `gltf.encode(document)`, and as a promise of them from the task pool with `gltf.encodeAsync(document[, {owner, cancel}])`.
+    static int encode(lua_State* L);
+    static int encodeAsync(lua_State* L);
+
+    // Writes the GLB file of a document into the user storage with `gltf.write(document, path)`, and with `gltf.writeAsync(document, path[, {owner, cancel}])`, which encodes it on the task pool and writes it on the I/O pool and resolves with `true`.
+    static int write(lua_State* L);
+    static int writeAsync(lua_State* L);
+
     // Tells the property that a JSON pointer of `KHR_animation_pointer` names with `gltf.parsePointer(pointer)`, as a table of its object, the index of the object, the property and the texture of a property of a texture, or nil for a pointer that names no property the reader knows.
     static int parsePointer(lua_State* L);
 

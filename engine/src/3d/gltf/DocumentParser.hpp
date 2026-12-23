@@ -30,19 +30,6 @@ class DocumentParser final {
     [[nodiscard]] static Document parse(const core::Json& root, const Source& source, const Limits& limits, const Diagnostics& diagnostics);
 
   private:
-    static constexpr std::string_view kLightsPunctual = "KHR_lights_punctual";
-    static constexpr std::string_view kGpuInstancing = "EXT_mesh_gpu_instancing";
-    static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
-    static constexpr std::string_view kGaussianSplatting = "KHR_gaussian_splatting";
-    static constexpr std::string_view kSpzCompression = "KHR_gaussian_splatting_compression_spz_2";
-    static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
-    static constexpr std::string_view kLod = "MSFT_lod";
-    static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
-    static constexpr std::string_view kImageLights = "EXT_lights_image_based";
-    static constexpr std::string_view kLightProfiles = "EXT_lights_ies";
-    static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
-    static constexpr std::string_view kAnimationPointer = "KHR_animation_pointer";
-
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     struct Counts {
         std::size_t accessors = 0;

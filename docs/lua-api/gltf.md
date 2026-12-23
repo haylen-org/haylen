@@ -1,6 +1,6 @@
 # 📖 `haylen.gltf`
 
-The module `haylen.gltf` reads glTF 2.0 files of the package into a read-only `Document`, without making anything to draw. Use it in tools and in apps that read what a model holds, such as its node names, its animations or its `extras`. The [glTF guide](../3d/gltf.md) explains the two forms of a file, where their resources come from, the rules that the reader checks and its limits.
+The module `haylen.gltf` reads glTF 2.0 files of the package into a read-only `Document`, without making anything to draw, and writes a document as one GLB file. Use it in tools and in apps that read what a model holds, such as its node names, its animations or its `extras`. The [glTF guide](../3d/gltf.md) explains the two forms of a file, where their resources come from, the rules that the reader checks and its limits.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -95,6 +95,57 @@ async.spawn(function()
     local bytes = storage.readTextAsync('downloads/ship.glb'):await()
     local document, failure = gltf.decodeAsync('downloads/ship.glb', bytes, {maxObjects = 100000}):await()
     print(document and #document.nodes or failure)
+end)
+```
+
+### gltf.encode(document)
+
+Returns the bytes of a [document](#document) as one GLB file, in a string. The file holds everything that the document names, the buffers and images of files beside it among them, so it needs no other file. The [glTF guide](../3d/gltf.md#writing-files) explains what the file keeps. It runs on the frame thread, so it suits small files and tools.
+
+```lua
+local gltf = require('haylen.gltf')
+
+local bytes = gltf.encode(gltf.read('models/ship.gltf'))
+print(#bytes, 'bytes in one file')
+```
+
+### gltf.encodeAsync(document, options)
+
+Encodes the same as `gltf.encode` on the task pool and returns a promise of the bytes. The options take the `owner` and the `cancel` of [`gltf.readAsync`](#gltfreadasyncpath-options).
+
+```lua
+local async = require('async')
+local gltf = require('haylen.gltf')
+
+async.spawn(function()
+    local document = gltf.readAsync('models/ship.gltf'):await()
+    local bytes = gltf.encodeAsync(document, {owner = self}):await()
+    self.upload:send(bytes)
+end)
+```
+
+### gltf.write(document, path)
+
+Writes a document as one GLB file at a path of the [storage](storage.md) of the app. It encodes and writes on the frame thread, so it suits small files and tools.
+
+```lua
+local gltf = require('haylen.gltf')
+
+gltf.write(gltf.read('models/ship.gltf'), 'exports/ship.glb')
+```
+
+### gltf.writeAsync(document, path, options)
+
+Writes the same as `gltf.write` without holding a frame up: the file encodes on the task pool and the storage writes it on the I/O pool. The promise resolves with `true` once the file is whole and rejects with the reason of a write that failed. The options take the `owner` and the `cancel` of [`gltf.readAsync`](#gltfreadasyncpath-options).
+
+```lua
+local async = require('async')
+local gltf = require('haylen.gltf')
+
+async.spawn(function()
+    local document = gltf.readAsync('models/ship.gltf'):await()
+    local written, failure = gltf.writeAsync(document, 'exports/ship.glb'):await()
+    print(written and 'Exported.' or failure)
 end)
 ```
 
@@ -304,6 +355,7 @@ A file that breaks a rule of glTF 2.0 raises the sentence of the reader, which n
 - A file that the package lacks raises `The glTF file "<path>" is not in the content folder of the package. Check the path of the model, which is relative to the content folder.`.
 - A file that is not on the device yet raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.`, which `gltf.readAsync` avoids.
 - A file that requires an extension that the reader lacks and that no code added raises `The glTF file "<path>" requires the extension "<name>", which Haylen does not support. Export the model again without that extension.`.
+- A document of more than 4 GB, the most that a GLB file holds, raises `The model takes <bytes> bytes, more than the 4 GB that a GLB file holds. Split it into smaller models.` from the functions that encode and write.
 - An empty name for `gltf.addExtension` raises `A glTF extension needs a name, such as "EXT_lights_area".`.
 - An extension that the reader knows raises `Haylen already reads the glTF extension "<name>", so it needs no adding.`, and `EXT_texture_avif` raises `The glTF extension "EXT_texture_avif" holds images in the AVIF format, which Haylen does not read. Export the textures of the model as PNG, JPEG or WebP images.`.
 - An extension that is already added raises `The glTF extension "<name>" is already added. Disconnect it before adding it again.`.

@@ -3,17 +3,32 @@
 #include <algorithm>
 #include <bit>
 #include <limits>
+#include <string>
 
 #include "3d/gltf/GlbContainer.hpp"
 #include "core/Base64.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
 GltfFileWriter::GltfFileWriter(const io::Package& package, std::string_view model) : original(package.readAsset(model)), glb(gltf::GlbContainer::isGlb(original)) {
-    const std::size_t jsonStart = glb ? gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize : 0;
-    const std::size_t jsonEnd = glb ? jsonStart + getJsonLength() : original.size();
-    json = core::Json::parse(original.begin() + static_cast<std::ptrdiff_t>(jsonStart), original.begin() + static_cast<std::ptrdiff_t>(jsonEnd));
+    const std::span<const std::uint8_t> bytes(original);
+    std::span<const std::uint8_t> text = bytes;
+    if (glb) {
+        // clang-format off
+        const gltf::GlbContainer::ReadAt read = [bytes](std::uint64_t offset, std::span<std::uint8_t> target) {
+            std::ranges::copy(bytes.subspan(static_cast<std::size_t>(offset), target.size()), target.begin());
+        };
+        // clang-format on
+        const gltf::GlbContainer::Layout layout = gltf::GlbContainer::parse(bytes.size(), read, bytes.size(), gltf::Diagnostics(std::string(model)));
+        text = bytes.subspan(static_cast<std::size_t>(layout.json.offset), static_cast<std::size_t>(layout.json.length));
+        if (layout.binary) {
+            binary = bytes.subspan(static_cast<std::size_t>(layout.binary->offset), static_cast<std::size_t>(layout.binary->length));
+        }
+    }
+
+    json = core::Json::parse(text.begin(), text.end());
 }
 
 std::size_t GltfFileWriter::addVectors(std::span<const math::Vec3> vectors) {
@@ -40,31 +55,14 @@ void GltfFileWriter::write(const std::filesystem::path& app, std::string_view ou
     OutputFile::write(app / "content" / std::filesystem::path(output), pack());
 }
 
-// A GLB file keeps its binary chunk after the new JSON chunk, which spaces pad to four bytes, and a `.gltf` file is the JSON alone.
+// A GLB file keeps its binary chunk after the new JSON, and a `.gltf` file is the JSON alone.
 std::vector<std::uint8_t> GltfFileWriter::pack() const {
-    std::string text = glb ? json.dump() : json.dump(2) + "\n";
-    if (!glb) {
-        return {text.begin(), text.end()};
+    if (glb) {
+        return gltf::Writer::pack(json, binary);
     }
 
-    text.append((4 - text.size() % 4) % 4, ' ');
-    const std::size_t jsonEnd = gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize + getJsonLength();
-    const std::vector<std::uint8_t> rest(original.begin() + static_cast<std::ptrdiff_t>(jsonEnd), original.end());
-    std::vector<std::uint8_t> bytes;
-    appendWord(bytes, gltf::GlbContainer::kMagic);
-    appendWord(bytes, gltf::GlbContainer::kVersion);
-    appendWord(bytes, static_cast<std::uint32_t>(gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize + text.size() + rest.size()));
-    appendWord(bytes, static_cast<std::uint32_t>(text.size()));
-    appendWord(bytes, gltf::GlbContainer::kJsonChunk);
-    bytes.insert(bytes.end(), text.begin(), text.end());
-    bytes.insert(bytes.end(), rest.begin(), rest.end());
-    return bytes;
-}
-
-// The reader checked the container of the file, so its JSON chunk is where the header of the chunk says.
-std::size_t GltfFileWriter::getJsonLength() const {
-    const std::size_t at = gltf::GlbContainer::kHeaderSize;
-    return static_cast<std::size_t>(original[at]) | (static_cast<std::size_t>(original[at + 1]) << 8U) | (static_cast<std::size_t>(original[at + 2]) << 16U) | (static_cast<std::size_t>(original[at + 3]) << 24U);
+    const std::string text = json.dump(2) + "\n";
+    return {text.begin(), text.end()};
 }
 
 void GltfFileWriter::appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value) {

@@ -1,0 +1,27 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/core/Json.hpp"
+
+namespace haylen::gltf {
+
+// Writes glTF 2.0 files in their binary form. A `Document` that the reader made, or that an app changed or built by the same rules, becomes one GLB file that holds everything the document names: its buffers, images and light profiles lie in the binary chunk, wherever they came from, and the meshes and streams that the file compresses stay compressed, so reading the file gives the same document again.
+class Writer final {
+  public:
+    Writer() = delete;
+
+    // The bytes of the GLB file of a document whose resources are loaded. It leaves out animations without channels, which the format does not take, and never checks the rules of glTF, which the reader does. Throws `std::invalid_argument` for a document whose buffer views reach past their buffers and `std::length_error` for a file longer than the format allows.
+    [[nodiscard]] static std::vector<std::uint8_t> write(const Document& document);
+
+    // Packs the JSON of a glTF file and the bytes of its first buffer, which may be none, as a GLB file, with the JSON padded by spaces and the binary chunk by zeros. Throws `std::length_error` for a file longer than the format allows.
+    [[nodiscard]] static std::vector<std::uint8_t> pack(const core::Json& json, std::span<const std::uint8_t> binary);
+
+  private:
+    static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
+};
+
+} // namespace haylen::gltf

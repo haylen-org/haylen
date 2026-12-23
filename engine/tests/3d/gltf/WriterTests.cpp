@@ -1,0 +1,356 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/io/MemoryPackage.hpp"
+#include "haylen/io/Package.hpp"
+#include "support/GltfFiles.hpp"
+
+namespace haylen::gltf {
+
+class WriterTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] static const io::Package& package() {
+        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        return *files;
+    }
+
+    [[nodiscard]] static Document read(std::string_view path) {
+        return Reader::read(package(), path);
+    }
+
+    [[nodiscard]] static Document read(const test::GltfFiles::File& file) {
+        return Reader::read(test::GltfFiles::glb(file), "models/file.glb");
+    }
+
+    [[nodiscard]] static core::Json write(const Document& document) {
+        return test::GltfFiles::unpack(Writer::write(document)).document;
+    }
+
+    // Every test file that the reader takes, by its path in the content folder.
+    [[nodiscard]] static std::vector<std::string> listFiles() {
+        std::vector<std::string> files;
+        for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(test::GltfFiles::getFolder() / "content")) {
+            if (entry.path().extension() == ".glb" || entry.path().extension() == ".gltf") {
+                files.push_back(entry.path().filename().string());
+            }
+        }
+
+        std::ranges::sort(files);
+        return files;
+    }
+
+    // The JSON of a file as a reader takes it: every number of a fraction as a float, and no key that holds the default that its absence gives. The extras stay as they are, since the file gives them no meaning.
+    [[nodiscard]] static core::Json normalize(const core::Json& value) {
+        if (value.is_number_float()) {
+            return static_cast<double>(value.get<float>());
+        }
+
+        if (!value.is_structured()) {
+            return value;
+        }
+
+        core::Json normal = value.is_array() ? core::Json::array() : core::Json::object();
+        for (const auto& [key, held] : value.items()) {
+            if (value.is_array()) {
+                normal.push_back(normalize(held));
+            } else if (key == "extras") {
+                normal[key] = held;
+            } else if (!isDefault(key, held)) {
+                normal[key] = normalize(held);
+            }
+        }
+
+        return normal;
+    }
+
+    // The defaults that the test files write out.
+    [[nodiscard]] static bool isDefault(const std::string& key, const core::Json& value) {
+        // clang-format off
+        static const core::Json kDefaults = core::Json::parse(R"({
+            "alphaMode": ["OPAQUE"],
+            "byteOffset": [0],
+            "colorSpace": ["srgb_rec709_display"],
+            "interpolation": ["LINEAR"],
+            "kernel": ["ellipse"],
+            "metallicFactor": [1.0],
+            "mode": [4],
+            "offset": [[0, 0]],
+            "roughnessFactor": [1.0],
+            "scale": [1.0, [1, 1, 1]],
+            "translation": [[0, 0, 0]],
+            "wrapS": [10497],
+            "wrapT": [10497]
+        })");
+        // clang-format on
+        const auto found = kDefaults.find(key);
+        return found != kDefaults.end() && std::ranges::find(*found, value) != found->end();
+    }
+
+    // Writing a file that lies in one buffer gives the JSON that it was read from.
+    static void expectSame(const test::GltfFiles::File& file) {
+        EXPECT_EQ(normalize(write(read(file))), normalize(file.document));
+    }
+};
+
+// A document that is written and read again holds everything it held: the JSON of a file in one buffer comes back whole, compressed streams, Draco data and extensions included, every accessor gives the same values, and writing what was read gives the same bytes.
+TEST_F(WriterTest, WritesEveryFileAsItWasRead) {
+    const std::vector<std::string> files = listFiles();
+    ASSERT_FALSE(files.empty());
+    for (const std::string& path : files) {
+        SCOPED_TRACE(path);
+        const Document document = read(path);
+        const std::vector<std::uint8_t> bytes = Writer::write(document);
+        const Document again = Reader::read(bytes, path);
+        EXPECT_EQ(Writer::write(again), bytes);
+
+        ASSERT_EQ(again.accessors.size(), document.accessors.size());
+        for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
+            EXPECT_EQ(AccessorReader::readDoubles(again, accessor), AccessorReader::readDoubles(document, accessor));
+        }
+
+        ASSERT_EQ(again.images.size(), document.images.size());
+        for (std::size_t image = 0; image < document.images.size(); ++image) {
+            EXPECT_TRUE(std::ranges::equal(again.getImageBytes(image), document.getImageBytes(image)));
+        }
+
+        if (path.ends_with(".glb")) {
+            EXPECT_EQ(normalize(test::GltfFiles::unpack(bytes).document), normalize(test::GltfFiles::unpack(package().readAsset(path)).document));
+        }
+    }
+}
+
+// The buffer and the image of a model that lie in files beside it or in `data:` URIs move into the one binary chunk, and nothing else of the model changes.
+TEST_F(WriterTest, JoinsTheFilesBesideAModelIntoOneFile) {
+    core::Json expected = normalize(test::GltfFiles::unpack(package().readAsset("cube.glb")).document);
+    for (const char* path : {"cube/cube.gltf", "cube-embedded.gltf"}) {
+        SCOPED_TRACE(path);
+        const Document document = Reader::read(Writer::write(read(path)), "cube.glb");
+        ASSERT_EQ(document.buffers.size(), 1U);
+        EXPECT_EQ(document.buffers[0].storage, Buffer::Storage::Glb);
+        ASSERT_EQ(document.images.size(), 1U);
+        EXPECT_EQ(document.images[0].storage, Buffer::Storage::BufferView);
+        EXPECT_TRUE(std::ranges::equal(document.getImageBytes(0), read("cube.glb").getImageBytes(0)));
+
+        core::Json written = normalize(write(document));
+        for (const char* list : {"asset", "buffers", "bufferViews", "images"}) {
+            written.erase(list);
+            expected.erase(list);
+        }
+
+        EXPECT_EQ(written, expected);
+    }
+}
+
+// The layers of a material keep every value and texture, with the transforms of the textures.
+TEST_F(WriterTest, KeepsEveryLayerOfAMaterial) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    // clang-format off
+    file.document["materials"] = core::Json::parse(R"([
+        {
+            "name": "Coated",
+            "alphaMode": "MASK",
+            "alphaCutoff": 0.25,
+            "doubleSided": true,
+            "emissiveFactor": [0.1, 0.2, 0.3],
+            "occlusionTexture": {"index": 0, "strength": 0.7, "texCoord": 1},
+            "extensions": {
+                "KHR_materials_anisotropy": {"anisotropyStrength": 0.3, "anisotropyRotation": 0.6, "anisotropyTexture": {"index": 0}},
+                "KHR_materials_clearcoat": {
+                    "clearcoatFactor": 0.9,
+                    "clearcoatTexture": {"index": 0},
+                    "clearcoatRoughnessFactor": 0.2,
+                    "clearcoatRoughnessTexture": {"index": 0},
+                    "clearcoatNormalTexture": {"index": 0, "scale": 0.5, "extensions": {"KHR_texture_transform": {"offset": [0.5, 0.25], "rotation": 1.5, "scale": [2, 3], "texCoord": 1}}}
+                },
+                "KHR_materials_diffuse_transmission": {"diffuseTransmissionFactor": 0.6, "diffuseTransmissionTexture": {"index": 0}, "diffuseTransmissionColorFactor": [0.5, 0.6, 0.7], "diffuseTransmissionColorTexture": {"index": 0}},
+                "KHR_materials_dispersion": {"dispersion": 0.4},
+                "KHR_materials_emissive_strength": {"emissiveStrength": 5.5},
+                "KHR_materials_ior": {"ior": 1.45},
+                "KHR_materials_iridescence": {"iridescenceFactor": 0.8, "iridescenceTexture": {"index": 0}, "iridescenceIor": 1.6, "iridescenceThicknessMinimum": 150, "iridescenceThicknessMaximum": 550, "iridescenceThicknessTexture": {"index": 0}},
+                "KHR_materials_retroreflection": {"retroreflectionFactor": 0.35, "retroreflectionTexture": {"index": 0}},
+                "KHR_materials_sheen": {"sheenColorFactor": [1, 0.5, 0], "sheenColorTexture": {"index": 0}, "sheenRoughnessFactor": 0.45, "sheenRoughnessTexture": {"index": 0}},
+                "KHR_materials_specular": {"specularFactor": 0.55, "specularTexture": {"index": 0}, "specularColorFactor": [0.2, 1.5, 2], "specularColorTexture": {"index": 0}},
+                "KHR_materials_transmission": {"transmissionFactor": 0.65, "transmissionTexture": {"index": 0}},
+                "KHR_materials_volume": {"thicknessFactor": 0.75, "thicknessTexture": {"index": 0}, "attenuationDistance": 2.5, "attenuationColor": [0.9, 0.8, 0.7]}
+            }
+        },
+        {"extensions": {"KHR_materials_unlit": {}}},
+        {"extensions": {"KHR_materials_scatter": {"scatterStrengthFactor": 0.75, "scatterStrengthTexture": {"index": 0}, "multiscatterColorFactor": [0.1, 0.4, 0.9], "multiscatterColorTexture": {"index": 0}, "scatterAnisotropy": -0.5}}}
+    ])");
+    // clang-format on
+    file.document["textures"] = {core::Json::object()};
+    std::vector<std::string> used{"KHR_texture_transform"};
+    for (const core::Json& material : file.document["materials"]) {
+        for (const auto& [name, layer] : material["extensions"].items()) {
+            used.push_back(name);
+        }
+    }
+
+    file.document["extensionsUsed"] = used;
+    expectSame(file);
+}
+
+// The splats of a primitive keep their color space, and those that lie compressed in a buffer view keep the view.
+TEST_F(WriterTest, KeepsGaussianSplats) {
+    test::GltfFiles::File splats = test::GltfFiles::splats();
+    splats.document["meshes"][0]["primitives"][0]["extensions"]["KHR_gaussian_splatting"]["colorSpace"] = "lin_rec709_display";
+    expectSame(splats);
+    constexpr std::array<std::uint8_t, 4> kSpz{1, 2, 3, 4};
+    expectSame(test::GltfFiles::compressedSplats(kSpz, 3));
+}
+
+// The data of an extension that the reader does not know stays wherever an object carries it, with the extensions inside it, and so do the keys that an extension that it knows holds beside the known ones.
+TEST_F(WriterTest, KeepsTheDataThatTheReaderDoesNotKnow) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    const core::Json wind = {{"strength", 0.5}, {"texture", {{"index", 0}, {"extensions", {{"VENDOR_noise", {{"seed", 7}}}}}}}};
+    file.document["extensionsUsed"] = {"VENDOR_wind", "VENDOR_noise", "KHR_materials_ior", "KHR_mesh_quantization"};
+    file.document["extensionsRequired"] = {"KHR_mesh_quantization"};
+    file.document["extensions"] = {{"VENDOR_wind", wind}};
+    file.document["extras"] = {{"mode", 4}, {"list", {1, 2}}};
+    file.document["nodes"][0]["extensions"] = {{"VENDOR_wind", wind}};
+    file.document["nodes"][0]["extras"] = "A note.";
+    file.document["materials"] = {{{"extensions", {{"KHR_materials_ior", {{"ior", 1.2}, {"note", "Glass."}}}}}}};
+    file.document["buffers"][0]["extras"] = {{"source", "scan"}};
+    file.document["bufferViews"][0]["name"] = "Positions";
+    file.document["accessors"][0]["extras"] = 5;
+    expectSame(file);
+}
+
+// The fields of a document win over the raw data of the extensions that they came from, and the lists of the extensions keep only what an object still carries.
+TEST_F(WriterTest, WritesWhatTheAppChanged) {
+    Document document = read("camera-light.gltf");
+    document.lights.at(0).intensity = 12.5F;
+    document.nodes.at(0).name = "Renamed";
+    document.nodes.at(0).visible = false;
+    const Document again = Reader::read(Writer::write(document), "changed.glb");
+    EXPECT_EQ(again.lights.at(0).intensity, 12.5F);
+    EXPECT_EQ(again.nodes.at(0).name, "Renamed");
+    EXPECT_FALSE(again.nodes.at(0).visible);
+    EXPECT_EQ(again.extensionsUsed, (std::vector<std::string>{"KHR_lights_punctual", "KHR_node_visibility"}));
+
+    document.lights.clear();
+    document.nodes.at(0).visible = true;
+    for (Node& node : document.nodes) {
+        node.light.reset();
+    }
+
+    const core::Json dark = write(document);
+    EXPECT_FALSE(dark.contains("extensions"));
+    EXPECT_FALSE(dark.contains("extensionsUsed"));
+}
+
+// A primitive that no longer names its Draco data, and a buffer view that no longer names its stream, write the elements that the reader decoded, and the file no longer needs the extension.
+TEST_F(WriterTest, WritesDecodedDataWithoutItsCompression) {
+    Document draco = read("mesh-draco.glb");
+    for (Mesh& mesh : draco.meshes) {
+        for (Mesh::Primitive& primitive : mesh.primitives) {
+            primitive.draco.reset();
+        }
+    }
+
+    Document meshopt = read("mesh-meshopt-khr.glb");
+    for (BufferView& view : meshopt.bufferViews) {
+        view.compression.reset();
+        view.extensions.erase("KHR_meshopt_compression");
+    }
+
+    for (const Document& document : {std::cref(draco), std::cref(meshopt)}) {
+        SCOPED_TRACE(document.file);
+        const Document plain = Reader::read(Writer::write(document), "plain.glb");
+        EXPECT_TRUE(plain.extensionsUsed.empty());
+        EXPECT_TRUE(plain.extensionsRequired.empty());
+        EXPECT_EQ(plain.buffers.size(), 1U);
+        ASSERT_EQ(plain.accessors.size(), document.accessors.size());
+        for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
+            EXPECT_EQ(AccessorReader::readFloats(plain, accessor), AccessorReader::readFloats(document, accessor));
+        }
+    }
+}
+
+// The build of an app encodes the image beside a model into a KTX2 texture, which the written file names through the extension of KTX2 images and requires, since its texture has no other image.
+TEST_F(WriterTest, NamesAnEncodedImageThroughItsExtension) {
+    const Document basis = read("texture-basisu.glb");
+    const std::span<const std::uint8_t> encoded = basis.getImageBytes(1);
+    std::map<std::string, std::vector<std::uint8_t>> files;
+    for (const char* path : {"cube/cube.gltf", "cube/cube.bin"}) {
+        files.emplace(std::string("content/") + path, package().readAsset(path));
+    }
+    files.emplace("content/textures/checker-board.png", std::vector<std::uint8_t>(encoded.begin(), encoded.end()));
+
+    const Document document = Reader::read(io::MemoryPackage("app", std::move(files)), "cube/cube.gltf");
+    const Document again = Reader::read(Writer::write(document), "cube.glb");
+    EXPECT_FALSE(again.textures.at(0).source.has_value());
+    EXPECT_EQ(again.textures.at(0).extensions.at("KHR_texture_basisu").at("source"), 0);
+    EXPECT_EQ(again.extensionsRequired, (std::vector<std::string>{"KHR_texture_basisu"}));
+    EXPECT_TRUE(std::ranges::equal(again.getImageBytes(0), encoded));
+}
+
+// A document that an app builds from its own data is a file that the reader takes.
+TEST_F(WriterTest, WritesADocumentThatAnAppBuilt) {
+    constexpr std::array<std::uint8_t, 36> kPositions{};
+    Document document;
+    document.asset.version = "2.0";
+    document.buffers.push_back({.name = "", .storage = Buffer::Storage::Glb, .uri = "", .path = "", .byteLength = kPositions.size(), .data = {kPositions.begin(), kPositions.end()}, .extras = {}, .extensions = {}});
+    BufferView view;
+    view.byteLength = kPositions.size();
+    document.bufferViews.push_back(view);
+    Accessor accessor;
+    accessor.bufferView = 0;
+    accessor.count = 3;
+    accessor.type = Accessor::Type::Vec3;
+    accessor.min = {0.0, 0.0, 0.0};
+    accessor.max = {0.0, 0.0, 0.0};
+    document.accessors.push_back(accessor);
+    Mesh mesh;
+    mesh.primitives.emplace_back();
+    mesh.primitives[0].attributes.push_back({.name = "POSITION", .accessor = 0});
+    document.meshes.push_back(mesh);
+    Node node;
+    node.mesh = 0;
+    node.translation = {1.0F, 0.1F, 3.0F};
+    document.nodes.push_back(node);
+    Scene scene;
+    scene.nodes = {0};
+    document.scenes.push_back(scene);
+    document.scene = 0;
+
+    const Document again = Reader::read(Writer::write(document), "built.glb");
+    EXPECT_EQ(again.nodes.at(0).translation, (math::Vec3{1.0F, 0.1F, 3.0F}));
+    EXPECT_EQ(again.accessors.at(0).count, 3U);
+    EXPECT_EQ(again.scene, 0U);
+
+    // A file without data holds the JSON alone.
+    const Document empty = Reader::read(Writer::write(Document{}), "empty.glb");
+    EXPECT_EQ(empty.asset.version, "2.0");
+    EXPECT_TRUE(empty.buffers.empty());
+}
+
+TEST_F(WriterTest, RefusesABufferViewPastItsBuffer) {
+    Document document = read("cube.glb");
+    document.bufferViews.at(1).byteLength = document.buffers.at(0).byteLength;
+    try {
+        static_cast<void>(Writer::write(document));
+        FAIL() << "The writer took a buffer view past its buffer.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The buffer view 1 of the model \"cube.glb\" reaches past the bytes of its buffer.");
+    }
+}
+
+} // namespace haylen::gltf

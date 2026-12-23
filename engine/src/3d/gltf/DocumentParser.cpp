@@ -53,22 +53,22 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         .textures = count("textures"),
     };
 
-    if (const core::Json* lights = parser.findDocumentExtension(kLightsPunctual)) {
+    if (const core::Json* lights = parser.findDocumentExtension(FormatNames::kLightsPunctual)) {
         const core::Json* list = parser.find(*lights, "lights");
         parser.counts.lights = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
-    if (const core::Json* profiles = parser.findDocumentExtension(kLightProfiles)) {
+    if (const core::Json* profiles = parser.findDocumentExtension(FormatNames::kLightProfiles)) {
         const core::Json* list = parser.find(*profiles, "lights");
         parser.counts.lightProfiles = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
-    if (const core::Json* packets = parser.findDocumentExtension(kXmp)) {
+    if (const core::Json* packets = parser.findDocumentExtension(FormatNames::kXmp)) {
         const core::Json* list = parser.find(*packets, "packets");
         parser.counts.xmpPackets = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
-    if (const core::Json* variants = parser.findDocumentExtension(kMaterialsVariants)) {
+    if (const core::Json* variants = parser.findDocumentExtension(FormatNames::kMaterialsVariants)) {
         const core::Json* list = parser.find(*variants, "variants");
         parser.counts.variants = list != nullptr && list->is_array() ? list->size() : 0;
     }
@@ -679,12 +679,12 @@ std::optional<Mesh::Primitive::Draco> DocumentParser::readDraco(const Mesh::Prim
 // A primitive maps each variant to one material at most, so the material of every variant is known.
 std::vector<Mesh::Primitive::VariantMaterial> DocumentParser::readVariantMaterials(const Mesh::Primitive& primitive, const std::string& owner) {
     std::vector<Mesh::Primitive::VariantMaterial> mappings;
-    const core::Json* object = findExtension(primitive.extensions, kMaterialsVariants, owner);
+    const core::Json* object = findExtension(primitive.extensions, FormatNames::kMaterialsVariants, owner);
     if (object == nullptr) {
         return mappings;
     }
 
-    const std::string holder = Diagnostics::key(kMaterialsVariants, owner);
+    const std::string holder = Diagnostics::key(FormatNames::kMaterialsVariants, owner);
     const std::vector<const core::Json*> items = readList(*object, "mappings", "mapping", holder, true);
     std::set<std::size_t> mapped;
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -709,17 +709,17 @@ std::vector<Mesh::Primitive::VariantMaterial> DocumentParser::readVariantMateria
 
 // The extension defines one kernel, one projection and one order of the splats, which a file names or leaves to their defaults, and two color spaces, of which a file names one. A file that compresses its splats may leave the kernel and the color space out, as the examples of its extension do, and its splats then lie in display sRGB.
 std::optional<Mesh::Primitive::GaussianSplatting> DocumentParser::readGaussianSplatting(const Mesh::Primitive& primitive, const std::string& owner) const {
-    const core::Json* object = findExtension(primitive.extensions, kGaussianSplatting, owner);
+    const core::Json* object = findExtension(primitive.extensions, FormatNames::kGaussianSplatting, owner);
     if (object == nullptr) {
         return std::nullopt;
     }
 
-    const std::string holder = Diagnostics::key(kGaussianSplatting, owner);
+    const std::string holder = Diagnostics::key(FormatNames::kGaussianSplatting, owner);
     const core::Json extensions = readExtensions(*object, holder);
-    const core::Json* compression = findExtension(extensions, kSpzCompression, holder);
+    const core::Json* compression = findExtension(extensions, FormatNames::kSpzCompression, holder);
     std::optional<std::size_t> spzBufferView;
     if (compression != nullptr) {
-        spzBufferView = readIndex(*compression, "bufferView", Diagnostics::key(kSpzCompression, holder), counts.bufferViews, "buffer view");
+        spzBufferView = readIndex(*compression, "bufferView", Diagnostics::key(FormatNames::kSpzCompression, holder), counts.bufferViews, "buffer view");
     }
 
     const std::string kernel = spzBufferView ? readOptionalString(*object, "kernel", holder).value_or("ellipse") : readString(*object, "kernel", holder);
@@ -1150,8 +1150,8 @@ void DocumentParser::readMeshes() {
 
         mesh.extras = readExtras(object);
         mesh.extensions = readExtensions(object, owner);
-        if (const core::Json* manifold = findExtension(mesh.extensions, kMeshManifold, owner)) {
-            const std::string manifoldOwner = Diagnostics::key(kMeshManifold, owner);
+        if (const core::Json* manifold = findExtension(mesh.extensions, FormatNames::kMeshManifold, owner)) {
+            const std::string manifoldOwner = Diagnostics::key(FormatNames::kMeshManifold, owner);
             Mesh::Manifold read{.primitive = readPrimitive(require(*manifold, "manifoldPrimitive", manifoldOwner), Diagnostics::key("manifoldPrimitive", manifoldOwner))};
             read.mergeIndices = readOptionalIndex(*manifold, "mergeIndices", manifoldOwner, counts.accessors, "accessor");
             read.mergeValues = readOptionalIndex(*manifold, "mergeValues", manifoldOwner, counts.accessors, "accessor");
@@ -1272,8 +1272,8 @@ void DocumentParser::readNodes() {
         node.visible = readNodeFlag(node.extensions, "KHR_node_visibility", "visible", owner);
         node.selectable = readNodeFlag(node.extensions, "KHR_node_selectability", "selectable", owner);
         node.hoverable = readNodeFlag(node.extensions, "KHR_node_hoverability", "hoverable", owner);
-        if (const core::Json* instancing = findObject(node.extensions, kGpuInstancing, owner)) {
-            const std::string instancingOwner = Diagnostics::key(kGpuInstancing, owner);
+        if (const core::Json* instancing = findObject(node.extensions, FormatNames::kGpuInstancing, owner)) {
+            const std::string instancingOwner = Diagnostics::key(FormatNames::kGpuInstancing, owner);
             if (!node.mesh) {
                 diagnostics.invalid(Problem::InvalidValue, instancingOwner + " places copies of a mesh on a node without one");
             }
@@ -1286,15 +1286,15 @@ void DocumentParser::readNodes() {
 
         node.lods = readLevels(node.extensions, owner, index, counts.nodes, "node");
         node.lodCoverages = readCoverages(node, owner);
-        if (const core::Json* light = findObject(node.extensions, kLightsPunctual, owner)) {
-            node.light = readOptionalIndex(*light, "light", Diagnostics::key(kLightsPunctual, owner), counts.lights, "light");
+        if (const core::Json* light = findObject(node.extensions, FormatNames::kLightsPunctual, owner)) {
+            node.light = readOptionalIndex(*light, "light", Diagnostics::key(FormatNames::kLightsPunctual, owner), counts.lights, "light");
             if (!node.light) {
-                diagnostics.invalid(Problem::MissingProperty, Diagnostics::key(kLightsPunctual, owner) + " lacks the key \"light\"");
+                diagnostics.invalid(Problem::MissingProperty, Diagnostics::key(FormatNames::kLightsPunctual, owner) + " lacks the key \"light\"");
             }
         }
 
-        if (const core::Json* light = findObject(node.extensions, kLightProfiles, owner)) {
-            const std::string lightOwner = Diagnostics::key(kLightProfiles, owner);
+        if (const core::Json* light = findObject(node.extensions, FormatNames::kLightProfiles, owner)) {
+            const std::string lightOwner = Diagnostics::key(FormatNames::kLightProfiles, owner);
             Node::ProfileLight profileLight;
             profileLight.profile = readIndex(*light, "light", lightOwner, counts.lightProfiles, "light profile");
             profileLight.multiplier = readOptionalFloat(*light, "multiplier", lightOwner).value_or(1.0F);
@@ -1413,12 +1413,12 @@ const core::Json* DocumentParser::findDocumentExtension(std::string_view name) c
 
 // The intensity and the range follow the units of the extension, lux for a directional light and candela for the others, and a spot light keeps its cone within a right angle of its direction.
 void DocumentParser::readLights() {
-    const core::Json* lights = findDocumentExtension(kLightsPunctual);
+    const core::Json* lights = findDocumentExtension(FormatNames::kLightsPunctual);
     if (lights == nullptr) {
         return;
     }
 
-    const std::string holder = Diagnostics::key(kLightsPunctual, "the document");
+    const std::string holder = Diagnostics::key(FormatNames::kLightsPunctual, "the document");
     const std::vector<const core::Json*> items = readList(*lights, "lights", "light", holder, true);
     for (std::size_t index = 0; index < items.size(); ++index) {
         const core::Json& object = *items[index];
@@ -1463,12 +1463,12 @@ void DocumentParser::readLights() {
 }
 
 void DocumentParser::readImageLights() {
-    const core::Json* lights = findDocumentExtension(kImageLights);
+    const core::Json* lights = findDocumentExtension(FormatNames::kImageLights);
     if (lights == nullptr) {
         return;
     }
 
-    const std::string holder = Diagnostics::key(kImageLights, "the document");
+    const std::string holder = Diagnostics::key(FormatNames::kImageLights, "the document");
     const std::vector<const core::Json*> items = readList(*lights, "lights", "image light", holder, true);
     for (std::size_t index = 0; index < items.size(); ++index) {
         const core::Json& object = *items[index];
@@ -1527,12 +1527,12 @@ void DocumentParser::readImageLights() {
 }
 
 void DocumentParser::readLightProfiles() {
-    const core::Json* profiles = findDocumentExtension(kLightProfiles);
+    const core::Json* profiles = findDocumentExtension(FormatNames::kLightProfiles);
     if (profiles == nullptr) {
         return;
     }
 
-    const std::string holder = Diagnostics::key(kLightProfiles, "the document");
+    const std::string holder = Diagnostics::key(FormatNames::kLightProfiles, "the document");
     const std::vector<const core::Json*> items = readList(*profiles, "lights", "light profile", holder, true);
     for (std::size_t index = 0; index < items.size(); ++index) {
         const core::Json& object = *items[index];
@@ -1580,12 +1580,12 @@ void DocumentParser::readLightProfiles() {
 }
 
 void DocumentParser::readVariants() {
-    const core::Json* variants = findDocumentExtension(kMaterialsVariants);
+    const core::Json* variants = findDocumentExtension(FormatNames::kMaterialsVariants);
     if (variants == nullptr) {
         return;
     }
 
-    const std::string holder = Diagnostics::key(kMaterialsVariants, "the document");
+    const std::string holder = Diagnostics::key(FormatNames::kMaterialsVariants, "the document");
     const std::vector<const core::Json*> items = readList(*variants, "variants", "variant", holder, true);
     for (std::size_t index = 0; index < items.size(); ++index) {
         const std::string owner = Diagnostics::item("variant", index);
@@ -1596,8 +1596,8 @@ void DocumentParser::readVariants() {
 
 // The packets come last, once every object that names one is read, and the asset takes its extensions here, since the asset is read before the list of the extensions that the file uses.
 void DocumentParser::readXmpPackets() {
-    if (const core::Json* packets = findDocumentExtension(kXmp)) {
-        const std::string holder = Diagnostics::key(kXmp, "the document");
+    if (const core::Json* packets = findDocumentExtension(FormatNames::kXmp)) {
+        const std::string holder = Diagnostics::key(FormatNames::kXmp, "the document");
         for (const core::Json* packet : readList(*packets, "packets", "packet", holder, true)) {
             document.xmpPackets.push_back(*packet);
         }
@@ -1631,8 +1631,8 @@ void DocumentParser::readXmpPackets() {
 }
 
 void DocumentParser::checkXmpPacket(const core::Json& extensions, const std::string& owner) const {
-    if (const core::Json* metadata = findExtension(extensions, kXmp, owner)) {
-        static_cast<void>(readIndex(*metadata, "packet", Diagnostics::key(kXmp, owner), counts.xmpPackets, "packet"));
+    if (const core::Json* metadata = findExtension(extensions, FormatNames::kXmp, owner)) {
+        static_cast<void>(readIndex(*metadata, "packet", Diagnostics::key(FormatNames::kXmp, owner), counts.xmpPackets, "packet"));
     }
 }
 
@@ -1646,12 +1646,12 @@ bool DocumentParser::readNodeFlag(const core::Json& extensions, std::string_view
 }
 
 std::vector<std::size_t> DocumentParser::readLevels(const core::Json& extensions, const std::string& owner, std::size_t self, std::size_t count, std::string_view kind) {
-    const core::Json* lod = findExtension(extensions, kLod, owner);
+    const core::Json* lod = findExtension(extensions, FormatNames::kLod, owner);
     if (lod == nullptr) {
         return {};
     }
 
-    const std::string lodOwner = Diagnostics::key(kLod, owner);
+    const std::string lodOwner = Diagnostics::key(FormatNames::kLod, owner);
     if (find(*lod, "ids") == nullptr) {
         diagnostics.invalid(Problem::MissingProperty, lodOwner + " lacks the key \"ids\"");
     }
@@ -1665,13 +1665,13 @@ std::vector<std::size_t> DocumentParser::readLevels(const core::Json& extensions
 }
 
 std::vector<float> DocumentParser::readCoverages(const Node& node, const std::string& owner) {
-    if (node.lods.empty() || find(node.extras, kScreenCoverage) == nullptr) {
+    if (node.lods.empty() || find(node.extras, FormatNames::kScreenCoverage) == nullptr) {
         return {};
     }
 
     const std::string extrasOwner = Diagnostics::key("extras", owner);
-    std::vector<float> coverages = readFloats(node.extras, kScreenCoverage, extrasOwner, std::nullopt);
-    const std::string key = Diagnostics::key(kScreenCoverage, extrasOwner);
+    std::vector<float> coverages = readFloats(node.extras, FormatNames::kScreenCoverage, extrasOwner, std::nullopt);
+    const std::string key = Diagnostics::key(FormatNames::kScreenCoverage, extrasOwner);
     if (coverages.size() != node.lods.size() && coverages.size() != node.lods.size() + 1) {
         diagnostics.invalid(Problem::InvalidValue, key + " holds " + std::to_string(coverages.size()) + " shares for " + std::to_string(node.lods.size() + 1) + " levels of detail, while it needs one below which each level but the lowest gives way to the next, and may hold one more below which the lowest level gives way to nothing");
     }
@@ -1756,8 +1756,8 @@ std::string DocumentParser::readPointer(const Animation::Channel& channel, const
         diagnostics.invalid(Problem::InvalidValue, owner + " names a node and the path \"pointer\", whose property its pointer names alone");
     }
 
-    const std::string extensionOwner = Diagnostics::key(kAnimationPointer, owner);
-    const core::Json* extension = findExtension(channel.targetExtensions, kAnimationPointer, owner);
+    const std::string extensionOwner = Diagnostics::key(FormatNames::kAnimationPointer, owner);
+    const core::Json* extension = findExtension(channel.targetExtensions, FormatNames::kAnimationPointer, owner);
     if (extension == nullptr) {
         diagnostics.invalid(Problem::MissingProperty, owner + " has the path \"pointer\" and lacks the extension \"KHR_animation_pointer\" that holds the pointer");
     }
@@ -1787,8 +1787,8 @@ void DocumentParser::readScenes() {
         scene.nodes = readIndices(object, "nodes", owner, counts.nodes, "node");
         scene.extras = readExtras(object);
         scene.extensions = readExtensions(object, owner);
-        if (const core::Json* light = findExtension(scene.extensions, kImageLights, owner)) {
-            scene.imageLight = readIndex(*light, "light", Diagnostics::key(kImageLights, owner), document.imageLights.size(), "image light");
+        if (const core::Json* light = findExtension(scene.extensions, FormatNames::kImageLights, owner)) {
+            scene.imageLight = readIndex(*light, "light", Diagnostics::key(FormatNames::kImageLights, owner), document.imageLights.size(), "image light");
         }
 
         document.scenes.push_back(std::move(scene));

@@ -15,6 +15,11 @@ const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 7> FormatNam
     {5130, Accessor::ComponentType::Double},
 }};
 
+const std::array<std::pair<std::uint64_t, BufferView::Target>, 2> FormatNames::kTargets{{
+    {34962, BufferView::Target::ArrayBuffer},
+    {34963, BufferView::Target::ElementArrayBuffer},
+}};
+
 const std::array<std::pair<std::uint64_t, Sampler::Filter>, 6> FormatNames::kFilters{{
     {9728, Sampler::Filter::Nearest},
     {9729, Sampler::Filter::Linear},
@@ -42,19 +47,23 @@ std::optional<Accessor::ComponentType> FormatNames::findComponentType(std::uint6
 }
 
 std::uint64_t FormatNames::getComponentTypeCode(Accessor::ComponentType componentType) noexcept {
-    return std::ranges::find(kComponentTypes, componentType, &std::pair<std::uint64_t, Accessor::ComponentType>::second)->first;
+    return findCode(kComponentTypes, componentType);
+}
+
+std::uint64_t FormatNames::getTargetCode(BufferView::Target target) noexcept {
+    return findCode(kTargets, target);
+}
+
+std::uint64_t FormatNames::getFilterCode(Sampler::Filter filter) noexcept {
+    return findCode(kFilters, filter);
+}
+
+std::uint64_t FormatNames::getWrapCode(Sampler::Wrap wrap) noexcept {
+    return findCode(kWraps, wrap);
 }
 
 std::optional<BufferView::Target> FormatNames::findTarget(std::uint64_t value) noexcept {
-    if (value == 34962) {
-        return BufferView::Target::ArrayBuffer;
-    }
-
-    if (value == 34963) {
-        return BufferView::Target::ElementArrayBuffer;
-    }
-
-    return std::nullopt;
+    return lookUp(kTargets, value);
 }
 
 std::optional<Sampler::Filter> FormatNames::findFilter(std::uint64_t value) noexcept {

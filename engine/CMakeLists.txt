@@ -1464,21 +1464,26 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/AccessorReader.cpp
     src/3d/gltf/AccessorView.cpp
     src/3d/gltf/AnimationPointer.cpp
+    src/3d/gltf/BufferPacker.cpp
     src/3d/gltf/DataValidator.cpp
     src/3d/gltf/Diagnostics.cpp
     src/3d/gltf/Document.cpp
     src/3d/gltf/DocumentParser.cpp
+    src/3d/gltf/DocumentWriter.cpp
     src/3d/gltf/DracoDecoder.cpp
     src/3d/gltf/Extensions.cpp
     src/3d/gltf/FormatNames.cpp
     src/3d/gltf/GlbContainer.cpp
     src/3d/gltf/GltfPlugin.cpp
     src/3d/gltf/LinkValidator.cpp
+    src/3d/gltf/MaterialWriter.cpp
     src/3d/gltf/Mesh.cpp
     src/3d/gltf/MeshoptDecoder.cpp
     src/3d/gltf/Node.cpp
+    src/3d/gltf/ObjectWriter.cpp
     src/3d/gltf/Reader.cpp
     src/3d/gltf/UriResolver.cpp
+    src/3d/gltf/Writer.cpp
 )
 haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugin HEADER haylen/3d/animation/Animation3DPlugin.hpp NEEDS haylen.gltf SOURCES
     src/3d/animation/Animation3DPlugin.cpp

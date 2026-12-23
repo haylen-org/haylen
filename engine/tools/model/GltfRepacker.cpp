@@ -5,15 +5,12 @@
 #include <algorithm>
 #include <cstring>
 #include <format>
-#include <limits>
 #include <stdexcept>
 #include <string>
 
 #include "3d/gltf/AccessorView.hpp"
 #include "3d/gltf/FormatNames.hpp"
-#include "3d/gltf/GlbContainer.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
-#include "model/GltfFileWriter.hpp"
 
 namespace haylen::tools::model {
 
@@ -474,27 +471,6 @@ core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& bi
         described.push_back(std::move(entry));
     }
     return described;
-}
-
-std::vector<std::uint8_t> GltfRepacker::toGlb(const File& file) {
-    std::string text = file.json.dump();
-    text.append((4 - text.size() % 4) % 4, ' ');
-    const std::size_t chunk = file.binary.empty() ? 0 : gltf::GlbContainer::kChunkHeaderSize + file.binary.size();
-    const std::size_t length = gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize + text.size() + chunk;
-    std::vector<std::uint8_t> bytes;
-    bytes.reserve(length);
-    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kMagic);
-    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kVersion);
-    GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(length));
-    GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(text.size()));
-    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kJsonChunk);
-    bytes.insert(bytes.end(), text.begin(), text.end());
-    if (!file.binary.empty()) {
-        GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(file.binary.size()));
-        GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kBinaryChunk);
-        bytes.insert(bytes.end(), file.binary.begin(), file.binary.end());
-    }
-    return bytes;
 }
 
 void GltfRepacker::markExtension(core::Json& json, std::string_view extension, bool required) {

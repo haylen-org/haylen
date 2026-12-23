@@ -15,6 +15,7 @@
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/GltfFileWriter.hpp"
@@ -110,7 +111,7 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
 // The buffer is whole on the disk before the file that names it.
 std::size_t ModelPreparer::writeFile(GltfRepacker::File file, const std::filesystem::path& output) {
     if (output.extension() == ".glb") {
-        const std::vector<std::uint8_t> bytes = GltfRepacker::toGlb(file);
+        const std::vector<std::uint8_t> bytes = gltf::Writer::pack(file.json, file.binary);
         OutputFile::write(output, bytes);
         return bytes.size();
     }

@@ -1,0 +1,86 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "3d/gltf/BufferPacker.hpp"
+#include "3d/gltf/ObjectWriter.hpp"
+#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/core/Json.hpp"
+
+namespace haylen::gltf {
+
+// Turns a document into the JSON of a glTF file and the bytes of its binary chunk, the way back of the parser. The fields of the document win over the raw data of the extensions that they came from, whose keys that the document does not know stay as they are.
+class DocumentWriter final {
+  public:
+    explicit DocumentWriter(const Document& source);
+
+    [[nodiscard]] core::Json write();
+
+    // The bytes of the binary chunk, which `write` completes.
+    [[nodiscard]] std::span<const std::uint8_t> getBinary() const noexcept {
+        return buffers.getBytes();
+    }
+
+  private:
+    // The extensions whose data the document holds in its own fields, which the file lists only while an object carries them. An extension that carries no data on an object, such as the one of quantized meshes, stays listed as the document lists it.
+    static constexpr std::array<std::string_view, 34> kHeldExtensions{
+        "EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_webp", "KHR_animation_pointer", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_texture_basisu", "KHR_texture_transform", "KHR_xmp_json_ld", "MSFT_lod",
+    };
+
+    [[nodiscard]] core::Json writeAsset();
+    [[nodiscard]] core::Json writeImage(std::size_t index);
+    [[nodiscard]] core::Json writeSampler(const Sampler& sampler);
+    [[nodiscard]] core::Json writeTexture(const Texture& texture);
+    [[nodiscard]] core::Json writeAccessor(const Accessor& accessor);
+    [[nodiscard]] core::Json writeSparse(const Accessor::Sparse& sparse);
+    [[nodiscard]] core::Json writePrimitive(const Mesh::Primitive& primitive);
+    void writeDraco(core::Json& extensions, const Mesh::Primitive& primitive) const;
+    void writeSplats(core::Json& extensions, const Mesh::Primitive& primitive) const;
+    [[nodiscard]] core::Json writeMesh(const Mesh& mesh);
+    [[nodiscard]] core::Json writeNode(const Node& node);
+    void writeNodeExtensions(core::Json& extensions, const Node& node) const;
+    [[nodiscard]] core::Json writeSkin(const Skin& skin);
+    [[nodiscard]] core::Json writeCamera(const Camera& camera);
+    [[nodiscard]] core::Json writeAnimation(const Animation& animation);
+    [[nodiscard]] core::Json writeChannel(const Animation::Channel& channel);
+    [[nodiscard]] core::Json writeScene(const Scene& scene);
+    [[nodiscard]] core::Json writeLight(const Light& light);
+    [[nodiscard]] core::Json writeImageLight(const ImageLight& light);
+    [[nodiscard]] core::Json writeLightProfile(std::size_t index);
+
+    // The extensions of the document itself, whose lists of lights, variants and packets the document holds in its own.
+    [[nodiscard]] core::Json writeDocumentExtensions();
+    void writeExtensionLists(core::Json& root) const;
+
+    [[nodiscard]] static core::Json writeAttributes(const std::vector<Mesh::Attribute>& attributes);
+
+    // Writes the flag of a node that an extension gives, which a node without the extension holds as true.
+    static void setFlag(core::Json& extensions, std::string_view extension, std::string_view key, bool value);
+
+    // The place of a buffer view that the file always holds, such as the one of an image.
+    [[nodiscard]] std::size_t getView(std::size_t view) const;
+
+    // Writes every item of a list of the document in its place, and leaves an empty list out, which the format does not take.
+    template <typename Item, typename Write> static void setList(core::Json& object, std::string_view key, const std::vector<Item>& items, Write&& write) {
+        core::Json list = core::Json::array();
+        for (const Item& item : items) {
+            list.push_back(write(item));
+        }
+
+        ObjectWriter::set(object, key, std::move(list), core::Json::array());
+    }
+
+    const Document& document;
+    ObjectWriter objects;
+    BufferPacker buffers;
+    std::set<std::string> required;
+};
+
+} // namespace haylen::gltf
