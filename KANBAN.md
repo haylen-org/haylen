@@ -2795,7 +2795,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, e os grupos de recorte, com o componente `clipGroup3d` e os raios que passam pelo que foi cortado, estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: as tampas da seção. Depois vem a página `G3D-069`.
+- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, os grupos de recorte, com o componente `clipGroup3d` e os raios que passam pelo que foi cortado, e as tampas da seção, com o material que o app escolhe, estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: o desenho da tampa que acompanha o corpo e o raio que para na tampa. Depois vem a página `G3D-069`.
 
 #### Description
 
@@ -4880,7 +4880,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz deles pelo ar, a luz do ambiente que acompanha o sol, a que muda de uma vez quando o sol salta e a hora do dia por hora, dia e latitude estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. Em escrita: a página `G3D-070`, em um ramo local até as capturas, e o panorama no chão. As nuvens, primeiro as camadas 2D e depois as volumétricas, estão em desenho.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz deles pelo ar, a luz do ambiente que acompanha o sol, a que muda de uma vez quando o sol salta, a hora do dia por hora, dia e latitude e o panorama que se deita no chão estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070` e `L3D-004` esperam as capturas em um ramo local. Em escrita: o movimento do céu para a suavização temporal e as camadas 2D de nuvens. As nuvens volumétricas estão em desenho.
 
 #### Description
 
@@ -4906,7 +4906,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A primeira parte está na `main` e foi lida: a qualidade do app em um lugar só, com os padrões `low`, `medium` e `high` em `graphics3d.quality` do `haylen.json`, a troca com `graphics3d.setQualityAsync` enquanto o app roda e as luzes e sensores que deixam seus valores para ela. Em escrita: o tamanho dos mapas de sombra. Depois: os padrões de celular e o controle que segue o tempo da GPU e a temperatura. Nenhum teste rodou ainda.
+- **Progress:** Na `main` e lidos: a qualidade do app em um lugar só, com os padrões `low`, `medium` e `high` em `graphics3d.quality` do `haylen.json`, a troca com `graphics3d.setQualityAsync` enquanto o app roda, o tamanho dos mapas de sombra e a qualidade adaptativa, que segue o tempo da GPU, a temperatura e a economia de energia. Em escrita: os padrões de celular. Depois: o lugar dos sensores de luz e da neblina na qualidade. Nenhum teste rodou ainda.
 
 #### Description
 
