@@ -988,16 +988,18 @@ void CodeEditor::applyFolds(Context* context) {
     }
 }
 
-// The pair is found again only after an edit, a move of the caret or more highlighting, and its boxes follow the scroll in every frame.
+// The pair is found again only after an edit, a move of the caret, more highlighting or a change of whether the editor looks for it, and its boxes follow the scroll in every frame.
 bool CodeEditor::keepUnderlay(Context& context, math::Vec2 offset) {
     const text::Selection::Range& main = getEditing().getSelection().getMain();
-    if (matchStale || main.head != matchCaret) {
+    const bool matching = brackets && main.empty();
+    if (matchStale || main.head != matchCaret || matching != matchSought) {
         match.reset();
-        if (brackets && main.empty()) {
+        if (matching) {
             findMatch();
         }
 
         matchCaret = main.head;
+        matchSought = matching;
         matchStale = false;
     }
 

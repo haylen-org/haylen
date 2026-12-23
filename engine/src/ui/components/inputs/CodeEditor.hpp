@@ -341,6 +341,7 @@ class CodeEditor final : public TextEditor {
     std::optional<std::array<std::size_t, 2>> match;
     bool matchStale = true;
     std::size_t matchCaret = 0;
+    bool matchSought = false;
     std::vector<math::Rect2D> matchBoxes;
     std::vector<math::Rect2D> shownMatch;
 
