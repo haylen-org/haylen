@@ -36,9 +36,9 @@ end
 
 ## Opening and closing the space
 
-The session asks the system to open its space as it opens. The space opens next to the window of the app, which the system hides while a space with full immersion shows, and the session reports `ready` once the space shows and its compositor layer reaches the engine. The state follows the layer: `focused` while it runs, `running` while the system pauses it, such as while the person opens the menu of the system, and `stopping` and then `ended` once the space closes, whether the app closed the session or the person closed the space. A space that the system does not open ends the session with the reason of the system.
+The session asks the system to open its space as it opens. The space opens next to the window of the app, which the system keeps on screen while it hides the windows of other apps, and the session reports `ready` once the space shows and its compositor layer reaches the engine. The state follows the layer: `focused` while it runs, `running` while the system pauses it, such as while the person opens the menu of the system, and `stopping` and then `ended` once the space closes, whether the app closed the session or the person closed the space. A space that the system does not open ends the session with the reason of the system.
 
-While the window of the app is hidden, the platform keeps playing the frames of the app for the space, so the app goes on while the person sees only the space. A session that ends brings the frames of the window back.
+When the person closes the window of the app while the space shows, the platform keeps playing the frames of the app for the space, so the app goes on while the person sees only the space. A session that ends brings the frames of the window back.
 
 ## Frames and views
 
