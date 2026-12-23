@@ -224,6 +224,16 @@ void Desktop::startDrag() {
     PostMessageW(getWindow(), kStartDragMessage, 0, 0);
 }
 
+// SDL leaves a minimized window that is fullscreen as it is, so Windows restores the window, as its button in the taskbar does.
+void Desktop::raise() {
+    const HWND window = getWindow();
+    if (IsIconic(window)) {
+        ShowWindow(window, SW_RESTORE);
+    }
+
+    SetForegroundWindow(window);
+}
+
 // The window keeps the desktop in a property, which its procedure reads, before the procedure stands in front of the one of SDL.
 void Desktop::watch() {
     const HWND window = getWindow();

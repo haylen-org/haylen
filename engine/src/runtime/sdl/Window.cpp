@@ -87,17 +87,8 @@ void Window::show() {
     SDL_ShowWindow(window);
 }
 
-void Window::bringForward() {
-    const SDL_WindowFlags flags = SDL_GetWindowFlags(window);
-    if ((flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE)) != 0) {
-        return;
-    }
-
-    if ((flags & SDL_WINDOW_MINIMIZED) != 0) {
-        SDL_RestoreWindow(window);
-    }
-
-    SDL_RaiseWindow(window);
+bool Window::canComeForward() const noexcept {
+    return (SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE)) == 0;
 }
 
 gpu::Surface Window::getSurface() const {

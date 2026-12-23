@@ -290,7 +290,7 @@ SDL_AppResult Runtime::initialize(int argc, char** argv) {
     const core::AppConfig& config = Player::getOpeningConfig();
     window.setMaxPixelDensity(config.window.maxPixelDensity);
     transparent = config.window.transparent;
-    raisesForLinks = getLayer().parts.raisesWindowForLinks && config.window.raiseOnLink;
+    raisesForLinks = getLayer().parts.raiseWindow && config.window.raiseOnLink;
     Hints::apply(config, getLayer().parts.canvasSelector);
 
     if (!SDL_Init(kSubsystems)) {
@@ -435,8 +435,8 @@ SDL_AppResult Runtime::iterate() {
         return start();
     }
 
-    if (raisesForLinks && Process::getCurrent().getSystemState().getLinks().takeArrival()) {
-        window.bringForward();
+    if (raisesForLinks && Process::getCurrent().getSystemState().getLinks().takeArrival() && window.canComeForward()) {
+        getLayer().parts.raiseWindow();
     }
 
     const std::uint64_t now = SDL_GetTicksNS();

@@ -96,7 +96,26 @@ void WaylandDesktop::startDrag(SDL_Window* window) {
     library.marshal(toplevel, kToplevelMove, nullptr, library.getVersion(toplevel), 0, seat, serial);
 }
 
+bool WaylandDesktop::activate(SDL_Window* window, const std::string& token) {
+    if (!load()) {
+        return false;
+    }
+
+    bindGlobals(window);
+    if (activation == nullptr) {
+        return false;
+    }
+
+    library.marshal(activation, kActivationActivate, nullptr, kActivationVersion, 0, token.c_str(), getSurface(window));
+    return true;
+}
+
 void WaylandDesktop::release() noexcept {
+    if (activation != nullptr) {
+        library.marshal(activation, kActivationDestroy, nullptr, kActivationVersion, WL_MARSHAL_FLAG_DESTROY);
+        activation = nullptr;
+    }
+
     if (compositor != nullptr) {
         library.destroy(compositor);
         compositor = nullptr;
@@ -124,10 +143,19 @@ wl_proxy* WaylandDesktop::getSurface(SDL_Window* window) {
     return surface;
 }
 
-// The registry lives on a queue of its own, so its events reach this lookup alone and never the queue that SDL dispatches, and the compositor that it binds stays on that queue.
 wl_proxy* WaylandDesktop::findCompositor(SDL_Window* window) {
-    if (compositor != nullptr) {
-        return compositor;
+    bindGlobals(window);
+    if (compositor == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The Wayland compositor announced no compositor of surfaces, so the window cannot let clicks through.");
+    }
+
+    return compositor;
+}
+
+// The registry lives on a queue of its own, so its events reach this lookup alone and never the queue that SDL dispatches, and what it binds stays on that queue.
+void WaylandDesktop::bindGlobals(SDL_Window* window) {
+    if (queue != nullptr) {
+        return;
     }
 
     auto* display = static_cast<wl_display*>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
@@ -143,13 +171,8 @@ wl_proxy* WaylandDesktop::findCompositor(SDL_Window* window) {
 
     static constexpr wl_registry_listener kListener{.global = &WaylandDesktop::announceGlobal, .global_remove = &WaylandDesktop::removeGlobal};
     library.addListener(registry, reinterpret_cast<void (**)()>(const_cast<wl_registry_listener*>(&kListener)), this);
-    const int dispatched = library.roundtripQueue(display, queue);
+    library.roundtripQueue(display, queue);
     library.destroy(registry);
-    if (dispatched < 0 || compositor == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The Wayland compositor announced no compositor of surfaces, so the window cannot let clicks through.");
-    }
-
-    return compositor;
 }
 
 // SDL loaded the library of Wayland when it chose the Wayland driver, so the desktop reaches the same library without loading another copy.
@@ -190,11 +213,16 @@ bool WaylandDesktop::load() {
 }
 
 void WaylandDesktop::announceGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t) {
-    BoundaryGuard::run(__func__, [&] { static_cast<WaylandDesktop*>(data)->bindCompositor(registry, name, interface); });
+    BoundaryGuard::run(__func__, [&] { static_cast<WaylandDesktop*>(data)->bindGlobal(registry, name, interface); });
 }
 
-void WaylandDesktop::bindCompositor(wl_registry* registry, std::uint32_t name, const char* interface) {
-    if (compositor == nullptr && std::string_view(interface) == library.compositorInterface->name) {
+void WaylandDesktop::bindGlobal(wl_registry* registry, std::uint32_t name, std::string_view interface) {
+    if (activation == nullptr && interface == kActivationInterface.name) {
+        activation = library.marshal(reinterpret_cast<wl_proxy*>(registry), WL_REGISTRY_BIND, &kActivationInterface, kActivationVersion, 0, name, kActivationInterface.name, kActivationVersion, nullptr);
+        return;
+    }
+
+    if (compositor == nullptr && interface == library.compositorInterface->name) {
         compositor = library.marshal(reinterpret_cast<wl_proxy*>(registry), WL_REGISTRY_BIND, library.compositorInterface, kCompositorVersion, 0, name, library.compositorInterface->name, kCompositorVersion, nullptr);
     }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <string>
 #include <string_view>
 
 #include <SDL3/SDL_video.h>
@@ -27,6 +28,9 @@ class Desktop final {
     void setFrame(const math::Rect2D& value);
     void setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions);
     void startDrag();
+
+    // Brings the window above the others with the keyboard, with the activation token that the desktop gave for it in a Wayland session. Without a token the compositor decides.
+    void raise(const std::string& activationToken);
     [[nodiscard]] static DesktopClient::Limits getLimits() noexcept;
 
     // Why the window of the app takes no child windows of the native views of plugins, which a Wayland compositor places in it only as the subsurfaces of the toolkit that made them, or nothing on X11.

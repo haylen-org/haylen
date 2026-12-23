@@ -127,7 +127,9 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     // clang-format on
     const auto fonts = std::make_shared<Fonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
-    runtime.provide(port::Provision::of(std::make_shared<Links>()));
+    const auto links = std::make_shared<Links>();
+    runtime.addCapability(links);
+    runtime.provide(port::Provision::of(links));
     runtime.provide(port::Provision::of(std::make_shared<cldr::Formatter>()));
     const auto gstreamer = std::make_shared<Gstreamer>();
     // clang-format off

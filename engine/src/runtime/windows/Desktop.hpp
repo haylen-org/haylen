@@ -32,6 +32,7 @@ class Desktop final {
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
     static void startDrag();
+    static void raise();
 
     void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value);
     void watch();

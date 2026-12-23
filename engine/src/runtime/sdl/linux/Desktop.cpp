@@ -65,6 +65,24 @@ void Desktop::startDrag() {
     x11.startDrag();
 }
 
+// A Wayland compositor tells no app that it minimized its window and restores the window that it activates, while SDL would take a maximized or fullscreen window out of that state.
+void Desktop::raise(const std::string& activationToken) {
+    SDL_Window* window = getWindow();
+    if (WaylandDisplays::isSession()) {
+        if (activationToken.empty() || !wayland.activate(window, activationToken)) {
+            SDL_RaiseWindow(window);
+        }
+
+        return;
+    }
+
+    if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0) {
+        SDL_RestoreWindow(window);
+    }
+
+    SDL_RaiseWindow(window);
+}
+
 // A Wayland compositor places, raises and lists every window itself, while the window manager of X11 follows what the app asks.
 DesktopClient::Limits Desktop::getLimits() noexcept {
     if (WaylandDisplays::isSession()) {

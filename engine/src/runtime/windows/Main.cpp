@@ -19,6 +19,7 @@
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/windows/Accessibility.hpp"
 #include "runtime/windows/ChildWindows.hpp"
+#include "runtime/windows/Desktop.hpp"
 #include "runtime/windows/Services.hpp"
 
 namespace haylen::platform::windows {
@@ -30,7 +31,7 @@ int Main::run(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow, .raisesWindowForLinks = true}});
+    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow, .raiseWindow = &Desktop::raise}});
     // clang-format off
     const auto provide = [layer](RuntimePlugin& runtime) {
         runtime.addCapability(layer);

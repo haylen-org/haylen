@@ -165,7 +165,7 @@ A person who opens a link of the app in a browser expects to see the app. While 
 }
 ```
 
-The system decides whether an app may come forward, and Haylen asks once. When Windows refuses, the button of the app blinks in the taskbar. On Linux the window manager or the compositor decides, and many show a notice that the app is ready instead. A window that is hidden stays hidden, and a window with `focusable = false` keeps its place, since coming forward takes the keyboard. The option has no effect on macOS, iOS, iPadOS and Android, which bring the app forward themselves.
+The system decides whether an app may come forward, and Haylen asks once. When Windows refuses, the button of the app blinks in the taskbar. On X11 the window manager decides, and many show a notice that the app is ready instead. A Wayland compositor brings a window forward only for an app that hands it an activation token. The desktop gives that token to the process that it starts for the link, and Haylen passes it on to the app that runs. When the browser or the desktop gives no token, the notice is the usual result. A window that is hidden stays hidden, and a window with `focusable = false` keeps its place, since coming forward takes the keyboard. The option has no effect on macOS, iOS, iPadOS and Android, which bring the app forward themselves.
 
 ## Menus and quitting
 
