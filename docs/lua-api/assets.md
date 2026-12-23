@@ -453,12 +453,12 @@ Adds an asset type that the table `type` describes and returns a [`Connection`](
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `name` | string | The name that loads give the type, such as `'level'`. |
-| `extensions` | list of strings | The extensions with their dot, such as `'.level'`, whose files load as the type when a load names no type. |
+| `extensions` | list of strings | The extensions with their dot, such as `'.level'`, whose files load as the type when a load names no type. When several types name one extension, the type added last loads its files. |
 | `options` | list of strings | The names of the options that the loads of the type take. Equal options share one asset, and `owner` and `cancel` belong to the loads themselves, so no type takes them. |
 | `load` | `load(bytes, path, options)` | Returns the value of an asset from the bytes of its file as a Lua string, its path and the table of its options. It must return a value other than `nil`. |
 | `reload` | `reload(value, bytes, path, options)` | Optional. Returns the value of an asset whose file changed, which may be its value changed in place. Without it, an asset whose file changed leaves the cache, so the next load reads the file again, and its live assets announce `assetChanged`. |
 
-A type without a name raises `An asset type of Lua needs its "name", the name that its loads give it.`, a type without `load` raises `The asset type "<name>" needs the function "load", which returns the value of an asset made from the bytes of its file.`, and a name that another type has raises `The asset type "<name>" exists already. A plugin that changes how it loads replaces it by its name.`, which `assets.replaceType` does. The name of a type of the engine or of a plugin raises `The asset type "<name>" belongs to the engine or to a plugin, so an asset type of Lua takes another name.`, even while its plugin is left out. A load fails with the code `creation` when `load` raises an error or returns `nil`, as `The function "load" of the asset type "<name>" returned nothing for "<path>". Return the value of the asset.`.
+A type without a name raises `An asset type of Lua needs its "name", the name that its loads give it.`, a type without `load` raises `The asset type "<name>" needs the function "load", which returns the value of an asset made from the bytes of its file.`, an extension without its dot raises the sentence of [`assets.addExtensions`](#assetsaddextensionstype-extensions-options), and a name that another type has raises `The asset type "<name>" exists already. A plugin that changes how it loads replaces it by its name.`, which `assets.replaceType` does. The name of a type of the engine or of a plugin raises `The asset type "<name>" belongs to the engine or to a plugin, so an asset type of Lua takes another name.`, even while its plugin is left out. A load fails with the code `creation` when `load` raises an error or returns `nil`, as `The function "load" of the asset type "<name>" returned nothing for "<path>". Return the value of the asset.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -583,7 +583,7 @@ Adds a source and returns a [`Connection`](signal.md#connection) that removes it
 | `isLocal` | `isLocal(path)` | Returns `true` when the file of the path is on the device and `false` when it must be brought first. It runs on every load, so keep it as cheap as a table lookup. |
 | `acquire` | `acquire(paths, progress, done)` | Brings the files of the list `paths`, calls `progress(share)` with the share brought from `0` to `1` as often as it likes, and then `done()` once they are on the device, or `done(reason)` with the sentence that says why they are not. |
 
-A synchronous load of a file that `isLocal` holds off the device fails, and `assets.loadAsync`, `assets.preload` and the files that a loader reads call `acquire` first. What `progress` and `done` report reaches the loads in a later turn of the frame, even when `acquire` calls them at once. A load fails with the reason of `done`, with the error of an `acquire` that raises one, and when the script lets go of `done` without calling it. The table `options` takes `owner`, whose end removes the source, and any other key raises `Unknown option "<key>".`.
+A synchronous load of a file that `isLocal` holds off the device fails, and `assets.loadAsync`, `assets.preloadAsync` and the files that a loader reads call `acquire` first. What `progress` and `done` report reaches the loads in a later turn of the frame, even when `acquire` calls them at once. A load fails with the reason of `done`, with the error of an `acquire` that raises one, and when the script lets go of `done` without calling it. The table `options` takes `owner`, whose end removes the source, and any other key raises `Unknown option "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -988,7 +988,7 @@ print(pixel.nativeSize, digits:hasGlyph('7'))
 
 #### Particle effects
 
-A `.particles` file describes a particle effect, or a composite of several, and names its textures and the effect files it uses relative to the file. Pass the effect to `particles2d.newEmitter()` or `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). The type `imageShape` reads the visible pixels of an image for emitters that spawn in the shape of a sprite.
+A `.particles` file describes a particle effect, or a composite of several, and names its textures and the effect files it uses relative to the file. Pass the effect to `particles2d.newEmitter()` or `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). The type `imageShape2d` reads the visible pixels of an image for emitters that spawn in the shape of a sprite.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1085,7 +1085,7 @@ end)
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
 | `The asset type "<type>" does not exist.` | The type argument names no asset type. |
 | `No asset type is named "<type>", so no extension can load as it.` | The function `assets.addExtensions` names no asset type. |
-| `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".` | An extension of `assets.addExtensions` has no dot at its start or more than one dot. |
+| `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".` | An extension of `assets.addExtensions` or of an asset type has no dot at its start or more than one dot. |
 | `Unknown option "<key>".` | An options table has a key that the asset type does not accept. |
 | `The texture option "<option>" must be "nearest" or "linear", not <filter>.` | The option `filter`, `minFilter` or `mipFilter` is not `nearest` or `linear`. The message shows it as JSON, such as `"blurry"` or `3`. |
 | `The texture option "<option>" must be "clamp", "repeat", "mirror" or "border", not <wrap>.` | The `wrap`, `wrapU`, `wrapV` or `wrapW` option is not `clamp`, `repeat`, `mirror` or `border`. The message shows it as JSON. |

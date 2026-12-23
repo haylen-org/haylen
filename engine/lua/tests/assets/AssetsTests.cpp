@@ -175,6 +175,8 @@ TEST_F(AssetsTest, ExplainsAssetTypesOfLuaThatCannotLoad) {
     EXPECT_NE(lua("assets.addType({name = 'note', load = function() end, reload = 1})").find("The \"reload\" of the asset type \"note\" must be a function"), std::string::npos);
     EXPECT_EQ(lua("return select(2, pcall(assets.addType, {name = 'note', load = function() end, decode = 1}))"), "Unknown option \"decode\".");
 
+    EXPECT_NE(lua("assets.addType({name = 'note', extensions = {'txt'}, load = function() end})").find("The extension \"txt\" of the asset type \"note\" is not the end of a file name."), std::string::npos);
+
     lua("notes = assets.addType({name = 'note', extensions = {'.txt'}, load = function() end})");
     EXPECT_NE(lua("return assets.load('data/notes.txt')").find("The function \"load\" of the asset type \"note\" returned nothing for \"data/notes.txt\". Return the value of the asset."), std::string::npos);
     EXPECT_NE(lua("return assets.normalizeOptions('note', {scale = 2})").find("Unknown option \"scale\"."), std::string::npos);
@@ -199,12 +201,17 @@ TEST_F(AssetsTest, InspectsTypesFilesAndTheCache) {
     EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. tostring(assets.loaded('texture', 'images/hero.png'))"), "0 false");
 }
 
-// Extensions that a script adds load as their type until the connection or the owner ends.
+// Extensions that a script adds load as their type until the connection or the owner ends, and the type added last loads an extension that another type names too.
 TEST_F(AssetsTest, LoadsTheExtensionsThatAScriptAddsAsTheirType) {
     lua("owner = {} notes = assets.addExtensions('json', {'.TXT'}, {owner = owner})");
     EXPECT_EQ(lua("return assets.typeForPath('data/notes.txt')"), "json");
     lua("notes:disconnect()");
     EXPECT_NE(lua("return assets.typeForPath('data/notes.txt')").find("No asset type handles the file \"data/notes.txt\"."), std::string::npos);
+
+    lua("balance = assets.addType({name = 'balance', extensions = {'.json'}, load = function(bytes) return bytes end})");
+    EXPECT_EQ(lua("return assets.typeForPath('data/level.json')"), "balance");
+    lua("balance:disconnect()");
+    EXPECT_EQ(lua("return assets.typeForPath('data/level.json')"), "json");
 
     EXPECT_NE(lua("assets.addExtensions('melody', {'.txt'})").find("No asset type is named \"melody\", so no extension can load as it."), std::string::npos);
     EXPECT_NE(lua("assets.addExtensions('json', {'txt'})").find("The extension \"txt\" of the asset type \"json\" is not the end of a file name. Name it with its one dot, such as \".opus\"."), std::string::npos);

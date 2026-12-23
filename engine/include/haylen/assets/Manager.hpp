@@ -160,7 +160,7 @@ class Manager final {
     Manager(const Manager&) = delete;
     Manager& operator=(const Manager&) = delete;
 
-    // Adds a type of asset whose loads hand out `T`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a type without a name, an option normalizer, a decoder, a finalizer or the view of its value, for an option that `kReservedOptions` names, and for a name that another type has.
+    // Adds a type of asset whose loads hand out `T`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a type without a name, an option normalizer, a decoder, a finalizer or the view of its value, for an option that `kReservedOptions` names, for an extension that is not one dot followed by a name, and for a name that another type has.
     template <typename T, typename Decoded, typename Resource> core::Connection addType(Type<T, Decoded, Resource> type, core::Lifetime owner) {
         return addLoader(erase(std::move(type)), typeid(T), std::move(owner), false);
     }
@@ -180,7 +180,7 @@ class Manager final {
         return getType(type)->held == typeid(T);
     }
 
-    // Returns the type that loads a path by its extension. The function `findTypeForPath` answers an empty text for an extension that no type handles, where `getTypeForPath` throws `LoadError`.
+    // Returns the type that loads a path by its extension, the last one added when several load the same extension. The function `findTypeForPath` answers an empty text for an extension that no type handles, where `getTypeForPath` throws `LoadError`.
     [[nodiscard]] std::string findTypeForPath(std::string_view path) const;
     [[nodiscard]] std::string getTypeForPath(std::string_view path) const;
 
@@ -435,6 +435,8 @@ class Manager final {
     // A type that a plugin added, which ends with its owner, when the type that it replaced loads again.
     struct TypeEntry final : core::Connection::Link {
         Loader type;
+        // The place of the type among those added, so the last one answers for an extension that several load.
+        std::uint64_t order = 0;
         std::type_index held = typeid(void);
         core::Lifetime owner;
         bool connected = true;
@@ -700,7 +702,10 @@ class Manager final {
         }
     };
 
-    // Returns the type that loads the files of an extension, or an empty name.
+    // Returns an extension of an asset type in lowercase. Throws `std::invalid_argument` for one that is not one dot followed by a name.
+    [[nodiscard]] static std::string readExtension(std::string_view type, std::string_view extension);
+
+    // Returns the type that loads the files of an extension, the last one added of several, or an empty name.
     [[nodiscard]] std::string findTypeForExtension(std::string_view extension) const;
 
     // The type of a name that loads now, the last one added whose owner lives, or nothing for a name that no type has.
@@ -807,6 +812,7 @@ class Manager final {
     std::deque<Upload> uploads;
     std::vector<Parked> parked;
     std::vector<Parked> resuming;
+    std::uint64_t typesAdded = 0;
     std::uint64_t loadsApart = 0;
     std::size_t restoring = 0;
     double uploadBudget = kDefaultUploadBudget;

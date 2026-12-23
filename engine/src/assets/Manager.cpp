@@ -81,7 +81,7 @@ core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lif
     }
 
     for (std::string& extension : type.extensions) {
-        extension = io::Path::lowercaseExtension(extension);
+        extension = readExtension(type.name, extension);
     }
 
     if (replacing && type.extensions.empty()) {
@@ -89,6 +89,7 @@ core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lif
     }
 
     auto entry = std::make_shared<TypeEntry>();
+    entry->order = ++typesAdded;
     entry->held = held;
     entry->owner = std::move(owner);
     std::vector<std::shared_ptr<TypeEntry>>& stack = types[type.name];
@@ -132,17 +133,21 @@ bool Manager::hasType(std::string_view name) const noexcept {
     return findType(name) != nullptr;
 }
 
+std::string Manager::readExtension(std::string_view type, std::string_view extension) {
+    if (extension.size() < 2 || io::Path::extension(extension) != extension) {
+        throw std::invalid_argument("The extension \"" + std::string(extension) + "\" of the asset type \"" + std::string(type) + "\" is not the end of a file name. Name it with its one dot, such as \".opus\".");
+    }
+
+    return io::Path::lowercaseExtension(extension);
+}
+
 core::Connection Manager::addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner) {
     if (!hasType(type)) {
         throw std::invalid_argument("No asset type is named \"" + std::string(type) + "\", so no extension can load as it.");
     }
 
     for (std::string& extension : added) {
-        if (extension.size() < 2 || io::Path::extension(extension) != extension) {
-            throw std::invalid_argument("The extension \"" + extension + "\" of the asset type \"" + std::string(type) + "\" is not the end of a file name. Name it with its one dot, such as \".opus\".");
-        }
-
-        extension = io::Path::lowercaseExtension(extension);
+        extension = readExtension(type, extension);
     }
 
     auto entry = std::make_shared<ExtensionEntry>();
@@ -162,14 +167,16 @@ std::string Manager::findTypeForExtension(std::string_view extension) const {
         }
     }
 
+    std::shared_ptr<const TypeEntry> last;
     for (const auto& [name, stack] : types) {
         const std::shared_ptr<const TypeEntry> entry = findType(name);
-        if (entry && std::ranges::find(entry->type.extensions, extension) != entry->type.extensions.end()) {
-            return name;
+        const bool loads = entry && std::ranges::find(entry->type.extensions, extension) != entry->type.extensions.end();
+        if (loads && (!last || entry->order > last->order)) {
+            last = entry;
         }
     }
 
-    return {};
+    return last ? last->type.name : std::string();
 }
 
 std::string Manager::findTypeForPath(std::string_view path) const {

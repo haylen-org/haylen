@@ -16,7 +16,7 @@ class ContractType final {
   public:
     using Description = Manager::Type<std::shared_ptr<ContractAsset>, std::shared_ptr<ContractAsset>, ContractAsset>;
 
-    // Reads what the type is once. Throws `std::invalid_argument` for a name without the id of a plugin and a dot in front of a name in `camelCase`, and for an extension that is not one dot followed by a name.
+    // Reads what the type is once. Throws `std::invalid_argument` for a name without the id of a plugin and a dot in front of a name in `camelCase`.
     explicit ContractType(TypeClient type);
 
     [[nodiscard]] const std::string& getName() const noexcept {

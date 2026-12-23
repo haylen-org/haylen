@@ -23,11 +23,6 @@ ContractType::ContractType(TypeClient type) : client(type) {
 
     client.listExtensions(HaylenSink{.write = &ContractType::collectExtension, .user = &extensions});
     client.listOptions(HaylenSink{.write = &ContractType::collectOption, .user = &options});
-    for (const std::string& extension : extensions) {
-        if (extension.size() < 2 || !extension.starts_with('.')) {
-            throw std::invalid_argument("The extension \"" + extension + "\" of the asset type \"" + name + "\" is not one dot followed by a name, such as \".sofa\".");
-        }
-    }
 }
 
 // The manager refuses the options that the type does not list and the options that every load keeps for itself, so the type checks only the values of its options as it decodes.
