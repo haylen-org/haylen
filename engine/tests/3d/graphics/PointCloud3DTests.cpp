@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -36,7 +37,28 @@ class PointCloud3DTest : public ::testing::Test {
     void SetUp() override {
         ASSERT_TRUE(app.readShaders3D());
         camera.position = {0.0F, 0.0F, 5.0F};
-        app.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) { engine.getService<Renderer3D>().render(world, camera); }));
+        // clang-format off
+        app.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+            if (beforeView) {
+                beforeView();
+            }
+
+            engine.getService<Renderer3D>().render(world, camera);
+        }));
+        // clang-format on
+    }
+
+    // A square wall one meter wide and high from the zero of the world, with so many points along each side.
+    [[nodiscard]] static std::shared_ptr<const PointCloudData3D> makeWall(int side) {
+        PointCloudData3D::Points wall;
+        const float gap = 1.0F / static_cast<float>(side);
+        for (int row = 0; row < side; ++row) {
+            for (int column = 0; column < side; ++column) {
+                wall.points.push_back({static_cast<float>(column) * gap, static_cast<float>(row) * gap, 0.0F});
+            }
+        }
+
+        return PointCloudData3D::create(wall);
     }
 
     std::shared_ptr<PointCloud3D> add(PointCloud3D::Options options) {
@@ -55,20 +77,16 @@ class PointCloud3DTest : public ::testing::Test {
     }
 
     test::EngineFixture app{makeFiles()};
+
+    // What the app does in a frame before its view, once the points have made room for others.
+    std::function<void()> beforeView;
     Camera3D camera;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
 
 // A wall of ten thousand points draws where the app put them, moves with its transform and leaves the world without a trace.
 TEST_F(PointCloud3DTest, MeetsRaysWhereItsPointsDraw) {
-    PointCloudData3D::Points wall;
-    for (int row = 0; row < 100; ++row) {
-        for (int column = 0; column < 100; ++column) {
-            wall.points.push_back({static_cast<float>(column) * 0.01F, static_cast<float>(row) * 0.01F, 0.0F});
-        }
-    }
-
-    const std::shared_ptr<PointCloud3D> cloud = add({.data = PointCloudData3D::create(wall), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
+    const std::shared_ptr<PointCloud3D> cloud = add({.data = makeWall(100), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
     app.frames(3);
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
     const std::optional<RenderWorld3D::Hit> hit = shoot({0.42F, 0.17F, 0.0F});
@@ -99,6 +117,69 @@ TEST_F(PointCloud3DTest, BringsThePointsOfAStreamedFileOnceAViewNeedsThem) {
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
     EXPECT_TRUE(shoot({1.0F, 0.0F, 0.0F}).has_value());
     EXPECT_TRUE(shoot({0.0F, 1.0F, 0.0F}).has_value());
+}
+
+// Between two frames a cloud may lose points that the last frame drew, to other data or to a smaller count of the app, and a ray then meets only those that are still there.
+TEST_F(PointCloud3DTest, MeetsNoRayWithPointsThatLeft) {
+    constexpr int kSide = 700;
+    const PointCloud3D::Options wall{.data = makeWall(kSide), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}};
+    const std::shared_ptr<PointCloud3D> cloud = add(wall);
+    app.frames(10);
+    ASSERT_TRUE(shoot({0.5F, 0.5F, 0.0F}).has_value());
+
+    // clang-format off
+    std::size_t shots = 0;
+    beforeView = [&] {
+        for (int step = 0; step < kSide; ++step) {
+            const float at = static_cast<float>(step) / static_cast<float>(kSide);
+            const std::optional<RenderWorld3D::Hit> hit = shoot({at, at, 0.0F});
+            ++shots;
+            if (hit) {
+                EXPECT_LT((hit->point - math::Vec3{at, at, 0.0F}).getLength(), 0.05F);
+            }
+        }
+    };
+    // clang-format on
+    app.engine().getService<Graphics3DPlugin>().setMaxPoints(10000);
+    app.frames(2);
+    ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+    EXPECT_GT(shots, 0U);
+    beforeView = nullptr;
+
+    PointCloud3D::Options other = wall;
+    other.data = makeWall(10);
+    cloud->setOptions(other);
+    EXPECT_FALSE(shoot({0.5F, 0.5F, 0.0F}).has_value());
+    app.frames(2);
+    EXPECT_TRUE(shoot({0.5F, 0.5F, 0.0F}).has_value());
+
+    other.data = nullptr;
+    cloud->setOptions(other);
+    EXPECT_FALSE(shoot({0.5F, 0.5F, 0.0F}).has_value());
+    app.frames(1);
+    EXPECT_EQ(world->size(), 0U);
+}
+
+// A cloud that leaves while its points are on their way from the file leaves nothing in memory once they arrive.
+TEST_F(PointCloud3DTest, LetsGoOfACloudThatLeavesWhileItsPointsLoad) {
+    std::shared_ptr<PointCloud3D> cloud;
+    std::weak_ptr<const PointCloudData3D> data;
+    {
+        const Model3D model = app.engine().getAssets().load<Model3D>("model3d", "models/cloud.glb", core::Json{{"stream", true}});
+        cloud = add({.data = model.getPointCloud(0), .draw = {.screenSize = false}});
+        data = model.getPointCloud(0);
+    }
+
+    app.frames(1);
+    EXPECT_FALSE(app.engine().isFrameComplete());
+    world->removePart(*cloud);
+    cloud.reset();
+    // clang-format off
+    EXPECT_TRUE(app.frameUntil([this, &data] {
+        static_cast<void>(app.engine().getAssets().releaseUnused());
+        return data.expired();
+    }));
+    // clang-format on
 }
 
 TEST_F(PointCloud3DTest, RefusesWhatNothingCanDraw) {

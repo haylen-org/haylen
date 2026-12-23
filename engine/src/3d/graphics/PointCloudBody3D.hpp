@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -46,7 +47,7 @@ class PointCloudBody3D final {
         return id;
     }
 
-    // Takes the nodes of other data, or none, which draw once a plan picked them.
+    // Takes the nodes of other data, or none, which draw once a plan picked them. Rays and frustums meet nothing of the old ones from here on.
     void setNodes(std::shared_ptr<PointNodes3D> value);
     [[nodiscard]] const std::shared_ptr<PointNodes3D>& getNodes() const noexcept {
         return nodes;
@@ -92,6 +93,11 @@ class PointCloudBody3D final {
     // A point whose alpha times that of the cloud is below this draws nothing.
     static constexpr float kLeastAlpha = 0.5F;
 
+    // The nodes in the world whose points the pool still holds, the only ones that rays and frustums meet, since a node may give its block up at any time between two frames.
+    [[nodiscard]] auto getStanding() const {
+        return std::views::filter(placed, [this](const Placed& one) { return nodes->getBlock(one.drawn.node) == one.drawn.block; });
+    }
+
     // Leaves out the nodes that gave their blocks up since the plan that picked them, which only a view that no plan saw meets.
     void dropDeparted(const PointCloudKit3D& kit);
 
@@ -122,6 +128,9 @@ class PointCloudBody3D final {
 
     std::vector<Placed> placed;
     std::vector<Placed> kept;
+
+    // The instances of the nodes of the data before, which leave the world the next time the body shows.
+    std::vector<MeshInstance3D> replaced;
     std::shared_ptr<PointImage3D> table;
 
     // The material of each texture of the pool.

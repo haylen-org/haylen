@@ -103,11 +103,11 @@ void PointCloudKit3D::update() {
     makePicks();
     placeNodes();
     showNodes();
-    dropReadings();
+    static_cast<void>(dropReadings());
     pool.send(*device);
 
-    // A frame that copied as many nodes as it may goes on with the others in the next one.
-    changed = copies >= kMaxCopies;
+    // A frame that copied as many nodes as it may goes on with the others in the next one, and so does one that found every read taken and then let some go.
+    changed = copies >= kMaxCopies || (lacking && readings.size() < kMaxReads);
     std::swap(seen, planned);
     seen.clear();
     std::ranges::for_each(planned, [](Seen& view) { view.body.reset(); });
@@ -152,6 +152,7 @@ void PointCloudKit3D::makePicks() {
 
 void PointCloudKit3D::placeNodes() {
     copies = 0;
+    lacking = false;
     for (const PointPlanner3D::Pick& pick : picks) {
         const std::shared_ptr<PointNodes3D>& nodes = bodies[pick.cloud]->getNodes();
         if (nodes->getBlock(pick.node) == PointPool3D::kNone) {
@@ -177,18 +178,26 @@ void PointCloudKit3D::bring(const std::shared_ptr<PointNodes3D>& nodes, std::uin
     if (found != readings.end()) {
         Reading& reading = **found;
         reading.picked = plan;
-        if (reading.arrived) {
-            static_cast<void>(store(*nodes, node, reading.bytes));
+        if (reading.arrived && store(*nodes, node, reading.bytes)) {
+            nodes->setLoad(node, PointNodes3D::Load::None);
+            readings.erase(found);
         }
 
         return;
     }
 
-    if (readings.size() < kMaxReads && nodes->getLoad(node) == PointNodes3D::Load::None) {
-        nodes->setLoad(node, PointNodes3D::Load::Reading);
-        readings.push_back(std::make_shared<Reading>(Reading{.nodes = nodes, .node = node, .bytes = std::vector<std::uint8_t>(target.count * PointPacker3D::kPointBytes), .picked = plan}));
-        read(readings.back());
+    if (nodes->getLoad(node) == PointNodes3D::Load::Failed) {
+        return;
     }
+
+    if (readings.size() == kMaxReads) {
+        lacking = true;
+        return;
+    }
+
+    nodes->setLoad(node, PointNodes3D::Load::Reading);
+    readings.push_back(std::make_shared<Reading>(Reading{.nodes = nodes, .node = node, .bytes = std::vector<std::uint8_t>(target.count * PointPacker3D::kPointBytes), .picked = plan}));
+    read(readings.back());
 }
 
 bool PointCloudKit3D::store(PointNodes3D& nodes, std::uint32_t node, std::span<const std::uint8_t> bytes) {
@@ -237,12 +246,11 @@ void PointCloudKit3D::fail(Reading& reading, const std::string& error) {
 }
 
 // A read that a worker runs ends before its points may go, and one that waits for its bytes goes at once.
-void PointCloudKit3D::dropReadings() {
+bool PointCloudKit3D::dropReadings() {
     // clang-format off
-    std::erase_if(readings, [this](const std::shared_ptr<Reading>& reading) {
-        const bool placed = reading->nodes->getBlock(reading->node) != PointPool3D::kNone;
+    const std::size_t dropped = std::erase_if(readings, [this](const std::shared_ptr<Reading>& reading) {
         const bool done = reading->arrived || reading->waitingAt.has_value();
-        if (!done || (reading->picked == plan && !placed)) {
+        if (!done || reading->picked == plan) {
             return false;
         }
 
@@ -250,6 +258,7 @@ void PointCloudKit3D::dropReadings() {
         return true;
     });
     // clang-format on
+    return dropped > 0;
 }
 
 // A pick comes after its parent, so one pass finds the nodes that draw.
@@ -284,10 +293,11 @@ void PointCloudKit3D::showNodes() {
 }
 
 void PointCloudKit3D::beginFrame() {
-    // Clouds that no view saw in the last frame wait for nothing.
-    if (!std::exchange(looked, false)) {
+    // A frame without a view of a cloud is a plan that picks nothing, so the clouds wait for nothing and the reads under way go once they end.
+    if (!std::exchange(looked, false) && !planned.empty()) {
         planned.clear();
         waiting = false;
+        ++plan;
     }
 
     // Only this list still holds the nodes of data that no cloud shows and no read fills.
@@ -310,7 +320,9 @@ void PointCloudKit3D::beginFrame() {
 }
 
 bool PointCloudKit3D::settle() {
-    bool moving = changed && !planned.empty();
+    // A frame that follows the last read of a cloud that ended lets go of its nodes.
+    const bool dropped = dropReadings();
+    bool moving = dropped || (changed && !planned.empty());
     for (const std::shared_ptr<Reading>& reading : readings) {
         if (reading->waitingAt && !reading->nodes->getData()->getSource().isWaiting(*reading->waitingAt)) {
             reading->waitingAt.reset();
