@@ -106,6 +106,7 @@ function(haylen_compile_shader target)
     DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library} ${SHADER_DEPENDS}
     COMMENT "Compiling the shader \"${name}\""
     VERBATIM
+    COMMAND_EXPAND_LISTS
   )
   if(SHADER_SYMBOL)
     haylen_embed_file(${target} "${output}" ${SHADER_SYMBOL})
