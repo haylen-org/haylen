@@ -239,6 +239,14 @@ TEST_F(InspectorWindowTest, ShowsTheValuesWhoseKeysReadTheSame) {
     open("watched.values", 1);
     EXPECT_EQ(getWindow().getCollection("values").getCount(), count + 6);
 
+    // The path of the whole number `1` names the text key, so only the value of the text key has an editor.
+    select("watched.values.a");
+    const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
+    ASSERT_TRUE(fields.has_value());
+    ASSERT_EQ(fields->at("properties").size(), 2U);
+    EXPECT_EQ(fields->at("properties")[0].at("label"), "1");
+    EXPECT_EQ(fields->at("values").at("0"), "text");
+
     open("watched.values.a", 2);
     EXPECT_EQ(getWindow().getCollection("values").getCount(), count + 7);
     EXPECT_EQ(getEngine().getError(), nullptr);

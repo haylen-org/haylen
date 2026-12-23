@@ -97,7 +97,7 @@ void ScriptInspector::collect(lua_State* L, std::span<const std::string> path, s
         lua_pushnil(L);
         while (lua_next(L, value) != 0 && count < haylen::debug::Inspector::kMaxEntries) {
             haylen::debug::Inspector::Entry& entry = takeEntry(found, count);
-            const bool named = describeKey(L, -2, entry.key);
+            const bool named = describeKey(L, value, -2, entry.key);
             describe(L, lua_gettop(L), named, entry);
             entry.expandable = entry.expandable && named;
             lua_pop(L, 1);
@@ -122,7 +122,7 @@ void ScriptInspector::collect(lua_State* L, std::span<const std::string> path, s
         lua_pushvalue(L, -1);
         lua_gettable(L, value);
         haylen::debug::Inspector::Entry& entry = takeEntry(found, count);
-        describeKey(L, -2, entry.key);
+        describeKey(L, getters, -2, entry.key);
         describe(L, lua_gettop(L), writable, entry);
         lua_pop(L, 1);
     }
@@ -380,16 +380,24 @@ void ScriptInspector::appendNumber(lua_State* L, int index, std::string& text) {
     text.append(digits.data(), written.ptr);
 }
 
-// Keys are read without converting them in place, which would break the traversal of the table. A path names only whole numbers and texts, so a value under any other key, such as a table, shows without opening.
-bool ScriptInspector::describeKey(lua_State* L, int index, std::string& text) {
+// Keys are read without converting them in place, which would break the traversal of the table. A path names only texts and the whole numbers whose text is no key of the table, so a value under any other key, such as a table, shows without opening.
+bool ScriptInspector::describeKey(lua_State* L, int table, int index, std::string& text) {
     text.clear();
     switch (lua_type(L, index)) {
     case LUA_TSTRING:
         appendText(L, index, std::numeric_limits<std::size_t>::max(), text);
         return text == std::string_view(lua_tostring(L, index), static_cast<std::size_t>(lua_rawlen(L, index)));
-    case LUA_TNUMBER:
+    case LUA_TNUMBER: {
         appendNumber(L, index, text);
-        return lua_isinteger(L, index) != 0;
+        if (lua_isinteger(L, index) == 0) {
+            return false;
+        }
+
+        lua_pushlstring(L, text.data(), text.size());
+        const bool shadowed = lua_rawget(L, table) != LUA_TNIL;
+        lua_pop(L, 1);
+        return !shadowed;
+    }
     default:
         std::format_to(std::back_inserter(text), "({})", luaL_typename(L, index));
         return false;

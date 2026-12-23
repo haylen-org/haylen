@@ -50,8 +50,8 @@ class ScriptInspector final : public haylen::debug::Inspector::Provider {
     // Each description writes into the text of its entry, in the storage that the text holds.
     static void describe(lua_State* L, int index, bool editable, haylen::debug::Inspector::Entry& entry);
     static void describeValue(lua_State* L, int index, std::string& text);
-    // Returns whether a path reaches the value of the key by the text.
-    static bool describeKey(lua_State* L, int index, std::string& text);
+    // Returns whether a path reaches the value of the key in the table by the text.
+    static bool describeKey(lua_State* L, int table, int index, std::string& text);
     static void describeTable(lua_State* L, int index, std::string& text);
     static void appendNumber(lua_State* L, int index, std::string& text);
 
