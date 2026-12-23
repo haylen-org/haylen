@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None, round7 ended by its timer and nothing runs on AWS until January | US$255.44 (Cost Explorer of 2026-12-17) plus round7 to its end | US$310 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | None, and nothing runs on AWS until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
-| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round, and the M2 Mac haylen-batch-mac4, set up as a second Mac runner of the trains | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
+| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, which builds main, runs the engine tests and compiles the shaders of the lines | €90.30 before tax: €26.10 for haylen-mac-1, €40.40 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-23 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-18 12:15, when the runners of haylen-batch-mac4 came online
+Last updated: 2026-12-23 02:42, when haylen-batch-mac4 was deleted
 
 ## 🏃 Running Now
 
@@ -25,8 +25,7 @@ Last updated: 2026-12-18 12:15, when the runners of haylen-batch-mac4 came onlin
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Its lease ended on 2026-12-16 13:35, and with the go of the owner on 2026-12-17 it stays on hourly billing as the Mac runner of the trains until the end of January 2027, while the coordinator watches the stock of Scaleway every 10 minutes to rent more Macs, since every zone shows none | The Apple checks of the cards in doing and testing on a Mac without virtualization, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.16 (estimate) | Just started |
-| 🟢 | haylen-batch-mac4 | 🍎 macOS | M2-M Mac mini | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-18 09:03 | Its lease ends on 2026-12-19 09:03, and the owner approved on 2026-12-18 to rent it as soon as Scaleway had stock | Two more GitHub Actions runners, haylen-mac4-a and haylen-mac4-b with the label haylen-mac, online since 2026-12-18 11:52, with Xcode 27.2 copied from haylen-batch-mac3 and the sudo and GUI login that the owner allowed for this machine only | Read from Scaleway when it is deleted | Just started |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €40.40 |
 
 ### 🔷 Azure
 
@@ -39,7 +38,7 @@ Last updated: 2026-12-18 12:15, when the runners of haylen-batch-mac4 came onlin
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The builds and checks of the streams before they land on main | 66 GB |
-| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-07 | On for the Windows checks of the plugin contract, the GUI and the return combination | 80 GB |
+| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-22 | The build of main with MSVC and then of Linux in a container, with their engine tests | 145 GB |
 
 ### 📱 AWS Device Farm
 
@@ -57,21 +56,21 @@ Last updated: 2026-12-18 12:15, when the runners of haylen-batch-mac4 came onlin
 
 | Status | Found on | Service | What is left | Why | Removed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a, haylen-mac3-b, haylen-mac4-a and haylen-mac4-b | The variable names the runners again since 2026-12-16 06:38 UTC, so the macOS jobs of the queued matrices run on the Mac. The coordinator removes the variable and then the runners before it deletes the Macs haylen-batch-mac3 and haylen-batch-mac4, and runs again on the image of GitHub any job left waiting for them | |
+| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a and haylen-mac3-b | The variable names the runners again since 2026-12-16 06:38 UTC, so the macOS jobs of the queued matrices run on the Mac. The coordinator removes the variable and then the runners before it deletes the Mac haylen-batch-mac3, and runs again on the image of GitHub any job left waiting for them | |
 
 ## 💰 Budget
 
-Monthly limit: US$220 from 2026-11-30, and US$320 for 2026-12 with the US$100 that the owner added on 2026-12-14 for parallel Linux lines. Month: 2026-12. Days left in the month: 17.
+Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner set as the last word on 2026-12-21. Month: 2026-12. Days left in the month: 9.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | US$218.90 | Cost Explorer of 2026-12-15, with today not yet posted | US$91.10 | US$5.36 | About US$225 with the round of 2026-12-15 |
+| 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$296 with US$36 of tax | Cost Explorer of 2026-12-23 | About US$14 | No batch until January | About US$298 with the disks that stay |
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
-| 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$40 (estimate) | Hourly price × hours | | | About US$40, nothing runs |
-| 🟡 | **Total** | US$320 | About US$259.10 | | About US$60.90 | US$3.58 | About US$265 with the round of 2026-12-15 |
+| 🟡 | 🟣 Scaleway | The runners that the owner approved to the end of January | €90.30 before tax | The consumption of Scaleway of 2026-12-23 | | €5.30 | About €137 with haylen-batch-mac3 to the end of the month |
+| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$296 on AWS and €90.30 on Scaleway | | About US$14 on AWS | | About US$298 on AWS and €137 on Scaleway |
 
 ## 🗓️ Planned
 
@@ -79,7 +78,6 @@ Monthly limit: US$220 from 2026-11-30, and US$320 for 2026-12 with the US$100 th
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🔵 | Prepared Linux image | 🔶 AWS EC2 | 🐧 Linux | A new prepared image with Clang, lld, LLVM and the runtime of the sanitizers of Clang, which the Linux builds of main need since KB-345, and the deletion of the old image and its snapshot | 30 min | US$1 | 🟢 | The next batch day |
 | 🔵 | Full CI matrix | ⚙️ CI | Every platform of CI | main, once the streams of KB-363, KB-364, the physics sweep, the 3D renderer and KB-359 land | 1 to 2 h | Public repository | 🟢 | After those landings |
-| 🔵 | Second train runner | 🟣 Scaleway | 🍎 macOS | A second Scaleway Mac, an M2-M or bigger, as a runner of the trains to the end of January, which the owner approved above the December limit on 2026-12-18 | Until the end of January | About €0.25 an hour (estimate) | 🟡 | As soon as Scaleway has stock |
 
 Next cloud Mac day: not planned. Card KB-346 prepares it.
 
@@ -104,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟠 | 2026-12-18 09:03 | haylen-batch-mac4 | 🟣 Scaleway | 🍎 macOS 27 | M2-M hourly | About 114 hours | About €19.30 | ✅ two self-hosted runners for the macOS jobs of the trains, ❌ it stood idle from 2026-12-20 02:03 to 2026-12-23 02:14 beside haylen-batch-mac3, about €28 for both, and its last job, the macOS tests of main, failed on the unused value of lighting3d.glsl that KB-764 fixes | | ✅ both runners unregistered, the server deleted on 2026-12-23 02:42 and the list of servers shows haylen-batch-mac3 alone |
 | 🟢 | 2026-12-17 08:30 | round7 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge on demand with a disk of 400 GB in us-east-1 | 1200 min | About US$34 (estimate) | ✅ the gates of the 3D render chain, the landing of the keyboard lift and GUI blocks, the web ready, the 3D web performance, the CarPlay and Android lines and the trains 2 and 3 | | ✅ the machine ended by its timer at 04:30, its key pair and security group were deleted and a listing by tag found nothing |
 | 🟢 | 2026-12-15 22:20 | round6 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 611 min | About US$8.70 (estimate) | ✅ the GUI blocks line, the landing of the audio, Vulkan names, CarPlay and web bounds lines with 4517 engine tests and the web checks, the fix of the CPM path map (KB-657) with its failing base, and the Direct3D 12 group blur fix with 4512 engine tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
 | 🟢 | 2026-12-15 17:00 | round5 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 948 min | About US$13.40 (estimate) | ✅ the lines storage-buffers, kb425-final, android-car, apple-round-fixes, web-check-bounds, the 3D renderer and 3D gameplay lines and the web captures of the large text of the GUI tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
