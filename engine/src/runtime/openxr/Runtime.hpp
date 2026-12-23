@@ -72,6 +72,9 @@ class Runtime final : public haylen::xr::RuntimeProvider {
     void pollEvents();
     void handle(const XrEventDataBuffer& event);
 
+    // Ends the session of a runtime that stopped, which the process reaches no more.
+    void lose() noexcept;
+
     Instance::Platform platform;
     std::unique_ptr<Instance> instance;
     bool attempted = false;

@@ -185,8 +185,9 @@ void Runtime::hearPlayer(const core::EmbeddingClient::Report& report) {
     }
 }
 
+// The instance answers nothing more once the runtime said that it goes, so the events end there.
 void Runtime::pollEvents() {
-    if (instance == nullptr) {
+    if (instance == nullptr || lost) {
         return;
     }
 
@@ -194,8 +195,17 @@ void Runtime::pollEvents() {
     XrResult result = xrPollEvent(instance->get(), &event);
     while (result == XR_SUCCESS) {
         handle(event);
+        if (lost) {
+            return;
+        }
+
         event = {.type = XR_TYPE_EVENT_DATA_BUFFER, .next = nullptr, .varying = {}};
         result = xrPollEvent(instance->get(), &event);
+    }
+
+    if (result == XR_ERROR_INSTANCE_LOST) {
+        lose();
+        return;
     }
 
     gpu::openxr::Results::check(result, "report its events");
@@ -203,6 +213,13 @@ void Runtime::pollEvents() {
 
 Session* Runtime::findSession(XrSpatialContainerEXT container) const noexcept {
     return session != nullptr && container != XR_NULL_HANDLE && session->getContainer() == container ? session.get() : nullptr;
+}
+
+void Runtime::lose() noexcept {
+    lost = true;
+    if (session != nullptr) {
+        session->lose();
+    }
 }
 
 // The events of a session that the engine already released find no session, since the runtime may report them after the release.
@@ -279,11 +296,7 @@ void Runtime::handle(const XrEventDataBuffer& event) {
         break;
     }
     case XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING:
-        lost = true;
-        if (session != nullptr) {
-            session->lose();
-        }
-
+        lose();
         break;
     case XR_TYPE_EVENT_DATA_EVENTS_LOST:
         core::Log::warning("The OpenXR runtime dropped {} of its events, since the app heard them too late.", reinterpret_cast<const XrEventDataEventsLost&>(event).lostEventCount);
