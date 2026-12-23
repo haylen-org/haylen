@@ -9,7 +9,7 @@ A track holds the keys of one property of one target. A key is a time in seconds
 - `position`, `rotation` and `scale` move the transform of a node or a bone.
 - `weights` moves the morph weights of a mesh.
 - `visible`, with boolean keys, shows and hides a node with its descendants.
-- A path `<component>.<property>` names a property of a component of the target node, such as `mesh3d.tint`, `light3d.intensity` or `camera3d.fieldOfView`, which an [animator](#animators-on-nodes) writes.
+- A path `<component>.<property>` names a property of a component of the target node, such as `mesh3d.tint`, `light3d.intensity` or `camera3d.fieldOfView`, which an [animator](#animators-on-nodes) writes. Tracks of booleans and strings write any such property that holds one, and the other types write the ones that tweens animate.
 - Any other path names a value that no component holds, such as `mood`, which the app reads, or a track that a plugin adds by name.
 
 Each track holds values of one type: a number, a `vec2`, a `vec3` or a `vec4`, a `quat` for rotations, a `color` in linear light, the `weights` of the morph targets of a mesh with one number per target, a `boolean` or a `string`. Booleans and strings change only by steps, so they suit things that switch, such as whether a node shows or which face a sprite of a character wears.

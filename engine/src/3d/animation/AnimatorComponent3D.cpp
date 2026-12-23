@@ -1226,9 +1226,11 @@ std::optional<AnimatorComponent3D::PropertyTrack> AnimatorComponent3D::Animator:
             throw std::invalid_argument(std::format("The clip \"{}\" keys the property \"{}\" of the \"{}\" component of \"{}\", which the component lacks.", played.getName(), propertyName, componentName, track.getTarget()));
         }
 
-        const bool keyable = track.getType() == Track3D::Type::Boolean ? !property->isReadOnly() : property->getFlags().animate;
+        // The keys of booleans and strings change only by steps, so they write any property that takes them, while the values between the keys of the other types need one that animates.
+        const bool steps = track.getType() == Track3D::Type::Boolean || track.getType() == Track3D::Type::String;
+        const bool keyable = steps ? !property->isReadOnly() : property->getFlags().animate;
         if (!keyable || !writes(track.getType(), property->getKind())) {
-            throw std::invalid_argument(std::format("The clip \"{}\" keys the property \"{}\" of the \"{}\" component of \"{}\" with keys of the type \"{}\", which that property does not take. A track keys a property that tweens animate with keys of its kind, or a property that holds a boolean with a boolean track.", played.getName(), propertyName, componentName, track.getTarget(), core::EnumNames<Track3D::Type>::name(track.getType())));
+            throw std::invalid_argument(std::format("The clip \"{}\" keys the property \"{}\" of the \"{}\" component of \"{}\" with keys of the type \"{}\", which that property does not take. A track keys a property that tweens animate with keys of its kind, or a property that holds a boolean or a text with a track of booleans or strings.", played.getName(), propertyName, componentName, track.getTarget(), core::EnumNames<Track3D::Type>::name(track.getType())));
         }
 
         return PropertyTrack{.offset = offset, .type = track.getType(), .component = nodes::Component(target, type), .property = property, .strings = track.getStrings()};
