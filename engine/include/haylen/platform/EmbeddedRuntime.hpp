@@ -108,6 +108,9 @@ class EmbeddedRuntime final {
     // Sends the app to the background, or brings it back to the foreground. An app that goes to the background with the input of the player loses that input first, so every key, button and finger that went down in it goes up.
     void setPaused(bool value);
 
+    // Tells the app that the app around it went to the background or came back, which the plugin does for every embedded app. An app that `setPaused` paused stays in the background until `setPaused` brings it back.
+    void setBackground(bool value);
+
     // Gives the app the input of the player, or takes it away, as the window of an app gains or loses the focus. While it has it, the gamepads of the app around it are gamepads of the app, and the text fields of the app edit through the text input of the app around it, with the input methods and the on-screen keyboard of the system. Losing it releases every key, button and finger that went down in the app, and the gamepads stay with the app at rest.
     void setFocused(bool value);
     [[nodiscard]] bool isFocused() const noexcept;
@@ -207,6 +210,7 @@ class EmbeddedRuntime final {
     void settle();
     void setStatus(Status value);
     void followFocus(bool before);
+    void followSuspension(bool before);
     void report();
 
     std::unique_ptr<State> state;

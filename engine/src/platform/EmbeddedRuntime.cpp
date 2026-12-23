@@ -117,6 +117,11 @@ struct EmbeddedRuntime::State {
         return focused && !paused && !playback;
     }
 
+    // Whether the app is in the background, because the app around it paused it or went there itself.
+    [[nodiscard]] bool isSuspended() const noexcept {
+        return paused || background;
+    }
+
     // The session of an app in development reaches the development server through the services of the process, and halts the frames of the app, and with them those of the app around it, only where the program lets frames halt.
     void develop(std::string server) {
         core::Kernel& kernel = host.getKernel();
@@ -207,6 +212,7 @@ struct EmbeddedRuntime::State {
     HaylenHandle voice = 0;
     Status status = Status::Stopped;
     bool paused = false;
+    bool background = false;
     bool focused = false;
     math::Rect2D placement;
     EmbeddedGamepads gamepads;
@@ -336,17 +342,33 @@ void EmbeddedRuntime::setPaused(bool value) {
     }
 
     const bool before = current.hasInput();
+    const bool suspended = current.isSuspended();
     current.paused = value;
     if (value) {
         followFocus(before);
-        current.events.push_back({.type = Event::Type::Suspended});
+        followSuspension(suspended);
     } else {
-        current.events.push_back({.type = Event::Type::Resumed});
+        followSuspension(suspended);
         followFocus(before);
     }
 
     if (current.engine != nullptr) {
         setStatus(value ? Status::Paused : Status::Running);
+    }
+}
+
+// An app that the app around it paused stays in the background once that app comes back.
+void EmbeddedRuntime::setBackground(bool value) {
+    const bool before = state->isSuspended();
+    state->background = value;
+    followSuspension(before);
+}
+
+void EmbeddedRuntime::followSuspension(bool before) {
+    State& current = *state;
+    const bool now = current.isSuspended();
+    if (before != now && current.engine != nullptr) {
+        current.events.push_back({.type = now ? Event::Type::Suspended : Event::Type::Resumed});
     }
 }
 
@@ -462,14 +484,14 @@ void EmbeddedRuntime::frame(double seconds) {
         return;
     }
 
-    const bool playing = current.playback && !current.paused;
+    const bool playing = current.playback && !current.isSuspended();
     if (playing) {
         seconds = takeRecordedFrame();
     } else if (!current.playback) {
         current.gamepads.follow(current.host, current.hasInput());
     }
 
-    if (current.recorder && !current.paused) {
+    if (current.recorder && !current.isSuspended()) {
         recordFrame(seconds);
     }
 
@@ -650,7 +672,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
         current.voice = current.mixer.playStream(current.channel.audio.lendStream(), play);
     }
 
-    if (current.paused) {
+    if (current.isSuspended()) {
         current.events.push_back({.type = Event::Type::Suspended});
     }
 

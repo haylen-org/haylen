@@ -275,6 +275,22 @@ TEST_F(EmbeddedRuntimeTest, SendsTheAppToTheBackgroundWhilePaused) {
     EXPECT_EQ(backgrounds, 1);
 }
 
+TEST_F(EmbeddedRuntimeTest, KeepsAPausedAppInTheBackgroundWhenTheAppAroundItComesBack) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    runtime->setPaused(true);
+    app.frames(2);
+    app.engine().handleEvent({.type = Event::Type::Suspended});
+    app.engine().handleEvent({.type = Event::Type::Resumed});
+    app.frames(2);
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    EXPECT_EQ(runtime->getEngine()->getAppState(), core::Engine::AppState::Background);
+
+    runtime->setPaused(false);
+    app.frames(2);
+    EXPECT_EQ(runtime->getEngine()->getAppState(), core::Engine::AppState::Active);
+}
+
 TEST_F(EmbeddedRuntimeTest, ResizesTheWindowOfTheApp) {
     const std::shared_ptr<EmbeddedRuntime> runtime = create();
     runtime->start();

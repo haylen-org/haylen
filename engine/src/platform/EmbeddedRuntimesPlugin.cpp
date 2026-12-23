@@ -53,9 +53,7 @@ std::shared_ptr<EmbeddedRuntime> EmbeddedRuntimesPlugin::create(EmbeddedRuntime:
 
     std::erase_if(runtimes, [](const std::weak_ptr<EmbeddedRuntime>& entry) { return entry.expired(); });
     auto runtime = std::make_shared<EmbeddedRuntime>(*owner, ++lastId, std::move(options));
-    if (inBackground) {
-        runtime->handleEvent({.type = Event::Type::Suspended});
-    }
+    runtime->setBackground(inBackground);
 
     runtimes.push_back(runtime);
     return runtime;
@@ -116,10 +114,9 @@ void EmbeddedRuntimesPlugin::complete(core::Engine&, const core::Plugin::StageCo
 
 void EmbeddedRuntimesPlugin::setBackground(bool value) {
     inBackground = value;
-    const Event event{.type = value ? Event::Type::Suspended : Event::Type::Resumed};
     for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
         if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock()) {
-            runtime->handleEvent(event);
+            runtime->setBackground(value);
         }
     }
 }
