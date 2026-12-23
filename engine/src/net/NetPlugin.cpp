@@ -148,9 +148,10 @@ std::shared_ptr<LobbyServer> NetPlugin::createLobbyServer(const LobbyServer::Opt
 bool NetPlugin::updateLobbies(double now, core::FailureList& failures) {
     bool heard = false;
     std::erase_if(lobbyServers, [](const std::weak_ptr<LobbyServer>& server) { return server.expired(); });
-    for (const std::weak_ptr<LobbyServer>& server : lobbyServers) {
-        if (const std::shared_ptr<LobbyServer> held = server.lock()) {
-            heard = held->update(now) || heard;
+    const std::size_t servers = lobbyServers.size();
+    for (std::size_t index = 0; index < servers; ++index) {
+        if (const std::shared_ptr<LobbyServer> held = lobbyServers[index].lock()) {
+            failures.attempt([&] { heard = held->update(now) || heard; });
         }
     }
 
@@ -398,7 +399,7 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     }
 
     delivered = updateLobbies(now, failures) || delivered;
-    watch->update(now);
+    failures.attempt([&] { watch->update(now); });
     if (delivered || watch->hasWaiting() || hasSessionEvents()) {
         engine.requestRedraw();
     }
