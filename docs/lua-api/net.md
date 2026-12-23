@@ -2184,7 +2184,7 @@ A `LobbyServer`, named `haylen.LobbyServer` in messages, is the server that [`ne
 
 ### server:addPeer(peer)
 
-Serves the lobbies to the clients of `peer` too, the peer of a server of any transport, such as the one of [`net.newWebSocketServer`](#netnewwebsocketserveroptions) for pages and the one of [`net.newUdpSession`](#netnewudpsessionoptions) for native apps, whose players then share the lobbies. The server takes the peer, so the app no longer uses it. The peers of one server need the same `maxMessageSize`.
+Serves the lobbies to the clients of `peer` too, the peer of a server of any transport, such as the one of [`net.newWebSocketServer`](#netnewwebsocketserveroptions) for pages and the one of [`net.newUdpSession`](#netnewudpsessionoptions) for native apps, whose players then share the lobbies. The server takes the peer, so the app no longer uses it. The peers of one server need the same `maxMessageSize`, of `109407` or more, so every message of a player reaches the players of the other peers, and a peer with another one is an error.
 
 ```lua
 lobbies:addPeer(net.newUdpSession({role = 'server', port = 7401, maxClients = 500}):addPeer())
@@ -2456,6 +2456,8 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The option "maxBytesPerSecond" of a lobby server is a number of 262144 or more.` | The option is below the largest message or not finite. |
 | `The options "maxFailedJoinsPerMinute" and "maxAddressFailedJoinsPerMinute" of a lobby server are numbers of 1 or more.` | One of the options is below `1` or not finite. |
 | `A lobby server serves its lobbies on the peer of a server, such as the one of "net.newWebSocketServer".` | The method `server:addPeer` of a lobby server got a peer with another role. |
+| `A lobby server needs a peer with a "maxMessageSize" of 109407 or more, which the answer of a search takes at most, and this one has <size>.` | The session of the peer of `server:addPeer` takes smaller messages. |
+| `The peers of one lobby server need the same "maxMessageSize", and this one has <size> while the others have <size>.` | The session of the peer of `server:addPeer` takes a different largest message than the ones before it. |
 | `The lobby server is closed, so it serves no other peer.` | The method `server:addPeer` ran after `server:close`. |
 | `The option "peer" of "connectLobbies" is missing. Give it the peer that reaches the lobby server, such as the one of "newUdpSession" or "connectWebSocket".` | The function `net.connectLobbies` got no `peer`. |
 | `A player reaches a lobby server through the peer of a client, such as the one of a WebSocket.` | The option `peer` of `net.connectLobbies` has another role. |

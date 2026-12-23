@@ -54,7 +54,7 @@ class LobbyServer final {
     LobbyServer& operator=(const LobbyServer&) = delete;
     ~LobbyServer();
 
-    // Serves the lobbies to the clients of the peer too, which the server holds until it closes. Throws `std::invalid_argument` for a peer that is not the server of its session and `std::logic_error` for a server that closed.
+    // Serves the lobbies to the clients of the peer too, which the server holds until it closes. Throws `std::invalid_argument` for a peer that is not the server of its session, whose largest reliable message is not the one of the other peers or that is too small for the answer of a search, and `std::logic_error` for a server that closed.
     void addPeer(Peer peer);
 
     // Reads what the players sent and answers it, with the seconds of a steady clock, and tells whether anything arrived. The network plugin calls it at the start of every frame.

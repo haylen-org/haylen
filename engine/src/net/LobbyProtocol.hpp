@@ -27,6 +27,9 @@ class LobbyProtocol final {
     static constexpr std::size_t kMaxDataSize = 2048;
     static constexpr std::size_t kMaxFound = 50;
 
+    // The most bytes of the answer of a search, the largest message of the protocol: its kind, its number and its count, and each lobby with its two numbers and the sizes of its texts.
+    static constexpr std::size_t kMaxAnswerSize = 7 + kMaxFound * (12 + kMaxTextSize + kMaxDataSize);
+
     // The most bytes in front of a message that the server carries between two players.
     static constexpr std::size_t kRelayHeaderSize = 11;
 

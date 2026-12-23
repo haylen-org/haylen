@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -424,6 +425,16 @@ TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarri
     EXPECT_EQ(guest->getMessage(), "The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
     EXPECT_TRUE(venue.waitUntil([&host] { return host->getMembers().size() == 1; }));
     EXPECT_EQ(second.getState(), LobbyConnection::State::Connected);
+}
+
+// A message that one peer carries and another one refuses, or an answer that no message of a peer holds, would end a player that did nothing wrong.
+TEST_F(LobbyConnectionTest, RefusesAPeerThatCannotCarryWhatTheServerSends) {
+    const std::shared_ptr<LobbyServer> server = LobbyServer::create({});
+    const auto add = [&server](std::uint64_t size) { server->addPeer(LocalNetwork::create({.maxReliableSize = size})->addPeer(Peer::Role::Server)); };
+    EXPECT_THROW(add(100000), std::invalid_argument);
+    EXPECT_NO_THROW(add(200000));
+    EXPECT_NO_THROW(add(200000));
+    EXPECT_THROW(add(262144), std::invalid_argument);
 }
 
 // Whoever finds the lobby of others by trying codes needs many tries, which neither one connection nor many from one address get.

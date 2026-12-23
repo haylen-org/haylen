@@ -50,6 +50,17 @@ void LobbyServer::addPeer(Peer peer) {
         throw std::invalid_argument("A lobby server serves its lobbies on the peer of a server, such as the one of \"net.newWebSocketServer\".");
     }
 
+    const std::uint64_t largest = peer.getMaxMessageSize(Peer::Channel::ReliableOrdered);
+    if (largest < LobbyProtocol::kMaxAnswerSize) {
+        throw std::invalid_argument(std::format("A lobby server needs a peer with a \"maxMessageSize\" of {} or more, which the answer of a search takes at most, and this one has {}.", LobbyProtocol::kMaxAnswerSize, largest));
+    }
+
+    // A message that one peer carries and another one refuses would end the player that it goes to.
+    const std::uint64_t shared = peers.empty() ? largest : peers.front().getMaxMessageSize(Peer::Channel::ReliableOrdered);
+    if (largest != shared) {
+        throw std::invalid_argument(std::format("The peers of one lobby server need the same \"maxMessageSize\", and this one has {} while the others have {}.", largest, shared));
+    }
+
     peers.push_back(std::move(peer));
 }
 
