@@ -386,7 +386,7 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local torch = tree:add({name = 'torch', x = 200, y = 300, components = {particles2d = {}}})
 local flame = torch:component('particles2d')
-particles2d.setEmitter(flame, {rate = 30, lifetime = {0.4, 0.8}, speed = {20, 40}})
+particles2d.setEmitter(flame, {texture = require('haylen.graphics').whiteTexture(), rate = 30, lifetime = {0.4, 0.8}, speed = {20, 40}})
 print(particles2d.emitter(flame).count)
 ```
 

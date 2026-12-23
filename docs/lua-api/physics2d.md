@@ -2976,7 +2976,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local bridge = world:addBridge({start = {-200, 100}, ['end'] = {200, 100}, segments = 16, thickness = 8})
-print(#bridge:joints()) -- 18
+print(#bridge:joints()) -- 17
 ```
 
 ### rope:bodies()
@@ -2997,7 +2997,7 @@ end
 
 ### rope:joints()
 
-Returns the list of the joints of the rope: the joints between segments, then the joints that hang the ends, and the length limit last. Destroying a joint of the list cuts the rope there, and the length limit goes in the next step.
+Returns the list of the joints of the rope: the joints between segments, then the joints that hang the ends, and last the length limit, which a rope has unless the world holds both of its ends, as those of a bridge. Destroying a joint of the list cuts the rope there, and the length limit goes in the next step.
 
 ```lua
 local nodes = require('haylen.nodes')

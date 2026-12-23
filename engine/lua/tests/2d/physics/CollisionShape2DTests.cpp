@@ -50,14 +50,14 @@ TEST_F(CollisionShape2DTest, ReadsTheGeometryOfShapes) {
     fixture.runLua(R"(
         circle = physics2d.newCircle(10)
         capsule = physics2d.newCapsule({0, -10}, {0, 10}, 5)
-        chain = physics2d.newChain({{0, 0}, {10, 0}, {10, 10}}, {loop = true})
+        chain = physics2d.newChain({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {loop = true})
         notch = physics2d.newPolygon({{0, 0}, {40, 0}, {40, 40}, {20, 10}, {0, 40}})
         compound = physics2d.newCompound({{shape = circle, position = {5, 0}, rotation = 1, sensor = true, friction = 0.2}, {shape = capsule}})
     )");
     // clang-format on
 
     EXPECT_EQ(lua("return circle.radius .. ' ' .. capsule.radius .. ' ' .. capsule.first.y .. ' ' .. capsule.second.y .. ' ' .. physics2d.newBox({20, 10}).size.x"), "10.0 5.0 -10.0 10.0 20.0");
-    EXPECT_EQ(lua("return #chain.points .. ' ' .. tostring(chain.loop) .. ' ' .. #notch.points .. ' ' .. tostring(#notch.pieces >= 2) .. ' ' .. #circle.pieces"), "3 true 5 true 0");
+    EXPECT_EQ(lua("return #chain.points .. ' ' .. tostring(chain.loop) .. ' ' .. #notch.points .. ' ' .. tostring(#notch.pieces >= 2) .. ' ' .. #circle.pieces"), "4 true 5 true 0");
     EXPECT_EQ(lua("local first, second = compound.children[1], compound.children[2] return tostring(first.shape == circle) .. ' ' .. first.position.x .. ' ' .. first.rotation .. ' ' .. tostring(first.sensor) .. ' ' .. string.format('%.1f', first.friction) .. ' ' .. tostring(second.sensor) .. ' ' .. tostring(second.friction)"), "true 5.0 1.0 true 0.2 nil nil");
     EXPECT_EQ(lua("local ok, message = pcall(function() return circle.size end) return tostring(ok) .. ' ' .. tostring(message:find('Only boxes have a size.', 1, true) ~= nil)"), "false true");
 }

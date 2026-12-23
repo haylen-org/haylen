@@ -198,7 +198,7 @@ TEST_F(PhysicsQuery2DTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
     fixture.runLua("batch = physics2d.newRayBatch(1)");
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, across, {limit = 2}) return message:match('Unknown.*')"), "Unknown option \"limit\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, across, {mask = 1.5}) return message:match('The option.*')"), "The option \"mask\" of a 2D physics query takes whole numbers of 32 bits.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, across, {mask = 1.5}) return message:match('The option.*')"), "The option \"mask\" of a 2D physics query takes the names of categories or whole numbers of 32 bits.");
     EXPECT_EQ(fixture.lua("local otherWorld = require('haylen.nodes').newWorld() local other = physics2d.world(otherWorld) local stranger = other:addBody({type = 'static', shape = ball}) local ok, message = pcall(world.raycast, world, across, {ignore = {stranger}}) return message:match('The bodies.*')"), "The bodies that a 2D physics query ignores must be live bodies of its world.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.raycast, world, m.ray2d({1e8, 0}, {1, 0}, 10)) return message:match('The origin.*')"), "The origin of a 2D physics query must be a point of finite numbers within the hundred kilometers around the origin that a 2D world holds.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.pick, world, {200, 0}, {radius = -1}) return message:match('The radius.*')"), "The radius of a 2D physics query must be a number from 0 to a hundred kilometers.");

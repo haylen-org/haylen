@@ -35,7 +35,7 @@ TEST_F(Skeleton2DTest, PosesSkeletonsThroughClipPlayers) {
         return #skeleton.bones .. ' ' .. table.concat(skeleton.clips, ',') .. ' ' .. hero.skin .. ' ' .. string.format('%.1f %.1f', bone.worldX, x) .. ' ' .. table.concat(heard, ',') .. ' ' .. player.clip
     )"), "5 flap,lift,wave sword 234.3 258.5 step 0.5 left 2 wave");
     // clang-format on
-    EXPECT_EQ(fixture.lua("hero:setIkTarget('reach', 220, 250) hero:setIkMix('reach', 1) hero:computeWorldTransforms() local bounds = hero:bounds() return tostring(bounds.width > 0) .. ' ' .. hero.skeleton:duration('lift')"), "true 1.0");
+    EXPECT_EQ(fixture.lua("hero:setIkTarget('reach', 220, 250) hero:setIkMix('reach', 1) hero:setRest() hero:computeWorldTransforms() local bounds = hero:bounds() return tostring(bounds.width > 0) .. ' ' .. hero.skeleton:duration('lift')"), "true 1.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newClipPlayer, hero.skeleton, 'fly') return message:match('The skeleton.*')"), "The skeleton has no clip \"fly\".");
 
     // A target that the pose stops naming gives the constraint back its target bone, which stands at the same place.

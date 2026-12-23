@@ -126,7 +126,7 @@ TEST_F(Animator2DTest, MixesLayersOverItsClip) {
 TEST_F(Animator2DTest, AddsTheClipOfAnAdditiveLayer) {
     fixture.runLua("animator.skeleton = skeleton animator:addLayer('again', {clip = 'wave', mode = 'additive'})");
     fixture.frames(30);
-    EXPECT_EQ(lua("return string.format('%.1f', math.deg(animator.pose:bone('upper').rotation))"), "0.0");
+    EXPECT_EQ(lua("return string.format('%.1f', math.abs(math.deg(animator.pose:bone('upper').rotation)))"), "0.0");
 }
 
 // The mask of a layer names the bones it moves with their weights, so a layer of a lift on the arm leaves the body alone.

@@ -99,7 +99,7 @@ TEST(Physics2DTest, SimulatesWorldsFromLua) {
     EXPECT_NE(fixture.lua("world:queryRect({0, 0, -10, 10})").find("The rectangle of a 2D physics query must have a width and a height of zero or more."), std::string::npos);
     EXPECT_EQ(fixture.lua("return bob.childCount"), "3");
 
-    fixture.runLua("failing = world:on('contactBegin', function() error('contact failed') end) world:addBody({position = {0, 384}, shape = physics2d.newBox({10, 10})})");
+    fixture.runLua("failing = world:on('contactBegin', function() error('contact failed') end) local box = world:addBody({position = {0, 384}, shape = physics2d.newBox({10, 10})}) box.data = {name = 'box'}");
     EXPECT_NE(fixture.lua("for i = 1, 60 do world:step(1 / 60) end").find("contact failed"), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(failing.connected)"), "true");
 }
@@ -169,7 +169,6 @@ TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
     EXPECT_EQ(fixture.lua("return tostring(table.concat(read, ',') == table.concat(heard, ',')) .. ' ' .. #read"), "true 1");
     EXPECT_EQ(fixture.lua("return table.concat(entered, ',')"), "zone crate");
     EXPECT_EQ(fixture.lua("return table.concat(left, ',')"), "zone crate");
-    EXPECT_EQ(fixture.lua("crate.position = {0, -300} world:step(1 / 60) local count = world:readContactEnds(contacts) local a, b = contacts[1].firstData, contacts[1].secondData return count .. ' ' .. tostring(a .. b == 'groundcrate' or a .. b == 'crateground')"), "1 true");
     EXPECT_EQ(fixture.lua("local a, b = hits[1].firstData, hits[1].secondData return tostring(a .. b == 'groundcrate' or a .. b == 'crateground') .. ' ' .. tostring(hits[1].speed > 0) .. ' ' .. tostring(hits[1].normalY ~= 0)"), "true true true");
 
     lua_State* L = fixture.lua();
@@ -185,6 +184,9 @@ TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
     EXPECT_GT(lua_tointeger(L, -1), 0);
     lua_pop(L, 1);
     EXPECT_NE(fixture.lua("world:readHits(5)").find("table expected"), std::string::npos);
+
+    // The crate that leaves the ground ends its contact, and the lists then hold the events of that step.
+    EXPECT_EQ(fixture.lua("crate.position = {0, -300} world:step(1 / 60) local count = world:readContactEnds(contacts) local a, b = contacts[1].firstData, contacts[1].secondData return count .. ' ' .. tostring(a .. b == 'groundcrate' or a .. b == 'crateground')"), "1 true");
 }
 
 TEST(Physics2DTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {

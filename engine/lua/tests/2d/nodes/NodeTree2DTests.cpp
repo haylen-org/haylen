@@ -111,14 +111,14 @@ TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(graphics2d.setFont, near:component('sprite2d'), graphics2d.defaultFont()) return message:match('This call.*')"), "This call needs a component of the type \"text2d\".");
 
     // Particles play at their node from the emitter that code gives them.
-    fixture.runLua("sparks = tree:add({components = {particles2d = {}}}) particles2d.setEmitter(sparks:component('particles2d'), {rate = 600})");
+    fixture.runLua("sparks = tree:add({components = {particles2d = {}}}) particles2d.setEmitter(sparks:component('particles2d'), {texture = graphics.whiteTexture(), rate = 600})");
     fixture.frames(10);
     EXPECT_EQ(fixture.lua("return tostring(particles2d.emitter(sparks:component('particles2d')).count > 0)"), "true");
 
     // A component plays the emitters of an effect that code gives it.
     fixture.runLua("flash = tree:add({components = {particles2d = {}}}) particles2d.setEffect(flash:component('particles2d'), require('haylen.assets').load('effects/spark.particles'))");
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return tostring(particles2d.emitter(flash:component('particles2d')).count > 0)"), "true");
+    EXPECT_EQ(fixture.lua("return tostring(particles2d.system(flash:component('particles2d')).count > 0)"), "true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

@@ -33,7 +33,7 @@ TEST_F(PhysicsFeatures2DTest, BuildsRopesBridgesRagdollsAndVehicles) {
     // clang-format on
     EXPECT_EQ(lua("return #rope:bodies() .. ' ' .. #rope:joints() .. ' ' .. rope.segmentLength .. ' ' .. #rope:points() .. ' ' .. tostring(rope.valid)"), "5 6 20.0 6 true");
     EXPECT_EQ(lua("local segments = rope:segments() return #segments .. ' ' .. segments[1].position.x .. ' ' .. segments[1].length"), "5 10.0 20.0");
-    EXPECT_EQ(lua("return #bridge:bodies() .. ' ' .. #bridge:joints()"), "8 10");
+    EXPECT_EQ(lua("return #bridge:bodies() .. ' ' .. #bridge:joints()"), "8 9");
     EXPECT_EQ(lua("local bodies = doll:bodies() return tostring(bodies.head ~= nil) .. ' ' .. tostring(doll:body('chest') == bodies.chest) .. ' ' .. #doll:joints() .. ' ' .. doll:body('head').category .. ' ' .. tostring(doll.mass > 0)"), "true true 10 2 true");
     EXPECT_EQ(lua("return car.drive .. ' ' .. #car:joints() .. ' ' .. tostring(car.body.valid) .. ' ' .. tostring(car.rearWheel.x < car.frontWheel.x)"), "all 2 true true");
 
