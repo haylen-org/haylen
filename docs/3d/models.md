@@ -278,6 +278,8 @@ print(table.concat(room.scenes, ', '), room.scene)
 local night = room:instantiate(tree, {name = 'Room at night', scene = 'Night'})
 ```
 
+A copy keeps its model while its root lives, so an app that keeps only the root still plays the clips, runs the [behavior graphs](#behavior-graphs-of-gltf) and picks the [variants](#materials-of-gltf) of the file, and the model leaves the memory with the last of its copies and handles.
+
 The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through [`graphics3d.setMorphWeights`](../lua-api/graphics3d.md#graphics3dsetmorphweightscomponent-weights) of its `mesh3d` component, and the tracks of weights of the animations of the file replace them while they play.
 
 ## Changing a model while the app runs

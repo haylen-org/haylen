@@ -18,6 +18,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/NodeEvent.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
@@ -37,6 +38,8 @@ void ModelCopies3D::add(Copy copy) {
         rootsCurrent = false;
     }
 
+    // The listener holds the model until the root goes or its tree does, so an app that keeps the root alone still runs the graphs, the clips and the variants of the file.
+    static_cast<void>(copy.root.on(nodes::NodeEvent::Destroyed, [model = copy.alive.lock()](const nodes::Node&) {}, {.owner = lifetime.getLifetime()}));
     roots.insert_or_assign(copy.root.getKey(), copies.size());
     copies.push_back(std::move(copy));
 }

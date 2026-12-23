@@ -30,7 +30,7 @@ class ModelCopies3D final {
   public:
     explicit ModelCopies3D(ModelInstancer3D::Types kinds) noexcept : types(std::move(kinds)) {}
 
-    // Places a copy of the scene at a place among those of the model, or of the scene that its file shows, as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root and its model live.
+    // Places a copy of the scene at a place among those of the model, or of the scene that its file shows, as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root lives, which keeps the model too.
     [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene);
 
     // Puts the content of `fresh` into `model`, into its copies and into the components of every tree of `nodes`, or of no tree when the app leaves out the nodes. A copy keeps the variant of the materials that it shows while the new file has it.

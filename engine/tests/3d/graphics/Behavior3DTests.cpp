@@ -247,19 +247,19 @@ TEST_F(Behavior3DTest, RunsTheGraphThatTheAppPicks) {
     const Behavior3D behavior = behaviorOf(root);
     behavior.setGraph("raise");
     EXPECT_EQ(behavior.getGraph(), "raise");
-    app.frames(5, 0.25);
+    app.frames(9, 0.125);
     EXPECT_NEAR(root.find("House/Door").getPosition().y, 2.0F, 1e-4F);
     EXPECT_NEAR(behavior.getTime(), 1.0, 1e-6);
 
     behavior.setPaused(true);
-    app.frames(2, 0.25);
+    app.frames(2, 0.125);
     EXPECT_NEAR(root.find("House/Door").getPosition().y, 2.0F, 1e-4F);
     behavior.setPaused(false);
-    app.frames(5, 0.25);
+    app.frames(9, 0.125);
     EXPECT_NEAR(root.find("House/Door").getPosition().y, 4.0F, 1e-4F);
 
     behavior.restart();
-    app.frames(3, 0.25);
+    app.frames(5, 0.125);
     EXPECT_NEAR(root.find("House/Door").getPosition().y, 1.0F, 1e-4F);
 }
 

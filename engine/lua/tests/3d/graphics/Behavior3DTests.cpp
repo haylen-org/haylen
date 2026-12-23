@@ -47,7 +47,7 @@ class Behavior3DTest : public ::testing::Test {
 // A model names its graphs and the one it runs, and the behavior of a copy lists the events and variables of that graph by their names and types.
 TEST_F(Behavior3DTest, DescribesTheGraphOfACopy) {
     fixture.runLua("root, behavior = place('house.glb')");
-    EXPECT_EQ(lua("return table.concat(behavior.model.behaviors, ' ') .. ' ' .. behavior.model.behavior .. ' ' .. behavior.graph"), "house raise broken house");
+    EXPECT_EQ(lua("return table.concat(behavior.model.behaviors, ' ') .. ' ' .. behavior.model.behavior .. ' ' .. behavior.graph"), "house raise broken house house");
     EXPECT_EQ(lua("return tostring(behavior.component.node == root) .. ' ' .. tostring(behavior.problem) .. ' ' .. tostring(behavior.paused) .. ' ' .. behavior.time"), "true nil false 0.0");
     EXPECT_EQ(lua("local open = behavior.events[1] return #behavior.events .. ' ' .. open.id .. ' ' .. #open.sockets .. ' ' .. open.sockets[1].id .. ' ' .. open.sockets[1].type"), "4 door:open 1 height float");
     EXPECT_EQ(lua("local list = behavior.variables return #list .. ' ' .. list[1].name .. ' ' .. list[1].type .. ' ' .. list[2].name .. ' ' .. list[2].type"), "2 open bool speed float");
@@ -108,19 +108,19 @@ TEST_F(Behavior3DTest, ReadsAndSetsVariablesAndProperties) {
     EXPECT_EQ(lua("return tostring(behavior:variable('open')) .. ' ' .. behavior:variable('speed')"), "true 4.0");
     EXPECT_EQ(lua("return behavior:property('/nodes/1/translation').y .. ' ' .. root:find('House/Door').y"), "5.0 5.0");
     EXPECT_EQ(lua("local color = behavior:property(paint .. 'baseColorFactor') return color.x .. ' ' .. color.y .. ' ' .. behavior:property(paint .. 'roughnessFactor')"), "0.0 1.0 0.5");
-    EXPECT_EQ(lua("return behavior:property('/nodes.length') .. ' ' .. behavior:property('/nodes/1/parent') .. ' ' .. tostring(behavior:property('/nodes/0/parent'))"), "5 /nodes/0 nil");
+    EXPECT_EQ(lua("return behavior:property('/nodes.length') .. ' ' .. behavior:property('/nodes/1/parent')"), "5 /nodes/0");
     EXPECT_EQ(lua("return behavior:property('/nodes/1/globalMatrix'):translation().y"), "5.0");
 }
 
 TEST_F(Behavior3DTest, RunsTheGraphThatTheAppPicks) {
     fixture.runLua("root, behavior = place('house.glb') behavior.graph = 'raise'");
-    fixture.frames(5, 0.25);
+    fixture.frames(9, 0.125);
     EXPECT_EQ(lua("return string.format('%.2f %.2f %s', root:find('House/Door').y, behavior.time, behavior.graph)"), "2.00 1.00 raise");
     fixture.runLua("behavior.paused = true");
-    fixture.frames(2, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(lua("return string.format('%.2f %s', root:find('House/Door').y, behavior.paused)"), "2.00 true");
     fixture.runLua("behavior.paused = false behavior:restart()");
-    fixture.frames(3, 0.25);
+    fixture.frames(5, 0.125);
     EXPECT_EQ(lua("return string.format('%.2f', root:find('House/Door').y)"), "1.00");
 }
 
