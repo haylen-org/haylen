@@ -299,6 +299,8 @@ The GPU simulation needs a device that runs compute programs with indirect argum
 
 Each particle of `maxParticles` takes 304 bytes on the GPU, two records of 80 bytes and the 144 bytes of its copy, so a million particles take 304 MB, before the buffers of a sort. A storage buffer holds all the copies, and some devices bind only 128 MiB in one, which is room for 932067 particles. There an emitter that asks for more holds what fits, its `config.maxParticles` shows the number, the log tells it once with both numbers, and `particles3d.support().maxParticles` answers it before you make the emitter. The births that the sub-emitters of one emitter take from one update share a buffer of the same size.
 
+The compute programs of the simulation compile in the background when the first emitter needs them. Until they are ready, the emitters hold their time: no particle spawns, the bursts wait, and the effect then plays from its start. A frame that waits this way is not complete, so the splash screen stays until the effects of the first scene can play.
+
 These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
 
 1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.

@@ -112,6 +112,29 @@ math::Vec4 ParticleLook3D::getFrame(const EmitterConfig3D& config, const Particl
     return frames.front();
 }
 
+bool ParticleLook3D::covers(graphics3d::Material3D::Blend blend) noexcept {
+    using Blend = graphics3d::Material3D::Blend;
+    return blend == Blend::Normal || blend == Blend::Premultiplied || blend == Blend::Custom;
+}
+
+// An emitter without materials draws with a blended one of its own.
+bool ParticleLook3D::sorts(const EmitterConfig3D& config) noexcept {
+    if (config.particleOrder != EmitterConfig3D::ParticleOrder::FarthestFirst) {
+        return false;
+    }
+
+    if (config.materials.empty()) {
+        return covers(config.blend);
+    }
+
+    // clang-format off
+    return std::ranges::any_of(config.materials, [](const graphics3d::Material3D& material) {
+        const graphics3d::Material3D::Options& options = material.getOptions();
+        return options.alphaMode == graphics3d::Material3D::AlphaMode::Blend && covers(options.blend);
+    });
+    // clang-format on
+}
+
 void ParticleLook3D::cutFrames(const EmitterConfig3D& config, std::vector<math::Vec4>& frames) {
     frames.clear();
     const EmitterConfig3D::FrameGrid& grid = config.frameGrid;

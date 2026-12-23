@@ -92,6 +92,7 @@ class System3D final : public graphics3d::RenderWorld3D::Part {
 
     // Places every emitter at its offset, turned and scaled with the system.
     void place();
+    void step(float deltaSeconds, core::JobSystem* jobs);
     [[nodiscard]] const Placed& at(std::size_t index) const;
 
     math::Vec3 position{};

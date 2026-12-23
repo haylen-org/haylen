@@ -69,8 +69,16 @@ class EmitterSimulation3D final {
     // Moves the emitter with its children, its particles that live in the world and the attractors that stand there.
     void shiftOrigin(const math::DVec3& offset);
 
-    // Runs the prewarm time that is still due and then the step.
+    // Whether a compute program that the emitter or an emitter inside it runs still compiles, which holds its time.
+    [[nodiscard]] bool isWaiting();
+
+    // Keeps the emitter as it is for an update that waits for a program, so the time it holds moves neither its cycle nor its velocity.
+    void hold() noexcept;
+
+    // Runs the bursts that the emitter held, the prewarm time that is still due and then the step.
     void update(float deltaSeconds, core::JobSystem* jobs, Sink& sink);
+
+    // Spawns the particles at once, or before the next step while the emitter waits for a program.
     void burst(std::size_t count);
     void clear() noexcept;
     void restart();
@@ -153,6 +161,13 @@ class EmitterSimulation3D final {
         float rest = 0.0F;
     };
 
+    // A burst that came while the programs of the GPU compiled, with the place and the velocity of the emitter as it was asked for.
+    struct HeldBurst {
+        std::size_t count = 0;
+        math::Vec3 position{};
+        math::Vec3 velocity{};
+    };
+
     // Which effect a child plays and where it simulates, so a configuration that keeps both keeps the live particles of the child.
     struct ChildSource {
         std::shared_ptr<EmitterConfig3D> config{};
@@ -194,6 +209,7 @@ class EmitterSimulation3D final {
     void stepOnCpu(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
     void stepOnGpu(float deltaSeconds);
     void prewarm();
+    void runBurst(const HeldBurst& asked);
     void emit(float deltaSeconds);
 
     // The emitter as the next dispatches of the GPU see it, with random numbers of their own.
@@ -259,6 +275,8 @@ class EmitterSimulation3D final {
     std::shared_ptr<const HeightField3D> collisionHeights;
     PlacedDistanceField3D collisionField;
     PlacedVectorField3D vectorField;
+
+    std::vector<HeldBurst> heldBursts;
 
     // The emitter of a sub-emitter that inherits the color of its parent tints every particle it spawns.
     bool inheritsColor = false;

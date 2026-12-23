@@ -67,7 +67,6 @@ class EmitterView3D final {
 
     // A direction across another one of length 1.
     [[nodiscard]] static math::Vec3 getAcross(math::Vec3 direction) noexcept;
-    [[nodiscard]] static bool dependsOnOrder(const graphics3d::Material3D::Options& options) noexcept;
     void writeTrails(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit);
     void writeLights(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation);
     void addLight(const lighting3d::Light3D& light);

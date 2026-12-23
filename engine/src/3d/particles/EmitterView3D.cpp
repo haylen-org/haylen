@@ -77,11 +77,6 @@ void EmitterView3D::prepareChildren(graphics3d::RenderWorld3D& world, const Emit
 }
 
 // An additive, a subtractive or a multiplied light adds up to the same in any order, and an opaque surface hides by its depth.
-bool EmitterView3D::dependsOnOrder(const graphics3d::Material3D::Options& options) noexcept {
-    using Blend = graphics3d::Material3D::Blend;
-    return options.alphaMode == graphics3d::Material3D::AlphaMode::Blend && (options.blend == Blend::Normal || options.blend == Blend::Premultiplied || options.blend == Blend::Custom);
-}
-
 void EmitterView3D::showSurfaces(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit) {
     const EmitterConfig3D& config = simulation.getConfig();
     ParticleKit3D::Look look{.blend = config.blend, .lit = config.lit, .softDistance = config.softDistance, .renderOrder = config.renderOrder};
@@ -98,7 +93,7 @@ void EmitterView3D::showSurfaces(graphics3d::RenderWorld3D& world, const Emitter
     options.receivesShadows = config.receivesShadows;
     options.visible = false;
     particles = world.add(options);
-    sorts = config.particleOrder == EmitterConfig3D::ParticleOrder::FarthestFirst && std::ranges::any_of(options.materials, [](const graphics3d::Material3D& entry) { return dependsOnOrder(entry.getOptions()); });
+    sorts = ParticleLook3D::sorts(config);
 
     if (config.trail.length > 0) {
         look.surface = ParticleKit3D::Surface::Ribbon;

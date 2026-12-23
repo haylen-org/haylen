@@ -7,6 +7,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "3d/particles/ParticleLook3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -81,6 +82,10 @@ void GpuEmitter3D::build(const Layout& planned) {
 }
 
 // The particles lived on the lost device alone, so the emitter goes on without any, as after a clear, with the settings it has.
+bool GpuEmitter3D::isReady() {
+    return gpu.isReady(ParticleLook3D::sorts(config));
+}
+
 void GpuEmitter3D::refill() {
     const Layout kept = layout;
     build(kept);

@@ -72,6 +72,9 @@ class GpuEmitter3D final {
     GpuEmitter3D(const GpuEmitter3D&) = delete;
     GpuEmitter3D& operator=(const GpuEmitter3D&) = delete;
 
+    // Whether every program that the steps and the draws of the emitter run compiled, which the first call starts in the background.
+    [[nodiscard]] bool isReady();
+
     // Takes the configuration again after a change, which keeps the live particles while it keeps the room of the particles, of the lights and of the sub-emitters.
     void configure();
 

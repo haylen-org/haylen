@@ -61,16 +61,23 @@ void System3D::setScale(float value) {
 }
 
 void System3D::update(float deltaSeconds) {
-    place();
-    for (const Placed& placed : emitters) {
-        placed.emitter->update(deltaSeconds);
-    }
+    step(deltaSeconds, nullptr);
 }
 
 void System3D::update(float deltaSeconds, core::JobSystem& jobs) {
+    step(deltaSeconds, &jobs);
+}
+
+// Every emitter is asked, so their programs compile side by side, and the parts of an effect hold their time together until all of them run.
+void System3D::step(float deltaSeconds, core::JobSystem* jobs) {
     place();
+    bool holds = false;
     for (const Placed& placed : emitters) {
-        placed.emitter->update(deltaSeconds, jobs);
+        holds = placed.emitter->isWaiting() || holds;
+    }
+
+    for (const Placed& placed : emitters) {
+        placed.emitter->step(deltaSeconds, jobs, holds);
     }
 }
 

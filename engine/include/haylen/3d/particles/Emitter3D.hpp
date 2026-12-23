@@ -129,12 +129,20 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:
+    // The emitters of a system hold their time together.
+    friend class System3D;
+
     // Throws `std::logic_error` for an emitter whose particles the CPU does not hold.
     void requireCpuParticles() const;
 
     // Throws `std::invalid_argument` for a configuration that plays sounds in an emitter without a mixer.
     void requireSounds(const EmitterConfig3D& config) const;
-    void step(float deltaSeconds, core::JobSystem* jobs);
+
+    // Whether a compute program that the emitter or its sub-emitters run still compiles.
+    [[nodiscard]] bool isWaiting();
+
+    // Moves the emitter by the time, or keeps it as it is while it holds its time.
+    void step(float deltaSeconds, core::JobSystem* jobs, bool holds);
 
     std::shared_ptr<ParticleKit3D> kit;
     std::unique_ptr<EmitterSimulation3D> simulation;

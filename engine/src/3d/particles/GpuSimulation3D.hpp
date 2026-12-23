@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -86,6 +87,14 @@ class GpuSimulation3D final {
     // Logs once that an emitter holds fewer particles than it asks for.
     void noteFewerParticles(std::size_t asked);
 
+    // Whether the programs of the simulation compiled, with those of the sort for an emitter that sorts its particles. The first call starts the compiles in the background, once the shaders of 3D were read. Notes that an emitter waits while they compile. Throws `std::runtime_error` with the sentence of a program that does not compile.
+    [[nodiscard]] bool isReady(bool sorts);
+
+    // Tells once whether an emitter waited for a program in this frame, which the plugin asks to mark the frame as incomplete.
+    [[nodiscard]] bool takeWaiting() noexcept {
+        return std::exchange(waiting, false);
+    }
+
     [[nodiscard]] graphics::ComputePrograms& getPrograms() noexcept {
         return programs;
     }
@@ -135,12 +144,14 @@ class GpuSimulation3D final {
     [[nodiscard]] const graphics::Buffer& getNoGround();
 
     std::optional<std::string> refusal;
+    const graphics3d::Shaders3D& shaders;
     graphics::ComputePrograms programs;
     std::vector<Ground> grounds;
     std::vector<Solid> solids;
     std::vector<Vectors> vectors;
     graphics::Buffer noGround;
     graphics::Texture noVectors;
+    bool waiting = false;
     bool noted = false;
     bool notedFewer = false;
     core::LifetimeSource following;

@@ -24,16 +24,25 @@ void Emitter3D::requireSounds(const EmitterConfig3D& config) const {
 }
 
 void Emitter3D::update(float deltaSeconds) {
-    step(deltaSeconds, nullptr);
+    step(deltaSeconds, nullptr, isWaiting());
 }
 
 void Emitter3D::update(float deltaSeconds, core::JobSystem& jobs) {
-    step(deltaSeconds, &jobs);
+    step(deltaSeconds, &jobs, isWaiting());
 }
 
-void Emitter3D::step(float deltaSeconds, core::JobSystem* jobs) {
+bool Emitter3D::isWaiting() {
+    return simulation->isWaiting();
+}
+
+void Emitter3D::step(float deltaSeconds, core::JobSystem* jobs, bool holds) {
     if (!(deltaSeconds >= 0.0F && std::isfinite(deltaSeconds))) {
         throw std::invalid_argument("The time of an update of a particle emitter must be a finite number of seconds of 0 or more.");
+    }
+
+    if (holds) {
+        simulation->hold();
+        return;
     }
 
     EmitterSimulation3D::Sink sink{.mixer = kit && kit->isRunning() ? kit->getMixer() : nullptr, .observations = &observations};

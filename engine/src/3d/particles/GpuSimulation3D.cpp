@@ -12,12 +12,14 @@
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/GpuAlgorithms.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "math/HalfFloat.hpp"
 
 namespace haylen::particles3d {
 
-GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaders) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), programs(device, composer, "particles3d", getNames(), [&shaders] { return shaders.get("particles3d"); }) {
+GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames(), [this] { return shaders.get("particles3d"); }) {
     // What moves the particles went with a lost device, so the next emitter that asks for it makes it again.
     // clang-format off
     device.follow({.refill = [this] {
@@ -66,6 +68,18 @@ void GpuSimulation3D::noteFewerParticles(std::size_t asked) {
 
     notedFewer = true;
     core::Log::warning("An emitter of 3D particles asks for {} particles and holds {}, the most that the {} simulates on this device.", asked, getMaxParticles(), refusal ? "CPU" : "GPU");
+}
+
+// Every program is asked, so all of them compile side by side, and no frame waits for the read of the shaders.
+bool GpuSimulation3D::isReady(bool sorts) {
+    shaders.preload();
+    bool ready = shaders.isLoaded() && programs.isReady();
+    if (sorts) {
+        ready = programs.getComposer().getAlgorithms().isReady() && ready;
+    }
+
+    waiting = waiting || !ready;
+    return ready;
 }
 
 graphics::Buffer GpuSimulation3D::makeGround(std::span<const std::uint32_t> words) {

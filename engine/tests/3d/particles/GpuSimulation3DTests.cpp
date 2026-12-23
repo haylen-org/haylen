@@ -19,10 +19,12 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
+#include "haylen/3d/particles/Effect3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
+#include "haylen/3d/particles/System3D.hpp"
 #include "haylen/3d/particles/VectorField3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -44,10 +46,22 @@ class GpuSimulation3DTest : public ::testing::Test {
 
     static constexpr float kStep = 1.0F / 32.0F;
 
-    // Plays the app of the test on a null device with the capabilities that the options give, or with every capability.
+    // Plays the app of the test on a null device with the capabilities that the options give, or with every capability, until the programs of the simulation compiled, so the emitters of the test never hold their time.
     void start(test::EngineFixture::Options options = {}) {
         fixture.emplace(std::map<std::string, std::string>{}, nullptr, std::move(options));
         ASSERT_TRUE(fixture->readShaders3D());
+        ASSERT_TRUE(compile());
+    }
+
+    // Plays frames until the programs compiled, which every simulation of the engine shares, or returns at once on a device that runs none.
+    [[nodiscard]] bool compile() {
+        const std::shared_ptr<GpuSimulation3D> simulation = makeSimulation();
+        return simulation->getRefusal() || fixture->frameUntil([&simulation] { return simulation->isReady(true); });
+    }
+
+    [[nodiscard]] std::shared_ptr<GpuSimulation3D> makeSimulation() {
+        core::Engine& engine = fixture->engine();
+        return std::make_shared<GpuSimulation3D>(engine.getGraphics(), engine.getFrameComposer(), engine.getService<graphics3d::Graphics3DPlugin>().getShaders());
     }
 
     [[nodiscard]] Particles3DPlugin& plugin() {
@@ -163,13 +177,54 @@ TEST_F(GpuSimulation3DTest, RefusesWhatOnlyTheCpuSimulates) {
     EXPECT_THROW(Emitter3D({.simulation = Simulation::Gpu}), std::invalid_argument);
 }
 
+// While its programs compile in the background, a system holds its time and its bursts and the frame is incomplete, and once they compiled it goes on as one that never waited: the burst that it held spawns with its first step.
+TEST_F(GpuSimulation3DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
+    fixture.emplace();
+    ASSERT_TRUE(fixture->readShaders3D());
+    fixture->device().getGpu().holdPipelines(true);
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    Effect3D effect;
+    effect.config = {.rate = 100.0F, .simulation = Simulation::Gpu, .lifetime = {1.0F, 1.0F}};
+    // clang-format off
+    const auto play = [this, &effect] {
+        const std::shared_ptr<System3D> system = plugin().makeSystem(effect, 1);
+        system->setEmitting(false);
+        system->getEmitter(0)->burst(12);
+        return system;
+    };
+    // clang-format on
+    const std::shared_ptr<System3D> waiting = play();
+    world->addPart(waiting);
+    for (int frame = 0; frame < 3; ++frame) {
+        waiting->update(kStep);
+        EXPECT_EQ(show(*world), 0);
+        EXPECT_FALSE(fixture->engine().isFrameComplete());
+    }
+
+    EXPECT_TRUE(waiting->isAlive()) << "The burst that it holds is still to come.";
+
+    fixture->device().getGpu().holdPipelines(false);
+    ASSERT_TRUE(compile());
+    world->removePart(*waiting);
+    const std::shared_ptr<System3D> direct = play();
+    world->addPart(direct);
+    direct->update(kStep);
+    const int dispatches = show(*world);
+    EXPECT_GT(dispatches, 0);
+
+    world->removePart(*direct);
+    world->addPart(waiting);
+    waiting->update(kStep);
+    EXPECT_EQ(show(*world), dispatches);
+    EXPECT_TRUE(fixture->engine().isFrameComplete());
+}
+
 // The CPU knows no particle of the GPU, so views leave its copies out by a box that holds every place that a particle may reach. The particles of the same emitter on the CPU never leave it.
 TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
     using Collision = EmitterConfig3D::Collision;
     using Shape = EmitterConfig3D::Shape;
     start();
-    const graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
-    const auto shared = std::make_shared<GpuSimulation3D>(fixture->engine().getGraphics(), fixture->engine().getFrameComposer(), graphics.getShaders());
+    const std::shared_ptr<GpuSimulation3D> shared = makeSimulation();
     const std::vector<std::pair<std::string_view, EmitterConfig3D>> cases{
         {"solid", {.speed = {0.0F, 2.0F}, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = Collision::Type::Field, .bounce = 0.5F}, .shape = Shape::Sphere, .shapeSize = {0.5F, 0.0F, 0.0F}}}, {"wind", {.speed = {1.0F, 1.0F}, .spread = 6.0F, .damping = 8.0F}}, {"push", {.speed = {1.0F, 1.0F}, .spread = 6.0F}}, {"a size that swings back", {.speed = {0.0F, 0.0F}, .startSize = {1.0F, 1.0F}, .endSize = {0.0F, 0.0F}, .sizeCurve = math::EasingCurve(math::Easing::Type::BackIn)}}, {"gravity", {.speed = {2.0F, 5.0F}, .spread = 6.0F, .gravity = {0.0F, -9.81F, 0.0F}}}, {"damping", {.speed = {8.0F, 8.0F}, .damping = 4.0F, .shape = Shape::Box, .shapeSize = {1.0F, 2.0F, 3.0F}}}, {"growth", {.speed = {1.0F, 1.0F}, .damping = -1.0F, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}}, {"forces", {.radialAcceleration = {4.0F, 4.0F}, .tangentialAcceleration = {-3.0F, 3.0F}, .turbulence = {.strength = 6.0F, .frequency = 0.5F}, .attractors = {{.position = {4.0F, 4.0F, 0.0F}, .strength = 12.0F, .radius = 20.0F}}, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}}, {"floor", {.gravity = {0.0F, -20.0F, 0.0F}, .collision = {.type = Collision::Type::Floor, .y = 1.0F, .bounce = 1.0F}}}, {"bounds", {.speed = {6.0F, 6.0F}, .spread = 6.0F, .collision = {.type = Collision::Type::Bounds, .area = {{-1.0F, 2.0F, -1.0F}, {1.0F, 3.0F, 1.0F}}, .bounce = 0.5F}}}, {"wrap", {.speed = {6.0F, 6.0F}, .bounds = math::Box3D{{-2.0F, -5.0F, -2.0F}, {2.0F, 1.0F, 2.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}}, {"local", {.gravity = {0.0F, -9.81F, 0.0F}, .localSpace = true}}, {"stretch", {.speed = {10.0F, 10.0F}, .speedCurve = math::EasingCurve{math::Easing::Type::BackIn}, .inheritVelocity = 1.0F, .stretch = 0.5F, .facing = EmitterConfig3D::Facing::Velocity}},
     };

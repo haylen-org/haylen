@@ -265,6 +265,10 @@ void EmitterSimulation3D::placeFields() {
 void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
     place.position = offset.rebase(place.position);
     previousPosition = offset.rebase(previousPosition);
+    for (HeldBurst& held : heldBursts) {
+        held.position = offset.rebase(held.position);
+    }
+
     bool attracts = false;
     for (EmitterConfig3D::Attractor& attractor : config.attractors) {
         if (attractor.space == EmitterConfig3D::Attractor::Space::World) {
@@ -301,6 +305,7 @@ void EmitterSimulation3D::clear() noexcept {
         gpu->clear(false);
     }
 
+    heldBursts.clear();
     clock.clearDebts();
     for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
         child->clear();
@@ -328,7 +333,7 @@ void EmitterSimulation3D::restart() {
 }
 
 bool EmitterSimulation3D::isAlive() const noexcept {
-    return emitting || hasParticles() || std::ranges::any_of(children, [](const std::shared_ptr<EmitterSimulation3D>& child) { return child->isAlive(); });
+    return emitting || hasParticles() || !heldBursts.empty() || std::ranges::any_of(children, [](const std::shared_ptr<EmitterSimulation3D>& child) { return child->isAlive(); });
 }
 
 float EmitterSimulation3D::getLightStrength() const {
@@ -353,9 +358,33 @@ float EmitterSimulation3D::getLightStrength() const {
     return strength;
 }
 
+// The children simulate where their parent does, and every one is asked, so the programs of all of them compile side by side.
+bool EmitterSimulation3D::isWaiting() {
+    if (!gpu) {
+        return false;
+    }
+
+    bool waiting = !gpu->isReady();
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        waiting = child->isWaiting() || waiting;
+    }
+
+    return waiting;
+}
+
+void EmitterSimulation3D::hold() noexcept {
+    previousPosition = place.position;
+}
+
+// The bursts that the emitter held come before the time that starts to run, as they came before it.
 void EmitterSimulation3D::update(float deltaSeconds, core::JobSystem* jobs, Sink& sink) {
     motion.requireSurfaces();
     placeChildren();
+    for (const HeldBurst& held : heldBursts) {
+        runBurst(held);
+    }
+
+    heldBursts.clear();
     prewarm();
     step(deltaSeconds, jobs, &sink);
 }
@@ -614,8 +643,20 @@ void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
 }
 
 void EmitterSimulation3D::burst(std::size_t count) {
+    const HeldBurst asked{.count = count, .position = place.position, .velocity = velocity};
+    if (count > 0 && isWaiting()) {
+        heldBursts.push_back(asked);
+        return;
+    }
+
     placeChildren();
-    spawn(count, {.from = place.position, .to = place.position, .inherited = velocity * config.inheritVelocity});
+    runBurst(asked);
+}
+
+// A burst spawns where it was asked for, while the particles of a local space emitter follow it.
+void EmitterSimulation3D::runBurst(const HeldBurst& asked) {
+    const math::Vec3 at = place.local ? place.position : asked.position;
+    spawn(asked.count, {.from = at, .to = at, .inherited = asked.velocity * config.inheritVelocity});
     liveParticles.set(getCount());
     ++revision;
 }

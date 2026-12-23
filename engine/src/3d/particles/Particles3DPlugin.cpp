@@ -142,8 +142,14 @@ void Particles3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
     }
 }
 
-void Particles3DPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
-    kit->getGpuSimulation()->getPrograms().endFrame();
+// A frame whose emitters wait for their programs shows them without what they will draw.
+void Particles3DPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    GpuSimulation3D& simulation = *kit->getGpuSimulation();
+    if (simulation.takeWaiting()) {
+        engine.getFrames().markIncomplete();
+    }
+
+    simulation.getPrograms().endFrame();
 }
 
 Particles3DPlugin::Support Particles3DPlugin::getSupport() const {

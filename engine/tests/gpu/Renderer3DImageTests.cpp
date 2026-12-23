@@ -25,6 +25,7 @@
 
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
+#include "3d/particles/GpuSimulation3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
@@ -5728,6 +5729,11 @@ TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     if (const particles3d::Particles3DPlugin::Support support = plugin.getSupport(); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
         GTEST_SKIP() << support.reason;
     }
+
+    // Every simulation of the engine shares the programs.
+    core::Engine& engine = fixture->engine();
+    particles3d::GpuSimulation3D simulations(engine.getGraphics(), engine.getFrameComposer(), engine.getService<graphics3d::Graphics3DPlugin>().getShaders());
+    ASSERT_TRUE(fixture->frameUntil([&simulations] { return simulations.isReady(true); }, std::chrono::seconds(60))) << "The programs of the simulation never compiled.";
 
     static constexpr float kStep = 1.0F / 60.0F;
     const math::DVec3 far{100.0, 0.0, 0.0};
