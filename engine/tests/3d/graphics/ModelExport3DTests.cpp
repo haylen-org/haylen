@@ -182,10 +182,11 @@ class ModelExport3DTest : public ::testing::Test {
         expectNear(std::vector<float>{actual.r, actual.g, actual.b, actual.a}, std::vector<float>{expected.r, expected.g, expected.b, expected.a});
     }
 
-    // Expects the nodes to have the same names, places, data, cameras, lights, copies and morph weights, with those of their children.
+    // Expects the nodes to have the same names, besides those that name a node by its place in its file, and the same places, data, cameras, lights, copies and morph weights, with those of their children.
     void expectSame(const nodes3d::Node3D& actual, const nodes3d::Node3D& expected) {
         SCOPED_TRACE(expected.getPath());
-        EXPECT_EQ(actual.getName(), expected.getName());
+        const std::string& name = expected.getName();
+        EXPECT_TRUE(name.starts_with("/nodes/") ? actual.getName().starts_with("/nodes/") : actual.getName() == name) << actual.getName();
         EXPECT_EQ(actual.getData(), expected.getData());
         EXPECT_EQ(actual.isVisible(), expected.isVisible());
         expectNear(actual.getWorldMatrix().values, expected.getWorldMatrix().values);

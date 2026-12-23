@@ -665,7 +665,7 @@ The file holds the nodes as they are in the frame of the call. What each part of
 
 | In the tree | In the file |
 | --- | --- |
-| The name, the transform, the visibility and the `data` of a node | The name, the transform, `KHR_node_visibility` and the `extras` of the node. A node that you pass keeps the transform that it has under its parent. |
+| The name, the transform, the visibility and the `data` of a node | The name, the transform, `KHR_node_visibility` and the `extras` of the node. A node that you pass keeps the transform that it has under its parent. A node whose file gave it no name is named by its place, such as `/nodes/3`, so it takes the name of its place in the new file. |
 | A mesh with its submeshes, morph targets and skin | A mesh with a primitive for each submesh, its morph targets with the weights they have now, and a skin. |
 | The levels of detail of a mesh | The levels of `MSFT_lod`, each on a node of its own. |
 | The copies of a batch | `EXT_mesh_gpu_instancing`, with the tints and the values of the copies in attributes of the app. A hidden copy stays out. |
