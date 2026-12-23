@@ -56,7 +56,7 @@ A physical camera describes a camera of the real world. Set `physical` to a tabl
 | `shutterTime` | `0.01` | The seconds the shutter stays open. |
 | `iso` | `100` | The sensitivity of the sensor. |
 
-The field of view of a perspective is `2 * atan(side / (2 * focalLength))`, where the side of the sensor follows `fovAxis`. The defaults give the exposure value of about 14.6 of a scene under the sun, so a scene lit by lights in physical units looks right with them. Without a physical camera, the camera uses `exposure`, a plain factor that is `1` by default. The method `appliedExposure` gives the exposure that applies. After the exposure, the `toneMapping` of the `post` chain of the camera, AgX by default, takes the light to the colors of the screen, as the [rendering guide](rendering.md#tone-mapping) explains.
+The field of view of a perspective is `2 * atan(side / (2 * focalLength))`, where the side of the sensor follows `fovAxis`. The defaults give the exposure value of about 14.6 of a scene under the sun, so a scene lit by lights in physical units looks right with them. Without a physical camera, the camera uses `exposure`, a plain factor that is `1` by default. The method `appliedExposure` gives the exposure that applies. After the exposure, the `toneMapping` of the `post` chain of the camera, AgX by default, takes the light to the colors of the screen, as the [post-processing guide](post-processing.md#tone-mapping) explains.
 
 ```lua
 local m = require('haylen.math')
@@ -182,7 +182,7 @@ The property `clear` says what the view holds before it draws:
 | --- | --- |
 | `color` | Clears to `clearColor` and to the farthest depth. The default. |
 | `image` | Clears like `color` and then shows the image of `background` where no opaque or masked surface lies, behind the blended surfaces. |
-| `environment` | Clears like `color` and then shows the background of the environment of the camera, or of its world, where no opaque or masked surface lies, behind the blended surfaces, as the [lighting guide](lighting.md#backgrounds) explains. |
+| `environment` | Clears like `color` and then shows the background of the environment of the camera, or of its world, where no opaque or masked surface lies, behind the blended surfaces, as the [environment guide](environment.md#backgrounds) explains. |
 | `depth` | Keeps the colors that the destination holds and clears only the depth, so the view draws over what lies under it, such as a weapon over the world. Its surfaces cover what lies under it by their alpha, and the light of additive surfaces and of glows adds to it, as [views over 2D](rendering.md#views-and-2d-canvases) describe. |
 | `none` | Keeps the colors and the depth that the view drew last. |
 
@@ -427,7 +427,7 @@ camera.samples = nil
 
 ## Effects
 
-The `effects` of a camera name the effects of the screen that its views run on their surfaces before they light themselves, in order, such as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, which the [rendering guide](rendering.md#effects-of-the-screen) explains. A camera with effects cannot take an `obliquePlane`, whose plane bends the depth that the effects read distances from.
+The `effects` of a camera name the effects of the screen that its views run on their surfaces before they light themselves, in order, such as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, which the [post-processing guide](post-processing.md#effects-of-the-screen) explains. A camera with effects cannot take an `obliquePlane`, whose plane bends the depth that the effects read distances from.
 
 ```lua
 local m = require('haylen.math')
@@ -462,7 +462,7 @@ local labelX, labelY, depth = camera:project(m.vec3(0, 1, 0))
 
 ## Camera controls
 
-A camera control moves a camera from the input of the person, so an app gets the camera of a model viewer, an editor, a map, a shooter or a third-person game without writing one. Every control reads the mouse, touch, the keyboard, gamepads and TV remotes in one way, so the same app works on a phone, a desktop and a television: a drag or one finger turns, a second button or two fingers pan, the wheel or a pinch zooms, and the keys, the sticks and the arrows of a remote move. Call `control:update(dt)` once a frame in the update of the scene. A control starts from where its camera stands when it is made, and `control:attach()` starts it again from the camera after the app placed the camera in code. An app that gathers the input itself, such as through its action map, hands `update` a table of the input of the frame, as the [reference](../lua-api/graphics3d.md#controlupdatedt-input) lists. A press that the UI holds, such as a drag on a slider, never moves the camera. Every control eases its camera toward where the input sends it and lands on that place exactly, so a camera that nothing moves any longer stays the same in every frame, whatever the time of each frame. The [effects of the screen](rendering.md#effects-of-the-screen) and the [temporal antialiasing](rendering.md#antialiasing) need that to gather a still view into a still image.
+A camera control moves a camera from the input of the person, so an app gets the camera of a model viewer, an editor, a map, a shooter or a third-person game without writing one. Every control reads the mouse, touch, the keyboard, gamepads and TV remotes in one way, so the same app works on a phone, a desktop and a television: a drag or one finger turns, a second button or two fingers pan, the wheel or a pinch zooms, and the keys, the sticks and the arrows of a remote move. Call `control:update(dt)` once a frame in the update of the scene. A control starts from where its camera stands when it is made, and `control:attach()` starts it again from the camera after the app placed the camera in code. An app that gathers the input itself, such as through its action map, hands `update` a table of the input of the frame, as the [reference](../lua-api/graphics3d.md#controlupdatedt-input) lists. A press that the UI holds, such as a drag on a slider, never moves the camera. Every control eases its camera toward where the input sends it and lands on that place exactly, so a camera that nothing moves any longer stays the same in every frame, whatever the time of each frame. The [effects of the screen](post-processing.md#effects-of-the-screen) and the [temporal antialiasing](rendering.md#antialiasing) need that to gather a still view into a still image.
 
 ### Orbit, map, arcball and trackball
 

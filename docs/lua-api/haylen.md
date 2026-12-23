@@ -781,7 +781,7 @@ The table `options` is optional, and an unknown option raises `Unknown option "<
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

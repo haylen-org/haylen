@@ -11,17 +11,17 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Cameras | A point of view with its projection, viewport, layers and exposure, which turns points of the world into points of a destination and back. | [Cameras](cameras.md) |
 | Camera controls | Orbit, map, arcball, trackball, fly, first-person, follow and rail controls that move a camera from every input device, with shakes and transitions. | [Cameras](cameras.md#camera-controls) |
 | Gizmos | The transform gizmo that moves, rotates and scales a thing with handles drawn through the renderer, and the view gizmo in a corner that turns an orbit to an axis. The gizmo itself, `haylen::graphics::Gizmo`, knows no dimension, and `Gizmo3D` draws it. | [Gizmos](gizmos.md) |
-| Lights | Directional, point, spot, ambient, hemisphere and rectangle lights of a render world in physical units, which light every lit surface of it. | [Render worlds](render-worlds.md#lights) |
-| Shadows | The shadows of directional lights through cascades and of spot and point lights, drawn into one shadow atlas before each view. | [Rendering](rendering.md#shadows) |
-| Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Render worlds](render-worlds.md#materials) |
+| Lights | Directional, point, spot, ambient, hemisphere and rectangle lights of a render world in physical units, which light every lit surface of it. | [Render worlds](lighting.md#the-lights-of-a-world) |
+| Shadows | The shadows of directional lights through cascades and of spot and point lights, drawn into one shadow atlas before each view. | [Rendering](lighting.md#how-a-view-draws-shadows) |
+| Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Render worlds](materials.md#what-a-material-says) |
 | Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |
 | Models | The glTF files that load as the asset `model3d`, with their meshes, materials and textures shared by every copy, which place themselves in trees of 3D nodes with their skeletons and animations. | [Models](models.md) |
 | Primitives and mesh tools | Generators of boxes, spheres, extrusions, tubes, surfaces and other shapes, and tools that join, weld, simplify, subdivide, bend, unwrap, quantize and sculpt meshes on the CPU and finish the lightmaps of a bake. | [Meshes](meshes.md#primitives) |
 | Render worlds | The mesh instances and lights that the renderer draws, placed in meters, with handles that outlive removals and the changes that reach the GPU. | [Render worlds](render-worlds.md) |
 | Picking | Rays against the triangles of the pickable meshes of a render world, which find the instance and the point under the pointer. | [Render worlds](render-worlds.md#picking) |
-| Draw distances and levels of detail | How far each instance draws and the simpler level of its mesh that draws when it is small on the screen. | [Render worlds](render-worlds.md#draw-distances-and-levels-of-detail) |
+| Draw distances and levels of detail | How far each instance draws and the simpler level of its mesh that draws when it is small on the screen. | [Render worlds](performance.md#draw-distances-and-levels-of-detail) |
 | Renderer | Draws a render world through a camera into a view of the frame, among the canvases of 2D, lit in linear light with depth. | [Rendering](rendering.md) |
-| Effects of the lens | Bloom, lens flares, light shafts, depth of field, motion blur, radial blur and the marks of a lens and film, which run on the light of a view. | [Rendering](rendering.md#effects-of-the-lens) |
+| Effects of the lens | Bloom, lens flares, light shafts, depth of field, motion blur, radial blur and the marks of a lens and film, which run on the light of a view. | [Rendering](post-processing.md#effects-of-the-lens) |
 | Plugins of any language | The materials, passes, post materials and tone mappings that plugins of every language add through the plugin contract. | [Rendering](rendering.md#plugins-of-any-language) |
 
 ## Where the parts live

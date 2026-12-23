@@ -1,199 +1,264 @@
-# 💡 Lighting
+# 💡 3D lighting
 
-This guide covers the environment of a 3D world: the sky that lies around everything, the light that this sky gives every surface, its reflection in smooth and metal surfaces, and the background that a view shows behind its surfaces. The lights that stand in the world, such as a sun, a lamp or a spot, are instances of a render world, which the [render worlds guide](render-worlds.md) explains, and the [rendering guide](rendering.md#how-surfaces-reflect-light) shows how a surface adds every light up.
-
-## What an environment is
-
-An environment is the world around a scene, seen from far away. Think of a car in a showroom: the walls, the windows and the lamps of the room light the car from every side, and its paint mirrors them. An environment gives a 3D scene the same thing without a light for every window. It has four parts:
-
-- The sky, where the light comes from: one color, a panorama, a cube, a procedural sky of a sun or one of the skies that the engine makes.
-- The ambient light, the soft light that reaches a surface from every side of the sky.
-- The reflection, the sky that a surface mirrors, sharp on a mirror and blurred on rough plastic.
-- The background, what a view shows behind its surfaces when its camera clears to the environment.
-
-An environment is a value of the type `Environment3D` of `haylen.lighting3d`, which a render world or a camera takes. The camera wins, so one world can show a sunny sky in the main view and a studio in the view of an inventory. Copies of an environment share one state, so a change through one copy reaches every world and camera that holds it.
+This guide covers the lights that stand in a 3D world and the shadows that they cast: the types of lights and their physical units, the profiles of real lamps, the lights that ride on nodes, how a view picks the lights that reach what it sees, and how it draws shadows, from the sharp edge at a contact to the soft shadow of a wide lamp, with the light that tinted glass and water let through. The light of the sky around a world, with its ambient light and its reflections, is the subject of the [environment guide](environment.md), and the [materials guide](materials.md#how-surfaces-reflect-light) shows how a surface adds every light up. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#lightinstance3d) lists every property of a light.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
-local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
 local nodes = require('haylen.nodes')
 
 local world = graphics3d.renderWorld(nodes.newWorld())
-world.environment = lighting3d.newEnvironment({sky = 'procedural', intensity = 1.5})
-
-local camera = graphics3d.newCamera({clear = 'environment'})
+world:addLight({type = 'hemisphere', color = m.color('#CFE4FF'), groundColor = m.color('#5A5148'), intensity = 0.8})
+world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1), castsShadows = true})
 ```
 
-The camera clears to `'environment'` to show the sky behind the surfaces. A camera that clears to a color still lights its surfaces with the environment, so a game can light a scene with a sky and keep a plain background.
+## The lights of a world
 
-## Skies
+A light lights every lit surface of its world. The function `world:addLight` adds one and returns a `LightInstance3D`, whose properties read and write the world like those of an instance. Lights use physical units, so the same light looks the same through every camera, and the exposure of the camera decides how bright the image is:
 
-The option `sky` picks where the light comes from:
+| Type | What it is | Intensity |
+| --- | --- | --- |
+| `'directional'` | Light from far away along its `direction`, as the sun gives. Its position does not matter. This is the default. | Lux, the light that reaches a surface that faces it. |
+| `'point'` | Light from its `position` into every direction, as a bulb gives. | Candela, which fades with the square of the distance and reaches 0 at its `range`. |
+| `'spot'` | Light from its `position` into a cone around its `direction`, as a flashlight gives. The cone is full up to its `innerConeAngle` and fades to nothing at its `outerConeAngle`, both in radians from its direction. | Candela, as a point light. |
+| `'ambient'` | The same light on every surface from every side, which surfaces scatter and reflect as a sky of its color. | Lux. |
+| `'hemisphere'` | The light of the sky on the surfaces that face against its `direction` and the light of the ground, `groundColor`, on those that face along it, blended between them, which smooth surfaces mirror by the side their reflection points to. | Lux. |
+| `'rectangle'` | Light from every point of one side of a rectangle of its `size` in meters around its `position`, facing its `direction`, with its width along its `widthAxis`, as a window, a light panel or a screen gives. Highlights take the shape of the rectangle, and its light reaches 0 at its `range` from its position. It casts no shadows. | Nits, the luminance of its lit side. |
 
-| Sky | What it shows |
-| --- | --- |
-| `color` | One color from every side, the `color` of the environment. |
-| `panorama` | A flat `texture` that covers the whole sphere, twice as wide as it is tall, whose rows run from straight up to straight down and whose middle column looks along negative `z`. |
-| `cube` | A cube `texture` of six faces in the order +X, -X, +Y, -Y, +Z and -Z. |
-| `faces` | Six square flat `faces` in the same order, each what a camera at the middle sees along its axis with a field of view of 90 degrees and its up along +Y, or along -Z for +Y and +Z for -Y, such as the faces of a sky captured from the scene. |
-| `procedural` | A sky of a sun over a ground: the `zenithColor` overhead, the `horizonColor` at the horizon, the `groundColor` below it, and a sun disk of `sunRadius` radians whose light travels along `sunDirection` with `sunIntensity`. |
-| `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
-| `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
+The `direction` of a light is where its light travels, so a sun high in the sky points down, and the default direction is straight down. A world keeps the direction at a length of 1. The colors of a light are sRGB, like every color of an app.
 
-The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` is a quaternion of length one that turns the whole sky, so the sun of a panorama moves without editing the image and a sky can tilt as well as turn around the up axis. The views turn the sky as they read it, and its ambient light and its reflections turn with it, so a sky that turns slowly over a day bakes nothing. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
+```lua
+local lamp = world:addLight({type = 'point', color = {r = 1, g = 0.7, b = 0.4, a = 1}, intensity = 20, position = m.vec3(0, 2, 0), range = 6})
+local sky = world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.7, b = 1, a = 1}, groundColor = {r = 0.35, g = 0.28, b = 0.2, a = 1}, intensity = 0.8})
+lamp.position = m.vec3(1, 2, 0)
+lamp.visible = false
+world:removeLight(sky)
+```
 
-A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats.
+At an exposure of 1, the default of a camera, a directional light of pi lux, about 3.14, lights a white surface that faces it to about white. A camera with a physical lens and settings exposes the light of the real world instead: the sun gives about 100,000 lux, a room about 300 lux and a bulb of 100 watts about 130 candela.
+
+A rectangle light lights a surface as the reflection of the surface gathers the light of the whole rectangle, its soft diffuse light and highlights that stretch with the shape of the rectangle, through a table of linearly transformed cosines: a cosine turned and stretched by a matrix to match the reflection of each roughness at each angle of the view, whose integral over the rectangle has a closed form, so a surface pays one lookup of the table and the corners of the rectangle, not one sample for each point of it. The module `haylen_art.ltc_tables` of the tooling fits the table for the reflection of the mesh program and writes `engine/data/ltc-ggx.bin`, which the engine embeds. The `widthAxis` turns to cross the `direction` at a length of 1. A rectangle light that asks to cast shadows raises `A rectangle light casts no shadows, so it cannot ask to cast them.`
+
+```lua
+local panel = world:addLight({type = 'rectangle', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 40, position = m.vec3(0, 2.8, 0), direction = m.vec3(0, -1, 0), size = m.vec2(1.2, 0.6), widthAxis = m.vec3(1, 0, 0), range = 12})
+```
+
+The ambient and hemisphere lights reach every surface, so they fill the sides that the other lights miss, as the light that bounces around a real place does. [The lights that a view takes](#the-lights-that-a-view-takes) explains which lights each view takes.
+
+## Light profiles
+
+A real lamp sends its light unevenly: a desk lamp throws a bright circle down and leaves the ceiling dark, and a wall washer spreads a fan of light along the wall. The makers of lamps measure this and publish it as an IES file of LM-63, a text file with the candela of the lamp along a grid of directions. A point light shines by such a profile through its `profile`, a [`LightProfile3D`](../lua-api/graphics3d.md#lightprofile3d), so the light of a scene looks like the lamps that the scene shows. The `intensity` of the light is then the one of its brightest direction, which the `peakIntensity` of the profile gives for the lamp as it was measured, and every other direction takes its share of it. The vertical angles of the profile run from the `direction` of the light, and its horizontal angles run around the direction from its `widthAxis`, so a profile that is not round turns with the light.
+
+The engine reads the files of LM-63-1995, LM-63-2002 and LM-63-2019 with the photometry of type C, the one of almost every lamp of a building, and of type B, the one of floodlights, and refuses the photometry of type A, which cars use, with a sentence that says to export the file with type C. It samples every file on one grid of 64 vertical and 16 horizontal angles, normalized to the brightest direction, and the light of a surface blends the four nearest directions of the grid, so a profile costs one lookup for each light of a surface. The lights of one world shine by at most 8 different profiles, and any number of lights may share one. An IES file of the package loads as the asset `lightProfile3d`, which the `light3d` component of a node takes by its path, and `graphics3d.newLightProfile` reads the text of a file that the app downloaded.
 
 ```lua
 local assets = require('haylen.assets')
 
-local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
-world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = harbor})
+local profile = assets.load('lamps/desk.ies')
+local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2.2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
+local hall = tree:add({name = 'hall lamp', position = m.vec3(4, 3, 0), rotation = m.fromEuler(m.vec3(-math.pi / 2, 0, 0))})
+hall:addComponent('light3d', {type = 'point', intensity = 900, range = 15, profile = 'lamps/wall-washer.ies'})
 ```
 
-### OpenEXR images
+A glTF file of `EXT_lights_ies` places profiled lights on its nodes, which a [model](models.md#cameras-and-lights-of-a-file) turns into lights of its nodes.
 
-Many panoramas of high dynamic range come as OpenEXR `.exr` files. No device reads OpenEXR, so the build of an app converts each one into a KTX2 texture of the same name in the folder `prepared/<platform>/` of the build folder of the app, `skies/harbor.exr` into `skies/harbor.ktx2`, and the app loads that texture, which its package carries at the path of the image. The model tool `haylen-model` of the desktop SDK does it whenever the app builds, runs, serves or makes a release, and the development server does it again whenever a run saves the image. The texture holds the linear light of the image as half floats, with mip levels that average the light, in a KTX2 file whose levels Zstandard compresses. A profile of `textures` that a rule gives the image encodes it into the formats of the profile instead, such as `astc` or `uastc`, as [encoding textures](../graphics/rendering.md#encoding-textures) explains. The package of the app carries the texture and leaves the image out.
+## Lights of nodes
 
-The conversion reads the first part of the file. Its channels `R`, `G` and `B` give the color and `A` the alpha, which is 1 without it. An image of the luminance `Y` alone is gray, and an image of luminance and chroma comes back to its colors. A file that declares the chromaticities of other primaries, such as those of ACES, moves its light to the primaries of sRGB, and adapts its white point to the white of sRGB. A value that is not a number or is infinite, an image without those channels, an image of deep samples, an image longer than 16384 pixels on a side and an image whose texture would take more than the 1 GiB of a texture stop the build with a sentence that names the file.
-
-```lua
-local assets = require('haylen.assets')
-
--- The build converted `content/skies/dusk.exr` into `content/skies/dusk.ktx2`.
-local dusk = assets.texture('skies/dusk.ktx2', {filter = 'linear'})
-world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = dusk})
-```
-
-A texture that loads the `.exr` file itself fails with a sentence that names the `.ktx2` texture to load instead. An image converts again only when it, its profile or the model tool changed.
-
-A cube sky comes from a KTX2 file of six faces, such as one that a tool of textures saved in half floats, which the asset `texture` loads as a cube with the levels it holds.
+A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` and `EXT_lights_ies` extensions of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.
 
 ```lua
-local courtyard = assets.texture('skies/courtyard.ktx2', {filter = 'linear'})
-world.environment = lighting3d.newEnvironment({sky = 'cube', texture = courtyard})
-```
-
-## Ambient light
-
-The option `ambient` picks where the soft light from every side comes from:
-
-| Ambient | Light |
-| --- | --- |
-| `sky` | The sky itself, so a blue sky tints the shadows blue and a sunset warms them. The default. |
-| `color` | The `ambientColor` from every side. |
-| `hemisphere` | A gradient from the `ambientColor` above to the `groundColor` below, as the open sky over a field. |
-| `harmonics` | The nine spherical harmonics of the `ambientHarmonics`, such as the light of a room that a runtime of augmented reality estimates, which the views of its session take by themselves, as the [guide of augmented reality](../xr/augmented-reality.md#the-light-around-the-person) explains. |
-
-The `ambientIntensity` scales the ambient light and the `reflectionIntensity` scales the reflection, apart from each other and from the background, so an artist can dim the reflections of a scene without darkening it. The ambient light of a `color` or `hemisphere` environment does not take the `intensity` of the sky, so the sky and the fill light of a scene are set apart. The occlusion texture of a material and the ambient occlusion of the screen darken this light in creases, as they darken the light of ambient and hemisphere lights.
-
-## Reflections
-
-A surface mirrors the sky around it by its roughness. A mirror shows the sky sharp, and a rough surface shows it blurred, since its microscopic facets spread the light that reaches it. The share of the sky that a surface sends to the eye grows at grazing angles, as the edge of a lake mirrors more of the sky than the water under your feet. The renderer reads that share from a table of the reflection of GGX that the engine embeds, by the roughness and the angle of the view, and the clear coat of a material mirrors the sky once more at the roughness of its coat.
-
-### The reflection environment of a material
-
-A material can mirror an environment of its own instead of the environment of its view. Its `reflectionEnvironment` takes the place of the environment of the view for the reflections of the surface and for the sky that shows through a transmissive surface, while the ambient light stays that of the view. A car in a showroom mirrors the soft lights of the studio while the sun of the scene lights it, and a gem mirrors a bright studio that the scene around it does not show. The renderer bakes the environment of a material once, as it bakes the environment of a world, and every material that names the same environment shares that bake. The reflection environment reaches only a material that shows a sky, so a material of a [model](rendering.md#models-of-a-material) that reflects none raises an error unless it has an [environment mapping](rendering.md#environment-mapping).
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-local lighting3d = require('haylen.lighting3d')
-
-local studio = lighting3d.newEnvironment({sky = 'studio', reflectionIntensity = 1.5})
-local paint = graphics3d.newMaterial({
-    baseColor = '#B3261E',
-    metallic = 0.6,
-    roughness = 0.2,
-    clearcoat = 1,
-    reflectionEnvironment = studio,
-})
-```
-
-## Backgrounds
-
-The `background` of an environment is what a view that clears to `'environment'` shows behind its surfaces. It takes its own `blur`, from 0, sharp, to 1, as blurred as the roughest reflection, its own `intensity` and its own `rotation`, a quaternion that turns the background before the rotation of the sky turns it. A product shot keeps a sharp studio in the reflections of a watch and a soft blur behind it, so the eye stays on the watch.
-
-```lua
-local environment = lighting3d.newEnvironment({
-    sky = 'studio',
-    background = {blur = 0.6, intensity = 0.4},
-})
-```
-
-## Environments on nodes
-
-A scene built of [nodes](nodes.md) gives its world an environment through the `environment3d` component, so the sky lives in the scene with everything else. The node that holds the component turns the sky: the whole rotation of the node turns the sky after the `rotation` of the environment, and the views turn the sky as they read it, so turning the node never bakes. The first component of a tree whose node is on and that holds an environment wins, so a scene switches from day to night by turning one node off and another on. Once no component is on, the world has no environment again.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-local lighting3d = require('haylen.lighting3d')
-local m = require('haylen.math')
-local nodes3d = require('haylen.nodes3d')
-local scene = require('haylen.scene')
+local tween = require('haylen.tween')
 
 local tree = nodes3d.tree(scene.world(self))
-local day = tree:add({name = 'day', rotation = m.fromAxisAngle(m.up(), 1.2)})
-graphics3d.setEnvironment(day:addComponent('environment3d'), lighting3d.newEnvironment({sky = 'procedural'}))
+local cart = tree:add({name = 'cart', position = m.vec3(-4, 0, 0)})
+local lantern = cart:add({name = 'lantern', position = m.vec3(0, 1.5, 0)})
+lantern:addComponent('light3d', {type = 'point', color = {r = 1, g = 0.7, b = 0.4, a = 1}, intensity = 30, range = 6})
+tween.to(cart, 3, {x = 4})
 ```
 
-The render world keeps that rotation in its `environmentRotation`, a quaternion, which an app also sets itself, so two worlds that share one environment show its sky turned apart. A camera with an environment of its own takes the `rotation` of that environment alone.
+In C++, `Graphics3DPlugin::getLightType` names the component type, and `Graphics3DPlugin::setLight` and `Graphics3DPlugin::getLight` give a component the `RenderWorld3D::LightOptions` it shines with and read them, with the errors of `RenderWorld3D::addLight`.
 
-## Skies captured from the scene
+## Lights that cast shadows
 
-A sky can come from the scene itself, so a shiny car in a garage reflects the walls, the lamps and the open door around it instead of a sky far away. The function [`graphics3d.captureSkyAsync`](../lua-api/graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws the world six times in the next frame from the position of a camera, once along each axis of the world with a field of view of 90 degrees, into images of half floats, and the environment becomes a `faces` sky of those images with its other options as they were. The views of the capture keep the settings of the camera, such as its layers, its clear and its near and far planes, and leave out its turn, its exposure, its post chain with the tone mapping, its effects of the screen and its antialiasing, so the faces hold the light of the world as the views that read the environment take it. The promise answers with the environment once it holds the faces, and the next frame bakes them as it bakes every sky.
+A directional, spot or point light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits a particle or an object of the user interface. Blended and transmissive surfaces cast lighter shadows tinted by what they let through, as [Shadows of transparent surfaces](#shadows-of-transparent-surfaces) explains. The `shadowIntensity` of a light softens all of its shadows, the `shadowFaces` of a material picks the faces that cast, and an instance with `shadowOnly` casts its shadow without drawing, as [Shadow casting](#shadow-casting) explains. A light whose `shadowMethod` is `'volume'` casts the shadows of the meshes made with `shadowVolume`, and one whose method is `'planar'` flattens every caster onto its `shadowPlane`, such as a floor, as [Planar shadows](#planar-shadows) explains.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1), castsShadows = true})
+local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 3, 0), range = 12, outerConeAngle = 0.5, castsShadows = true})
+local window = world:add({mesh = pane, materials = {glass}, castsShadows = false})
+```
+
+A light that casts shadows takes these options:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `shadowMethod` | `'map'` | How the light casts: `'map'` through the shadow atlas with the filters below, `'volume'` through stencil volumes for hard shadows exact to the pixel, or `'planar'` flattened onto `shadowPlane`, the cheapest. [Shadow volumes](#shadow-volumes) compares them. |
+| `shadowPlane` | the plane `y = 0` | The plane that planar shadows fall on, with its front side toward the light. |
+| `shadowCascades` | `4` | The cascades of a directional light, from 1 to 4. Each cascade covers a part of the view, the nearest ones in more detail, so more cascades keep near shadows sharp up to a long distance. |
+| `shadowDistance` | `50` | The distance from the camera in meters where the shadows of a directional light fade out. A shorter distance gives sharper shadows. |
+| `shadowBias` | `1` | How far each point moves toward the light before it looks up its shadow, in texels of the shadow map. |
+| `shadowNormalBias` | `1` | How far each point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light. |
+| `shadowFilter` | `'pcf'` | How the edges of the shadows soften: `'pcf'` for an even edge a few texels wide, `'pcss'` for an edge that softens away from the caster as a light of a real size casts it, and `'vsm'` or `'evsm'` for an even soft edge as wide as `shadowBlur`. [Shadow filters](#shadow-filters) compares them. |
+| `sourceRadius` | `0.05` | The radius in meters of the source of a spot or point light, which widens the penumbra of `'pcss'`. |
+| `sourceAngle` | `0.0093` | The angle in radians that the source of a directional light covers in the sky, the size of the sun by default, which widens the penumbra of `'pcss'`, up to 0.5. |
+| `shadowBlur` | `2` | The radius in texels of the blur of the moments of `'vsm'` and `'evsm'`, from 0 to 8. |
+| `shadowIntensity` | `1` | How much light the shadows hold back, from 0 for none to 1 for all the light that a caster blocks. |
+
+The biases keep a surface from shadowing itself, which shows as stripes or dots, called shadow acne. Raise them when acne shows, and lower them when shadows start a little away from the objects that cast them. A spot light that casts shadows keeps its `outerConeAngle` below a right angle, since one shadow map covers its cone. [How a view draws shadows](#how-a-view-draws-shadows) explains how views draw shadows.
+
+A directional, spot or point light whose `contactShadows` is `true` also takes the contact shadows of the views whose cameras name the effect `contactShadows`: the short shadows where surfaces meet, which the texels of a shadow map are too coarse for, for the first three such lights of a view, as the [post-processing guide](post-processing.md#contact-shadows) explains.
+
+```lua
+local lamp = world:addLight({type = 'point', intensity = 60, position = m.vec3(0, 1.5, 0), range = 6, contactShadows = true})
+```
+
+A directional, spot or point light whose `lensFlare` is `true` shows the flare of a lens in the views whose cameras name the effect `lensFlares`, as the [post-processing guide](post-processing.md#lens-flares) explains.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -0.4, -1), lensFlare = true})
+```
+
+A directional, spot or point light whose `lightShafts` is `true` casts the rays of light through a hazy air in the views whose cameras name the effect `lightShafts`, as the [post-processing guide](post-processing.md#light-shafts) explains.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0.2, -0.15, 1), lightShafts = true})
+```
+
+## The lights that a view takes
+
+A view lights its surfaces with the lights of its world that can reach what it sees, at most the light budget, the key `lights` of the `graphics3d` section of `haylen.json`, from 1 to 2048 and 1024 by default, which [`graphics3d.maxViewLights`](../lua-api/graphics3d.md#graphics3dmaxviewlights) returns. It skips the lights whose `visible` is `false`, and the point, spot and rectangle lights whose range, a sphere around their position, lies outside the frustum of its camera, since they cannot light anything it shows. When more lights remain than a view takes, it keeps the directional, ambient and hemisphere lights first, then the point, spot and rectangle lights that shine strongest at the camera, by their intensity, times the area of a rectangle, over the square of their distance from it, and cuts the rest. The [statistics](../tools/developer-tools.md#statistics) count the lights that the views of a frame took as `lights3D` and those they cut as `lightsCut3D`, so a scene that loses lights shows it.
+
+A surface does not loop over every light of its view. The view splits what its camera sees into clusters, 16 tiles across its image by 9 down by 24 slices of depth that grow with the distance from the camera, and lists in each cluster the point, spot and rectangle lights whose spheres of light reach it. On the [modern tier](post-processing.md#tiers) of a device with compute, the job system finds the box of clusters that the sphere of each light reaches with the rest of the work of the view, and three dispatches of the compute programs of the shader package `clusters3d` list the lights of each cluster on the GPU before the passes of the frame: one counts the lights of each cluster, one places the list of each cluster after the one before it, and one writes each list. So only the boxes of the lights travel to the GPU, and the frame thread never walks the clusters. A device without compute lists them on the job system instead, and both list the same lights of each cluster in the same order. A surface then reads the directional, ambient and hemisphere lights and only the lights of its own cluster, so a hundred small lamps over a street cost each pixel the few lamps near it. The clusters reach as far as the farthest light reaches along the camera, and a surface beyond them takes no point or spot light. Each light takes 64 bytes, and each cluster lists its lights in 16 bits each. On the [modern tier](post-processing.md#tiers) the lights and the lists lie in [storage buffers](../graphics/rhi.md#storage-buffers), and on the portable tier, WebGL2 and OpenGL ES 3.0 among them, in one data image of floats that the surfaces read texel by texel, the table of [rectangle lights](#the-lights-of-a-world) in its first 8 rows, the samples of the [light profiles](#light-profiles) of the world in the next 2 rows, the lights in the next 8 rows and the lists under them, two words of 32 bits to a texel as four halves of 16 bits. The table lies in a storage buffer of its own on the modern tier, and the samples of the profiles lie before the lights in their storage buffer, written only in a frame where the profiles of the world changed. So the lights, their lists and the table take one texture unit of a surface on the portable tier and none on the modern tier, which leaves the units for the shadows and the maps of materials. The [transmittance map](#shadows-of-transparent-surfaces) and the moments of the variance filters lie in two layers of one image over the shadow atlas, so they take one unit together. The largest lit surface, a transmissive one with every texture of its material, shadows with both soft filters, the light of the screen and the reflection cube of an [environment](environment.md), reads 15 textures on the portable tier, and 16 with the texture array of the [layers of its material](materials.md#layers-of-materials), within the 16 texture units that WebGL2 promises. A view whose 2048 lights each reach every cluster still lists them in 3463 rows of 1024 words in a storage buffer and in 1750 rows of the data image, within the 2048 rows that every device holds. A view writes its lights and its lists only in a frame where its camera or its lights changed, and only the lights it took, so a still view sends them only once.
+
+The GPU test `GpuRenderer3DTest.LightsEveryPixelWithTheLampsOfAGridThroughItsClusters` lights a floor with 256 lamps on the points of a grid of 10 by 10 by 10 and checks that every pixel takes the light of every lamp that reaches it, on every graphics API, and `GpuRenderer3DTest.ListsTheLightsOfClustersOnTheGpuAsTheCpuDoes` checks that the compute programs list the words of the CPU to the bit on every graphics API with compute. The row `lights-1000 turning` of the render benchmark lists the clusters again in every frame, and the rows of the light clusters of the `algorithm` benchmark show the work that compute takes off the CPU. The row `lights-1000` of the [render benchmark](../tools/benchmarks.md) draws 768 boxes under 1000 lamps that the view takes all of. On Mesa lavapipe, the Vulkan rasterizer of the CPU, on a shared Linux machine of 16 cores, a frame of that row took from 143 to 224 ms of GPU time with all 1000 lamps, while the same boxes under the sun alone took from 50 to 93 ms, as the load of the machine changed between the runs.
+
+## How a view draws shadows
+
+A view draws the shadows of its lights that cast them into tiles of one shadow atlas, a depth image of 4096 by 2048 texels, half of that on a device whose images are smaller. Each tile holds the depth of the casters as a light sees them, and a lit surface compares its own depth with it to know whether the light reaches it.
+
+- The first directional light of a view that casts shadows takes its cascades in the left half of the atlas, each a tile of 1024 by 1024 texels. The cascades split the view from its near plane to the shadow distance of the light, the near ones short and the far ones long, so the shadows close to the camera keep their detail. Each cascade covers its part of the view only where what the view holds lies: inside the square of the sphere around that part, whose size stays the same as the camera turns, each side of the cascade shrinks to the rectangle where the part of the view meets the boxes of the instances that the camera sees, in whole steps of the fourth root of 2, and the rectangle moves by whole texels, so the edges of the shadows hold still while the camera moves. A cascade over a town under a low sun, whose part of the view reaches far above the roofs, then spends its texels on the town, so the long shadows of a low sun keep their detail. The depth of a cascade still reaches back to every caster between the light and its part of the view, wherever it stands. The last tenth of each cascade blends into the next one, and the last tenth of the shadow distance fades to full light.
+- Each spot light that casts shadows takes a square tile in the right half of the atlas through a perspective as wide as its cone, and each point light takes six of them, the faces of a cube around it, each a perspective of a right angle. The side of a tile follows how much of the screen the light covers: the diameter in pixels of the sphere that its light reaches, as the view sees it, rounded up to a power of 2 from 64 texels up to 1024 for a spot light and 512 for a face of a point light, half of each on a device whose images are smaller. A light whose sphere holds the camera takes the largest tile. A tile keeps its side until the light covers 15 percent more than it or less than half of it, so a light that moves a little never resizes its tile. While the tiles cover more than the right half, the largest of them halves, so the lights that the views see largest give up texels first. A view shadows up to 128 tiles, such as 100 spot lights, or 21 point lights and 2 spot lights.
+
+Other lights that ask for shadows, such as a second directional light or a light past the last free tile, light the view without them. A surface first reads nine depths of the tile around its point to find the casters in front of it. A point without a caster in reach takes all the light at once. Otherwise the mean distance of those casters from the point and the size of the source of the light give the penumbra by similar triangles, so a shadow is sharp where its caster meets the surface and softens away from it, as a real light casts it. At the contact the surface takes one comparison of depths of the GPU, the blend of the comparisons of four texels, an edge about one texel wide. As the penumbra widens, that comparison blends into nine of them weighted into a tent five texels wide around the point, so the edge fades over its texels as a soft penumbra and never shows their steps. A light whose source has no size casts the sharp edge at any distance. The atlas takes a depth format whose comparisons the device blends, which every graphics API of the engine has. Before it looks, each point moves toward the light by the `shadowBias` of the light, in texels, and each lookup compares the depth that the plane of the surface has at its own place in the tile, from the slope of that plane as the light sees it, so a surface at any angle to the light never shadows itself inside the tent. The lookups also move along the normal of the surface by half a texel times the `shadowNormalBias`, which grows with the sine of the angle between the surface and the light, for a curved surface that leaves its plane inside the tent, while the depth they compare stays where the point is. So a shadow keeps the length that its caster gives it, even under a sun a few degrees above the horizon, and a surface that faces the light keeps its shadows right at the objects that cast them. A spot or point light measures its texels at the distance of each point, so its tiles take the same filter and biases in their own texels.
+
+The atlas keeps the tile of each spot and point light from frame to frame and draws it again only when what it shows changes: a caster in it that moves, appears, leaves, changes its mesh or its material or stops casting, a light that moves, turns, changes its cone, its range, its filter or its blur, or a tile that takes another side or another place. A change that the tile does not show, such as the color or the intensity of the light, draws nothing, and no timer ever draws a tile again. Every view of a world shares the tiles of its lights, at the side that the view that sees the light largest asks for. So a hundred spot lights over a still scene cost their tiles once, and a frame then draws only the tiles of the lights whose casters move. The cascades of the sun follow the camera, so they draw in every frame.
+
+The frame thread draws the tiles that changed in one pass before the first view, clearing each tile before its casters draw, and the cascades of each view in one pass right before the view, so every view reuses one atlas. The views choose their tiles and their casters on the job system with the rest of their work, and the [statistics](../tools/developer-tools.md#statistics) count the tiles that a frame drew as `shadowTiles3D` and the tiles that the atlas kept without a draw as `shadowTilesCached3D`. A device that samples no depth image draws its views without shadows and says so once in the log.
+
+### Shadow filters
+
+Each light picks the filter of its shadows in `shadowFilter`, and each filter is a variant of the programs of the views, so a view pays only for the filters of the lights it takes. The soft filters need the `softShadows` feature of `graphics3d.features`.
+
+| Filter | What it draws | What it costs |
+| --- | --- | --- |
+| `pcf` | The percentage-closer filter above: an edge about a texel wide where the caster meets the surface, which widens with the size of the source of the light to the tent of nine blended comparisons, a few texels of its tile, away from the caster. | A search of nine depths for each point, then one comparison at a contact or the nine of the tent, and none where no caster is in reach. The default. |
+| `pcss` | Percentage-closer soft shadows: an edge that starts sharp where the caster meets the surface, as with `pcf`, and keeps softening past the tent as the surface gets farther from the caster, as wide as a light of a large size casts it. | A search of 16 lookups for the casters around the point, then 16 comparisons over the penumbra, turned by a noise of the pixel so the steps of the disk blur away. |
+| `vsm` | Variance shadow maps: the tile keeps the mean and the mean square of the depths, blurred by `shadowBlur` texels, and a surface takes the light that the bound of Chebyshev gives for its depth, an even soft edge of any width. | One blended lookup for each point, and two passes of blur for each tile that draws. |
+| `evsm` | Exponential variance shadow maps: the moments of depths warped by an exponential up and down, which let less light leak where casters stand over each other than `vsm` does. | As `vsm`, with four moments in place of two. |
+
+The size of the source of the light sets the penumbra of `pcf` and `pcss`: `sourceRadius` in meters for spot and point lights, 0.05 by default, and `sourceAngle` in radians for a directional light, 0.0093 by default, the size of the sun in the sky. A size of 0 casts hard shadows. The variance filters keep their moments in an image of half floats that lies over the atlas at half its size, which they draw into and blend between texels. The `vsm` filter keeps each of its two moments in two half floats, the half float nearest to it and what that half float misses, since its variance is the small difference of two close moments, which one half float would lose over the depth of a cascade. The `evsm` filter warps its depths into moments far apart, which half floats hold as they are. A device that draws into no image of half floats that it also filters draws the lights of those filters with `pcf` and says so once in the log.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
-local lighting3d = require('haylen.lighting3d')
 local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 
-local probe = graphics3d.newCamera({position = m.vec3(0, 1.2, 0)})
-local garage = lighting3d.newEnvironment()
-graphics3d.captureSkyAsync(world, probe, garage, {resolution = 128}):next(function(environment)
-    car.camera.environment = environment
-end)
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+world:addLight({type = 'spot', intensity = 40, range = 8, position = m.vec3(0, 3.5, 0), castsShadows = true, shadowFilter = 'pcss', sourceRadius = 0.1})
+world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true, shadowFilter = 'vsm', shadowBlur = 3})
 ```
 
-A capture costs six views in one frame, so an app captures again only when the scene around the probe changes, such as when a door opens. The C++ function is `Renderer3D::captureSky` of `haylen/3d/graphics/Renderer3D.hpp`, which takes the same world, camera, environment and options and calls its callback with an empty sentence once the environment holds the faces.
+### Shadows of transparent surfaces
 
-## How the renderer bakes an environment
+Glass, water, a window of colored glass and smoke let some of the light through, so their shadows are lighter than the shadow of a wall and take their color. The atlas has a transmittance map next to it, an image of half floats at half its size with the same tiles, which holds for every texel the share of each color of the light that the transparent casters in front of it let through and the depth of the nearest of them. A blended surface lets through the share of the light that its alpha leaves uncovered, and a lit surface with `transmission` above 0 lets through its transmission tinted by its base color, less what its metallic share and its reflection at a head-on view keep back, and dimmed by its `attenuationColor` over its `thickness` when its refraction is not `'thin'`. So a red glass casts a red shadow, a clear glass a pale one, smoke a soft gray one and a window of half alpha half a shadow. The casters of a tile multiply what they let through, so two panes of glass let through less than one, and their order does not matter.
 
-The renderer turns each environment into three things the first time a view draws it and after each change of its sky:
+Opaque, masked and hashed surfaces still cast their depth into the atlas, which no light passes, and a transparent surface casts nothing there, so a lit surface takes the light that the atlas gives it and then the share of the transmittance map, but only where the surface lies behind the transparent casters, so the glass never tints itself or what stands in front of it. Each tile of a light draws the map only when transparent casters stand in it, and a tile without them reads nothing more. The shadows of opaque casters keep the filter of their light, and the map gives the edges of transparent casters a blend of four of its texels. A material with `overlay` casts nothing. A device that draws into no image of half floats that it also blends casts the shadows of transmissive surfaces as opaque ones and those of blended surfaces not at all, and says so once in the log.
 
-- A cube of the sky in half floats, with faces of `resolution` pixels, 256 by default, a power of 2 from 16 to 2048.
-- A cube of the reflection, whose mip levels hold the sky filtered by the reflection of GGX at a roughness that grows with each level, so a surface reads its reflection in one lookup.
-- The ambient light as nine spherical harmonics, a few numbers that describe a blurred sky, which the surfaces read without a texture.
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
 
-A bake draws a few dozen small passes in one frame. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the rotation, of the intensities or of the background applies at once without a bake. A change of the ambient light of `color` or `hemisphere` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
-
-A device that draws, filters or makes the mip levels of no images of half floats draws its views without their environments, and the log says so once.
-
-## Environments from C++
-
-The C++ type is `lighting3d::Environment3D` of `haylen/3d/lighting/Environment3D.hpp`. Its options are a plain struct, and `Environment3D::create` checks them with the sentences that the [reference](../lua-api/lighting3d.md#errors) lists.
-
-```cpp
-#include "haylen/3d/graphics/RenderWorld3D.hpp"
-#include "haylen/3d/lighting/Environment3D.hpp"
-
-using haylen::lighting3d::Environment3D;
-
-Environment3D::Options options;
-options.sky = Environment3D::Sky::Procedural;
-options.ambient = Environment3D::Ambient::Hemisphere;
-options.ambientColor = haylen::math::Color::fromHex(0x9DB8D9FF);
-options.groundColor = haylen::math::Color::fromHex(0x4A4036FF);
-world.setEnvironment(Environment3D::create(options));
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true})
+local redGlass = graphics3d.newMaterial({baseColor = {r = 1, g = 0.2, b = 0.2, a = 1}, transmission = 1, roughness = 0.05})
+local smoke = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.5, g = 0.5, b = 0.5, a = 0.4}, alphaMode = 'blend'})
 ```
 
-A camera takes an environment of its own in its field `environment`, and `Camera3D::Clear::Environment` shows its background.
+### Caustics
 
-The 3D graphics plugin holds the `environment3d` component type, which `Graphics3DPlugin::getEnvironmentType` returns, and `Graphics3DPlugin::setEnvironment` gives a component its environment. `RenderWorld3D::setEnvironmentRotation` turns the sky of one world.
+A glass ball, a lens or a bottle of water bends the light that crosses it, so the light gathers into bright lines and spots on the table behind it. These bright patterns are caustics. A material with `caustics` set to `true` focuses the light that it lets through this way, on the modern tier of the [tiers](post-processing.md#tiers). When its transparent casters draw the transmittance map, each pixel bends the ray of the light into the volume by the `ior` of the material at the normal of the surface, carries the narrow beam that the pixel takes to the depth that the atlas keeps behind it, and compares the size of that beam with the size of the straight one. Where the bent rays meet, the beam narrows and the share of light in the map rises above 1, so the shadow of the glass turns brighter than the light around it. Where the rays part, the share falls. A beam focuses at most 8 times, because the rays of a light of real size never meet at one point.
 
-```cpp
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+Only a volume bends the light, so a material with the refraction `'thin'` or a `thickness` of 0 focuses nothing, and the normals of the mesh shape the caustics, so a smooth sphere gathers the light into one spot and a faceted one into a pattern of facets. The caustics read the depth behind the glass from the tile of the light: the depths of the atlas, or for the lights whose shadow filter keeps moments, `'vsm'` and `'evsm'`, the first moment of the tile before its blur, which is the mean depth of what lies behind each pixel. The portable tier tints the shadows without focusing them and says so once in the log. The caustics draw through caster variants of their own, which the feature `transmission` of `graphics3d.features` keeps, so a material without `caustics` pays nothing for them.
 
-haylen::graphics3d::Graphics3DPlugin& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
-const haylen::nodes::Component component = node.addComponent(graphics.getEnvironmentType());
-graphics.setEnvironment(component, Environment3D::create(options));
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local lens = graphics3d.newMaterial({transmission = 1, ior = 1.5, roughness = 0, refraction = 'sphere', thickness = 0.2, caustics = true})
+local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.2, widthSegments = 48, heightSegments = 24}))
+```
+
+### Shadow intensity
+
+A shadow of a real light is rarely black, since the sky and the walls around it light what it hides. The `shadowIntensity` of a light says how much of its light its shadows hold back, from 1, the default, which holds back all the light that a caster blocks, to 0, which casts no shadow at all. A value between them lets that share of the light through, so the sun of an overcast day casts soft gray shadows at 0.6 while the fill light of a stage keeps its shadows at 0.3 and never doubles the shadow of the key light. The intensity weighs the shadows of the shadow map, the transmittance map, the stencil volumes, the planar shadows and the contact shadows of the light alike, and a change of it draws no tile of the atlas again.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true, shadowIntensity = 0.6})
+local fill = world:addLight({type = 'spot', intensity = 20, position = m.vec3(3, 4, 2), direction = m.vec3(-1, -1, -0.5), range = 12, castsShadows = true})
+fill.shadowIntensity = 0.3
+```
+
+### Shadow casting
+
+Each surface casts the shadows of the lights through the faces that its material names in `shadowFaces`. The default `'auto'` takes the faces that the surface draws, the front faces alone or both faces of a material that is `doubleSided`. The value `'back'` casts from the back faces alone, so a mesh closed on every side casts from the side that faces away from the light, and its lit side never shadows itself however small the biases are. The value `'both'` casts from both faces of a surface that draws only one, such as a roof whose underside the sun sees from below, and `'front'` casts from the front faces of a surface that draws both, such as a leaf that should cast the thin shadow of one side.
+
+An instance with `shadowOnly` draws in no view and casts its shadows as any instance does, while its `castsShadows` is `true`. A character seen from its own eyes keeps the shadow of its body without its body in the way of the camera, and a simple shape stands in for the shadow of a detailed one that casts none. A ray of `world:raycast` reaches a shadow only instance only when it asks for hidden instances.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+local roof = graphics3d.newMaterial({baseColor = {r = 0.6, g = 0.3, b = 0.2, a = 1}, shadowFaces = 'both'})
+local body = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.capsule({radius = 0.3, height = 1.8})), materials = {graphics3d.newMaterial()}, shadowOnly = true})
+```
+
+### Shadow volumes
+
+The `shadowMethod` of a directional, spot or point light picks how it casts its shadows. The default `'map'` draws them through the shadow atlas, soft by the filters above, and two other methods draw hard shadows without the atlas. They take no tile of it and suit a scene that wants sharp shadows at any distance, such as the shadows of a stylized game or of a strong lamp in a dark room.
+
+A light whose method is `'volume'` casts stencil volumes, which give shadows exact to the pixel on every surface, at any distance and with no bias. Only the meshes made with the option `shadowVolume` cast them, since a volume needs a mesh closed on every side, whose every edge joins two triangles that face out. A mesh keeps its shadow volume when it is made: a copy of each triangle with its normal and a thin quad along each edge. Each frame the view draws the volume of each instance that casts shadows, whose faces that look away from the light move away from it, as far as the range of a spot or point light or the `shadowDistance` of a directional light, so the volume holds the space that the mesh hides from the light. The view counts in a stencil image the faces of the volumes that lie behind the surface of each pixel, its back faces up and its front faces down, so a pixel whose count is not 0 lies inside a volume, wherever the camera stands, inside a volume too. That stencil image holds the depth of the G-buffer of the view, which a view with such a light draws. A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made, and its instances cast no volume.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+local crate = graphics3d.newMesh(graphics3d.primitives.box(), {shadowVolume = true})
+world:add({mesh = crate, materials = {graphics3d.newMaterial()}, transform = m.compose({0, 0.5, 0})})
+world:addLight({type = 'point', intensity = 80, position = m.vec3(1, 3, 1), range = 12, castsShadows = true, shadowMethod = 'volume'})
+```
+
+### Planar shadows
+
+A light whose method is `'planar'` flattens every caster onto its `shadowPlane` along the lines from the light and marks the pixels that the flattened casters cover. Only the pixels whose surface lies on that plane take the shadow, so planar shadows fall on a floor or a table and on nothing else, which makes them the cheapest shadows of all, with no mesh to prepare: a skinned or morphed caster casts the shadow of its pose. The front side of the plane faces the light, and a caster that stands under the plane casts nothing that a person would expect, so the plane lies under the casters, such as the ground under a character.
+
+Volumes and planar shadows hold back the direct light of their light through a channel of the occlusion image of the view, which they share with the [contact shadows](post-processing.md#contact-shadows). So a view gives them to its first three lights that take such a channel, and a light that also asks for contact shadows keeps both in its one channel. They need the features `shadows` and `screenEffects` of `graphics3d.features`, and a device that draws no depth image with a stencil casts none of them and says so once in the log. The shadows of transparent surfaces and the filters of the atlas belong to shadow maps alone.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+world:addLight({type = 'directional', direction = m.vec3(-0.5, -2, -0.3), castsShadows = true, shadowMethod = 'planar', shadowPlane = m.plane3d(m.up(), 0)})
 ```

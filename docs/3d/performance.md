@@ -1,0 +1,203 @@
+# ⚡ 3D performance
+
+This guide explains what a frame of 3D costs and how an app draws more in the same time: how to find what holds a frame up, which tool fits which problem, what a view skips by itself, how far instances draw, how surfaces hide others, how thousands of instances move in one call and what reaches the GPU. The [developer tools guide](../tools/developer-tools.md) shows the statistics, the profiler and the captures of the GPU, and the [benchmarks](../tools/benchmarks.md) measure each part of the engine.
+
+## Finding what holds a frame up
+
+Measure before you change anything, on the slowest device that the app supports and in a Release build, since a Debug build runs the code of the engine and the app slower. The time of the frame thread and the time of the GPU tell apart the two kinds of slow frames, because they work side by side and the slower one sets the pace.
+
+- When the GPU time is the larger one, draw the same scene at half the resolution scale. If the frame gets faster, its pixels cost too much: look at the effects of the camera, the resolution, blended surfaces that cover each other and the layers of materials. If it stays the same, its vertices or its shadows cost too much: look at levels of detail, draw distances and the lights that cast shadows.
+- When the frame thread is the slower one, open the profiler. A long `update` is work of the app, such as a loop that moves instances one by one, and a long `render` is work of the views, such as thousands of materials that split the draws.
+
+The counters of 3D in [`debug.stats`](../lua-api/debug.md#debugstats) say what the views did, so a readout of the app shows them next to the time.
+
+```lua
+local debug = require('haylen.debug')
+
+local rendering = debug.stats().rendering
+print(string.format('%d instances drew, %d lay outside the views and %d behind others.', rendering.instances3D, rendering.culled3D, rendering.occlusionCulled3D))
+print(string.format('%d draw calls with %d changes of pipeline and %d tiles of shadows.', rendering.drawCalls, rendering.pipelineChanges3D, rendering.shadowTiles3D))
+```
+
+## Which tool fits which problem
+
+| What the frame has too much of | What helps |
+| --- | --- |
+| Copies of one mesh, such as trees, stones or crates | One [batch](surfaces.md#batches), which draws every copy in one call, or instances that share a mesh and a material. |
+| Many different small meshes | A [pool of meshes](../lua-api/graphics3d.md#meshpool3d), whose meshes share their buffers, so their draws need no change between them. |
+| Triangles far from the camera | [Levels of detail and draw distances](#draw-distances-and-levels-of-detail), and [impostors](surfaces.md#impostors) for whole trees and buildings. |
+| Surfaces that others hide, such as the rooms of a building | [Occluders](#occluders), and the [culling on the GPU](#culling-on-the-gpu) for large batches. |
+| Moving instances | [Bulk moves](#moving-many-instances) from a float buffer, or the [crowds](surfaces.md#crowds) whose clips play in the vertex stage. |
+| Lights that cast shadows | A shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, and `castsShadows = false` on small things. |
+| Pixels | A lower [resolution scale](rendering.md#resolution-scale), a lighter [antialiasing](rendering.md#antialiasing), fewer [effects of the screen](post-processing.md#effects-of-the-screen) and the cheap [models](materials.md#models-of-a-material) `lambert` and `blinnPhong`. |
+| Blended surfaces over each other | The alpha mode `mask` or `hashed`, which hide what lies behind them. |
+| The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, and the [pipelines that compile in the background](#pipelines-that-compile-in-the-background). |
+
+The key `quality` of the `graphics3d` section of `haylen.json` picks a start for a whole app, as [the camera of the app](rendering.md#the-camera-of-the-app) explains, and an app that offers a choice to the person changes its cameras while it runs:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local Quality = {}
+
+Quality.levels = {
+    low = {resolutionScale = 0.75, antialiasing = nil, effects = {}},
+    medium = {resolutionScale = 1, antialiasing = 'fxaa', effects = {'ambientOcclusion'}},
+    high = {resolutionScale = 1, antialiasing = 'temporal', effects = {'ambientOcclusion', 'contactShadows', 'screenReflections'}},
+}
+
+-- Gives the camera the settings of one of the levels.
+function Quality.apply(camera, name)
+    local level = Quality.levels[name]
+    camera.resolutionScale = level.resolutionScale
+    camera.antialiasing = level.antialiasing
+    camera.effects = level.effects
+end
+
+Quality.apply(graphics3d.newCamera(), 'medium')
+```
+
+## What a frame costs
+
+The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, outlines add a pass of their instances and two passes over the part of the view that they reach, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
+
+## What a view skips
+
+A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.
+
+## What reaches the GPU
+
+The renderer keeps the data of every instance of a world on the GPU: its world matrix, the matrix that turns its normals and its tint, in a block of a uniform buffer of the world. The first frame that draws a world sends every instance. Later frames send only the instances that the world lists as changed, so a frame where ten instances moved sends ten blocks, and a frame where nothing moved sends nothing. A world that grows past its buffer takes a buffer twice as large, and a world that no longer exists gives its buffer back.
+
+Each draw binds the block of its instance, the block of the lights of its view, the buffers of its mesh and, when its material changes, the block of the material. The blocks of the view and the material go again after each change of pipeline. The lights of a view lie in a uniform buffer of the view, which takes them again only in a frame where the camera or a light changed, so a frame that moves a light sends one block of lights, as a frame that moves the camera does.
+
+## Draw distances and levels of detail
+
+An instance draws only between its `minDistance` and its `maxDistance`, measured from the camera to the center of its `bounds`, so grass and small props stop drawing far away and a world draws only what a person can see. The defaults, `0` and `math.huge`, draw it at every distance. The counter `distanceCulled3D` of the statistics counts the instances past their draw distances in the last frame.
+
+A mesh with levels of detail, which `lods` of `graphics3d.newMesh` or `meshTools.generateLods` gives it, draws with a simpler level when it covers a small share of the narrower side of the view, the height of a wide view and the width of a tall one, so a phone held upright picks the same levels as one held sideways. The renderer measures that share for each instance in each view, multiplies it by the `lodBias` of the instance and picks the level whose `screenSize` holds it, so a bias above 1 keeps the finer levels longer for a hero object and a bias below 1 moves a crowd to the coarser levels sooner. A level changes only once the share passes its screen size by a margin of 10 percent, so an instance that stands at the edge of a level never flickers between two. The property `lodLevel` reads the level that the instance drew with last, and the counter `lodDraws3D` counts the instances drawn at a coarser level. A shadow casts with the level that the views drew its instance with last, so the shadow matches the surface.
+
+```lua
+local tree = world:add({mesh = treeMesh, materials = {bark, leaves}, maxDistance = 120})
+local statue = world:add({mesh = statueMesh, materials = {stone}, lodBias = 2})
+print(statue.lodLevel) -- 0 while it is large on the screen
+```
+
+## Occluders
+
+An occluder is a shape that hides what lies behind it, such as a wall, a floor between two stories, a house or a large rock, so a camera skips the instances it cannot see through it. The app adds it with `world:addOccluder`, as a rectangle or as a mesh, and draws the wall or the rock itself with instances of its own, so an occluder never reaches the GPU. A rectangle has a `size` in meters on the plane of `x` and `y` of its `transform` and hides from both of its sides. The option `layers` limits an occluder to the cameras whose layers share a bit with its own.
+
+```lua
+local m = require('haylen.math')
+
+local wall = world:add({mesh = wallMesh, materials = {brick}, transform = m.compose({0, 2, -10})})
+local hider = world:addOccluder({transform = m.compose({0, 2, -10}), size = m.vec2(20, 4)})
+print(world.occluderCount) -- 1
+```
+
+The mesh of an occluder comes from the mesh that draws, through `graphics3d.newOccluderMesh`. It keeps only a few triangles of the shape and pulls the surface of a solid a little inward, so the occluder always lies inside what it stands for and never hides more than it. Many occluders share one mesh, such as the houses of one kind in a town.
+
+```lua
+local rock = graphics3d.primitives.icosphere({radius = 3, subdivisions = 4})
+local rockMesh = graphics3d.newMesh(rock)
+local rockShape = graphics3d.newOccluderMesh(rock, {triangles = 100})
+for _, place in ipairs(places) do
+    world:add({mesh = rockMesh, materials = {stone}, transform = place})
+    world:addOccluder({mesh = rockShape, transform = place})
+end
+```
+
+In every frame each camera draws the occluders that cover the most of its sight, at most 128 of them with 32,768 triangles, into a small image of depth on the CPU, spread over the worker threads. It then skips an instance only when the whole sphere around it lies behind that image. A cell of the image counts only where one occluder covers all of it, so nothing that shows past an edge or through a gap is ever lost, while an instance that shows less than a cell of the image, 1 part in 256 of the longer side of the view, may still draw. The image reads nothing from the GPU and nothing from the frame before, so it is right in the first frame, after the camera jumps and on every device. The counter `occlusionCulled3D` of the statistics counts the instances that occluders hid in the last frame.
+
+These rules give the most out of occluders:
+
+- A rectangle hides no more than it covers, so a wall with a door is two or three occluders around the door.
+- Two occluders side by side leave a thin line open where they meet, so the parts of one long wall hide best as one rectangle or one mesh.
+- A thin or holed shape, such as a fence or a tree, hides nothing and is no occluder.
+- A solid hides only from outside, so a camera inside it sees everything. The mesh of a room whose sides face into it hides what lies outside of the room.
+- An instance with an outline and the instances of a pass over every surface show through walls, so occluders never skip them.
+- The views of a group camera and the two eyes of a stereo camera share their draws, so an instance leaves them only when it is hidden from every one of them.
+
+A camera whose `occlusionCulling` is `false` asks no occluder, which saves the test in a view where little hides, such as a map seen from above.
+
+## Culling on the GPU
+
+The CPU tests a batch as one sphere, since going through a hundred thousand copies in every frame costs more than it saves. A device with compute programs and indirect draws tests the copies themselves: a draw of 512 copies or more hands its copies to a compute program, which keeps those that show and writes their count into an indirect draw. So the vertices of a meadow run only for the grass in front of the camera, with one draw call for the whole batch and no work of the CPU for a copy.
+
+Each copy of a large batch goes through these tests:
+
+1. The frustum of the camera, or of the group camera, by the sphere of the mesh around the copy.
+2. The sides of each cascade of the sun, for the copies that cast shadows into it.
+3. The occluders of the view, for opaque and masked surfaces with the default depth test. The view first draws the depth of its largest opaque surfaces, at most 64 of them, such as the walls and the ground, and builds a pyramid of the farthest depth of every part of the view, which tells in a few reads whether anything of a copy shows.
+
+A run of many instances of one mesh and one material takes the third test too, while the CPU tests its frustum. The surfaces that hide copies need no setup, unlike the [occluders](#occluders) of the world, which work on every device and skip whole instances and whole batches before the GPU hears of them. The depth is that of the frame itself, never of the frame before, so a copy that shows is never lost, also in the first frame after the camera jumps.
+
+```lua
+world:setBatch(grass, copies)
+print(debug.stats().rendering.testedCopies3D) -- The copies that the GPU tested in the last frame.
+
+grass.culled = false -- Draws every copy, for a surface whose hook moves the vertices far away.
+camera.occlusionCulling = false -- Keeps the tests of the frustum and leaves out those of occluders.
+```
+
+The sphere of a copy comes from the bounds of the mesh. A surface shader that moves the vertices out of them, such as grass that leans in a strong wind, takes a mesh whose [bounds](../lua-api/graphics3d.md#meshsetboundsbox) hold the whole motion, or a copy may leave at the edge of the view while a part of it still shows.
+
+These draws keep every copy: skinned and morphed meshes, [shells](surfaces.md#shells), [contours](materials.md#contours), blended surfaces, whose copies draw in their order, the shadows of spot and point lights, and the two eyes that draw in one pass. A device without compute programs or indirect draws draws every copy of a batch that the view reaches, with the same image, as the [table of indirect draws](../graphics/rhi.md#indirect-draws) lists for each graphics API.
+
+## Moving many instances
+
+An app that moves many instances each frame, such as a crowd or a field of debris, keeps them in a list of `world:newInstanceList` and moves them in one call with `world:setTransforms`, which reads 16 floats for each instance from a `FloatBuffer`, its world matrix by columns. The engine reads the list in place, so one call crosses from Lua into the engine once and walks no Lua table, instead of once for each instance. Nothing moves when an instance or a matrix is refused, so a mistake never leaves half of a crowd moved.
+
+```lua
+local collections = require('haylen.collections')
+
+local rocks = world:newInstanceList()
+local buffer = collections.newFloatBuffer(16 * 64)
+for index = 1, 64 do
+    rocks:add(world:add({mesh = mesh, materials = {red}}))
+    local base = (index - 1) * 16
+    buffer[base + 1], buffer[base + 6], buffer[base + 11], buffer[base + 16] = 1, 1, 1, 1
+    buffer[base + 13] = index
+end
+world:setTransforms(rocks, buffer)
+```
+
+Bodies of [3D physics](physics.md) and [3D nodes](nodes.md) hand over their transforms as 7 floats each, the position and the rotation, which `world:writeTransforms` reads as they are. Each instance keeps its scale, the one of the last matrix it took, so a crate mesh made at one size and scaled up stays scaled, and the option `scale` places the bodies of a world built at another scale than meters, moving and sizing every instance by the same factor. So one call reads every body into a buffer, one call places every instance from it, and no Lua runs for each body. The bodies at rest hold their transforms, so they cost the GPU nothing. A scene of nodes hands over nothing at all through the [mesh component](render-worlds.md#meshes-of-nodes), as the `STR-008` test of the test project shows with thousands of toys in a bin.
+
+```lua
+local collections = require('haylen.collections')
+local nodes = require('haylen.nodes')
+local physics3d = require('haylen.physics3d')
+
+local nodesWorld = nodes.newWorld()
+local physics = physics3d.world(nodesWorld, {interpolate = true})
+local crates, meshes = physics:newBodyList(), world:newInstanceList()
+for index = 1, 64 do
+    crates:add(physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}}))
+    meshes:add(world:add({mesh = mesh, materials = {red}}))
+end
+local places = collections.newFloatBuffer(7 * 64)
+
+function scene:update()
+    physics:readTransforms(crates, places, 1, true)
+    world:writeTransforms(meshes, places)
+end
+```
+
+## What a world keeps
+
+A world keeps its instances and its lights in contiguous arrays, one entry for each instance at the same place in every array, so the renderer walks them without chasing pointers. A removal moves the last instance or light into the place it leaves, so the arrays stay packed. Each instance also keeps the sphere around it in the world, which the renderer reads to skip what a camera cannot see.
+
+The renderer keeps the data of every instance on the GPU between frames. A world lists the places whose transform or tint changed since the renderer last took them, each place once, so a frame where nothing moved sends nothing to the GPU, and a frame where ten instances moved sends ten. A transform or a tint that an instance already holds is no change, and so is a teleport to the place it holds, so an app that hands over every transform in every frame still sends only the instances that moved.
+
+## Pipelines that compile in the background
+
+A graphics API makes a pipeline for every combination of a surface shader, its variant and the state of its draw, such as the faces it draws, its blending and the samples of the view. The pipelines of the surfaces of the views, of their depth, of their shadows, of their outlines and of their transparency [compile in the background](../graphics/rhi.md#objects) on Metal, WebGPU, Vulkan, Direct3D 12 and the OpenGL drivers that can. So the first frame of a scene starts every pipeline that its views need at once, and no frame waits for a compiler. A draw whose pipeline still compiles is skipped, and a view of a frame that skipped one shows nothing on its destination, keeps no light, exposure or depth from that frame and starts the history of its effects and its antialiasing over, so no frame shows a scene with a surface missing. A tile of the shadows whose casters waited draws again in the next frame, and a capture draws its step again. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until every pipeline is ready, and `isCompilingPipelines` of `graphics3d::Renderer3D` tells whether the last frame waited, from its end until the next frame draws. The statistics count the skipped draws as `waitingDraws3D`.
+
+```cpp
+// In the update of a scene, the views of the frame before still waited for their pipelines.
+const graphics3d::Renderer3D& renderer = engine.getService<graphics3d::Renderer3D>();
+if (renderer.isCompilingPipelines()) {
+    core::Log::info("The 3D views wait for {} draws whose pipelines compile.", renderer.getStats().waitingDraws);
+}
+```

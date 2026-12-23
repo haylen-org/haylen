@@ -631,7 +631,7 @@ end
 
 ### Positional audio
 
-A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. A voice lives in one of two spaces, named by the strings `'plane'` and `'world'`. The plane is the plane of a 2D scene, measured in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, measured in meters, where `position` places a voice. Each space has its own [settings](#audiosetspatializationsettings). The engine updates every positional voice once per frame, after the scenes update. The [audio guide](../audio/audio.md#positional-audio) explains the spaces, the fade models, cones and the Doppler effect.
+A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. A voice lives in one of two spaces, named by the strings `'plane'` and `'world'`. The plane is the plane of a 2D scene, measured in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, measured in meters, where `position` places a voice. Each space has its own [settings](#audiosetspatializationsettings). The engine updates every positional voice once per frame, after the scenes update. The [spatial audio guide](../audio/spatial.md#positional-audio) explains the spaces, the fade models, cones and the Doppler effect.
 
 #### audio.setListener(listener)
 
@@ -773,7 +773,7 @@ radio:component('sound3d'):set('volume', 0.5)
 
 ### Binaural sound
 
-On headphones, a positional voice can sound from around, above and below the listener instead of from the left or the right speaker. The engine plays it through the responses of the ears of a head, one impulse response for each ear and each direction, which turn the sound the way the head, the outer ears and the shoulders turn a sound from that direction: the far ear hears it later and duller, and notches in the highs tell above from below and front from back. The [audio guide](../audio/audio.md#binaural-sound) explains how it works.
+On headphones, a positional voice can sound from around, above and below the listener instead of from the left or the right speaker. The engine plays it through the responses of the ears of a head, one impulse response for each ear and each direction, which turn the sound the way the head, the outer ears and the shoulders turn a sound from that direction: the far ear hears it later and duller, and notches in the highs tell above from below and front from back. The [spatial audio guide](../audio/spatial.md#binaural-sound) explains how it works.
 
 The panning model of a voice decides how it sounds from its place. A voice takes it from the `panningModel` of `audio.play` or of the voice, and otherwise from its bus and the buses above it.
 
@@ -786,11 +786,11 @@ The panning model of a voice decides how it sounds from its place. A voice takes
 
 Only a positional voice on a stereo output plays binaural, and a surround layout always pans to its speakers. At most 16 voices play binaural at once, the loudest by their volume and their distance, and the others that ask for it play as a balance of the ears until they become loud enough. A voice that starts playing binaural takes one block of 64 frames more before it reaches the output, and its place changes without a click.
 
-The engine generates the responses of an average head at the sample rate of the audio the first time a voice plays binaural, so no file is needed. An app or a plugin gives the voices other responses, such as a set that a person measured, with [`audio.setHrtfSet`](#audiosethrtfsetset). A set that ships with the app is a `.hrtf` file of its content, which [`assets.load`](assets.md) reads as the asset type `hrtfSet` into an [`HrtfSet`](#hrtfset), and the [audio guide](../audio/audio.md#binaural-sound) describes the format of the file.
+The engine generates the responses of an average head at the sample rate of the audio the first time a voice plays binaural, so no file is needed. An app or a plugin gives the voices other responses, such as a set that a person measured, with [`audio.setHrtfSet`](#audiosethrtfsetset). A set that ships with the app is a `.hrtf` file of its content, which [`assets.load`](assets.md) reads as the asset type `hrtfSet` into an [`HrtfSet`](#hrtfset), and the [spatial audio guide](../audio/spatial.md#binaural-sound) describes the format of the file.
 
 #### audio.headphones()
 
-Returns whether headphones play the mix, as the platform reports it: `'connected'`, `'disconnected'` or `'unknown'` where the platform does not name the kind of the device that plays, such as a Bluetooth output on most platforms, and on the web. The engine asks again whenever the route changes and whenever the app becomes active, and the [audio guide](../audio/audio.md#binaural-sound) lists how each platform tells it.
+Returns whether headphones play the mix, as the platform reports it: `'connected'`, `'disconnected'` or `'unknown'` where the platform does not name the kind of the device that plays, such as a Bluetooth output on most platforms, and on the web. The engine asks again whenever the route changes and whenever the app becomes active, and the [spatial audio guide](../audio/spatial.md#binaural-sound) lists how each platform tells it.
 
 ```lua
 local audio = require('haylen.audio')
@@ -853,7 +853,7 @@ print(audio.hrtfSet()) -- nil
 
 ### Acoustics
 
-The occlusion and the sends of a voice are members of [`Voice`](#voice), and zones are areas that change the positional voices inside them. The [audio guide](../audio/audio.md#acoustics) explains how occlusion, sends, zones and early reflections work together.
+The occlusion and the sends of a voice are members of [`Voice`](#voice), and zones are areas that change the positional voices inside them. The [spatial audio guide](../audio/spatial.md#acoustics) explains how occlusion, sends, zones and early reflections work together.
 
 #### audio.addZone(options)
 
@@ -1729,7 +1729,7 @@ print(room.tail)
 
 ## EarlyReflections
 
-An `EarlyReflections`, named `haylen.EarlyReflections`, plays the first echoes of a room. The function `audio.newEffect('earlyReflections')` makes one. The [audio guide](../audio/audio.md#early-reflections) explains what the echoes tell the ear.
+An `EarlyReflections`, named `haylen.EarlyReflections`, plays the first echoes of a room. The function `audio.newEffect('earlyReflections')` makes one. The [spatial audio guide](../audio/spatial.md#early-reflections) explains what the echoes tell the ear.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

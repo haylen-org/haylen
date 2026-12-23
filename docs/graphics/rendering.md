@@ -469,7 +469,7 @@ A PNG image is small on disk and takes 4 bytes of memory on the GPU for each pix
 
 A rule gives the images whose asset paths match its pattern a profile, and the first rule that matches an image decides. A rule without a profile keeps its images as they are, such as the icons above. An image that no rule matches reaches the package as it is too.
 
-The texture keeps the path of its image, since the engine tells a texture by its first bytes. So the app loads `backgrounds/harbor.png` on every platform, in development and in a release, and no code changes when a profile does. Only an OpenEXR image changes its suffix to `.ktx2`, as the [lighting guide](../3d/lighting.md#openexr-images) explains.
+The texture keeps the path of its image, since the engine tells a texture by its first bytes. So the app loads `backgrounds/harbor.png` on every platform, in development and in a release, and no code changes when a profile does. Only an OpenEXR image changes its suffix to `.ktx2`, as the [environment guide](../3d/environment.md#openexr-images) explains.
 
 ```lua
 local assets = require('haylen.assets')

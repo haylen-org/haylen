@@ -1,6 +1,6 @@
 # 📖 `haylen.lighting3d`
 
-The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. The [lighting guide](../3d/lighting.md) explains how an environment lights a scene and what a bake costs.
+The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs.
 
 ```lua
 local lighting3d = require('haylen.lighting3d')
@@ -43,14 +43,14 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'faces'`, `'procedural'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/lighting.md#skies) explains. |
+| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'faces'`, `'procedural'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/environment.md#skies) explains. |
 | `color` | `Color` | `'#8C9AA8'` | The sRGB color of a `'color'` sky. |
 | `texture` | `Texture` or `nil` | `nil` | The flat panorama of a `'panorama'` sky, twice as wide as it is tall, or the cube of a `'cube'` sky. |
 | `faces` | list of six `Texture` or `nil` | `nil` | The six square flat textures of one size of a `'faces'` sky, in the order +X, -X, +Y, -Y, +Z and -Z, each what a camera at the middle of the cube sees along the axis of its face with a field of view of 90 degrees, such as the faces that [`graphics3d.captureSkyAsync`](graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws. `nil` takes them away. |
 | `procedural` | table | the defaults of its keys | The procedural sky, which reads and writes as one table: `sunDirection`, a `Vec3` of the way the light of the sun travels, `(-0.3, -0.6, -0.74)` by default, `sunRadius`, the angular radius of the sun in radians, `0.0047` by default, `sunIntensity`, the light of the sun, `64` by default, and the sRGB colors `zenithColor`, `'#3A6FB4'`, `horizonColor`, `'#C9DCEB'`, and `groundColor`, `'#5A5148'`. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
 | `rotation` | `Quat` | identity | The rotation of the whole sky, a quaternion of length one, which turns its ambient light and its reflections with it. |
-| `ambient` | string | `'sky'` | `'sky'`, `'color'`, `'hemisphere'` or `'harmonics'`, where the ambient light comes from, as the [guide](../3d/lighting.md#ambient-light) explains. |
+| `ambient` | string | `'sky'` | `'sky'`, `'color'`, `'hemisphere'` or `'harmonics'`, where the ambient light comes from, as the [guide](../3d/environment.md#ambient-light) explains. |
 | `ambientColor` | `Color` | white | The sRGB color of a `'color'` ambient light, and the color above of a `'hemisphere'` one. |
 | `groundColor` | `Color` | black | The sRGB color below of a `'hemisphere'` ambient light. |
 | `ambientHarmonics` | list of `Vec3` | nine zero vectors | The nine spherical harmonics of the radiance of a `'harmonics'` ambient light in linear light, in the order of their bands and in the units of the sky. |

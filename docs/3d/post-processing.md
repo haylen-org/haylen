@@ -1,0 +1,560 @@
+# 🎞️ 3D post-processing
+
+This guide explains what a view of 3D does with its image after its surfaces drew, and the effects that read the surfaces of the screen: the exposure that follows the light, the tone mapping that brings bright light to the display, the grading of colors, the effects of a lens such as bloom, depth of field and motion blur, the materials of an app that run on the image, and ambient occlusion, contact shadows, reflections and bounced light of the screen. A camera names what its views run, so two views of one world can look different. The [rendering guide](rendering.md) explains the passes before these steps, with the antialiasing and the resolution of a view, and the [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists the options of a camera.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({
+    autoExposure = {},
+    post = {toneMapping = 'agx'},
+    effects = {'ambientOcclusion', 'contactShadows'},
+})
+```
+
+## Automatic exposure
+
+A camera with an `autoExposure` adapts its exposure to its scene, the way an eye adapts as it walks from the sun into a cellar. Every frame, the view measures the average light of its image in stops, the base 2 logarithm of the luminance of each pixel averaged over the view, and moves its exposure toward the one that takes that average to middle gray, a linear light of 0.18, plus the `compensation` of the camera in stops. It moves at most `speedUp` stops each second toward a brighter image and `speedDown` stops each second toward a darker one, in the real time of the frame, so a paused game still adapts, and it stays within `minStops` and `maxStops` of the `exposure` of the camera, or of its physical exposure. The first frame of a view takes its exposure at once.
+
+The exposure of the camera still sets the light that the view draws in, which the image holds in half floats, up to 65504. A scene lit in physical units, such as a sun of 100000 lux, takes a physical camera or an `exposure` that brings its light into that range, and the automatic exposure adapts around it. The view measures its light and moves its exposure on the GPU, in four small passes after it draws, so nothing waits for the GPU. A device that draws 3D views without half floats, as the [view images](rendering.md#light-and-color) say, keeps the exposure of the camera and says so once in the log. An app that redraws only on change keeps drawing while a view adapts.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({autoExposure = {minStops = -3, maxStops = 5, compensation = 0.5}})
+```
+
+## Tone mapping
+
+Light has no top, while a screen shows colors from black to white. The tone mapping of a camera is the curve that takes the light of its view, after the exposure, to the colors of the screen, as the last step of the view before its image covers the destination. Without a curve, every light above 1 clips to the same flat color, so a surface lit far above white loses its shading and ends in a hard edge where its light falls below 1 near its terminator. A curve rolls bright light off toward white, so the shading of such a surface fades across it.
+
+The `toneMapping` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera picks the curve:
+
+- `'agx'`, the default, keeps the hues of dim and middle light and rolls bright light smoothly toward white, so a bright colored light turns paler rather than more saturated, as film and the eye see it. Its `agxLook` grades it further: `'base'` as it is, `'punchy'` with more contrast and saturation, and `'golden'` with warm highlights and calmer colors.
+- `'aces'` gives more contrast and warmer, more saturated highlights, the look of many films and games.
+- `'reinhard'` compresses each channel of the light so that the `whitePoint` of the post chain, 4 by default, reaches white, a soft and even curve that rolls bright colors toward white. It clips the light above the white point, so the white point is the brightest light that the view keeps.
+- `'cineon'` follows the curve of a film print, with deep shadows and soft highlights.
+- `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
+- `'none'` keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it. It clips the light at 1, unless the view writes `linear` colors, which keep the light above 1 for a render target of floats.
+
+The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. A surface whose colors must show as they are written inside a toned view, such as a label, a screen or a marker of an interface in the world, takes a material without tone mapping, as [Surfaces without tone mapping](#surfaces-without-tone-mapping) explains. The UI and the canvases of 2D keep their exact colors over and under the views, unless a canvas of 2D asks for a curve of its own with its [`toneMapping`](../2d/graphics.md#high-dynamic-range), which takes the same curves from the shader library of graphics.
+
+### Surfaces without tone mapping
+
+A material whose `toneMapped` is `false` keeps its light out of the exposure, the grading and the curve of its view. Its surfaces draw after every other surface of the view, in the order of their queues, into a layer of their own in the pass `haylen-untoned3d-pass`, and the output of the view lays that layer over the toned image by its alpha, in the colors of the output. An unlit base color of `#E8402A` thus shows as `#E8402A` whatever the camera does to the rest of the view, as the labels, screens and markers of an interface in the world need.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+-- A sign whose red stays the red of the brand under any exposure and curve.
+local sign = graphics3d.newMaterial({model = 'unlit', baseColor = m.color('#E8402A'), toneMapped = false})
+```
+
+Such a surface still tests and writes the depth of the view, so the surfaces in front of it hide it and it hides the surfaces behind it. It takes no effect of the screen, no effect of the post chain, such as bloom or depth of field, and no jitter of the antialiasing, so its edges hold still while the antialiasing gathers frames and it stays out of the reactive mask of an upscaler, and the output filters its layer where the view scales its resolution. A lit surface without tone mapping takes the light of its world without the exposure, so it suits the lights of a scene in the units of the screen, and a material without tone mapping lets no light through, so a transmission above 0 raises `A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.`. A view that draws such surfaces draws each eye of a pair of eyes in a pass of its own.
+
+### Displays of high dynamic range
+
+A display of high dynamic range shows light brighter than the white of standard content, such as the sun, a lamp or a glowing sign, up to its headroom, the brightest light it shows as a multiple of that white, which [`haylen.display`](../lua-api/display.md) tells. An app asks for a window of extended range with `window.dynamicRange` of `haylen.json`, and where the GPU device makes swapchains of extended range, as the [RHI guide](../graphics/rhi.md#extended-range) lists, each curve takes the light of a view on the screen up to the headroom of the display of the window instead of up to white. Every curve keeps the darks and middle gray where standard range puts them and gives the room up to the headroom to the bright light, so a scene looks the same on both kinds of display and only its highlights shine brighter. `'agx'` keeps the shape of its curve over the range of the display, so its middle gray moves by a few hundredths at most. `'aces'` and `'cineon'` scale the light so middle gray reaches the same color. `'reinhard'` takes the white point to the headroom. `'neutral'` keeps the light below 0.76 and compresses the light above it toward the headroom. `'none'` clips the light at the headroom. Views of render targets and captures keep the standard range, since a texture holds colors up to white. The grading after the curve keeps the colors above white, and a color table grades the colors up to white and keeps how far a color lies above it.
+
+```json
+{
+    "window": {
+        "dynamicRange": "extended"
+    }
+}
+```
+
+### Tone mappings of an app
+
+Every curve above is a tone mapping that the renderer adds under its name, and an app or a plugin adds its own the same way with [`graphics3d.addToneMapping`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options). A tone mapping is a shader source under `content/shaders/` that includes `haylen/3d/output3d.glsl` of the shader library and defines one function, `vec3 haylen_tone_map(vec3 light)`, between its two blocks. The function takes light without channels below 0, after the exposure and the grading, in the primaries of the output color space of the camera, and returns linear colors of the output from 0 to the peak of the display, the first number of `display`, which is 1 on standard range and the headroom of the display for a view on the screen of a window of extended range, so a curve that returns colors up to 1 shows standard range on every display. The output does everything else: it fits the light into the gamut of the output, clamps what the curve returns to the peak, encodes it with the curve of sRGB and runs the grading after the curve. The four numbers of `toneSettings` of the post chain of the camera reach the function as `tone_settings`, and the library also offers the curves of the engine and `haylen_to_output` and `haylen_from_output`, which move light between the primaries of sRGB and those of the output for a curve that works in primaries of its own.
+
+```glsl
+// The file `content/shaders/soft-tone.glsl`.
+@include haylen/3d/output3d.glsl
+
+@fs soft_fs
+@include_block haylen_output3d_fragment
+
+vec3 haylen_tone_map(vec3 light) {
+    return 1.0 - exp(-light * tone_settings.x);
+}
+
+@include_block haylen_output3d_main
+@end
+
+@program soft haylen_output3d_vs soft_fs
+```
+
+The tooling compiles such a source into the thirty-two programs of a tone mapping, sixteen of them for the layers of a pair of eyes that an app without `stereoViews` leaves out, as the [shader guide](../graphics/shaders.md#compiling) explains, and the app adds it before a camera names it:
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'))
+local camera = graphics3d.newCamera({post = {toneMapping = 'soft', toneSettings = m.vec4(1.5, 0, 0, 0)}})
+```
+
+A C++ plugin adds a shader the same way through `Renderer3D::addToneMapping`, so a tone mapping of a plugin reaches every view as a curve of the engine does.
+
+## Color grading
+
+The `grading` of the post chain of a camera changes the colors of its view around its curve, and its defaults change nothing, so a camera without a grading keeps its colors exactly. Before the curve, it works on the light of the view:
+
+- `temperature`, in kelvin from 1667 to 25000, is the white balance of a camera: it gives the light of that color temperature the color of light of 6504 kelvin, close to the white of sRGB. A scene under warm lamps of 3200 kelvin takes `temperature = 3200` to look neutral, and a lower temperature than the light of the scene makes the view warmer.
+- `tint`, from -1 to 1, moves the balance from green to magenta.
+- `hue` turns every color around the gray axis, in radians.
+- `saturation` scales how far each color lies from the gray of its luminance, 0 for gray and above 1 for stronger colors.
+- `contrast` scales how many stops each light lies from middle gray, so a value above 1 deepens the darks and lifts the lights.
+
+After the curve, it works on the colors of the screen, which a person sees:
+
+- `brightness` scales the colors.
+- `lift` raises the darks, `gamma` bends the middle tones and `gain` scales the lights, each a `Vec3` for red, green and blue, as the wheels of a grading tool do.
+- `lut` is a color table, the last step, which takes every color of the screen to the color that a grading tool chose for it and blends between its steps. The asset type `colorLut` reads it from a `.cube` file of Adobe or DaVinci Resolve, a `.3dl` file of Autodesk or a strip of tiles in an image, as the [assets reference](../lua-api/assets.md) describes, and `lutStrength`, from 0 to 1, mixes it with the colors before it. A grading tool makes such a table from a capture of the view with a neutral table, so the look of a film or a game transfers to the app at once.
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({post = {toneMapping = 'agx', agxLook = 'punchy'}})
+camera.post = {agxLook = 'punchy', grading = {temperature = 5200, saturation = 1.1, contrast = 1.05, lift = m.vec3(0.02, 0.01, 0.03)}}
+local film = graphics3d.newCamera({post = {grading = {lut = assets.load('looks/film.cube'), lutStrength = 0.8}}})
+local soft = graphics3d.newCamera({post = {toneMapping = 'reinhard', whitePoint = 6}})
+```
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), exposure = 0.8})
+camera.post = {toneMapping = 'aces'}
+local swatches = graphics3d.newCamera({post = {toneMapping = 'none'}})
+```
+
+## Effects of the lens
+
+An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `effects` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. Two more stages run after the tone mapping, on colors of the display: the [post materials](#post-materials) of an app run there, such as scanlines or the palette of an old screen. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
+
+### Settings of each camera
+
+One effect serves every camera that names it, and each camera may give it settings of its own in its `post`, under the name of the effect, so a close view and a map view share one bloom with a glow of their own. The settings are the options of the class of the effect, such as those of `graphics3d.newBloom` for `'bloom'`, and the effect draws the views of that camera with them in place of its own options, while a camera that gives none leaves the effect with its own. The effect checks the settings when the camera takes them, so a wrong value fails at once with the name of the effect.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local close = graphics3d.newCamera({post = {effects = {'bloom', 'lens'}, bloom = {intensity = 0.12, threshold = 1}, lens = {vignette = 0.4}}})
+local map = graphics3d.newCamera({post = {effects = {'bloom'}, bloom = {intensity = 0.02}}})
+```
+
+### Bloom
+
+Bloom is the glow that bright light spreads around itself as it scatters in a lens and in the eye, so a lamp, the sun on water or an emissive surface far above white glows past its edges. The renderer shrinks the light of the view through a chain of images, each half the size of the one before, and spreads each back over the one before, so the glow reaches far with few lookups. The first step reads thirteen points that overlap and weighs each group of points by the inverse of its brightness, so a single very bright pixel does not shimmer as it moves. By default bloom has no threshold, so every light glows by the same small share, as a real lens does, and only light far above white glows visibly. A `threshold` keeps the light under it from glowing, with a soft `knee`, for a look where only the brightest parts glow. A `dirt` image adds the specks of a dirty lens where the glow passes.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.post = {effects = {'bloom'}}
+
+-- A stronger glow of the light above white only.
+local neon = graphics3d.newBloom({intensity = 0.15, threshold = 1, knee = 0.3})
+graphics3d.addPostEffect('neon', neon, {owner = self})
+camera.post = {effects = {'neon'}}
+```
+
+An emissive material glows once its `emissiveStrength` takes it far above white after the exposure, so a sign of strength 20 under an exposure of 1 glows while a lamp shade of strength 2 barely does. Bloom needs images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without the glow, which the log says once.
+
+### Lens flares
+
+A lens flare is the glow, the rings and the spots that a bright light scatters inside a lens of several glasses. They lie along the line from the light through the middle of the view and move as the light moves. Each light that asks for a flare with `lensFlare` shows one when the camera names `lensFlares`. Each element of a flare lies on that line by its `distance`, 0 at the light, 1 at the middle of the view and 2 at the mirror of the light, and has a `size` as a share of the height of the view, a `color` and an optional `image`, or a soft disc without one. The flare takes the color of the light and is as bright as the light that reaches the camera: the illuminance of a directional light, and the intensity of a point or spot light over the square of its distance, inside the cone of a spot light. A pass of one texel for each light reads the depth of the view at 25 points around the light, within the `occlusionRadius` in pixels, and the flare fades by the share of them where a surface lies in front of the light, so a light fades out as a surface slides in front of it.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -0.4, -1), lensFlare = true})
+camera.post = {effects = {'bloom', 'lensFlares'}}
+
+-- A flare of three elements whose ghosts take an image of the app.
+local ghosts = graphics3d.newLensFlares({intensity = 0.5, elements = {
+    {distance = 0, size = 0.15, color = m.color(1, 0.9, 0.7, 1)},
+    {distance = 0.8, size = 0.05, image = assets.texture('images/ring.png')},
+    {distance = 1.6, size = 0.1, color = m.color(0.4, 0.6, 1, 1)},
+}})
+graphics3d.addPostEffect('ghosts', ghosts, {owner = self})
+```
+
+The flares of a view take three passes: the pass that measures what the view sees of each light, the pass of the elements and the pass that adds them to the light of the view. They draw into an image of half floats that the device draws into and blends, and a view on a device without it shows its light without them, which the log says once.
+
+### Light shafts
+
+Light shafts are the rays that a bright light casts through a dusty or hazy air past the edges of what hides it, such as the sun through the gaps of a colonnade or the leaves of a forest. Each light that asks for shafts with `lightShafts` casts them when the camera names `lightShafts`. The open sky around the light glows, from the place of the light out to a `radius` as a share of the height of the view: for a directional light where no surface drew, and for a point or spot light where the surfaces lie past the light. Each pixel gathers that glow along the line toward the light, so the gaps between surfaces in front of the glow cast rays that fan out from the light. The glow that a pixel gathers weighs less the nearer to the light it lies, down to about a twentieth at a share of the way, its `length`, so a shorter length ends the shafts closer to the light. The weight fades smoothly instead of stopping at that share, so the edge of a surface near the light never ends the shafts in a hard band. The shafts take the color of the light and are as bright as the light that reaches the camera, as the lens flares are, times their `intensity`. They draw at half the size of the view, and the glow spreads toward the light in three passes of eight lookups. Each lookup lies nearer to the light than the one before by the same share of the distance that is left, and each step of a pass spans the eight lookups of the pass before, so each pixel gathers the glow at 512 places with 24 lookups that follow each other without gaps, near the light and far from it. Each light that casts shafts costs four passes of half the size of the view, and the shafts of every light join the view in one more pass. The shafts are an effect of the scene, so they join the light of the view before its antialiasing, which gathers the edges of their glow with the jitter of its frames, and the shafts of a still view keep their place.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0.2, -0.15, 1), lightShafts = true})
+camera.post = {effects = {'lightShafts'}}
+
+-- Long shafts from a wide glow around the light.
+local golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
+graphics3d.addPostEffect('goldenShafts', golden, {owner = self})
+camera.post = {effects = {'goldenShafts'}}
+```
+
+The shafts draw into images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without them, which the log says once.
+
+### Depth of field
+
+A depth of field keeps sharp what lies at the distance of focus and blurs what lies in front of it and behind it, as a lens with a wide aperture does, so a portrait draws the eye to the subject. Its `mode` picks what decides the blur of each pixel:
+
+- `'distance'` keeps sharp a band of `focusRange` meters on each side of `focusDistance`, and the blur grows to `maxBlur` over `nearTransition` meters in front of the band and `farTransition` meters behind it, which is easy to tune for a game.
+- `'physical'` measures the blur from the lens, the aperture and the sensor of the [physical camera](cameras.md#physical-cameras) of the view focused at `focusDistance`, so a wide aperture blurs more and a long lens blurs more, as a real camera does.
+- `'tiltShift'` keeps sharp a band across the image and blurs above and below it, whatever the depth, which makes a city or a board look like a small model.
+
+The effect reads the depth of the view to find the blur of each pixel, gathers the light at half the size of the view and mixes it back over the light, so its cost follows the size of the view and never the amount of blur. A bright point out of focus spreads into a disc of light, or into the shape of an aperture of `blades` blades, as the bokeh of a real lens does. A sharp surface in front keeps its edge against a blurred background, and a blurred surface in front spreads over what lies behind it, so the edges of near objects never show a halo. To keep a subject in focus, set `focusDistance` to its distance from the camera in each frame.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local portrait = graphics3d.newDepthOfField({mode = 'physical', blades = 6})
+graphics3d.addPostEffect('portrait', portrait, {owner = self})
+camera.physical = {focalLength = 85, aperture = 1.8}
+camera.post = {effects = {'portrait', 'bloom'}}
+
+scene.push({
+    update = function(self, dt)
+        portrait.focusDistance = (subject.worldPosition - camera.position):length()
+    end,
+})
+```
+
+### Motion blur
+
+Motion blur spreads each pixel along the motion of what it shows since the frame before, as a camera whose shutter stays open while things move does, so fast motion reads as smooth instead of as a row of sharp copies. It reads the motion of each pixel from the G-buffer, which the renderer measures from the matrices of the camera and of each instance in both frames, so each object blurs by its own speed, a car blurs while the road under it stays sharp, and a turn of the camera blurs the whole view. The `intensity` is the share of a frame that the shutter stays open, and `maxLength` bounds how far a pixel blurs, so a very fast motion never smears a pixel across the view. A cut of the camera with `camera:cut()` drops the motion of the camera in the frame after it, so a jump of the camera to another shot never blurs the whole view.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.post = {effects = {'motionBlur', 'bloom'}}
+```
+
+### Radial blur
+
+A radial blur blurs the image around a point without reading the depth or the motion. The mode `'zoom'` blurs toward the `center`, as a camera that rushes forward does, for a boost of speed or a jump into hyperspace, and `'spin'` blurs around it, for a spin or a dizzy hit. Its cost is one pass of `samples` lookups for each pixel, and a `strength` of 0 skips the pass, so an app keeps the effect named and raises the strength only while it wants the blur.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local spin = graphics3d.newRadialBlur({mode = 'spin', strength = 0})
+graphics3d.addPostEffect('spin', spin, {owner = self})
+camera.post = {effects = {'spin'}}
+
+local function hit()
+    spin.strength = 0.3
+end
+```
+
+### Lens
+
+The lens adds the marks that a real lens and film leave on the image, in one pass: `distortion` bends the image like a wide or a long lens, `chromaticAberration` splits the colors toward the corners, `sharpen` sharpens the edges that the antialiasing softened, a `vignette` darkens the corners with its `vignetteSmoothness` and `vignetteRoundness`, and `grain` adds the grain of film of `grainSize` pixels. The built-in `'lens'` changes nothing, so an app makes its own with `graphics3d.newLens`. The grain changes in every frame, so while it shows, the renderer keeps an app that redraws on change drawing.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local film = graphics3d.newLens({distortion = 0.1, chromaticAberration = 0.005, vignette = 0.5, vignetteRoundness = 1, grain = 0.1})
+graphics3d.addPostEffect('film', film, {owner = self})
+camera.post = {effects = {'bloom', 'film'}}
+```
+
+### Post materials
+
+A post material is a shader of the app that a view runs on its image at a stage of its post chain, such as a vignette of its own, scanlines, a dither or the palette of an old screen. Its stage, `'display'` by default, says what the image holds. At the stage of the display, the image holds the linear colors of the display after the tone mapping and the grading, from 0 to 1. At the stage of the output, it holds the colors encoded for the destination, such as with the curve of sRGB, so a palette compares the colors that people see. A material may also run at the stage of the scene, on light before the antialiasing, or of the lens, on light after it, as the built-in effects do. The view runs the effects of each stage in the order that its camera names them, so a camera with scanlines and a palette always draws the palette after the scanlines when the palette runs at the stage of the output.
+
+The views of the display and the output draw on an image of half floats of the size of the area of the view, and the view copies the result into its destination, so a material sees whole pixels of the screen at any resolution scale. A view of a stereo display or a turned display gets the same copy that a view without post materials gets.
+
+A source includes `haylen/3d/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 5, since bindings 1 to 4 hold the images of the view, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The tooling [compiles it](../graphics/shaders.md#compiling) like any other shader of the app. The library gives the program its variant `stereo`, which draws both eyes of an [XR session](../xr/rendering.md) at once in a pass of two views over images of two layers, and `HaylenPost` hands each pixel the numbers of its own eye, so the same `haylen_post` serves one eye and two.
+
+```glsl
+@include haylen/3d/post3d.glsl
+
+@fs scanlines_fs
+@include_block haylen_post3d_fragment
+
+layout(binding=2) uniform scanlines_params {
+    float strength;
+};
+
+vec4 haylen_post(HaylenPost p) {
+    float row = mod(floor(p.pixel.y), 2.0);
+    return vec4(p.color.rgb * (1.0 - strength * row), p.color.a);
+}
+
+@include_block haylen_post3d_main
+@end
+
+@program scanlines haylen_post3d_vs scanlines_fs
+```
+
+The app makes the material with [`graphics3d.newPostMaterial`](../lua-api/graphics3d.md#graphics3dnewpostmaterialshader-options), offers it to cameras with `graphics3d.addPostEffect` and sets its uniforms and textures by name, through `set` or as fields of the material, which tweens animate. A camera gives it values of its own in its `post` under the name of the material, which start from the values of the material, so each camera tunes one material.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'), {stage = 'display', strength = 0.2})
+graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
+camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
+```
+
+A uniform block named `scene_<collection>` or `view_<collection>` reads the [parameters that materials share](surfaces.md#parameters-that-materials-share) instead of values of the material, such as the rain of the scene that wets the lens and the grass alike.
+
+In C++, a `graphics3d::PostMaterial3D` takes the shader, the stage and the passes in its options, and `Renderer3D::addPostEffect` offers it to the views under a name, with an owner that ends it. The sample `samples/cpp/retro-screen` adds one from a plugin of the app in C++, so its scene draws through a pass of its own.
+
+### The G-buffer in post materials
+
+A post material reads the surfaces of the view, such as for an outline, a fog that thickens with the distance or a rim of light on the edges that face away. After `haylen_post3d_fragment`, its fragment stage pastes the blocks of what it reads: `haylen_post3d_depth` for the depth, `haylen_post3d_normals` for the normals and the roughness, and `haylen_post3d_motion` for how far each pixel moved since the frame before. The view draws its G-buffer for every material that declares one of them, with the depth that its other effects share, so a material asks for nothing in code. Every function takes a place from 0 to 1 on the image, such as `p.uv`, so a material reads the same pixel of the G-buffer whatever the size of its pass or of the area of the view.
+
+| Block | Function | Returns |
+| --- | --- | --- |
+| `haylen_post3d_depth` | `haylen_post_surface(place)` | Whether a surface drew there, where the sky shows otherwise. |
+| `haylen_post3d_depth` | `haylen_post_distance(place)` | The distance in meters along the camera to the surface. |
+| `haylen_post3d_depth` | `haylen_post_position(place)` | The point of the surface in the space of the camera. |
+| `haylen_post3d_depth` | `haylen_post_read_depth(place)` | The value of the depth image. |
+| `haylen_post3d_motion` | `haylen_post_read_motion(place)` | How far the surface moved on the image since the frame before, as a share of the image. |
+| `haylen_post3d_normals` | `haylen_post_normal(place)` | The normal of the surface in the world. |
+| `haylen_post3d_normals` | `haylen_post_roughness(place)` | The roughness of the surface. |
+
+This fog of the display mixes a color into the surfaces by their distance:
+
+```glsl
+@include haylen/3d/post3d.glsl
+
+@fs fog_fs
+@include_block haylen_post3d_fragment
+@include_block haylen_post3d_depth
+
+layout(binding=2) uniform fog_params {
+    vec4 color;
+    float density;
+};
+
+vec4 haylen_post(HaylenPost p) {
+    float distance = haylen_post_surface(p.uv) ? haylen_post_distance(p.uv) : 1000.0;
+    float amount = 1.0 - exp(-density * distance);
+    return vec4(mix(p.color.rgb, color.rgb * p.color.a, amount), p.color.a);
+}
+
+@include_block haylen_post3d_main
+@end
+
+@program fog haylen_post3d_vs fog_fs
+```
+
+A device that samples no depth image of 3D views runs no material that reads the G-buffer, and one that draws no image of motion runs no material that reads the motion, which `material:support()` tells with the reason.
+
+### Passes of post materials
+
+A post material may run in several passes, such as a glow that keeps the bright light on an image of a quarter of the size, blurs it there and adds it to the view. The source declares a feature for each kind of pass with `@feature` and the variants of its program with `@variants`, and the code of each pass follows its define. The variants of the library reach only a program that declares none of its own, so a source that declares them names its program in `@variants` and lists `[stereo]` with its own features, and a material without the variant `stereo` of a pass raises an error once a view of two eyes draws it. The `passes` of the material list the features of the variant that each pass draws and the number that divides the size of the view into the size of its image. Each pass reads the image of the pass before it with `haylen_post_read`, the first one the image of the view, and every pass reads the image of the view with `haylen_post_read_light`. The last pass draws the result at the size of the view, so its scale is 1.
+
+```glsl
+@include haylen/3d/post3d.glsl
+
+@feature bright GLOW_BRIGHT
+@feature blur GLOW_BLUR
+@variants glow [bright] [blur] [stereo]
+
+@fs glow_fs
+@include_block haylen_post3d_fragment
+
+layout(binding=2) uniform glow_params {
+    float threshold;
+    float strength;
+};
+
+vec4 haylen_post(HaylenPost p) {
+#if defined(GLOW_BRIGHT)
+    return vec4(max(p.color.rgb - vec3(threshold), vec3(0.0)), 0.0);
+#elif defined(GLOW_BLUR)
+    vec2 step = 1.0 / p.size;
+    vec3 sum = vec3(0.0);
+    for (int x = -2; x <= 2; x++) {
+        for (int y = -2; y <= 2; y++) {
+            sum += haylen_post_read(p.uv + vec2(x, y) * step).rgb;
+        }
+    }
+    return vec4(sum / 25.0, 0.0);
+#else
+    vec4 view = haylen_post_read_light(p.uv);
+    return vec4(view.rgb + p.color.rgb * strength, view.a);
+#endif
+}
+
+@include_block haylen_post3d_main
+@end
+
+@program glow haylen_post3d_vs glow_fs
+```
+
+```lua
+local glow = graphics3d.newPostMaterial(assets.shader('shaders/glow.shader'), {
+    stage = 'lens',
+    passes = {{features = {'bright'}, scale = 4}, {features = {'blur'}, scale = 4}, {}},
+    threshold = 1,
+    strength = 0.6,
+})
+graphics3d.addPostEffect('glow', glow, {owner = self})
+camera.post = {effects = {'glow'}}
+tween.to(glow, 2, {strength = 1.2}, {owner = self, repeatCount = -1, loopMode = 'yoyo'})
+```
+
+The same material in C++ names its passes in its options:
+
+```cpp
+#include <array>
+#include <memory>
+#include <utility>
+
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
+
+using haylen::graphics3d::PostMaterial3D;
+
+PostMaterial3D::Options options{.shader = shader, .stage = PostMaterial3D::Stage::Lens, .passes = {{.features = {"bright"}, .scale = 4}, {.features = {"blur"}, .scale = 4}, {}}};
+auto glow = std::make_shared<PostMaterial3D>(engine.getGraphics(), std::move(options));
+const std::array<float, 1> strength{0.6F};
+glow->set("strength", strength);
+engine.getService<haylen::graphics3d::Renderer3D>().addPostEffect("glow", glow, getLifetime());
+```
+
+### Masks of effects
+
+An effect may change only some pixels of a view, such as a glow on the lamps alone or a palette on everything but the player. The camera gives it a `mask` next to its settings in its `post`: the `layers` and the `stencil` of the instances it covers, or every other pixel with `invert`. Each instance carries a `stencil` from 0 to 255 next to its `layers`, so a mask picks instances by both without moving them to other layers, which the cameras read to see them. A pixel belongs to a mask when its nearest opaque or masked surface is an instance of the mask, so a wall in front of a lamp keeps the glow off.
+
+The view draws each different mask of its effects once in a frame, after its G-buffer: it draws the instances of the mask through the pass of outlines of the surface contract, at the samples of the view, and compares them with the depth of the G-buffer to keep only those in sight, so the edges of the mask keep the antialiasing of the view and a surface shader that moves its vertices or discards pixels shapes the mask as it shapes the surface. A mask for an effect of the scene follows the jitter of the frame, as the light of the scene does, so the antialiasing gathers its edges. After a masked effect, the view mixes the result of the effect with what the effect read by the mask, in an image of its own, so an effect needs to know nothing of masks, and the effects of plugins take one the same way. Since a mask draws through the pass of outlines and reads the G-buffer, an app that lists `graphics3d.features` lists `outlines` and `screenEffects` for its masks, and a device that samples no depth image runs no masked effect and says so in the log once.
+
+```lua
+local lamp = world:add({mesh = lampMesh, materials = {glass}, layers = 2, stencil = 1})
+graphics3d.addPostEffect('glow', graphics3d.newBloom({intensity = 0.4}), {owner = self})
+camera.post = {effects = {'glow', 'palette'}, glow = {mask = {layers = 2, stencil = 1}}, palette = {mask = {layers = 4, invert = true}}}
+```
+
+### Less motion
+
+While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur and the radial blur leave the light as it is and the grain of the lens holds still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image.
+
+### Effects of the lens of plugins
+
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that every built-in effect of the lens implements. An effect tells with `getStage` whether it runs as an effect of the scene, before the antialiasing, of the lens, of the display or of the output, where it reads the colors of the display or the encoded colors of the destination on an image of half floats of the size of the area of the view, as the [post materials](#post-materials) do, and the matrices of the view that it reads place points on its light with the jitter of the frame before the antialiasing and without it after. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view, the name it took, the settings that the camera gives it, empty when it gives none, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it. In a view that clears only its depth and keeps the light that adds to what lies behind it, as [views over 2D](rendering.md#views-and-2d-canvases) describe, the frame also hands the effect that light in `additive`, with `additiveOutput` for its result, at every stage, as the colors of the display or the encoded colors of the added light at the stages of the display and the output. An effect that moves or blurs the light does the same to it, an effect that adds light adds the same light to it and asks for `added` in its needs, so a view without blended surfaces keeps that light for it, and the effect returns the image of that light next to its light, as the antialiasing methods of apps and the post materials do. Its settings are a `PostSettings3D`, a value of the options type of the effect that `PostSettings3D::of` makes, such as `Bloom3D::Options` for a bloom, so a plugin declares a type of its own as the built-in effects do: the effect checks a value with `checkSettings`, which refuses settings of another type or values its options refuse, and draws with `frame.settings` where they are not empty. A plugin lets Lua give its effect settings with `lua::PostEffects3D::add<Effect, Options, read, push>(L)` in the install of its Lua module, the functions that turn its options from and into a Lua table, which every built-in effect adds the same way, and `graphics3d.addPostEffect` then takes the Lua objects of its class. An effect whose settings depend on the effect itself, such as a post material, whose settings are values of its shader, adds a reader that takes the effect too, `read(L, index, effect)`, through the same `add`. The frame also tells whether the person asked for less motion, which an effect that blurs or animates the image follows, and an effect that changes in every frame, such as grain, answers that it is settling, so an app that redraws on change keeps drawing.
+
+## Effects of the screen
+
+An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion, contact shadows, reflections or the light that surfaces bounce onto each other. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. A view whose camera names no effect draws no G-buffer and costs nothing more.
+
+Each effect reads the G-buffer and writes the light of the screen of the view, which every lit surface of the view then reads at its pixel:
+
+- The occlusion image keeps in its red channel the share of the light of the sky, the ambient and hemisphere lights, that reaches each pixel, and in its green, blue and alpha channels the share of the direct light of each of the first three lights of the view that ask for `contactShadows`.
+- The image of reflections keeps the light that the surfaces mirror, which replaces their reflection of the sky by the share that the effect found.
+- The image of indirect light keeps the light that other surfaces bounce onto each pixel, which the surfaces add to their diffuse light, taking the light of the sky only for the share that found nothing.
+
+The lit surfaces of a view whose effects write the light of its screen read all three images at their pixel, through programs of their own, while a view without such effects keeps the programs that read none. An image that no effect of the view writes is an image of one black texel in its place, so a view with ambient occlusion alone pays two more reads of one texel that stays in the cache for each lit pixel, and no image of the size of the view.
+
+### History and motion
+
+Effects that measure each pixel with a few samples spread their samples differently in every frame and gather them over the frames. For them the G-buffer also keeps the motion of each pixel since the frame before, from the matrices of the camera and of each instance in both frames, and the view keeps the depth image of the frame before and the light it drew then. The light of the frame before is what reflections and indirect light take where their rays meet a surface, since this frame has not lit its surfaces yet.
+
+The denoiser `Denoiser3D`, which the effects of the engine and of plugins share, takes the noise out of what an effect measured. Its temporal step blends each pixel with its history, which follows the motion to where the surface lay in the frame before. The history holds only where the depth of the frame before shows the same surface there, and it is clipped to the spread of the values around the pixel, so a surface that moves leaves no trail and a surface that changes takes its new values at once. Its spatial step blurs the result over steps of 1, 2, 4 and 8 pixels across surfaces of one depth and one facing only. A history that starts, in the first frame of a view, after a cut and in each tile of a capture, gathers the plain average of its frames until that average weighs as much as the share of the history, so its first frame leaves nothing that must fade. The noise of every effect of the engine turns over a cycle of `ViewEffect3D::kNoiseFrames` frames, 64. While a view holds still, with the same camera, instances, surfaces and lights, the history gathers the plain average of its frames without a test of the depth or a clip, since nothing but the noise changed, and once it gathered the 64 frames of the cycle, which hold every pattern of the noise once, the denoiser keeps that result while the view holds still, so the effect may skip measuring its frames with `Denoiser3D::keeps`. A still view therefore converges into an image that stays, and the renderer keeps an app that redraws on change drawing until then. An effect whose settings change calls `Denoiser3D::restart`, so the history gathers the frames of the new settings alone.
+
+### Tiers
+
+The 3D renderer runs on the modern tier on devices whose vertex and fragment stages read [storage buffers](../graphics/rhi.md#storage-buffers), as Metal, Direct3D, Vulkan, OpenGL 4.3, WebGPU and OpenGL ES 3.1 on a driver that gives both stages at least 4 do, and on the portable tier on WebGL2, OpenGL ES 3.0 and the other drivers of OpenGL ES 3.1. `graphics3d.tier()` tells which. An effect may run another way on the portable tier or on a device that lacks a format it needs, which it reports with `support()` as `fallback` with a reason, or not run at all, as `unsupported`. The log says once for each effect when it does not run as itself, and a view leaves an effect that cannot run out without an error, so a camera names the same effects on every device.
+
+| Effect | Modern tier | Portable tier |
+| --- | --- | --- |
+| `ambientOcclusion` | Horizons, with their history. | Points of the hemisphere. |
+| `contactShadows` | Rays with their history. | Rays with their history, and rays whose steps keep their places where the device draws no half floats. |
+| `screenReflections` | Rays with their history. | Rays with their history, and `unsupported` where the device draws no half floats. |
+| `screenGlobalIllumination` | Rays with their history. | `fallback`: the surfaces take the light of the sky alone. |
+
+### Ambient occlusion
+
+Ambient occlusion darkens the light of the sky in creases, corners and the gaps between objects, where the surfaces around a point hide much of the sky above it. It measures at half the size of the view, counting only surfaces within the `radius` in meters, so a wall far behind an object never darkens it. A sample that lands outside the view hides nothing, so the edges of the view darken no more than its middle. A pass at the size of the view then blurs the result over 16 pixels of half the size, each weighted by how near it lies and by how near its depth lies to the depth of the pixel, so the darkening of one surface never bleeds onto the surface behind it. The `intensity` scales the darkening.
+
+The `method` picks how it measures. `horizons` searches along two slices of the hemisphere of each pixel for the highest surface on each side within the radius, and gives the share of the sky between the horizons, weighted by the cosine, that the surface sees. Each step along a slice finds the surface where the ray of its exact place meets the plane of the surface under it, so its point lies in the plane of the slice and a flat surface raises no horizon above itself and keeps all of its light. The slices turn every frame, and the history gathers them. `hemisphere` places 12 points through the hemisphere above each surface, turned by an angle of its own for each pixel, counts those that lie behind what the view sees, and takes the `bias`, a share of the radius, which keeps flat surfaces from darkening themselves. Without a method, the effect measures by the horizons on the modern tier and by the hemisphere on the portable tier.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), effects = {'ambientOcclusion'}})
+local wide = graphics3d.newAmbientOcclusion({radius = 2, intensity = 0.8})
+graphics3d.addEffect('wideOcclusion', wide)
+local overview = graphics3d.newCamera({position = m.vec3(0, 30, 30), effects = {'wideOcclusion'}})
+```
+
+### Contact shadows
+
+Contact shadows are the short shadows where a surface meets another, such as the feet of a character on the ground, which the texels of a shadow map are too coarse for. From each pixel, the effect marches a short ray of `length` meters toward each light of the view that asks for `contactShadows`, at most three, through the depth that the view sees. A surface that the view sees in front of a step, within `thickness` meters behind it, holds back the light of that light at the pixel, fading toward the end of the ray. The lights may cast shadow maps too, and the contact shadows add the shadows that the maps miss.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -1, -0.5), castsShadows = true, contactShadows = true})
+camera.effects = {'ambientOcclusion', 'contactShadows'}
+```
+
+### Reflections of the screen
+
+The reflections of the screen show what the view sees in the surfaces that mirror it, such as a polished floor. At half the size of the view, the effect marches a ray from each surface smoother than `maxRoughness` along its reflection, spread by its roughness, through the depth that the view sees, up to `distance` meters, in 32 steps of one size on the screen that stop at the edge of the view, so a far object and a near one take as many steps. Its denoiser narrows its blur with the roughness of each surface, so a mirror keeps a sharp reflection and a rough floor a soft one. Where the ray meets a surface that faces it, it takes the light that the view drew there in the frame before. The reflection fades near the edges of the view, toward the end of the ray and toward the most rough, and where a ray finds nothing, the surface keeps reflecting the sky of its ambient and hemisphere lights, so the reflections never end at a hard line.
+
+### Global illumination of the screen
+
+The global illumination of the screen is the light that the surfaces a view sees bounce onto one another, such as the red of a wall on the floor beside it. At half the size of the view, the effect marches a ray from each surface into a direction spread over its hemisphere by the cosine, up to `distance` meters, and takes the light of the frame before where the ray meets a surface that faces it. The surfaces add what the rays found to their diffuse light and keep the light of the sky for the share of the rays that found nothing. It runs on the modern tier, and on the portable tier the surfaces take the light of the sky alone.
+
+```lua
+camera.effects = {'ambientOcclusion', 'screenReflections', 'screenGlobalIllumination'}
+local mirror = graphics3d.newScreenReflections({distance = 30, maxRoughness = 0.4})
+graphics3d.addEffect('longReflections', mirror)
+print(graphics3d.tier(), graphics3d.newScreenGlobalIllumination():support().state)
+```
+
+### Effects of plugins
+
+The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views takes no effects either, which the error of the camera says.
+
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples.
+
+```cpp
+#include "haylen/3d/graphics/Denoiser3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+
+class Haze final : public haylen::graphics3d::ViewEffect3D {
+  public:
+    explicit Haze(haylen::graphics::Device& device) : denoiser(device, kLightFormat, {}) {}
+
+    Support getSupport(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {};
+    }
+    Needs getNeeds(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {.motion = true};
+    }
+    Outputs getOutputs(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {.indirect = true};
+    }
+    bool render(const Surfaces& surfaces) override {
+        // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer with noise that turns by surfaces.frame % kNoiseFrames, denoise them and write surfaces.indirect, and skip the passes while denoiser.keeps(surfaces).
+        return denoiser.isSettling(surfaces);
+    }
+
+  private:
+    haylen::graphics3d::Denoiser3D denoiser;
+};
+
+void HazePlugin::start(haylen::core::Engine& engine) {
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
+    connection = renderer.addEffect("haze", std::make_shared<Haze>(engine.getGraphics()));
+}
+```

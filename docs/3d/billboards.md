@@ -47,7 +47,7 @@ The option `billboard` of a sprite and of a text says how it turns:
 
 Each view turns the billboards toward its own camera on the GPU. So a split screen, a mirror and the two eyes of a headset each see the right side, and no code runs for a billboard when the camera moves.
 
-With `screenSize`, a pixel of the picture or of the text covers one point of the screen at any distance, so the name over a character stays readable from far away. Without `depthTest`, it draws over whatever stands in front of it, as the marker of an objective does. The `renderOrder` orders the billboards that blend over each other, as it does for a [material](render-worlds.md#materials).
+With `screenSize`, a pixel of the picture or of the text covers one point of the screen at any distance, so the name over a character stays readable from far away. Without `depthTest`, it draws over whatever stands in front of it, as the marker of an objective does. The `renderOrder` orders the billboards that blend over each other, as it does for a [material](materials.md#what-a-material-says).
 
 ```lua
 local name = world:addText({

@@ -74,7 +74,7 @@ A normal map needs tangents, and `generateTangents` computes them from the posit
 
 ## Displacement
 
-A height image can move the vertices of mesh data on the CPU with `displace`, which changes the shape itself, so the silhouette, the depth, the shadows and the collisions of the mesh show the relief, as a terrain from a height map or the stones of a wall need. Each vertex moves along its normal by the red of the image at its texture coordinates, read between the four nearest pixels and repeated past the edges: `scale` meters for white, minus the `midlevel`, the height that leaves a vertex in place. The vertices at one position move together, along the mean of their normals and by the mean of their heights, so the edges where a box or a seam of the texture splits its vertices stay closed. The faces turn, so the normals and tangents go, and a mesh that draws lit generates them again. The relief follows the vertices, so a flat plane needs enough segments to show it. A height map of a material shows small relief without more vertices, as the [rendering guide](rendering.md#relief-details-and-baked-light) explains.
+A height image can move the vertices of mesh data on the CPU with `displace`, which changes the shape itself, so the silhouette, the depth, the shadows and the collisions of the mesh show the relief, as a terrain from a height map or the stones of a wall need. Each vertex moves along its normal by the red of the image at its texture coordinates, read between the four nearest pixels and repeated past the edges: `scale` meters for white, minus the `midlevel`, the height that leaves a vertex in place. The vertices at one position move together, along the mean of their normals and by the mean of their heights, so the edges where a box or a seam of the texture splits its vertices stay closed. The faces turn, so the normals and tangents go, and a mesh that draws lit generates them again. The relief follows the vertices, so a flat plane needs enough segments to show it. A height map of a material shows small relief without more vertices, as the [materials guide](materials.md#relief-details-and-baked-light) explains.
 
 ```lua
 local assets = require('haylen.assets')
@@ -322,7 +322,7 @@ A lightmap is an image of the light that reaches a mesh that never moves, which 
 
 1. The tool `dilateLightmap` spreads the light of each chart, a piece of the mesh in the image, over the empty texels around it. A sampler blends neighbors, so without this step black lines show at the borders of the charts.
 2. The tool `stitchLightmap` makes both sides of a seam sample the same light. A seam is an edge of the mesh whose two sides lie in different charts, and their texels never match by themselves.
-3. The tool `encodeLightmap` packs the light, which may be brighter than white, into the image that the [light map of a material](rendering.md#relief-details-and-baked-light) takes.
+3. The tool `encodeLightmap` packs the light, which may be brighter than white, into the image that the [light map of a material](materials.md#relief-details-and-baked-light) takes.
 
 The light is a table of `width`, `height` and `light`, a [`FloatBuffer`](../lua-api/collections.md#floatbuffer) of four numbers for each texel, the same table that [`graphics.readTargetLightAsync`](../lua-api/graphics.md#graphicsreadtargetlightasynctarget-options) reads from a render target. The first two tools change it in place.
 
