@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e1776d8fb196957bc69e05d7afbabfd39832f60138db8d0fde7b0ceb8a63729a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `97cc626137e8f934a91208a6c6c41d4befb2f22537218de5861328ed2bd93f71`.
 #pragma once
 
 #include <cstdint>
@@ -78,8 +78,20 @@ class LifetimesClient final {
         table->end(self, target);
     }
 
+    void retire(HaylenOwner target) const noexcept {
+        table->retire(self, target);
+    }
+
+    void cancelRetirement(HaylenOwner target) const noexcept {
+        table->cancelRetirement(self, target);
+    }
+
     [[nodiscard]] bool isEnded(HaylenOwner target) const noexcept {
         return table->isEnded(self, target);
+    }
+
+    [[nodiscard]] bool isRetiring(HaylenOwner target) const noexcept {
+        return table->isRetiring(self, target);
     }
 
     [[nodiscard]] HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) const {

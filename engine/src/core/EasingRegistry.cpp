@@ -9,9 +9,7 @@
 
 namespace haylen::core {
 
-// The curves whose owners ended leave as a curve is added, so a name that an ended owner held is free again.
 void EasingRegistry::add(std::string name, math::EasingCurve curve, Lifetime owner) {
-    std::erase_if(curves, [](const auto& entry) { return entry.second.owner.isEnded(); });
     if (name.empty()) {
         throw std::invalid_argument("An easing curve needs a name.");
     }
@@ -20,20 +18,15 @@ void EasingRegistry::add(std::string name, math::EasingCurve curve, Lifetime own
         throw std::invalid_argument(std::format("The easing curve \"{}\" is a standard curve. Give the curve another name.", name));
     }
 
-    if (curves.contains(name)) {
+    if (!curves.add(name, std::move(curve), std::move(owner))) {
         throw std::invalid_argument(std::format("An easing curve named \"{}\" was already added. Give the curve another name.", name));
     }
-
-    curves.emplace(std::move(name), Entry{.curve = std::move(curve), .owner = std::move(owner)});
 }
 
 void EasingRegistry::remove(std::string_view name) {
-    const auto found = curves.find(name);
-    if (found == curves.end() || found->second.owner.isEnded()) {
+    if (!curves.remove(name)) {
         throw std::invalid_argument(std::format("No easing curve named \"{}\" was added.", name));
     }
-
-    curves.erase(found);
 }
 
 math::EasingCurve EasingRegistry::resolve(std::string_view name) const {
@@ -53,12 +46,7 @@ math::EasingCurve EasingRegistry::resolve(std::string_view name) const {
 }
 
 const math::EasingCurve* EasingRegistry::find(std::string_view name) const noexcept {
-    const auto found = curves.find(name);
-    if (found == curves.end() || found->second.owner.isEnded()) {
-        return nullptr;
-    }
-
-    return &found->second.curve;
+    return curves.find(name);
 }
 
 void EasingRegistry::clear() noexcept {

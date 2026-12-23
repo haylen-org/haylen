@@ -47,9 +47,10 @@ class BehaviorOperations3D final {
   private:
     struct Entry final : core::Connection::Link {
         BehaviorOperations3D* operations = nullptr;
-        std::string key;
+        std::string name;
         Factory factory;
         core::Lifetime owner;
+        std::shared_ptr<Entry> previous;
         bool builtIn = false;
         bool blocked = false;
 

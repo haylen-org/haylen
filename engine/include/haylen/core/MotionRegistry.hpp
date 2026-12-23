@@ -1,12 +1,12 @@
 #pragma once
 
 #include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
 
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedValues.hpp"
 #include "haylen/core/TweenMotion.hpp"
 #include "haylen/core/Variant.hpp"
 
@@ -32,12 +32,7 @@ class MotionRegistry final {
     void clear() noexcept;
 
   private:
-    struct Entry {
-        Factory factory;
-        Lifetime owner;
-    };
-
-    std::map<std::string, Entry, std::less<>> motions;
+    OwnedValues<Factory> motions;
 };
 
 } // namespace haylen::core

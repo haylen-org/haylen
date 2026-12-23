@@ -38,7 +38,7 @@ void ScenesPlugin::start(core::Engine& engine) {
     manager.start(engine);
     typesService.start(owners);
     scenesService.start(engine, owners);
-    effectsService.start(owners.getClient());
+    effectsService.start(owners);
     viewsService.start(engine);
 
     core::EventBus& events = engine.getEvents();

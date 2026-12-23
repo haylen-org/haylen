@@ -4,9 +4,11 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/NameSuccession.hpp"
+
 namespace haylen::animation3d {
 
-SkeletonModifiers3D::Entry::Entry(Factory value, core::Lifetime lifetime) : factory(std::move(value)), owner(std::move(lifetime)) {}
+SkeletonModifiers3D::Entry::Entry(std::string kind, Factory value, core::Lifetime lifetime) : name(std::move(kind)), factory(std::move(value)), owner(std::move(lifetime)) {}
 
 void SkeletonModifiers3D::Entry::disconnect() {
     connected = false;
@@ -35,12 +37,11 @@ core::Connection SkeletonModifiers3D::add(std::string name, Factory factory, cor
         throw std::invalid_argument(std::format("The kind of skeleton modifier \"{}\" needs a function that makes its modifiers.", name));
     }
 
-    if (find(name) != nullptr) {
-        throw std::invalid_argument(std::format("The kind of skeleton modifier \"{}\" exists already. Give the kind another name.", name));
+    const auto entry = std::make_shared<Entry>(std::move(name), std::move(factory), std::move(owner));
+    if (!core::NameSuccession::join(kinds, entry)) {
+        throw std::invalid_argument(std::format("The kind of skeleton modifier \"{}\" exists already. Give the kind another name.", entry->name));
     }
 
-    auto entry = std::make_shared<Entry>(std::move(factory), std::move(owner));
-    kinds.insert_or_assign(std::move(name), entry);
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
@@ -49,7 +50,7 @@ std::shared_ptr<SkeletonModifier3D> SkeletonModifiers3D::make(const core::JsonRe
     description.requireObject();
     const core::JsonReader kind = description.at("kind");
     const std::string name = kind.readText();
-    const Entry* entry = find(name);
+    const std::shared_ptr<const Entry> entry = find(name);
     if (entry == nullptr) {
         kind.failBecause(std::format("names no kind of skeleton modifier. The kinds are {}.", describeKinds()));
     }
@@ -74,7 +75,7 @@ bool SkeletonModifiers3D::has(std::string_view name) const {
 std::vector<std::string> SkeletonModifiers3D::getKinds() const {
     std::vector<std::string> names;
     for (const auto& [name, entry] : kinds) {
-        if (entry->isConnected()) {
+        if (core::NameSuccession::findLiving(entry) != nullptr) {
             names.push_back(name);
         }
     }
@@ -95,13 +96,9 @@ std::string SkeletonModifiers3D::describeKinds() const {
     return text;
 }
 
-const SkeletonModifiers3D::Entry* SkeletonModifiers3D::find(std::string_view name) const {
+std::shared_ptr<const SkeletonModifiers3D::Entry> SkeletonModifiers3D::find(std::string_view name) const {
     const auto found = kinds.find(name);
-    if (found == kinds.end() || !found->second->isConnected()) {
-        return nullptr;
-    }
-
-    return found->second.get();
+    return found == kinds.end() ? nullptr : core::NameSuccession::findLiving(found->second);
 }
 
 } // namespace haylen::animation3d

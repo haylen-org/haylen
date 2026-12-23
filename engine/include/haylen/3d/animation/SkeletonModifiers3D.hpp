@@ -34,12 +34,14 @@ class SkeletonModifiers3D final {
   private:
     // A kind that its connection or its owner ends, whose function goes as it ends, so what it holds, such as a Lua function, leaves with it.
     struct Entry final : core::Connection::Link {
+        std::string name;
         Factory factory;
         core::Lifetime owner;
+        std::shared_ptr<Entry> previous;
         bool connected = true;
         bool blocked = false;
 
-        Entry(Factory value, core::Lifetime lifetime);
+        Entry(std::string kind, Factory value, core::Lifetime lifetime);
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override;
@@ -51,7 +53,7 @@ class SkeletonModifiers3D final {
     [[nodiscard]] std::string describeKinds() const;
 
     // The kind of the name while it is connected, or null.
-    [[nodiscard]] const Entry* find(std::string_view name) const;
+    [[nodiscard]] std::shared_ptr<const Entry> find(std::string_view name) const;
 
     std::map<std::string, std::shared_ptr<Entry>, std::less<>> kinds;
 };

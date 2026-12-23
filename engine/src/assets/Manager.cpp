@@ -66,7 +66,7 @@ core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lif
     }
 
     const std::shared_ptr<const TypeEntry> current = findType(type.name);
-    if (!replacing && current) {
+    if (!replacing && current && !current->owner.isRetiring()) {
         throw std::invalid_argument("The asset type \"" + type.name + "\" exists already. A plugin that changes how it loads replaces it by its name.");
     }
 

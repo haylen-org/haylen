@@ -11,7 +11,7 @@
 
 namespace haylen::core {
 
-// The entries that apps and plugins add by name to a registry while the app runs, such as the component types of nodes and the component kinds of the UI, each until its connection disconnects or its owner ends. A hot reload runs the new code of a module before what the old code added ends, so an entry that a reload adds under the name of one that lives waits for it to leave and takes its place, and a reload that fails changes nothing. The type `Entry` has a `getName`.
+// The entries that apps and plugins add by name to a registry while the app runs, such as the component types of nodes and the component kinds of the UI, each until its connection disconnects or its owner ends. A hot reload runs the new code of a module before what the old code added ends, so an entry added under a name of an owner that retires waits for the entry of that owner to leave and takes its place, and a reload that fails changes nothing. The type `Entry` has a `getName`.
 template <typename Entry> class NamedEntries final {
   public:
     // The registry that holds the entries, which outlives them.
@@ -23,7 +23,7 @@ template <typename Entry> class NamedEntries final {
         // Takes the entry out of the registry with everything that it made there.
         virtual void removeEntry(const Entry& entry) = 0;
 
-        // Moves the definition of the entry that a hot reload added into the one that holds its name, which goes on in its place with everything that it made. Returns `false` when the held entry cannot go on, which then leaves before the added one joins.
+        // Moves the definition of the entry that waited into the one that holds its name, which goes on in its place with everything that it made. Returns `false` when the held entry cannot go on, which then leaves before the added one joins.
         virtual bool takeOver(Entry& held, Entry& added) = 0;
 
       protected:
@@ -46,7 +46,7 @@ template <typename Entry> class NamedEntries final {
         }
 
         // An owner that ended already takes the entry out at once.
-        auto link = std::make_shared<Link>(*this, std::move(entry));
+        auto link = std::make_shared<Link>(*this, std::move(entry), owner);
         (waits ? waiting : owned).push_back(link);
         if (owner.hasOwner()) {
             // clang-format off
@@ -61,36 +61,20 @@ template <typename Entry> class NamedEntries final {
         return Connection(link);
     }
 
-    // A hot reload runs its code from here until `endReload`.
-    void beginReload() noexcept {
-        reloading = true;
-    }
-    [[nodiscard]] bool isReloading() const noexcept {
-        return reloading;
-    }
-
-    // Whether an entry of the name would wait for the one that holds it, which only the first that a hot reload adds does.
+    // Whether an entry of the name would wait for the one that holds it, whose owner retires.
     [[nodiscard]] bool canWait(std::string_view name) const {
-        return reloading && find(owned, name) != owned.end() && find(waiting, name) == waiting.end();
-    }
-
-    // Ends the hot reload and calls `refuse` with every entry that still waits, whose name belongs to an entry that did not leave.
-    template <typename Refuse> void endReload(Refuse refuse) {
-        if (!reloading) {
-            return;
+        const auto hasName = [name](const std::shared_ptr<Link>& link) { return link->entry->getName() == name; };
+        const auto last = std::ranges::find_if(waiting.rbegin(), waiting.rend(), hasName);
+        if (last != waiting.rend()) {
+            return (*last)->owner.isRetiring();
         }
 
-        reloading = false;
-        const Links refused = std::exchange(waiting, {});
-        release(refused);
-        for (const std::shared_ptr<Link>& link : refused) {
-            refuse(std::as_const(*link->entry));
-        }
+        const auto held = find(owned, name);
+        return held != owned.end() && (*held)->owner.isRetiring();
     }
 
     // Takes every entry out of the registry, whose connections then end nothing.
     void clear() {
-        reloading = false;
         release(std::exchange(waiting, {}));
         const Links leaving = std::exchange(owned, {});
         release(leaving);
@@ -103,7 +87,7 @@ template <typename Entry> class NamedEntries final {
     // An entry until it leaves. Blocking it changes nothing, since its registry decides when it works.
     class Link final : public Connection::Link {
       public:
-        Link(NamedEntries& registry, std::shared_ptr<Entry> added) noexcept : entries(&registry), entry(std::move(added)) {}
+        Link(NamedEntries& registry, std::shared_ptr<Entry> added, Lifetime lifetime) noexcept : entries(&registry), entry(std::move(added)), owner(std::move(lifetime)) {}
 
         void disconnect() override {
             NamedEntries* const registry = std::exchange(entries, nullptr);
@@ -127,6 +111,7 @@ template <typename Entry> class NamedEntries final {
 
         NamedEntries* entries;
         std::shared_ptr<Entry> entry;
+        Lifetime owner;
         Connection ownerEnd;
         bool blocked = false;
     };
@@ -180,9 +165,8 @@ template <typename Entry> class NamedEntries final {
     Holder& holder;
     Links owned;
 
-    // The entries that the hot reload added under the names of entries that have yet to leave.
+    // The entries that took the names of owners that retired, whose entries have yet to leave.
     Links waiting;
-    bool reloading = false;
 };
 
 } // namespace haylen::core

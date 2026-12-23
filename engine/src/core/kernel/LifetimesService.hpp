@@ -35,7 +35,10 @@ class LifetimesService final : public LifetimesProvider {
 
     [[nodiscard]] HaylenOwner create(const LifetimesClient::Options& options) override;
     void end(HaylenOwner target) noexcept override;
+    void retire(HaylenOwner target) noexcept override;
+    void cancelRetirement(HaylenOwner target) noexcept override;
     [[nodiscard]] bool isEnded(HaylenOwner target) noexcept override;
+    [[nodiscard]] bool isRetiring(HaylenOwner target) noexcept override;
     [[nodiscard]] HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) override;
     void removeEndAction(HaylenHandle action) noexcept override;
 
@@ -77,6 +80,7 @@ class LifetimesService final : public LifetimesProvider {
     [[nodiscard]] static std::optional<std::size_t> decode(std::uint64_t value, std::size_t count) noexcept;
     [[nodiscard]] std::optional<std::size_t> locate(HaylenOwner owner) const noexcept;
     [[nodiscard]] std::optional<std::size_t> locateAction(HaylenHandle action) const noexcept;
+    void setRetiring(HaylenOwner target, bool value) noexcept;
     [[nodiscard]] static ContractError stale();
 
     static debug::ObjectCounter& counter;

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 282 of the contract.
+The engine follows version 284 of the contract.
 
 ## The context ai
 
@@ -1908,7 +1908,10 @@ In Lua: Scripts name owners, such as a scene or a node, each of which holds a li
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Options>)` | `owner` | `frame` | `stale`, `unsupported` | Makes an owner, which lasts until it is ended or its parent ends. |
 | `end(target: owner)` | Nothing | `frame` | None | Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing. |
+| `retire(target: owner)` | Nothing | `frame` | None | Marks an owner that is about to end, such as the owner of a script while the code that takes its place runs. A registry that holds one entry for each name lets another entry take a name of an owner that retires, whose own entry answers again if the other one leaves first. Marking an owner that ended does nothing. |
+| `cancelRetirement(target: owner)` | Nothing | `frame` | None | Takes the mark of `retire` back from an owner that stays, such as the owner of a script whose new code failed. It does nothing for an owner without the mark or one that ended. |
 | `isEnded(target: owner)` | `bool` | `any` | None | Tells whether an owner ended. |
+| `isRetiring(target: owner)` | `bool` | `any` | None | Tells whether an owner carries the mark of `retire`, which a registry of a plugin asks before it refuses a name that an entry of the owner holds. |
 | `addEndAction(target: owner, callback: callback<Ended>)` | `handle<EndAction>` | `frame` | `invalid`, `stale` | Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it. |
 | `removeEndAction(action: handle<EndAction>)` | Nothing | `frame` | None | Removes an action before its owner ends and releases its callback at once, so an owner that lives long keeps nothing of a registration that left before it. Removing an action that ran or left does nothing. |
 

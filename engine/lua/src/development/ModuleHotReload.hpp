@@ -44,6 +44,22 @@ class ModuleHotReload final : public haylen::platform::HotReloadPlugin::Scripts 
     }
 
   private:
+    // Marks the owners of the last loads of the modules as ones that retire while a reload runs their new code, so the new code adds things under the names that the old code holds.
+    class Retirement final {
+      public:
+        Retirement(lua_State* L, std::vector<std::string> paths);
+        ~Retirement();
+
+        Retirement(const Retirement&) = delete;
+        Retirement& operator=(const Retirement&) = delete;
+
+      private:
+        void mark(bool value) const;
+
+        lua_State* state;
+        std::vector<std::string> modules;
+    };
+
     // Calls the `reloaded` hooks and returns the error of the first one that failed.
     [[nodiscard]] std::optional<haylen::core::AppError> callHooks(haylen::core::Engine& engine, const std::vector<std::string>& paths, int instances) const;
 

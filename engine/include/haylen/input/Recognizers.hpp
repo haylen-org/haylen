@@ -53,6 +53,9 @@ class Recognizers final {
         Recognizer recognizer;
         std::vector<std::string> types;
         core::Lifetime owner;
+
+        // The recognizers that took types of this one from its owner, which retires, and recognize in its place while one of them lives.
+        std::vector<std::weak_ptr<Entry>> successors;
         bool connected = true;
         bool blocked = false;
 
@@ -68,9 +71,13 @@ class Recognizers final {
         [[nodiscard]] bool isBlocked() const noexcept override {
             return blocked;
         }
+        [[nodiscard]] bool isReplaced() const noexcept;
     };
 
     [[nodiscard]] bool isNamed(std::string_view type) const noexcept;
+
+    // Whether a recognizer whose owner does not retire names the type.
+    [[nodiscard]] bool isTaken(std::string_view type) const noexcept;
     [[nodiscard]] static bool isWord(std::string_view type) noexcept;
     void prune();
 

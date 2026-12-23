@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "core/NameSuccession.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Log.hpp"
@@ -1286,7 +1287,6 @@ void SceneManager::ui(const SceneView& view) {
 }
 
 // The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
-// An effect whose owner ended leaves first, so its name is free again.
 Connection SceneManager::addEffect(std::string name, EffectFactory factory, Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("A transition effect needs a name.");
@@ -1296,22 +1296,15 @@ Connection SceneManager::addEffect(std::string name, EffectFactory factory, Life
         throw std::invalid_argument("The transition effect \"" + name + "\" needs a function that makes it.");
     }
 
-    if (const auto found = effects.find(name); found != effects.end()) {
-        if (!found->second->owner.isEnded()) {
-            throw std::invalid_argument("Another transition effect already has the name \"" + name + "\". Give the effect another name.");
-        }
-
-        // The entry stays alive while it leaves the map.
-        const std::shared_ptr<EffectEntry> ended = found->second;
-        ended->disconnect();
-    }
-
     auto entry = std::make_shared<EffectEntry>();
     entry->manager = this;
-    entry->name = name;
+    entry->name = std::move(name);
     entry->factory = std::move(factory);
     entry->owner = std::move(owner);
-    effects.emplace(std::move(name), entry);
+    if (!NameSuccession::join(effects, entry)) {
+        throw std::invalid_argument("Another transition effect already has the name \"" + entry->name + "\". Give the effect another name.");
+    }
+
     return Connection(std::weak_ptr<Connection::Link>(entry));
 }
 
@@ -1325,16 +1318,9 @@ std::shared_ptr<TransitionEffect> SceneManager::makeEffect(std::string_view name
 }
 
 void SceneManager::EffectEntry::disconnect() {
-    if (manager == nullptr) {
-        return;
+    if (SceneManager* const owning = std::exchange(manager, nullptr)) {
+        NameSuccession::leave(owning->effects, *this);
     }
-
-    const auto found = manager->effects.find(name);
-    if (found != manager->effects.end() && found->second.get() == this) {
-        manager->effects.erase(found);
-    }
-
-    manager = nullptr;
 }
 
 void SceneManager::renderTransition(const SceneView& view) {

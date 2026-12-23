@@ -73,7 +73,6 @@ void NodesPlugin::start(core::Engine& engine) {
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
-    engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged&, core::EventBus::Event&) { addedTypes.beginReload(); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
 
     // The listeners of 2D and 3D nodes place the listener of whichever mixer the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
     if (const audio::MixerClient mixer(mixerObject); mixer.isPresent()) {
@@ -220,7 +219,6 @@ bool NodesPlugin::takeOver(ComponentType& held, ComponentType& added) {
 }
 
 void NodesPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    addedTypes.endReload([&engine](const ComponentType& type) { engine.reportError(ComponentTypes::describeTaken(type.getName())); });
     if (!builds.empty() || isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }

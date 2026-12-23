@@ -109,7 +109,7 @@ int ComponentBinding::addType(lua_State* L) {
     haylen::nodes::NodesPlugin& plugin = engine.getService<haylen::nodes::NodesPlugin>();
 
     // The type registry keeps the properties of a type for the whole run of the app, so a saved module that changes them restarts it.
-    if (plugin.isReloading() && ScriptedComponentType::changesValues(engine.getTypes(), definition)) {
+    if (engine.getPhase() == haylen::core::Engine::Phase::Reload && ScriptedComponentType::changesValues(engine.getTypes(), definition)) {
         engine.requestRestart();
     }
 

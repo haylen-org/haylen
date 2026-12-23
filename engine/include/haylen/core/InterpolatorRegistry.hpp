@@ -1,11 +1,10 @@
 #pragma once
 
-#include <functional>
-#include <map>
 #include <string>
 #include <string_view>
 
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedValues.hpp"
 #include "haylen/core/TweenProperty.hpp"
 
 namespace haylen::core {
@@ -27,12 +26,7 @@ class InterpolatorRegistry final {
     void clear() noexcept;
 
   private:
-    struct Entry {
-        TweenProperty::Interpolator interpolator;
-        Lifetime owner;
-    };
-
-    std::map<std::string, Entry, std::less<>> interpolators;
+    OwnedValues<TweenProperty::Interpolator> interpolators;
 };
 
 } // namespace haylen::core

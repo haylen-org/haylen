@@ -33,7 +33,7 @@ Connection Snapshots::add(std::string_view name, SnapshotPartClient part, Lifeti
 
     std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return entry->isEnded(); });
     const auto place = std::ranges::lower_bound(entries, name, {}, [](const std::shared_ptr<Entry>& entry) -> std::string_view { return entry->name; });
-    if (place != entries.end() && (*place)->name == name) {
+    if (place != entries.end() && (*place)->name == name && !(*place)->owner.isRetiring()) {
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The snapshots already hold a part named \"{}\". Give each part a name of its own.", name));
     }
 
@@ -48,12 +48,26 @@ Connection Snapshots::add(std::string_view name, SnapshotPartClient part, Lifeti
 
 std::size_t Snapshots::size() {
     std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return entry->isEnded(); });
-    return entries.size();
+    std::size_t count = 0;
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        count += isReplaced(index) ? 0 : 1;
+    }
+
+    return count;
 }
 
 void Snapshots::collect() {
     std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return entry->isEnded(); });
-    visiting.assign(entries.begin(), entries.end());
+    visiting.clear();
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (!isReplaced(index)) {
+            visiting.push_back(entries[index]);
+        }
+    }
+}
+
+bool Snapshots::isReplaced(std::size_t index) const noexcept {
+    return index > 0 && entries[index - 1]->name == entries[index]->name;
 }
 
 std::uint64_t Snapshots::join(std::span<const PartHash> hashes) noexcept {

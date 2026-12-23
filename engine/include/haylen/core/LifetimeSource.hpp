@@ -23,6 +23,9 @@ class LifetimeSource final {
         return state->ended.load(std::memory_order_acquire);
     }
 
+    // Marks the owner as one that is about to end, or takes the mark back when it stays, which `Lifetime::isRetiring` tells.
+    void setRetiring(bool value) noexcept;
+
     void end() noexcept;
 
     void restart();

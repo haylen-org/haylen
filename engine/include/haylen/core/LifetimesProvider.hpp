@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3b13547a353d2146054b8c2638b764baea1835a6a26b261aff117124160130b7`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7b1a45f539d3fb177db20afcedf82980e486b563f717c097ed2d922723ac6116`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,10 @@ class LifetimesProvider {
 
     [[nodiscard]] virtual HaylenOwner create(const LifetimesClient::Options& options) = 0;
     virtual void end(HaylenOwner target) noexcept = 0;
+    virtual void retire(HaylenOwner target) noexcept = 0;
+    virtual void cancelRetirement(HaylenOwner target) noexcept = 0;
     [[nodiscard]] virtual bool isEnded(HaylenOwner target) noexcept = 0;
+    [[nodiscard]] virtual bool isRetiring(HaylenOwner target) noexcept = 0;
     [[nodiscard]] virtual HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) = 0;
     virtual void removeEndAction(HaylenHandle action) noexcept = 0;
 
@@ -62,8 +65,20 @@ class LifetimesProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, LifetimesClient::kName, "end", {}}, [&]() noexcept { static_cast<LifetimesProvider*>(self)->end(target); });
     }
 
+    static void retireEntry(void* self, HaylenOwner target) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, LifetimesClient::kName, "retire", {}}, [&]() noexcept { static_cast<LifetimesProvider*>(self)->retire(target); });
+    }
+
+    static void cancelRetirementEntry(void* self, HaylenOwner target) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, LifetimesClient::kName, "cancelRetirement", {}}, [&]() noexcept { static_cast<LifetimesProvider*>(self)->cancelRetirement(target); });
+    }
+
     static bool isEndedEntry(void* self, HaylenOwner target) noexcept {
         return core::ContractGuard::call([&]() noexcept { return static_cast<LifetimesProvider*>(self)->isEnded(target); });
+    }
+
+    static bool isRetiringEntry(void* self, HaylenOwner target) noexcept {
+        return core::ContractGuard::call([&]() noexcept { return static_cast<LifetimesProvider*>(self)->isRetiring(target); });
     }
 
     static HaylenResult addEndActionEntry(void* self, HaylenOwner target, HaylenCallback callback, HaylenHandle* result, HaylenError* error) noexcept {
@@ -75,7 +90,7 @@ class LifetimesProvider {
     }
 
     [[nodiscard]] static const HaylenCoreLifetimesTable& getTable() noexcept {
-        static constexpr HaylenCoreLifetimesTable table{.create = &LifetimesProvider::createEntry, .end = &LifetimesProvider::endEntry, .isEnded = &LifetimesProvider::isEndedEntry, .addEndAction = &LifetimesProvider::addEndActionEntry, .removeEndAction = &LifetimesProvider::removeEndActionEntry};
+        static constexpr HaylenCoreLifetimesTable table{.create = &LifetimesProvider::createEntry, .end = &LifetimesProvider::endEntry, .retire = &LifetimesProvider::retireEntry, .cancelRetirement = &LifetimesProvider::cancelRetirementEntry, .isEnded = &LifetimesProvider::isEndedEntry, .isRetiring = &LifetimesProvider::isRetiringEntry, .addEndAction = &LifetimesProvider::addEndActionEntry, .removeEndAction = &LifetimesProvider::removeEndActionEntry};
         return table;
     }
 };

@@ -119,9 +119,30 @@ void LifetimesService::end(HaylenOwner target) noexcept {
     source->end();
 }
 
+void LifetimesService::retire(HaylenOwner target) noexcept {
+    setRetiring(target, true);
+}
+
+void LifetimesService::cancelRetirement(HaylenOwner target) noexcept {
+    setRetiring(target, false);
+}
+
+void LifetimesService::setRetiring(HaylenOwner target, bool value) noexcept {
+    const std::scoped_lock lock(mutex);
+    if (const std::optional<std::size_t> index = locate(target)) {
+        slots[*index].source->setRetiring(value);
+    }
+}
+
 bool LifetimesService::isEnded(HaylenOwner target) noexcept {
     const std::scoped_lock lock(mutex);
     return target != 0 && !locate(target);
+}
+
+bool LifetimesService::isRetiring(HaylenOwner target) noexcept {
+    const std::scoped_lock lock(mutex);
+    const std::optional<std::size_t> index = locate(target);
+    return index && slots[*index].source->getLifetime().isRetiring();
 }
 
 Lifetime LifetimesService::toLifetime(HaylenOwner owner) const {

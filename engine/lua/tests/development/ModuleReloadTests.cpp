@@ -415,6 +415,74 @@ TEST_F(ModuleReloadTest, EndsTheTextEffectsAndEasingsThatAModuleNoLongerRegister
     EXPECT_EQ(lua(registered), "nil false");
 }
 
+// Every name that a module adds passes to its next load, while a load that fails after it added them leaves the names with the code that runs.
+TEST_F(ModuleReloadTest, HandsTheNamesThatAModuleAddsToTheNextLoad) {
+    const std::string names = R"(
+local animation3d = require('haylen.animation3d')
+local assets = require('haylen.assets')
+local conversation = require('haylen.conversation')
+local gltf = require('haylen.gltf')
+local graphics3d = require('haylen.graphics3d')
+local input = require('haylen.input')
+local nodes = require('haylen.nodes')
+local snapshots = require('haylen.snapshots')
+local tween = require('haylen.tween')
+
+local Names = {state = {score = 0}}
+
+function Names.none() end
+
+animation3d.addModifierKind('sway', function() return {apply = Names.none} end)
+assets.addType({name = 'level', load = function() return 1 end})
+conversation.addFunction('game.version', function() return 1 end)
+conversation.addStepType('game.save', function() return {saved = 1} end)
+gltf.addExtension('GAME_wind', {read = function() version = 1 end})
+graphics3d.addBehaviorOperation('GAME_wind', 'wind/blow', {run = Names.none})
+graphics3d.addEffect('mist', graphics3d.newAmbientOcclusion({radius = 1}))
+graphics3d.addPostEffect('film', graphics3d.newLens({vignette = 0.5}))
+input.addRecognizer({'circle'}, Names.none)
+nodes.addComponentType({name = 'door', update = Names.none})
+nodes.addComponentEvents('door', Names.none)
+require('haylen.scene').addEffect('blinds', Names.none)
+snapshots.addTable('game', Names.state)
+tween.addEasing('game.level', function() return 1 end)
+tween.addInterpolator('game.step', function(from) return from end)
+tween.addMotion('game.stay', {evaluate = function(from) return from end})
+
+return Names
+)";
+    const auto load = [&names](const std::string& version) {
+        std::string source = names;
+        for (std::size_t place = source.find("return 1 end"); place != std::string::npos; place = source.find("return 1 end", place + 1)) {
+            source.replace(place, 8, "return " + version);
+        }
+
+        source.replace(source.find("saved = 1"), 9, "saved = " + version);
+        source.replace(source.find("version = 1"), 11, "version = " + version);
+        return source;
+    };
+    // An asset stays with the type that made it, so each answer loads a file of its own.
+    const std::string answers = R"(
+        local walk = require('haylen.conversation').newConversation({variables = {saved = 0}, nodes = {start = {steps = {{['game.save'] = {}, ['if'] = 'game.version() > 0'}, {text = 'Done.'}}}}}):start('start')
+        require('haylen.gltf').decode('wind.gltf', '{"asset": {"version": "2.0"}, "extensionsUsed": ["GAME_wind"], "extensions": {"GAME_wind": {}}}')
+        local level = require('haylen.assets').load(path, 'level').value
+        return string.format('%d %d %d %d', walk.variables.saved, version, level, math.floor(require('haylen.math').ease('game.level', 0.5) + 0.5))
+    )";
+    start({{"source/names.lua", names}, {"source/main.lua", "require('names')"}, {"content/one.level", "one"}, {"content/two.level", "two"}, {"content/three.level", "three"}});
+    EXPECT_EQ(lua("local path = 'one.level' " + answers), "1 1 1 1");
+
+    std::string broken = load("2");
+    broken.replace(broken.find("return Names"), 12, "error('The load fails.')");
+    edit({{"source/names.lua", broken}});
+    EXPECT_NE(error().find("The load fails."), std::string::npos);
+    EXPECT_EQ(lua("local path = 'two.level' " + answers), "1 1 1 1");
+
+    edit({{"source/names.lua", load("3")}});
+    EXPECT_EQ(error(), "");
+    EXPECT_FALSE(restarted());
+    EXPECT_EQ(lua("local path = 'three.level' " + answers), "3 3 3 3");
+}
+
 TEST_F(ModuleReloadTest, HandsKeptValuesToTheNextLoad) {
     const std::string player = R"(
 local hotReload = require('haylen.hotReload')

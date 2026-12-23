@@ -10,6 +10,7 @@
 #include "3d/nodes/BehaviorMath3D.hpp"
 #include "3d/nodes/BehaviorObjects3D.hpp"
 #include "3d/nodes/BehaviorVectors3D.hpp"
+#include "core/NameSuccession.hpp"
 
 namespace haylen::nodes3d {
 
@@ -33,7 +34,7 @@ void BehaviorOperations3D::Entry::disconnect() {
     }
 
     BehaviorOperations3D& registry = *std::exchange(operations, nullptr);
-    registry.entries.erase(registry.entries.find(key));
+    core::NameSuccession::leave(registry.entries, *this);
     ++registry.version;
 }
 
@@ -47,22 +48,15 @@ core::Connection BehaviorOperations3D::add(std::string_view extension, std::stri
         throw std::invalid_argument(std::format("The behavior operation \"{}\" needs a name with its domain and a slash, such as \"spawner/spawn\".", name));
     }
 
-    const std::string key = getKey(extension, name);
-    const auto position = entries.find(key);
-    if (position != entries.end() && position->second->isConnected()) {
+    auto entry = std::make_shared<Entry>();
+    entry->operations = this;
+    entry->name = getKey(extension, name);
+    entry->factory = std::move(factory);
+    entry->owner = std::move(owner);
+    if (!core::NameSuccession::join(entries, entry)) {
         throw std::invalid_argument(std::format("The behavior operation \"{}\" of the extension \"{}\" is already added. Disconnect it before adding it again.", name, extension));
     }
 
-    auto entry = std::make_shared<Entry>();
-    entry->operations = this;
-    entry->key = key;
-    entry->factory = std::move(factory);
-    entry->owner = std::move(owner);
-    if (position != entries.end()) {
-        position->second->operations = nullptr;
-    }
-
-    entries.insert_or_assign(key, entry);
     ++version;
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
@@ -96,10 +90,10 @@ const BehaviorOperations3D::Factory* BehaviorOperations3D::find(std::string_view
 void BehaviorOperations3D::addBuiltIn(std::string_view extension, std::string_view name, Factory factory) {
     auto entry = std::make_shared<Entry>();
     entry->operations = this;
-    entry->key = getKey(extension, name);
+    entry->name = getKey(extension, name);
     entry->factory = std::move(factory);
     entry->builtIn = true;
-    entries.insert_or_assign(entry->key, entry);
+    entries.insert_or_assign(entry->name, entry);
 }
 
 std::string BehaviorOperations3D::getKey(std::string_view extension, std::string_view name) {

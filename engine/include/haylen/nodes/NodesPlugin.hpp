@@ -99,13 +99,8 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
     // Whether a world that lives holds the tree.
     [[nodiscard]] bool holdsTree(const NodeTree& tree) const;
 
-    // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree. While a hot reload runs, a type of the name of one that `addComponentType` registered waits for that one to leave and takes its place, with its components when `ComponentType::takeOver` keeps them. Throws as `ComponentTypes::add` does.
+    // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree. A type of the name of one whose owner retires, as `core::Lifetime::isRetiring` tells while a hot reload runs, waits for that one to leave and takes its place, with its components when `ComponentType::takeOver` keeps them. Throws as `ComponentTypes::add` does.
     core::Connection addComponentType(std::shared_ptr<ComponentType> type, core::Lifetime owner = {});
-
-    // Whether the frame runs the code of a hot reload, from the moment its files changed until the next frame begins.
-    [[nodiscard]] bool isReloading() const noexcept {
-        return addedTypes.isReloading();
-    }
 
     // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
     [[nodiscard]] std::shared_ptr<World> createWorld();

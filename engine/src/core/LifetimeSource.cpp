@@ -8,6 +8,10 @@ LifetimeSource::~LifetimeSource() {
     end();
 }
 
+void LifetimeSource::setRetiring(bool value) noexcept {
+    state->retiring.store(value, std::memory_order_release);
+}
+
 void LifetimeSource::end() noexcept {
     Lifetime::end(*state);
 }

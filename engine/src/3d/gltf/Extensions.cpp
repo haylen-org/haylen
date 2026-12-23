@@ -46,7 +46,7 @@ core::Connection Extensions::add(std::string name, core::Lifetime owner) {
     }
 
     removeEnded();
-    if (holds(name)) {
+    if (isTaken(name)) {
         throw std::invalid_argument(std::format("The glTF extension \"{}\" is already added. Disconnect it before adding it again.", name));
     }
 
@@ -68,7 +68,7 @@ std::shared_ptr<const std::vector<std::string>> Extensions::getNames() {
 
     auto made = std::make_shared<std::vector<std::string>>();
     for (const std::shared_ptr<Entry>& entry : entries) {
-        if (!entry->blocked) {
+        if (!entry->blocked && (made->empty() || made->back() != entry->name)) {
             made->push_back(entry->name);
         }
     }
@@ -93,8 +93,8 @@ void Extensions::removeEnded() {
     }
 }
 
-bool Extensions::holds(std::string_view name) const {
-    return std::ranges::any_of(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->name == name; });
+bool Extensions::isTaken(std::string_view name) const {
+    return std::ranges::any_of(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->name == name && !entry->owner.isRetiring(); });
 }
 
 } // namespace haylen::gltf

@@ -45,6 +45,12 @@ class Owners final {
         lua_Integer key = 0;
     };
 
+    // A link that stands for something with an owner of its own outside Lua, such as an owner of the plugin contract, which retires with the owner that holds the link.
+    class RetiringLink : public haylen::core::Connection::Link {
+      public:
+        virtual void setRetiring(bool value) = 0;
+    };
+
     // Makes the owner at index the owner of what registers without an owner while the scope lives, or no owner with an index of 0, and restores the previous one. The code under it calls Lua through protected calls, so a failure leaves the Lua state as the scope expects it.
     class DefaultScope final {
       public:
@@ -117,6 +123,9 @@ class Owners final {
 
     // Cancels the task when the owner at index is released or collected.
     static void addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task);
+
+    // Marks the owner at index as one that is about to end, or takes the mark back when it stays, which `haylen::core::Lifetime::isRetiring` tells of its lifetime, so the code that takes its place adds things under the names that it holds.
+    static void setRetiring(lua_State* L, int owner, bool value);
 
     // Ends the lifetime of the owner at index and everything it holds right now.
     static void release(lua_State* L, int owner);

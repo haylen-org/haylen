@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -43,7 +44,7 @@ const Extensions::StepType* Extensions::findStepType(std::string_view key) const
 
 template <typename T> core::Connection Extensions::add(std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name, T value, core::Lifetime owner, std::string_view kind) {
     std::erase_if(entries, [](const std::shared_ptr<Entry<T>>& entry) { return !entry->isConnected(); });
-    if (std::ranges::any_of(entries, [name](const std::shared_ptr<Entry<T>>& entry) { return entry->name == name; })) {
+    if (std::ranges::any_of(entries, [name](const std::shared_ptr<Entry<T>>& entry) { return entry->name == name && !entry->owner.isRetiring(); })) {
         throw std::invalid_argument(std::format("Another {} of conversations takes the name \"{}\".", kind, name));
     }
 
@@ -56,7 +57,7 @@ template <typename T> core::Connection Extensions::add(std::vector<std::shared_p
 }
 
 template <typename T> const T* Extensions::find(const std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name) {
-    for (const std::shared_ptr<Entry<T>>& entry : entries) {
+    for (const std::shared_ptr<Entry<T>>& entry : std::views::reverse(entries)) {
         if (entry->name == name && entry->isConnected() && !entry->isBlocked()) {
             return &entry->extension;
         }

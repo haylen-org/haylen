@@ -75,7 +75,7 @@ class GltfBinding final {
 
     // Pushes the owner of the options at the index, or the default owner, and returns its index, or 0 when the extension belongs to none.
     static int pushOwner(lua_State* L, int index);
-    static void setReader(lua_State* L, const std::string& name, int options, int owner);
+    static void setReader(lua_State* L, const std::string& name, int options, int owner, const haylen::core::Connection& extension);
 
     // Runs the readers of the extensions that the document at the index uses and that are added, so each one replaces the data of its extension wherever an object of the document carries it.
     static void applyReaders(lua_State* L, int index, const std::vector<std::string>& names);

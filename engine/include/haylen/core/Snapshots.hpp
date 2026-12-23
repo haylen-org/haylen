@@ -131,6 +131,9 @@ class Snapshots final {
         bool used = false;
     };
 
+    // Whether a part that came later holds the name of the part, whose owner retires, and stands right before it.
+    [[nodiscard]] bool isReplaced(std::size_t index) const noexcept;
+
     [[nodiscard]] static std::uint64_t join(std::span<const PartHash> hashes) noexcept;
 
     [[nodiscard]] const Record* find(std::uint64_t step) const noexcept;

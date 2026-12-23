@@ -26,6 +26,34 @@
 
 namespace haylen::lua {
 
+// Ends an owner of the plugin contract with the owner of the scripts that holds the link, and marks it as one that retires with that one.
+class ContractValues::OwnerEnding final : public Owners::RetiringLink {
+  public:
+    OwnerEnding(haylen::core::LifetimesClient client, HaylenOwner target) noexcept : lifetimes(client), owner(target) {}
+
+    void disconnect() override {
+        lifetimes.end(std::exchange(owner, 0));
+    }
+    [[nodiscard]] bool isConnected() const noexcept override {
+        return owner != 0;
+    }
+    void setBlocked(bool) override {}
+    [[nodiscard]] bool isBlocked() const noexcept override {
+        return false;
+    }
+    void setRetiring(bool value) override {
+        if (value) {
+            lifetimes.retire(owner);
+        } else {
+            lifetimes.cancelRetirement(owner);
+        }
+    }
+
+  private:
+    haylen::core::LifetimesClient lifetimes;
+    HaylenOwner owner;
+};
+
 ContractValues::Storage::~Storage() = default;
 
 std::string_view ContractValues::Storage::keepText(std::string_view text) {
@@ -225,20 +253,6 @@ haylen::core::Connection ContractValues::makeOwner(lua_State* L, int owner, Hayl
     // clang-format on
     static_cast<void>(lifetimes.addEndAction(made, keeping));
     return connection;
-}
-
-void ContractValues::OwnerEnding::disconnect() {
-    lifetimes.end(std::exchange(owner, 0));
-}
-
-bool ContractValues::OwnerEnding::isConnected() const noexcept {
-    return owner != 0;
-}
-
-void ContractValues::OwnerEnding::setBlocked(bool) {}
-
-bool ContractValues::OwnerEnding::isBlocked() const noexcept {
-    return false;
 }
 
 void ContractValues::pushCallback(lua_State* L, HaylenCallback callback, CallbackWriter write) {

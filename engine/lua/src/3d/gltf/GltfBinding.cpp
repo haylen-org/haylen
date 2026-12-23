@@ -345,7 +345,7 @@ int GltfBinding::addExtension(lua_State* L) {
     const int owner = pushOwner(L, 2);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(name, lifetime);
-    setReader(L, name, 2, owner);
+    setReader(L, name, 2, owner, connection);
     lua::Owners::pushConnection(L, owner, std::move(connection));
     return 1;
 }
@@ -364,17 +364,22 @@ int GltfBinding::pushOwner(lua_State* L, int index) {
 }
 
 // A reader stays with the name while the extension is blocked, the readers run only for the names that are added and not blocked, and an extension added again without a reader drops the reader that it had before.
-void GltfBinding::setReader(lua_State* L, const std::string& name, int options, int owner) {
-    luaL_getsubtable(L, LUA_REGISTRYINDEX, kReaders);
-    const int readers = lua_gettop(L);
-    if (!lua_istable(L, options) || lua_getfield(L, options, "read") == LUA_TNIL) {
-        lua_pushnil(L);
-        lua_setfield(L, readers, name.c_str());
-        lua_settop(L, readers - 1);
-        return;
+void GltfBinding::setReader(lua_State* L, const std::string& name, int options, int owner, const haylen::core::Connection& extension) {
+    ExtensionReader reader{.function = nullptr, .extension = extension, .previous = nullptr};
+    if (lua_istable(L, options)) {
+        reader.function = lua::Owners::readFunction(L, options, "read", owner);
     }
 
-    lua::Userdata::emplace<ExtensionReader>(L, ExtensionReader{.function = std::make_shared<lua::Owners::Function>(L, lua_gettop(L), owner)});
+    luaL_getsubtable(L, LUA_REGISTRYINDEX, kReaders);
+    const int readers = lua_gettop(L);
+    if (lua_getfield(L, readers, name.c_str()) == LUA_TUSERDATA) {
+        const ExtensionReader& held = lua::Userdata::check<ExtensionReader>(L, -1);
+        if (held.extension.isConnected()) {
+            reader.previous = std::make_shared<const ExtensionReader>(ExtensionReader{.function = held.function, .extension = held.extension, .previous = nullptr});
+        }
+    }
+
+    lua::Userdata::emplace<ExtensionReader>(L, std::move(reader));
     lua_setfield(L, readers, name.c_str());
     lua_settop(L, readers - 1);
 }
@@ -394,8 +399,12 @@ void GltfBinding::applyReaders(lua_State* L, int index, const std::vector<std::s
             continue;
         }
 
-        const bool live = lua::Userdata::check<ExtensionReader>(L, -1).function->push(L);
-        if (live) {
+        const ExtensionReader* reader = &lua::Userdata::check<ExtensionReader>(L, -1);
+        if (!reader->extension.isConnected() && reader->previous != nullptr) {
+            reader = reader->previous.get();
+        }
+
+        if (reader->function != nullptr && reader->function->push(L)) {
             lua::Stack::push(L, name);
             lua_rawseti(L, readers, 2 * count + 1);
             lua_rawseti(L, readers, 2 * count + 2);

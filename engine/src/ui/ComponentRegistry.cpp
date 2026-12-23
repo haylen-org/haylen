@@ -127,12 +127,6 @@ bool ComponentRegistry::takeOver(RegisteredKind& held, RegisteredKind& fresh) {
     return true;
 }
 
-std::vector<std::string> ComponentRegistry::endReload() {
-    std::vector<std::string> refused;
-    added.endReload([&refused](const RegisteredKind& kind) { refused.push_back(kind.name); });
-    return refused;
-}
-
 void ComponentRegistry::removeAdded() noexcept {
     added.clear();
     propertyEditors.clear();

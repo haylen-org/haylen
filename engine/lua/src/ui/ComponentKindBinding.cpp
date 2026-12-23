@@ -70,7 +70,7 @@ int ComponentKindBinding::add(lua_State* L) {
 
     const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    if (components.isReloading()) {
+    if (engine.getPhase() == haylen::core::Engine::Phase::Reload) {
         requireSameNodes(engine, components.findKind(name), description, properties, name);
     }
 

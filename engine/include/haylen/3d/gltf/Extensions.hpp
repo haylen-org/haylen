@@ -43,7 +43,7 @@ class Extensions final {
     };
 
     void removeEnded();
-    [[nodiscard]] bool holds(std::string_view name) const;
+    [[nodiscard]] bool isTaken(std::string_view name) const;
 
     std::vector<std::shared_ptr<Entry>> entries;
     std::shared_ptr<const std::vector<std::string>> names;

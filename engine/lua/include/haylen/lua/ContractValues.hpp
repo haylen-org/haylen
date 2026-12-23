@@ -197,19 +197,7 @@ class ContractValues final {
     };
 
     // Ends the lifetime of the kernel that an owner of scripts stands for when that owner ends.
-    class OwnerEnding final : public haylen::core::Connection::Link {
-      public:
-        OwnerEnding(haylen::core::LifetimesClient client, HaylenOwner target) noexcept : lifetimes(client), owner(target) {}
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override;
-        void setBlocked(bool value) override;
-        [[nodiscard]] bool isBlocked() const noexcept override;
-
-      private:
-        haylen::core::LifetimesClient lifetimes;
-        HaylenOwner owner;
-    };
+    class OwnerEnding;
 
     // The Lua function of a callback that a script gave, which the receiver releases once.
     struct FunctionCallback {

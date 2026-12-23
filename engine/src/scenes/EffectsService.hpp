@@ -14,8 +14,9 @@
 #include "haylen/scenes/EffectsProvider.hpp"
 
 namespace haylen::core {
+class LifetimesService;
 class SceneManager;
-}
+} // namespace haylen::core
 
 namespace haylen::scenes {
 
@@ -25,7 +26,7 @@ class EffectsService final : public EffectsProvider {
     explicit EffectsService(core::SceneManager& manager) noexcept : stack(manager) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(core::LifetimesClient lifetimes);
+    void start(core::LifetimesService& owners);
 
     // Removes every effect, which the stop of the plugin needs.
     void stop() noexcept;
@@ -40,6 +41,7 @@ class EffectsService final : public EffectsProvider {
     [[nodiscard]] core::ContractRegistry<EffectFactoryClient>& require() const;
 
     core::SceneManager& stack;
+    core::LifetimesService* lifetimes = nullptr;
     std::unique_ptr<core::ContractRegistry<EffectFactoryClient>> registry;
     std::map<HaylenHandle, core::Connection> named;
 };

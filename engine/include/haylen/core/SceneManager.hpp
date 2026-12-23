@@ -311,6 +311,7 @@ class SceneManager final {
         std::string name;
         EffectFactory factory;
         Lifetime owner;
+        std::shared_ptr<EffectEntry> previous;
         bool blocked = false;
 
         void disconnect() override;

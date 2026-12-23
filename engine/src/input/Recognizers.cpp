@@ -16,7 +16,7 @@ core::Connection Recognizers::add(Recognizer recognizer, std::span<const std::st
             throw std::invalid_argument("The type of a gesture must be a word in camel case, such as \"circle\", not \"" + std::string(type) + "\".");
         }
 
-        if (isNamed(type) || std::ranges::find(entry->types, type) != entry->types.end()) {
+        if (isTaken(type) || std::ranges::find(entry->types, type) != entry->types.end()) {
             throw std::invalid_argument("The gesture type \"" + std::string(type) + "\" belongs to another recognizer already.");
         }
 
@@ -29,8 +29,24 @@ core::Connection Recognizers::add(Recognizer recognizer, std::span<const std::st
 
     entry->recognizer = std::move(recognizer);
     entry->owner = std::move(owner);
+    for (const std::shared_ptr<Entry>& held : entries) {
+        if (std::ranges::any_of(held->types, [&entry](const std::string& type) { return std::ranges::find(entry->types, type) != entry->types.end(); })) {
+            std::erase_if(held->successors, [](const std::weak_ptr<Entry>& successor) { return successor.expired(); });
+            held->successors.push_back(entry);
+        }
+    }
+
     entries.push_back(entry);
     return core::Connection(entry);
+}
+
+bool Recognizers::Entry::isReplaced() const noexcept {
+    // clang-format off
+    return std::ranges::any_of(successors, [](const std::weak_ptr<Entry>& successor) {
+        const std::shared_ptr<Entry> held = successor.lock();
+        return held != nullptr && held->isConnected();
+    });
+    // clang-format on
 }
 
 // The type of an emitted gesture lasts as long as the process, so a gesture outlives the recognizer that emitted it.
@@ -51,7 +67,7 @@ void Recognizers::update(const Input& input) {
     const std::size_t count = entries.size();
     for (std::size_t index = 0; index < count; ++index) {
         const std::shared_ptr<Entry> entry = entries[index];
-        if (!entry->isConnected() || entry->isBlocked()) {
+        if (!entry->isConnected() || entry->isBlocked() || entry->isReplaced()) {
             continue;
         }
 
@@ -107,6 +123,14 @@ bool Recognizers::isNamed(std::string_view type) const noexcept {
     // clang-format off
     return std::ranges::any_of(entries, [type](const std::shared_ptr<Entry>& entry) {
         return entry->isConnected() && std::ranges::find(entry->types, type) != entry->types.end();
+    });
+    // clang-format on
+}
+
+bool Recognizers::isTaken(std::string_view type) const noexcept {
+    // clang-format off
+    return std::ranges::any_of(entries, [type](const std::shared_ptr<Entry>& entry) {
+        return !entry->owner.isRetiring() && entry->isConnected() && std::ranges::find(entry->types, type) != entry->types.end();
     });
     // clang-format on
 }

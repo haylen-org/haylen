@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
@@ -11,8 +12,9 @@
 
 namespace haylen::scenes {
 
-void EffectsService::start(core::LifetimesClient lifetimes) {
-    registry = std::make_unique<core::ContractRegistry<EffectFactoryClient>>(EffectsClient::kName, lifetimes);
+void EffectsService::start(core::LifetimesService& owners) {
+    lifetimes = &owners;
+    registry = std::make_unique<core::ContractRegistry<EffectFactoryClient>>(EffectsClient::kName, owners.getClient());
     // clang-format off
     registry->setLeaving([this](HaylenHandle handle) {
         const auto found = named.find(handle);
@@ -38,7 +40,7 @@ HaylenHandle EffectsService::add(std::string_view name, EffectFactoryClient fact
     const HaylenHandle handle = require().add(factory, owner);
     core::SceneManager::EffectFactory effects = [factory](const core::TransitionEffect::Options& options) { return make(factory, options); };
     try {
-        named.emplace(handle, stack.addEffect(std::string(name), std::move(effects)));
+        named.emplace(handle, stack.addEffect(std::string(name), std::move(effects), lifetimes->toLifetime(owner)));
     } catch (const std::invalid_argument& failure) {
         require().remove(handle);
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());

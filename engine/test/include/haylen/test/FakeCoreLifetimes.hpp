@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a3e7c18867596d464adbcb676105f309c414571d6ecad9ba9561f664feb79213`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f6ad02d2f1acd51988f52d041b8b6667419f47b94f1cafdc3b4badefdabc206d`.
 #pragma once
 
 #include <functional>
@@ -16,7 +16,10 @@ class FakeCoreLifetimes final : public haylen::core::LifetimesProvider {
     struct Answers {
         std::function<HaylenOwner(const haylen::core::LifetimesClient::Options& options)> create;
         std::function<void(HaylenOwner target)> end;
+        std::function<void(HaylenOwner target)> retire;
+        std::function<void(HaylenOwner target)> cancelRetirement;
         std::function<bool(HaylenOwner target)> isEnded;
+        std::function<bool(HaylenOwner target)> isRetiring;
         std::function<HaylenHandle(HaylenOwner target, HaylenCallback callback)> addEndAction;
         std::function<void(HaylenHandle action)> removeEndAction;
     };
@@ -39,10 +42,32 @@ class FakeCoreLifetimes final : public haylen::core::LifetimesProvider {
         }
     }
 
+    void retire(HaylenOwner target) noexcept override {
+        calls.emplace_back("retire");
+        if (answers.retire) {
+            answers.retire(target);
+        }
+    }
+
+    void cancelRetirement(HaylenOwner target) noexcept override {
+        calls.emplace_back("cancelRetirement");
+        if (answers.cancelRetirement) {
+            answers.cancelRetirement(target);
+        }
+    }
+
     [[nodiscard]] bool isEnded(HaylenOwner target) noexcept override {
         calls.emplace_back("isEnded");
         if (answers.isEnded) {
             return answers.isEnded(target);
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool isRetiring(HaylenOwner target) noexcept override {
+        calls.emplace_back("isRetiring");
+        if (answers.isRetiring) {
+            return answers.isRetiring(target);
         }
         return {};
     }

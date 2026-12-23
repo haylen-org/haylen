@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `43cb8f37906a0e019b02f88f3f2982e0dabac58024e707f4d3d04e4ebc123569`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `64b8f37bad082c0d167b7167011d84854c7ca8602f07627c6e44b9ce545500fe`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -586,8 +586,14 @@ typedef struct HaylenCoreLifetimesTable {
     HaylenResult (*create)(void* self, const HaylenCoreLifetimesOptions* options, HaylenOwner* result, HaylenError* error);
     // Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing.
     void (*end)(void* self, HaylenOwner target);
+    // Marks an owner that is about to end, such as the owner of a script while the code that takes its place runs. A registry that holds one entry for each name lets another entry take a name of an owner that retires, whose own entry answers again if the other one leaves first. Marking an owner that ended does nothing.
+    void (*retire)(void* self, HaylenOwner target);
+    // Takes the mark of `retire` back from an owner that stays, such as the owner of a script whose new code failed. It does nothing for an owner without the mark or one that ended.
+    void (*cancelRetirement)(void* self, HaylenOwner target);
     // Tells whether an owner ended.
     bool (*isEnded)(void* self, HaylenOwner target);
+    // Tells whether an owner carries the mark of `retire`, which a registry of a plugin asks before it refuses a name that an entry of the owner holds.
+    bool (*isRetiring)(void* self, HaylenOwner target);
     // Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it.
     HaylenResult (*addEndAction)(void* self, HaylenOwner target, HaylenCallback callback, HaylenHandle* result, HaylenError* error);
     // Removes an action before its owner ends and releases its callback at once, so an owner that lives long keeps nothing of a registration that left before it. Removing an action that ran or left does nothing.

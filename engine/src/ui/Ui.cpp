@@ -1319,9 +1319,8 @@ std::string Ui::loadTheme(core::Engine& engine, std::string_view path, std::stri
     return name;
 }
 
-// A component kind that the code adds under the name of one that lives takes its place. The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
+// The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
 void Ui::reloadChangedFiles(std::span<const std::string> paths) {
-    components->beginReload();
     for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
         if (entry.screen == nullptr) {
             context->getHandover().keep(*entry.gui);
@@ -1364,12 +1363,6 @@ bool Ui::isTakingBack() const {
 
 // What rests until a known moment asks for the frame of that moment alone.
 void Ui::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (components && components->isReloading()) {
-        for (const std::string& kind : components->endReload()) {
-            engine.reportError(ui::ComponentRegistry::describeTaken(kind));
-        }
-    }
-
     core::Frames& frames = engine.getFrames();
     if (isMoving()) {
         frames.requestFrame(pluginLifetime);

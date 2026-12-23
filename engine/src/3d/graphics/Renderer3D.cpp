@@ -57,6 +57,7 @@
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "core/EmbeddedFiles.hpp"
+#include "core/NameSuccession.hpp"
 #include "haylen/3d/graphics/Afterimage3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Ascii3D.hpp"
@@ -739,25 +740,19 @@ struct Renderer3D::State {
 
     // A value that views take by its name, an effect or a tone mapping, and the link of its connection, which ends once the value leaves its registry.
     template <typename Value> struct Registration final : core::Connection::Link {
-        using Registry = std::map<std::string, std::shared_ptr<Registration>, std::less<>>;
+        using Registry = core::NameSuccession::Entries<Registration>;
 
         Registry* registry = nullptr;
         std::string name;
         Value value;
         core::Lifetime owner;
+        std::shared_ptr<Registration> previous;
         bool blocked = false;
 
         void disconnect() override {
-            if (registry == nullptr) {
-                return;
+            if (Registry* const owning = std::exchange(registry, nullptr)) {
+                core::NameSuccession::leave(*owning, *this);
             }
-
-            const auto found = registry->find(name);
-            if (found != registry->end() && found->second.get() == this) {
-                registry->erase(found);
-            }
-
-            registry = nullptr;
         }
         [[nodiscard]] bool isConnected() const noexcept override {
             return registry != nullptr && !owner.isEnded();
@@ -3939,22 +3934,15 @@ void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
 }
 
 template <typename Value> core::Connection Renderer3D::State::connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind) {
-    if (const auto found = registry.find(name); found != registry.end()) {
-        if (found->second->isConnected()) {
-            throw std::invalid_argument(std::format("Another {} of 3D views already has the name \"{}\". Give the {} another name.", kind, name, kind));
-        }
-
-        // The entry stays alive while it leaves the registry.
-        const std::shared_ptr<Registration<Value>> ended = found->second;
-        ended->disconnect();
-    }
-
     auto entry = std::make_shared<Registration<Value>>();
     entry->registry = &registry;
-    entry->name = name;
+    entry->name = std::move(name);
     entry->value = std::move(value);
     entry->owner = std::move(owner);
-    registry.emplace(std::move(name), entry);
+    if (!core::NameSuccession::join(registry, entry)) {
+        throw std::invalid_argument(std::format("Another {} of 3D views already has the name \"{}\". Give the {} another name.", kind, entry->name, kind));
+    }
+
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 

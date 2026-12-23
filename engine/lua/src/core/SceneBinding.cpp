@@ -26,6 +26,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -442,9 +443,16 @@ int SceneBinding::addEffect(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, 1);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const auto effects = engine.getClient<haylen::scenes::EffectsClient>();
-    auto factory = std::make_shared<lua::core::ScriptedEffectFactory>(effects, listener.function, lua::Runtime::getMainThread(L));
-    factory->attach(effects.add(name, factory->getClient(), 0));
+    auto factory = std::make_shared<lua::core::ScriptedEffectFactory>(listener.function, lua::Runtime::getMainThread(L));
+    HaylenOwner owner = 0;
+    factory->attach(lua::ContractValues::makeOwner(L, listener.owner, owner));
+    try {
+        static_cast<void>(engine.getClient<haylen::scenes::EffectsClient>().add(name, factory->getClient(), owner));
+    } catch (...) {
+        factory->disconnect();
+        throw;
+    }
+
     engine.getService<lua::ScriptPlugin>().getModule<lua::modules::SceneModule>().keep(factory);
     lua::Owners::pushConnection(L, listener, haylen::core::Connection(factory));
     return 1;

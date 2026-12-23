@@ -14,7 +14,7 @@
 
 namespace haylen::lua::core {
 
-ScriptedEffectFactory::ScriptedEffectFactory(haylen::scenes::EffectsClient registry, std::shared_ptr<lua::Owners::Function> factory, lua_State* L) noexcept : effects(registry), function(std::move(factory)), state(L) {}
+ScriptedEffectFactory::ScriptedEffectFactory(std::shared_ptr<lua::Owners::Function> factory, lua_State* L) noexcept : function(std::move(factory)), state(L) {}
 
 // The function receives the `direction` and the `color` of the change and returns the table of the effect, which takes the fields of a custom effect.
 haylen::scenes::TransitionClient ScriptedEffectFactory::make(const haylen::scenes::ScenesClient::EffectOptions& options) {
@@ -40,13 +40,7 @@ haylen::scenes::TransitionClient ScriptedEffectFactory::make(const haylen::scene
 }
 
 void ScriptedEffectFactory::disconnect() {
-    if (handle == 0) {
-        return;
-    }
-
-    const HaylenHandle added = handle;
-    handle = 0;
-    effects.remove(added);
+    added.disconnect();
 }
 
 } // namespace haylen::lua::core

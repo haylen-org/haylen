@@ -21,6 +21,7 @@
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/ErrorReader.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::development {
 
@@ -97,7 +98,9 @@ bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std
     const int top = lua_gettop(L);
     ModuleReloader reloader(L, graph, engine.getPackage());
     std::optional<haylen::core::AppError> failure;
-    for (const std::string& path : graph.order(paths)) {
+    const std::vector<std::string> ordered = graph.order(paths);
+    const Retirement retirement(L, ordered);
+    for (const std::string& path : ordered) {
         ModuleReloader::Result result;
         try {
             result = reloader.reload(path);
@@ -166,6 +169,26 @@ bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std
     }
 
     return true;
+}
+
+ModuleHotReload::Retirement::Retirement(lua_State* L, std::vector<std::string> paths) : state(L), modules(std::move(paths)) {
+    mark(true);
+}
+
+// The owner of a module that did not reload stays, and the one of a module that did is the owner of its new load.
+ModuleHotReload::Retirement::~Retirement() {
+    mark(false);
+}
+
+void ModuleHotReload::Retirement::mark(bool value) const {
+    for (const std::string& path : modules) {
+        ModuleGraph::pushOwner(state, path);
+        if (lua_istable(state, -1)) {
+            Owners::setRetiring(state, lua_gettop(state), value);
+        }
+
+        lua_pop(state, 1);
+    }
 }
 
 // Every table hears `reloaded` once, in this order: the reloaded modules and the modules that require them, the autoloads, the scenes from the bottom of the stack to the top, and the instances of the patched tables. A module that returns a prototype, such as a class of `haylen.class`, defines the hook of its instances, so it is no module hook. Each call is protected like a scene hook.

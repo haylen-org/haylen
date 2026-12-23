@@ -1,11 +1,10 @@
 #pragma once
 
-#include <functional>
-#include <map>
 #include <string>
 #include <string_view>
 
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedValues.hpp"
 #include "haylen/math/EasingCurve.hpp"
 
 namespace haylen::core {
@@ -30,12 +29,7 @@ class EasingRegistry final {
     void clear() noexcept;
 
   private:
-    struct Entry {
-        math::EasingCurve curve;
-        Lifetime owner;
-    };
-
-    std::map<std::string, Entry, std::less<>> curves;
+    OwnedValues<math::EasingCurve> curves;
 };
 
 } // namespace haylen::core

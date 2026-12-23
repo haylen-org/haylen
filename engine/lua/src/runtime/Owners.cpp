@@ -306,6 +306,20 @@ void Owners::addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task)
     scope.tasks.push_back(task);
 }
 
+void Owners::setRetiring(lua_State* L, int owner, bool value) {
+    Scope* const scope = findScope(L, owner);
+    if (scope == nullptr) {
+        return;
+    }
+
+    scope->lifetime.setRetiring(value);
+    for (const std::shared_ptr<haylen::core::Connection::Link>& link : scope->links) {
+        if (auto* const outside = dynamic_cast<RetiringLink*>(link.get())) {
+            outside->setRetiring(value);
+        }
+    }
+}
+
 void Owners::release(lua_State* L, int owner) {
     if (Scope* scope = findScope(L, owner)) {
         scope->lent = false;
