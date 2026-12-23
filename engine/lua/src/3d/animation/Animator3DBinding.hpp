@@ -42,6 +42,7 @@ class Animator3DBinding final {
         lua_State* main = nullptr;
     };
 
+    static constexpr std::array<std::string_view, 7> kCrossfadeFields{"seconds", "curve", "sync", "elapsed", "time", "from", "fromTime"};
     static constexpr std::array<std::string_view, 8> kLayerFields{"clip", "mode", "weight", "mask", "loop", "speed", "sync", "holding"};
     static constexpr std::array<std::string_view, 2> kScriptNodeFields{"inputs", "evaluate"};
     static constexpr std::array<std::string_view, 2> kBlendFields{"node", "layers"};
@@ -53,6 +54,8 @@ class Animator3DBinding final {
     static int valid(lua_State* L);
     static int getClip(lua_State* L);
     static int setClip(lua_State* L);
+    static int crossfade(lua_State* L);
+    static int crossfading(lua_State* L);
     static int playing(lua_State* L);
     static int getTime(lua_State* L);
     static int setTime(lua_State* L);

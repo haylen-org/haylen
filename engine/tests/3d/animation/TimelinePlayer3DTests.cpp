@@ -18,8 +18,10 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -39,6 +41,13 @@ class TimelinePlayer3DTest : public ::testing::Test {
     [[nodiscard]] static std::shared_ptr<Timeline3D> read(std::string_view text) {
         const core::Json document = core::JsonReader::parse(text, "scene.timeline");
         return std::make_shared<Timeline3D>(Timeline3D::read(core::JsonReader(document, "scene.timeline")));
+    }
+
+    // A clip of one second that holds the hinge at its place.
+    [[nodiscard]] static std::shared_ptr<const Clip3D> shut() {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hinge", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F}}));
+        return std::make_shared<const Clip3D>(Clip3D({.name = "shut", .tracks = std::move(tracks)}));
     }
 
     [[nodiscard]] static std::shared_ptr<const Clip3D> rise() {
@@ -157,30 +166,110 @@ TEST_F(TimelinePlayer3DTest, WrapsTheClipOfASegmentAroundItsEnds) {
     EXPECT_FLOAT_EQ(player->getTime(), 1.0F);
 }
 
-// A sound starts when the time plays past the start of its segment, and stops when the time leaves it or a time set or a pause comes.
-TEST_F(TimelinePlayer3DTest, StartsTheSoundsThatItPlaysPastAndStopsThemOnTimeSets) {
-    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 4, "sounds": [{"start": 1, "duration": 1, "node": "Speaker"}]})"));
+// Two segments that overlap crossfade over their overlap along the curve of the second one, at any time that the player shows, and the second clip shows alone after it.
+TEST_F(TimelinePlayer3DTest, CrossfadesOverTheOverlapOfTwoSegments) {
+    animator.addClip(shut());
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 4, "clips": [{"node": "Door", "segments": [{"start": 0, "duration": 2, "clip": "open", "speed": 0.5}, {"start": 1, "duration": 2, "clip": "shut", "ease": "quadIn"}]}]})"));
+    player->setTime(1.5F);
+    app.frames(1);
+    EXPECT_EQ(animator.getClip(), "shut");
+    EXPECT_TRUE(animator.isCrossfading());
+    EXPECT_NEAR(hinge.getPosition().y, 0.75F * 0.75F, 1e-4F);
+
+    player->setTime(1.0F);
+    app.frames(1);
+    EXPECT_NEAR(hinge.getPosition().y, 0.5F, 1e-4F);
+
+    player->setTime(2.5F);
+    app.frames(1);
+    EXPECT_FALSE(animator.isCrossfading());
+    EXPECT_NEAR(hinge.getPosition().y, 0.0F, 1e-4F);
+
+    player->setTime(0.5F);
+    app.frames(1);
+    EXPECT_EQ(animator.getClip(), "open");
+    EXPECT_NEAR(hinge.getPosition().y, 0.25F, 1e-4F);
+
+    // Within one overlap an update moves the crossfade without allocating.
+    player->setTime(1.1F);
+    const test::AllocationTracker tracker;
+    player->update(0.1F);
+    player->update(0.1F);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A sound plays from the offset of its segment when the time plays past its start, from the matching point when a time set or a pause left the time inside it, and stops when the time leaves it, moves backward or waits.
+TEST_F(TimelinePlayer3DTest, PlaysTheSoundsOfTheSegmentsFromTheMatchingPoint) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 4, "sounds": [{"start": 1, "duration": 1, "node": "Speaker", "offset": 0.25}]})"));
+    sound.set("pitch", core::Variant::fromNumber(2.0));
     const auto playing = [this] { return sound.get("playing").getBool(); };
+    const auto startAt = [this] { return sound.get("startAt").getNumber(); };
     player->update(0.5F);
     EXPECT_FALSE(playing());
     player->update(0.6F);
     EXPECT_TRUE(playing());
+    EXPECT_NEAR(startAt(), 0.25, 1e-5);
 
     player->setTime(1.5F);
     EXPECT_FALSE(playing());
     player->update(0.2F);
-    EXPECT_FALSE(playing());
+    EXPECT_TRUE(playing());
+    EXPECT_NEAR(startAt(), 0.25 + (0.7 * 2.0), 1e-5);
     player->update(0.5F);
     EXPECT_FALSE(playing());
+    EXPECT_NEAR(startAt(), 0.0, 1e-5);
 
-    player->setTime(0.5F);
-    player->update(0.6F);
-    EXPECT_TRUE(playing());
+    player->setTime(1.1F);
+    player->update(0.1F);
     player->pause();
     EXPECT_FALSE(playing());
     player->play();
+    EXPECT_FALSE(playing());
+    player->update(0.1F);
+    EXPECT_TRUE(playing());
+    EXPECT_NEAR(startAt(), 0.25 + (0.3 * 2.0), 1e-5);
+
+    player->setSpeed(-1.0F);
     player->update(0.1F);
     EXPECT_FALSE(playing());
+}
+
+// The segments of one node share its component, so the sound that ends never stops the one that starts, also where the time wraps to a segment before it.
+TEST_F(TimelinePlayer3DTest, HandsTheSoundOfANodeFromOneSegmentToTheNext) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 2, "sounds": [{"start": 0, "duration": 1, "node": "Speaker", "offset": 0.1}, {"start": 1, "duration": 1, "node": "Speaker", "offset": 0.2}]})"), {.loop = animation::Loop::Loop});
+    for (const double expected : {0.1, 0.2, 0.1}) {
+        player->update(expected == 0.1 && player->getTime() == 0.0F ? 0.5F : 1.0F);
+        EXPECT_TRUE(sound.get("playing").getBool());
+        EXPECT_NEAR(sound.get("startAt").getNumber(), expected, 1e-5);
+    }
+}
+
+// The camera reports each change once with its node, also after a time set, and a listener that moves the time hears the change that it makes once it returned.
+TEST_F(TimelinePlayer3DTest, ReportsTheCutsWithTheirCameras) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(kScene));
+    std::vector<std::string> cuts;
+    core::Connection connection = player->cameraCut.connect([&cuts](const TimelinePlayer3D::CameraCut& cut) { cuts.push_back(cut.camera.getName()); });
+    player->update(1.0F);
+    EXPECT_TRUE(cuts.empty());
+    player->update(2.0F);
+    player->update(0.1F);
+    EXPECT_EQ(cuts, (std::vector<std::string>{"Close"}));
+    player->setTime(0.0F);
+    EXPECT_EQ(cuts, (std::vector<std::string>{"Close", "Wide"}));
+
+    connection.disconnect();
+    cuts.clear();
+    // clang-format off
+    player->cameraCut.connect([&cuts, &player](const TimelinePlayer3D::CameraCut& cut) {
+        cuts.push_back(cut.camera.getName());
+        if (cuts.size() == 1) {
+            player->setTime(0.0F);
+        }
+        cuts.emplace_back("returned");
+    });
+    // clang-format on
+    player->setTime(3.0F);
+    EXPECT_EQ(cuts, (std::vector<std::string>{"Close", "returned", "Wide", "returned"}));
 }
 
 // A track of a component reads its keys for the kind of its property and travels along the curve of each key.

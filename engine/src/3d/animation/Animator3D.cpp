@@ -89,6 +89,38 @@ void Animator3D::requireClip(std::string_view name) const {
     }
 }
 
+void Animator3D::requireTime(std::string_view name, const std::optional<float>& time) const {
+    const float duration = AnimatorComponent3D::find(component).animator.findClip(name)->getDuration();
+    if (time && !(*time >= 0.0F && *time <= duration)) {
+        throw std::invalid_argument(std::format("The time {} lies outside the clip \"{}\", which lasts {} seconds.", *time, name, duration));
+    }
+}
+
+void Animator3D::crossfade(std::string_view clip, const Crossfade& with) {
+    requireClip(clip);
+    if (!std::isfinite(with.seconds) || with.seconds < 0.0F) {
+        throw std::invalid_argument(std::format("A crossfade lasts a finite number of seconds from zero, while it was given {}.", with.seconds));
+    }
+    if (!(with.elapsed >= 0.0F && with.elapsed <= with.seconds)) {
+        throw std::invalid_argument(std::format("The seconds of a crossfade that passed already must be from 0 to its {} seconds, while it was given {}.", with.seconds, with.elapsed));
+    }
+
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    requireTime(clip, with.time);
+    if (!with.from.empty()) {
+        requireClip(with.from);
+        requireTime(with.from, with.fromTime);
+    } else if (animator.player) {
+        requireTime(animator.player->getClip().getName(), with.fromTime);
+    }
+
+    animator.crossfade(clip, with);
+}
+
+bool Animator3D::isCrossfading() const {
+    return AnimatorComponent3D::find(component).animator.fading != nullptr;
+}
+
 bool Animator3D::isPlaying() const {
     return AnimatorComponent3D::find(component).animator.player != nullptr;
 }
@@ -574,7 +606,7 @@ void Animator3D::StateGraphTarget::blend(std::span<const animation::BlendTree::L
 void Animator3D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);
     AnimatorComponent3D::Animator& state = AnimatorComponent3D::find(animator.getComponent()).animator;
-    state.crossFade(clip, fade);
+    state.crossfade(clip, {.seconds = fade.seconds, .curve = fade.curve, .sync = fade.sync});
     animator.setLoop(animation::Loop::Loop);
     animator.setTime(share * getCycleDuration());
 }

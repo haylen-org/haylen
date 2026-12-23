@@ -264,6 +264,42 @@ TEST_F(Animator3DTest, MovesTheBonesOfItsSkeletonInItsPose) {
     EXPECT_NEAR(hand.getPosition().x, 1.6F, 1e-3F);
 }
 
+// A crossfade between two clips it names shows any moment of the fade while the animator is paused, moves there again without allocating, and plays on to its end.
+TEST_F(Animator3DTest, ShowsAnyMomentOfACrossfade) {
+    Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(pace("walk", 1.0F));
+    animator.addClip(pace("run", 2.0F));
+    animator.setPaused(true);
+    animator.crossfade("run", {.seconds = 2.0F, .elapsed = 0.5F, .time = 2.0F, .from = "walk", .fromTime = 0.0F});
+    app.frames(2, 1.0 / 60.0);
+    EXPECT_TRUE(animator.isCrossfading());
+    EXPECT_TRUE(animator.isPaused());
+    EXPECT_EQ(animator.getClip(), "run");
+    EXPECT_NEAR(reachOf(animator), 0.25F, 1e-4F);
+
+    const test::AllocationTracker tracker;
+    animator.crossfade("run", {.seconds = 2.0F, .elapsed = 1.5F, .time = 1.0F, .from = "walk", .fromTime = 0.0F});
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 0.375F, 1e-4F);
+
+    animator.setPaused(false);
+    app.frames(40, 1.0 / 60.0);
+    EXPECT_FALSE(animator.isCrossfading());
+
+    // A crossfade without a name leaves the clip that plays, and without seconds the clip starts at once.
+    animator.crossfade("walk", {.seconds = 1.0F});
+    EXPECT_TRUE(animator.isCrossfading());
+    animator.crossfade("run", {});
+    EXPECT_FALSE(animator.isCrossfading());
+    EXPECT_THROW(animator.crossfade("swim", {}), std::invalid_argument);
+    EXPECT_THROW(animator.crossfade("walk", {.seconds = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(animator.crossfade("walk", {.seconds = 1.0F, .elapsed = 2.0F}), std::invalid_argument);
+    EXPECT_THROW(animator.crossfade("walk", {.seconds = 1.0F, .time = 1.5F}), std::invalid_argument);
+    EXPECT_EQ(animator.getClip(), "run");
+}
+
 TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});

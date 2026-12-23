@@ -58,7 +58,7 @@ std::string Timeline3D::readNode(const core::JsonReader& value) {
     return value.readText();
 }
 
-// An animator shows one clip at a time, so the segments of one node follow each other without overlapping.
+// An animator crossfades between two clips, so a segment overlaps only the segment before it, which it ends after.
 void Timeline3D::readClips(const core::JsonReader& list) {
     const std::size_t count = readCount(list);
     for (std::size_t index = 0; index < count; ++index) {
@@ -71,14 +71,17 @@ void Timeline3D::readClips(const core::JsonReader& list) {
 
         const core::JsonReader segments = entry.at("segments");
         const std::size_t segmentCount = readCount(segments);
-        float previousEnd = 0.0F;
+        float reachedEnd = 0.0F;
         for (std::size_t segmentIndex = 0; segmentIndex < segmentCount; ++segmentIndex) {
             const core::JsonReader item = segments.item(segmentIndex);
-            item.requireObject({"start", "duration", "clip", "offset", "speed"});
+            item.requireObject({"start", "duration", "clip", "offset", "speed", "ease"});
             ClipSegment segment;
             segment.start = readTime(item.at("start"), duration);
-            if (segment.start < previousEnd) {
-                item.failBecause(std::format("starts at {} seconds, before the segment before it ends at {} seconds. Put the segments of a node in order without overlaps.", segment.start, previousEnd));
+            if (!track.segments.empty() && segment.start <= track.segments.back().start) {
+                item.failBecause(std::format("starts at {} seconds, while the segment before it starts at {} seconds. Put the segments of a node in order of their starts.", segment.start, track.segments.back().start));
+            }
+            if (segment.start < reachedEnd) {
+                item.failBecause(std::format("starts at {} seconds, before the segment two before it ends at {} seconds. At most two segments of a node overlap at a time.", segment.start, reachedEnd));
             }
 
             const core::JsonReader length = item.at("duration");
@@ -97,7 +100,17 @@ void Timeline3D::readClips(const core::JsonReader& list) {
                 segment.offset = offset->readFloat(0.0F, kMaxDuration);
             }
             segment.speed = item.readFloat("speed", 1.0F);
-            previousEnd = segment.start + segment.duration;
+            if (const std::optional<core::JsonReader> ease = item.find("ease")) {
+                segment.ease = ease->readName<math::Easing::Type>();
+            }
+
+            if (!track.segments.empty()) {
+                const ClipSegment& previous = track.segments.back();
+                reachedEnd = previous.start + previous.duration;
+                if (segment.start + segment.duration <= reachedEnd) {
+                    item.failBecause(std::format("ends at {} seconds, while the segment before it ends at {} seconds. End a segment after the segment that it takes over from.", segment.start + segment.duration, reachedEnd));
+                }
+            }
             track.segments.push_back(std::move(segment));
         }
         clips.push_back(std::move(track));
@@ -124,7 +137,7 @@ void Timeline3D::readSounds(const core::JsonReader& list) {
     std::map<std::string, float, std::less<>> ends;
     for (std::size_t index = 0; index < count; ++index) {
         const core::JsonReader entry = list.item(index);
-        entry.requireObject({"start", "duration", "node", "sound"});
+        entry.requireObject({"start", "duration", "node", "sound", "offset"});
         SoundSegment segment{.start = readTime(entry.at("start"), duration), .node = readNode(entry.at("node")), .sound = entry.readText("sound", "")};
         if (!sounds.empty() && segment.start < sounds.back().start) {
             entry.failBecause(std::format("starts at {} seconds, before the sound before it at {} seconds. Put the sounds in order of their starts.", segment.start, sounds.back().start));
@@ -139,6 +152,10 @@ void Timeline3D::readSounds(const core::JsonReader& list) {
         segment.duration = length.readFloat(0.0F, duration - segment.start);
         if (segment.duration <= 0.0F) {
             length.fail(std::format("a number above 0 and up to {}", duration - segment.start));
+        }
+
+        if (const std::optional<core::JsonReader> offset = entry.find("offset")) {
+            segment.offset = offset->readFloat(0.0F, kMaxDuration);
         }
 
         ends.insert_or_assign(segment.node, segment.start + segment.duration);

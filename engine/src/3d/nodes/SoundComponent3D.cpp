@@ -1,5 +1,6 @@
 #include "3d/nodes/SoundComponent3D.hpp"
 
+#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -26,6 +27,7 @@ void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::pitch>("pitch", {.flags = saved});
     type.field<&Settings::loop>("loop", {.flags = saved});
     type.field<&Settings::playing>("playing", {.flags = saved});
+    type.field<&Settings::startAt>("startAt", {.flags = saved, .unit = "seconds"});
     type.field<&Settings::innerAngle>("innerAngle", {.flags = saved, .unit = "radians"});
     type.field<&Settings::outerAngle>("outerAngle", {.flags = saved, .unit = "radians"});
     type.field<&Settings::outerGain>("outerGain", {.flags = saved});
@@ -68,14 +70,14 @@ void SoundComponent3D::Pool::apply(std::size_t index) {
     }
 
     const HaylenHandle bus = findBus(settings.bus);
-    audio::Mixer::requirePlayOptions({.volume = settings.volume, .pitch = settings.pitch, .loop = settings.loop, .emitter = makeEmitter(entry)});
+    audio::Mixer::requirePlayOptions({.volume = settings.volume, .pitch = settings.pitch, .loop = settings.loop, .startAt = settings.startAt, .emitter = makeEmitter(entry)});
 
     const bool changed = settings.sound != entry.soundPath || bus != entry.bus || settings.loop != entry.loop;
     entry.sound = std::move(sound);
     entry.soundPath = settings.sound;
     entry.bus = bus;
     entry.loop = settings.loop;
-    if (changed) {
+    if (changed || !settings.playing) {
         stopVoice(entry);
         return;
     }
@@ -102,9 +104,7 @@ void SoundComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         if (!entry.begun) {
-            const audio::SoundObject played(entry.sound);
-            entry.voice = mixer.play(played.getClient(), makeOptions(entry));
-            entry.begun = true;
+            startVoice(entry);
             continue;
         }
 
@@ -112,6 +112,21 @@ void SoundComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             mixer.setEmitter(*entry.voice, audio::MixerValues::fromEmitter(makeEmitter(entry)));
         }
     }
+}
+
+void SoundComponent3D::Pool::startVoice(Entry& entry) {
+    entry.begun = true;
+    audio::MixerClient::PlayOptions options = makeOptions(entry);
+    const float duration = entry.sound.getDuration();
+    if (options.startAt >= duration && duration > 0.0F) {
+        if (!options.loop) {
+            return;
+        }
+        options.startAt = std::fmod(options.startAt, duration);
+    }
+
+    const audio::SoundObject played(entry.sound);
+    entry.voice = mixer.play(played.getClient(), options);
 }
 
 // A sound without Doppler stands still for the mixer, which otherwise measures its velocity from the motion of the node.
@@ -128,6 +143,7 @@ audio::MixerClient::PlayOptions SoundComponent3D::Pool::makeOptions(const Entry&
     options.volume = entry.settings.volume;
     options.pitch = entry.settings.pitch;
     options.loop = entry.settings.loop;
+    options.startAt = entry.settings.startAt;
     options.positional = true;
     options.emitter = audio::MixerValues::fromEmitter(makeEmitter(entry));
     return options;

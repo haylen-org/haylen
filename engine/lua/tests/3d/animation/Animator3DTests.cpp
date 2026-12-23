@@ -168,6 +168,19 @@ TEST_F(Animator3DTest, PutsLayersOverItsClip) {
     EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', volume = 1})").find("Unknown option \"volume\"."), std::string::npos);
 }
 
+// An animator crossfades from the clip that plays, or shows a moment of a crossfade between two clips that it names while it is paused.
+TEST_F(Animator3DTest, CrossfadesFromOneClipToAnother) {
+    fixture.runLua("animator.skeleton = arm animator:addClip(walk) animator:addClip(walk:renamed('run')) animator.loop = 'loop' animator:crossfade('run', {seconds = 0.5, curve = 'sineInOut', sync = true})");
+    EXPECT_EQ(lua("return animator.clip .. ' ' .. tostring(animator.crossfading)"), "run true");
+    fixture.frames(40);
+    EXPECT_EQ(lua("return tostring(animator.crossfading)"), "false");
+    fixture.runLua("animator.paused = true animator:crossfade('walk', {seconds = 1, elapsed = 0.25, time = 1, from = 'run', fromTime = 0})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return string.format('%.2f', animator:modelMatrix('Hand'):translation().x)"), "1.25");
+    EXPECT_NE(lua("animator:crossfade('walk', {length = 1})").find("Unknown option \"length\"."), std::string::npos);
+    EXPECT_NE(lua("animator:crossfade('walk', {seconds = 1, elapsed = 2})").find("must be from 0 to its 1 seconds"), std::string::npos);
+}
+
 // The speed of an animator moves evenly to the speed of a change over its seconds, or at once without them.
 TEST_F(Animator3DTest, ChangesItsSpeedOverSeconds) {
     fixture.runLua("animator.loop = 'loop' animator:addClip(walk) animator.clip = 'walk' animator:fadeSpeed(-1, 0.5)");

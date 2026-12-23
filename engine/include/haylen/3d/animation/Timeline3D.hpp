@@ -28,16 +28,17 @@ class Timeline3D final {
     static constexpr float kMaxDuration = 3600.0F;
     static constexpr std::size_t kMaxEntries = 4096;
 
-    // A stretch of the sequence in which the animator of a node shows a clip: from `start` for `duration` seconds, from the time `offset` of the clip at `speed` times the time of the sequence, wrapping around the ends of the clip.
+    // A stretch of the sequence in which the animator of a node shows a clip: from `start` for `duration` seconds, from the time `offset` of the clip at `speed` times the time of the sequence, wrapping around the ends of the clip. A segment that starts before the segment before it ends comes in over their overlap, its share growing along the curve `ease`.
     struct ClipSegment {
         float start = 0.0F;
         float duration = 0.0F;
         std::string clip{};
         float offset = 0.0F;
         float speed = 1.0F;
+        math::Easing::Type ease = math::Easing::Type::Linear;
     };
 
-    // The segments of the clips of the animator of one node, in order and apart from each other.
+    // The segments of the clips of the animator of one node, in order of their starts and of their ends, of which at most two overlap at a time.
     struct ClipTrack {
         std::string node{};
         std::vector<ClipSegment> segments{};
@@ -49,12 +50,13 @@ class Timeline3D final {
         std::string node{};
     };
 
-    // A stretch of the sequence in which the `sound3d` component of a node plays from its start, with the sound of the package path `sound` when it names one, and stops once it ends.
+    // A stretch of the sequence in which the `sound3d` component of a node plays from the second `offset` of its sound, with the sound of the package path `sound` when it names one, and stops once it ends.
     struct SoundSegment {
         float start = 0.0F;
         float duration = 0.0F;
         std::string node{};
         std::string sound{};
+        float offset = 0.0F;
     };
 
     // What a track of keys moves: the position, rotation, scale or visibility of the node, or a property of one of its components, which `component` and `property` name.
@@ -83,7 +85,7 @@ class Timeline3D final {
         std::vector<Key> keys{};
     };
 
-    // Reads a description with the keys `name`, `duration`, `clips`, `cameras`, `sounds`, `events` and `properties`, as the guide of 3D animation shows. Throws `std::invalid_argument` with the sentence of the reader for a value of another shape, a time outside the sequence, two clip tracks of one node, segments of one node that overlap, cuts, sounds and keys out of order, two tracks of one property, a value that the transform or the visibility of a node cannot take, an interpolation other than `step` and `linear`, or other than `step` for the visibility, and a list longer than `kMaxEntries`.
+    // Reads a description with the keys `name`, `duration`, `clips`, `cameras`, `sounds`, `events` and `properties`, as the guide of 3D animation shows. Throws `std::invalid_argument` with the sentence of the reader for a value of another shape, a time outside the sequence, two clip tracks of one node, segments of one node out of order or of which three overlap, sounds of one node that overlap, cuts, sounds and keys out of order, two tracks of one property, a value that the transform or the visibility of a node cannot take, an interpolation other than `step` and `linear`, or other than `step` for the visibility, and a list longer than `kMaxEntries`.
     [[nodiscard]] static Timeline3D read(const core::JsonReader& description);
 
     // The value of a key of the position, rotation, scale or visibility of a node: a vector of three numbers, a rotation of four numbers in the order `x`, `y`, `z` and `w`, which a player normalizes, or a boolean. Throws `std::invalid_argument` with the sentence of the reader for another value, or for a component target.

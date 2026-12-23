@@ -734,7 +734,7 @@ end
 
 #### The sound3d component
 
-The `sound3d` component of a [3D node](nodes3d.md#components-of-a-node) plays a sound from the world position of its node, facing the `-z` of the node with its [cone](#cones), after the scenes update. It plays while its node is on and `playing` is `true`, from the start each time it begins, and a sound that does not loop plays once until it begins again. A change of `sound`, `bus` or `loop` begins it again, and a change of `volume` or `pitch` reaches the voice that plays. The voice plays in the world with its settings, so it fades, pans, muffles and shifts in pitch as every positional voice does. The engine registers it when the app has audio.
+The `sound3d` component of a [3D node](nodes3d.md#components-of-a-node) plays a sound from the world position of its node, facing the `-z` of the node with its [cone](#cones), after the scenes update. It plays while its node is on and `playing` is `true`, from `startAt` each time it begins, and a sound that does not loop plays once until it begins again. Setting `playing` to `false` and back to `true` begins it again, and so does a change of `sound`, `bus` or `loop`, and a change of `volume` or `pitch` reaches the voice that plays. The voice plays in the world with its settings, so it fades, pans, muffles and shifts in pitch as every positional voice does. The engine registers it when the app has audio.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -744,6 +744,7 @@ The `sound3d` component of a [3D node](nodes3d.md#components-of-a-node) plays a 
 | `pitch` | number | `1` | The pitch of the voice. |
 | `loop` | boolean | `true` | Whether the sound starts over at its end. |
 | `playing` | boolean | `true` | Whether the sound plays while its node is on. |
+| `startAt` | number | `0` | Seconds into the sound where it begins, which a change reaches the next time it begins. A sound that loops wraps the time around its end, and one that does not plays nothing past its end. |
 | `innerAngle`, `outerAngle`, `outerGain`, `outerHighGain` | number | every direction | The cone of the voice, as [cones](#cones) describes. |
 | `doppler` | boolean | `true` | Whether the mixer measures the speed of the node for the Doppler effect. |
 

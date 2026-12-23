@@ -644,7 +644,7 @@ scene.push({
 })
 ```
 
-A node of a [3D node tree](../3d/nodes.md#components) plays its sounds with a `sound3d` component, which follows the node with its turn, and hears with a `listener3d` component, so a radio on a moving car sounds from the car without code that moves its voice.
+A node of a [3D node tree](../3d/nodes.md#components) plays its sounds with a `sound3d` component, which follows the node with its turn, and hears with a `listener3d` component, so a radio on a moving car sounds from the car without code that moves its voice. The property `startAt` begins the sound partway, as `startAt` does for `audio.play`, so a cutscene that the player skips into and a radio that plays since the level began sound from the matching point.
 
 ```lua
 local nodes = require('haylen.nodes')

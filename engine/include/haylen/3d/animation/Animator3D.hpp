@@ -56,6 +56,28 @@ class Animator3D final {
         bool holding = true;
     };
 
+    // How the animator crossfades into a clip: the clip that fades out plays on without its events and gives way to the new clip on the bones of the pose and on the nodes of the subtree, under the layers.
+    struct Crossfade {
+        // The seconds of the fade, or zero to play the new clip at once.
+        float seconds = 0.0F;
+
+        // The curve that the share of the new clip grows along.
+        math::Easing::Type curve = math::Easing::Type::Linear;
+
+        // Whether the clip that fades out keeps step with the new clip, at the same share of one pass.
+        bool sync = false;
+
+        // The seconds of the fade that passed already, so a tool shows any moment of a crossfade.
+        float elapsed = 0.0F;
+
+        // The time that the new clip starts at, which is its start, or its end while the speed is negative, without one.
+        std::optional<float> time{};
+
+        // The name of the clip that fades out, which is the clip that plays for an empty name, and the time it goes on from, which is the time it reached, or its start for a clip that this names, without one.
+        std::string_view from{};
+        std::optional<float> fromTime{};
+    };
+
     // A blend node that a plugin adds to `haylen.animation.BlendNodes`, which sets the weights of the layers of the animator that it names, in their order, in every update, from the parameter of the blend that the app moves, such as a blend of walking and running by the speed of a character.
     struct Blend {
         std::string node{};
@@ -160,6 +182,12 @@ class Animator3D final {
 
     // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. Throws `std::invalid_argument` for a name that no clip of the animator has.
     void setClip(std::string_view name);
+
+    // Plays the clip of the name while the clip that plays, or the clip that the crossfade names, fades out. Called again with the clips of the crossfade that goes on, it moves that crossfade to the times it names and allocates nothing, so a paused animator shows any moment between two clips. Throws `std::invalid_argument` for a name that no clip of the animator has, seconds that are not finite or below zero, elapsed seconds outside the fade and a time outside its clip, which leaves the animator as it was.
+    void crossfade(std::string_view clip, const Crossfade& with);
+
+    // Whether a clip fades out under the playing clip, which `setClip` ends.
+    [[nodiscard]] bool isCrossfading() const;
 
     // Whether a clip plays, which needs the clip that the animator names among its clips, and that clip, or null.
     [[nodiscard]] bool isPlaying() const;
@@ -267,6 +295,9 @@ class Animator3D final {
   private:
     // Throws `std::invalid_argument` for a name that no clip of the animator has.
     void requireClip(std::string_view name) const;
+
+    // Throws `std::invalid_argument` for a time outside the clip of the name.
+    void requireTime(std::string_view name, const std::optional<float>& time) const;
 
     nodes::Component component;
 };

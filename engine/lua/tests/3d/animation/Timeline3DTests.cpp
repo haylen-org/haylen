@@ -60,6 +60,23 @@ TEST_F(Timeline3DTest, PlaysASequenceOverTheNodesOfItsRoot) {
     EXPECT_EQ(lua("player:stop() return tostring(player.paused) .. ' ' .. player.loop .. ' ' .. player.speed"), "true once 1.0");
 }
 
+// The cuts reach their listeners with the camera, and two segments that overlap crossfade by the curve that the second one names.
+TEST_F(Timeline3DTest, ReportsItsCutsAndCrossfadesOverlaps) {
+    // clang-format off
+    fixture.runLua(R"(
+        cuts = {}
+        player = animation3d.newTimelinePlayer(entrance, stage)
+        player:on('cameraCut', function(cut) cuts[#cuts + 1] = string.format('%s %s %.1f', cut.name, cut.camera.name, cut.time) end)
+        player:update(3)
+        player.time = 1
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return table.concat(cuts, ', ')"), "entrance Close 3.0, entrance Wide 1.0");
+
+    fixture.runLua("animator:addClip(open:renamed('again')) player = animation3d.newTimelinePlayer(animation3d.newTimeline({duration = 2, clips = {{node = 'Door', segments = {{start = 0, duration = 1, clip = 'open'}, {start = 0.5, duration = 1, clip = 'again', ease = 'sineInOut'}}}}}), stage, {time = 0.75})");
+    EXPECT_EQ(lua("return animator.clip .. ' ' .. tostring(animator.crossfading)"), "again true");
+}
+
 // A sequence loads from a `.timeline` file of the package, and the options of a player take effect.
 TEST_F(Timeline3DTest, LoadsASequenceFromItsFile) {
     EXPECT_EQ(lua("local t = animation3d.newTimeline('scenes/entrance.timeline') return t.name .. ' ' .. t.duration"), "file 2.0");

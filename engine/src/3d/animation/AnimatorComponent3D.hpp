@@ -24,7 +24,6 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
-#include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Signal.hpp"
@@ -288,8 +287,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one. It ends a crossfade.
         void start();
 
-        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out as the fade says, or at once for zero seconds or no clip that played.
-        void crossFade(std::string name, const animation::StateGraph::Fade& fade);
+        // Plays the clip of the name, as `setClip` does, while the clip that played, or the clip that the crossfade names, fades out, or at once for zero seconds or no clip that played. The crossfade that goes on between the same two clips moves to the times instead. The clips and the times were checked before.
+        void crossfade(std::string_view name, const Animator3D::Crossfade& with);
 
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);

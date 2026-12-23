@@ -41,10 +41,11 @@ Every animation object listens with `object:on(event, listener, {owner})` and ca
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `name` | string | The name of the event for `event`, and the name of the clip or the animation for `frame` and `complete`. |
+| `name` | string | The name of the event for `event`, and the name of the clip, the animation or the timeline for `frame`, `complete` and `cameraCut`. |
 | `time` | number | The time in the clip, in seconds, or in ticks for a sprite animation that counts them. |
 | `data` | any | The data of the event, such as a table that a clip file gives it, absent without one. |
 | `frame` | integer | The frame of a sprite animation, counted from 1, absent for the clips of skeletons and of 3D. |
+| `camera` | Node3D | The camera node of the `cameraCut` of a [timeline player](animation3d.md#timelineplayer3d), absent for every other event. |
 
 The listener ends with its `owner`, or with the default owner without one, and the call returns a [`Connection`](signal.md#connection). Listeners run inside the update of the object that passed the event, so an error of a listener reaches the code that updates it.
 

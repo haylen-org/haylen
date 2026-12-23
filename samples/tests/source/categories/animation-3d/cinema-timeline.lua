@@ -1,4 +1,4 @@
--- Cinema timelines: one sequence of eight seconds over a small set, the wooden puppet, a door on its hinge, a lamp and two camera nodes. The timeline opens the door, walks the puppet through it while its footsteps play, cuts to the close camera as the puppet waves, lights the lamp, cuts back to the wide camera as it bows and reports its events as it passes them. The player plays, pauses, stops, scrubs, runs backward and loops the sequence, and the view shows the set from the stage or through the camera of the cut.
+-- Cinema timelines: one sequence of eight seconds over a small set, the wooden puppet, a door on its hinge, a lamp and two camera nodes. The timeline opens the door, walks the puppet through it while its footsteps play, cuts to the close camera as the march of the puppet blends into a wave, lights the lamp, cuts back to the wide camera as the wave blends into a bow and reports its events as it passes them. The player plays, pauses, stops, scrubs, runs backward and loops the sequence, and the view shows the set from the stage or through the camera of the cut.
 local animation3d = require('haylen.animation3d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -36,8 +36,8 @@ Cinema.sequence = {
     duration = 8,
     clips = {{node = 'Puppet', segments = {
         {start = 0, duration = 3, clip = 'march'},
-        {start = 3, duration = 2.4, clip = 'wave'},
-        {start = 5.4, duration = 2, clip = 'bow'},
+        {start = 2.8, duration = 2.9, clip = 'wave', ease = 'sineInOut'},
+        {start = 5.4, duration = 2, clip = 'bow', ease = 'sineInOut'},
     }}},
     cameras = {{time = 0, node = 'Cameras/Wide'}, {time = 3, node = 'Cameras/Close'}, {time = 5.4, node = 'Cameras/Wide'}},
     sounds = {{start = 0, duration = 3, node = 'Puppet', sound = 'audio/effects/footstep-1.ogg'}},
@@ -82,6 +82,7 @@ function Cinema:enter()
     self.player = animation3d.newTimelinePlayer(self.timeline, self.set)
     self.player:on('event', function(event) self:passEvent(event) end, {owner = self})
     self.player:on('complete', function() self:complete() end, {owner = self})
+    self.player:on('cameraCut', function(cut) self:markCut(cut.camera.name) end, {owner = self})
     self.cutEye = OrbitView.newEye()
 
     self:ground({size = m.vec2(4.6, 4.6), center = m.vec2(0, -0.7)})
@@ -92,9 +93,10 @@ function Cinema:enter()
     for name, node in pairs(self.cameraNodes) do
         self.cameraLabels[name] = self:label({text = name .. ' camera', node = node, size = 0.15})
     end
+    self:markCut(self.player.camera.name)
 
     self:frame({
-        hint = 'One timeline plays the scene: it opens the door, walks the puppet through it while its footsteps play, cuts to the close camera as the puppet waves, lights the lamp and cuts back as it bows. Play, pause, stop, scrub the time, run it backward or loop it, and watch it from the stage or through the camera of the cut.',
+        hint = 'One timeline plays the scene: it opens the door, walks the puppet through it while its footsteps play, blends its march into a wave as it cuts to the close camera, lights the lamp and blends into a bow as it cuts back. Play, pause, stop, scrub the time, run it backward or loop it, and watch it from the stage or through the camera of the cut.',
         code = self:source(),
         controls = {
             ui.row{gap = 8,
@@ -254,7 +256,7 @@ function Cinema:drawViews()
     graphics3d.render(self:renderWorld(), self.cutEye)
 end
 
--- Names the camera node of the cut in its label, so the stage tells which camera the sequence shows.
+-- Hears each cut and names the camera node of the cut in its label, so the stage tells which camera the sequence shows.
 function Cinema:markCut(cut)
     self.shownCut = cut
     for name, label in pairs(self.cameraLabels) do
@@ -273,12 +275,15 @@ function Cinema:update(dt)
         self.results:set('sound', playing and 'pass' or 'fail', 'The footsteps play through their segment', string.format('At %.2f s the footsteps are %s.', time, playing and 'playing' or 'silent'))
     end
 
-    local camera = self.player.camera
-    local cut = camera and camera.name or 'no'
-    if cut ~= self.shownCut then
-        self:markCut(cut)
+    -- The first update after the scrub into the walk goes on with the footsteps from the point that matches the time.
+    if self.scrubbed and time > Cinema.scrubTime and not self.resumed then
+        self.resumed = true
+        local startAt = self.footsteps:get('startAt')
+        local matches = self.footsteps:get('playing') and math.abs(startAt - time) < 1e-3
+        self.results:set('resume', matches and 'pass' or 'fail', 'The footsteps go on from the matching point', string.format('At %.2f s the footsteps play from %.2f s.', time, startAt))
     end
-    self:status(string.format('Time %.2f s of %.0f s, cut to the %s camera, clip %s, lamp at %.1f cd%s.', time, self.timeline.duration, cut, self.animator.clip, self.light:get('intensity'), self.player.finished and ', finished' or ''))
+
+    self:status(string.format('Time %.2f s of %.0f s, cut to the %s camera, clip %s, lamp at %.1f cd%s.', time, self.timeline.duration, self.shownCut, self.animator.clip, self.light:get('intensity'), self.player.finished and ', finished' or ''))
 end
 
 return Cinema

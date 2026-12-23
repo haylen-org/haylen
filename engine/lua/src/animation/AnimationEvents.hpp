@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/Json.hpp"
 #include "runtime/Owners.hpp"
 
@@ -15,21 +16,23 @@ struct lua_State;
 
 namespace haylen::lua::animation {
 
-// The events of the animation objects of both dimensions, which each object hears with `on(event, listener[, {owner}])`, and which call the listener with one table `{name, time, data, frame}`.
+// The events of the animation objects of both dimensions, which each object hears with `on(event, listener[, {owner}])`, and which call the listener with one table `{name, time, data, frame}`, or `{name, time, camera}` for the cut of a timeline to another camera.
 class AnimationEvents final {
   public:
     enum class Kind : std::uint8_t {
         Frame,
         Event,
         Complete,
+        CameraCut,
     };
 
-    // What one event tells a listener: the name of the event, or of the clip for `frame` and `complete`, the time in the clip, the data of the event, and the frame counted from zero of an event of a sprite.
+    // What one event tells a listener: the name of the event, or of the clip or the timeline for the others, the time in it, the data of the event, the frame counted from zero of an event of a sprite, and what adds the fields that one kind of object alone has to the table on the top of the stack.
     struct Payload {
         std::string_view name;
         float time = 0.0F;
         const haylen::core::Json* data = nullptr;
         std::optional<std::size_t> frame{};
+        const haylen::core::FunctionRef<void(lua_State*)>* fields = nullptr;
     };
 
     // Marks the Lua call that advances an animation object while it lives, so the listeners of the object run on that call and their errors reach its caller.
@@ -67,7 +70,7 @@ class AnimationEvents final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lua::animation::AnimationEvents::Kind> : EnumTable<haylen::lua::animation::AnimationEvents::Kind> {
-    static constexpr std::array<Entry, 3> kNames{{{"frame", Value::Frame}, {"event", Value::Event}, {"complete", Value::Complete}}};
+    static constexpr std::array<Entry, 4> kNames{{{"frame", Value::Frame}, {"event", Value::Event}, {"complete", Value::Complete}, {"cameraCut", Value::CameraCut}}};
 };
 
 } // namespace haylen::core

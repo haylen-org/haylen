@@ -578,27 +578,42 @@ void AnimatorComponent3D::Animator::start() {
     bind();
 }
 
-// The clip that played goes on from its time in a player of its own, which no listener hears, and the way it played carries over to the new clip as `start` carries it.
-void AnimatorComponent3D::Animator::crossFade(std::string name, const animation::StateGraph::Fade& with) {
-    std::unique_ptr<ClipPlayer3D> leaving;
-    if (with.seconds > 0.0F && player) {
-        leaving = std::make_unique<ClipPlayer3D>(player->getClipPointer(), ClipPlayer3D::Options{.loop = player->getLoop(), .speed = player->getSpeed(), .paused = player->isPaused(), .time = player->getTime()});
+// The clip that fades out goes on in a player of its own, which no listener hears, and the way the clip before played carries over to the new clip as `start` carries it.
+void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Animator3D::Crossfade& with) {
+    const bool named = !with.from.empty();
+    const bool goesOn = named && player && fading && clip == name && fading->getClip().getName() == with.from;
+    if (!goesOn) {
+        std::unique_ptr<ClipPlayer3D> leaving;
+        std::shared_ptr<const Clip3D> source = named ? findClip(with.from) : (player ? player->getClipPointer() : nullptr);
+        if (with.seconds > 0.0F && source) {
+            const std::optional<float> reached = named ? std::nullopt : std::optional(player->getTime());
+            leaving = std::make_unique<ClipPlayer3D>(std::move(source), ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed(), .paused = isPaused(), .time = reached});
+        }
+
+        setClip(std::string(name));
+        fading = player ? std::move(leaving) : nullptr;
+        if (fading) {
+            bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
+            matchFading();
+            bindRoot();
+            gatherWeights();
+        }
     }
 
-    setClip(std::move(name));
-    if (!leaving || !player) {
+    if (with.time) {
+        setTime(*with.time);
+    }
+    if (!fading) {
         return;
     }
 
-    fading = std::move(leaving);
-    fade = 0.0F;
+    if (with.fromTime) {
+        fading->setTime(*with.fromTime);
+    }
+    fade = with.elapsed;
     fadeDuration = with.seconds;
     fadeCurve = with.curve;
     fadeSync = with.sync;
-    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
-    matchFading();
-    bindRoot();
-    gatherWeights();
 }
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) {

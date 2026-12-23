@@ -295,6 +295,7 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 
 - The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
 - The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts. A clip of `'once'` holds its last pose once it ends, unless `holding` is `false`, which lets the bones go back to their rest pose under the layers there.
+- `animator:crossfade(clip, {seconds = 0.25})` plays another clip while the one that plays fades out, and with the options `elapsed`, `time`, `from` and `fromTime` it shows any moment between two clips on a paused animator, as a tool that scrubs does.
 - `animator:fadeSpeed(speed, seconds)` moves the speed evenly over the seconds, so a walk slows to a stop or turns to play backward without a jump, and the clips that start while it changes take it on.
 - The [layers](#layers-of-an-animator) of the animator go over its clip with their weights and masks.
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
@@ -561,7 +562,7 @@ A timeline is the sequence of a cinema scene, such as a cutscene or an intro: th
 {
     "name": "entrance",
     "duration": 6,
-    "clips": [{"node": "hero", "segments": [{"start": 0, "duration": 3, "clip": "walk"}, {"start": 3, "duration": 3, "clip": "wave"}]}],
+    "clips": [{"node": "hero", "segments": [{"start": 0, "duration": 3, "clip": "walk"}, {"start": 2.6, "duration": 3.4, "clip": "wave", "ease": "sineInOut"}]}],
     "cameras": [{"time": 0, "node": "cameras/wide"}, {"time": 3, "node": "cameras/close"}],
     "sounds": [{"start": 0, "duration": 3, "node": "hero", "sound": "audio/steps.ogg"}],
     "events": [{"time": 5.5, "name": "title"}],
@@ -575,12 +576,13 @@ A timeline is the sequence of a cinema scene, such as a cutscene or an intro: th
 A timeline player plays a timeline on the nodes under a root, which [`animation3d.newTimelinePlayer`](../lua-api/animation3d.md#animation3dnewtimelineplayertimeline-root-options) makes. The player finds every node, animator, clip, component and property once, as it starts, and refuses a timeline that names something the stage lacks with a sentence that names it. Each update moves the time of the player and shows the timeline at that time:
 
 - Each animator of a clip track pauses and shows the clip of the segment at that time, from the offset of the segment at its speed, so the timeline owns its time. Before its first segment, it shows the start of that segment, and after a segment ends, it holds the last pose of that segment until the next one starts.
+- Two segments of one node that overlap crossfade over their overlap, from the clip of the first to the clip of the second along the `ease` of the second, on the bones and on the nodes that the clips move. The wave of the example takes over from the walk through 0.4 seconds, and a scrub shows any moment of it.
 - Each track of keys writes its property where its value changed, along the easing curve of each key, or holds a key until the next one with the interpolation `step`. The position, rotation, scale and visibility of the node are properties of the track, and so is any property of a component that its type can write, such as `sound3d.volume` or `light3d.intensity`.
-- The camera of the player is the camera node of the cut at that time, which the app draws the world through.
-- A sound starts from its beginning when the time plays forward past the start of its segment, and stops once the time leaves the segment.
+- The camera of the player is the camera node of the cut at that time, which the app draws the world through, and each change of it reaches the listeners of `'cameraCut'` with the camera node, so an app switches its view, its depth of field or the listener of its audio where the sequence cuts.
+- A sound plays while the time plays forward through its segment, from the `offset` of the segment, and stops once the time leaves it.
 - The events the time passed reach the listeners of `'event'`, and a timeline that plays once reports `'complete'` at its end.
 
-Setting the time of a player shows the timeline at that time at once, without the events between, as a scrub of a tool does, so an editor drags the time of a player and the stage follows. A time set and a pause stop the sounds that play, and a sound whose segment the time is inside stays silent until the time leaves it, because the sound of a node always starts from its beginning. The app updates a player in the update of its scene, before the animators of the nodes sample their clips in that frame, and an app that redraws on change draws while a player moves. In development, a saved `.timeline` file reloads into the timeline that every load of the file shares, and each player of it moves to the new timeline at the time it reached, while a file that some player cannot play fails the reload and leaves every player as it was.
+Setting the time of a player shows the timeline at that time at once, without the events between, as a scrub of a tool does, so an editor drags the time of a player and the stage follows. A time set and a pause stop the sounds that play, and the next update that plays forward goes on with each sound from the point that matches the time, at the pitch of its component, so a sequence entered in its middle sounds as one played from its start. A sequence that plays backward is silent. The app updates a player in the update of its scene, before the animators of the nodes sample their clips in that frame, and an app that redraws on change draws while a player moves. In development, a saved `.timeline` file reloads into the timeline that every load of the file shares, and each player of it moves to the new timeline at the time it reached, while a file that some player cannot play fails the reload and leaves every player as it was.
 
 ```lua
 local animation3d = require('haylen.animation3d')

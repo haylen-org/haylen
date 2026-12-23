@@ -27,10 +27,10 @@ class Manager;
 
 namespace haylen::nodes3d {
 
-// The `sound3d` component type of 3D nodes: a voice of the audio of the app that sounds from the world position of its node after the scenes update and faces the `-z` of the node with its cone. It plays while its node is active and `playing` is on, from the start each time it begins, and a sound that does not loop plays once until it begins again.
+// The `sound3d` component type of 3D nodes: a voice of the audio of the app that sounds from the world position of its node after the scenes update and faces the `-z` of the node with its cone. It plays while its node is active and `playing` is on, from `startAt` each time it begins, and a sound that does not loop plays once until it begins again.
 class SoundComponent3D final : public nodes::ComponentType {
   public:
-    // The values of a sound. The sound loads by its package path, the bus is the name of a bus of the mixer, the volume, pitch and loop are those of a play, the angles and gains are those of the cone of the emitter, and `doppler` gives the mixer the velocity that it measures from the motion of the node.
+    // The values of a sound. The sound loads by its package path, the bus is the name of a bus of the mixer, the volume, pitch and loop are those of a play, `startAt` is the second of the sound that it begins at, which wraps around the end of a sound that loops and plays nothing past the end of one that does not, the angles and gains are those of the cone of the emitter, and `doppler` gives the mixer the velocity that it measures from the motion of the node.
     struct Settings {
         std::string sound{};
         std::string bus{"sfx"};
@@ -38,6 +38,7 @@ class SoundComponent3D final : public nodes::ComponentType {
         float pitch = 1.0F;
         bool loop = true;
         bool playing = true;
+        float startAt = 0.0F;
         float innerAngle = math::Math::kTau;
         float outerAngle = math::Math::kTau;
         float outerGain = 0.0F;
@@ -79,7 +80,7 @@ class SoundComponent3D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Loads the sound that the settings name and checks the rest, which throws as the assets of the engine and the mixer do for a sound that does not load or values that cannot play. A voice whose sound, bus or loop changes begins again, and one whose volume or pitch changes keeps playing with them.
+        // Loads the sound that the settings name and checks the rest, which throws as the assets of the engine and the mixer do for a sound that does not load or values that cannot play. A voice whose sound, bus or loop changes begins again, one whose volume or pitch changes keeps playing with them, and one whose `playing` goes off stops at once, so it begins again when `playing` comes back in the same frame. A new `startAt` waits until the sound begins.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
@@ -89,6 +90,7 @@ class SoundComponent3D final : public nodes::ComponentType {
       private:
         [[nodiscard]] static audio::Emitter makeEmitter(const Entry& entry);
         [[nodiscard]] static audio::MixerClient::PlayOptions makeOptions(const Entry& entry);
+        void startVoice(Entry& entry);
         [[nodiscard]] HaylenHandle findBus(const std::string& name) const;
         void stopVoice(Entry& entry);
 

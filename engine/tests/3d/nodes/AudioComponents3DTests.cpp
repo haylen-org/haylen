@@ -94,6 +94,23 @@ TEST_F(AudioComponents3DTest, PlaysASoundWhileItsNodeRuns) {
     EXPECT_EQ(mixer().getVoiceCount(), 0U);
 }
 
+// A sound begins at its start time, which wraps around the end of a sound that loops, while one that does not loop has nothing to play past its end.
+TEST_F(AudioComponents3DTest, BeginsASoundAtItsStartTime) {
+    nodes::Component speaker = tree->add({}).addComponent(findType("sound3d"), core::Json{{"sound", "audio/tone.wav"}, {"startAt", 0.25}});
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 1U);
+
+    speaker.set("loop", core::Variant::fromBool(false));
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 0U);
+
+    speaker.set("playing", core::Variant::fromBool(false));
+    speaker.set("startAt", core::Variant::fromNumber(0.0));
+    speaker.set("playing", core::Variant::fromBool(true));
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 1U);
+}
+
 TEST_F(AudioComponents3DTest, RefusesSoundsThatCannotPlay) {
     Node3D radio = tree->add({});
     EXPECT_THROW((void)radio.addComponent(findType("sound3d"), core::Json{{"bus", "radio"}}), std::invalid_argument);

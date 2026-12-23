@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,7 +22,7 @@
 
 namespace haylen::animation3d {
 
-// Plays a `Timeline3D` on the nodes under a root, with a time that moves by the seconds of each update times its speed and wraps or turns at the ends as its loop mode says, or stops at its end once. Every update and every time set shows the sequence at its time: each animator of a clip track pauses and shows the clip of the segment at that time, holding the first segment before it starts and the last pose of a segment after it ends, each track of keys writes its property where its value changed, and the camera is the node of the last cut at that time, or of the first cut before it. A sound starts from its beginning when the time moves forward past the start of its segment and stops once the time leaves it, so a time set, which passes no events, starts no sound and stops every sound that plays. The player reports the events it passes in an update and the end of a sequence that plays once on the thread that updates it.
+// Plays a `Timeline3D` on the nodes under a root, with a time that moves by the seconds of each update times its speed and wraps or turns at the ends as its loop mode says, or stops at its end once. Every update and every time set shows the sequence at its time: each animator of a clip track pauses and shows the clip of the segment at that time, or the crossfade between the clips of two segments that overlap there, holding the first segment before it starts and the last pose of a segment after it ends, each track of keys writes its property where its value changed, and the camera is the node of the last cut at that time, or of the first cut before it. A sound plays while updates move the time forward through its segment, from the offset of the segment, or from the point that matches the time when the time enters the segment past its start, as after a time set or a pause, at the pitch of its component. A time set, a pause and a time that moves backward or stands still stop every sound. The player reports each change of the camera, and in an update also the events it passes and the end of a sequence that plays once, on the thread that moves it.
 class TimelinePlayer3D final {
   public:
     struct Options {
@@ -31,6 +30,12 @@ class TimelinePlayer3D final {
         float speed = 1.0F;
         bool paused = false;
         float time = 0.0F;
+    };
+
+    // A change of the camera of the sequence: the time in the sequence and the camera node it shows from then on, which is an invalid node once a sequence without cuts replaced the one before.
+    struct CameraCut {
+        float time = 0.0F;
+        nodes3d::Node3D camera{};
     };
 
     // Finds every node, animator, clip, sound component and property that the sequence names under the root, through the component types, which outlive the player and which it reads again when the sequence is replaced, and shows the sequence at the time of the options. Throws `std::invalid_argument` for no sequence, a root that is gone, a node that the root lacks under it, a node of a clip track without an animator or whose animator lacks a clip of a segment, a node of a sound without a `sound3d` component, a component type that the types lack, a node without a component of a track, a property that the type lacks or cannot write, a value of a key that the property cannot take, a key that travels on a property whose values hold until the next key, such as a text, a speed that is not finite and a time outside the sequence.
@@ -51,7 +56,7 @@ class TimelinePlayer3D final {
         return playhead.getTime();
     }
 
-    // Moves to a time and shows the sequence there, as a scrub of a tool does, without the events between, and stops every sound that plays. Throws `std::invalid_argument` for a time outside the sequence.
+    // Moves to a time and shows the sequence there, as a scrub of a tool does, without the events between, and stops every sound that plays, which the next update plays from the matching point. Throws `std::invalid_argument` for a time outside the sequence.
     void setTime(float value);
 
     [[nodiscard]] float getSpeed() const noexcept {
@@ -77,7 +82,7 @@ class TimelinePlayer3D final {
     // Plays on from the time it holds, or from the start, or from the end while the speed is negative, once a sequence that plays once finished.
     void play();
 
-    // Holds the time and stops every sound that plays, so the next `play` starts the sounds whose segments the time passes after it.
+    // Holds the time and stops every sound that plays, which the first update after the next `play` goes on with from the matching point.
     void pause();
 
     // Pauses and moves to the start, or to the end while the speed is negative, as `setTime` moves.
@@ -91,23 +96,19 @@ class TimelinePlayer3D final {
         return !paused && !playhead.isFinished() && playhead.getSpeed() != 0.0F;
     }
 
-    // Moves the time by `deltaSeconds` times the speed unless paused, shows the sequence and then reports the events passed and the end of a sequence that plays once. Allocates nothing once the events of one update fit what earlier updates held and every animator shows the clip of its segment. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
+    // Moves the time by `deltaSeconds` times the speed unless paused, shows the sequence and then reports a change of the camera, the events passed and the end of a sequence that plays once. Allocates nothing once the events of one update fit what earlier updates held and every animator shows the clips of its segments. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);
 
     // Reports each event the player passes.
     core::Signal<const animation::Event&> eventFired;
 
+    // Reports each change of the camera, once an update, a time set, a stop, a play from the start or a replaced sequence shows another camera node. A listener that moves the time hears the change that it makes once it returned.
+    core::Signal<const CameraCut&> cameraCut;
+
     // Reports that a player of `animation::Loop::Once` reached the end it plays toward, with the name of the sequence and the time it ended at.
     core::Signal<const animation::Event&> completed;
 
   private:
-    // Where a sound stands: waiting for the time to move past its start, playing, or passed by a time set or a move backward inside its segment, which keeps it silent until the time leaves the segment.
-    enum class SoundState : std::uint8_t {
-        Waiting,
-        Playing,
-        Passed,
-    };
-
     struct ClipBinding {
         Animator3D animator;
         std::size_t track = 0;
@@ -118,7 +119,10 @@ class TimelinePlayer3D final {
 
     struct SoundBinding {
         nodes::Component component{};
-        SoundState state = SoundState::Waiting;
+        bool playing = false;
+
+        // The start that the component held before the player set it, which it takes back once the sound stops.
+        float heldStart = 0.0F;
     };
 
     // The values of the keys of a track for the kind of the property it moves, how they travel, and the key and share it wrote last, so a track writes only where its value changed.
@@ -148,15 +152,25 @@ class TimelinePlayer3D final {
     // Moves the player from the sequence that `Timeline3D::replace` replaced to the bindings that its check found, at the time it reached.
     void follow();
 
-    // Shows the sequence at the time of the playhead, where `forward` tells whether the time moved forward, which starts the sounds whose starts it passed, and a time set or a move backward starts none.
-    void show(bool forward);
+    // Shows the clips and the properties of the sequence at the time of the playhead.
+    void show();
     void showClips(float time);
-    void showSounds(float time, bool forward);
     void showProperties(float time);
-    // Stops the sounds that play and marks the sounds that the time is inside as passed.
+
+    // The time of the clip of a segment that shows at a time of the sequence.
+    [[nodiscard]] static float findClipTime(const Timeline3D::ClipSegment& segment, float length, float time) noexcept;
+
+    // Whether the sequence plays forward, which sounds do alone.
+    [[nodiscard]] bool isForward() const noexcept;
+
+    // Plays the sounds that the time is inside after an update moved it by `moved` seconds, where a time that wrapped around the end starts them again, and stops the others.
+    void playSounds(float moved, bool wrapped);
+    static void startSound(const Timeline3D::SoundSegment& segment, SoundBinding& binding, float inside);
+    static void stopSound(SoundBinding& binding);
     void stopSounds();
-    void silenceSounds();
+
     void report(bool completes);
+    void reportCamera();
 
     std::shared_ptr<const Timeline3D> timeline;
     nodes3d::Node3D root;
@@ -164,6 +178,8 @@ class TimelinePlayer3D final {
     animation::Playhead playhead;
     bool paused = false;
     bool emitting = false;
+    bool cuttingCamera = false;
+    nodes3d::Node3D shownCamera;
     Bindings bindings;
     std::optional<Bindings> checked;
     core::LifetimeSource following;

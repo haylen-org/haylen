@@ -36,9 +36,9 @@ TEST_F(Timeline3DTest, ReadsTheClipsCutsSoundsEventsAndKeysOfASequence) {
     // clang-format off
     const Timeline3D timeline = read(R"({
         "name": "intro", "duration": 6,
-        "clips": [{"node": "hero", "segments": [{"start": 0, "duration": 2, "clip": "walk"}, {"start": 2, "duration": 3, "clip": "wave", "offset": 0.5, "speed": -1}]}],
+        "clips": [{"node": "hero", "segments": [{"start": 0, "duration": 2, "clip": "walk"}, {"start": 1.5, "duration": 3.5, "clip": "wave", "offset": 0.5, "speed": -1, "ease": "sineInOut"}]}],
         "cameras": [{"time": 0, "node": "cameras/wide"}, {"time": 4, "node": "cameras/close"}],
-        "sounds": [{"start": 1, "duration": 2, "node": "hero", "sound": "audio/step.ogg"}],
+        "sounds": [{"start": 1, "duration": 2, "node": "hero", "sound": "audio/step.ogg", "offset": 0.25}],
         "events": [{"time": 5, "name": "end"}, {"time": 1, "name": "door", "data": {"open": true}}],
         "properties": [
             {"node": "", "property": "rotation", "keys": [{"time": 0, "value": [0, 0, 0, 2]}]},
@@ -55,10 +55,13 @@ TEST_F(Timeline3DTest, ReadsTheClipsCutsSoundsEventsAndKeysOfASequence) {
     EXPECT_EQ(timeline.getClips()[0].segments[1].clip, "wave");
     EXPECT_FLOAT_EQ(timeline.getClips()[0].segments[1].offset, 0.5F);
     EXPECT_FLOAT_EQ(timeline.getClips()[0].segments[1].speed, -1.0F);
+    EXPECT_EQ(timeline.getClips()[0].segments[0].ease, math::Easing::Type::Linear);
+    EXPECT_EQ(timeline.getClips()[0].segments[1].ease, math::Easing::Type::SineInOut);
     ASSERT_EQ(timeline.getCameras().size(), 2U);
     EXPECT_EQ(timeline.getCameras()[1].node, "cameras/close");
     ASSERT_EQ(timeline.getSounds().size(), 1U);
     EXPECT_EQ(timeline.getSounds()[0].sound, "audio/step.ogg");
+    EXPECT_FLOAT_EQ(timeline.getSounds()[0].offset, 0.25F);
 
     // The events come in order of their times.
     ASSERT_EQ(timeline.getEvents().size(), 2U);
@@ -86,7 +89,9 @@ TEST_F(Timeline3DTest, RefusesWhatASequenceCannotPlay) {
     expectRefused(R"({"duration": 4000})", "3600");
     expectRefused(R"({"duration": 2, "tracks": []})", "\"tracks\"");
     expectRefused(R"({"duration": 2, "events": [{"time": 3, "name": "late"}]})", "from 0 to 2");
-    expectRefused(R"({"duration": 4, "clips": [{"node": "a", "segments": [{"start": 0, "duration": 2, "clip": "x"}, {"start": 1, "duration": 1, "clip": "y"}]}]})", "before the segment before it ends");
+    expectRefused(R"({"duration": 4, "clips": [{"node": "a", "segments": [{"start": 0, "duration": 2, "clip": "x"}, {"start": 1, "duration": 1, "clip": "y"}]}]})", "End a segment after the segment that it takes over from.");
+    expectRefused(R"({"duration": 4, "clips": [{"node": "a", "segments": [{"start": 1, "duration": 2, "clip": "x"}, {"start": 1, "duration": 3, "clip": "y"}]}]})", "in order of their starts");
+    expectRefused(R"({"duration": 4, "clips": [{"node": "a", "segments": [{"start": 0, "duration": 2, "clip": "x"}, {"start": 1, "duration": 2, "clip": "y"}, {"start": 1.5, "duration": 2, "clip": "z"}]}]})", "At most two segments");
     expectRefused(R"({"duration": 4, "clips": [{"node": "a", "segments": [{"start": 3, "duration": 2, "clip": "x"}]}]})", "from 0 to 1");
     expectRefused(R"({"duration": 4, "clips": [{"node": "a", "segments": []}, {"node": "a", "segments": []}]})", "another clip track");
     expectRefused(R"({"duration": 4, "cameras": [{"time": 2, "node": "a"}, {"time": 1, "node": "b"}]})", "in order of their times");

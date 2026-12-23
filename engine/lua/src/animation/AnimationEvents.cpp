@@ -54,6 +54,10 @@ void AnimationEvents::call(const lua::Owners::Function& function, lua_State* sta
         lua_setfield(state, -2, "frame");
     }
 
+    if (payload.fields != nullptr) {
+        (*payload.fields)(state);
+    }
+
     if (reported) {
         lua::Runtime::protectedCall(state, 1, 0);
         return;

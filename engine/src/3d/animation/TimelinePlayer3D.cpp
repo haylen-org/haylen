@@ -33,7 +33,8 @@ TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, n
     playhead.setSpeed(options.speed);
     playhead.start(timeline->getDuration());
     playhead.setTime(options.time);
-    show(false);
+    show();
+    shownCamera = getCamera();
     (void)timeline->onChecking([this](const Timeline3D& fresh) { checked = bind(fresh); }, {.owner = following.getLifetime()});
     (void)timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()});
 }
@@ -131,7 +132,7 @@ TimelinePlayer3D::PropertyBinding TimelinePlayer3D::bindProperty(const Timeline3
 
 // A shorter sequence moves the time to its end, and the player keeps whether it finished.
 void TimelinePlayer3D::follow() {
-    silenceSounds();
+    stopSounds();
     bindings = std::move(*checked);
     checked.reset();
     animation::Playhead::State state = playhead.save();
@@ -139,8 +140,8 @@ void TimelinePlayer3D::follow() {
     state.duration = duration;
     state.phase = std::min(state.phase, state.loop == animation::Loop::PingPong ? 2.0F * duration : duration);
     playhead.restore(state);
-    stopSounds();
-    show(false);
+    show();
+    reportCamera();
 }
 
 void TimelinePlayer3D::setTime(float value) {
@@ -150,7 +151,8 @@ void TimelinePlayer3D::setTime(float value) {
 
     playhead.setTime(value);
     stopSounds();
-    show(false);
+    show();
+    reportCamera();
 }
 
 void TimelinePlayer3D::setSpeed(float value) {
@@ -162,13 +164,13 @@ void TimelinePlayer3D::setSpeed(float value) {
 }
 
 void TimelinePlayer3D::play() {
+    paused = false;
     if (playhead.isFinished()) {
         playhead.start(timeline->getDuration());
         stopSounds();
-        show(false);
+        show();
+        reportCamera();
     }
-
-    paused = false;
 }
 
 void TimelinePlayer3D::pause() {
@@ -180,7 +182,8 @@ void TimelinePlayer3D::stop() {
     paused = true;
     playhead.start(timeline->getDuration());
     stopSounds();
-    show(false);
+    show();
+    reportCamera();
 }
 
 nodes3d::Node3D TimelinePlayer3D::getCamera() const {
@@ -202,25 +205,40 @@ void TimelinePlayer3D::update(float deltaSeconds) {
         throw std::logic_error("A listener of a timeline player cannot update the player that called it.");
     }
     if (!isMoving()) {
+        stopSounds();
         return;
     }
 
-    const float before = playhead.getTime();
-    const bool completes = playhead.move(deltaSeconds * playhead.getSpeed(), timeline->getEvents());
-    const double wraps = playhead.getWraps();
-    const bool forward = wraps > 0.0 || (wraps == 0.0 && playhead.getSpeed() > 0.0F && playhead.getTime() >= before);
-    show(forward);
+    const float moved = deltaSeconds * playhead.getSpeed();
+    const bool completes = playhead.move(moved, timeline->getEvents());
+    show();
+    playSounds(moved, playhead.getWraps() != 0.0);
     report(completes);
 }
 
-void TimelinePlayer3D::show(bool forward) {
+void TimelinePlayer3D::show() {
     const float time = playhead.getTime();
     showClips(time);
-    showSounds(time, forward);
     showProperties(time);
 }
 
-// Each animator shows the segment at the time, the first one before it starts and the last pose of a segment after it ends, at the time of the clip that the offset and the speed of the segment give, wrapped around the ends of the clip, where a time on an end shows the end of the clip.
+// A time on an end of the clip shows the end of the clip, and the time wraps around the ends past them.
+float TimelinePlayer3D::findClipTime(const Timeline3D::ClipSegment& segment, float length, float time) noexcept {
+    if (!(length > 0.0F)) {
+        return 0.0F;
+    }
+
+    const float inside = std::clamp(time - segment.start, 0.0F, segment.duration);
+    const float played = segment.offset + (inside * segment.speed);
+    const float wrapped = played - (length * std::floor(played / length));
+    if (wrapped == 0.0F && played > 0.0F) {
+        return length;
+    }
+
+    return std::clamp(wrapped, 0.0F, length);
+}
+
+// Each animator shows the segment at the time, the first one before it starts and the last pose of a segment after it ends, and crossfades into it over its overlap with the segment before it. The animator plays no clip on by itself, so it shows what the sequence shows until the next update.
 void TimelinePlayer3D::showClips(float time) {
     const std::span<const Timeline3D::ClipTrack> tracks = timeline->getClips();
     for (ClipBinding& binding : bindings.clips) {
@@ -232,80 +250,84 @@ void TimelinePlayer3D::showClips(float time) {
         const auto after = std::ranges::upper_bound(segments, time, {}, &Timeline3D::ClipSegment::start);
         const std::size_t index = after == segments.begin() ? 0 : static_cast<std::size_t>(after - segments.begin()) - 1;
         const Timeline3D::ClipSegment& segment = segments[index];
-        const float inside = std::clamp(time - segment.start, 0.0F, segment.duration);
-        const float length = binding.durations[index];
-        const float played = segment.offset + inside * segment.speed;
-        float clipTime = 0.0F;
-        if (length > 0.0F) {
-            clipTime = played - length * std::floor(played / length);
-            if (clipTime == 0.0F && played != 0.0F) {
-                clipTime = played > 0.0F ? length : 0.0F;
+        const float clipTime = findClipTime(segment, binding.durations[index], time);
+        Animator3D& animator = binding.animator;
+        const Timeline3D::ClipSegment* previous = index > 0 ? &segments[index - 1] : nullptr;
+        const float previousEnd = previous != nullptr ? previous->start + previous->duration : 0.0F;
+        if (previous != nullptr && time < previousEnd) {
+            animator.crossfade(segment.clip, {.seconds = previousEnd - segment.start, .curve = segment.ease, .elapsed = time - segment.start, .time = clipTime, .from = previous->clip, .fromTime = findClipTime(*previous, binding.durations[index - 1], time)});
+        } else {
+            if (animator.getClip() != segment.clip || animator.isCrossfading()) {
+                animator.setClip(segment.clip);
             }
+            animator.setTime(clipTime);
         }
 
-        if (binding.animator.getClip() != segment.clip) {
-            binding.animator.setClip(segment.clip);
+        if (!animator.isPaused()) {
+            animator.setPaused(true);
         }
-        if (!binding.animator.isPaused()) {
-            binding.animator.setPaused(true);
-        }
-        binding.animator.setTime(std::clamp(clipTime, 0.0F, length));
     }
 }
 
-// A sound starts once the time moves forward into its segment from outside it, and a time set or a move backward into a segment keeps it silent until the time leaves the segment.
-void TimelinePlayer3D::showSounds(float time, bool forward) {
-    const std::span<const Timeline3D::SoundSegment> segments = timeline->getSounds();
-    for (std::size_t index = 0; index < segments.size(); ++index) {
-        const Timeline3D::SoundSegment& segment = segments[index];
-        SoundBinding& binding = bindings.sounds[index];
-        const bool inside = time >= segment.start && time < segment.start + segment.duration;
-        if (!inside) {
-            if (binding.state == SoundState::Playing) {
-                binding.component.set("playing", core::Variant::fromBool(false));
-            }
-            binding.state = SoundState::Waiting;
-            continue;
-        }
-
-        if (binding.state != SoundState::Waiting) {
-            continue;
-        }
-        if (!forward && time > segment.start) {
-            binding.state = SoundState::Passed;
-            continue;
-        }
-        if (!forward) {
-            continue;
-        }
-
-        if (!segment.sound.empty() && binding.component.get("sound").getString() != segment.sound) {
-            binding.component.set("sound", core::Variant::fromString(segment.sound));
-        }
-        binding.component.set("playing", core::Variant::fromBool(false));
-        binding.component.set("playing", core::Variant::fromBool(true));
-        binding.state = SoundState::Playing;
-    }
+// A sequence that turns at its ends plays backward in the second half of its cycle.
+bool TimelinePlayer3D::isForward() const noexcept {
+    const bool returning = playhead.getLoop() == animation::Loop::PingPong && playhead.save().phase > playhead.getDuration();
+    return (playhead.getSpeed() > 0.0F) != returning;
 }
 
-// A sound that the time is inside keeps silent until the time leaves its segment, since a sound of a node starts from its beginning.
-void TimelinePlayer3D::stopSounds() {
-    silenceSounds();
+// The sounds that end stop before the others start, since the segments of one node share its component.
+void TimelinePlayer3D::playSounds(float moved, bool wrapped) {
     const float time = playhead.getTime();
+    const bool sounds = isForward() && !playhead.isFinished();
     const std::span<const Timeline3D::SoundSegment> segments = timeline->getSounds();
     for (std::size_t index = 0; index < segments.size(); ++index) {
-        SoundBinding& binding = bindings.sounds[index];
-        const Timeline3D::SoundSegment& segment = segments[index];
-        const bool passed = time > segment.start && time < segment.start + segment.duration;
-        binding.state = passed ? SoundState::Passed : SoundState::Waiting;
+        const float inside = time - segments[index].start;
+        if (!sounds || wrapped || inside < 0.0F || inside >= segments[index].duration) {
+            stopSound(bindings.sounds[index]);
+        }
+    }
+    if (!sounds) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        const float inside = time - segments[index].start;
+        if (!bindings.sounds[index].playing && inside >= 0.0F && inside < segments[index].duration) {
+            startSound(segments[index], bindings.sounds[index], inside > std::abs(moved) ? inside : 0.0F);
+        }
     }
 }
 
-void TimelinePlayer3D::silenceSounds() {
+// A sound whose start the time passed in this update plays from the offset of its segment, so the frame that starts it cuts nothing off its beginning, and one that the time entered further in plays from the point that it would have reached at its pitch.
+void TimelinePlayer3D::startSound(const Timeline3D::SoundSegment& segment, SoundBinding& binding, float inside) {
+    nodes::Component& component = binding.component;
+    if (!segment.sound.empty() && component.get("sound").getString() != segment.sound) {
+        component.set("sound", core::Variant::fromString(segment.sound));
+    }
+
+    const double pitch = component.get("pitch").getNumber();
+    binding.heldStart = static_cast<float>(component.get("startAt").getNumber());
+    component.set("playing", core::Variant::fromBool(false));
+    component.set("startAt", core::Variant::fromNumber(segment.offset + (inside * pitch)));
+    component.set("playing", core::Variant::fromBool(true));
+    binding.playing = true;
+}
+
+void TimelinePlayer3D::stopSound(SoundBinding& binding) {
+    if (!binding.playing) {
+        return;
+    }
+
+    binding.playing = false;
+    if (binding.component.isValid()) {
+        binding.component.set("playing", core::Variant::fromBool(false));
+        binding.component.set("startAt", core::Variant::fromNumber(binding.heldStart));
+    }
+}
+
+void TimelinePlayer3D::stopSounds() {
     for (SoundBinding& binding : bindings.sounds) {
-        if (binding.state == SoundState::Playing && binding.component.isValid()) {
-            binding.component.set("playing", core::Variant::fromBool(false));
-        }
+        stopSound(binding);
     }
 }
 
@@ -350,6 +372,7 @@ void TimelinePlayer3D::showProperties(float time) {
 void TimelinePlayer3D::report(bool completes) {
     emitting = true;
     try {
+        reportCamera();
         const std::span<const animation::Event> events = timeline->getEvents();
         for (const std::size_t index : playhead.getPassed()) {
             eventFired.emit(events[index]);
@@ -362,6 +385,25 @@ void TimelinePlayer3D::report(bool completes) {
         throw;
     }
     emitting = false;
+}
+
+// A listener that moves the time while it hears a change leaves the change that it makes to this report.
+void TimelinePlayer3D::reportCamera() {
+    if (cuttingCamera) {
+        return;
+    }
+
+    cuttingCamera = true;
+    try {
+        for (nodes3d::Node3D camera = getCamera(); camera != shownCamera; camera = getCamera()) {
+            shownCamera = camera;
+            cameraCut.emit({.time = playhead.getTime(), .camera = std::move(camera)});
+        }
+    } catch (...) {
+        cuttingCamera = false;
+        throw;
+    }
+    cuttingCamera = false;
 }
 
 } // namespace haylen::animation3d

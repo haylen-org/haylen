@@ -6,7 +6,10 @@
 
 #include "haylen/3d/animation/Timeline3D.hpp"
 #include "haylen/3d/animation/TimelinePlayer3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/lua/Type.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
@@ -26,7 +29,7 @@ template <> struct Type<haylen::animation3d::TimelinePlayer3D> {
 
 namespace haylen::lua::animation3d {
 
-// Installs the `Timeline3D` and `TimelinePlayer3D` classes of `haylen.animation3d`: a sequence of clips, camera cuts, sounds, events and keys of properties over a subtree of nodes, and its player, which plays, pauses, stops and moves to a time, and reports the events it passes and the end of a sequence that plays once to listeners with owners.
+// Installs the `Timeline3D` and `TimelinePlayer3D` classes of `haylen.animation3d`: a sequence of clips, camera cuts, sounds, events and keys of properties over a subtree of nodes, and its player, which plays, pauses, stops and moves to a time, and reports the events it passes, its cuts to other cameras and the end of a sequence that plays once to listeners with owners.
 class Timeline3DBinding final {
   public:
     static void install(lua_State* L);
@@ -62,6 +65,8 @@ class Timeline3DBinding final {
     static int stop(lua_State* L);
     static int update(lua_State* L);
     static int on(lua_State* L);
+    static void pushCamera(lua_State* L, const haylen::nodes3d::Node3D& camera);
+    static haylen::core::Connection listenForCuts(lua_State* L, haylen::animation3d::TimelinePlayer3D& player, const lua::Owners::Listener& listener);
 };
 
 } // namespace haylen::lua::animation3d

@@ -11,6 +11,7 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -95,7 +96,10 @@ int Timeline3DBinding::getTime(lua_State* L) {
 }
 
 int Timeline3DBinding::setTime(lua_State* L) {
-    check(L).setTime(lua::Stack::read<float>(L, 3));
+    TimelinePlayer3D& player = check(L);
+    const float time = lua::Stack::read<float>(L, 3);
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    player.setTime(time);
     return 0;
 }
 
@@ -131,18 +135,22 @@ int Timeline3DBinding::finished(lua_State* L) {
 
 // The camera node of the cut at the time, or nil for a sequence without cuts.
 int Timeline3DBinding::camera(lua_State* L) {
-    const haylen::nodes3d::Node3D node = check(L).getCamera();
-    if (!node.isValid()) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Userdata::emplace<haylen::nodes3d::Node3D>(L, node);
+    pushCamera(L, check(L).getCamera());
     return 1;
 }
 
+void Timeline3DBinding::pushCamera(lua_State* L, const haylen::nodes3d::Node3D& camera) {
+    if (camera.isValid()) {
+        lua::Userdata::emplace<haylen::nodes3d::Node3D>(L, camera);
+    } else {
+        lua_pushnil(L);
+    }
+}
+
 int Timeline3DBinding::play(lua_State* L) {
-    check(L).play();
+    TimelinePlayer3D& player = check(L);
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    player.play();
     return 0;
 }
 
@@ -152,7 +160,9 @@ int Timeline3DBinding::pause(lua_State* L) {
 }
 
 int Timeline3DBinding::stop(lua_State* L) {
-    check(L).stop();
+    TimelinePlayer3D& player = check(L);
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    player.stop();
     return 0;
 }
 
@@ -164,13 +174,18 @@ int Timeline3DBinding::update(lua_State* L) {
     return 0;
 }
 
-// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the player passes and of the end of a sequence that plays once. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('event', 'complete' or 'cameraCut', listener, {owner})`, called with the table of every event the player passes, of the end of a sequence that plays once and of every change of the camera. A listener ends with its owner, and without one it takes the default owner.
 int Timeline3DBinding::on(lua_State* L) {
     using Kind = lua::animation::AnimationEvents::Kind;
     TimelinePlayer3D& player = check(L);
-    static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
+    static constexpr std::array<Kind, 3> kKinds{Kind::Event, Kind::Complete, Kind::CameraCut};
     const Kind kind = lua::animation::AnimationEvents::readKind(L, "timeline player", kKinds);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    if (kind == Kind::CameraCut) {
+        lua::Owners::pushConnection(L, listener, listenForCuts(L, player, listener));
+        return 1;
+    }
+
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Signal<const haylen::animation::Event&>& signal = kind == Kind::Event ? player.eventFired : player.completed;
 
@@ -181,6 +196,20 @@ int Timeline3DBinding::on(lua_State* L) {
     // clang-format on
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
+}
+
+haylen::core::Connection Timeline3DBinding::listenForCuts(lua_State* L, TimelinePlayer3D& player, const lua::Owners::Listener& listener) {
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    return player.cameraCut.connect([function = listener.function, main, played = &player](const TimelinePlayer3D::CameraCut& cut) {
+        const auto addCamera = [&cut](lua_State* state) {
+            pushCamera(state, cut.camera);
+            lua_setfield(state, -2, "camera");
+        };
+        const haylen::core::FunctionRef<void(lua_State*)> fields(addCamera);
+        lua::animation::AnimationEvents::notify(*function, main, {.name = played->getTimeline()->getName(), .time = cut.time, .fields = &fields});
+    }, {.owner = listener.lifetime});
+    // clang-format on
 }
 
 void Timeline3DBinding::install(lua_State* L) {

@@ -398,13 +398,13 @@ Returns a [`Timeline3D`](#timeline3d) of a description table, or of the `.timeli
 | --- | --- | --- | --- |
 | `name` | string | `''` | The name of the sequence. |
 | `duration` | number | Required | The length in seconds, above 0 and up to an hour. |
-| `clips` | list | `{}` | One table `{node, segments}` for each node with an animator, whose segments are tables `{start, duration, clip, offset, speed}`: the segment shows the clip of its name from `start` for `duration` seconds, from the time `offset` of the clip (default `0`) at `speed` times the time of the sequence (default `1`), wrapping around the ends of the clip. The segments of a node come in order without overlaps. |
+| `clips` | list | `{}` | One table `{node, segments}` for each node with an animator, whose segments are tables `{start, duration, clip, offset, speed, ease}`: the segment shows the clip of its name from `start` for `duration` seconds, from the time `offset` of the clip (default `0`) at `speed` times the time of the sequence (default `1`), wrapping around the ends of the clip. The segments of a node come in order of their starts and of their ends. A segment that starts before the segment before it ends crossfades from it over their overlap, along the [easing curve](tween.md#easing) `ease` of the segment that comes in (default `'linear'`), and at most two segments of a node overlap at a time. |
 | `cameras` | list | `{}` | Tables `{time, node}` of the cuts to camera nodes, in order of their times. |
-| `sounds` | list | `{}` | Tables `{start, duration, node, sound}`, in order of their starts: the `sound3d` component of the node plays from its beginning, with the sound of the package path `sound` when it names one, while the time plays through the segment. The sounds of one node do not overlap. |
+| `sounds` | list | `{}` | Tables `{start, duration, node, sound, offset}`, in order of their starts: the `sound3d` component of the node plays from the second `offset` of its sound (default `0`), with the sound of the package path `sound` when it names one, while the time plays through the segment. The sounds of one node do not overlap. |
 | `events` | list | `{}` | Tables `{time, name, data}` of the events that players report as they pass them. |
 | `properties` | list | `{}` | Tables `{node, property, keys}`, where `property` is `'position'`, `'rotation'`, `'scale'` or `'visible'` of the node, or a component type and one of its properties joined by a dot, such as `'sound3d.volume'`. Each key is a table `{time, value, interpolation, ease}` in order of their times: the value takes the kind of the property, a list of three numbers for a position or a scale and of four numbers `x`, `y`, `z` and `w` for a rotation, `interpolation` is `'linear'` (default) or `'step'`, which holds the value until the next key and which the visibility always takes, and `ease` is the [easing curve](tween.md#easing) of the way to the next key (default `'linear'`). One property of a node has one track. |
 
-Every list holds at most 4096 entries. A description that breaks a rule raises a sentence that names the key and what it needs, such as `The item 2 of "segments" of the item 1 of "clips" of "animation3d.newTimeline" starts at 1 seconds, before the segment before it ends at 2 seconds. Put the segments of a node in order without overlaps.`.
+Every list holds at most 4096 entries. A description that breaks a rule raises a sentence that names the key and what it needs, such as `The item 2 of "segments" of the item 1 of "clips" of "animation3d.newTimeline" starts at 1 seconds, while the segment before it starts at 2 seconds. Put the segments of a node in order of their starts.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -412,7 +412,7 @@ local animation3d = require('haylen.animation3d')
 local entrance = animation3d.newTimeline({
     name = 'entrance',
     duration = 6,
-    clips = {{node = 'hero', segments = {{start = 0, duration = 3, clip = 'walk'}, {start = 3, duration = 3, clip = 'wave'}}}},
+    clips = {{node = 'hero', segments = {{start = 0, duration = 3, clip = 'walk'}, {start = 2.6, duration = 3.4, clip = 'wave', ease = 'sineInOut'}}}},
     cameras = {{time = 0, node = 'cameras/wide'}, {time = 3, node = 'cameras/close'}},
     sounds = {{start = 0, duration = 3, node = 'hero', sound = 'audio/steps.ogg'}},
     events = {{time = 5.5, name = 'title'}},
@@ -425,13 +425,13 @@ local entrance = animation3d.newTimeline({
 
 ## TimelinePlayer3D
 
-A `TimelinePlayer3D` plays a sequence on the nodes under a root. Each update moves its time by the seconds times its speed and shows the sequence there: every animator of a clip track pauses and shows its segment at that time, every track of keys writes its property where its value changed, and `camera` is the node of the cut at that time. A sound starts when the time plays forward past the start of its segment and stops once the time leaves it. Then the player reports the events it passed. The app updates the player in the update of its scene, before the animators of the nodes sample their clips.
+A `TimelinePlayer3D` plays a sequence on the nodes under a root. Each update moves its time by the seconds times its speed and shows the sequence there: every animator of a clip track pauses and shows its segment at that time, or the crossfade of two segments that overlap there, every track of keys writes its property where its value changed, and `camera` is the node of the cut at that time. A sound plays while updates move the time forward through its segment, and one that the time enters past its start, as after a time set or a pause, plays from the matching point. Then the player reports a change of the camera and the events it passed. The app updates the player in the update of its scene, before the animators of the nodes sample their clips.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `timeline` | Timeline3D | read | The sequence it plays. |
 | `root` | Node3D | read | The node that the paths of the sequence start from. |
-| `time` | number | read and write | The time in the sequence. Setting it shows the sequence there without the events between and stops the sounds that play, as a scrub of a tool does. A time outside the sequence raises `The time of a timeline player must lie within its timeline, from 0 to <duration> seconds.`. |
+| `time` | number | read and write | The time in the sequence. Setting it shows the sequence there without the events between and stops the sounds that play, as a scrub of a tool does, and the next update plays them from the matching point. A time outside the sequence raises `The time of a timeline player must lie within its timeline, from 0 to <duration> seconds.`. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. A speed that is not finite raises `The speed of a timeline player must be a finite number.`. |
 | `loop` | string | read and write | `'once'`, `'loop'` or `'pingPong'`. |
 | `paused` | boolean | read | Whether updates leave it where it stands, which `play`, `pause` and `stop` change. |
@@ -469,11 +469,17 @@ Moves the player by `dt` seconds times its speed unless it is paused, shows the 
 
 ### player:play(), player:pause() and player:stop()
 
-The method `play` plays on from the time the player holds, or from the start of a sequence of `'once'` that finished. The method `pause` holds the time and stops the sounds that play, and a sound whose segment the time is inside stays silent until the time leaves it, since the sound of a node starts from its beginning. The method `stop` pauses and moves to the start, or to the end while the speed is negative.
+The method `play` plays on from the time the player holds, or from the start of a sequence of `'once'` that finished. The method `pause` holds the time and stops the sounds that play, which go on from the matching point in the first update after `play`. The method `stop` pauses and moves to the start, or to the end while the speed is negative.
 
 ### player:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the player passes, or to `'complete'`, which calls it with the table `{name, time}` of the sequence once a player of `'once'` reaches its end, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The timeline player has no event "<event>". Its events are "event" and "complete".`.
+Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the player passes, to `'complete'`, which calls it with the table `{name, time}` of the sequence once a player of `'once'` reaches its end, or to `'cameraCut'`, which calls it with the table `{name, time, camera}` of the sequence each time an update, a time set, `play`, `stop` or a reloaded file shows another camera node, and returns a `Connection`. The camera is nil once a reloaded sequence has no cuts, and a listener that sets the time hears the cut that it makes once it returned. A new player reports no cut for the camera it starts with, which `camera` holds. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The timeline player has no event "<event>". Its events are "event", "complete" and "cameraCut".`.
+
+```lua
+player:on('cameraCut', function(cut)
+    self.camera = graphics3d.camera(cut.camera:component('camera3d'))
+end, {owner = self})
+```
 
 ## Animator3D
 
@@ -483,6 +489,7 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | --- | --- | --- | --- |
 | `valid` | boolean | read | Whether its node still holds the animator. |
 | `clip` | string or nil | read and write | The name of the clip that plays, or that waits until a clip of that name joins the animator, or nil for none. Setting it plays that clip from its start, nil stops, and a name of no clip of the animator raises `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.`. |
+| `crossfading` | boolean | read | Whether a clip fades out under the clip that plays, as [`animator:crossfade`](#animatorcrossfadeclip-options) and the transitions of state graphs start. Setting `clip` ends it. |
 | `playing` | boolean | read | Whether a clip plays, which needs the clip that `clip` names. |
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. Setting it ends a change that [`animator:fadeSpeed`](#animatorfadespeedspeed-seconds) started. |
@@ -521,6 +528,28 @@ Adds a clip by its name, and starts it when the animator names it and plays noth
 ### animator:removeClip(name)
 
 Removes the clip of the name, and does nothing without one. The animator stops when it plays that clip, and keeps the name in `clip`, so the clip plays again once a clip of the name joins it.
+
+### animator:crossfade(clip, options)
+
+Plays the clip of the name while the clip that plays fades out: it plays on without its events and gives way to the new clip, on the bones of the pose and on the nodes of the subtree, under the layers. The way the animator plays, its `speed`, `loop` and `paused`, carries over to the new clip. The optional table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `seconds` | number | `0` | The length of the fade, or 0 to play the new clip at once. |
+| `curve` | string | `'linear'` | The [easing curve](tween.md#easing) that the share of the new clip grows along. |
+| `sync` | boolean | `false` | Whether the clip that fades out keeps step with the new clip, at the same share of one pass, so the feet of a walk and a run stay together. |
+| `elapsed` | number | `0` | The seconds of the fade that passed already, from 0 to `seconds`. |
+| `time` | number | the start | The time that the new clip starts at, which is its end without one while the speed is negative. |
+| `from` | string | the clip that plays | The name of the clip that fades out. |
+| `fromTime` | number | the time it reached | The time that the clip that fades out goes on from, which is its start without one for a clip that `from` names. |
+
+A paused animator shows the moment of the crossfade that `elapsed`, `time`, `from` and `fromTime` name, and another call with the same two clips moves that moment without starting the clips again, so an editor scrubs a crossfade as a timeline does.
+
+```lua
+animator:crossfade('run', {seconds = 0.25, curve = 'sineInOut', sync = true})
+```
+
+A clip that the animator lacks raises the error of `clip`, seconds below zero raise `A crossfade lasts a finite number of seconds from zero, while it was given <seconds>.`, elapsed seconds outside the fade raise `The seconds of a crossfade that passed already must be from 0 to its <seconds> seconds, while it was given <elapsed>.`, a time outside its clip raises `The time <time> lies outside the clip "<clip>", which lasts <duration> seconds.`, and an unknown option raises `Unknown option "<key>".`.
 
 ### animator:fadeSpeed(speed, seconds)
 
