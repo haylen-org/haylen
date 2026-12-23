@@ -4,7 +4,7 @@ FROM debian:stable-slim
 RUN useradd --system --no-create-home --home-dir /data server && mkdir /data && chown server /data
 COPY --chown=root:root server/ /opt/server/
 
-ENV HAYLEN_SERVER_DATA=/data HAYLEN_LOG_FORMAT=json HAYLEN_HEALTH_PORT=8081
+ENV HAYLEN_SERVER_DATA=/data HAYLEN_SERVER_LOG_FORMAT=json HAYLEN_SERVER_HEALTH_PORT=8081
 VOLUME /data
 EXPOSE 8081
 USER server

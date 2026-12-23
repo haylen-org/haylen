@@ -117,7 +117,7 @@ end
 The target `server` builds an app as the dedicated server of this machine, on macOS, Windows or Linux, against the desktop SDK. The command `haylen app run` builds the Debug server and runs it with the development server, so a saved file of the app reloads in the running server as it does in a client. The clients run next to it in another terminal, each with its own target.
 
 ```sh
-HAYLEN_HEALTH_PORT=8081 haylen app run my-game --target server
+HAYLEN_SERVER_HEALTH_PORT=8081 haylen app run my-game --target server
 haylen app run my-game --target web --open
 ```
 
