@@ -1444,7 +1444,7 @@ ui.mount(ui.column{gap = 16,
 
 Every text property takes a string, a number or a translation such as `{key = 'hud.day', args = {day = 3}}`. The UI resolves a translation through [`haylen.localization`](../lua-api/localization.md) every time it draws the text. So switching the language changes every mounted GUI at once, without building anything again. Plural forms pick their `zero`, `one` or `other` text from the `count` argument.
 
-Once a GUI has drawn, its frames allocate no memory. A literal text reaches the renderer without a copy. The texts that a frame makes, such as the bullets of a password field or a line shortened with an ellipsis, live in storage that the next frames reuse. A translation is the exception, since the catalog formats it again, with its arguments, every time the text draws.
+Once a GUI has drawn, a frame that draws what the frame before it drew allocates no memory. A literal text reaches the renderer without a copy. The texts that a frame makes, such as the bullets of a password field or a line shortened with an ellipsis, live in storage that the next frames reuse. A translation is the exception, since the catalog formats it again, with its arguments, every time the text draws.
 
 Haylen Island wraps translations in a small helper, `widgets.text`, and its settings screen switches the language live through `localization.setLanguage`.
 

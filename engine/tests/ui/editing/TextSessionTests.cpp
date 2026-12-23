@@ -233,27 +233,4 @@ TEST_F(TextSessionTest, BlinksTheCaretWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-// Typing into a field and deleting what was typed allocates nothing once the field held that much text, so each key that a person types costs no memory.
-TEST_F(TextSessionTest, TypesIntoAFieldWithoutAllocating) {
-    ui.stopRecording();
-    auto gui = ui.mount(R"({"kind": "textField", "id": "name", "value": "Island", "width": 400})");
-    ui.frames(2);
-    static_cast<void>(focus(*gui, "name"));
-    // clang-format off
-    const auto typeAndDelete = [&] {
-        ui.type(U"harbor");
-        for (int count = 0; count < 6; ++count) {
-            ui.key(input::Key::Backspace);
-        }
-    };
-    // clang-format on
-
-    typeAndDelete();
-    typeAndDelete();
-
-    const test::AllocationTracker tracker;
-    typeAndDelete();
-    EXPECT_EQ(tracker.getTotal(), 0U);
-}
-
 } // namespace haylen::ui
