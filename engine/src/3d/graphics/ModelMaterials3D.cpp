@@ -275,7 +275,7 @@ gltf::Material::TextureInfo ModelMaterials3D::place(std::size_t texture, const M
     info.index = texture;
     info.texCoord = static_cast<std::uint32_t>(transform.texCoord);
     if (transform.offset != math::Vec2{} || transform.rotation != 0.0F || transform.scale != math::Vec2{1.0F, 1.0F}) {
-        gltf::Material::TextureTransform& moved = info.transform.emplace();
+        gltf::Material::TextureTransform& moved = info.transform.emplace(gltf::Material::TextureTransform{});
         moved.offset = transform.offset;
         moved.rotation = transform.rotation;
         moved.scale = transform.scale;

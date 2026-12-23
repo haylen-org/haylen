@@ -122,7 +122,7 @@ class BehaviorFlows3D::GateOperation final : public BehaviorOperation3D {
         std::size_t skipped = isRandom ? static_cast<std::size_t>(call.getPlayer().getRandom().nextU64() % left) : 0;
         std::size_t flow = 0;
         while (isUsed(call, flow) || skipped > 0) {
-            skipped -= isUsed(call, flow) ? 0 : 1;
+            skipped -= isUsed(call, flow) ? 0U : 1U;
             ++flow;
         }
 

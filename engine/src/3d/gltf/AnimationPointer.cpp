@@ -267,7 +267,7 @@ void AnimationPointer::hold(Material& material) const {
     if (texture != Texture::None) {
         std::optional<Material::TextureInfo>* info = findTexture(material, texture);
         if (info != nullptr && info->has_value()) {
-            (*info)->transform.emplace();
+            (*info)->transform = Material::TextureTransform{};
         }
 
         return;
@@ -284,46 +284,46 @@ void AnimationPointer::hold(Material& material) const {
         material.dispersion = 0.0F;
         break;
     case Property::TransmissionFactor:
-        material.transmission.emplace();
+        material.transmission = Material::Transmission{};
         break;
     case Property::ThicknessFactor:
     case Property::AttenuationDistance:
     case Property::AttenuationColor:
-        material.volume.emplace();
+        material.volume = Material::Volume{};
         break;
     case Property::ClearcoatFactor:
     case Property::ClearcoatRoughnessFactor:
-        material.clearcoat.emplace();
+        material.clearcoat = Material::Clearcoat{};
         break;
     case Property::SpecularFactor:
     case Property::SpecularColorFactor:
-        material.specular.emplace();
+        material.specular = Material::Specular{};
         break;
     case Property::SheenColorFactor:
     case Property::SheenRoughnessFactor:
-        material.sheen.emplace();
+        material.sheen = Material::Sheen{};
         break;
     case Property::IridescenceFactor:
     case Property::IridescenceIor:
     case Property::IridescenceThicknessMinimum:
     case Property::IridescenceThicknessMaximum:
-        material.iridescence.emplace();
+        material.iridescence = Material::Iridescence{};
         break;
     case Property::AnisotropyStrength:
     case Property::AnisotropyRotation:
-        material.anisotropy.emplace();
+        material.anisotropy = Material::Anisotropy{};
         break;
     case Property::DiffuseTransmissionFactor:
     case Property::DiffuseTransmissionColorFactor:
-        material.diffuseTransmission.emplace();
+        material.diffuseTransmission = Material::DiffuseTransmission{};
         break;
     case Property::ScatterStrengthFactor:
     case Property::MultiscatterColorFactor:
     case Property::ScatterAnisotropy:
-        material.scatter.emplace();
+        material.scatter = Material::Scatter{};
         break;
     case Property::RetroreflectionFactor:
-        material.retroreflection.emplace();
+        material.retroreflection = Material::Retroreflection{};
         break;
     default:
         break;

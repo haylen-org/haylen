@@ -66,7 +66,7 @@ BuildingMesher3D::Options CityLayout3DBinding::readBuilding(lua_State* L, std::s
     if (fields->push("windows")) {
         lua::Table::requireType(L, "windows", LUA_TTABLE);
         const lua::Options rows(L, lua_gettop(L), {kWindowFields});
-        BuildingMesher3D::Windows& windows = options.windows.emplace();
+        BuildingMesher3D::Windows& windows = options.windows.emplace(BuildingMesher3D::Windows{});
         rows.read("size", windows.size);
         rows.read("sill", windows.sill);
         rows.read("spacing", windows.spacing);

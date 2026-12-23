@@ -902,9 +902,9 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         return debug::GuiCommands::describeCounters(engine.getService<ui::Ui>());
     }}));
     builtInCommands.push_back(console.addCommand({.name = "layoutBounds", .help = "Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
-        ui::GuiInspector& inspector = engine.getService<ui::Ui>().getContext().getInspector();
-        inspector.setLayoutBoundsVisible(arguments.empty() ? !inspector.isLayoutBoundsVisible() : arguments[0].get<bool>());
-        return std::string(inspector.isLayoutBoundsVisible() ? "The layout bounds show." : "The layout bounds are hidden.");
+        ui::GuiInspector& guis = engine.getService<ui::Ui>().getContext().getInspector();
+        guis.setLayoutBoundsVisible(arguments.empty() ? !guis.isLayoutBoundsVisible() : arguments[0].get<bool>());
+        return std::string(guis.isLayoutBoundsVisible() ? "The layout bounds show." : "The layout bounds are hidden.");
     }}));
     builtInCommands.push_back(console.addCommand({.name = "runtimes", .help = "Lists the apps that the app runs inside it with their number, their status, their size, their title and what their last run left behind.", .parameters = {}, .handler = [&engine](const core::Json&) {
         return debug::RuntimeCommands::describe(engine);

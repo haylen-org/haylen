@@ -32,7 +32,7 @@ Erosion3DBinding::Ground Erosion3DBinding::readGround(lua_State* L, std::span<co
     if (fields.push("rain")) {
         lua::Table::requireType(L, "rain", LUA_TTABLE);
         const lua::Options drops(L, lua_gettop(L), {kRainFields});
-        Erosion3D::Rain& rain = ground.options.rain.emplace();
+        Erosion3D::Rain& rain = ground.options.rain.emplace(Erosion3D::Rain{});
         lua_Integer seed = 0;
         drops.read("seed", seed);
         drops.read("drops", rain.drops);
@@ -50,7 +50,7 @@ Erosion3DBinding::Ground Erosion3DBinding::readGround(lua_State* L, std::span<co
     if (fields.push("slides")) {
         lua::Table::requireType(L, "slides", LUA_TTABLE);
         const lua::Options slope(L, lua_gettop(L), {kSlidesFields});
-        Erosion3D::Slides& slides = ground.options.slides.emplace();
+        Erosion3D::Slides& slides = ground.options.slides.emplace(Erosion3D::Slides{});
         slope.read("passes", slides.passes);
         slope.read("restAngle", slides.restAngle);
         slope.read("rate", slides.rate);

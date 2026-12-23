@@ -318,8 +318,8 @@ Device::StreamingStats Streaming::getStats() const noexcept {
     for (const std::shared_ptr<Entry>& entry : entries) {
         stats.wantedBytes += getBytes(*entry, entry->seen == frame ? entry->wanted : getSmallest(*entry));
         ++(entry->resource->getKind() == StreamedResource::Kind::Texture ? stats.textures : stats.meshes);
-        stats.loading += entry->coming ? 1 : 0;
-        stats.reduced += entry->seen == frame && !entry->failed && entry->target > entry->wanted ? 1 : 0;
+        stats.loading += entry->coming ? 1U : 0U;
+        stats.reduced += entry->seen == frame && !entry->failed && entry->target > entry->wanted ? 1U : 0U;
     }
 
     return stats;

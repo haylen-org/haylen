@@ -50,7 +50,7 @@ std::size_t Snapshots::size() {
     std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return entry->isEnded(); });
     std::size_t count = 0;
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        count += isReplaced(index) ? 0 : 1;
+        count += isReplaced(index) ? 0U : 1U;
     }
 
     return count;

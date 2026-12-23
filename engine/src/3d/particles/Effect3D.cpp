@@ -424,7 +424,7 @@ EmitterConfig3D::Observer::Change Effect3D::readChange(const core::JsonReader& e
     entry.readInto("damping", change.damping);
     entry.readInto("emitting", change.emitting);
     if (const std::optional<core::JsonReader> turbulence = entry.find("turbulence")) {
-        readTurbulence(*turbulence, change.turbulence.emplace());
+        readTurbulence(*turbulence, change.turbulence.emplace(EmitterConfig3D::Turbulence{}));
     }
 
     return change;

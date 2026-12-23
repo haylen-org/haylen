@@ -877,7 +877,7 @@ TEST_F(Renderer3DViewsTest, EndsAPreparationWithItsOwnerAndRefusesWhatItCannotPr
     EXPECT_FALSE(answered);
 
     Camera3D stereo = group;
-    stereo.stereo.emplace();
+    stereo.stereo = Camera3D::Stereo{};
     EXPECT_EQ(refusal([&] { getRenderer().prepareWorld(nullptr, group, answer); }), "The preparation of a 3D world needs a render world.");
     EXPECT_EQ(refusal([&] { getRenderer().prepareWorld(world, stereo, answer); }), "The preparation of a 3D world draws one view, so it takes a camera without stereo.");
 }

@@ -131,7 +131,7 @@ TreeMesher3D::Options TreeSkeleton3DBinding::readMesh(lua_State* L, std::span<co
     if (fields->push("leaves")) {
         lua::Table::requireType(L, "leaves", LUA_TTABLE);
         const lua::Options cards(L, lua_gettop(L), {kLeavesFields});
-        TreeMesher3D::Leaves& leaves = options.leaves.emplace();
+        TreeMesher3D::Leaves& leaves = options.leaves.emplace(TreeMesher3D::Leaves{});
         cards.read("size", leaves.size);
         cards.read("spacing", leaves.spacing);
         cards.read("maxRadius", leaves.maxRadius);

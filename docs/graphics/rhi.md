@@ -598,7 +598,7 @@ class UpscalerRequests final : public haylen::gpu::DeviceRequests::Requester {
         }
 
         haylen::gpu::DeviceRequest asked{.owner = "The upscaler plugin", .required = false};
-        asked.vulkan.emplace().deviceExtensions = {"VK_KHR_push_descriptor"};
+        asked.vulkan = haylen::gpu::DeviceRequest::Vulkan{.deviceExtensions = {"VK_KHR_push_descriptor"}};
         return asked;
     }
 

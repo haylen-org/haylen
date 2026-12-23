@@ -134,7 +134,7 @@ class GraphicsStartupTest : public ::testing::Test {
 
         [[nodiscard]] std::optional<gpu::DeviceRequest> request(gpu::Api) override {
             gpu::DeviceRequest made{.owner = owner, .required = required};
-            made.vulkan.emplace().deviceExtensions.push_back(extension);
+            made.vulkan = gpu::DeviceRequest::Vulkan{.deviceExtensions = {extension}};
             return made;
         }
 

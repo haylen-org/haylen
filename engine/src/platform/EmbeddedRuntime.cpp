@@ -620,7 +620,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     // clang-format off
     current.host.getGraphics().follow({
         .released = [&current](gpu::Device& standIn) {
-            const State::Scope scope(current);
+            const State::Scope running(current);
             current.engine->loseGraphicsObjects(standIn);
             current.device->setHost(standIn);
         },
@@ -629,7 +629,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
             current.engine->getGraphics().restoreObjects();
         },
         .refill = [&current] {
-            const State::Scope scope(current);
+            const State::Scope running(current);
             current.engine->refillGraphics();
         },
     }, current.graphicsFollower.emplace().getLifetime());

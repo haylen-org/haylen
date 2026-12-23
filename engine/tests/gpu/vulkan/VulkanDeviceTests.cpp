@@ -420,10 +420,9 @@ TEST_F(VulkanDeviceTest, MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks) {
 
     std::string declined;
     DeviceRequest offered{.owner = "The test plugin"};
-    offered.vulkan.emplace().deviceExtensions.emplace_back(available.front().extensionName);
-    offered.vulkan->features.push_back(features);
+    offered.vulkan = DeviceRequest::Vulkan{.deviceExtensions = {available.front().extensionName}, .features = {features}};
     DeviceRequest wished{.owner = "The wishing plugin", .required = false};
-    wished.vulkan.emplace().deviceExtensions.emplace_back("VK_HAYLEN_impossible");
+    wished.vulkan = DeviceRequest::Vulkan{.deviceExtensions = {"VK_HAYLEN_impossible"}};
     wished.onDeclined = [&declined](const std::string& reason) { declined = reason; };
 
     Device::Settings settings = validated(true);

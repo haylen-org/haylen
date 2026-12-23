@@ -7862,7 +7862,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
     const CasterPass occluder{.format = deviceSupport.getDepthFormat(), .label = "haylen-occluders3d", .view = &view, .viewBlock = view.block, .instances = instances};
     shadow.format = deviceSupport.getShadowFormat().value_or(shadow.format);
     if (deviceSupport.getTier() == Tier3D::Modern) {
-        transmittance.caustics.emplace();
+        transmittance.caustics = CausticsBlock{};
     }
 
     for (const PreparedInstance& prepared : view.prepared) {
@@ -7886,7 +7886,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
                 }
 
                 if (cast == ShadowPlanner3D::Cast::Depth && moments) {
-                    shadow.moments.emplace();
+                    shadow.moments = MomentsBlock{};
                     prepareCaster(shadow, caster);
                 }
 

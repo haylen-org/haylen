@@ -75,7 +75,7 @@ void BehaviorOperations3D::removeAdded() {
         position = entries.erase(position);
     }
 
-    version += removed.empty() ? 0 : 1;
+    version += removed.empty() ? 0U : 1U;
 }
 
 const BehaviorOperations3D::Factory* BehaviorOperations3D::find(std::string_view extension, std::string_view name) const {
