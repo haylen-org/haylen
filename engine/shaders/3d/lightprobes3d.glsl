@@ -1,4 +1,4 @@
-// The programs of the grids of light probes that follow their world. `lightprobes3d_trace` sends rays from each probe through the scene of its world and lights what they meet with the lights, with what it sends out itself and with the light that the grid gathered before, so the light goes around one more corner in every pass. `lightprobes3d_fold` folds the light and the distances of the rays into the state of the probes, and `lightprobes3d_light` and `lightprobes3d_sight` draw that state into the pages that every surface reads.
+// The programs of the grids of light probes that follow their world. `lightprobes3d_trace` sends rays from each probe through the scene of its world and lights what they meet with the lights, with what it sends out itself and with the light that the grid gathered before, so the light goes around one more corner in every pass. `lightprobes3d_fold` folds the light and the distances of the rays into the state of the probes, `lightprobes3d_move` brings the light along when a grid moves, and `lightprobes3d_light` and `lightprobes3d_sight` draw that state into the pages that every surface reads.
 // A trace reads eight storage buffers, the most that a device promises. A program that needs a ninth reads the light and the distances of the grid from the pages, which hold them too, instead of the state.
 @include haylen/screen.glsl
 @include haylen/tone.glsl
@@ -10,7 +10,7 @@
 @include haylen/3d/probegrid3d.glsl
 
 @block lightprobes3d_grid
-// The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, where the third number of the sky is the mip level that the rays read, the middle of the grid with the distance in meters that a ray reaches, its three axes with the distance along the normal at which a surface reads the light, 1 over the blend distance and whether the light that the probes hold counts yet, the half of its size, its counts with the rays of a probe, the turn of the rays of the pass as a quaternion, the shares that the pass gives the light that feeds the next pass and the light that shows, and whether a jump of the light raises the second, the color behind the surfaces of a world without a sky, the first probe of the dispatch with their count, the root of the tree of the world and the layers that the grid sees, the number of the pass, and the light around the grid as the harmonics of its illuminance.
+// The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, where the third number of the sky is the mip level that the rays read, the middle of the grid with the distance in meters that a ray reaches, its three axes with the distance along the normal at which a surface reads the light, 1 over the blend distance and whether the light that the probes hold counts yet, the half of its size, its counts with the rays of a probe, the turn of the rays of the pass as a quaternion, the shares that the pass gives the light that feeds the next pass and the light that shows, and whether a jump of the light raises the second, the color behind the surfaces of a world without a sky, the first probe of the dispatch in the order of the state with their count, the root of the tree of the world and the layers that the grid sees, the number of the pass with the place in the state where each axis starts, and the light around the grid as the harmonics of its illuminance.
 layout(binding=0) uniform lightprobes3d_params {
     vec4 path_sky_turn;
     vec4 path_sky;
@@ -29,11 +29,19 @@ layout(binding=0) uniform lightprobes3d_params {
     vec4 grid_irradiance[9];
 };
 
-// The vectors of the state of a probe: the light that feeds the next pass, the light that shows, the distances that it sees in 64 cells of an octahedron, each the mean and the mean of the squares as half floats, and the share of its rays that met the back of a surface.
+// The vectors of the state of a probe: the light that feeds the next pass, the light that shows, the distances that it sees in 64 cells of an octahedron, each the mean and the mean of the squares as half floats, and the share of its rays that met the back of a surface with the weight of the probe and the passes that its light and its distances took since the probe came to its place, up to `kProbeGrown`.
 const int kProbeVectors = 31;
 const int kProbeShown = 7;
 const int kProbeSeen = 14;
 const int kProbeInfo = 30;
+const float kProbeGrown = 64.0;
+
+// The place of a probe in the state, whose axes each go around, so a grid that moves by whole cells only starts at another place.
+int grid_slot(ivec3 probe) {
+    ivec3 turned = probe + grid_pass.yzw;
+    turned -= grid_counts.xyz * ivec3(greaterThanEqual(turned, grid_counts.xyz));
+    return (turned.y * grid_counts.z + turned.z) * grid_counts.x + turned.x;
+}
 
 vec3 grid_cell() {
     return 2.0 * grid_size.xyz / vec3(grid_counts.xyz - 1);
@@ -138,7 +146,7 @@ float probe_weigh(vec3 cell, ivec3 probe, vec3 place, vec3 normal) {
     vec3 way = place - vec3(probe) * cell;
     ivec2 corner = min(ivec2(haylen_probe_place(way) * 8.0), ivec2(7));
     int seen = corner.y * 8 + corner.x;
-    int first = ((probe.y * grid_counts.z + probe.z) * grid_counts.x + probe.x) * kProbeVectors;
+    int first = grid_slot(probe) * kProbeVectors;
     vec2 distances = unpackHalf2x16(probe_held[first + kProbeSeen + seen / 4][seen % 4]);
     return near.x * near.y * near.z * haylen_probe_sight(distances, length(way) / haylen_probe_reach(cell)) * haylen_probe_facing(way, normal);
 }
@@ -163,7 +171,7 @@ float probe_gather(vec3 position, vec3 surface_normal, vec3 normal, out vec3 fro
     }
     for (int corner = 0; corner < 8; ++corner) {
         ivec3 probe = first + ivec3(corner % 2, corner / 4, (corner / 2) % 2);
-        int start = ((probe.y * grid_counts.z + probe.z) * grid_counts.x + probe.x) * kProbeVectors;
+        int start = grid_slot(probe) * kProbeVectors;
         float alive = uintBitsToFloat(probe_held[start + kProbeInfo].y);
         float weight = probe_weigh(cell, probe, place, facing) * alive;
         if (weight > 0.0) {
@@ -247,7 +255,8 @@ void main() {
 
     int probe = grid_run.x + index / grid_counts.w;
     int ray = index % grid_counts.w;
-    ivec3 place = ivec3(probe % grid_counts.x, probe / (grid_counts.x * grid_counts.z), (probe / grid_counts.x) % grid_counts.z);
+    ivec3 place = ivec3(probe % grid_counts.x, probe / (grid_counts.x * grid_counts.z), (probe / grid_counts.x) % grid_counts.z) - grid_pass.yzw;
+    place += grid_counts.xyz * ivec3(lessThan(place, ivec3(0)));
     vec3 origin = grid_middle.xyz + grid_to_world(vec3(place) * grid_cell() - grid_size.xyz);
     path_random_state = uint(probe) * 1973u + uint(ray) * 9277u + uint(grid_pass.x) * 26699u + 1u;
     path_step_random();
@@ -291,6 +300,11 @@ vec4 fold_read(int vector) {
     return uintBitsToFloat(probe_state[vector]);
 }
 
+// The share that a pass gives a probe of so many passes, whose first ones count as their mean, so its first pass counts whole.
+float fold_share(float grown, float share) {
+    return grown < kProbeGrown ? max(share, 2.0 / (grown + 2.0)) : share;
+}
+
 // Every invocation of a probe takes four of its cells and one vector of its light, and the first one then folds the light, since a jump of it changes the share of all of them.
 void main() {
     int index = int(gl_WorkGroupID.x);
@@ -298,6 +312,8 @@ void main() {
     int first = (grid_run.x + index) * kProbeVectors;
     int rays = grid_counts.w;
     float reach = haylen_probe_reach(grid_cell());
+    vec4 info = fold_read(first + kProbeInfo);
+    float seen_share = fold_share(info.w, grid_shares.y);
     vec3 cells[4];
     vec2 sums[4];
     float weights[4];
@@ -340,20 +356,21 @@ void main() {
     uvec4 distances = probe_state[first + kProbeSeen + part];
     for (int cell = 0; cell < 4; ++cell) {
         vec2 seen = sums[cell] / max(weights[cell], 1e-12);
-        distances[cell] = packHalf2x16(grid_shares.w > 0.5 ? seen : mix(unpackHalf2x16(distances[cell]), seen, grid_shares.y));
+        distances[cell] = packHalf2x16(mix(unpackHalf2x16(distances[cell]), seen, seen_share));
     }
     probe_state[first + kProbeSeen + part] = distances;
     if (part > 0) {
         return;
     }
 
-    bool fresh = grid_shares.w > 0.5;
+    bool fresh = info.z < 0.5;
+    float shown = fold_share(info.z, grid_shares.y);
     fold_light[6].a = 1.0;
     vec3 base = fresh ? fold_light[0].rgb : mix(fold_read(first).rgb, fold_light[0].rgb, grid_shares.x);
     float now = dot(base, kFoldLuminance);
     float before = fresh ? now : dot(fold_read(first + kProbeShown).rgb, kFoldLuminance);
     float jump = abs(now - before) / max(max(now, before), 1e-6);
-    float share = mix(grid_shares.y, max(grid_shares.y, 0.5), smoothstep(0.3, 0.8, jump) * grid_shares.z);
+    float share = mix(shown, max(shown, 0.5), smoothstep(0.3, 0.8, jump) * grid_shares.z);
     for (int vector = 0; vector < 7; ++vector) {
         vec4 found = fold_light[vector];
         probe_state[first + vector] = floatBitsToUint(fresh ? found : mix(fold_read(first + vector), found, grid_shares.x));
@@ -361,15 +378,200 @@ void main() {
     }
 
     // A probe inside a wall sees the backs of its surfaces, and its light counts for nothing.
-    float inside = fresh ? fold_backs : mix(fold_read(first + kProbeInfo).x, fold_backs, grid_shares.y);
-    probe_state[first + kProbeInfo] = floatBitsToUint(vec4(inside, 1.0 - smoothstep(0.2, 0.3, inside), 0.0, 0.0));
+    float inside = mix(info.x, fold_backs, seen_share);
+    probe_state[first + kProbeInfo] = floatBitsToUint(vec4(inside, 1.0 - smoothstep(0.2, 0.3, inside), min(info.zw + 1.0, vec2(kProbeGrown))));
 }
 @end
 
 @program lightprobes3d_fold lightprobes3d_fold_cs
 
+@cs lightprobes3d_move_cs
+layout(local_size_x=16) in;
+
+// The box of the grid now and the one that its light stands in, each as its three axes, the half of its size, its counts and the place in the state where each axis starts. The counts of the old box hold whether its light lies in the state that the program writes. The way leads from the middle of the old box to that of the new one, with how many cells past the old box its edge still lights a probe, and the cells are those that the grid moved by, with whether only the probes that enter change. The light around the grid comes last, as the harmonics of its illuminance along the axes of the world.
+layout(binding=0) uniform lightprobes3d_move_params {
+    vec4 move_right;
+    vec4 move_up;
+    vec4 move_back;
+    vec4 move_size;
+    ivec4 move_counts;
+    ivec4 move_start;
+    vec4 move_old_right;
+    vec4 move_old_up;
+    vec4 move_old_back;
+    vec4 move_old_size;
+    ivec4 move_old_counts;
+    ivec4 move_old_start;
+    vec4 move_way;
+    ivec4 move_cells;
+    vec4 move_around[9];
+};
+
+layout(binding=0) readonly buffer lightprobes3d_before {
+    uvec4 probe_before[];
+};
+
+layout(binding=1) buffer lightprobes3d_moved {
+    uvec4 probe_moved[];
+};
+
+@include_block haylen_probe_octahedron3d
+@include_block haylen_probe_harmonics3d
+@include_block haylen_probe_sight3d
+
+const int kMoveVectors = 31;
+const int kMoveSeen = 14;
+const int kMoveInfo = 30;
+
+int move_slot(ivec3 probe, ivec3 start, ivec3 counts) {
+    ivec3 turned = probe + start;
+    turned -= counts * ivec3(greaterThanEqual(turned, counts));
+    return ((turned.y * counts.z + turned.z) * counts.x + turned.x) * kMoveVectors;
+}
+
+uvec4 move_read(int vector) {
+    return move_old_counts.w == 1 ? probe_moved[vector] : probe_before[vector];
+}
+
+vec3 move_to_world(vec3 inside) {
+    return move_right.xyz * inside.x + move_up.xyz * inside.y + move_back.xyz * inside.z;
+}
+
+vec3 move_to_old(vec3 way) {
+    return vec3(dot(move_old_right.xyz, way), dot(move_old_up.xyz, way), dot(move_old_back.xyz, way));
+}
+
+// The nine harmonics along a direction without the scale of the illuminance, in the order of `haylen_probe_harmonics`.
+void move_harmonics(vec3 direction, out float harmonics[9]) {
+    haylen_probe_harmonics(direction, harmonics);
+    for (int index = 0; index < 9; ++index) {
+        harmonics[index] /= index == 0 ? 3.14159265 : index < 4 ? 2.09439510 : 0.78539816;
+    }
+}
+
+// The corners of an icosahedron, over which the mean of a product of two harmonics is the one over the whole sphere.
+vec3 move_corner(int index) {
+    vec3 corner = vec3(0.0, index % 2 == 0 ? 0.52573111 : -0.52573111, (index / 2) % 2 == 0 ? 0.85065081 : -0.85065081);
+    return index < 4 ? corner : index < 8 ? corner.zxy : corner.yzx;
+}
+
+// Writes the light of nine harmonics along the axes of the old box, or of the world, as seven vectors along the axes of the grid.
+void move_write_light(int first, vec3 colors[9], bool around) {
+    vec4 turned[7];
+    for (int vector = 0; vector < 7; ++vector) {
+        turned[vector] = vec4(0.0);
+    }
+    for (int index = 0; index < 12; ++index) {
+        vec3 corner = move_corner(index);
+        vec3 world = move_to_world(corner);
+        float harmonics[9];
+        move_harmonics(around ? world : move_to_old(world), harmonics);
+        vec3 light = vec3(0.0);
+        for (int harmonic = 0; harmonic < 9; ++harmonic) {
+            light += colors[harmonic] * harmonics[harmonic];
+        }
+        move_harmonics(corner, harmonics);
+        for (int vector = 0; vector < 7; ++vector) {
+            turned[vector] += haylen_probe_share(vector, light, harmonics) * (12.5663706 / 12.0);
+        }
+    }
+    turned[6].a = 1.0;
+    for (int vector = 0; vector < 7; ++vector) {
+        probe_moved[first + vector] = floatBitsToUint(turned[vector]);
+    }
+}
+
+// A probe takes the light of the old box at its place. One that stands past the edge of that box takes the light around the grid until its first rays come back, so it is never black. What a probe sees belongs to its place, so one that enters sees everything until then.
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index >= move_counts.x * move_counts.y * move_counts.z) {
+        return;
+    }
+
+    ivec3 probe = ivec3(index % move_counts.x, index / (move_counts.x * move_counts.z), (index / move_counts.x) % move_counts.z);
+    bool enters = move_cells.w == 1;
+    ivec3 left = probe + move_cells.xyz;
+    if (enters && all(greaterThanEqual(left, ivec3(0))) && all(lessThan(left, move_counts.xyz))) {
+        return;
+    }
+
+    vec3 cell = 2.0 * move_size.xyz / vec3(move_counts.xyz - 1);
+    vec3 old_cell = 2.0 * move_old_size.xyz / vec3(move_old_counts.xyz - 1);
+    vec3 place = move_to_old(move_to_world(vec3(probe) * cell - move_size.xyz) + move_way.xyz);
+    vec3 past = (abs(place) - move_old_size.xyz) / old_cell;
+    vec4 held[14];
+    for (int vector = 0; vector < 14; ++vector) {
+        held[vector] = vec4(0.0);
+    }
+
+    // The weights of a move by whole cells are 0 or 1 but for the rounding, which must not reach a probe that this move writes.
+    int nearest = 0;
+    if (max(past.x, max(past.y, past.z)) <= move_way.w) {
+        vec3 inside = (clamp(place, -move_old_size.xyz, move_old_size.xyz) + move_old_size.xyz) / old_cell;
+        ivec3 low = clamp(ivec3(inside), ivec3(0), move_old_counts.xyz - 2);
+        float most = 0.0;
+        for (int corner = 0; corner < 8; ++corner) {
+            ivec3 other = low + ivec3(corner % 2, corner / 4, (corner / 2) % 2);
+            vec3 near = clamp(1.0 - abs(inside - vec3(other)), 0.0, 1.0);
+            float weight = near.x * near.y * near.z;
+            if (weight > 1e-3) {
+                int start = move_slot(other, move_old_start.xyz, move_old_counts.xyz);
+                nearest = weight > most ? start : nearest;
+                most = max(most, weight);
+                weight *= uintBitsToFloat(move_read(start + kMoveInfo).y);
+                for (int vector = 0; vector < 14; ++vector) {
+                    held[vector] += uintBitsToFloat(move_read(start + vector)) * weight;
+                }
+            }
+        }
+    }
+
+    int first = move_slot(probe, move_start.xyz, move_counts.xyz);
+    bool found = held[6].a > 1e-3;
+    for (int part = 0; part < 14; part += 7) {
+        vec3 colors[9];
+        for (int harmonic = 0; harmonic < 9; ++harmonic) {
+            colors[harmonic] = move_around[harmonic].rgb;
+        }
+        if (found) {
+            for (int vector = 0; vector < 7; ++vector) {
+                colors[vector] = held[part + vector].rgb / held[6].a;
+            }
+            colors[7] = vec3(held[part].a, held[part + 1].a, held[part + 2].a) / held[6].a;
+            colors[8] = vec3(held[part + 3].a, held[part + 4].a, held[part + 5].a) / held[6].a;
+        }
+        move_write_light(first + part, colors, !found);
+    }
+
+    // The light of the old box counts as a few passes, which the next ones soon outweigh.
+    bool sees = found && !enters;
+    vec4 before = uintBitsToFloat(move_read(nearest + kMoveInfo));
+    vec4 info = vec4(0.0, 1.0, found ? 2.0 : 0.0, 0.0);
+    if (sees) {
+        info = vec4(before.x, 1.0, min(before.z, 8.0), min(before.w, 2.0));
+    }
+    probe_moved[first + kMoveInfo] = floatBitsToUint(info);
+
+    float scale = haylen_probe_reach(old_cell) / haylen_probe_reach(cell);
+    for (int part = 0; part < 16; ++part) {
+        uvec4 distances = uvec4(packHalf2x16(vec2(1.0)));
+        for (int entry = 0; entry < 4 && sees; ++entry) {
+            int target = part * 4 + entry;
+            vec3 way = haylen_probe_direction((vec2(float(target % 8), float(target / 8)) + 0.5) / 8.0);
+            ivec2 corner = min(ivec2(haylen_probe_place(move_to_old(move_to_world(way))) * 8.0), ivec2(7));
+            int seen = corner.y * 8 + corner.x;
+            vec2 kept = unpackHalf2x16(move_read(nearest + kMoveSeen + seen / 4)[seen % 4]);
+            distances[entry] = packHalf2x16(min(kept * vec2(scale, scale * scale), vec2(1.0)));
+        }
+        probe_moved[first + kMoveSeen + part] = distances;
+    }
+}
+@end
+
+@program lightprobes3d_move lightprobes3d_move_cs
+
 @block lightprobes3d_page
-// The corner of the block in its page, the heights in a column of the light or the maps of a row, and the counts of the probes.
+// The corner of the block in its page, the heights in a column of the light or the maps of a row, and the counts of the probes with the place in the state where the grid starts.
 layout(binding=0) uniform lightprobes3d_page_params {
     ivec4 page_corner;
     ivec4 page_counts;
@@ -390,6 +592,13 @@ uvec4 page_read(int probe, int vector) {
 }
 #endif
 
+// The place of a probe in the state, whose axes each go around.
+int page_slot(ivec3 probe) {
+    ivec3 start = ivec3(page_counts.w % page_counts.x, page_counts.w / (page_counts.x * page_counts.z), (page_counts.w / page_counts.x) % page_counts.z);
+    ivec3 turned = (probe + start) % page_counts.xyz;
+    return (turned.y * page_counts.z + turned.z) * page_counts.x + turned.x;
+}
+
 out vec4 frag_light;
 @end
 
@@ -407,7 +616,7 @@ void main() {
     }
 
     int vector = (pixel.x / across) % 7;
-    int probe = (height * page_counts.z + pixel.y % page_counts.z) * across + pixel.x % across;
+    int probe = page_slot(ivec3(pixel.x % across, height, pixel.y % page_counts.z));
     vec4 light = uintBitsToFloat(page_read(probe, 7 + vector)) * uintBitsToFloat(page_read(probe, 30).y);
     frag_light = clamp(light, vec4(-65504.0), vec4(65504.0));
 }
@@ -425,6 +634,7 @@ void main() {
         frag_light = vec4(1.0);
         return;
     }
+    probe = page_slot(ivec3(probe % page_counts.x, probe / (page_counts.x * page_counts.z), (probe / page_counts.x) % page_counts.z));
 
     vec2 place = (vec2(pixel % 10) - 0.5) / 8.0;
     ivec2 cell = min(ivec2(haylen_probe_place(haylen_probe_direction(place)) * 8.0), ivec2(7));

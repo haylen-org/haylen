@@ -4912,7 +4912,7 @@ void Renderer3D::State::updateScenes() {
         const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
         buffer.scene->update(*world, tracedLights, seer != nullptr ? buffer.tracedChanged : buffer.changed, seer != nullptr, frame);
         if (seer != nullptr) {
-            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance});
+            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance, .surroundings = LiveProbes3D::addSurroundings(seer->lights.irradiance, getLights(*seer))});
             if (seer->environment) {
                 const EnvironmentBaker3D::Bake& bake = *seer->environment;
                 probed.sky = LiveProbes3D::Sky{.cube = bake.cube, .turn = getSkyTurn(seer->environmentRotation), .light = seer->ambientIntensity * bake.light, .level = static_cast<float>(bake.levels - 1) * 0.5F, .revision = bake.revision};

@@ -604,13 +604,13 @@ template <typename OpenPage> void LightProbeGrids3D::drawRays(Entry& entry, cons
 
     const ProbeTiles3D::Tile& light = entry.block->tile;
     openPage(light.page);
-    rays->drawLight(probes.getState(), {.x = light.x, .y = light.y, .width = light.width, .height = light.height, .rows = entry.block->rows, .counts = entry.block->counts});
+    rays->drawLight(probes.getState(), {.x = light.x, .y = light.y, .width = light.width, .height = light.height, .rows = entry.block->rows, .counts = entry.block->counts, .start = probes.getStart()});
 
     const ProbeTiles3D::Tile& sight = entry.maps->tile;
     const int perRow = entry.maps->perRow;
     const int firstRow = changed.first / perRow;
     openPage(sight.page);
-    rays->drawSight(probes.getState(), {.x = sight.x, .y = sight.y, .width = sight.width, .height = sight.height, .rows = perRow, .counts = entry.block->counts}, firstRow, (changed.end + perRow - 1) / perRow - firstRow);
+    rays->drawSight(probes.getState(), {.x = sight.x, .y = sight.y, .width = sight.width, .height = sight.height, .rows = perRow, .counts = entry.block->counts, .start = probes.getStart()}, firstRow, (changed.end + perRow - 1) / perRow - firstRow);
 }
 
 void LightProbeGrids3D::render() {
