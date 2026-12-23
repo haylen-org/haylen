@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <format>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
@@ -103,7 +105,13 @@ const graphics::Shader& Shaders3D::get(std::string_view name) const {
 const graphics::Shader& Shaders3D::getSurface(std::string_view name) const {
     const auto found = std::ranges::find(kSurfaces, name, &std::pair<std::string_view, std::string_view>::first);
     if (found == kSurfaces.end()) {
-        throw std::invalid_argument(std::format("The engine has no surface shader \"{}\". The surface shaders are \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".", name));
+        std::string names;
+        for (const auto& [surface, shader] : kSurfaces) {
+            const std::string_view joiner = names.empty() ? "" : surface == kSurfaces.back().first ? " and " : ", ";
+            names += std::format("{}\"{}\"", joiner, surface);
+        }
+
+        throw std::invalid_argument(std::format("The engine has no surface shader \"{}\". The surface shaders are {}.", name, names));
     }
 
     return get(found->second);
