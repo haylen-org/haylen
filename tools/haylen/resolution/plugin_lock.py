@@ -38,7 +38,7 @@ class PluginLock:
 
     @staticmethod
     def damaged(origin: str) -> str:
-        return f'The file `{origin}` is damaged or an older version of Haylen wrote it. Write it again with "haylen plugin update".'
+        return f'The file `{origin}` is damaged or an older version of Haylen wrote it. Delete it and pin each plugin again with "haylen plugin update <plugin>".'
 
     def commit(self, identifier: str, git: str, ref: str) -> str | None:
         """Returns the pinned commit of a plugin while the lock names the same repository and ref as `haylen.json`."""

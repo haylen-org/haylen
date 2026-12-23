@@ -638,7 +638,7 @@ class CommandsTest:
         (tmp_path / PluginLock.FILE).write_text(json.dumps({"plugins": []}), encoding="utf-8")
         with pytest.raises(InvalidManifestError) as raised:
             PluginLock.load(tmp_path)
-        assert raised.value.message.endswith('is damaged or an older version of Haylen wrote it. Write it again with "haylen plugin update".')
+        assert raised.value.message.endswith('is damaged or an older version of Haylen wrote it. Delete it and pin each plugin again with "haylen plugin update <plugin>".')
         assert "{" not in raised.value.message
 
     def test_the_doctor_and_the_sdk_list_show_an_sdk_that_an_older_haylen_built_and_a_damaged_one_in_plain_words(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
