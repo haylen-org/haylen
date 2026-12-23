@@ -25,6 +25,7 @@
 
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
+#include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/DepthPyramid3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
@@ -95,6 +96,9 @@ namespace haylen::graphics3d {
 
 // What the renderer keeps between frames and what one frame recorded.
 struct Renderer3D::State {
+    // The layers of an instance that takes every decal, and of a decal that every instance takes.
+    static constexpr std::uint32_t kEveryLayer = std::numeric_limits<std::uint32_t>::max();
+
     // The queues of a view, drawn in this order: opaque surfaces, masked surfaces, the sky queue, which draws no surface of the world, blended surfaces and the surfaces of the overlay queue. The alpha mode of a material picks the first three, which also decide how the surface draws in the overlay queue.
     enum class Queue : std::uint8_t {
         Opaque,
@@ -115,6 +119,15 @@ struct Renderer3D::State {
         bool positional = false;
         float strength = 0.0F;
         std::uint32_t place = 0;
+    };
+
+    // A decal that a view can show: its place in the world, the share of its color that its distance from the camera leaves, how much of the view it covers, and its order and turn, in which the decals of a view lie over each other.
+    struct DecalCandidate {
+        std::uint32_t place = 0;
+        float share = 1.0F;
+        float cover = 0.0F;
+        int order = 0;
+        std::uint64_t turn = 0;
     };
 
     // A submesh of an instance that a view draws, with the key it sorts by, whose highest bits hold its queue, and the slot of the handle of its instance, which keeps its place in the order of draws of equal keys for as long as the instance lives. A draw of a run of instances that share the submesh, its level of detail, the mesh and the material draws every one of them, whose records lie one after another in the stream of instances of the view from the first. A draw of a pass of the views names the pass among those of its view counted from 1, and draws with the material of the pass.
@@ -260,6 +273,7 @@ struct Renderer3D::State {
         const Material3D* material = nullptr;
         std::uint32_t version = 0;
         float outline = -1.0F;
+        std::uint32_t receiver = kEveryLayer;
     };
 
     // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, its custom data and the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance.
@@ -709,6 +723,11 @@ struct Renderer3D::State {
         std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> transparentCasters;
         Stream stream;
         std::vector<LightCandidate> lightCandidates;
+
+        // The decals that the view shows in the order they lie over each other, the count of those it left out, and the layers that some of them ask of an instance while they leave others alone.
+        std::vector<DecalCandidate> decals;
+        std::size_t decalsCut = 0;
+        std::uint32_t decalLayers = 0;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
@@ -719,7 +738,7 @@ struct Renderer3D::State {
         graphics::Buffer lightsBuffer;
         std::optional<LightsBlock> writtenLights;
 
-        // The records of the lights the view took in whole rows of the data image, and those that its storage buffer or its data image holds.
+        // The records of the lights the view took, with two for each of its decals after them, and those that its storage buffer or its data image holds.
         std::vector<LightRecord> lightRecords;
         std::vector<LightRecord> writtenRecords;
         bool recordsChanged = false;
@@ -958,7 +977,7 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, and whether the light of the material is already premultiplied, whether it shades flat and whether it dithers.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat and whether it dithers, and the lower and the upper 16 of the layers by which the instance takes decals.
     struct DrawBlock {
         std::array<float, 4> settings{};
         std::array<float, 3> eye{};
@@ -971,6 +990,7 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, gpu::Device::kMultiviewViews> eyes{};
         std::array<float, 4> eyeSides{};
         std::array<float, 4> material{};
+        std::array<float, 4> receiver{};
     };
 
     // The passes that a surface program draws in: the views, the G-buffer and the depth prepass, the revealage of weighted transparency, the shadow maps and the mask of outlines.
@@ -1216,6 +1236,9 @@ struct Renderer3D::State {
     // The share of the depth of a scene that the soft edge of a scene transition of 3D spans.
     static constexpr float kTransitionEdge = 0.06F;
     static constexpr std::size_t kCopySlot = 13;
+
+    // The texture array of the decals, which a lit surface that transmits no light reads from the slot of the copy.
+    static constexpr std::size_t kDecalLayersSlot = 13;
     static constexpr std::size_t kShadowSlot = 5;
     static constexpr std::size_t kLightDataSlot = 6;
     static constexpr std::size_t kLightSamplerSlot = 6;
@@ -1229,14 +1252,16 @@ struct Renderer3D::State {
     static constexpr int kLtcSide = 64;
     static constexpr int kLtcRows = 2 * kLtcSide * kLtcSide / LightClusters3D::kWidth;
 
-    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
+    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, the records that a decal takes after those of the lights, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
     static constexpr std::size_t kLightRecordsStorage = 0;
     static constexpr std::size_t kClusterWordsStorage = 1;
     static constexpr std::size_t kLtcStorage = 3;
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
-    static constexpr int kLightRows = static_cast<int>(RenderSettings3D::kMaxLights / kLightRecordsPerRow);
-    static_assert(kLightRows == 8);
+    static constexpr std::size_t kDecalRecords = 2;
+    static constexpr std::size_t kMaxRecords = RenderSettings3D::kMaxLights + RenderWorld3D::kMaxViewDecals * kDecalRecords;
+    static constexpr int kLightRows = static_cast<int>(kMaxRecords / kLightRecordsPerRow);
+    static_assert(kLightRows == 10);
 
     // The profiles of the lights of a view lie before its records, in the storage buffer of the records and in the rows of the data image between the table of rectangle lights and the records: each one its samples four to a vector, which the lighting of the shader library reads by the counts of its grid.
     static constexpr std::size_t kProfileVectors = LightProfile3D::kSampleCount / 4;
@@ -1244,8 +1269,8 @@ struct Renderer3D::State {
     static constexpr int kProfileRows = static_cast<int>(kProfilesVectors / LightClusters3D::kWidth);
     static_assert(kProfileVectors == 256 && kProfileRows == 2);
 
-    // The rows of the words of the clusters of a view whose lights each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
-    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * RenderSettings3D::kMaxLights + 1) / 2;
+    // The rows of the words of the clusters of a view whose lights and decals each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
+    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * (RenderSettings3D::kMaxLights + RenderWorld3D::kMaxViewDecals) + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
     static_assert(kLtcRows + kProfileRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
 
@@ -1485,7 +1510,7 @@ struct Renderer3D::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget);
+    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize);
 
     [[nodiscard]] static Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static Queue getDrawQueue(const Material3D& material) noexcept;
@@ -1529,7 +1554,7 @@ struct Renderer3D::State {
     void checkLibrary(const graphics::Shader& shader, std::string_view variant) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {});
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {}, std::uint32_t receiver = kEveryLayer);
     [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
@@ -1679,19 +1704,23 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
     static void sortDraws(std::vector<Draw>& draws);
     [[nodiscard]] static Draw makeCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances);
-    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) const;
-    static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
+    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers = 0) const;
+    static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers);
     [[nodiscard]] static bool isPooled(const Draw& draw, const RenderWorld3D::Instances& instances, bool casters);
-    [[nodiscard]] static bool sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances);
+    [[nodiscard]] static bool sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers);
     [[nodiscard]] static std::uint32_t getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances);
     void writeArguments(Stream& stream);
-    [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept;
+    [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) noexcept;
+    [[nodiscard]] static std::uint32_t getReceiver(std::uint32_t layers, std::uint32_t decalLayers) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
     void writeStreamIndices(Stream& stream);
     static void addShells(Draw& draw, std::span<const Draw> members, Stream& stream, const RenderWorld3D::Instances& instances);
     void writeShells(ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
     void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(View& view) const;
+    void chooseDecals(View& view) const;
+    static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
+    void requestDecalLayers(View& view);
     void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
@@ -2016,10 +2045,11 @@ struct Renderer3D::State {
     std::size_t shadowsHeld = 0;
     AnchorProbes3D anchors;
     EnvironmentBaker3D environments;
+    DecalAtlas3D decalAtlas;
     bool environmentsNoted = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics), environments(graphics, frames, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -2565,7 +2595,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline, std::uint32_t receiver) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
@@ -2596,6 +2626,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), 0.0F, 0.0F};
         const bool premultiplied = options.alphaMode == Material3D::AlphaMode::Blend && options.blend == Material3D::Blend::Premultiplied;
         block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, 0.0F};
+        block.receiver = {static_cast<float>(receiver & 0xFFFFU), static_cast<float>(receiver >> 16U), 0.0F, 0.0F};
         if (view.eyeLayer == 0) {
             block.eyes = view.stereoBlock.eye;
         }
@@ -4189,6 +4220,7 @@ math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderW
 
 // Skips the hidden and shadow only instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
 void Renderer3D::State::cull(View& view) const {
+    chooseDecals(view);
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -4222,6 +4254,12 @@ void Renderer3D::State::cull(View& view) const {
     view.digest = fold(view.digest, view.world->getLightsVersion());
     view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
+    for (const DecalCandidate& candidate : view.decals) {
+        const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[candidate.place].options;
+        for (const graphics::Texture* texture : {&decal.baseColorTexture, &decal.normalTexture, &decal.ormTexture, &decal.emissiveTexture}) {
+            foldTexture(view, *texture);
+        }
+    }
 
     classify(view, instances);
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
@@ -4287,7 +4325,7 @@ void Renderer3D::State::cull(View& view) const {
 
     sortDraws(view.draws);
     view.stream.clear();
-    joinRuns(view.draws, view.stream, instances, false);
+    joinRuns(view.draws, view.stream, instances, false, view.decalLayers);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
         casters.clear();
@@ -4555,6 +4593,9 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
         view.weightedDraws += isWeighted(view, instances, draw, getDrawMaterial(view, instances, draw)) ? 1U : 0U;
     }
 
+    view.decals = leader.decals;
+    view.decalsCut = leader.decalsCut;
+    view.decalLayers = leader.decalLayers;
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
     view.wantsShadows = leader.wantsShadows;
@@ -4775,8 +4816,8 @@ std::uint32_t Renderer3D::State::chooseLevel(std::span<const MeshData3D::Lod> lo
     return static_cast<std::uint32_t>(level);
 }
 
-// The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order.
-void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) const {
+// The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order. The instances of a run take the same decals, by the layers that the decals of the view ask for.
+void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers) const {
     std::size_t kept = 0;
     std::size_t index = 0;
     while (index < draws.size()) {
@@ -4784,7 +4825,7 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
         const bool blended = (run.key >> 62U) >= static_cast<std::uint64_t>(Queue::Blend);
         std::size_t end = index + 1;
         if ((casters || !blended) && !instances.batches[run.place].batched) {
-            while (end < draws.size() && sharesDraw(draws[end], run, instances)) {
+            while (end < draws.size() && sharesDraw(draws[end], run, instances, decalLayers)) {
                 ++end;
             }
         }
@@ -4809,12 +4850,12 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
     draws.resize(kept);
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     if (tier == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
-        joinPools(draws, stream, instances, casters);
+        joinPools(draws, stream, instances, casters, decalLayers);
     }
 }
 
 // The draws of the meshes of one pool that share a material lie next to each other too, and join as the records of one indirect draw, each with its range of the indices and its instances in the stream, where the draws of a single instance take a place as well.
-void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) {
+void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers) {
     std::size_t index = 0;
     while (index < draws.size()) {
         const std::size_t first = index;
@@ -4823,7 +4864,7 @@ void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, cons
             continue;
         }
 
-        while (index < draws.size() && isPooled(draws[index], instances, casters) && sharesPool(draws[index], draws[first], instances)) {
+        while (index < draws.size() && isPooled(draws[index], instances, casters) && sharesPool(draws[index], draws[first], instances, decalLayers)) {
             ++index;
         }
 
@@ -4860,15 +4901,15 @@ bool Renderer3D::State::isPooled(const Draw& draw, const RenderWorld3D::Instance
     return mesh.getPoolId() != 0 && getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).has_value();
 }
 
-// The meshes of a pool hold the same attributes, so the draws of one material and one pass share their pipeline and their bindings.
-bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances) {
+// The meshes of a pool hold the same attributes, so the draws of one material and one pass share their pipeline and their bindings, as long as they take the same decals.
+bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Mesh3D& firstMesh = instances.meshes[first.place];
     if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.contour != first.contour || getDrawBits(draw, mesh) != getDrawBits(first, firstMesh)) {
         return false;
     }
 
-    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances));
+    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && getReceiver(instances.layers[draw.place], decalLayers) == getReceiver(instances.layers[first.place], decalLayers);
 }
 
 std::uint32_t Renderer3D::State::getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances) {
@@ -4894,8 +4935,12 @@ void Renderer3D::State::addShells(Draw& draw, std::span<const Draw> members, Str
 }
 
 // The keys of two draws that share a run differ at most in the steps of distance of their low bits, which lie below the bit of the mirrored copies.
-bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept {
+bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) noexcept {
     if (draw.key / ShadowPlanner3D::kMirroredKey != run.key / ShadowPlanner3D::kMirroredKey) {
+        return false;
+    }
+
+    if (getReceiver(instances.layers[draw.place], decalLayers) != getReceiver(instances.layers[run.place], decalLayers)) {
         return false;
     }
 
@@ -4913,6 +4958,98 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
     }
 
     return draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(run, instances);
+}
+
+// The layers by which an instance takes the decals of a view: its own among those that some decals ask for, and every other one, so the instances that take the same decals share one value.
+std::uint32_t Renderer3D::State::getReceiver(std::uint32_t layers, std::uint32_t decalLayers) noexcept {
+    return layers | ~decalLayers;
+}
+
+// A view shows the decals whose boxes it can see within their distance, at most `kMaxViewDecals`: those that cover the most of it by the size of their box over their distance, in the order they lie over each other, and counts the others as cut. Every tile of a capture and every view of a group takes the same decals.
+void Renderer3D::State::chooseDecals(View& view) const {
+    const std::span<const RenderWorld3D::Decal> decals = view.world->getDecals();
+    view.decals.clear();
+    view.decalsCut = 0;
+    view.decalLayers = 0;
+    if (decals.empty()) {
+        return;
+    }
+
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
+    const math::Vec3 eye = getSightCamera(view).position;
+    for (std::uint32_t place = 0; place < decals.size(); ++place) {
+        const RenderWorld3D::DecalOptions& decal = decals[place].options;
+        const float distance = math::Vec3::distance(decal.position, eye);
+        if (!decal.visible || decal.layers == 0 || decal.color.a == 0.0F || distance >= decal.maxDistance) {
+            continue;
+        }
+
+        const float radius = decal.size.getLength() * 0.5F;
+        if (frustum.classify(math::Sphere3D{.center = decal.position, .radius = radius}) == math::Frustum3D::Containment::Outside) {
+            continue;
+        }
+
+        const float left = decal.maxDistance - distance;
+        const float share = left < decal.fadeDistance ? left / decal.fadeDistance : 1.0F;
+        view.decals.push_back({.place = place, .share = share, .cover = radius / std::max(distance, radius), .order = decal.order, .turn = decals[place].turn});
+    }
+
+    // clang-format off
+    if (view.decals.size() > RenderWorld3D::kMaxViewDecals) {
+        view.decalsCut = view.decals.size() - RenderWorld3D::kMaxViewDecals;
+        std::ranges::nth_element(view.decals, view.decals.begin() + static_cast<std::ptrdiff_t>(RenderWorld3D::kMaxViewDecals), [](const DecalCandidate& lhs, const DecalCandidate& rhs) {
+            return lhs.cover != rhs.cover ? lhs.cover > rhs.cover : lhs.turn > rhs.turn;
+        });
+        view.decals.resize(RenderWorld3D::kMaxViewDecals);
+    }
+
+    std::ranges::sort(view.decals, [](const DecalCandidate& lhs, const DecalCandidate& rhs) {
+        return lhs.order != rhs.order ? lhs.order < rhs.order : lhs.turn < rhs.turn;
+    });
+    // clang-format on
+
+    for (const DecalCandidate& candidate : view.decals) {
+        const std::uint32_t layers = decals[candidate.place].options.layers;
+        view.decalLayers |= layers != kEveryLayer ? layers : 0U;
+    }
+}
+
+// The records of a decal as `haylen_apply_decal` of the shader library reads them: the rows that take a point of the world into its box, its color with its share, its emission with the scale of its normals, its region, the cosine of its largest angle with the scale of its fade and its layers, and its metallic share and roughness, below 0 for what the surface keeps, before the layers of its textures, which follow once the array gave them.
+void Renderer3D::State::writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept {
+    // clang-format off
+    const auto makeRow = [&decal](math::Vec3 axis, float side) {
+        const math::Vec3 scaled = decal.rotation.rotate(axis) / side;
+        return std::array<float, 4>{scaled.x, scaled.y, scaled.z, -math::Vec3::dot(scaled, decal.position)};
+    };
+    // clang-format on
+    const math::Color color = decal.color.getLinear();
+    const math::Color emission = decal.emissiveColor.getLinear();
+    records[0].position = makeRow({1.0F, 0.0F, 0.0F}, decal.size.x);
+    records[0].direction = makeRow({0.0F, 1.0F, 0.0F}, decal.size.y);
+    records[0].color = makeRow({0.0F, 0.0F, 1.0F}, decal.size.z);
+    records[0].extra = {color.r, color.g, color.b, decal.color.a * share};
+
+    // A decal without a fade ends within a small part of a degree, since the steps of the fade divide by its width.
+    constexpr float kLeastFade = 1e-4F;
+    const float last = std::cos(decal.maxAngle);
+    const float fade = std::max(std::cos(decal.maxAngle - decal.fadeAngle) - last, kLeastFade);
+    const float unset = decal.ormTexture.isValid() ? 1.0F : -1.0F;
+    records[1].position = {emission.r * decal.emissiveStrength, emission.g * decal.emissiveStrength, emission.b * decal.emissiveStrength, decal.normalScale};
+    records[1].direction = {decal.region.x, decal.region.y, decal.region.width, decal.region.height};
+    records[1].color = {last, 1.0F / fade, static_cast<float>(decal.layers & 0xFFFFU), static_cast<float>(decal.layers >> 16U)};
+    records[1].extra = {decal.metallic.value_or(unset), decal.roughness.value_or(unset), 0.0F, 0.0F};
+}
+
+// The decals of a view take the layers of their textures on the frame thread, once the view chose them.
+void Renderer3D::State::requestDecalLayers(View& view) {
+    const std::size_t taken = view.lightCandidates.size() - view.lightsCut;
+    for (std::size_t index = 0; index < view.decals.size(); ++index) {
+        const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[view.decals[index].place].options;
+        const DecalAtlas3D::Layers layers = decalAtlas.request(decal, frame);
+        std::array<float, 4>& packed = view.lightRecords[taken + index * kDecalRecords + 1].extra;
+        packed[2] = static_cast<float>(layers.baseColor + 256 * layers.normal);
+        packed[3] = static_cast<float>(layers.orm + 256 * layers.emissive + (decal.coversColor ? 0 : 65536));
+    }
 }
 
 // A view takes the lights that can reach what it sees, at most the light budget: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
@@ -4959,7 +5096,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     assignScreenShadows(view, taken);
 }
 
-// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one.
+// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals follow those of its lights.
 void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
     const math::Vec3 eye = view.camera.position;
@@ -4968,7 +5105,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
     block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F};
 
-    view.lightRecords.assign(taken, {});
+    view.lightRecords.assign(taken + view.decals.size() * kDecalRecords, {});
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
         const math::Color color = light.color.getLinear();
@@ -4979,8 +5116,13 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
         record.extra = getLightExtra(*view.world, light);
     }
 
+    for (std::size_t index = 0; index < view.decals.size(); ++index) {
+        const DecalCandidate& candidate = view.decals[index];
+        writeDecal(view.world->getDecals()[candidate.place].options, candidate.share, std::span(view.lightRecords).subspan(taken + index * kDecalRecords).first<kDecalRecords>());
+    }
+
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
-    block.screen = {occludes ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F};
+    block.screen = {occludes ? 1.0F : 0.0F, static_cast<float>(view.decals.size()), 0.0F, 0.0F};
     block.environment = {};
     block.environmentTurn = getSkyTurn(math::Quat::identity());
     block.irradiance = {};
@@ -5114,6 +5256,12 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
         view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint16_t>(index)});
     }
 
+    // The decals follow the lights in the list of each cluster, by the sphere around their box.
+    for (std::size_t index = 0; index < view.decals.size(); ++index) {
+        const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[view.decals[index].place].options;
+        view.clusterLights.push_back({.position = decal.position, .range = decal.size.getLength() * 0.5F, .index = static_cast<std::uint16_t>(taken + index)});
+    }
+
     // The first eye of a pair that draws both eyes in one pass lists its lights in the clusters of the group camera, which both eyes read at the pixel of its image where a point lands, by the depth along it.
     const bool stereo = view.eyeLayer == 0;
     const math::Mat4 sightMatrix = stereo ? view.group.getViewMatrix() : view.viewMatrix;
@@ -5134,7 +5282,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
-// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
+// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget with the most decals of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     gpu::Device& gpu = device.getGpu();
     const bool storage = tier == Tier3D::Modern;
@@ -5147,7 +5295,7 @@ void Renderer3D::State::prepareClusters(View& view) {
         view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d"});
         view.writtenShadows.reset();
         if (storage) {
-            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + lightBudget * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
+            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
         }
     }
 
@@ -5186,7 +5334,7 @@ void Renderer3D::State::prepareClusters(View& view) {
 
         if (clustersChanged && computesClusters) {
             if (!view.culling) {
-                view.culling.emplace(device, *clustersShader, lightBudget);
+                view.culling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(RenderWorld3D::kMaxViewDecals));
             }
 
             view.culling->dispatch(composer, view.clusters, view.clusterBuffer);
@@ -8193,6 +8341,11 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
+    if ((bits & kLitBit) != 0 && !transmits) {
+        const gpu::Device::Image layers = decalAtlas.getImage();
+        bindings.textures[kDecalLayersSlot] = layers.isValid() ? layers : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
+    }
+
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -8255,10 +8408,12 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         applied.bindings = bindings;
     }
 
-    if (applied.material != &material || applied.version != material.getVersion()) {
-        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection);
+    const std::uint32_t receiver = getReceiver(instances.layers[draw.place], view.decalLayers);
+    if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver) {
+        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, {}, receiver);
         applied.material = &material;
         applied.version = material.getVersion();
+        applied.receiver = receiver;
     }
 
     drawRange(getStream(view), draw, *range, copies, joins);
@@ -9386,7 +9541,7 @@ Renderer3D::~Renderer3D() {
     stop();
 }
 
-void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget) {
+void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget, int decalTextureSize) {
     if (state) {
         throw std::logic_error("The 3D renderer already runs.");
     }
@@ -9395,7 +9550,11 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
         throw std::invalid_argument(std::format("The light budget of the 3D renderer must be a whole number from 1 to {}, not {}.", RenderSettings3D::kMaxLights, lightBudget));
     }
 
-    state = std::make_unique<State>(device, jobs, composer, shaders, lightBudget);
+    if (!RenderSettings3D::isDecalTextureSize(decalTextureSize)) {
+        throw std::invalid_argument(std::format("The size of the decal textures of the 3D renderer must be a power of 2 from {} to {}, not {}.", RenderSettings3D::kMinDecalTextureSize, RenderSettings3D::kMaxDecalTextureSize, decalTextureSize));
+    }
+
+    state = std::make_unique<State>(device, jobs, composer, shaders, lightBudget, decalTextureSize);
 
     static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
     static_cast<void>(addEffect("contactShadows", std::make_shared<ContactShadows3D>(device)));
@@ -10235,6 +10394,8 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("lodDraws3D", "3D instances at a coarser level", stats.lodDraws);
     counters.add("lights3D", "3D lights", stats.lights);
     counters.add("lightsCut3D", "3D lights cut", stats.lightsCut);
+    counters.add("decals3D", "3D decals", stats.decals);
+    counters.add("decalsCut3D", "3D decals cut", stats.decalsCut);
     counters.add("shadowTiles3D", "3D shadow tiles drawn", stats.shadowTiles);
     counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);
@@ -10252,6 +10413,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->activeViews.clear();
     ++state->frame;
     state->environments.endFrame(state->frame);
+    state->decalAtlas.endFrame(state->frame);
 }
 
 void Renderer3D::closeEntry() {}
@@ -10330,6 +10492,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.collectPostMasks(current.views[index]);
         current.prepareDebug(current.views[index]);
         current.prepareReflectionEnvironments(current.views[index]);
+        current.requestDecalLayers(current.views[index]);
         current.measureSurfaces(current.views[index]);
     }
 
@@ -10357,6 +10520,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.stats.lodDraws += current.views[index].lodDraws;
         current.stats.lights += static_cast<std::size_t>(current.views[index].lights.counts[0] + current.views[index].lights.counts[1]);
         current.stats.lightsCut += current.views[index].lightsCut;
+        current.stats.decals += current.views[index].decals.size();
+        current.stats.decalsCut += current.views[index].decalsCut;
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
@@ -10466,6 +10631,9 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     State::View& view = state->views[entry];
     composer.pushDebugGroup("haylen-environments3d");
     state->environments.bake(state->frame);
+    composer.popDebugGroup();
+    composer.pushDebugGroup("haylen-decals3d");
+    state->decalAtlas.render(state->frame);
     composer.popDebugGroup();
     state->preskinCasters();
 

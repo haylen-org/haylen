@@ -95,6 +95,8 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t lodDraws = 0;
         std::size_t lights = 0;
         std::size_t lightsCut = 0;
+        std::size_t decals = 0;
+        std::size_t decalsCut = 0;
         std::size_t shadowTiles = 0;
         std::size_t shadowTilesCached = 0;
         std::size_t pipelineChanges = 0;
@@ -118,9 +120,9 @@ class Renderer3D final : public graphics::FrameSource {
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
 
-    // Makes the GPU objects and the built-in effects of the renderer on the device, and drops them again, which its plugin does as it starts and stops. A renderer draws only while it runs, so the calls that draw, capture or add to it throw `std::logic_error` before it starts and after it stops. Throws `std::logic_error` when the renderer already runs, and `std::invalid_argument` for a light budget outside its range.
-    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds.
-    void start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget);
+    // Makes the GPU objects and the built-in effects of the renderer on the device, and drops them again, which its plugin does as it starts and stops. A renderer draws only while it runs, so the calls that draw, capture or add to it throw `std::logic_error` before it starts and after it stops. Throws `std::logic_error` when the renderer already runs, and `std::invalid_argument` for a light budget or a size of the decal textures outside its range.
+    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds. The textures of the decals of a view lie in one texture array whose layers are `decalTextureSize` pixels on a side, a power of 2.
+    void start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget, int decalTextureSize);
     void stop() noexcept;
     [[nodiscard]] bool isRunning() const noexcept;
 

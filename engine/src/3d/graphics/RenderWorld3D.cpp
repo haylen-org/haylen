@@ -957,6 +957,44 @@ const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light
     return lights[placeOf(light)];
 }
 
+DecalInstance3D RenderWorld3D::addDecal(const DecalOptions& options) {
+    const DecalOptions checked = checkDecal(options);
+    const auto place = static_cast<std::uint32_t>(decals.size());
+    decals.push_back({.options = checked, .turn = ++lastDecalTurn});
+    const auto [slot, generation] = decalSlots.claim(place);
+    return {.slot = slot, .generation = generation};
+}
+
+void RenderWorld3D::removeDecal(DecalInstance3D decal) {
+    if (!containsDecal(decal)) {
+        return;
+    }
+
+    // The last decal moves into the place that the removed one leaves, so the array stays contiguous.
+    const std::uint32_t place = decalSlots.getPlace(decal.slot);
+    const auto last = static_cast<std::uint32_t>(decals.size() - 1);
+    if (place != last) {
+        decals[place] = std::move(decals[last]);
+        decalSlots.move(last, place);
+    }
+
+    decals.pop_back();
+    decalSlots.release(decal.slot);
+}
+
+bool RenderWorld3D::containsDecal(DecalInstance3D decal) const noexcept {
+    return decal.isValid() && decalSlots.contains(decal.slot, decal.generation);
+}
+
+void RenderWorld3D::setDecal(DecalInstance3D decal, const DecalOptions& value) {
+    const std::uint32_t place = placeOf(decal);
+    decals[place].options = checkDecal(value);
+}
+
+const RenderWorld3D::DecalOptions& RenderWorld3D::getDecal(DecalInstance3D decal) const {
+    return decals[placeOf(decal)].options;
+}
+
 OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
     const Occluder placed = placeOccluder(options);
     const auto place = static_cast<std::uint32_t>(occluders.size());
@@ -1051,6 +1089,14 @@ std::uint32_t RenderWorld3D::placeOf(LightInstance3D light) const {
     }
 
     return lightSlots.getPlace(light.slot);
+}
+
+std::uint32_t RenderWorld3D::placeOf(DecalInstance3D decal) const {
+    if (!containsDecal(decal)) {
+        throw std::invalid_argument("The decal is not in this render world, since it was removed or belongs to another world.");
+    }
+
+    return decalSlots.getPlace(decal.slot);
 }
 
 std::uint32_t RenderWorld3D::placeOf(OccluderInstance3D occluder) const {
@@ -1497,6 +1543,72 @@ RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value)
     }
 
     checked.widthAxis = across / acrossLength;
+    return checked;
+}
+
+// The rotation keeps its turn at a length of 1.
+RenderWorld3D::DecalOptions RenderWorld3D::checkDecal(const DecalOptions& value) {
+    if (!value.position.isFinite()) {
+        throw std::invalid_argument("The position of a decal must hold finite numbers.");
+    }
+
+    const math::Quat& rotation = value.rotation;
+    const float length = std::sqrt(rotation.x * rotation.x + rotation.y * rotation.y + rotation.z * rotation.z + rotation.w * rotation.w);
+    if (!(std::isfinite(length) && length > 0.0F)) {
+        throw std::invalid_argument("The rotation of a decal must be a finite quaternion longer than 0.");
+    }
+
+    if (!value.size.isFinite() || !(value.size.x > 0.0F && value.size.y > 0.0F && value.size.z > 0.0F)) {
+        throw std::invalid_argument("The size of a decal must be a finite width, height and depth in meters above 0.");
+    }
+
+    for (const math::Color& color : {value.color, value.emissiveColor}) {
+        const bool known = std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
+        if (!known || color.r < 0.0F || color.g < 0.0F || color.b < 0.0F || color.a < 0.0F) {
+            throw std::invalid_argument("The colors of a decal must hold finite numbers of 0 or more.");
+        }
+    }
+
+    if (value.color.a > 1.0F) {
+        throw std::invalid_argument("The alpha of the color of a decal is the share by which it covers a surface, so it must run from 0 to 1.");
+    }
+
+    if (!std::isfinite(value.emissiveStrength) || value.emissiveStrength < 0.0F) {
+        throw std::invalid_argument("The emissive strength of a decal must be a finite number of 0 or more.");
+    }
+
+    if (!std::isfinite(value.normalScale)) {
+        throw std::invalid_argument("The normal scale of a decal must be a finite number.");
+    }
+
+    for (const std::optional<float>& share : {value.metallic, value.roughness}) {
+        if (share && !(*share >= 0.0F && *share <= 1.0F)) {
+            throw std::invalid_argument("The metallic share and the roughness of a decal must run from 0 to 1.");
+        }
+    }
+
+    const math::Rect2D& region = value.region;
+    const bool placed = std::isfinite(region.x) && std::isfinite(region.y) && std::isfinite(region.width) && std::isfinite(region.height);
+    if (!placed || region.width <= 0.0F || region.height <= 0.0F) {
+        throw std::invalid_argument("The region of a decal must have a finite place and a finite width and height above 0, in shares of its textures.");
+    }
+
+    if (!(value.maxAngle > 0.0F && value.maxAngle <= math::Math::kPi) || !(value.fadeAngle >= 0.0F && value.fadeAngle <= value.maxAngle)) {
+        throw std::invalid_argument("The largest angle of a decal must be above 0 and at most pi radians, and its fade from 0 to that angle.");
+    }
+
+    if (!(value.maxDistance > 0.0F) || !std::isfinite(value.fadeDistance) || value.fadeDistance < 0.0F) {
+        throw std::invalid_argument("The largest distance of a decal must be a number of meters above 0, and its fade a finite number of meters of 0 or more.");
+    }
+
+    for (const graphics::Texture* texture : {&value.baseColorTexture, &value.normalTexture, &value.ormTexture, &value.emissiveTexture}) {
+        if (texture->isValid() && texture->getType() != gpu::Device::TextureType::Flat) {
+            throw std::invalid_argument("The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.");
+        }
+    }
+
+    DecalOptions checked = value;
+    checked.rotation = {rotation.x / length, rotation.y / length, rotation.z / length, rotation.w / length};
     return checked;
 }
 

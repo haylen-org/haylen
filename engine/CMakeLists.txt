@@ -1598,6 +1598,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ContractShader3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
     src/3d/graphics/DebugLines3D.cpp
+    src/3d/graphics/DecalAtlas3D.cpp
+    src/3d/graphics/DecalComponent3D.cpp
     src/3d/graphics/Deformations3D.cpp
     src/3d/graphics/Denoiser3D.cpp
     src/3d/graphics/DepthOfField3D.cpp
@@ -1940,6 +1942,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splatsort3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/decals3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/preskin3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/culling3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")

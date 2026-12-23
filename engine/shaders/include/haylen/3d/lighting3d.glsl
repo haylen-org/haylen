@@ -7,7 +7,7 @@
 #define HAYLEN_LAYERS
 #endif
 #ifdef HAYLEN_LIT
-// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity, or for a point light with a profile the place of its profile plus 1 and its packed width axis before its shadows. The profiles of the point lights, at most 8, which match `RenderWorld3D::kMaxLightProfiles`, lie before the records of the lights, 256 vectors each: the shares of the peak intensity of a light along 64 vertical angles from its direction to its back, each a row of 16 horizontal angles around a whole turn from its width axis, four to a vector. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors of the profiles one to a texel in the next 2 rows, which match `kProfileRows`, the vectors of the lights one to a texel in the next 8 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
+// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity, or for a point light with a profile the place of its profile plus 1 and its packed width axis before its shadows. The profiles of the point lights, at most 8, which match `RenderWorld3D::kMaxLightProfiles`, lie before the records of the lights, 256 vectors each: the shares of the peak intensity of a light along 64 vertical angles from its direction to its back, each a row of 16 horizontal angles around a whole turn from its width axis, four to a vector. The decals of the view, at most 256, which match `RenderWorld3D::kMaxViewDecals`, follow the records of its lights, eight vectors each, which `haylen_apply_decal` describes. The clusters of the lights with a position and of the decals lie in words of 32 bits: two for each cluster, the first of its entries in the list and their count, and after them the list, the place of each light in 16 bits, two to a word, with each decal past the lights in the order that the decals lie over each other. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors of the profiles one to a texel in the next 2 rows, which match `kProfileRows`, the vectors of the lights and of the decals one to a texel in the next 10 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer haylen_light_records {
     vec4 haylen_lights[];
@@ -51,7 +51,7 @@ vec4 haylen_light(int index, int part) {
 
 uint haylen_cluster_word(int word) {
     int texel = word / 2;
-    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 18 + texel / 1024), 0);
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 20 + texel / 1024), 0);
     vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
     return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
 }
@@ -1197,6 +1197,160 @@ int haylen_find_cluster(float depth) {
     return (slice * 9 + row) * 16 + column;
 }
 
+// The place of a light or a decal of the lights of the view that the list of a cluster holds, which follows the 6912 words of the table, which match `kTableWords` of the clusters, with each place in a half of a word, the lower half first.
+int haylen_cluster_entry(int place) {
+    uint word = haylen_cluster_word(6912 + place / 2);
+    return int(((place % 2) == 0 ? word : word >> 16u) & 65535u);
+}
+
+#ifndef HAYLEN_TRANSMISSION
+// The textures of the decals of the frame, one layer for each, whose base colors hold their color times their alpha and whose colors keep the curve of sRGB. A transmissive surface takes no decals, since the copy of the light of the view takes the slot.
+layout(binding=13) uniform texture2DArray haylen_decal_layers;
+
+// What the decals of a point change of a lit surface: its base color in linear light, its metallic share, its roughness, its normal, its occlusion and its emission.
+struct HaylenDecalSurface {
+    vec3 base_color;
+    float metallic;
+    float roughness;
+    vec3 normal;
+    float occlusion;
+    vec3 emission;
+};
+
+// A texture of a decal at a place of its picture with the change of that place across a pixel, held half a texel of its mip level inside the region of the decal, so the pictures next to it in a sheet never bleed into its edges.
+vec4 haylen_decal_texel(float layer, vec2 place, vec2 across, vec2 down, vec4 region) {
+    vec2 size = vec2(textureSize(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), 0).xy);
+    vec2 spread = max(abs(across), abs(down)) * size;
+    vec2 margin = min(vec2(max(max(spread.x, spread.y), 1.0) * 0.5) / size, region.zw * 0.5);
+    vec2 held = clamp(place, region.xy + margin, region.xy + region.zw - margin);
+    return textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, layer - 1.0), across, down);
+}
+
+// Two whole numbers of a record of a decal, the first below 256 and the second above it.
+vec2 haylen_decal_pair(float packed_pair) {
+    float high = floor(packed_pair / 256.0);
+    return vec2(packed_pair - high * 256.0, high);
+}
+
+// Whether a decal of the layers reaches an instance of the layers, which each come as the lower and the upper 16 of their bits.
+bool haylen_decal_reaches(vec2 layers) {
+    uvec2 shared_layers = uvec2(layers + 0.5) & uvec2(haylen_draw_receiver.xy + 0.5);
+    return (shared_layers.x | shared_layers.y) != 0u;
+}
+
+// One decal over a point of the surface. Its record takes the places of two lights: the three rows that take a point of the world into its box, whose sides lie at 0.5 from its middle, its color with the share by which it covers, its emission with the scale of its normals, its region of its textures, the cosine of its largest angle with the scale of its fade and the lower and upper 16 of its layers, and its metallic share and roughness, below 0 for a share that the surface keeps, with the layers of its base color and normal texture in one number and those of its other two in the last one, which adds 65536 for a decal that leaves the base color of the surface.
+void haylen_apply_decal(int record, vec3 p, vec3 across, vec3 down, vec3 surface_normal, inout HaylenDecalSurface s) {
+    vec4 limits = haylen_light(record + 1, 2);
+    vec4 row_z = haylen_light(record, 2);
+    vec3 backward = normalize(row_z.xyz);
+    float facing = clamp((dot(surface_normal, backward) - limits.x) * limits.y, 0.0, 1.0);
+    if (facing <= 0.0 || !haylen_decal_reaches(limits.zw)) {
+        return;
+    }
+
+    vec4 row_x = haylen_light(record, 0);
+    vec4 row_y = haylen_light(record, 1);
+    vec4 point = vec4(p, 1.0);
+    vec3 local = vec3(dot(row_x, point), dot(row_y, point), dot(row_z, point));
+    if (any(greaterThan(abs(local), vec3(0.5)))) {
+        return;
+    }
+
+    vec4 region = haylen_light(record + 1, 1);
+    vec4 flipped = vec4(region.zw, -region.zw);
+    vec2 place = region.xy + vec2(local.x + 0.5, 0.5 - local.y) * region.zw;
+    vec2 place_across = vec2(dot(row_x.xyz, across), dot(row_y.xyz, across)) * flipped.xw;
+    vec2 place_down = vec2(dot(row_x.xyz, down), dot(row_y.xyz, down)) * flipped.xw;
+
+    vec4 color = haylen_light(record, 3);
+    vec4 emission = haylen_light(record + 1, 0);
+    vec4 shares = haylen_light(record + 1, 3);
+    vec2 first_layers = haylen_decal_pair(shares.z);
+    bool covers = shares.w < 65536.0;
+    vec2 last_layers = haylen_decal_pair(covers ? shares.w : shares.w - 65536.0);
+    vec3 base = color.rgb;
+    float share = color.a * facing;
+    if (first_layers.x > 0.5) {
+        vec4 texel = haylen_decal_texel(first_layers.x, place, place_across, place_down, region);
+        base *= haylen_decode_srgb(clamp(texel.rgb / max(texel.a, 1.0 / 255.0), 0.0, 1.0));
+        share *= texel.a;
+    }
+
+    if (share <= 0.0) {
+        return;
+    }
+
+    float metallic = shares.x;
+    float roughness = shares.y;
+    float occlusion = 1.0;
+    if (last_layers.x > 0.5) {
+        vec3 texel = haylen_decal_texel(last_layers.x, place, place_across, place_down, region).rgb;
+        occlusion = texel.r;
+        roughness *= texel.g;
+        metallic *= texel.b;
+    }
+
+    vec3 emitted = emission.rgb;
+    if (last_layers.y > 0.5) {
+        emitted *= haylen_decode_srgb(haylen_decal_texel(last_layers.y, place, place_across, place_down, region).rgb);
+    }
+
+    // The picture lies flat on the surface of the mesh, with its width and its height turned into the plane of the surface, so its normals take the place of the ones that the material tilts.
+    if (first_layers.y > 0.5) {
+        vec2 tilt = haylen_decal_texel(first_layers.y, place, place_across, place_down, region).rg * 2.0 - 1.0;
+        float height = sqrt(max(1.0 - dot(tilt, tilt), 0.0));
+        vec3 right = normalize(row_x.xyz);
+        vec3 up = normalize(row_y.xyz);
+        right -= surface_normal * dot(surface_normal, right);
+        up -= surface_normal * dot(surface_normal, up);
+        vec3 tilted = (right * tilt.x + up * tilt.y) * emission.a + surface_normal * max(height, 1e-3);
+        s.normal = normalize(mix(s.normal, normalize(tilted), share));
+    }
+
+    if (covers) {
+        s.base_color = mix(s.base_color, base, share);
+        s.emission *= 1.0 - share;
+    }
+    s.metallic = metallic < 0.0 ? s.metallic : mix(s.metallic, metallic, share);
+    s.roughness = roughness < 0.0 ? s.roughness : mix(s.roughness, roughness, share);
+    s.occlusion = mix(s.occlusion, covers ? occlusion : s.occlusion * occlusion, share);
+    s.emission += emitted * share;
+}
+
+// Lays the decals of the cluster of the point over the surface, in their order, which the list of the cluster keeps after its lights. The change of the point across a pixel comes from the caller, since the lookups of a decal lie past branches that differ between pixels.
+void haylen_apply_decals(vec3 p, vec3 across, vec3 down, vec3 surface_normal, inout HaylenDecalSurface s) {
+    if (haylen_screen_light.y < 0.5) {
+        return;
+    }
+
+    int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
+    if (cluster < 0) {
+        return;
+    }
+
+    int lights = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
+    int first = int(haylen_cluster_word(cluster * 2));
+    int count = int(haylen_cluster_word(cluster * 2 + 1));
+    int start = count;
+    for (int index = 0; index < 256; ++index) {
+        if (start <= 0 || haylen_cluster_entry(first + start - 1) < lights) {
+            break;
+        }
+
+        --start;
+    }
+
+    for (int index = 0; index < 256; ++index) {
+        if (start + index >= count) {
+            break;
+        }
+
+        int decal = haylen_cluster_entry(first + start + index) - lights;
+        haylen_apply_decal(lights + decal * 2, p, across, down, surface_normal, s);
+    }
+}
+#endif
+
 // The color of an ambient or hemisphere light, which acts as a sky around the surface, seen when looking along a direction: the color of an ambient light from every side, and the color of the side of the sky of a hemisphere light that the direction points to, blended across the horizon.
 vec3 haylen_sky_color(int index, vec3 facing) {
     vec4 direction = haylen_light_direction(index);
@@ -1293,15 +1447,18 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     if (cluster >= 0) {
         int first = int(haylen_cluster_word(cluster * 2));
         int lights = int(haylen_cluster_word(cluster * 2 + 1));
+        int known = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
         for (int index = 0; index < 2048; ++index) {
             if (index >= lights) {
                 break;
             }
 
-            // The list follows the 6912 words of the table, which match `kTableWords` of the clusters, with the place of each light in a half of a word, the lower half first.
-            int place = first + index;
-            uint word = haylen_cluster_word(6912 + place / 2);
-            int light = int(((place % 2) == 0 ? word : word >> 16u) & 65535u);
+            // The decals of the cluster follow its lights in the list.
+            int light = haylen_cluster_entry(first + index);
+            if (light >= known) {
+                break;
+            }
+
             if (int(haylen_light_direction(light).w + 0.5) == 5) {
                 direct += haylen_light_rectangle(light, lobes, n, v, p);
             } else {

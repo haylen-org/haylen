@@ -417,6 +417,56 @@ TEST_F(RenderWorld3DTest, KeepsLightsContiguousWithStableHandlesAndDirectionsOfL
     EXPECT_EQ(world.getLightCount(), 2U);
 }
 
+// A decal keeps its handle and its turn while others leave, and its rotation at a length of 1.
+TEST_F(RenderWorld3DTest, KeepsDecalsWithStableHandlesAndTheirTurns) {
+    const DecalInstance3D hole = world.addDecal({.rotation = {0.0F, 0.0F, 0.0F, 2.0F}});
+    const DecalInstance3D stain = world.addDecal({.position = {1.0F, 0.0F, 0.0F}, .order = 3});
+    const DecalInstance3D poster = world.addDecal({.position = {2.0F, 0.0F, 0.0F}});
+    EXPECT_EQ(world.getDecal(hole).rotation, math::Quat::identity());
+    ASSERT_EQ(world.getDecalCount(), 3U);
+    const std::uint64_t turn = world.getDecals()[2].turn;
+
+    world.removeDecal(hole);
+    EXPECT_FALSE(world.containsDecal(hole));
+    ASSERT_EQ(world.getDecalCount(), 2U);
+    EXPECT_EQ(world.getDecals()[0].turn, turn);
+    EXPECT_FLOAT_EQ(world.getDecal(poster).position.x, 2.0F);
+
+    RenderWorld3D::DecalOptions moved = world.getDecal(poster);
+    moved.position = {4.0F, 0.0F, 0.0F};
+    world.setDecal(poster, moved);
+    EXPECT_FLOAT_EQ(world.getDecals()[0].options.position.x, 4.0F);
+    EXPECT_EQ(world.getDecals()[0].turn, turn);
+    EXPECT_EQ(world.getDecal(stain).order, 3);
+
+    // The slot of the removed decal serves the next one under a new generation, so the old handle names nothing.
+    const DecalInstance3D next = world.addDecal({});
+    EXPECT_EQ(next.slot, hole.slot);
+    EXPECT_NE(next, hole);
+    EXPECT_THROW(static_cast<void>(world.getDecal(hole)), std::invalid_argument);
+    EXPECT_THROW(world.setDecal(hole, {}), std::invalid_argument);
+    world.removeDecal(hole);
+    EXPECT_EQ(world.getDecalCount(), 3U);
+}
+
+// A refused decal leaves the world as it was, and a refused change keeps the decal as it was.
+TEST_F(RenderWorld3DTest, RefusesDecalsThatCannotShow) {
+    constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kInfinity = std::numeric_limits<float>::infinity();
+    const graphics::Device::TextureData sheet{.type = gpu::Device::TextureType::Array, .width = 4, .height = 4, .layers = 2};
+    const std::array<RenderWorld3D::DecalOptions, 19> refused{{
+        {.position = {kNan, 0.0F, 0.0F}}, {.rotation = {0.0F, 0.0F, 0.0F, 0.0F}}, {.size = {1.0F, 0.0F, 1.0F}}, {.size = {1.0F, 1.0F, kInfinity}}, {.color = {.r = -1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}}, {.color = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 1.5F}}, {.normalScale = kNan}, {.metallic = 1.5F}, {.roughness = -0.5F}, {.emissiveColor = {.r = kNan, .g = 0.0F, .b = 0.0F, .a = 1.0F}}, {.emissiveStrength = -1.0F}, {.region = {0.0F, 0.0F, 0.0F, 1.0F}}, {.region = {kNan, 0.0F, 1.0F, 1.0F}}, {.maxAngle = 0.0F}, {.maxAngle = 4.0F}, {.maxAngle = 0.5F, .fadeAngle = 1.0F}, {.maxDistance = 0.0F}, {.fadeDistance = kInfinity}, {.baseColorTexture = device.createTexture(sheet, math::Color::white())},
+    }};
+    for (std::size_t index = 0; index < refused.size(); ++index) {
+        EXPECT_THROW(static_cast<void>(world.addDecal(refused[index])), std::invalid_argument) << index;
+    }
+
+    EXPECT_EQ(world.getDecalCount(), 0U);
+    const DecalInstance3D decal = world.addDecal({.order = 2});
+    EXPECT_THROW(world.setDecal(decal, {.size = {-1.0F, 1.0F, 1.0F}}), std::invalid_argument);
+    EXPECT_EQ(world.getDecal(decal).order, 2);
+}
+
 // Options that a light already holds, such as the place of a lamp that follows a still object in every frame, keep the version of the lights, so a view of the world holds still.
 TEST_F(RenderWorld3DTest, KeepsTheVersionOfItsLightsForOptionsThatALightHolds) {
     const LightInstance3D lamp = world.addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 2.0F, 3.0F}});

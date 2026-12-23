@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -171,6 +173,60 @@ class RenderWorld3D final {
         std::shared_ptr<const OccluderMesh3D> mesh{};
         math::Sphere3D bounds{};
         std::uint32_t layers = 0xFFFFFFFFU;
+    };
+
+    // The most decals that one view draws, the ones that cover the most of it.
+    static constexpr std::size_t kMaxViewDecals = 256;
+
+    // A picture that the world projects onto the lit surfaces inside a box, such as a bullet hole, a stain, a poster or a road marking, without a mesh of its own: the box of `size` meters around its position, whose width runs along the `x` axis of its rotation, its height along its `y` axis and its depth along its `z` axis, and which projects along negative `z`, as a camera looks. The surfaces take it before their lights, so it lies on them exactly and takes their light and shadows. The width and the height of the box show the whole of its textures, or the part of them that `region` names in shares of their size, as a sheet of several decals gives.
+    struct DecalOptions {
+        math::Vec3 position{};
+        math::Quat rotation = math::Quat::identity();
+        math::Vec3 size{1.0F, 1.0F, 1.0F};
+
+        // The color in sRGB, which multiplies the base color texture, and whose alpha times that of the texture is the share by which the decal covers the surface. A decal that covers no color leaves the base color of the surface and changes only what its other options name, as a puddle or a dent does.
+        math::Color color = math::Color::white();
+        graphics::Texture baseColorTexture{};
+        bool coversColor = true;
+
+        // The normals of the decal in its own space, as a normal texture of glTF holds them, which take the place of the normals of the surface.
+        graphics::Texture normalTexture{};
+        float normalScale = 1.0F;
+
+        // The occlusion in the red channel, the roughness in the green one and the metallic share in the blue one, times `roughness` and `metallic`. Without the texture, a surface keeps each of the two that is unset.
+        graphics::Texture ormTexture{};
+        std::optional<float> metallic{};
+        std::optional<float> roughness{};
+
+        // The light that the decal gives off, its color in sRGB times its strength and the color of its texture, as the emission of a material.
+        math::Color emissiveColor = math::Color::black();
+        float emissiveStrength = 1.0F;
+        graphics::Texture emissiveTexture{};
+
+        math::Rect2D region{0.0F, 0.0F, 1.0F, 1.0F};
+
+        // The largest angle in radians between the normal of a surface and the direction that the decal comes from, and the angle before it over which the decal fades away, so it never smears along the sides of what it lands on.
+        float maxAngle = 1.396263F;
+        float fadeAngle = 0.349066F;
+
+        // The largest distance in meters from the camera, and the distance before it over which the decal fades away.
+        float maxDistance = std::numeric_limits<float>::infinity();
+        float fadeDistance = 1.0F;
+
+        // The instances that take the decal, those whose layers share a bit with its own.
+        std::uint32_t layers = 0xFFFFFFFFU;
+
+        // A decal of a higher order lies over those of a lower one, and among decals of one order the one added last.
+        int order = 0;
+        bool visible = true;
+
+        friend bool operator==(const DecalOptions&, const DecalOptions&) = default;
+    };
+
+    // A decal of the world with the number of its turn, which grows with every decal that the world adds.
+    struct Decal {
+        DecalOptions options{};
+        std::uint64_t turn = 0;
     };
 
     // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only.
@@ -506,6 +562,28 @@ class RenderWorld3D final {
         return lightsVersion;
     }
 
+    // Adds a decal, whose rotation the world keeps at a length of 1. Throws `std::invalid_argument` for a position, a color, a normal scale or an emissive strength that is not finite, a color or an emissive strength below 0, an alpha above 1, a rotation of length 0, a size that is not finite and above 0 along each axis, a metallic share or a roughness outside 0 to 1, a region that is not finite or without a width and a height above 0, a largest angle that is not above 0 or above pi radians, a fade outside 0 to that angle, a largest distance that is not above 0, a fade of the distance that is not a finite number of 0 or more, and a texture that is not flat.
+    DecalInstance3D addDecal(const DecalOptions& options);
+
+    // Removes a decal, and does nothing for a handle that names none.
+    void removeDecal(DecalInstance3D decal);
+    [[nodiscard]] bool containsDecal(DecalInstance3D decal) const noexcept;
+    [[nodiscard]] std::size_t getDecalCount() const noexcept {
+        return decals.size();
+    }
+
+    // Changes a decal, checked as `addDecal` checks it, which keeps its turn. Throws `std::invalid_argument` for a handle that names no decal.
+    void setDecal(DecalInstance3D decal, const DecalOptions& value);
+    [[nodiscard]] const DecalOptions& getDecal(DecalInstance3D decal) const;
+
+    // The options of a decal as `addDecal` keeps them, with the errors of `addDecal`, for a part that checks a decal before it joins a world.
+    [[nodiscard]] static DecalOptions checkDecal(const DecalOptions& value);
+
+    // The decals of the world, which the renderer reads. A removal moves the last decal into the place it leaves.
+    [[nodiscard]] std::span<const Decal> getDecals() const noexcept {
+        return decals;
+    }
+
     // Adds an occluder. Throws `std::invalid_argument` for a transform that is not finite or a size whose sides are not finite numbers above 0.
     OccluderInstance3D addOccluder(const OccluderOptions& options);
 
@@ -621,6 +699,7 @@ class RenderWorld3D final {
 
     [[nodiscard]] std::uint32_t placeOf(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
+    [[nodiscard]] std::uint32_t placeOf(DecalInstance3D decal) const;
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
 
     // A light that comes to shine by a profile takes it into the profiles of the world, past the profiles that it holds already, and a light that leaves one gives it back, so a profile that no light shines by leaves the list.
@@ -703,6 +782,9 @@ class RenderWorld3D final {
     std::vector<LightProfile3D> lightProfiles;
     std::vector<std::size_t> lightProfileUses;
     std::uint64_t lightsVersion = 0;
+    std::vector<Decal> decals;
+    Slots decalSlots;
+    std::uint64_t lastDecalTurn = 0;
     std::vector<OccluderOptions> occluders;
     std::vector<Occluder> placedOccluders;
     Slots occluderSlots;

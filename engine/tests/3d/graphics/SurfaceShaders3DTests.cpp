@@ -555,7 +555,7 @@ TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfE
     getGpu().setRecordingDraws(true);
     ASSERT_NO_THROW(fixture.frames(2));
 
-    // The block holds the settings, the eye, the depth numbers and the outline, then the row of the depth, the row of the w and the eye of the pass.
+    // The block starts with the settings, the eye, the depth numbers and the outline, then the row of the depth, the row of the w and the eye of the pass.
     // clang-format off
     const auto apply = [](const std::vector<float>& block, std::size_t row, math::Vec3 point) {
         return block[row] * point.x + block[row + 1] * point.y + block[row + 2] * point.z + block[row + 3];
@@ -564,7 +564,7 @@ TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfE
     bool seenFromCamera = false;
     bool seenFromSun = false;
     for (const std::vector<float>& block : getLastDrawBlocks()) {
-        ASSERT_EQ(block.size(), 28U);
+        ASSERT_GE(block.size(), 28U);
         if (block[27] == 1.0F) {
             seenFromCamera = true;
             EXPECT_NEAR(block[24], 0.0F, 1e-3F);

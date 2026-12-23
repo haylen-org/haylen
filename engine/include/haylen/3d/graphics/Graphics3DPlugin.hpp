@@ -44,6 +44,7 @@ namespace haylen::graphics3d {
 class BehaviorComponent3D;
 class BillboardKit3D;
 class CameraComponent3D;
+class DecalComponent3D;
 class EnvironmentComponent3D;
 class GuiPanelComponent3D;
 class GuiPanels3D;
@@ -169,6 +170,11 @@ class Graphics3DPlugin final : public core::Plugin {
     void setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& light) const;
     [[nodiscard]] RenderWorld3D::LightOptions getLight(const nodes::Component& component) const;
 
+    // The `decal3d` component type, and the decal that a component of it lays in the render world of its tree at the world transform of its node, whose scale multiplies the size of the decal, along the negative z axis of the node. Throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addDecal`, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getDecalType() const noexcept;
+    void setDecal(const nodes::Component& component, const RenderWorld3D::DecalOptions& decal) const;
+    [[nodiscard]] RenderWorld3D::DecalOptions getDecal(const nodes::Component& component) const;
+
     // The `camera3d` component type, and the camera of a component of it, at the world position and rotation of its node, which a view draws with. A new component starts from the camera of the settings of the app. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getCameraType() const noexcept;
     void setCamera(const nodes::Component& component, Camera3D camera) const;
@@ -267,6 +273,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;
+    void checkDecalComponent(const nodes::Component& component) const;
     void checkCameraComponent(const nodes::Component& component) const;
     void checkRunning() const;
 
@@ -294,6 +301,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<MeshComponent3D> mesh;
     std::shared_ptr<EnvironmentComponent3D> environment;
     std::shared_ptr<LightComponent3D> light;
+    std::shared_ptr<DecalComponent3D> decal;
     std::shared_ptr<CameraComponent3D> camera;
     std::shared_ptr<BillboardKit3D> billboards;
     nodes3d::BehaviorOperations3D behaviorOperations;

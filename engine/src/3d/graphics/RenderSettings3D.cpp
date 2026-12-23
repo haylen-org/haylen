@@ -21,6 +21,13 @@ RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section) 
         settings.lights = static_cast<std::uint32_t>(count);
     }
 
+    if (const std::optional<core::JsonReader> size = section.find("decalTextureSize")) {
+        settings.decalTextureSize = size->readWhole<int>();
+        if (!isDecalTextureSize(settings.decalTextureSize)) {
+            size->fail(std::format("a power of 2 from {} to {}", kMinDecalTextureSize, kMaxDecalTextureSize));
+        }
+    }
+
     readCamera(section, settings.camera);
     return settings;
 }

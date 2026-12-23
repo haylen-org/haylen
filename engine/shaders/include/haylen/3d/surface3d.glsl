@@ -738,6 +738,16 @@ void main() {
 #ifndef HAYLEN_TRANSMISSION
     // Only the transmissive pass draws the light behind a surface, so every other pass keeps the light that the surface scatters in full.
     s.transmission = 0.0;
+
+    // The decals of the world lie on the surface before its light, so they take the light and the shadows of the surface.
+    HaylenDecalSurface decals = HaylenDecalSurface(s.base_color, s.metallic, s.roughness, s.normal, s.occlusion, s.emission);
+    haylen_apply_decals(f.world_position, dFdx(f.world_position), dFdy(f.world_position), f.face_normal, decals);
+    s.base_color = decals.base_color;
+    s.metallic = decals.metallic;
+    s.roughness = decals.roughness;
+    s.normal = decals.normal;
+    s.occlusion = decals.occlusion;
+    s.emission = decals.emission;
 #endif
     float roughness = haylen_filter_roughness(s.roughness, s.normal);
     float curvature = 0.0;

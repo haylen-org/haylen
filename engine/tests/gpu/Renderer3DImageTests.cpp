@@ -1240,6 +1240,138 @@ TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMateria
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.428F, kLightTolerance);
 }
 
+// A decal over the whole of a wall gives it the look of a wall whose own material holds the options and the textures of the decal, in its color, its metallic share, its roughness, its normals, its occlusion and its emission, and one that covers no color changes only the rest.
+TEST_P(GpuRenderer3DTest, LaysADecalOverASurfaceAsTheMaterialOfTheSurfaceDoes) {
+    using Decal = graphics3d::RenderWorld3D::DecalOptions;
+    using Options = graphics3d::Material3D::Options;
+    const math::Vec3 size{20.0F, 20.0F, 1.0F};
+    const math::Color green{0.2F, 0.8F, 0.4F, 1.0F};
+    const graphics::Texture painted = fixture->engine().getGraphics().createTexture(1, 1, green);
+    const graphics::Texture tilted = makeFlat({.r = 0.75F, .g = 0.35F, .b = 0.9F, .a = 1.0F});
+    const graphics::Texture orm = makeFlat({.r = 0.5F, .g = 0.4F, .b = 1.0F, .a = 1.0F});
+
+    struct Case {
+        std::string_view name;
+        Decal decal;
+        Options material;
+    };
+
+    const std::array<Case, 5> cases{{
+        {"color and shares", {.size = size, .color = green, .metallic = 1.0F, .roughness = 0.4F}, {.baseColor = green, .metallic = 1.0F, .roughness = 0.4F}},
+        {"base color texture", {.size = size, .baseColorTexture = painted}, {.baseColorTexture = painted, .roughness = 1.0F}},
+        {"normal texture", {.size = size, .color = kGray, .normalTexture = tilted, .normalScale = 0.8F}, {.baseColor = kGray, .roughness = 1.0F, .normalTexture = tilted, .normalScale = 0.8F}},
+        {"orm texture without color", {.size = size, .coversColor = false, .ormTexture = orm}, {.baseColor = kGray, .metallic = 1.0F, .roughness = 1.0F, .metallicRoughnessTexture = orm, .occlusionTexture = orm}},
+        {"emission", {.size = size, .color = math::Color::black(), .emissiveColor = kGray, .emissiveStrength = 2.0F, .emissiveTexture = painted}, {.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = kGray, .emissiveTexture = painted, .emissiveStrength = 2.0F}},
+    }};
+    const graphics3d::Mesh3D wall = makeWall(true, true);
+    // clang-format off
+    const auto light = [this] {
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.4F, -0.3F, -1.0F}.getNormalized()}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 1.0F}));
+    };
+    // clang-format on
+    for (const Case& each : cases) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create(each.material)}}));
+        light();
+        const graphics::Image expected = readScene();
+
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addWall(wall, {});
+        static_cast<void>(world->addDecal(each.decal));
+        light();
+        const test::ImageComparison::Result result = test::ImageComparison::compare(readScene(), expected, 3);
+        EXPECT_EQ(result.differing, 0) << each.name << ", by " << result.largest;
+    }
+}
+
+// A decal reaches the lit surfaces inside its box that face it, near enough to the camera and in one of its layers, by the share of its alpha and of its fades, and never an unlit surface.
+TEST_P(GpuRenderer3DTest, ReachesOnlyTheLitSurfacesInsideTheBoxOfADecal) {
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    const graphics3d::Material3D rough = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(true), .materials = {rough}});
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    const graphics3d::DecalInstance3D decal = world->addDecal({});
+    // clang-format off
+    const auto readMiddle = [&](const graphics3d::RenderWorld3D::DecalOptions& options) {
+        world->setDecal(decal, options);
+        return readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    };
+    const auto turned = [](float angle) { return math::Quat::fromAxisAngle(math::Vec3::up(), angle); };
+    // clang-format on
+
+    // The rough wall reflects 1.23 percent of the sky besides the light of its base color.
+    const float sky = 0.0123F;
+    const float gray = kGray.getLinear().r;
+    world->setDecal(decal, {.color = green});
+    const graphics::Image inside = readScene();
+    EXPECT_NEAR(inside.getPixel(kSize / 2, kSize / 2).getLinear().r, sky, kLightTolerance);
+    EXPECT_NEAR(inside.getPixel(2, 2).getLinear().r, gray + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.position = {0.0F, 0.0F, 2.0F}, .color = green}).r, gray + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.rotation = turned(math::Math::kPi), .color = green}).r, gray + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.rotation = turned(1.2F), .color = green, .maxAngle = 1.0F}).r, gray + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.rotation = turned(1.2F), .color = green, .maxAngle = 1.3F, .fadeAngle = 0.0F}).r, sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.color = green, .maxDistance = 3.0F}).r, gray + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.color = green, .maxDistance = 4.5F}).r, gray * 0.5F + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.color = {0.0F, 1.0F, 0.0F, 0.25F}}).r, gray * 0.75F + sky, kLightTolerance);
+
+    world->setLayers(wall, 1);
+    EXPECT_NEAR(readMiddle({.color = green, .layers = 2}).r, gray + sky, kLightTolerance);
+    EXPECT_NEAR(readMiddle({.color = green, .layers = 0x80000001U}).r, sky, kLightTolerance);
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    addAt(makeWall(true), 0.0F, kGray);
+    static_cast<void>(world->addDecal({.color = green}));
+    EXPECT_NEAR(readScene().getPixel(kSize / 2, kSize / 2).getLinear().r, gray, kLightTolerance);
+}
+
+// The width of a decal runs along its x axis and its height along its y axis with the top of its textures up, its region picks one picture of a sheet without the colors of the pictures next to it, a decal of a higher order lies over the others and among decals of one order the last one does.
+TEST_P(GpuRenderer3DTest, PlacesThePictureOfADecalAndStacksDecalsByTheirOrder) {
+    addWall(makeWall(true), {});
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    graphics::Image sheet(2, 2, math::Color{1.0F, 0.0F, 0.0F, 1.0F});
+    sheet.setPixel(1, 0, {0.0F, 1.0F, 0.0F, 1.0F});
+    sheet.setPixel(0, 1, {0.0F, 0.0F, 1.0F, 1.0F});
+    sheet.setPixel(1, 1, {1.0F, 1.0F, 1.0F, 1.0F});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(sheet, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    // clang-format off
+    const auto readAt = [this, destination](const graphics::Image& image, float x, float y) {
+        const math::Vec3 place = camera.project({x, y, 0.0F}, destination);
+        return image.getPixel(static_cast<int>(place.x), static_cast<int>(place.y)).getLinear();
+    };
+    // clang-format on
+
+    const graphics3d::DecalInstance3D whole = world->addDecal({.size = {2.0F, 2.0F, 1.0F}, .baseColorTexture = texture});
+    const graphics::Image pictures = readScene();
+    const math::Color topLeft = readAt(pictures, -0.6F, 0.6F);
+    EXPECT_GT(topLeft.r, 0.9F);
+    EXPECT_LT(topLeft.g, 0.05F);
+    const math::Color topRight = readAt(pictures, 0.6F, 0.6F);
+    EXPECT_GT(topRight.g, 0.9F);
+    EXPECT_LT(topRight.r, 0.05F);
+    const math::Color bottomLeft = readAt(pictures, -0.6F, -0.6F);
+    EXPECT_GT(bottomLeft.b, 0.9F);
+    EXPECT_LT(bottomLeft.g, 0.05F);
+
+    world->setDecal(whole, {.size = {2.0F, 2.0F, 1.0F}, .baseColorTexture = texture, .region = {0.5F, 0.0F, 0.5F, 0.5F}, .order = 1});
+    const graphics::Image picked = readScene();
+    for (const math::Vec2 place : {math::Vec2{-0.9F, 0.9F}, math::Vec2{0.0F, 0.0F}, math::Vec2{0.9F, -0.9F}}) {
+        const math::Color color = readAt(picked, place.x, place.y);
+        EXPECT_GT(color.g, 0.9F) << place.x;
+        EXPECT_LT(color.r, 0.05F) << place.x;
+        EXPECT_LT(color.b, 0.05F) << place.x;
+    }
+
+    // The decals added later lie below the first one while its order is higher, and over it once the orders are the same.
+    static_cast<void>(world->addDecal({.color = {0.0F, 0.0F, 1.0F, 1.0F}}));
+    EXPECT_GT(readAt(readScene(), 0.0F, 0.0F).g, 0.9F);
+    world->setDecal(whole, {.size = {2.0F, 2.0F, 1.0F}, .baseColorTexture = texture, .region = {0.5F, 0.0F, 0.5F, 0.5F}});
+    const math::Color over = readAt(readScene(), 0.0F, 0.0F);
+    EXPECT_GT(over.b, 0.9F);
+    EXPECT_LT(over.g, 0.05F);
+}
+
 // A smooth metal reflects the ambient and hemisphere lights as a sky of their colors, which gives a surface that faces it their illuminance, so a gray metal facing the eye reflects the 0.216 of a sky of radiance 1 that the reflection of GGX gives it, integrated over the hemisphere, and a floor of it seen from above reflects the sky of a hemisphere light and none of its ground.
 TEST_P(GpuRenderer3DTest, ReflectsTheAmbientAndHemisphereLightsAsASkyOfTheirColors) {
     const graphics3d::Mesh3D wall = makeWall(true);

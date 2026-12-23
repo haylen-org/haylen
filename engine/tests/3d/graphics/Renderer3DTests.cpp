@@ -39,6 +39,7 @@
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -1151,6 +1152,121 @@ TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     fixture.engine().getFrameComposer().reportStats(counters);
     EXPECT_EQ(counters.get("lights3D"), getRenderer().getLightBudget());
     EXPECT_EQ(counters.get("lightsCut3D"), 13U);
+}
+
+// A view draws the decals that it sees, those that cover the most of it once there are more than it holds, and counts the ones it leaves out, while a decal that is hidden, sees no layer, covers nothing, lies out of sight or past its distance is no decal of the view.
+TEST_F(Renderer3DTest, DrawsTheDecalsThatItSeesUpToItsLimit) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    for (std::size_t index = 0; index < RenderWorld3D::kMaxViewDecals + 3; ++index) {
+        static_cast<void>(world->addDecal({.position = {static_cast<float>(index) * 0.001F, 0.0F, 0.0F}}));
+    }
+
+    static_cast<void>(world->addDecal({.visible = false}));
+    static_cast<void>(world->addDecal({.layers = 0}));
+    static_cast<void>(world->addDecal({.color = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.0F}}));
+    static_cast<void>(world->addDecal({.position = {0.0F, 0.0F, 40.0F}}));
+    static_cast<void>(world->addDecal({.maxDistance = 5.0F}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.decals, RenderWorld3D::kMaxViewDecals);
+    EXPECT_EQ(stats.decalsCut, 3U);
+
+    debug::Counters counters;
+    fixture.engine().getFrameComposer().reportStats(counters);
+    EXPECT_EQ(counters.get("decals3D"), RenderWorld3D::kMaxViewDecals);
+    EXPECT_EQ(counters.get("decalsCut3D"), 3U);
+}
+
+// Instances of one mesh and one material share a draw unless the layers of a decal of the view tell them apart.
+TEST_F(Renderer3DTest, SplitsADrawOnlyWhereADecalTellsItsInstancesApart) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D floor = addAt({-1.0F, 0.0F, 0.0F}, material);
+    const MeshInstance3D figure = addAt({1.0F, 0.0F, 0.0F}, material);
+    world->setLayers(floor, 1);
+    world->setLayers(figure, 2);
+    const DecalInstance3D decal = world->addDecal({});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+
+    world->setDecal(decal, {.layers = 1});
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+
+    // Neither instance takes a decal of a layer that both lack, so they share a draw again.
+    world->setDecal(decal, {.layers = 4});
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
+// The textures of the decals copy into the layers of one texture array when a view first shows them and when their pixels change, once for a texture that several decals share, and in every frame for one that the GPU draws into.
+TEST_F(Renderer3DTest, CopiesTheTexturesOfDecalsWhenTheyChange) {
+    // clang-format off
+    const auto countCopies = [this] {
+        const std::vector<std::string> groups = getPassGroups();
+        return std::ranges::count_if(groups, [](const std::string& group) { return group.find("haylen-decals3d-copy") != std::string::npos; });
+    };
+    // clang-format on
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const graphics::Texture painted = graphics.createDynamicTexture(2, 2, math::Color::white());
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addDecal({.position = {-0.5F, 0.0F, 0.0F}, .baseColorTexture = painted}));
+    static_cast<void>(world->addDecal({.position = {0.5F, 0.0F, 0.0F}, .baseColorTexture = painted}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    // Each mip level of a layer takes a pass of its own.
+    constexpr int kLevels = std::bit_width(static_cast<unsigned int>(RenderSettings3D::kDefaultDecalTextureSize));
+    EXPECT_EQ(countCopies(), kLevels);
+    fixture.frames(1);
+    EXPECT_EQ(countCopies(), 0);
+
+    const std::vector<std::uint8_t> black(16, 0);
+    graphics.updateTexture(painted, black);
+    fixture.frames(1);
+    EXPECT_EQ(countCopies(), kLevels);
+
+    const graphics::RenderTarget drawn = graphics.createRenderTarget(2, 2);
+    static_cast<void>(world->addDecal({.emissiveTexture = drawn.getTexture()}));
+    fixture.frames(1);
+    EXPECT_EQ(countCopies(), kLevels);
+    fixture.frames(1);
+    EXPECT_EQ(countCopies(), kLevels);
+}
+
+// A decal that changes, a texture of one whose pixels change and a decal that leaves start the still frames of a view over.
+TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenADecalChanges) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const graphics::Texture painted = graphics.createDynamicTexture(2, 2, math::Color::white());
+    static_cast<void>(addAt({}, Material3D::create()));
+    const DecalInstance3D decal = world->addDecal({.baseColorTexture = painted});
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    fixture.frames(3);
+    ASSERT_EQ(effect->stillFrames, 2U);
+
+    RenderWorld3D::DecalOptions options = world->getDecal(decal);
+    options.color = math::Color::black();
+    world->setDecal(decal, options);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    const std::vector<std::uint8_t> black(16, 0);
+    graphics.updateTexture(painted, black);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    world->removeDecal(decal);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
 }
 
 // Lit and unlit surfaces draw with programs of their own, and a lit mesh with normals with another one than a lit mesh without them.

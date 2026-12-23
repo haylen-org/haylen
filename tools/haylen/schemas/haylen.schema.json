@@ -223,7 +223,8 @@
                 "samples": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with."},
                 "toneMapping": {"type": "string", "minLength": 1, "description": "The tone mapping that every camera starts with, such as \"agx\", \"aces\", \"reinhard\", \"cineon\", \"neutral\", \"none\" or the name that a plugin adds."},
                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
-                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 1024, "description": "The most lights that one view takes, nearest first, past which the lights of the view are cut."}
+                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 1024, "description": "The most lights that one view takes, nearest first, past which the lights of the view are cut."},
+                "decalTextureSize": {"enum": [64, 128, 256, 512, 1024, 2048], "default": 512, "description": "The side in pixels at which the renderer keeps each texture of a decal."}
             }
         },
         "physics2d": {

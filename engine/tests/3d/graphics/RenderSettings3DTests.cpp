@@ -40,6 +40,8 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
     EXPECT_EQ(settings.camera.post.toneMapping, "aces");
     EXPECT_EQ(settings.lights, RenderSettings3D::kDefaultLights);
     EXPECT_EQ(read(R"({"lights": 64})").lights, 64U);
+    EXPECT_EQ(settings.decalTextureSize, RenderSettings3D::kDefaultDecalTextureSize);
+    EXPECT_EQ(read(R"({"decalTextureSize": 1024})").decalTextureSize, 1024);
 
     const RenderSettings3D high = read(R"({"quality": "high", "antialiasing": null, "samples": 4, "resolutionScale": 2})");
     EXPECT_TRUE(high.camera.antialiasing.empty());
@@ -50,9 +52,10 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
 }
 
 TEST_F(RenderSettings3DTest, RefusesAnUnknownKeyAndAWrongValueWithTheKey) {
-    EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\". It takes \"features\", \"lights\", \"quality\", \"antialiasing\", \"samples\", \"toneMapping\" or \"resolutionScale\".");
+    EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\". It takes \"features\", \"lights\", \"decalTextureSize\", \"quality\", \"antialiasing\", \"samples\", \"toneMapping\" or \"resolutionScale\".");
     EXPECT_EQ(refusal(R"({"quality": "ultra"})"), "The key \"graphics3d.quality\" of \"haylen.json\" needs \"low\", \"medium\" or \"high\", not \"ultra\".");
     EXPECT_EQ(refusal(R"({"lights": 0})"), "The key \"graphics3d.lights\" of \"haylen.json\" needs a whole number from 1 to 2048, not 0.");
+    EXPECT_EQ(refusal(R"({"decalTextureSize": 500})"), "The key \"graphics3d.decalTextureSize\" of \"haylen.json\" needs a power of 2 from 64 to 2048, not 500.");
     EXPECT_EQ(refusal(R"({"samples": 3})"), "The key \"graphics3d.samples\" of \"haylen.json\" needs 1, 2, 4 or 8, not 3.");
     EXPECT_EQ(refusal(R"({"resolutionScale": 8})"), "The key \"graphics3d.resolutionScale\" of \"haylen.json\" needs a number from 0.25 to 4, not 8.");
     EXPECT_EQ(refusal(R"({"antialiasing": ""})"), "The key \"graphics3d.antialiasing\" of \"haylen.json\" needs the name of an antialiasing, such as \"temporal\", \"fxaa\" or \"smaa\", or null for none, not \"\".");

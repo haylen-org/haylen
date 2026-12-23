@@ -67,6 +67,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setSplats(component, splats)`](#graphics3dsetsplatscomponent-splats) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.splats(component)`](#graphics3dsplatscomponent) | A [`Splats3D`](#splats3d) or `nil` | [The mesh component](#the-mesh-component) |
 | [`graphics3d.newSplats(splats, options)`](#graphics3dnewsplatssplats-options) | A new cloud of gaussian splats | [Splats3D](#splats3d) |
+| [`graphics3d.setDecal(component, options)`](#graphics3dsetdecalcomponent-options) | Nothing | [The decal component](#the-decal-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
@@ -754,6 +755,48 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `lightShafts` | boolean | `false` | Whether the light casts the light shafts of a view. |
 | `profile` | string | `''` | The package path of the IES file of the [profile](#lightprofile3d) that a point light shines by, which loads as a `lightProfile3d` asset, or `''` for a light without a profile. |
 | `visible` | boolean | `true` | Whether the light shines while its node is on. |
+
+### The decal component
+
+The `decal3d` component of a [3D node](nodes.md#component) shows a [decal](#decalinstance3d) in the render world of the [world](nodes.md#world) of its tree at the world position and rotation of its node, with its `size` times the world scale of the node, so a logo on a moving door goes where its node goes, as the [decals guide](../3d/decals.md#decals-of-nodes) explains. The decal joins the world in the next frame, hides while its node is off or scaled to nothing and leaves with its component. A clone of its node shows the whole decal of its source.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local floor = tree:add({name = 'stain', position = m.vec3(0, 0, 2), rotation = m.fromAxisAngle(m.right(), -math.pi / 2)})
+local decal = floor:addComponent('decal3d', {size = m.vec3(1, 1, 0.3), baseColorTexture = 'decals/stain.png'})
+decal:set('color', {r = 1, g = 1, b = 1, a = 0.5})
+```
+
+#### graphics3d.setDecal(component, options)
+
+Gives a [`Component`](nodes.md#component) of the type `decal3d` the decal of the table `options`, which takes the options of [`world:addDecal`](#worldadddecaloptions) with their checks and their defaults, such as textures that the app made itself. The node gives the `position` and the `rotation` in place of those of the table. A texture that loaded from the package saves by its path. A component of another type raises `A decal of a node needs a component of the type "decal3d".`.
+
+#### Decal component properties
+
+The properties of the `decal3d` component, which `node:addComponent('decal3d', options)` takes and `component:set` changes, with the meanings and the errors of the options of [`world:addDecal`](#worldadddecaloptions).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | Vec3 | `(1, 1, 1)` | The width, height and depth of the box in meters before the scale of the node, which tweens animate. |
+| `color` | Color | white | The color with the share by which the decal covers, which tweens animate. |
+| `baseColorTexture` | string | `''` | The package path of the image of the colors, or `''` for none. |
+| `coversColor` | boolean | `true` | Whether the decal covers the base color of the surface. |
+| `normalTexture` | string | `''` | The package path of the normal texture. |
+| `normalScale` | number | `1` | How far the normals tilt, which tweens animate. |
+| `ormTexture` | string | `''` | The package path of the image of the occlusion, the roughness and the metallic share. |
+| `metallic` | number or `nil` | `nil` | The metallic share, or `nil` to keep the one of the surface. |
+| `roughness` | number or `nil` | `nil` | The roughness, or `nil` to keep the one of the surface. |
+| `emissiveColor` | Color | black | The color of the light that the decal gives off, which tweens animate. |
+| `emissiveStrength` | number | `1` | The factor of the emission, which tweens animate. |
+| `emissiveTexture` | string | `''` | The package path of the image of the emission. |
+| `region` | Vec4 | `(0, 0, 1, 1)` | The part of the images that the decal shows: the left, the top, the width and the height in shares of their size. |
+| `maxAngle` | number | `1.396` | The largest angle in radians between a surface and the decal. |
+| `fadeAngle` | number | `0.349` | The radians before that angle over which the decal fades. |
+| `maxDistance` | number | `math.huge` | The largest distance from the camera in meters. |
+| `fadeDistance` | number | `1` | The meters before that distance over which the decal fades. |
+| `layers` | integer | all | The layers of the instances that take the decal. |
+| `order` | integer | `0` | Which decal lies on top where decals cross. |
+| `visible` | boolean | `true` | Whether the decal shows while its node is on. |
 
 ### The camera component
 
@@ -3008,7 +3051,7 @@ print(hot.r) -- 4
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, and `occluderCount`, the count of its occluders, read, and these properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them and the decals that lie on them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, and `occluderCount`, the count of its occluders, read, and these properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3308,6 +3351,30 @@ local first = graphics3d.renderWorld(firstWorld)
 local second = graphics3d.renderWorld(secondWorld)
 local sun = first:addLight()
 print(first:containsLight(sun), second:containsLight(sun)) -- true false
+```
+
+### world:addDecal(options)
+
+Adds a [`DecalInstance3D`](#decalinstance3d), a picture that the world projects onto the lit surfaces inside a box, as the [decals guide](../3d/decals.md) explains, and returns it. The table `options` is optional and takes every property of a decal, with its checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+local mark = world:addDecal({position = m.vec3(0, 0, 2), rotation = m.fromAxisAngle(m.right(), -math.pi / 2), size = m.vec3(0.5, 0.5, 0.2), color = {r = 0.9, g = 0.2, b = 0.1, a = 0.8}})
+print(world.decalCount) -- 1
+```
+
+### world:removeDecal(decal)
+
+Removes a decal of the world. The decal then reads `valid` as `false`, and its other properties raise `The decal is not in this render world, since it was removed or belongs to another world.` A decal of another world raises `This decal belongs to another render world.`
+
+```lua
+world:removeDecal(mark)
+print(mark.valid) -- false
 ```
 
 ### world:addOccluder(options)
@@ -3775,6 +3842,44 @@ Returns the share of `peakIntensity`, from 0 to 1, that the profile sends along 
 ```lua
 local straightDown = profile:sample(0, 0)
 local sideways = profile:sample(math.pi / 2, 0)
+```
+
+## DecalInstance3D
+
+A decal of a render world, which keeps its world alive and lies on every lit surface that its box reaches, as the [decals guide](../3d/decals.md) explains. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | `Vec3` | `(0, 0, 0)` | The center of the box in meters. A value that is not finite raises `The position of a decal must hold finite numbers.` |
+| `rotation` | `Quat` | identity | The turn of the box, whose width runs along its `x` axis and whose height along its `y` axis, and which projects along its negative `z` axis, kept at a length of 1. A quaternion of length 0 or that is not finite raises `The rotation of a decal must be a finite quaternion longer than 0.` |
+| `size` | `Vec3` | `(1, 1, 1)` | The width, the height and the depth of the box in meters, above 0. Another value raises `The size of a decal must be a finite width, height and depth in meters above 0.` |
+| `color` | `Color` | white | The color of the decal in sRGB, which multiplies its base color texture, and whose alpha times the alpha of the texture is the share by which the decal covers the surface. An alpha above 1 raises `The alpha of the color of a decal is the share by which it covers a surface, so it must run from 0 to 1.` |
+| `baseColorTexture` | `Texture` or `nil` | `nil` | The colors of the decal in sRGB, whose alpha cuts its shape. |
+| `coversColor` | boolean | `true` | Whether the decal covers the base color and the emission of the surface. One that covers no color changes only what its other properties name, inside the shape that its alpha cuts. |
+| `normalTexture` | `Texture` or `nil` | `nil` | The normals of the decal, a normal texture as glTF holds them, loaded with `colorSpace = 'linear'`, or `nil` to keep those of the surface. |
+| `normalScale` | number | `1` | How far the normals tilt. A value that is not finite raises `The normal scale of a decal must be a finite number.` |
+| `ormTexture` | `Texture` or `nil` | `nil` | The occlusion in the red channel, the roughness in the green one and the metallic share in the blue one, loaded with `colorSpace = 'linear'`, which `roughness` and `metallic` multiply. |
+| `metallic` | number or `nil` | `nil` | The metallic share, from 0 to 1. The value `nil` keeps the one of the surface, or takes that of the `ormTexture` as it is. |
+| `roughness` | number or `nil` | `nil` | The roughness, from 0 to 1, with `nil` as in `metallic`. A share outside 0 to 1 raises `The metallic share and the roughness of a decal must run from 0 to 1.` |
+| `emissiveColor` | `Color` | black | The color of the light that the decal gives off in sRGB, which multiplies its emissive texture. A color of a decal that is below 0 or not finite raises `The colors of a decal must hold finite numbers of 0 or more.` |
+| `emissiveStrength` | number | `1` | The factor of the emission, 0 or more. Another value raises `The emissive strength of a decal must be a finite number of 0 or more.` |
+| `emissiveTexture` | `Texture` or `nil` | `nil` | The colors of the emission in sRGB. |
+| `region` | `Rect2D` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the textures that the box shows, in shares of their size from the top-left. A region without a width and a height above 0 raises `The region of a decal must have a finite place and a finite width and height above 0, in shares of its textures.` |
+| `maxAngle` | number | `1.396` | The largest angle in radians between the normal of a surface and the direction that the decal comes from, 80 degrees by default, above 0 and at most pi. |
+| `fadeAngle` | number | `0.349` | The radians before `maxAngle` over which the decal fades away, from 0 to `maxAngle`. Other angles raise `The largest angle of a decal must be above 0 and at most pi radians, and its fade from 0 to that angle.` |
+| `maxDistance` | number | `math.huge` | The distance from the camera in meters past which the decal shows no more, above 0. |
+| `fadeDistance` | number | `1` | The meters before `maxDistance` over which the decal fades away, 0 or more. Other distances raise `The largest distance of a decal must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` |
+| `layers` | integer | all | The layers of the instances that take the decal, as bits that it shares with the `layers` of an instance. |
+| `order` | integer | `0` | Which decal lies on top where decals cross: the one of the higher order, and among decals of one order the one added last. |
+| `visible` | boolean | `true` | Whether it shows. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+A texture array, a cube or a volume raises `The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.` A frame whose decals use more than 255 different textures fails with `The decals around the cameras of a frame draw more than 255 different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.` Two handles of one decal of one world are `==`.
+
+```lua
+mark.color = {r = 0.2, g = 0.4, b = 0.9, a = 1}
+mark.order = 2
+mark.maxDistance = 30
 ```
 
 ## OccluderInstance3D
@@ -5073,6 +5178,22 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The matrices and tints of a batch must hold finite numbers.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `The light is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeLight`, as its section explains. |
 | `This light belongs to another render world.` | Raised by `world:removeLight`, as its section explains. |
+| `The decal is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [DecalInstance3D](#decalinstance3d) that left its world. |
+| `This decal belongs to another render world.` | Raised by `world:removeDecal`, as its section explains. |
+| `A decal of a node needs a component of the type "decal3d".` | Raised by `graphics3d.setDecal`, as its section explains. |
+| `The position of a decal must hold finite numbers.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The rotation of a decal must be a finite quaternion longer than 0.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The size of a decal must be a finite width, height and depth in meters above 0.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The colors of a decal must hold finite numbers of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The alpha of the color of a decal is the share by which it covers a surface, so it must run from 0 to 1.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The emissive strength of a decal must be a finite number of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The normal scale of a decal must be a finite number.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The metallic share and the roughness of a decal must run from 0 to 1.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The region of a decal must have a finite place and a finite width and height above 0, in shares of its textures.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The largest angle of a decal must be above 0 and at most pi radians, and its fade from 0 to that angle.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The largest distance of a decal must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The decals around the cameras of a frame draw more than 255 different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.` | Raised by a frame whose decals use more textures than their texture array holds, as [DecalInstance3D](#decalinstance3d) explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |

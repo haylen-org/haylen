@@ -197,6 +197,35 @@ TEST_F(RenderWorld3DTest, PointLightsShineByTheProfilesOfIesFiles) {
     EXPECT_EQ(lua("return light:get('profile') .. ' ' .. world.lightCount"), "desk-lamp.ies 2");
 }
 
+// A decal takes its options as properties, belongs to the world that made it, and shows at a node through the component `decal3d`, whose properties read what `graphics3d.setDecal` gave it.
+TEST_F(RenderWorld3DTest, DecalsReadAndWriteTheirWorldAndShowAtNodes) {
+    fixture.runLua("graphics = require('haylen.graphics') paint = graphics.newTexture(2, 2) hole = world:addDecal({position = {1, 2, 3}, size = {0.5, 0.5, 0.2}, baseColorTexture = paint, roughness = 0.25, region = {0.5, 0, 0.5, 1}, order = 2})");
+    EXPECT_EQ(lua("return world.decalCount .. ' ' .. tostring(hole.valid) .. ' ' .. f(hole.position.x, hole.size.z, hole.roughness, hole.region.width) .. ' ' .. tostring(hole.metallic) .. ' ' .. tostring(hole.baseColorTexture == paint) .. ' ' .. tostring(hole.normalTexture) .. ' ' .. hole.order"), "1 true 1.00 0.20 0.25 0.50 nil true nil 2");
+    EXPECT_EQ(lua("local plain = world:addDecal() local text = f(plain.size.x, plain.normalScale, plain.maxAngle, plain.fadeAngle, plain.fadeDistance) .. ' ' .. tostring(plain.maxDistance == math.huge) .. ' ' .. tostring(plain.coversColor) .. ' ' .. tostring(plain.visible) .. ' ' .. tostring(plain == hole) world:removeDecal(plain) return text"), "1.00 1.00 1.40 0.35 1.00 true true true false");
+
+    fixture.runLua("hole.color = '#00FF00' hole.metallic = 1 hole.roughness = nil hole.layers = 4 hole.visible = false hole.baseColorTexture = nil hole.emissiveTexture = paint hole.position = {4, 0, 0}");
+    EXPECT_EQ(lua("return f(hole.color.g, hole.color.r, hole.metallic, hole.position.x) .. ' ' .. tostring(hole.roughness) .. ' ' .. hole.layers .. ' ' .. tostring(hole.visible) .. ' ' .. tostring(hole.baseColorTexture) .. ' ' .. tostring(hole.emissiveTexture == paint)"), "1.00 0.00 1.00 4.00 nil 4 false nil true");
+    EXPECT_NE(lua("hole.size = {1, 0, 1}").find("The size of a decal must be a finite width, height and depth in meters above 0."), std::string::npos);
+    EXPECT_NE(lua("world:addDecal({colour = '#FFFFFF'})").find("Unknown option \"colour\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):removeDecal(hole)").find("This decal belongs to another render world."), std::string::npos);
+
+    fixture.runLua("world:removeDecal(hole)");
+    EXPECT_EQ(lua("return world.decalCount .. ' ' .. tostring(hole.valid)"), "0 false");
+    EXPECT_NE(lua("return hole.order").find("The decal is not in this render world"), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        stain = tree:add({position = {0, 1, 0}, scale = {2, 2, 2}}):addComponent('decal3d', {size = {1, 1, 0.5}, roughness = 0.1})
+        graphics3d.setDecal(stain, {baseColorTexture = paint, coversColor = false, size = {1, 1, 0.5}})
+        stain:set('order', 3)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return world.decalCount .. ' ' .. tostring(stain:get('coversColor')) .. ' ' .. stain:get('order') .. ' ' .. tostring(stain:get('roughness')) .. ' ' .. f(stain:get('size').z)"), "1 false 3 nil 0.50");
+    EXPECT_NE(lua("graphics3d.setDecal(tree:add({}):addComponent('light3d'), {})").find("A decal of a node needs a component of the type \"decal3d\"."), std::string::npos);
+}
+
 TEST_F(RenderWorld3DTest, InstancesReadAndWriteTheirWorld) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, transform = m.compose({2, 0, 0})})");
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance)) .. ' ' .. f(instance.transform:translation().x, instance.bounds.center.x)"), "1 true true 2.00 2.00");

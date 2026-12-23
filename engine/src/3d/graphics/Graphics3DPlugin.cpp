@@ -13,6 +13,7 @@
 #include "3d/graphics/BehaviorOperations3DService.hpp"
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
+#include "3d/graphics/DecalComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/GuiPanelComponent3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
@@ -124,7 +125,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Material3D>();
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights);
+    renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights, settings.decalTextureSize);
     composer.addSource(renderer);
     materialsService->start(engine);
     passesService->start(engine);
@@ -163,6 +164,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
+    decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
@@ -182,6 +184,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(mesh);
         plugin->getComponentTypes().add(environment);
         plugin->getComponentTypes().add(light);
+        plugin->getComponentTypes().add(decal);
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
@@ -616,6 +619,26 @@ RenderWorld3D::LightOptions Graphics3DPlugin::getLight(const nodes::Component& c
 void Graphics3DPlugin::checkLightComponent(const nodes::Component& component) const {
     if (component.getType() != light) {
         throw std::invalid_argument("A light of a node needs a component of the type \"light3d\".");
+    }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getDecalType() const noexcept {
+    return decal;
+}
+
+void Graphics3DPlugin::setDecal(const nodes::Component& component, const RenderWorld3D::DecalOptions& value) const {
+    checkDecalComponent(component);
+    DecalComponent3D::setDecal(component, value);
+}
+
+RenderWorld3D::DecalOptions Graphics3DPlugin::getDecal(const nodes::Component& component) const {
+    checkDecalComponent(component);
+    return DecalComponent3D::getDecal(component);
+}
+
+void Graphics3DPlugin::checkDecalComponent(const nodes::Component& component) const {
+    if (component.getType() != decal) {
+        throw std::invalid_argument("A decal of a node needs a component of the type \"decal3d\".");
     }
 }
 

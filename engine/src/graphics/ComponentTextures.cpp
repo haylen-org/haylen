@@ -1,28 +1,27 @@
 #include "haylen/graphics/ComponentTextures.hpp"
 
+#include <utility>
+
 #include "haylen/assets/Manager.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 
 namespace haylen::graphics {
 
 void ComponentTextures::resolve(assets::Manager& assets, Texture& texture, const std::string& path, Texture::Filter filter, Texture::Wrap wrap) {
-    if (!texture.isValid() && path.empty()) {
+    const Texture::Options options = texture.getOptions();
+    const bool current = options.filter == filter && options.wrapU == wrap;
+    Texture resolved = current ? texture : Texture();
+    resolve(assets, resolved, path, {.filter = filter, .wrapU = wrap, .wrapV = wrap});
+    texture = std::move(resolved);
+}
+
+void ComponentTextures::resolve(assets::Manager& assets, Texture& texture, const std::string& path, const Texture::Options& options) {
+    const bool kept = texture.isValid() ? texture.getLabel() == path : path.empty();
+    if (kept) {
         return;
     }
 
-    if (texture.isValid()) {
-        const Texture::Options options = texture.getOptions();
-        if (texture.getLabel() == path && options.filter == filter && options.wrapU == wrap) {
-            return;
-        }
-    }
-
-    if (path.empty()) {
-        texture = {};
-        return;
-    }
-
-    texture = assets.load<Texture>("texture", path, TextureAssetOptions::write({.filter = filter, .wrapU = wrap, .wrapV = wrap}));
+    texture = path.empty() ? Texture() : assets.load<Texture>("texture", path, TextureAssetOptions::write(options));
 }
 
 void ComponentTextures::describe(const Texture& texture, std::string& path, Texture::Filter& filter, Texture::Wrap& wrap) {
