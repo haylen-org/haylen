@@ -57,10 +57,10 @@ function NodeTree.slotOrder()
     return order
 end
 
--- Counts the nodes below a description.
-function NodeTree.countParts(description)
+-- Counts the nodes below a node.
+function NodeTree.countParts(node)
     local count = 0
-    for _, child in ipairs(description.children or {}) do
+    for _, child in ipairs(node:children()) do
         count = count + 1 + NodeTree.countParts(child)
     end
     return count
@@ -219,7 +219,7 @@ function NodeTree:copyTank()
     end
     copy:find('tag/label'):component('text2d'):set('text', 'Copy ' .. self.copies)
     copy:find('turret').visible = source:find('turret').visible
-    self:set('saved', {text = string.format('Saved %s with its %d parts into a description and loaded it back as copy %d.', source:find('tag/label'):component('text2d'):get('text'):lower(), NodeTree.countParts(description), self.copies)})
+    self:set('saved', {text = string.format('Saved %s as its prefab with what changed, and loaded it back with its %d parts as copy %d.', source:find('tag/label'):component('text2d'):get('text'):lower(), NodeTree.countParts(copy), self.copies)})
 end
 
 -- Lists the nodes that move every frame, in the order of the values that move them.
