@@ -21,6 +21,10 @@ class CollectionCell;
 }
 
 namespace haylen::ui {
+class Context;
+}
+
+namespace haylen::ui {
 class Gui;
 }
 
@@ -37,8 +41,9 @@ class CollectionBinding final {
         std::string id;
     };
 
-    // A cell while it shows one item, which reads as stale once the cell shows another item.
+    // A cell while it shows one item, which reads as stale once the cell shows another item. Its GUI lives as long as the cell.
     struct CellHandle {
+        const haylen::ui::Gui* gui = nullptr;
         std::weak_ptr<haylen::ui::CollectionCell> cell;
         std::uint64_t generation = 0;
         std::string item;
@@ -79,8 +84,10 @@ class CollectionBinding final {
     static void checkUnbound(const haylen::ui::Collection& collection);
     [[nodiscard]] static ScriptedItemSource& requireList(haylen::ui::Collection& collection);
     static void pushItem(lua_State* L, const haylen::ui::Collection& collection, std::size_t index);
-    static void pushCell(lua_State* L, haylen::ui::CollectionCell& cell);
+    static void pushCell(lua_State* L, const haylen::ui::Gui& gui, haylen::ui::CollectionCell& cell);
     [[nodiscard]] static haylen::ui::CollectionCell& checkCell(lua_State* L);
+    // The context that draws the cell of the handle at index 1, that of the screen or of the surface of its GUI.
+    [[nodiscard]] static haylen::ui::Context& getCellContext(lua_State* L);
     static void callBinder(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::Collection& collection, const std::string& type, haylen::ui::CollectionCell& cell, std::size_t index);
 
     static int setItems(lua_State* L);

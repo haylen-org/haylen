@@ -26,6 +26,7 @@
 #include "ui/ScriptedItemSource.hpp"
 #include "ui/ScriptedPageSource.hpp"
 #include "ui/TransformBinding.hpp"
+#include "ui/UiBinding.hpp"
 
 namespace haylen::lua::ui {
 
@@ -269,8 +270,8 @@ void CollectionBinding::pushItem(lua_State* L, const haylen::ui::Collection& col
     }
 }
 
-void CollectionBinding::pushCell(lua_State* L, haylen::ui::CollectionCell& cell) {
-    lua::Userdata::emplace<CellHandle>(L, CellHandle{.cell = cell.weak_from_this(), .generation = cell.getGeneration(), .item = cell.getItem()});
+void CollectionBinding::pushCell(lua_State* L, const haylen::ui::Gui& gui, haylen::ui::CollectionCell& cell) {
+    lua::Userdata::emplace<CellHandle>(L, CellHandle{.gui = &gui, .cell = cell.weak_from_this(), .generation = cell.getGeneration(), .item = cell.getItem()});
 }
 
 haylen::ui::CollectionCell& CollectionBinding::checkCell(lua_State* L) {
@@ -283,6 +284,10 @@ haylen::ui::CollectionCell& CollectionBinding::checkCell(lua_State* L) {
     return *cell;
 }
 
+haylen::ui::Context& CollectionBinding::getCellContext(lua_State* L) {
+    return UiBinding::getUi(L).getContext(*lua::Userdata::check<CellHandle>(L, 1).gui);
+}
+
 void CollectionBinding::callBinder(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::Collection& collection, const std::string& type, haylen::ui::CollectionCell& cell, std::size_t index) {
     const lua::StackScope scope(L);
     pushValue(L, gui, collection, "binders");
@@ -290,7 +295,7 @@ void CollectionBinding::callBinder(lua_State* L, const haylen::ui::Gui& gui, con
         return;
     }
 
-    pushCell(L, cell);
+    pushCell(L, gui, cell);
     pushItem(L, collection, index);
     lua_pushinteger(L, static_cast<lua_Integer>(index + 1));
     lua::Runtime::protectedCall(L, 3, 0);
@@ -517,9 +522,10 @@ int CollectionBinding::indexOf(lua_State* L) {
 }
 
 int CollectionBinding::cellOf(lua_State* L) {
+    const std::shared_ptr<haylen::ui::Gui> gui = checkGui(L);
     const haylen::ui::Collection& collection = check(L);
     if (haylen::ui::CollectionCell* cell = collection.findCell(readTarget(L, 2, collection))) {
-        pushCell(L, *cell);
+        pushCell(L, *gui, *cell);
     } else {
         lua_pushnil(L);
     }
@@ -637,14 +643,14 @@ int CollectionBinding::cellCommand(lua_State* L) {
     const auto part = lua::Stack::read<std::string_view>(L, 2);
     const auto name = lua::Stack::read<std::string_view>(L, 3);
     const haylen::core::Json arguments = lua_isnoneornil(L, 4) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 4);
-    cell.command(lua::Runtime::getEngine(L).getService<haylen::ui::Ui>().getContext(), part, name, arguments);
+    cell.command(getCellContext(L), part, name, arguments);
     return 0;
 }
 
 // Returns where the cell or a part of it drew in the last frame, in the design coordinates of screen canvases like `gui:bounds`, or `nil`.
 int CollectionBinding::cellBounds(lua_State* L) {
     haylen::ui::CollectionCell& cell = checkCell(L);
-    const haylen::ui::Context& context = lua::Runtime::getEngine(L).getService<haylen::ui::Ui>().getContext();
+    const haylen::ui::Context& context = getCellContext(L);
     std::optional<std::string_view> part;
     if (!lua_isnoneornil(L, 2)) {
         part = lua::Stack::read<std::string_view>(L, 2);

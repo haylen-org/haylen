@@ -45,15 +45,15 @@ SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> show
 
 SurfaceRunner::~SurfaceRunner() = default;
 
+// The design units of a surface are its UI units, so the places that its GUIs tell the app, such as those of their events, are the ones that the app hands it.
 void SurfaceRunner::updateViewport() {
     const math::Vec2 pixels = surface->getPixelSize();
     const float scale = surface->getScale();
     const math::Rect2D safe = surface->getSafeRect();
     const math::Vec2 size = surface->getSize();
     const math::Insets insets{.left = safe.x * scale, .top = safe.y * scale, .right = (size.x - safe.getRight()) * scale, .bottom = (size.y - safe.getBottom()) * scale};
-    viewport.update(pixels, pixels, viewport::ScalingPolicy::Stretch, insets);
-    backend.setScale(scale);
-    router.setMapping(&viewport, {}, scale);
+    viewport.update(pixels, size, viewport::ScalingPolicy::Stretch, insets);
+    router.setMapping(&viewport, {}, backend.getScale());
 }
 
 // The pointer of an output arrives in its points, which the viewport of the surface takes in pixels.

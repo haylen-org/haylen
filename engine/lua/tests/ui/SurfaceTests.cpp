@@ -60,6 +60,27 @@ TEST_F(SurfaceTest, MountsAGuiOnASurfaceAndPressesItThroughThePointerOfTheScript
     EXPECT_EQ(fixture.lua("return tostring(surface.closed) .. ' ' .. tostring(panel.mounted)"), "true false");
 }
 
+// A surface of two pixels a unit tells every place in its units, where the screen would tell design units.
+TEST_F(SurfaceTest, TellsThePlacesOfItsNodesInItsUnits) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        surface = ui.newSurface({width = 400, height = 300, scale = 2})
+        panel = ui.mount(ui.column{
+            ui.button{id = 'open', text = 'Open', height = 40, onPress = function(event) pressed = event end},
+            ui.collection{id = 'rows', height = 80, types = {row = {template = ui.label{text = 'Row', height = 30}}}},
+        }, {surface = surface, placement = 'screen'})
+        panel:collection('rows'):setItems({{id = 'first', type = 'row'}})
+    )");
+    // clang-format on
+    fixture.frames(3);
+    fixture.runLua("surface:pointer('down', 30, 25)");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return pressed.x .. ' ' .. pressed.y"), "30.0 25.0");
+    EXPECT_EQ(fixture.lua("local cell = panel:collection('rows'):cellOf('first'):bounds() local rows = panel:bounds('rows') return tostring(cell.y == rows.y) .. ' ' .. cell.width"), "true 200.0");
+    EXPECT_EQ(fixture.lua("return tostring(panel:inspect()[2].bounds == panel:bounds('open'))"), "true");
+}
+
 // The first direction of the player shows the ring of the focus where it is, and the next one moves it.
 TEST_F(SurfaceTest, HandsTheKeysToTheSurfaceThatHoldsThem) {
     // clang-format off

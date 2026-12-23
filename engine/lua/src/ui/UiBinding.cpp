@@ -653,7 +653,7 @@ int UiBinding::guiGet(lua_State* L) {
     return 1;
 }
 
-// Returns the size that the root measures at a width with `measure(width)`, both in design units, such as the height that a card of text needs in a column of that width.
+// Returns the size that the root measures at a width with `measure(width)`, both in design units or the UI units of its surface, such as the height that a card of text needs in a column of that width.
 int UiBinding::guiMeasure(lua_State* L) {
     haylen::ui::Gui& self = checkGui(L);
     const auto width = lua::Stack::read<float>(L, 2);
@@ -661,19 +661,14 @@ int UiBinding::guiMeasure(lua_State* L) {
         throw std::runtime_error("A GUI measures at a width that is a positive number.");
     }
 
-    haylen::ui::Ui& plugin = getUi(L);
-    const float scale = plugin.getBackend().getScale();
-    const haylen::math::Vec2 size = self.measure(plugin.getContext(), width / scale);
+    haylen::ui::Context& context = getUi(L).getContext(self);
+    const float scale = context.getBackend().getScale();
+    const haylen::math::Vec2 size = self.measure(context, width / scale);
     lua::Stack::push(L, size * scale);
     return 1;
 }
 
-// The bounds of a node of the screen are in design units, and those of a node of a surface in the UI units of the surface, where `surface:pointer` takes its places.
-haylen::math::Rect2D UiBinding::toAppUnits(lua_State* L, const haylen::ui::Gui& gui, const haylen::math::Rect2D& bounds) {
-    return getUi(L).findSurface(gui) != nullptr ? bounds : getUi(L).getContext().toDesign(bounds);
-}
-
-// Returns where a node was last drawn with `bounds(id)`, in the design coordinates of screen canvases or the units of its surface, or `nil` before it was drawn.
+// Returns where a node was last drawn with `bounds(id)`, in the design coordinates of screen canvases or the UI units of its surface, where `surface:pointer` takes its places, or `nil` before it was drawn.
 int UiBinding::guiBounds(lua_State* L) {
     const haylen::ui::Gui& self = checkGui(L);
     const haylen::ui::Component* component = self.find(lua::Stack::read<std::string_view>(L, 2));
@@ -682,7 +677,7 @@ int UiBinding::guiBounds(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, toAppUnits(L, self, component->getBounds()));
+    lua::Stack::push(L, getUi(L).getContext(self).toDesign(component->getBounds()));
     return 1;
 }
 
@@ -690,7 +685,7 @@ int UiBinding::guiBounds(lua_State* L) {
 int UiBinding::guiHitTest(lua_State* L) {
     const haylen::ui::Gui& self = checkGui(L);
     const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::ui::Component* node = self.hitTest(getUi(L).findSurface(self) != nullptr ? point : getUi(L).getContext().toUi(point));
+    const haylen::ui::Component* node = self.hitTest(getUi(L).getContext(self).toUi(point));
     if (node == nullptr) {
         lua_pushnil(L);
         return 1;

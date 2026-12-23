@@ -7043,7 +7043,7 @@ print(marker.anchor.visibility)
 
 ## Surface
 
-A `Surface`, named `haylen.Surface` in messages, is a place besides the screen where GUIs draw, which [`ui.newSurface`](#uinewsurfaceoptions) makes. Its GUIs report their [`bounds`](#guiboundsid) and take [`hitTest`](#guihittestx-y) points in the UI units of the surface, from its top left corner, which are the places that `surface:pointer` takes.
+A `Surface`, named `haylen.Surface` in messages, is a place besides the screen where GUIs draw, which [`ui.newSurface`](#uinewsurfaceoptions) makes. Its GUIs report their [`bounds`](#guiboundsid) and the places of their events, cells and nodes, and take [`hitTest`](#guihittestx-y) points, in the UI units of the surface, from its top left corner, which are the places that `surface:pointer` takes.
 
 ### surface:pointer(kind, x, y, options)
 

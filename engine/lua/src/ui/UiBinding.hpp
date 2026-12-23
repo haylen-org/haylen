@@ -91,8 +91,6 @@ class UiBinding final {
     static void callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);
     template <typename Mount> static void pushGuiEvent(lua_State* L, const Mount& event);
 
-    [[nodiscard]] static haylen::math::Rect2D toAppUnits(lua_State* L, const haylen::ui::Gui& gui, const haylen::math::Rect2D& bounds);
-
     static int mount(lua_State* L);
     static int guiSet(lua_State* L);
     static int guiReplaceChildren(lua_State* L);

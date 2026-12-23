@@ -581,7 +581,7 @@ void Backend::renderInto(graphics2d::Renderer2D& renderer, const graphics::Rende
 
     graphics2d::Camera camera;
     camera.anchor = graphics2d::Camera::Anchor::TopLeft;
-    camera.setZoom({scale, scale});
+    camera.setZoom(density);
     renderer.beginTarget(target, camera, {.clear = clear, .debugDrawings = false});
     rendering = &renderer;
     replayPanes(stackedPanes);

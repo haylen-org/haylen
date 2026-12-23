@@ -48,7 +48,7 @@ void InspectorBinding::addTo(lua_State* L, int module) {
 // Returns the nodes of the GUI in the order of its tree, each a table with its `depth`, `kind`, `id`, `bounds`, `clip`, `constraints`, `measured`, `margin`, `padding`, `states`, `visible`, `enabled` and the `details` that its kind adds.
 int InspectorBinding::inspectGui(lua_State* L) {
     const haylen::ui::Gui& gui = UiBinding::checkGui(L);
-    haylen::ui::Context& context = UiBinding::getUi(L).getContext();
+    haylen::ui::Context& context = UiBinding::getUi(L).getContext(gui);
     std::vector<haylen::ui::GuiInspector::Node> nodes;
     context.getInspector().collectNodes(context, gui, nodes);
 
@@ -117,7 +117,7 @@ int InspectorBinding::inspectStyle(lua_State* L) {
         throw std::invalid_argument("The GUI has no node with the id \"" + std::string(id) + "\".");
     }
 
-    const haylen::ui::GuiInspector::NodeStyle style = haylen::ui::GuiInspector::inspectStyle(UiBinding::getUi(L).getContext(), *node);
+    const haylen::ui::GuiInspector::NodeStyle style = haylen::ui::GuiInspector::inspectStyle(UiBinding::getUi(L).getContext(gui), *node);
     lua_createtable(L, 0, 3);
     lua::Stack::push(L, std::string_view(style.key));
     lua_setfield(L, -2, "key");
