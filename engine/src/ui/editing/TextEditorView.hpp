@@ -115,7 +115,7 @@ class TextEditorView final : public ShownText {
     [[nodiscard]] math::Rect2D getCaretBox(CaretPlace place) const override;
     [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const override;
     [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const override;
-    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down) const override;
+    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down, float x) const override;
     [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const override;
 
     // Appends the boxes that a selection covers on the lines that the view laid out to storage that the caller reuses.

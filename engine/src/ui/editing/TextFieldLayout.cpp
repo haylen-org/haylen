@@ -152,14 +152,14 @@ CaretPlace TextFieldLayout::moveAcross(CaretPlace place, bool right) const {
     return place;
 }
 
-CaretPlace TextFieldLayout::moveAlong(CaretPlace place, bool down) const {
+CaretPlace TextFieldLayout::moveAlong(CaretPlace place, bool down, float x) const {
     const std::size_t lineIndex = findLine(place);
     if (down ? lineIndex + 1 >= layout->lines.size() : lineIndex == 0) {
         return {.position = down ? content.size() : 0};
     }
 
     const std::size_t next = down ? lineIndex + 1 : lineIndex - 1;
-    return getPlace(next, hitLine(layout->lines[next], getCaretX(layout->lines[lineIndex], place.position)));
+    return getPlace(next, hitLine(layout->lines[next], x));
 }
 
 CaretPlace TextFieldLayout::getRowEdge(CaretPlace place, bool end) const {

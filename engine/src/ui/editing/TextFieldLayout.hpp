@@ -36,8 +36,8 @@ class TextFieldLayout final {
     // Returns the place the caret reaches one character to the left or right on screen. At the end of its line it goes to the start of the line after, and a wrap is one stop, the start of the row after it. A caret that no line follows keeps its place.
     [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const;
 
-    // Returns the place on the line above or below whose caret stands nearest to the one of the place.
-    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down) const;
+    // Returns the place on the line above or below whose caret stands nearest to `x`.
+    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down, float x) const;
 
     // Returns the start or the end of the line that shows the caret, in reading order.
     [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const;

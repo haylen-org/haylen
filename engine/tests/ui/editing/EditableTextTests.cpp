@@ -68,4 +68,16 @@ TEST_F(EditableTextTest, KeepsTheCaretOnItsSideOfAWrap) {
     EXPECT_EQ(press(input::Key::Home).position, 0);
 }
 
+// The down and up arrows keep the place of the caret across the lines, so a short line between two long ones does not move it to the start.
+TEST_F(EditableTextTest, ComesBackToItsPlacePastAShortLine) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textArea", "id": "notes", "width": 400, "rows": 6, "value": "Harbor lights\n\nHarbor lights"}]})");
+    const math::Rect2D bounds = getBounds(*gui, "notes");
+    click({bounds.getRight() - 4.0F, bounds.y + 20.0F});
+    ASSERT_EQ(getCaret().position, 13);
+    EXPECT_EQ(press(input::Key::Down).position, 14);
+    EXPECT_EQ(press(input::Key::Down).position, 28);
+    EXPECT_EQ(press(input::Key::Up).position, 14);
+    EXPECT_EQ(press(input::Key::Up).position, 13);
+}
+
 } // namespace haylen::ui

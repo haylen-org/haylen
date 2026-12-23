@@ -55,7 +55,7 @@ TEST_F(TextFieldLayoutTest, FollowsTheHeightOfEachLine) {
             }
         }
 
-        EXPECT_GE(field.moveAlong({0}, true).position, laid.lines[1].begin);
+        EXPECT_GE(field.moveAlong({0}, true, 0.0F).position, laid.lines[1].begin);
     }
 }
 

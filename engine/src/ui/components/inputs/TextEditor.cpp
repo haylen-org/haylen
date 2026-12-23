@@ -606,7 +606,8 @@ TextEditing::Result TextEditor::addCaret(bool down) {
     const text::Selection& selection = editing.getSelection();
     const std::vector<text::Selection::Range>& ranges = selection.getRanges();
     const text::Selection::Range& edge = down ? ranges.back() : ranges.front();
-    const CaretPlace reached = view.moveAlong(toView(edge), down);
+    const CaretPlace head = toView(edge);
+    const CaretPlace reached = view.moveAlong(head, down, view.getCaretBox(head).x);
     const std::size_t moved = toDocument(reached.position);
     if (moved == edge.head) {
         return {};

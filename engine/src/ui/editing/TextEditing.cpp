@@ -493,7 +493,7 @@ CaretPlace TextEditing::moveToEdge(CaretPlace head, Command command, const Shown
     return {.position = toEnd ? document.getLineEnd(line) : document.getLineStart(line)};
 }
 
-CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const {
+CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings, float goal) const {
     const ShownText* view = surroundings.view;
     const CaretPlace head{.position = range.head, .endsRow = range.endsRow};
     switch (command) {
@@ -507,7 +507,7 @@ CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command co
     case Command::MoveUp:
     case Command::MoveDown:
         if (view != nullptr) {
-            return fromView(view->moveAlong(toView(head), command == Command::MoveDown));
+            return fromView(view->moveAlong(toView(head), command == Command::MoveDown, goal));
         }
 
         return {.position = command == Command::MoveUp ? 0 : document.size()};
@@ -529,7 +529,7 @@ CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command co
 
         const math::Rect2D caret = view->getCaretBox(toView(head));
         const float step = command == Command::MovePageUp ? -surroundings.page : surroundings.page;
-        return fromView(view->hitTest({caret.x, caret.getCenter().y + step}));
+        return fromView(view->hitTest({goal, caret.getCenter().y + step}));
     }
     case Command::MoveDocumentStart:
         return {};
@@ -538,8 +538,24 @@ CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command co
     }
 }
 
+std::vector<float> TextEditing::findGoals(const ShownText& view) const {
+    if (goals && goals->selection == selection) {
+        return goals->across;
+    }
+
+    std::vector<float> across;
+    for (const text::Selection::Range& range : selection.getRanges()) {
+        across.push_back(view.getCaretBox(toView({.position = range.head, .endsRow = range.endsRow})).x);
+    }
+
+    return across;
+}
+
 // A move without extending collapses a selection to the side it goes to on the first press, as every platform does, and only moves a caret.
 TextEditing::Result TextEditing::move(Command command, bool extend, const Surroundings& surroundings) {
+    const bool alongLines = command == Command::MoveUp || command == Command::MoveDown || command == Command::MovePageUp || command == Command::MovePageDown;
+    const bool aims = alongLines && surroundings.view != nullptr;
+    std::vector<float> across = aims ? findGoals(*surroundings.view) : std::vector<float>(selection.size());
     std::vector<text::Selection::Range> moved;
     for (const text::Selection::Range& range : selection.getRanges()) {
         const bool collapses = !extend && !range.empty() && (command == Command::MoveLeft || command == Command::MoveRight);
@@ -552,11 +568,19 @@ TextEditing::Result TextEditing::move(Command command, bool extend, const Surrou
             continue;
         }
 
-        const CaretPlace head = moveHead(range, command, surroundings);
+        const CaretPlace head = moveHead(range, command, surroundings, across[moved.size()]);
         moved.push_back({.anchor = extend ? range.anchor : head.position, .head = head.position, .endsRow = head.endsRow});
     }
 
-    return place(text::Selection(std::move(moved), selection.getMainIndex()));
+    Result result = place(text::Selection(std::move(moved), selection.getMainIndex()));
+    goals.reset();
+
+    // Carets that met became one, which starts over from where it stands.
+    if (aims && across.size() == selection.size()) {
+        goals = Goals{.selection = selection, .across = std::move(across)};
+    }
+
+    return result;
 }
 
 // Each range that is empty grows to the character, word or line start it deletes toward, and ranges that already select text delete what they select. Two carets in one word or line reach for the same text, which goes once.

@@ -186,8 +186,8 @@ CaretPlace TextView::moveAcross(CaretPlace place, bool right) const {
     return place;
 }
 
-// The caret keeps its place across the line, and leaves the paragraph from its first or last line for the nearest line of the paragraph next to it.
-CaretPlace TextView::moveAlong(CaretPlace place, bool down) const {
+// The caret leaves the paragraph from its first or last line for the nearest line of the paragraph next to it.
+CaretPlace TextView::moveAlong(CaretPlace place, bool down, float x) const {
     const std::size_t index = findParagraph(place.position);
     const Paragraph& paragraph = paragraphs[index];
     const CaretPlace local = getLocal(paragraph, place);
@@ -201,7 +201,7 @@ CaretPlace TextView::moveAlong(CaretPlace place, bool down) const {
         }
 
         const Paragraph& below = paragraphs[index + 1];
-        return below.layout.hitTest({caret.x, 0.5F}).shifted(below.begin);
+        return below.layout.hitTest({x, 0.5F}).shifted(below.begin);
     }
 
     if (!down && firstLine) {
@@ -210,10 +210,10 @@ CaretPlace TextView::moveAlong(CaretPlace place, bool down) const {
         }
 
         const Paragraph& above = paragraphs[index - 1];
-        return above.layout.hitTest({caret.x, above.layout.getLayout().size.y - 0.5F}).shifted(above.begin);
+        return above.layout.hitTest({x, above.layout.getLayout().size.y - 0.5F}).shifted(above.begin);
     }
 
-    return paragraph.layout.moveAlong(local, down).shifted(paragraph.begin);
+    return paragraph.layout.moveAlong(local, down, x).shifted(paragraph.begin);
 }
 
 CaretPlace TextView::getRowEdge(CaretPlace place, bool end) const {

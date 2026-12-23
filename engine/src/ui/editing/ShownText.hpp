@@ -20,8 +20,8 @@ class ShownText {
     // Returns the place one character to the left or the right on screen, which leaves a paragraph for the next one in reading order at its end.
     [[nodiscard]] virtual CaretPlace moveAcross(CaretPlace place, bool right) const = 0;
 
-    // Returns the place on the line above or below whose caret stands nearest to the one of the place.
-    [[nodiscard]] virtual CaretPlace moveAlong(CaretPlace place, bool down) const = 0;
+    // Returns the place on the line above or below whose caret stands nearest to `x`.
+    [[nodiscard]] virtual CaretPlace moveAlong(CaretPlace place, bool down, float x) const = 0;
 
     // Returns the start or the end of the row that shows the caret, in reading order.
     [[nodiscard]] virtual CaretPlace getRowEdge(CaretPlace place, bool end) const = 0;

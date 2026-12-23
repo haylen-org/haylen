@@ -196,6 +196,12 @@ class TextEditing final {
         Line,
     };
 
+    // Where each caret started across the lines as moves along them follow each other, so a caret that passed a short line comes back to its place on the next long one. It holds only while the selection is still the one that the last of those moves left.
+    struct Goals {
+        text::Selection selection;
+        std::vector<float> across;
+    };
+
     // A key and the modifiers it is bound with: `primary`, which is Command on Apple platforms and Control elsewhere, `word`, which is Option on Apple platforms and Control elsewhere, the Control key itself, and Shift when it is part of the binding. Shift on a key that moves the caret extends the selection instead.
     struct KeyBinding {
         input::Key key = input::Key::Unknown;
@@ -227,11 +233,14 @@ class TextEditing final {
     [[nodiscard]] CaretPlace toView(CaretPlace target) const;
     [[nodiscard]] CaretPlace fromView(CaretPlace target) const;
 
-    // The place of the head of a range after a move.
-    [[nodiscard]] CaretPlace moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const;
+    // The place of the head of a range after a move, which along the lines aims for the point `goal` across them.
+    [[nodiscard]] CaretPlace moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings, float goal) const;
     [[nodiscard]] CaretPlace moveToEdge(CaretPlace head, Command command, const ShownText* view) const;
 
     Result write(std::string_view value, text::Transaction::Kind kind, double time);
+    // The point across the lines that each caret aims for in a move along them.
+    [[nodiscard]] std::vector<float> findGoals(const ShownText& view) const;
+
     Result move(Command command, bool extend, const Surroundings& surroundings);
     Result erase(Command command, double time);
     Result copy(bool cut, double time);
@@ -247,6 +256,7 @@ class TextEditing final {
     text::History history;
     Unit dragUnit = Unit::Character;
     std::pair<std::size_t, std::size_t> dragOrigin{};
+    std::optional<Goals> goals;
 };
 
 } // namespace haylen::ui

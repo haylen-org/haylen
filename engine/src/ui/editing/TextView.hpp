@@ -69,7 +69,7 @@ class TextView final : public ShownText {
     [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const override;
 
     // The line above or below is in the paragraph before or after when the line is the first or the last of its paragraph.
-    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down) const override;
+    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down, float x) const override;
     [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const override;
 
     // Appends the boxes a selection covers to storage that the caller reuses.

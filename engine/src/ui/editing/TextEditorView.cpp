@@ -274,8 +274,8 @@ CaretPlace TextEditorView::moveAcross(CaretPlace place, bool right) const {
     return place;
 }
 
-// The caret keeps its place across the lines, and leaves the first or the last row of a wrapped line for the nearest row of the line next to it.
-CaretPlace TextEditorView::moveAlong(CaretPlace place, bool down) const {
+// The caret leaves the first or the last row of a wrapped line for the nearest row of the line next to it.
+CaretPlace TextEditorView::moveAlong(CaretPlace place, bool down, float x) const {
     const std::size_t line = getLineOf(place.position);
     const math::Rect2D caret = getCaretBox(place);
     if (const Line* laid = findLaid(line)) {
@@ -284,7 +284,7 @@ CaretPlace TextEditorView::moveAlong(CaretPlace place, bool down) const {
         const bool firstRow = layout.lines.empty() || shownY <= layout.lines.front().box.y + 0.5F;
         const bool lastRow = layout.lines.empty() || shownY >= layout.lines.back().box.y - 0.5F;
         if ((down && !lastRow) || (!down && !firstRow)) {
-            return laid->layout->moveAlong(getLocal(*laid, place), down).shifted(laid->first);
+            return laid->layout->moveAlong(getLocal(*laid, place), down, x).shifted(laid->first);
         }
     }
 
@@ -296,7 +296,7 @@ CaretPlace TextEditorView::moveAlong(CaretPlace place, bool down) const {
         return {};
     }
 
-    return findOnLine(findShown(down ? line + 1 : line - 1, down), caret.x, !down);
+    return findOnLine(findShown(down ? line + 1 : line - 1, down), x, !down);
 }
 
 CaretPlace TextEditorView::getRowEdge(CaretPlace place, bool end) const {
