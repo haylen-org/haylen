@@ -17,6 +17,7 @@
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/FrameTarget.hpp"
 #include "haylen/graphics/GpuAlgorithms.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -67,6 +68,13 @@ struct FrameComposer::State {
         std::size_t size = 0;
     };
 
+    // The passes that a source added to the render graph, from the first up to the end.
+    struct SourcePasses {
+        const FrameSource* source = nullptr;
+        std::size_t first = 0;
+        std::size_t end = 0;
+    };
+
     struct Presentation {
         RenderTarget target;
         int surface = 0;
@@ -98,6 +106,22 @@ struct FrameComposer::State {
 
     State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), algorithms(owner), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
 
+    // Calls the function, in which the source may add passes, and keeps which passes of the graph are the source's, which lose their functions once it is gone, also when it leaves inside the call.
+    template <typename Call> void callSource(FrameSource& source, Call call) {
+        const std::size_t first = graph.getPassCount();
+        call(source);
+        const std::size_t end = graph.getPassCount();
+        if (first == end) {
+            return;
+        }
+
+        if (std::ranges::find(sources, &source) == sources.end()) {
+            graph.dropFunctions(first, end);
+        } else {
+            sourcePasses.push_back({.source = &source, .first = first, .end = end});
+        }
+    }
+
     Device& device;
     core::JobSystem& jobs;
     RenderGraph graph;
@@ -127,7 +151,9 @@ struct FrameComposer::State {
     math::Color clearColor = math::Color::black();
 
     std::vector<Entry> entries;
-    std::vector<const Entry*> ordered;
+    std::vector<std::size_t> ordered;
+    std::vector<FrameTarget> targets;
+    std::vector<SourcePasses> sourcePasses;
     std::vector<Capture> captures;
     std::vector<std::size_t> openCaptures;
     std::vector<std::size_t> closedCaptures;
@@ -176,12 +202,18 @@ void FrameComposer::addSource(FrameSource& source) {
     state->sources.push_back(&source);
 }
 
-// The place of a removed source stays empty until no call of the composer goes through the sources, and its entries keep their places without a source.
+// The place of a removed source stays empty until no call of the composer goes through the sources, its entries keep their places without a source and its passes in the render graph run no function of it.
 void FrameComposer::removeSource(FrameSource& source) noexcept {
     std::ranges::replace(state->sources, &source, nullptr);
     for (State::Entry& entry : state->entries) {
         if (entry.source == &source) {
             entry.source = nullptr;
+        }
+    }
+
+    for (const State::SourcePasses& added : state->sourcePasses) {
+        if (added.source == &source) {
+            state->graph.dropFunctions(added.first, added.end);
         }
     }
 }
@@ -190,7 +222,7 @@ template <typename Visit> void FrameComposer::visitSources(Visit visit) {
     const std::size_t count = state->sources.size();
     for (std::size_t index = 0; index < count; ++index) {
         if (FrameSource* source = state->sources[index]) {
-            visit(*source);
+            state->callSource(*source, visit);
         }
     }
 }
@@ -214,6 +246,7 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     state->clearColor = clearColor;
     state->stats = {};
     state->graph.clear();
+    state->sourcePasses.clear();
     std::erase(state->sources, nullptr);
     visitSources([this](FrameSource& source) { source.beginFrame(*this); });
 
@@ -593,12 +626,9 @@ void FrameComposer::renderFrame() {
         current.device.drawImageClears(*this);
         runImagePasses();
         runDispatches();
-        renderOffscreen();
-        current.device.drawTextureReads();
-        if (current.windowShown) {
-            renderScreen(current.transparent);
-        }
-
+        buildGraph();
+        current.graph.compile();
+        current.graph.execute(*this);
         renderPresentations();
         if (!current.debugGroups.empty()) {
             throw std::logic_error(std::format("The debug group \"{}\" is still open as the frame ends. Pop every debug group in the frame that pushed it.", current.debugGroups.back().name));
@@ -694,96 +724,131 @@ void FrameComposer::reportStats(debug::Counters& counters) const {
     }
 }
 
-// The passes of the render graph run first. Every entry then renders its own passes in the order the entries began, and a capture renders as soon as the entries before its end did.
-void FrameComposer::renderOffscreen() {
+// The passes that the sources added while the app drew come first. Every entry then adds its own passes in the order the entries began, a capture draws as soon as the entries before its end did, and the screen draws last. The passes of the sources keep a reference to their destinations, which the reserved storage keeps in their places.
+void FrameComposer::buildGraph() {
     State& current = *state;
-    current.graph.compile();
-    current.graph.execute(*this);
+    current.targets.clear();
+    current.targets.reserve(current.captures.size() + 2);
 
     std::size_t nextCapture = 0;
     for (std::size_t index = 0; index < current.entries.size(); ++index) {
         while (nextCapture < current.closedCaptures.size() && current.captures[current.closedCaptures[nextCapture]].entryEnd <= index) {
-            renderCapture(current.closedCaptures[nextCapture++]);
+            addCapture(current.closedCaptures[nextCapture++]);
         }
 
-        const State::Entry& entry = current.entries[index];
-        if (entry.source != nullptr) {
-            entry.source->renderOffscreen(*this, entry.index);
-        }
+        addSourcePasses(index, [this](FrameSource& source, std::size_t entry) { source.addOffscreenPasses(*this, entry); });
     }
 
     while (nextCapture < current.closedCaptures.size()) {
-        renderCapture(current.closedCaptures[nextCapture++]);
+        addCapture(current.closedCaptures[nextCapture++]);
+    }
+
+    current.graph.addStep("haylen-texture-reads", [this](const RenderGraph&) { state->device.drawTextureReads(); });
+    if (current.windowShown) {
+        addScreen(current.transparent);
     }
 }
 
-void FrameComposer::renderCapture(std::size_t index) {
-    const State::Capture& capture = state->captures[index];
-    pushDebugGroup("haylen-capture");
-    beginImagePass(capture.target, capture.clear.getPremultiplied());
-    FramePass pass = makeImagePass(capture.target, false);
-    pass.destination = index + 1;
-    compositeEntries(pass.destination, pass);
-    endPass();
-    state->device.generateMipmaps(capture.target);
-    popDebugGroup();
+template <typename Add> void FrameComposer::addSourcePasses(std::size_t entry, Add add) {
+    State& current = *state;
+    const State::Entry added = current.entries[entry];
+    if (added.source == nullptr) {
+        return;
+    }
+
+    current.callSource(*added.source, [&add, &added](FrameSource& source) { add(source, added.index); });
 }
 
-// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, unless the frame cuts shapes out of the window, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, whose swapchain takes encoded colors of Display P3 or whose presenter takes the image of the screen draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area. The swapchain pass of a presenter that takes the image is its own to draw.
-void FrameComposer::renderScreen(bool transparent) {
+void FrameComposer::addCapture(std::size_t index) {
+    State& current = *state;
+    const State::Capture& capture = current.captures[index];
+    current.graph.pushGroup("haylen-capture");
+    FrameTarget& target = addImageTarget("haylen-capture", capture.target, false, capture.clear.getPremultiplied(), index + 1);
+    compositeEntries(target);
+    addMipmaps(capture.target, target.getImage());
+    current.graph.popGroup();
+}
+
+void FrameComposer::addMipmaps(const RenderTarget& target, RenderGraph::Resource drawn) {
+    if (target.getTexture().getResource()->getMipLevels() < 2) {
+        return;
+    }
+
+    RenderGraph& graph = state->graph;
+    const RenderGraph::Pass step = graph.addStep("haylen-mipmaps", [this, &target](const RenderGraph&) { state->device.generateMipmaps(target); });
+    graph.read(step, drawn);
+}
+
+// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, unless the frame cuts shapes out of the window, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, whose swapchain takes encoded colors of Display P3 or whose presenter takes the image of the screen draws into its image first, and the pass of the swapchain copies that image, then the image of a frame read back covers the visible area. The swapchain pass of a presenter that takes the image is its own to draw.
+void FrameComposer::addScreen(bool transparent) {
     State& current = *state;
     current.screenClear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
     current.screenWritesAlpha = transparent || current.cutsWindow;
     const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source != nullptr && source->readsScreen(); });
     current.screenImaged = reads || current.convertsToDisplayP3 || current.needs.screenImage;
-    pushDebugGroup("haylen-screen");
-    if (current.screenImaged) {
-        const math::Vec2 size = current.viewport.getFramebufferSize();
-        const int width = std::max(1, static_cast<int>(std::lround(size.x)));
-        const int height = std::max(1, static_cast<int>(std::lround(size.y)));
-        const gpu::Device::PixelFormat format = getScreenFormat();
-        if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-            current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
-        }
-
-        beginImagePass(current.screenImage, current.screenClear);
-        compositeEntries(0, makeImagePass(current.screenImage, current.screenWritesAlpha));
-        endPass();
-    } else {
+    if (!current.screenImaged) {
         current.screenImage = {};
+        addWindow(nullptr);
+        return;
     }
 
+    const math::Vec2 size = current.viewport.getFramebufferSize();
+    const int width = std::max(1, static_cast<int>(std::lround(size.x)));
+    const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+    const gpu::Device::PixelFormat format = getScreenFormat();
+    if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
+        current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
+    }
+
+    current.graph.pushGroup("haylen-screen");
+    FrameTarget& target = addImageTarget("haylen-screen-image", current.screenImage, current.screenWritesAlpha, current.screenClear, 0);
+    compositeEntries(target);
+    current.graph.popGroup();
     if (!current.needs.screenImage) {
-        drawWindow();
+        const RenderGraph::Resource screen = target.getImage();
+        addWindow(&screen);
+    }
+}
+
+void FrameComposer::addWindow(const RenderGraph::Resource* screen) {
+    State& current = *state;
+    const math::Vec2 size = current.viewport.getFramebufferSize();
+    const int width = std::max(1, static_cast<int>(std::lround(size.x)));
+    const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+    current.graph.pushGroup("haylen-screen");
+    FrameTarget& window = addTarget("haylen-swapchain", current.graph.importSwapchain("haylen-swapchain", width, height), makeWindowPass(), current.screenClear);
+    if (screen != nullptr) {
+        const RenderGraph::Pass copied = window.addPass("haylen-screen-copy", [this, &window](const RenderGraph&) { copyScreen(window.getPass()); });
+        current.graph.read(copied, *screen);
+    } else {
+        compositeEntries(window);
     }
 
-    popDebugGroup();
+    if (!current.frameReads.empty()) {
+        window.addPass("haylen-screen-read", [this, &window](const RenderGraph&) { copyRead(window.getPass()); });
+    }
+
+    current.graph.popGroup();
+}
+
+FramePass FrameComposer::makeWindowPass() const noexcept {
+    const math::Vec2 framebuffer = state->viewport.getFramebufferSize();
+    return {.kind = FramePass::Kind::Swapchain, .transparent = state->screenWritesAlpha, .bounds = {0.0F, 0.0F, framebuffer.x, framebuffer.y}};
+}
+
+void FrameComposer::copyScreen(const FramePass& pass) {
+    const math::Vec2 size = state->screenImage.getSize();
+    copy(state->screenImage, {0.0F, 0.0F, size.x, size.y}, pass, false, Texture::Filter::Nearest);
+}
+
+void FrameComposer::copyRead(const FramePass& pass) {
+    copy(state->readImage, state->viewport.getPixelRect(), pass, true, Texture::Filter::Nearest);
 }
 
 // The image of a screen of extended range or of Display P3 holds half floats, so the light above the white of standard content and the colors beyond sRGB reach the swapchain.
 gpu::Device::PixelFormat FrameComposer::getScreenFormat() const noexcept {
     const bool floats = state->extendedRange || state->displayP3;
     return floats ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
-}
-
-void FrameComposer::drawWindow() {
-    State& current = *state;
-    beginPass({.load = gpu::Device::Load::Clear, .clear = current.screenClear, .label = "haylen-swapchain-pass"});
-    ++current.stats.passes;
-    const math::Vec2 framebuffer = current.viewport.getFramebufferSize();
-    const FramePass swapchain{.kind = FramePass::Kind::Swapchain, .transparent = current.screenWritesAlpha, .bounds = {0.0F, 0.0F, framebuffer.x, framebuffer.y}};
-    if (current.screenImaged) {
-        const math::Vec2 size = current.screenImage.getSize();
-        copy(current.screenImage, {0.0F, 0.0F, size.x, size.y}, swapchain, false, Texture::Filter::Nearest);
-    } else {
-        compositeEntries(0, swapchain);
-    }
-
-    if (!current.frameReads.empty()) {
-        copy(current.readImage, current.viewport.getPixelRect(), swapchain, true, Texture::Filter::Nearest);
-    }
-
-    endPass();
 }
 
 // The markers of the presentation surround the call of the presenter, which submits and presents the frame.
@@ -847,8 +912,16 @@ void FrameComposer::presentFrame(const PresenterClient::Frame& frame) {
     }
 
     if (frame.screen != 0) {
+        const FramePass pass = makeWindowPass();
         pushDebugGroup("haylen-presenter");
-        drawWindow();
+        beginPass({.load = gpu::Device::Load::Clear, .clear = current.screenClear, .label = "haylen-swapchain-pass"});
+        ++current.stats.passes;
+        copyScreen(pass);
+        if (!current.frameReads.empty()) {
+            copyRead(pass);
+        }
+
+        endPass();
         popDebugGroup();
     }
 
@@ -924,46 +997,43 @@ void FrameComposer::drawImageInto(const RenderTarget& image, int surface, math::
     endPass();
 }
 
-// Draws the entries of a destination by their order and then in the order they began. A stable sort would take a buffer of its own in some standard libraries.
-void FrameComposer::compositeEntries(std::size_t destination, const FramePass& pass) {
+// The entries of a destination draw by their order and then in the order they began. A stable sort would take a buffer of its own in some standard libraries.
+void FrameComposer::compositeEntries(FrameTarget& target) {
     State& current = *state;
-    std::vector<const State::Entry*>& ordered = current.ordered;
+    std::vector<std::size_t>& ordered = current.ordered;
     ordered.clear();
-    for (const State::Entry& entry : current.entries) {
-        if (entry.order && entry.destination == destination) {
-            ordered.push_back(&entry);
+    for (std::size_t index = 0; index < current.entries.size(); ++index) {
+        const State::Entry& entry = current.entries[index];
+        if (entry.order && entry.destination == target.getPass().destination) {
+            ordered.push_back(index);
         }
     }
 
     // clang-format off
-    std::ranges::sort(ordered, [](const State::Entry* lhs, const State::Entry* rhs) {
-        return *lhs->order != *rhs->order ? *lhs->order < *rhs->order : lhs < rhs;
+    std::ranges::sort(ordered, [&current](std::size_t lhs, std::size_t rhs) {
+        const int left = *current.entries[lhs].order;
+        const int right = *current.entries[rhs].order;
+        return left != right ? left < right : lhs < rhs;
     });
     // clang-format on
 
-    for (const State::Entry* entry : ordered) {
-        if (entry->source != nullptr) {
-            entry->source->composite(*this, entry->index, pass);
-        }
+    for (const std::size_t index : ordered) {
+        addSourcePasses(index, [this, &target](FrameSource& source, std::size_t entry) { source.addCompositePasses(*this, entry, target); });
     }
 }
 
-FramePass FrameComposer::makeImagePass(const RenderTarget& image, bool transparent) const {
+FrameTarget& FrameComposer::addTarget(std::string_view name, RenderGraph::Resource image, const FramePass& pass, math::Color clear) {
+    State& current = *state;
+    const RenderGraph::Pass cleared = current.graph.addPass(name, [this](const RenderGraph&) { ++state->stats.passes; });
+    const RenderGraph::Resource drawn = current.graph.writeColor(cleared, image, {.clear = clear});
+    return current.targets.emplace_back(current.graph, drawn, pass);
+}
+
+// The entries draw into the first color of the image, whose clear color is premultiplied by its alpha, like everything drawn into it.
+FrameTarget& FrameComposer::addImageTarget(std::string_view name, const RenderTarget& image, bool transparent, math::Color clear, std::size_t destination) {
     const math::Vec2 size = image.getSize();
-    return {.kind = FramePass::Kind::Image, .transparent = transparent, .color = image.getTexture().getFormat(), .samples = image.getOptions().samples, .image = &image, .bounds = {0.0F, 0.0F, size.x, size.y}};
-}
-
-// A pass draws into the first color of the image, into its samples when it has several, which resolve into its texture as the pass ends and stay for a later pass unless the image is memoryless. The clear color is premultiplied by its alpha, like everything drawn into the image.
-void FrameComposer::beginImagePass(const RenderTarget& image, math::Color clear) {
-    const RenderTarget::Options& options = image.getOptions();
-    gpu::Device::ColorAttachment attachment{.image = image.getColorAttachment(0), .load = gpu::Device::Load::Clear, .clear = clear};
-    if (options.samples > 1) {
-        attachment.store = options.memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
-        attachment.resolve = image.getTexture().getResource()->getImage();
-    }
-
-    beginPass({.colors = std::span(&attachment, 1), .label = "haylen-composer-pass"});
-    ++state->stats.passes;
+    const FramePass pass{.kind = FramePass::Kind::Image, .transparent = transparent, .destination = destination, .color = image.getTexture().getFormat(), .samples = image.getOptions().samples, .bounds = {0.0F, 0.0F, size.x, size.y}};
+    return addTarget(name, state->graph.importTarget(name, image), pass, clear);
 }
 
 // Copies the whole image into an area of the open pass with the copy of the filter program, replacing what lies there or over it with colors premultiplied by their alpha, which a swapchain of Display P3 and standard range takes as encoded colors of that space.

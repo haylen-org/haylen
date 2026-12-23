@@ -238,12 +238,12 @@ bool Renderer2D::readsScreen() const {
     return submitter->readsScreen();
 }
 
-void Renderer2D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
-    submitter->renderOffscreen(entry);
+void Renderer2D::addOffscreenPasses(graphics::FrameComposer&, std::size_t entry) {
+    submitter->addOffscreenPasses(entry);
 }
 
-void Renderer2D::composite(graphics::FrameComposer&, std::size_t entry, const graphics::FramePass& pass) {
-    submitter->composite(entry, pass);
+void Renderer2D::addCompositePasses(graphics::FrameComposer&, std::size_t entry, graphics::FrameTarget& target) {
+    submitter->addCompositePasses(entry, target);
 }
 
 // The frame drops what it recorded whether it was submitted or failed on the way, such as a group left open that cannot close, so the next frame starts clean.
@@ -1326,8 +1326,8 @@ void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& ima
     }
 
     const Filter2D& filter = scope.filter;
-    const BlendDraw::Source plain = filter.blur > 0.0F ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
-    const BlendDraw::Source blurred = filter.blurMap && filter.blurMap->blurs() ? BlendDraw::Source::ProgressiveBlur : plain;
+    const bool blurs = filter.blur > 0.0F || (filter.blurMap && filter.blurMap->blurs());
+    const BlendDraw::Source blurred = blurs ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
     if (filter.dropShadow) {
         const Filter2D::DropShadow& shadow = *filter.dropShadow;
         const BlendDraw::Source source = shadow.blur > 0.0F ? BlendDraw::Source::Shadow : blurred;

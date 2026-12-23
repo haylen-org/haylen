@@ -383,7 +383,7 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size, gpu::Device::Pixe
         groupTargets.resize(index + 1);
     }
 
-    // A group takes the images of the group at its place in the frame before, or the spare images of its size and format, and only a size and format that no image has makes new ones, whose chains of the blurs grow the first time the group blurs at that size.
+    // A group takes the images of the group at its place in the frame before, or the spare images of its size and format, and only a size and format that no image has makes new ones.
     // clang-format off
     const auto matches = [width, height, format](const GroupTargets& targets) {
         return targets.image.isValid() && targets.image.getWidth() == width && targets.image.getHeight() == height && targets.image.getTexture().getFormat() == format;

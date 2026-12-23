@@ -91,6 +91,7 @@ class LuaReachTest:
             "haylen/graphics/ColorLut.hpp": "Lua loads a color table as the asset type `colorLut`.",
             "haylen/graphics/ComponentTextures.hpp": "The component types of the engine and of C++ plugins load the textures that they name with it, and Lua names a texture by its path in the component.",
             "haylen/graphics/ExternalTextures.hpp": "Lua draws an external texture through the texture of a video or a stream.",
+            "haylen/graphics/FrameTarget.hpp": "The renderers of C++ add the passes of their entries to the frame with it, and Lua draws into the same destinations through its canvases and views.",
             "haylen/graphics/ShaderPackageError.hpp": "A shader package that the engine refuses reaches Lua as the sentence of its error.",
             "haylen/graphics/TextureResource.hpp": "Renderers bind the GPU objects of a texture, and Lua holds the texture.",
             "haylen/input/ControlPath.hpp": "Lua names a control of a layout of devices as a string.",

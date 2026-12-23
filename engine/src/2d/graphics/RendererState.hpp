@@ -22,7 +22,6 @@
 #include "2d/graphics/DrawItem.hpp"
 #include "2d/graphics/FadeEdge.hpp"
 #include "2d/graphics/GlassDraw.hpp"
-#include "2d/graphics/GlassTargets.hpp"
 #include "2d/graphics/GpuInstance.hpp"
 #include "2d/graphics/GpuVertex.hpp"
 #include "2d/graphics/GradientRamps.hpp"
@@ -222,10 +221,9 @@ struct RendererState {
     std::vector<DistanceFieldDraw> distanceFields;
     std::vector<LitTargets> litTargets;
 
-    // The glass draws of the frame with their shapes and the images of glass of each size of destination they draw over.
+    // The glass draws of the frame with their shapes.
     std::vector<GlassDraw> glasses;
     std::vector<GpuInstance> glassInstances;
-    std::vector<GlassTargets> glassTargets;
 
     // The open groups and masks from the outermost, the clips, fades and layer offsets of the canvases they draw over, and the images they draw into, which frames reuse by their order.
     std::vector<GroupScope> groups;
@@ -239,7 +237,6 @@ struct RendererState {
     // The box that draws the gradient of the mask of a group, kept so the stops of a gradient drawn every frame allocate nothing once they have grown.
     Box2D maskBox;
     std::size_t groupTargetsUsed = 0;
-    std::vector<graphics::RenderTarget> fields;
     std::vector<std::shared_ptr<StaticBatchResource>> retainedBatches;
     std::vector<std::shared_ptr<MaterialResource>> retainedMaterials;
 

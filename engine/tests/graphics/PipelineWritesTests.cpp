@@ -73,7 +73,7 @@ TEST_F(PipelineWritesTest, WritesAtOnceInTheBackgroundAndWhenTheAppStops) {
 
     app.engine().handleEvent({.type = platform::Event::Type::Resumed});
     compile();
-    app.restart();
+    app.engine().stop();
     EXPECT_EQ(gpu().getPipelineWrites(), writes + 2);
 }
 

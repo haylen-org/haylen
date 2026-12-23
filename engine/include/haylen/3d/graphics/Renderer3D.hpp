@@ -49,6 +49,8 @@ class JobSystem;
 namespace haylen::graphics {
 class Device;
 class FrameComposer;
+class FrameTarget;
+struct FramePass;
 } // namespace haylen::graphics
 
 namespace haylen::xr {
@@ -381,8 +383,8 @@ class Renderer3D final : public graphics::FrameSource {
     void prepare(graphics::FrameComposer& composer) override;
     void upload(graphics::FrameComposer& composer) override;
     [[nodiscard]] bool readsScreen() const override;
-    void renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) override;
-    void composite(graphics::FrameComposer& composer, std::size_t entry, const graphics::FramePass& pass) override;
+    void addOffscreenPasses(graphics::FrameComposer& composer, std::size_t entry) override;
+    void addCompositePasses(graphics::FrameComposer& composer, std::size_t entry, graphics::FrameTarget& target) override;
     void endFrame() noexcept override;
 
   private:
@@ -390,6 +392,10 @@ class Renderer3D final : public graphics::FrameSource {
     struct State;
 
     void requireRunning() const;
+
+    // Renders the passes of a view in a step of the render graph, and draws an entry into the pass of its destination.
+    void renderView(graphics::FrameComposer& composer, std::size_t entry);
+    void composite(std::size_t entry, const graphics::FramePass& pass);
 
     // Keeps the camera of a view of the size in pixels as the active view of the world, unless an earlier view of the frame gave the world one.
     void noteActiveView(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, math::Vec2 size);

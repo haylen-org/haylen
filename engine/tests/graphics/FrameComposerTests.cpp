@@ -16,6 +16,8 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/FrameTarget.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "support/EngineFixture.hpp"
@@ -25,7 +27,7 @@ namespace haylen::graphics {
 // Composes frames from the entries of several sources: their order across sources and destinations, the passes of their own before the captures that take them, the screen image of entries that read the screen, the debug groups around passes, frames that fail and the counters of the composer and its sources.
 class FrameComposerTest : public ::testing::Test {
   protected:
-    // A source that records what the composer asks of it, by its name and the entry, draws nothing and counts its composites as draw calls.
+    // A source that records what the composer asks of it and the passes of its entries as they run, by its name and the entry, draws nothing and counts its composites as draw calls.
     class RecordingSource final : public FrameSource {
       public:
         // What the offscreen passes of an entry do with debug groups: nothing, a group around a pass with an empty group before it and a group inside it, the same failing inside the pass, a pop inside the pass of the group around it, or a group that the source leaves open.
@@ -52,19 +54,11 @@ class FrameComposerTest : public ::testing::Test {
         [[nodiscard]] bool readsScreen() const override {
             return reading;
         }
-        void renderOffscreen(FrameComposer& frameComposer, std::size_t entry) override {
-            calls.push_back(label + " offscreen " + std::to_string(entry));
-            if (grouping != Grouping::None) {
-                renderGroups(frameComposer);
-            }
+        void addOffscreenPasses(FrameComposer& frameComposer, std::size_t entry) override {
+            frameComposer.getRenderGraph().addStep("recorded-step", [this, &frameComposer, entry](const RenderGraph&) { renderOffscreen(frameComposer, entry); });
         }
-        void composite(FrameComposer&, std::size_t entry, const FramePass& pass) override {
-            if (failing) {
-                throw std::runtime_error("The source failed.");
-            }
-
-            calls.push_back(label + " composite " + std::to_string(entry) + (pass.kind == FramePass::Kind::Image ? " image" : " swapchain"));
-            ++composites;
+        void addCompositePasses(FrameComposer&, std::size_t entry, FrameTarget& target) override {
+            target.addPass("recorded-composite", [this, entry, &target](const RenderGraph&) { composite(entry, target.getPass()); });
         }
         void endFrame() noexcept override {
             calls.push_back(label + " end");
@@ -81,6 +75,22 @@ class FrameComposerTest : public ::testing::Test {
         std::size_t composites = 0;
 
       private:
+        void renderOffscreen(FrameComposer& frameComposer, std::size_t entry) {
+            calls.push_back(label + " offscreen " + std::to_string(entry));
+            if (grouping != Grouping::None) {
+                renderGroups(frameComposer);
+            }
+        }
+
+        void composite(std::size_t entry, const FramePass& pass) {
+            if (failing) {
+                throw std::runtime_error("The source failed.");
+            }
+
+            calls.push_back(label + " composite " + std::to_string(entry) + (pass.kind == FramePass::Kind::Image ? " image" : " swapchain"));
+            ++composites;
+        }
+
         void renderGroups(FrameComposer& frameComposer) const {
             frameComposer.pushDebugGroup("outer");
             frameComposer.pushDebugGroup("empty");

@@ -59,7 +59,7 @@ TEST(GraphicsTest, ReportsTheCapabilitiesOfTheDeviceAndOfEachFormat) {
     EXPECT_NE(fixture.lua("return graphics.formatSupport('rgba7')").find("unknown value 'rgba7'"), std::string::npos);
 }
 
-// The render graph that compiled last reaches Lua as tables, with its passes and the images of the device counted from 1, and a pass that the graph dropped has no pass of the device.
+// The render graph that compiled last reaches Lua as tables, with its passes and the images of the device counted from 1, and a step and a pass that the graph dropped have no pass of the device.
 TEST(GraphicsTest, DescribesTheRenderGraphThatCompiledLast) {
     using RenderGraph = haylen::graphics::RenderGraph;
     test::LuaFixture fixture;
@@ -74,10 +74,12 @@ TEST(GraphicsTest, DescribesTheRenderGraphThatCompiledLast) {
     graph.read(present, graph.writeColor(draw, scene));
     static_cast<void>(graph.writeColor(present, output));
     static_cast<void>(graph.writeColor(idle, graph.createImage("unused", {.width = 16, .height = 16})));
+    graph.addStep("step", [](const RenderGraph&) {});
     graph.compile();
     fixture.runLua("graph = require('haylen.graphics').renderGraph()");
 
-    EXPECT_EQ(fixture.lua("return #graph.passes .. ' ' .. graph.passes[1].name .. ' ' .. graph.passes[1].devicePass .. ' ' .. graph.passes[2].devicePass .. ' ' .. tostring(graph.passes[3].devicePass)"), "3 draw 1 2 nil");
+    EXPECT_EQ(fixture.lua("return #graph.passes .. ' ' .. graph.passes[1].name .. ' ' .. graph.passes[1].devicePass .. ' ' .. graph.passes[2].devicePass .. ' ' .. tostring(graph.passes[3].devicePass)"), "4 draw 1 2 nil");
+    EXPECT_EQ(fixture.lua("return tostring(graph.passes[3].step) .. ' ' .. tostring(graph.passes[4].step) .. ' ' .. tostring(graph.passes[4].devicePass)"), "false true nil");
     EXPECT_EQ(fixture.lua("local scene = graph.images[2] return scene.name .. ' ' .. scene.width .. 'x' .. scene.height .. ' ' .. scene.format .. ' ' .. tostring(scene.imported) .. ' ' .. tostring(scene.memoryless) .. ' ' .. scene.deviceImage"), "scene 16x16 rgba8 false false 1");
     EXPECT_EQ(fixture.lua("return tostring(graph.images[1].imported) .. ' ' .. tostring(graph.images[3].deviceImage)"), "true nil");
     EXPECT_EQ(fixture.lua("return graph.devicePasses .. ' ' .. graph.deviceImages .. ' ' .. graph.imageBytes .. ' ' .. graph.deviceImageBytes"), "2 1 1024 1024");

@@ -5,6 +5,8 @@
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/FrameTarget.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/Viewport.hpp"
 
 namespace haylen::graphics {
@@ -30,13 +32,18 @@ bool ContractFrameSource::readsScreen() const {
     return client.readsScreen();
 }
 
-void ContractFrameSource::renderOffscreen(FrameComposer&, std::size_t entry) {
-    client.renderOffscreen(entry);
+void ContractFrameSource::addOffscreenPasses(FrameComposer& composer, std::size_t entry) {
+    composer.getRenderGraph().addStep("haylen-source-offscreen", [this, entry](const RenderGraph&) { client.renderOffscreen(entry); });
 }
 
-void ContractFrameSource::composite(FrameComposer&, std::size_t entry, const FramePass& pass) {
-    const FrameSourceClient::PassKind kind = pass.kind == FramePass::Kind::Image ? FrameSourceClient::PassKind::Image : FrameSourceClient::PassKind::Swapchain;
-    client.composite(entry, {.kind = kind, .destination = pass.destination, .transparent = pass.transparent, .samples = static_cast<std::uint32_t>(pass.samples), .bounds = pass.bounds});
+void ContractFrameSource::addCompositePasses(FrameComposer&, std::size_t entry, FrameTarget& target) {
+    // clang-format off
+    target.addPass("haylen-source-composite", [this, entry, &target](const RenderGraph&) {
+        const FramePass& pass = target.getPass();
+        const FrameSourceClient::PassKind kind = pass.kind == FramePass::Kind::Image ? FrameSourceClient::PassKind::Image : FrameSourceClient::PassKind::Swapchain;
+        client.composite(entry, {.kind = kind, .destination = pass.destination, .transparent = pass.transparent, .samples = static_cast<std::uint32_t>(pass.samples), .bounds = pass.bounds});
+    });
+    // clang-format on
 }
 
 void ContractFrameSource::endFrame() noexcept {

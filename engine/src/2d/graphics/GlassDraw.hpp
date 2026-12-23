@@ -1,11 +1,11 @@
 #pragma once
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 
 #include "2d/graphics/BlurDraw2D.hpp"
+#include "2d/graphics/GraphImage2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -13,7 +13,7 @@
 
 namespace haylen::graphics2d {
 
-// One glass as the frame draws it: its look, the index of its shape among the glass shapes of the frame, or the triangles of its polygon with how they shade, the corners in units of its canvas of what it reads, its shape with the reach of its refraction, the largest radius of its blur and the reach of its refraction in pixels of its destination, its progressive blur when it has one, and the images of glass it renders through. Once the image behind it is ready, it holds the pixels of its destination that it reads.
+// One glass as the frame draws it: its look, the index of its shape among the glass shapes of the frame, or the triangles of its polygon with how they shade, the corners in units of its canvas of what it reads, its shape with the reach of its refraction, the largest radius of its blur and the reach of its refraction in pixels of its destination, and its progressive blur when it has one. Once the passes that make the image behind it are planned, it holds that image, which has the size of the destination, and the pixels of it that it reads.
 struct GlassDraw {
     // The feature of the glass program that draws the triangles of a polygon.
     static constexpr std::uint8_t kPolygonFeature = 1;
@@ -37,7 +37,7 @@ struct GlassDraw {
     float blurPixels = 0.0F;
     float refractionPixels = 0.0F;
     std::optional<BlurDraw2D> progressive{};
-    std::size_t targets = 0;
+    GraphImage2D behind{};
     math::Rect2D read{};
     bool ready = false;
 };

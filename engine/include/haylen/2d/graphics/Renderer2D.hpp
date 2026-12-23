@@ -57,7 +57,7 @@ class JobSystem;
 namespace haylen::graphics {
 class Device;
 class FrameComposer;
-struct FramePass;
+class FrameTarget;
 } // namespace haylen::graphics
 
 namespace haylen::lighting2d {
@@ -441,8 +441,8 @@ class Renderer2D final : public graphics::FrameSource {
     void prepare(graphics::FrameComposer& composer) override;
     void upload(graphics::FrameComposer& composer) override;
     [[nodiscard]] bool readsScreen() const override;
-    void renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) override;
-    void composite(graphics::FrameComposer& composer, std::size_t entry, const graphics::FramePass& pass) override;
+    void addOffscreenPasses(graphics::FrameComposer& composer, std::size_t entry) override;
+    void addCompositePasses(graphics::FrameComposer& composer, std::size_t entry, graphics::FrameTarget& target) override;
     void endFrame() noexcept override;
     void reportStats(debug::Counters& counters) const override;
 

@@ -33,10 +33,11 @@ class JobSystem;
 namespace haylen::graphics {
 
 class FrameSource;
+class FrameTarget;
 class GpuAlgorithms;
 class ScreenCanvas;
 
-// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, presents the frame through its presenter and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
+// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, runs the render graph that the passes of each entry, the captures and the screen join, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, presents the frame through its presenter and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
 class FrameComposer final : public debug::StatsSource {
   public:
     // The passes and draw calls that the composer itself made in the last frame: captures, the swapchain pass, the screen image and the outputs.
@@ -94,7 +95,7 @@ class FrameComposer final : public debug::StatsSource {
     FrameComposer(const FrameComposer&) = delete;
     FrameComposer& operator=(const FrameComposer&) = delete;
 
-    // Sources take part in the frames that begin while they are added, in the order they were added. A source removed while the frame renders, such as a source of a plugin whose owner ended inside a call of the frame, gets no call and draws no entry from then on.
+    // Sources take part in the frames that begin while they are added, in the order they were added. A source removed while the frame renders, such as a source of a plugin whose owner ended inside a call of the frame, gets no call and none of its passes draws from then on.
     void addSource(FrameSource& source);
     void removeSource(FrameSource& source) noexcept;
 
@@ -131,14 +132,17 @@ class FrameComposer final : public debug::StatsSource {
     // Drops the reads of the screen that have not answered, such as when the app stops.
     void cancelScreenReads() noexcept;
 
-    // The render graph of the frame, which the sources build while the app draws and up to their `upload`, and whose passes run before the passes of the entries, so an entry reads the images that they drew. The graph of the frame that drew last stays until the next frame begins drawing.
+    // The render graph of the frame, which holds every pass of its entries, its captures and its screen. A source adds passes inside the calls that the composer makes to it, up to its `upload`, which run before the passes of the entries, so an entry reads the images that they drew, and then the passes of each entry as the composer asks. The composer drops the functions of those passes when the source leaves. Code outside a source that adds a pass while the app draws keeps what the functions of the pass use until the frame ended. The graph of the frame that drew last stays until the next frame begins drawing.
     [[nodiscard]] RenderGraph& getRenderGraph() noexcept;
     [[nodiscard]] const RenderGraph& getRenderGraph() const noexcept;
 
     // The pixels of a texture that the frame writes along with the dynamic textures, such as a shadow atlas, which stay valid until the frame ends.
     void addImageWrite(const gpu::Device::ImageWrite& write);
 
-    // Begins and ends a pass for a source, which keeps the count of the passes of the frame and ends a pass left open when the frame fails.
+    // Adds the step that makes the mip levels of a render target from what the version of its image holds, for a target whose texture keeps them.
+    void addMipmaps(const RenderTarget& target, RenderGraph::Resource drawn);
+
+    // Begins and ends a pass inside a step of the render graph, which keeps the count of the passes of the frame and ends a pass left open when the frame fails.
     void beginPass(const gpu::Device::PassDesc& desc);
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
@@ -155,7 +159,7 @@ class FrameComposer final : public debug::StatsSource {
     // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that is dropped or that fails before them draws none of them. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
 
-    // Begins and ends a compute pass for a source, which ends a compute pass left open when the frame fails.
+    // Begins and ends a compute pass inside a step of the render graph, which ends a compute pass left open when the frame fails.
     void beginComputePass(std::string_view label);
     void endComputePass();
     [[nodiscard]] bool isComputePassOpen() const noexcept;
@@ -220,19 +224,27 @@ class FrameComposer final : public debug::StatsSource {
     void renderJoined();
     void runImagePasses();
     void runDispatches();
-    void renderOffscreen();
-    void renderCapture(std::size_t index);
-    void renderScreen(bool transparent);
-    void drawWindow();
+    void buildGraph();
+    void addCapture(std::size_t index);
+    void addScreen(bool transparent);
+    void addWindow(const RenderGraph::Resource* screen);
+    [[nodiscard]] FramePass makeWindowPass() const noexcept;
+    void copyScreen(const FramePass& pass);
+    void copyRead(const FramePass& pass);
     void drawImageInto(const RenderTarget& image, int surface, math::Vec2 size, math::Color clear, bool transparent, std::string_view label);
     [[nodiscard]] const RenderTarget* findHandedImage(std::uint64_t image) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getScreenFormat() const noexcept;
     void keepSpareImages(math::Vec2 size);
     void present();
     void renderPresentations();
-    void compositeEntries(std::size_t destination, const FramePass& pass);
-    [[nodiscard]] FramePass makeImagePass(const RenderTarget& image, bool transparent) const;
-    void beginImagePass(const RenderTarget& image, math::Color clear);
+
+    // Clears a destination in a pass of its own, which the passes of its entries join.
+    [[nodiscard]] FrameTarget& addTarget(std::string_view name, RenderGraph::Resource image, const FramePass& pass, math::Color clear);
+    [[nodiscard]] FrameTarget& addImageTarget(std::string_view name, const RenderTarget& image, bool transparent, math::Color clear, std::size_t destination);
+    void compositeEntries(FrameTarget& target);
+
+    // Has the source of the entry add its passes through the function.
+    template <typename Add> void addSourcePasses(std::size_t entry, Add add);
     void copy(const RenderTarget& image, const math::Rect2D& area, const FramePass& pass, bool over, Texture::Filter filter);
     [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
     void pushPendingGroups();

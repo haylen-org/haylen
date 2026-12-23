@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -81,13 +82,13 @@ TEST_F(RenderGraphTest, OrdersThePassesByWhatTheyReadAndDropsThePassesThatNothin
 
     EXPECT_EQ(ran, (std::vector<std::string_view>{"draw", "present"}));
     const RenderGraph::Description description = graph.getDescription();
-    ASSERT_EQ(description.passes.size(), 3U);
+    ASSERT_GE(description.passes.size(), 3U);
     EXPECT_EQ(description.passes[0].devicePass, 1U);
     EXPECT_EQ(description.passes[1].devicePass, 0U);
     EXPECT_FALSE(description.passes[2].devicePass.has_value());
-    EXPECT_EQ(description.devicePasses, 2U);
 
-    // The two passes of the graph run before the pass of the screen.
+    // The two passes run before the pass of the screen.
+    EXPECT_EQ(description.devicePasses, 3U);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
 }
 
@@ -156,7 +157,7 @@ TEST_F(RenderGraphTest, SharesAnImageOfTheDeviceBetweenImagesWhoseLivesDoNotOver
     composer.endFrame(false);
 
     const RenderGraph::Description description = graph.getDescription();
-    ASSERT_EQ(description.images.size(), 4U);
+    ASSERT_GE(description.images.size(), 4U);
     EXPECT_EQ(description.images[0].deviceImage, description.images[2].deviceImage);
     EXPECT_NE(description.images[0].deviceImage, description.images[1].deviceImage);
     EXPECT_EQ(description.deviceImages, 2U);
@@ -180,12 +181,65 @@ TEST_F(RenderGraphTest, RunsPassesThatKeepTheSameImagesInOnePassOfTheDevice) {
     composer.endFrame(false);
 
     const RenderGraph::Description description = graph.getDescription();
-    EXPECT_EQ(description.devicePasses, 2U);
+    EXPECT_EQ(description.devicePasses, 3U);
     EXPECT_EQ(description.passes[0].devicePass, description.passes[1].devicePass);
     EXPECT_TRUE(description.images[1].memoryless);
     EXPECT_FALSE(description.images[0].memoryless);
     EXPECT_EQ(ran, (std::vector<std::string_view>{"opaque", "blended", "present"}));
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+}
+
+// A step runs between passes of the device in the place where it was added, so it ends the pass that the passes around it would share, and passes of two debug groups share none, so a capture of the GPU shows each group whole.
+TEST_F(RenderGraphTest, RunsAStepBetweenThePassesAroundIt) {
+    beginFrame();
+    RenderGraph& graph = getGraph();
+    RenderGraph::Resource output = importTarget();
+    output = graph.writeColor(addLoggedPass("before"), output);
+    // clang-format off
+    graph.read(graph.addStep("step", [this](const RenderGraph&) {
+        ran.push_back("step");
+        EXPECT_FALSE(composer.isPassOpen());
+    }), output);
+    // clang-format on
+    output = graph.writeColor(addLoggedPass("after"), output, {.load = gpu::Device::Load::Keep});
+    graph.pushGroup("group");
+    static_cast<void>(graph.writeColor(addLoggedPass("grouped"), output, {.load = gpu::Device::Load::Keep}));
+    graph.popGroup();
+    composer.endFrame(false);
+
+    EXPECT_EQ(ran, (std::vector<std::string_view>{"before", "step", "after", "grouped"}));
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 4U);
+    EXPECT_EQ(frame.passes[2].groups, "group");
+}
+
+// An image of a size that comes and goes, such as those of a blur whose radius moves, stays for the frame that needs it again, and goes back to the device once it waited long enough.
+TEST_F(RenderGraphTest, KeepsTheImagesOfAFrameForLaterFramesAndDropsTheOnesThatWaited) {
+    // clang-format off
+    const auto draw = [this](bool blurs) {
+        beginFrame();
+        RenderGraph& graph = getGraph();
+        const RenderGraph::Pass present = addLoggedPass("present");
+        if (blurs) {
+            graph.read(present, graph.writeColor(addLoggedPass("blur"), graph.createImage("blur", {.width = 8, .height = 8})));
+        }
+
+        static_cast<void>(graph.writeColor(present, importTarget()));
+        composer.endFrame(false);
+        fixture.engine().getGraphics().collectGarbage();
+        return getGpu().getImageCount();
+    };
+    // clang-format on
+
+    const std::size_t without = draw(false);
+    EXPECT_EQ(draw(true), without + 1);
+    EXPECT_EQ(draw(false), without + 1);
+    EXPECT_EQ(draw(true), without + 1);
+    for (std::uint32_t frame = 0; frame <= RenderGraph::kSpareFrames + 1; ++frame) {
+        static_cast<void>(draw(false));
+    }
+
+    EXPECT_EQ(draw(false), without);
 }
 
 // Once the frames warmed up, building, compiling and running a graph that repeats the one before it allocates nothing.

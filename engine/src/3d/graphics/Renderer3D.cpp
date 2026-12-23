@@ -94,6 +94,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/FrameTarget.hpp"
 #include "haylen/graphics/GizmoView.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -12131,12 +12132,19 @@ bool Renderer3D::readsScreen() const {
     return false;
 }
 
-// The passes of a view stand in the debug groups of its steps inside the group of the view, and each effect in a group of its name, so a capture of the GPU shows the frame of 3D by its parts.
-void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) {
-    if (entry >= State::kTransitionEntry) {
-        return;
+// The passes of a view depend on what its draws find as they run, such as the pipelines that still compile, so they run in one step of the render graph.
+void Renderer3D::addOffscreenPasses(graphics::FrameComposer& composer, std::size_t entry) {
+    if (entry < State::kTransitionEntry) {
+        composer.getRenderGraph().addStep("haylen-view3d", [this, &composer, entry](const graphics::RenderGraph&) { renderView(composer, entry); });
     }
+}
 
+void Renderer3D::addCompositePasses(graphics::FrameComposer&, std::size_t entry, graphics::FrameTarget& target) {
+    target.addPass("haylen-composite3d", [this, entry, &target](const graphics::RenderGraph&) { composite(entry, target.getPass()); });
+}
+
+// The passes of a view stand in the debug groups of its steps inside the group of the view, and each effect in a group of its name, so a capture of the GPU shows the frame of 3D by its parts.
+void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry) {
     State::View& view = state->views[entry];
     if (view.picks) {
         composer.pushDebugGroup("haylen-pick3d");
@@ -12373,7 +12381,7 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
 }
 
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
-void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const graphics::FramePass& pass) {
+void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
     State& current = *state;
     if (entry >= State::kLensEntry) {
         current.compositeLens(current.lenses[entry - State::kLensEntry], pass);

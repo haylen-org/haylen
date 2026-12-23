@@ -575,16 +575,18 @@ int GraphicsBinding::depthRange(lua_State* L) {
     return 1;
 }
 
-// The graph of the frame that drew last, which the drawing of the next frame builds again, so an update reads it whole. Passes and images of the device count from 1, and a pass that the graph dropped has no pass of the device.
+// The graph of the frame that drew last, which the drawing of the next frame builds again, so an update reads it whole. Passes and images of the device count from 1, and a step and a pass that the graph dropped have no pass of the device.
 int GraphicsBinding::renderGraph(lua_State* L) {
     const haylen::graphics::RenderGraph::Description description = lua::Runtime::getEngine(L).getFrameComposer().getRenderGraph().getDescription();
     lua_createtable(L, 0, 6);
     lua_createtable(L, static_cast<int>(description.passes.size()), 0);
     for (std::size_t index = 0; index < description.passes.size(); ++index) {
         const haylen::graphics::RenderGraph::Description::PassInfo& pass = description.passes[index];
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         lua::Stack::push(L, std::string_view(pass.name));
         lua_setfield(L, -2, "name");
+        lua::Stack::push(L, pass.step);
+        lua_setfield(L, -2, "step");
         if (pass.devicePass) {
             lua::Stack::push(L, static_cast<lua_Integer>(*pass.devicePass + 1));
             lua_setfield(L, -2, "devicePass");

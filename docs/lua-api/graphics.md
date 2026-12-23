@@ -191,7 +191,7 @@ Returns the description of the [render graph](../graphics/rendering.md#the-rende
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `passes` | table | Each pass in the order the renderers added it, with its `name` and the `devicePass` it runs in, which a pass whose images nothing reads lacks, since the graph dropped it. |
+| `passes` | table | Each pass in the order the renderers added it, with its `name`, whether it is a `step`, which is work that runs between the passes of the device, and the `devicePass` it runs in, which a step lacks and a pass whose images nothing reads lacks too, since the graph dropped it. |
 | `images` | table | Each image, with its `name`, `width`, `height`, `format`, whether it is `imported` from outside the frame, whether it is `memoryless`, which keeps nothing past its pass, and the `deviceImage` it takes, which images whose lives do not overlap share. |
 | `devicePasses` | integer | The passes of the device that the passes of the graph run in. |
 | `deviceImages` | integer | The images of the device that the images of the graph take. |
@@ -206,7 +206,7 @@ scene.push({
     update = function(self, dt)
         local graph = graphics.renderGraph()
         for _, pass in ipairs(graph.passes) do
-            print(pass.name, pass.devicePass or 'dropped')
+            print(pass.name, pass.devicePass or (pass.step and 'step' or 'dropped'))
         end
         print(graph.deviceImageBytes .. ' of ' .. graph.imageBytes .. ' bytes')
     end,
