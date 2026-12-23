@@ -1134,8 +1134,8 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The capacity and the gravity of the rain run from 0 to 1000000.` | A `capacity` or a `gravity` out of its range. |
 | `The radius of the rain runs from 1 to 16 samples.` | A `radius` out of its range. |
 | `The rain needs a grid whose sides are longer than two of its radii.` | A grid too small for the `radius`. |
-| `The drops of the rain take at least one step each and up to 4294967296 together.` | Too many `drops` times `steps`. |
-| `The passes of the slides are from 0 on and work on up to 4294967296 heights together.` | Too many `passes` for the grid. |
+| `The drops of a rain with the radius <radius> take at least one step each and up to <count> together.` | Too many `drops` times `steps`, which take up to 67108864 together with a `radius` up to 3 and fewer with a wider one. |
+| `The passes of the slides are from 0 on and work on up to 536870912 heights together.` | Too many `passes` for the grid. |
 | `The angle of rest of the slides runs from 0 to a quarter turn, and their rate from above 0 to 1.` | A `restAngle` or a `rate` out of its range. |
 | `A scatter stands on a "mesh" or on a "ground", one of the two.` | Both of them, or neither. |
 | `The "<option>" option takes a function or a noise table.` | A `densityMap` or a `biome` of another type. |

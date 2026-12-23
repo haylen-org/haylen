@@ -209,15 +209,21 @@ void Erosion3D::check(const Grid& grid, const Rain& rain) {
         throw std::invalid_argument("The rain needs a grid whose sides are longer than two of its radii.");
     }
 
-    if (rain.drops < 0 || rain.steps < 1 || static_cast<double>(rain.drops) * static_cast<double>(rain.steps) > kMaxSteps) {
-        throw std::invalid_argument(std::format("The drops of the rain take at least one step each and up to {:.0f} together.", kMaxSteps));
+    const double mostSteps = getMaxRainSteps(rain.radius);
+    if (rain.drops < 0 || rain.steps < 1 || static_cast<double>(rain.drops) * static_cast<double>(rain.steps) > mostSteps) {
+        throw std::invalid_argument(std::format("The drops of a rain with the radius {} take at least one step each and up to {:.0f} together.", rain.radius, mostSteps));
     }
+}
+
+// A hole of the radius 8 takes about three times as long as one of the radius 3, and one of the radius 16 about five times.
+double Erosion3D::getMaxRainSteps(int radius) noexcept {
+    return std::floor(kMaxRainSteps / static_cast<double>(1 + radius / 4));
 }
 
 void Erosion3D::check(const Grid& grid, const Slides& slides) {
     const double samples = static_cast<double>(grid.width) * static_cast<double>(grid.depth);
-    if (slides.passes < 0 || static_cast<double>(slides.passes) * samples > kMaxSteps) {
-        throw std::invalid_argument(std::format("The passes of the slides are from 0 on and work on up to {:.0f} heights together.", kMaxSteps));
+    if (slides.passes < 0 || static_cast<double>(slides.passes) * samples > kMaxSlideSamples) {
+        throw std::invalid_argument(std::format("The passes of the slides are from 0 on and work on up to {:.0f} heights together.", kMaxSlideSamples));
     }
 
     if (!(slides.restAngle >= 0.0F && slides.restAngle < math::Math::kHalfPi) || !(slides.rate > 0.0F && slides.rate <= 1.0F)) {

@@ -503,8 +503,8 @@ The generators have their own costs:
 | A voxel volume | 2 bytes for each voxel of a chunk with a block, so 8 KB for a chunk of 16. |
 | Caves and veins of ore | One noise for each voxel of the box, so a world of 256 by 60 by 256 voxels belongs in `fillVeinsAsync`. The frame that takes the result only moves the chunks that changed. |
 | The mesh of a chunk | Its voxels, and triangles only for the outside of the world. |
-| Rain | The drops times their steps, whatever the size of the grid, in one job. |
-| Slides | The heights of the grid times the passes. |
+| Rain | The drops times their steps, whatever the size of the grid, in one job, and more for a wide `radius`. A million drops of 32 steps took about 2 seconds on an Apple silicon Mac, and one call takes twice as many. |
+| Slides | The heights of the grid times the passes. 20 passes over 1024 by 1024 heights took about 0.15 seconds. |
 | A scatter | The draws, which are the things for `'random'` and the area over the square of the `spacing` times the `attempts` for `'poisson'`. Each thing takes 64 bytes. |
 | A tree in its crown | The points of the crown times the wood near each one. A crown of 600 points took 1.5 milliseconds on an Apple silicon Mac, and one of 3000 points took 21. |
 | An L-system | The length of its last text, which grows with every round as a power. |

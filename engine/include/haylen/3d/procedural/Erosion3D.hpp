@@ -50,10 +50,12 @@ class Erosion3D final {
         std::vector<float> settled{};
     };
 
-    // The most samples of a grid, and the most steps that all drops or all passes take together, each drop or sample one a step.
     static constexpr std::size_t kMaxSamples = std::size_t{1} << 24;
-    static constexpr double kMaxSteps = 4294967296.0;
     static constexpr int kMaxRadius = 16;
+
+    // The most steps that all drops take together, and the most samples that all passes of the slides visit together, each of which bounds a call to a few seconds. A drop that digs wide holes takes longer for a step, so `getMaxRainSteps` lowers the first one for a wide radius.
+    static constexpr double kMaxRainSteps = 67108864.0;
+    static constexpr double kMaxSlideSamples = 536870912.0;
 
     // The farthest height from 0, in meters and in spacings, and the most capacity and gravity of the rain.
     static constexpr double kMaxHeight = 1e9;
@@ -61,7 +63,7 @@ class Erosion3D final {
 
     Erosion3D() = delete;
 
-    // Changes the heights in place. Throws `std::invalid_argument` for a grid smaller than 2 by 2 samples or larger than `kMaxSamples`, another count of heights, a height farther from 0 than `kMaxHeight`, or a value out of its range, before it changes anything.
+    // Changes the heights in place. Throws `std::invalid_argument` for a grid smaller than 2 by 2 samples or larger than `kMaxSamples`, more work than the rain or the slides take, another count of heights, a height farther from 0 than `kMaxHeight`, or a value out of its range, before it changes anything.
     static Marks erode(std::span<float> heights, const Grid& grid, const Options& options);
 
   private:
@@ -70,6 +72,7 @@ class Erosion3D final {
     static void check(std::span<const float> heights, const Grid& grid);
     static void check(const Grid& grid, const Rain& rain);
     static void check(const Grid& grid, const Slides& slides);
+    [[nodiscard]] static double getMaxRainSteps(int radius) noexcept;
     static void slide(std::span<float> heights, const Grid& grid, const Slides& slides);
 };
 
