@@ -155,7 +155,29 @@ class ShaderTest : public ::testing::Test {
     static constexpr std::size_t kGuaranteedStageTextures = 16;
     static constexpr std::size_t kGuaranteedTextures = 32;
     static constexpr std::size_t kGuaranteedAttributes = 16;
-    static constexpr std::array<std::string_view, 2> kStageNames{"vertex", "fragment"};
+    static constexpr std::array<std::string_view, 3> kStageNames{"vertex", "fragment", "compute"};
+
+    // The packages whose compute programs bind more storage buffers than `Device::kMinStorageBuffers`, with how many, which the engine runs only on a device that reads as many.
+    static constexpr std::array<std::pair<std::string_view, std::size_t>, 5> kComputeStorages{{{"culling3d", 5}, {"fluid3d", 5}, {"metaballs3d", 6}, {"particles3d", 5}, {"pathtrace3d", gpu::Device::kMaxStorageBuffers}}};
+
+    // The first promise of every device whose programs read storage buffers that a reflection passes, or an empty text when it fits them all: the storage buffers of each stage and, as WebGPU guarantees them, its textures and samplers.
+    [[nodiscard]] static std::string findPassedStoragePromise(std::string_view package, const graphics::ShaderPackage::Layout& reflection) {
+        const auto asked = std::ranges::find(kComputeStorages, package, &std::pair<std::string_view, std::size_t>::first);
+        constexpr std::size_t kLeast = gpu::Device::kMinStorageBuffers;
+        const std::array<std::size_t, 3> most{kLeast, kLeast, asked != kComputeStorages.end() ? asked->second : kLeast};
+        for (std::uint8_t stage = 0; stage < kStageNames.size(); ++stage) {
+            const auto buffers = static_cast<std::size_t>(std::ranges::count(reflection.storageBuffers, stage, &graphics::ShaderPackage::StorageBuffer::stage));
+            const auto textures = static_cast<std::size_t>(std::ranges::count(reflection.textures, stage, &graphics::ShaderPackage::Texture::stage));
+            const auto samplers = static_cast<std::size_t>(std::ranges::count(reflection.samplers, stage, &graphics::ShaderPackage::Sampler::stage));
+            if (buffers > most.at(stage)) {
+                return std::format("its {} stage binds {} storage buffers, past {}", kStageNames.at(stage), buffers, most.at(stage));
+            }
+            if (textures > kGuaranteedStageTextures || samplers > kGuaranteedStageTextures) {
+                return std::format("its {} stage binds {} textures and {} samplers, past {} of each", kStageNames.at(stage), textures, samplers, kGuaranteedStageTextures);
+            }
+        }
+        return {};
+    }
 
     // The first guarantee of OpenGL ES 3.0 and WebGL2 that a reflection passes, or an empty text when it fits them all.
     [[nodiscard]] static std::string findPassedGuarantee(const graphics::ShaderPackage::Layout& reflection) {
@@ -472,8 +494,8 @@ TEST_F(ShaderTest, ReadsAndKeepsComputePrograms) {
     EXPECT_EQ(readError(test::ShaderPackages::write(contents)), Problem::Stage);
 }
 
-// Every program of the engine, of 2D and of 3D, fits what OpenGL ES 3.0 and WebGL2 guarantee every device in the code of the targets without storage buffers, so each links on the smallest device of those APIs. The shader language keeps every uniform in a block, so the blocks and the textures of the reflection hold what a program reads.
-TEST_F(ShaderTest, EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee) {
+// Every program of the engine, of 2D and of 3D, fits what the smallest device of its target promises, so each links there: what OpenGL ES 3.0 and WebGL2 guarantee in the code of the targets without storage buffers, and `Device::kMinStorageBuffers` with the textures and samplers of WebGPU in the others. The shader language keeps every uniform in a block, and a reflection holds every binding that a stage declares, read or not.
+TEST_F(ShaderTest, EveryProgramOfTheEngineFitsTheSmallestDeviceOfItsTarget) {
     std::vector<std::vector<std::uint8_t>> packages;
     for (const std::span<const std::uint8_t> embedded : {core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getFieldShader(), core::EmbeddedFiles::getProgressiveShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader(), core::EmbeddedFiles::getStreamShader(), core::EmbeddedFiles::getTexelsShader()}) {
         packages.emplace_back(embedded.begin(), embedded.end());
@@ -493,12 +515,8 @@ TEST_F(ShaderTest, EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee) {
         for (const graphics::ShaderPackage::Program& program : package->getPrograms()) {
             for (const graphics::ShaderPackage::Code& code : program.codes) {
                 const graphics::ShaderPackage::Layout& layout = package->getLayouts().at(code.layout);
-                if (!layout.storageBuffers.empty()) {
-                    continue;
-                }
-
-                const std::string passed = findPassedGuarantee(layout);
-                EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than OpenGL ES 3.0 and WebGL2 guarantee: " << passed << ".";
+                const std::string passed = layout.storageBuffers.empty() ? findPassedGuarantee(layout) : findPassedStoragePromise(package->getName(), layout);
+                EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than the smallest device of its target promises: " << passed << ".";
             }
             ++programs;
         }
