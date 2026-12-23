@@ -2,6 +2,10 @@
 
 struct lua_State;
 
+namespace haylen::physics2d {
+class Body2D;
+}
+
 namespace haylen::lua::physics2d {
 
 // Installs the function of `haylen.physics2d` that finds the body of a `body2d` component, which builds in the physics world of the world of its tree.
@@ -14,6 +18,9 @@ class BodyComponent2DBinding final {
 
     // Keeps the physics world object at the index for the bodies of the components that build in its world.
     static void addWorld(lua_State* L, int index);
+
+    // Pushes the body, or nil once it is gone or while Lua holds no object of its physics world.
+    static void pushBody(lua_State* L, const haylen::physics2d::Body2D& body);
 
   private:
     // The physics world objects of the state, by the address of their world, held weakly, so a component hands out its body with the world object of its tree.

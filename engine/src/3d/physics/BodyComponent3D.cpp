@@ -13,6 +13,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/SensorEvent3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -34,6 +35,9 @@ void BodyComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::angularDamping>("angularDamping", {.flags = saved});
     type.field<&Settings::gravityScale>("gravityScale", {.flags = saved});
     type.field<&Settings::sensor>("sensor", {.flags = saved});
+    type.nested<&Settings::events, &Body::Events::contact>("contactEvents", {.flags = saved});
+    type.nested<&Settings::events, &Body::Events::hit>("hitEvents", {.flags = saved});
+    type.nested<&Settings::events, &Body::Events::sensor>("sensorEvents", {.flags = saved});
     type.field<&Settings::sync>("sync", {.flags = saved});
 }
 
@@ -48,6 +52,12 @@ std::optional<Body> BodyComponent3D::findBody(const nodes::Component& component)
     return entry.body;
 }
 
+BodyEvents3D::Signals& BodyComponent3D::getSignals(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return static_cast<Pool&>(place.pool).getSignals(place.index);
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> BodyComponent3D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
@@ -56,6 +66,7 @@ std::unique_ptr<nodes::ComponentPool> BodyComponent3D::createPool(nodes::NodeTre
 BodyComponent3D::Pool::Pool(const BodyComponent3D& bodyType, nodes3d::NodeTree3D& owner) noexcept : ComponentPool(bodyType), worlds(bodyType.worlds), clock(bodyType.clock), tree(owner) {}
 
 BodyComponent3D::Pool::~Pool() {
+    attach(nullptr);
     for (Entry& entry : entries) {
         release(entry);
     }
@@ -70,6 +81,7 @@ void BodyComponent3D::Pool::add(const nodes::Node& node) {
 void BodyComponent3D::Pool::remove(std::size_t index) {
     forget(index);
     release(entries[index]);
+    listenedCount -= entries[index].signals ? 1 : 0;
     const std::size_t last = entries.size() - 1;
     std::erase(pending, index);
     if (index != last) {
@@ -110,7 +122,7 @@ void BodyComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World> world = worlds->find(tree);
     if (world != attached) {
         releaseAll();
-        attached = world;
+        attach(world);
     }
 
     if (!world) {
@@ -121,6 +133,76 @@ void BodyComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     buildPending(world, batch);
     follow(batch);
     placeAwake(*world, batch);
+}
+
+BodyEvents3D::Signals& BodyComponent3D::Pool::getSignals(std::size_t index) {
+    Entry& entry = entries[index];
+    if (!entry.signals) {
+        entry.signals = std::make_shared<BodyEvents3D::Signals>();
+        ++listenedCount;
+    }
+
+    return *entry.signals;
+}
+
+void BodyComponent3D::Pool::attach(const std::shared_ptr<World>& world) {
+    if (attached) {
+        attached->removeStepHook(stepHook);
+    }
+
+    attached = world;
+    if (attached) {
+        stepHook = attached->addStepHook(World::StepPhase::After, [this](float) { report(); });
+    }
+}
+
+void BodyComponent3D::Pool::report() const {
+    if (listenedCount == 0) {
+        return;
+    }
+
+    using Kind = BodyEvents3D::Kind;
+    std::vector<Notice> notices;
+    const World& world = *attached;
+    for (const auto& [kind, contacts] : {std::pair(Kind::ContactBegin, &world.getContactBegins()), std::pair(Kind::ContactEnd, &world.getContactEnds()), std::pair(Kind::Hit, &world.getContactHits())}) {
+        for (const ContactEvent3D& contact : *contacts) {
+            collect(kind, contact, notices);
+        }
+    }
+
+    for (const auto& [kind, overlaps] : {std::pair(Kind::SensorBegin, &world.getSensorBegins()), std::pair(Kind::SensorEnd, &world.getSensorEnds())}) {
+        for (const SensorEvent3D& overlap : *overlaps) {
+            collect(kind, {.first = overlap.sensor, .second = overlap.visitor}, notices);
+        }
+    }
+
+    for (const Notice& notice : notices) {
+        (*notice.signals)[static_cast<std::size_t>(notice.event.kind)].emit(notice.event);
+    }
+}
+
+void BodyComponent3D::Pool::collect(BodyEvents3D::Kind kind, const ContactEvent3D& contact, std::vector<Notice>& notices) const {
+    collectSide(kind, contact, notices);
+
+    ContactEvent3D turned = contact;
+    std::swap(turned.first, turned.second);
+    turned.normal = -contact.normal;
+    collectSide(kind, turned, notices);
+}
+
+void BodyComponent3D::Pool::collectSide(BodyEvents3D::Kind kind, const ContactEvent3D& contact, std::vector<Notice>& notices) const {
+    const auto found = byBody.find(contact.first.getId());
+    if (found == byBody.end()) {
+        return;
+    }
+
+    const std::shared_ptr<BodyEvents3D::Signals>& signals = entries[found->second].signals;
+    if (!signals || (*signals)[static_cast<std::size_t>(kind)].size() == 0) {
+        return;
+    }
+
+    const auto other = byBody.find(contact.second.getId());
+    notices.push_back({.signals = signals, .event = {.kind = kind, .contact = contact, .node = other != byBody.end() ? entries[other->second].node : nodes3d::Node3D()}});
 }
 
 void BodyComponent3D::Pool::releaseAll() {
@@ -204,7 +286,7 @@ void BodyComponent3D::Pool::build(std::size_t index, const std::shared_ptr<World
     }
 
     try {
-        const Body::Options options{.type = settings.type, .shape = world->getBackend().createShape(shapeOptions), .position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation(), .mass = settings.mass, .linearDamping = settings.linearDamping, .angularDamping = settings.angularDamping, .gravityScale = settings.gravityScale, .friction = settings.friction, .restitution = settings.restitution, .sensor = settings.sensor};
+        const Body::Options options{.type = settings.type, .shape = world->getBackend().createShape(shapeOptions), .position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation(), .mass = settings.mass, .linearDamping = settings.linearDamping, .angularDamping = settings.angularDamping, .gravityScale = settings.gravityScale, .friction = settings.friction, .restitution = settings.restitution, .sensor = settings.sensor, .events = settings.events};
         entry.body = world->addBody(options);
     } catch (const std::invalid_argument& error) {
         throw std::invalid_argument("The body of the node \"" + entry.node.getPath() + "\" does not build. " + error.what());

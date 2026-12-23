@@ -10,6 +10,7 @@
 #include "2d/physics/AssemblyBinding.hpp"
 #include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/BodyComponent2DBinding.hpp"
+#include "2d/physics/BodyEvents2DBinding.hpp"
 #include "2d/physics/Character2DBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/DestructionBinding.hpp"
@@ -185,6 +186,7 @@ int Physics2DBinding::open(lua_State* L) {
     Senses2DBinding::addFunctions(L);
     CollisionShape2DBinding::addFunctions(L);
     BodyComponent2DBinding::addFunctions(L);
+    BodyEvents2DBinding::addFunctions(L);
     return 1;
 }
 
@@ -205,6 +207,7 @@ void Physics2DBinding::install(lua_State* L) {
     Senses2DBinding::install(L);
     TileCollision2DBinding::install(L);
     BodyComponent2DBinding::install(L);
+    BodyEvents2DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics2d", &lua::Binding::native<&open>);
 }
 

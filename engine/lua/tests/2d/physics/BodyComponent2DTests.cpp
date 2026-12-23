@@ -76,4 +76,25 @@ TEST_F(BodyComponent2DTest, FollowsNodesUntilTheirPhysicsWorldIsDestroyed) {
     EXPECT_EQ(lua("return tostring(physics2d.body(lift))"), "nil");
 }
 
+// A listener of the events of a body hears the other body with its node, the contact seen from its own body, and nothing once its connection ended.
+TEST_F(BodyComponent2DTest, TellsWhatItsBodyMeets) {
+    // clang-format off
+    fixture.runLua(R"(
+        plate = tree:add({name = 'plate', y = 200}):addComponent('body2d', {type = 'static', shape = 'box', size = {128, 32}})
+        crate = tree:add({name = 'crate', y = 160}):addComponent('body2d', {shape = 'box', size = {32, 32}})
+        meets, late = {}, 0
+        events = physics2d.bodyEvents(crate)
+        events:on('contactBegin', function(event)
+            local own = event.body == physics2d.body(crate) and event.other == physics2d.body(plate)
+            meets[#meets + 1] = string.format('%s %s %s', event.node.name, tostring(own), tostring(event.normal.y > 0.9 and #event.points > 0))
+        end)
+        events:on('contactBegin', function() late = late + 1 end):disconnect()
+    )");
+    // clang-format on
+    run(60);
+
+    EXPECT_EQ(lua("return table.concat(meets, ',') .. ' ' .. late .. ' ' .. tostring(events.component == crate)"), "plate true true 0 true");
+    EXPECT_NE(lua("events:on('contact', print)").find("unknown value 'contact'"), std::string::npos);
+}
+
 } // namespace haylen::lua::physics2d

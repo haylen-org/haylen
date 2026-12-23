@@ -108,4 +108,25 @@ TEST_F(VehicleComponent3DTest, DropsACrateOfNodes) {
     EXPECT_NE(lua("tree:add({}):addComponent('body3d', {sync = 'both'})").find("sync"), std::string::npos);
 }
 
+// A listener of the events of a body hears the other body with its node, the contact seen from its own body, and nothing once its connection ended.
+TEST_F(VehicleComponent3DTest, TellsWhatItsBodyMeets) {
+    // clang-format off
+    fixture.runLua(R"(
+        plate = tree:add({name = 'plate', position = {0, 2, 0}}):addComponent('body3d', {type = 'static', shape = 'box', size = {4, 1, 4}})
+        crate = tree:add({name = 'crate', position = {0, 3.2, 0}}):addComponent('body3d', {shape = 'box'})
+        meets, late = {}, 0
+        events = physics3d.bodyEvents(crate)
+        events:on('contactBegin', function(event)
+            local own = event.body == physics3d.body(crate) and event.other == physics3d.body(plate)
+            meets[#meets + 1] = string.format('%s %s %s', event.node.name, tostring(own), tostring(event.normal.y < -0.9 and #event.points > 0))
+        end)
+        events:on('contactBegin', function() late = late + 1 end):disconnect()
+    )");
+    // clang-format on
+    drive(60);
+
+    EXPECT_EQ(lua("return table.concat(meets, ',') .. ' ' .. late .. ' ' .. tostring(events.component == crate)"), "plate true true 0 true");
+    EXPECT_NE(lua("events:on('contact', print)").find("unknown value 'contact'"), std::string::npos);
+}
+
 } // namespace haylen::lua::physics3d

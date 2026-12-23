@@ -371,6 +371,7 @@ haylen_add_plugin_module(haylen.physics2d PLUGIN haylen.physics2d CLASS haylen::
   src/2d/physics/AssemblyBinding.cpp
   src/2d/physics/BodyBinding.cpp
   src/2d/physics/BodyComponent2DBinding.cpp
+  src/2d/physics/BodyEvents2DBinding.cpp
   src/2d/physics/BodyList2DBinding.cpp
   src/2d/physics/Character2DBinding.cpp
   src/2d/physics/CollisionShape2DBinding.cpp
@@ -505,6 +506,7 @@ haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::
   src/3d/physics/Articulation3DBinding.cpp
   src/3d/physics/Boat3DBinding.cpp
   src/3d/physics/BodyBinding.cpp
+  src/3d/physics/BodyEvents3DBinding.cpp
   src/3d/physics/BodyList3DBinding.cpp
   src/3d/physics/Cast3DBinding.cpp
   src/3d/physics/Chain3DBinding.cpp

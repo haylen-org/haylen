@@ -10,6 +10,7 @@
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/BodyEvents2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
@@ -160,6 +161,50 @@ TEST_F(BodyComponent2DTest, BuildsTheBodyThatItsPropertiesDescribe) {
     EXPECT_FLOAT_EQ(body->getMaterial().friction, 0.1F);
     EXPECT_FALSE(body->getEvents().hit);
     EXPECT_THROW(addBody({0.0F, 0.0F}, {{"category", core::Json::array({"enemy"})}}), std::invalid_argument);
+}
+
+// A body component hears the contacts and the sensors of its body from its own side with the node of the other body, a body that no component built has no node, and a slot that removes a node of the step leaves the other slots their events.
+TEST_F(BodyComponent2DTest, TellsWhatItsBodyMeets) {
+    using Kind = BodyEvents2D::Kind;
+    const nodes::Component plate = addBody({0.0F, 200.0F}, {{"type", "static"}, {"shape", "box"}, {"size", {128.0F, 32.0F}}});
+    const nodes::Component crate = addBody({0.0F, 160.0F}, {{"shape", "box"}, {"size", {32.0F, 32.0F}}});
+    const nodes::Component zone = addBody({0.0F, 176.0F}, {{"type", "static"}, {"shape", "box"}, {"size", {128.0F, 8.0F}}, {"sensor", true}});
+    const nodes::Component loose = addBody({400.0F, 280.0F});
+    nodes2d::Node2D plateNode = nodes2d::Node2D::from(plate.getNode());
+    std::vector<BodyEvents2D::Event> crateMeets;
+    std::vector<BodyEvents2D::Event> plateMeets;
+    std::vector<BodyEvents2D::Event> looseMeets;
+    std::vector<nodes2d::Node2D> visitors;
+    // clang-format off
+    BodyEvents2D(crate).onEvent(Kind::ContactBegin, [&crateMeets, &plateNode](const BodyEvents2D::Event& event) {
+        crateMeets.push_back(event);
+        plateNode.destroy();
+    });
+    BodyEvents2D(plate).onEvent(Kind::ContactBegin, [&plateMeets](const BodyEvents2D::Event& event) {
+        plateMeets.push_back(event);
+    });
+    BodyEvents2D(loose).onEvent(Kind::ContactBegin, [&looseMeets](const BodyEvents2D::Event& event) {
+        looseMeets.push_back(event);
+    });
+    BodyEvents2D(zone).onEvent(Kind::SensorBegin, [&visitors](const BodyEvents2D::Event& event) {
+        visitors.push_back(event.node);
+    });
+    // clang-format on
+
+    for (int step = 0; step < 60 && crateMeets.empty(); ++step) {
+        run(1);
+    }
+
+    ASSERT_EQ(crateMeets.size(), 1U);
+    ASSERT_EQ(plateMeets.size(), 1U);
+    EXPECT_EQ(plateMeets.front().node, crate.getNode());
+    EXPECT_GT(crateMeets.front().contact.normal.y, 0.9F);
+    EXPECT_LT(plateMeets.front().contact.normal.y, -0.9F);
+    ASSERT_EQ(looseMeets.size(), 1U);
+    EXPECT_FALSE(looseMeets.front().node.isValid());
+    ASSERT_EQ(visitors.size(), 1U);
+    EXPECT_EQ(visitors.front(), crate.getNode());
+    EXPECT_THROW(BodyEvents2D(tree->add({}).addComponent(nodes().getComponentTypes().find("sprite2d"))), std::invalid_argument);
 }
 
 } // namespace haylen::physics2d

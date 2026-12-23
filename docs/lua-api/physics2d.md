@@ -30,6 +30,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
 | [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
 | [`physics2d.body(component)`](#physics2dbodycomponent) | A [`Body2D`](#body2d) or `nil` | [The body2d component](#the-body2d-component) |
+| [`physics2d.bodyEvents(component)`](#physics2dbodyeventscomponent) | A [`BodyEvents2D`](#bodyevents2d) | [The body2d component](#the-body2d-component) |
 
 A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
 
@@ -98,6 +99,10 @@ local ball = tree:add({x = 100, y = 0}):addComponent('body2d', {shape = 'circle'
 
 Returns the [`Body2D`](#body2d) that a [`Component`](nodes.md#component) of the type `body2d` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a 2D node needs a component of the type "body2d".`.
 
+#### physics2d.bodyEvents(component)
+
+Returns the [`BodyEvents2D`](#bodyevents2d) of a [`Component`](nodes.md#component) of the type `body2d`, which hears what the body of the component meets. A component of another type raises `The events of a body need a component of the type "body2d".`.
+
 #### Body2d component properties
 
 The properties of the `body2d` component, which `node:addComponent('body2d', options)` takes and `component:set` changes. Lengths are in the world units of the tree, in the space of the node.
@@ -113,7 +118,7 @@ The properties of the `body2d` component, which `node:addComponent('body2d', opt
 | `category`, `mask` | list of strings or nil | the first category, every category | The names of the [categories](#categories) that the body belongs to and that it collides with. |
 | `group` | integer | `0` | The collision group, whose bodies always collide when it is positive and never when it is negative. |
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
-| `contactEvents`, `hitEvents`, `sensorEvents` | boolean | `true` | The events that the body raises. |
+| `contactEvents`, `hitEvents`, `sensorEvents` | boolean | `true` | The [events](#bodyevents2d) that the body raises. |
 | `linearDamping`, `angularDamping` | number | `0`, `0` | How fast the motion and the turn of the body slow down. |
 | `gravityScale` | number | `1` | How much gravity pulls the body. |
 | `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
@@ -1449,6 +1454,41 @@ world:reportNoise(thief.position, {range = 160, loudness = 0.8, source = thief})
 #### Senses2D
 
 A `Senses2D`, named `haylen.Senses2D` in messages, holds the sights, hearings and noises of one 2D world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
+
+## BodyEvents2D
+
+A `BodyEvents2D` hears the contacts and the sensors of the body that a `body2d` component built, seen from that body, so a node reacts to what it touches without looking for its body in every event of the world. The function [`physics2d.bodyEvents`](#physics2dbodyeventscomponent) returns it. It stays the same while the component lives, however often a change of its properties builds the body again.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local crate = node:addComponent('body2d', {shape = 'box'})
+physics2d.bodyEvents(crate):on('contactBegin', function(event)
+    print('Touched', event.node and event.node.name or 'the ground')
+end, {owner = self})
+```
+
+### BodyEvents2D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `component` | [Component](nodes.md#component) | read | The body component. |
+
+### bodyEvents:on(event, listener, options)
+
+Calls `listener` with one table for every event of the name `event`, and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end disconnects the listener. An unknown name raises an error that ends with `(unknown value '<name>')`.
+
+| Event | When it arrives | Switch of the component |
+| --- | --- | --- |
+| `contactBegin` | The body starts to touch another. | `contactEvents` |
+| `contactEnd` | The body stops touching another. | `contactEvents` |
+| `hit` | The body hits another faster than the hit speed of the world. | `hitEvents` |
+| `sensorBegin` | The body enters a sensor, or a body enters it when it is a sensor. | `sensorEvents` |
+| `sensorEnd` | The body leaves a sensor, or a body leaves it when it is a sensor. | `sensorEvents` |
+
+The table holds `body`, the [`Body2D`](#body2d) of the component, `other`, the body it met, and `node`, the node whose component built the other body, or `nil` for a body that the app added itself. The events of contacts also hold the fields of the [contact tables](#contact-tables), whose `normal` points from `body` toward `other`. A sensor event holds `firstShape` and `secondShape` besides the bodies. A body that is gone, such as one that a listener destroyed, arrives as `nil`.
+
+The listeners run inside `world:step()`, after the bodies moved, and may change nodes, components and bodies. The world gathers every event of a step before the first one runs, so an event of a body that a listener removed still arrives. The switches of either body raise a contact, as [contacts and events](#contacts-and-events) explains.
 
 ## BodyList2D
 
@@ -4460,6 +4500,7 @@ Invalid input raises Lua errors with these messages.
 
 | Message | Cause |
 | --- | --- |
+| `The events of a body need a component of the type "body2d".` | Raised by `physics2d.bodyEvents`, as its section explains. |
 | `The ignored pair <n> of the contact rules of a 2D physics world needs a category on each side.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
 | `The ignored groups <n> of the contact rules of a 2D physics world need a group other than 0 on each side.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |
 | `The material <n> of the contact rules of a 2D physics world needs a category on each side.` | A table written to `world.contactRules` breaks the rule that [contact rules](#contact-rules) describe. |

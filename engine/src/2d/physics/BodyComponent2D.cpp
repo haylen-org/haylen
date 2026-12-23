@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -57,6 +58,12 @@ std::optional<Body2D> BodyComponent2D::findBody(const nodes::Component& componen
     return entry.body;
 }
 
+BodyEvents2D::Signals& BodyComponent2D::getSignals(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return static_cast<Pool&>(place.pool).getSignals(place.index);
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
 std::unique_ptr<nodes::ComponentPool> BodyComponent2D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree));
@@ -65,6 +72,7 @@ std::unique_ptr<nodes::ComponentPool> BodyComponent2D::createPool(nodes::NodeTre
 BodyComponent2D::Pool::Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept : ComponentPool(bodyType), worlds(bodyType.worlds), categories(bodyType.categories), clock(bodyType.clock), tree(owner) {}
 
 BodyComponent2D::Pool::~Pool() {
+    attach(nullptr);
     for (Entry& entry : entries) {
         release(entry);
     }
@@ -79,6 +87,7 @@ void BodyComponent2D::Pool::add(const nodes::Node& node) {
 void BodyComponent2D::Pool::remove(std::size_t index) {
     forget(index);
     release(entries[index]);
+    listenedCount -= entries[index].signals ? 1 : 0;
     const std::size_t last = entries.size() - 1;
     std::erase(pending, index);
     if (index != last) {
@@ -122,7 +131,7 @@ void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World2D> world = worlds->find(tree);
     if (world != attached) {
         releaseAll();
-        attached = world;
+        attach(world);
     }
 
     if (!world) {
@@ -133,6 +142,77 @@ void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     buildPending(world, batch);
     follow(batch);
     placeAwake(*world, batch);
+}
+
+BodyEvents2D::Signals& BodyComponent2D::Pool::getSignals(std::size_t index) {
+    Entry& entry = entries[index];
+    if (!entry.signals) {
+        entry.signals = std::make_shared<BodyEvents2D::Signals>();
+        ++listenedCount;
+    }
+
+    return *entry.signals;
+}
+
+void BodyComponent2D::Pool::attach(const std::shared_ptr<World2D>& world) {
+    if (attached) {
+        attached->removeStepHook(stepHook);
+    }
+
+    attached = world;
+    if (attached) {
+        stepHook = attached->addStepHook(World2D::StepPhase::After, [this](float) { report(); });
+    }
+}
+
+void BodyComponent2D::Pool::report() const {
+    if (listenedCount == 0) {
+        return;
+    }
+
+    using Kind = BodyEvents2D::Kind;
+    std::vector<Notice> notices;
+    const World2D& world = *attached;
+    for (const auto& [kind, contacts] : {std::pair(Kind::ContactBegin, &world.getContactBegins()), std::pair(Kind::ContactEnd, &world.getContactEnds()), std::pair(Kind::Hit, &world.getContactHits())}) {
+        for (const ContactEvent2D& contact : *contacts) {
+            collect(kind, contact, notices);
+        }
+    }
+
+    for (const auto& [kind, overlaps] : {std::pair(Kind::SensorBegin, &world.getSensorBegins()), std::pair(Kind::SensorEnd, &world.getSensorEnds())}) {
+        for (const SensorEvent2D& overlap : *overlaps) {
+            collect(kind, {.first = overlap.sensor, .second = overlap.visitor, .firstShape = overlap.sensorShape, .secondShape = overlap.visitorShape}, notices);
+        }
+    }
+
+    for (const Notice& notice : notices) {
+        (*notice.signals)[static_cast<std::size_t>(notice.event.kind)].emit(notice.event);
+    }
+}
+
+void BodyComponent2D::Pool::collect(BodyEvents2D::Kind kind, const ContactEvent2D& contact, std::vector<Notice>& notices) const {
+    collectSide(kind, contact, notices);
+
+    ContactEvent2D turned = contact;
+    std::swap(turned.first, turned.second);
+    std::swap(turned.firstShape, turned.secondShape);
+    turned.normal = -contact.normal;
+    collectSide(kind, turned, notices);
+}
+
+void BodyComponent2D::Pool::collectSide(BodyEvents2D::Kind kind, const ContactEvent2D& contact, std::vector<Notice>& notices) const {
+    const auto found = byBody.find(contact.first.getId());
+    if (found == byBody.end()) {
+        return;
+    }
+
+    const std::shared_ptr<BodyEvents2D::Signals>& signals = entries[found->second].signals;
+    if (!signals || (*signals)[static_cast<std::size_t>(kind)].size() == 0) {
+        return;
+    }
+
+    const auto other = byBody.find(contact.second.getId());
+    notices.push_back({.signals = signals, .event = {.kind = kind, .contact = contact, .node = other != byBody.end() ? entries[other->second].node : nodes2d::Node2D()}});
 }
 
 void BodyComponent2D::Pool::releaseAll() {

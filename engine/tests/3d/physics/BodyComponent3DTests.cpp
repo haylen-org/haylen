@@ -7,8 +7,10 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/BodyEvents3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -134,6 +136,50 @@ TEST_F(BodyComponent3DTest, SyncsTheWayItsPropertyChooses) {
 
     nodes::Component ground = addBody({0.0F, 10.0F, 0.0F}, {{"type", "static"}});
     EXPECT_THROW(ground.set("sync", core::Variant::fromString("node")), std::invalid_argument);
+}
+
+// A body component hears the contacts and the sensors of its body from its own side with the node of the other body, a body that no component built has no node, and a slot that removes a node of the step leaves the other slots their events.
+TEST_F(BodyComponent3DTest, TellsWhatItsBodyMeets) {
+    using Kind = BodyEvents3D::Kind;
+    const nodes::Component plate = addBody({0.0F, 2.0F, 0.0F}, {{"type", "static"}, {"shape", "box"}, {"size", {4.0F, 1.0F, 4.0F}}});
+    const nodes::Component crate = addBody({0.0F, 3.2F, 0.0F}, {{"shape", "box"}, {"size", {1.0F, 1.0F, 1.0F}}});
+    const nodes::Component zone = addBody({0.0F, 2.8F, 0.0F}, {{"type", "static"}, {"shape", "box"}, {"size", {4.0F, 0.2F, 4.0F}}, {"sensor", true}});
+    const nodes::Component loose = addBody({20.0F, 0.6F, 0.0F});
+    nodes3d::Node3D plateNode = nodes3d::Node3D::from(plate.getNode());
+    std::vector<BodyEvents3D::Event> crateMeets;
+    std::vector<BodyEvents3D::Event> plateMeets;
+    std::vector<BodyEvents3D::Event> looseMeets;
+    std::vector<nodes3d::Node3D> visitors;
+    // clang-format off
+    BodyEvents3D(crate).onEvent(Kind::ContactBegin, [&crateMeets, &plateNode](const BodyEvents3D::Event& event) {
+        crateMeets.push_back(event);
+        plateNode.destroy();
+    });
+    BodyEvents3D(plate).onEvent(Kind::ContactBegin, [&plateMeets](const BodyEvents3D::Event& event) {
+        plateMeets.push_back(event);
+    });
+    BodyEvents3D(loose).onEvent(Kind::ContactBegin, [&looseMeets](const BodyEvents3D::Event& event) {
+        looseMeets.push_back(event);
+    });
+    BodyEvents3D(zone).onEvent(Kind::SensorBegin, [&visitors](const BodyEvents3D::Event& event) {
+        visitors.push_back(event.node);
+    });
+    // clang-format on
+
+    for (int step = 0; step < 60 && crateMeets.empty(); ++step) {
+        run(1);
+    }
+
+    ASSERT_EQ(crateMeets.size(), 1U);
+    ASSERT_EQ(plateMeets.size(), 1U);
+    EXPECT_EQ(plateMeets.front().node, crate.getNode());
+    EXPECT_LT(crateMeets.front().contact.normal.y, -0.9F);
+    EXPECT_GT(plateMeets.front().contact.normal.y, 0.9F);
+    ASSERT_EQ(looseMeets.size(), 1U);
+    EXPECT_FALSE(looseMeets.front().node.isValid());
+    ASSERT_EQ(visitors.size(), 1U);
+    EXPECT_EQ(visitors.front(), crate.getNode());
+    EXPECT_THROW(BodyEvents3D(tree->add({}).addComponent(physics().getVehicleWheelType())), std::invalid_argument);
 }
 
 } // namespace haylen::physics3d

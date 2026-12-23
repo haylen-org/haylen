@@ -1453,6 +1453,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/Backends2DService.cpp
     src/2d/physics/Body2D.cpp
     src/2d/physics/BodyComponent2D.cpp
+    src/2d/physics/BodyEvents2D.cpp
     src/2d/physics/BodyOccluders2D.cpp
     src/2d/physics/Character2D.cpp
     src/2d/physics/CollisionCategories2D.cpp
@@ -1915,6 +1916,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Boat3D.cpp
     src/3d/physics/Body.cpp
     src/3d/physics/BodyComponent3D.cpp
+    src/3d/physics/BodyEvents3D.cpp
     src/3d/physics/CastBodies3D.cpp
     src/3d/physics/Chain3D.cpp
     src/3d/physics/Character3D.cpp

@@ -50,13 +50,23 @@ int BodyComponent2DBinding::componentBody(lua_State* L) {
         return 1;
     }
 
-    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
-    if (lua_rawgetp(L, -1, built->getWorld()) == LUA_TNIL) {
-        return 1;
+    pushBody(L, *built);
+    return 1;
+}
+
+void BodyComponent2DBinding::pushBody(lua_State* L, const haylen::physics2d::Body2D& body) {
+    if (!body.isValid()) {
+        lua_pushnil(L);
+        return;
     }
 
-    Physics2DBinding::push(L, -1, *built);
-    return 1;
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    if (lua_rawgetp(L, -1, body.getWorld()) != LUA_TNIL) {
+        Physics2DBinding::push(L, -1, body);
+        lua_replace(L, -2);
+    }
+
+    lua_replace(L, -2);
 }
 
 } // namespace haylen::lua::physics2d

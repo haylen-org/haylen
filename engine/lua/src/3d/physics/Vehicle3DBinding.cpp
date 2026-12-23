@@ -96,14 +96,23 @@ int Vehicle3DBinding::componentBody(lua_State* L) {
         return 1;
     }
 
-    pushTreeWorld(L, component.getNode());
-    if (lua_isnil(L, -1)) {
-        return 1;
+    pushBody(L, *built);
+    return 1;
+}
+
+void Vehicle3DBinding::pushBody(lua_State* L, const haylen::physics3d::Body& body) {
+    if (!body.isValid()) {
+        lua_pushnil(L);
+        return;
     }
 
-    Physics3DBinding::pushBody(L, -1, *built);
-    lua_remove(L, -2);
-    return 1;
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    if (lua_rawgetp(L, -1, body.getWorld()) != LUA_TNIL) {
+        Physics3DBinding::pushBody(L, -1, body);
+        lua_replace(L, -2);
+    }
+
+    lua_replace(L, -2);
 }
 
 template <float Vehicle3D::Input::* Member> int Vehicle3DBinding::getInput(lua_State* L) {

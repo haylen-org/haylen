@@ -55,6 +55,9 @@ class WorldBinding final {
     static void keepHelper(lua_State* L, int worldIndex, int helperIndex);
     static void releaseHelper(lua_State* L, int worldIndex, int helperIndex);
 
+    // Pushes a contact as `{point, normal, speed, tangentImpulse, points}`, whose `point` is its first point, or `nil` without points.
+    static void pushContact(lua_State* L, const haylen::physics3d::ContactEvent3D& contact);
+
   private:
     // The world objects of the state by the address of their world, held weakly, so a world that ended finds the object of its listeners.
     static constexpr const char* kWorlds = "haylen.physicsWorlds3D";
@@ -113,7 +116,6 @@ class WorldBinding final {
 
     // Pushes a body of the world at the index, or `nil` once the body is gone.
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics3d::Body& body);
-    static void pushContact(lua_State* L, const haylen::physics3d::ContactEvent3D& contact);
 
     // Calls the listeners of the events of the last step, each with a copy of its events, since a listener may step the world again.
     static void dispatchEvents(lua_State* L, int worldIndex);

@@ -45,6 +45,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newSoftBodyShape(options)`](#physics3dnewsoftbodyshapeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBodyShapeAsync(options)`](#physics3dnewsoftbodyshapeasyncoptions) | A promise of a `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.body(component)`](#physics3dbodycomponent) | A [`Body3D`](#body3d) or `nil` | [The body component](#the-body-component) |
+| [`physics3d.bodyEvents(component)`](#physics3dbodyeventscomponent) | A [`BodyEvents3D`](#bodyevents3d) | [The body component](#the-body-component) |
 | [`physics3d.vehicle(component)`](#physics3dvehiclecomponent) | A [`Vehicle3D`](#vehicle3d) | [Vehicle3D](#vehicle3d) |
 
 ### Units
@@ -65,6 +66,10 @@ local ball = nodes3d.tree(world):add({position = m.vec3(0, 4, 0)}):addComponent(
 
 Returns the [`Body3D`](#body3d) that a [`Component`](nodes.md#component) of the type `body3d` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body3d".`.
 
+#### physics3d.bodyEvents(component)
+
+Returns the [`BodyEvents3D`](#bodyevents3d) of a [`Component`](nodes.md#component) of the type `body3d`, which hears what the body of the component meets. A component of another type raises `The events of a body need a component of the type "body3d".`.
+
 #### Body component properties
 
 The properties of the `body3d` component, which `node:addComponent('body3d', options)` takes and `component:set` changes.
@@ -79,6 +84,7 @@ The properties of the `body3d` component, which `node:addComponent('body3d', opt
 | `linearDamping`, `angularDamping` | number | `0.05`, `0.05` | How fast the motion and the turn of the body slow down. |
 | `gravityScale` | number | `1` | How much gravity pulls the body. |
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
+| `contactEvents`, `hitEvents`, `sensorEvents` | boolean | `true`, `false`, `true` | The [events](#bodyevents3d) that the body raises. |
 | `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
 
 Another key raises `The "body3d" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body3d" component takes a finite number.`, a static body with another sync raises `The property "sync" of the "body3d" component of a static body must be "type", since a static body never moves.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
@@ -735,6 +741,41 @@ end
 #### Senses3D
 
 A `Senses3D`, named `haylen.Senses3D` in messages, holds the sights, hearings and noises of one world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
+
+## BodyEvents3D
+
+A `BodyEvents3D` hears the contacts and the sensors of the body that a `body3d` component built, seen from that body, so a node reacts to what it touches without looking for its body in every event of the world. The function [`physics3d.bodyEvents`](#physics3dbodyeventscomponent) returns it. It stays the same while the component lives, however often a change of its properties builds the body again.
+
+```lua
+local physics3d = require('haylen.physics3d')
+
+local crate = node:addComponent('body3d', {shape = 'box'})
+physics3d.bodyEvents(crate):on('contactBegin', function(event)
+    print('Touched', event.node and event.node.name or 'the ground')
+end, {owner = self})
+```
+
+### BodyEvents3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `component` | [Component](nodes.md#component) | read | The body component. |
+
+### bodyEvents:on(event, listener, options)
+
+Calls `listener` with one table for every event of the name `event`, and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end disconnects the listener. An unknown name raises an error that ends with `(unknown value '<name>')`.
+
+| Event | When it arrives | Switch of the component |
+| --- | --- | --- |
+| `contactBegin` | The body starts to touch another. | `contactEvents` |
+| `contactEnd` | The body stops touching another. | `contactEvents` |
+| `hit` | The body hits another faster than the hit speed of the world. | `hitEvents` |
+| `sensorBegin` | The body enters a sensor, or a body enters it when it is a sensor. | `sensorEvents` |
+| `sensorEnd` | The body leaves a sensor, or a body leaves it when it is a sensor. | `sensorEvents` |
+
+The table holds `body`, the [`Body3D`](#body3d) of the component, `other`, the body it met, and `node`, the node whose component built the other body, or `nil` for a body that the app added itself. The events of contacts also hold the fields of the [contact tables](#contact-tables), whose `normal` points from `body` toward `other`. A body that is gone, such as one that a listener destroyed, arrives as `nil`.
+
+The listeners run inside `world:step()`, after the bodies moved, and may change nodes, components and bodies. The world gathers every event of a step before the first one runs, so an event of a body that a listener removed still arrives. The switches of either body raise a contact, as [contacts and events](#contacts-and-events) explains.
 
 ## BodyList3D
 
@@ -3077,6 +3118,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The "vehicleWheel3d" component has no property "<key>".` | Raised by [The vehicleWheel3d component](#the-vehiclewheel3d-component), as its section explains. |
 | `The vehicle has not built yet, so it has no gearbox. Give the world of its tree a physics world with "physics3d.world" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
 | `The vehicle has no physics world. Give the world of its tree one with "physics3d.world" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
+| `The events of a body need a component of the type "body3d".` | Raised by `physics3d.bodyEvents`, as its section explains. |
 | `A body of a node needs a component of the type "body3d".` | Raised by `physics3d.body`, as its section explains. |
 | `The "body3d" component has no property "<key>".` | Raised by [Body component properties](#body-component-properties), as its section explains. |
 | `The body of the node "<path>" does not build.` | Raised by [Body component properties](#body-component-properties), as its section explains. |

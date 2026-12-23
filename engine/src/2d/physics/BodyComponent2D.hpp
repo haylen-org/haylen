@@ -14,6 +14,7 @@
 #include "2d/physics/TreeWorlds2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/BodyEvents2D.hpp"
 #include "haylen/2d/physics/CollisionCategories2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
@@ -70,6 +71,9 @@ class BodyComponent2D final : public nodes::ComponentType {
         std::optional<Body2D> body{};
         bool pending = true;
         std::uint64_t placedRun = 0;
+
+        // The listeners of the events of the body, which only a component that something listens to has.
+        std::shared_ptr<BodyEvents2D::Signals> signals{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -99,7 +103,23 @@ class BodyComponent2D final : public nodes::ComponentType {
             return entries[index];
         }
 
+        [[nodiscard]] BodyEvents2D::Signals& getSignals(std::size_t index);
+
       private:
+        // An event of a step for one of the two bodies, with the listeners that hear it.
+        struct Notice {
+            std::shared_ptr<BodyEvents2D::Signals> signals;
+            BodyEvents2D::Event event;
+        };
+
+        // Follows the steps of the world that the tree holds now, or of none.
+        void attach(const std::shared_ptr<World2D>& world);
+
+        // Tells the listeners what their bodies met in the last step. A listener may change the components, so every event is collected before the first one runs, and nothing of the pool is read after it.
+        void report() const;
+        void collect(BodyEvents2D::Kind kind, const ContactEvent2D& contact, std::vector<Notice>& notices) const;
+        void collectSide(BodyEvents2D::Kind kind, const ContactEvent2D& contact, std::vector<Notice>& notices) const;
+
         // Lets go of every body when the tree changes its world, so each builds again in the new one.
         void releaseAll();
         void release(Entry& entry);
@@ -125,6 +145,8 @@ class BodyComponent2D final : public nodes::ComponentType {
         nodes2d::NodeTree2D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<World2D> attached;
+        std::uint64_t stepHook = 0;
+        std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> building;
@@ -140,6 +162,9 @@ class BodyComponent2D final : public nodes::ComponentType {
 
     // The body that the component built, or nothing before its tree has a world or while it waits to build. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static std::optional<Body2D> findBody(const nodes::Component& component);
+
+    // The listeners of the events of the body. Throws as `nodes::ComponentStore::locate` does.
+    [[nodiscard]] static BodyEvents2D::Signals& getSignals(const nodes::Component& component);
 
     // The clock whose interpolation blends the bodies of a world that interpolates, which the plugin sets as it starts.
     void setClock(const core::FrameClock* value) noexcept {

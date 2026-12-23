@@ -13,6 +13,7 @@
 
 #include "3d/physics/Boat3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/BodyEvents3DBinding.hpp"
 #include "3d/physics/BodyList3DBinding.hpp"
 #include "3d/physics/Cast3DBinding.hpp"
 #include "3d/physics/Character3DBinding.hpp"
@@ -163,6 +164,7 @@ int Physics3DBinding::open(lua_State* L) {
     World3DQueryBinding::addFunctions(L);
     Senses3DBinding::addFunctions(L);
     Vehicle3DBinding::addFunctions(L);
+    BodyEvents3DBinding::addFunctions(L);
     return 1;
 }
 
@@ -170,6 +172,7 @@ void Physics3DBinding::install(lua_State* L) {
     WorldBinding::install(L);
     BodyList3D::install(L);
     BodyBinding::install(L);
+    BodyEvents3DBinding::install(L);
     JointBinding::install(L);
     CollisionShape3DBinding::install(L);
     World3DQueryBinding::install(L);

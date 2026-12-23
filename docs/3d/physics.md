@@ -397,7 +397,17 @@ function scene:update()
 end
 ```
 
-In C++, `Physics3DPlugin::getBodyType` names the component type and `Physics3DPlugin::findBody` finds the body of a component.
+A node hears what its body touches through [`physics3d.bodyEvents(component)`](../lua-api/physics3d.md#physics3dbodyeventscomponent), which hands every listener the node of the other body, so a coin that a player collects or a door that a crate opens needs no table from bodies to nodes:
+
+```lua
+physics3d.bodyEvents(coin):on('sensorBegin', function(event)
+    if event.node == player then
+        coin.node:destroy()
+    end
+end, {owner = self})
+```
+
+In C++, `Physics3DPlugin::getBodyType` names the component type, `Physics3DPlugin::findBody` finds the body of a component and `physics3d::BodyEvents3D` hears its events.
 
 ## Joints
 

@@ -170,6 +170,16 @@ scene.push({
 })
 ```
 
+A node hears what its body touches through [`physics2d.bodyEvents(component)`](../lua-api/physics2d.md#physics2dbodyeventscomponent), which hands every listener the node of the other body, so a coin that a player collects or a door that a crate opens needs no table from bodies to nodes:
+
+```lua
+physics2d.bodyEvents(coin):on('sensorBegin', function(event)
+    if event.node == player then
+        coin.node:destroy()
+    end
+end, {owner = self})
+```
+
 ## Units and scale
 
 Positions, sizes and velocities are in world units. These are the units of the camera and of sprites, with y pointing down. Angles are in radians.
@@ -1152,6 +1162,7 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 - `World2D::getInterpolatedTransform` blends one body, `World2D::collectAwakeBodies` fills a list with the bodies that the last step moved, `World2D::computeStateHash` hashes every body and joint of the world and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
 - `World2D::save` writes the state of a world into a `World2D::State`, which it reuses, and `World2D::restore` takes the world back to it, as the section [Snapshots and rollback](#snapshots-and-rollback) describes. A `core::StatePart<physics2d::World2D>` makes a world a part of the snapshots, as in `engine.getSnapshots().add("physics2d", part.getClient(), owner)`. A state that no world saved, or a state of a world that holds other bodies, shapes or joints, throws `std::invalid_argument`. The backend of a world gives the operations through `Simulation2D::saveState`, `restoreState` and `computeLayoutHash`, so another backend joins the snapshots the same way. A helper that keeps a state of its own, such as a vehicle of a plugin, implements `WorldHelper2D` and joins a world with `World2D::addHelper`, and its state goes into the bytes through `StateBytes2D`, as the motion of a character of a backend does through `CharacterMotion2D::saveState`.
 - `Physics2DPlugin::getBodyType` names the `body2d` component type and `Physics2DPlugin::findBody` returns the `Body2D` that a component built.
+- `BodyEvents2D` hears what the body of a `body2d` component meets, with the node of the other body.
 
 ### Contact listeners
 
