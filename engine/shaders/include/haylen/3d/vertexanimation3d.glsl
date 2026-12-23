@@ -1,7 +1,7 @@
 // The vertex animation of 3D, which moves the vertices of a mesh by the frames of its clips that `graphics3d::VertexAnimation3D` keeps in a texture, so each instance of the mesh plays its own clip at its own time without a skeleton, and instances of one mesh still draw together. A surface shader includes this file after `haylen/3d/surface3d.glsl`, pastes the block `haylen_vertex_animation3d` into its `surface_vertex` with `@include_block haylen_vertex_animation3d` and calls `haylen_vertex_animation(v)` first in its vertex hook. The library takes the uniform block at binding 1 and the texture and the sampler at binding 4, so the surface keeps the bindings 6 and 7 and the textures 0 to 3.
 @block haylen_vertex_animation3d
 // The smallest corner of the box around every frame with the count of the vertices, 0 for a material without an animation, whose vertices stay as they are, the size of the box with the texels of each vertex of a frame, and each clip as its first frame, its frames, its frames per second and 1 for a clip that loops.
-layout(binding=1) uniform haylen_vertex_animation_clips {
+layout(binding=1) uniform vertexanimation3d_clips {
     vec4 vertex_animation_box;
     vec4 vertex_animation_size;
     vec4 vertex_animation_clips[64];
