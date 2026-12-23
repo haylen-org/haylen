@@ -162,6 +162,10 @@ void PipelineRules::checkSamples(const Device::PipelineDesc& desc, const Device:
         return;
     }
 
+    if (desc.alphaToCoverage && desc.sampleCount == 1) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
     for (const Device::ColorTarget& color : desc.colors) {
         if (!capabilities.takesSamples(color.format, desc.sampleCount)) {
             throw ContractError(ContractError::Rule::Pipeline);

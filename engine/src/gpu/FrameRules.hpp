@@ -129,7 +129,7 @@ class FrameRules final {
     // Throws `ContractError` of the rule `PassOrder` without a compute pass.
     void applyComputePipeline(Device::Pipeline handle, const PipelineRules::Description& pipeline);
 
-    // Throws `ContractError` of the rule `PassOrder` without a compute pass, of the rule `PipelineState` without a compute pipeline, of the rule `MissingObject` for a buffer, an image or a sampler that does not exist, and of the rule `Bindings` for a block without a uniform buffer, a buffer, a storage image, a texture or a sampler that its slot does not take, and for the hazards of a texture that samples the mip level of a storage image slot, two storage image slots at one mip level of an image, and a buffer that a program writes at a slot and that another slot binds too. The functions `bindBuffer`, `findImage` and `findSampler` are those of `applyBindings`.
+    // Throws `ContractError` of the rule `PassOrder` without a compute pass, of the rule `PipelineState` without a compute pipeline, of the rule `MissingObject` for a buffer, an image or a sampler that does not exist, and of the rule `Bindings` for a block without a uniform buffer, a buffer, a storage image, a texture or a sampler that its slot does not take and an image that `importFrame` made, and for the hazards of a texture that samples the mip level of a storage image slot, two storage image slots at one mip level of an image, and a buffer that a program writes at a slot and that another slot binds too. The functions `bindBuffer`, `findImage` and `findSampler` are those of `applyBindings`.
     template <typename BindBuffer, typename FindImage, typename FindSampler> void applyComputeBindings(const Device::ComputeBindings& bindings, const Device::Capabilities& capabilities, const BindBuffer& bindBuffer, const FindImage& findImage, const FindSampler& findSampler) {
         const PipelineRules::Description& applied = requireComputePipeline();
         const ProgramSlots::Description& program = applied.program;
@@ -173,6 +173,10 @@ class FrameRules final {
             const ProgramSlots::Texture& slot = program.textures[index];
             const Device::Image image = bindings.textures[slot.slot];
             const ImageRules::Description& description = ObjectRules::require(findImage(image));
+            if (description.frame) {
+                throw ContractError(ContractError::Rule::Bindings);
+            }
+
             ImageRules::checkSampled(description, slot, capabilities);
             checkNotStored(bindings, program, image, description);
         }
@@ -257,7 +261,7 @@ class FrameRules final {
     // Leaves the pass or the compute pass without a pipeline when the pipeline that it applied goes, so the draws and the dispatches after it break the rule `PipelineState`.
     void destroy(Device::Pipeline handle) noexcept;
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, of the rule `MissingObject` for a vertex, index, uniform buffer or texture that does not exist, of the rule `Uniforms` for a uniform buffer at the slot of a block that `applyUniforms` fed since the pipeline, and of the rule `Bindings` for a buffer, a texture or a sampler that its slot does not take, an image that `importFrame` made at a texture slot of no stream frame, a uniform buffer at the conversion block or a texture at the chroma of a stream frame, which the device binds, a missing storage buffer or sampler, an offset outside a vertex buffer or below zero for the indices, and a texture that the pass draws or resolves into. The function `bindBuffer` takes a buffer that the bindings bind and returns its description, or null for a buffer that does not exist, `findImage` does the same for an image and `findSampler` for a sampler.
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, of the rule `MissingObject` for a vertex, index, uniform buffer or texture that does not exist, of the rule `Uniforms` for a uniform buffer at the slot of a block that `applyUniforms` fed since the pipeline, and of the rule `Bindings` for a buffer, a texture or a sampler that its slot does not take, an image that `importFrame` made at a texture slot of no stream frame, a uniform buffer at the conversion block or a texture at the chroma of a stream frame, which the device binds, a missing storage buffer or sampler, an offset outside a vertex buffer or below zero for the indices, an offset between the words of a vertex buffer or between two indices, and a texture that the pass draws or resolves into. The function `bindBuffer` takes a buffer that the bindings bind and returns its description, or null for a buffer that does not exist, `findImage` does the same for an image and `findSampler` for a sampler.
     template <typename BindBuffer, typename FindImage, typename FindSampler> void applyBindings(const Device::Bindings& bindings, const Device::Capabilities& capabilities, const BindBuffer& bindBuffer, const FindImage& findImage, const FindSampler& findSampler) {
         const PipelineRules::Description& applied = requirePipeline();
         for (std::size_t index = 0; index < applied.bufferCount; ++index) {
@@ -273,7 +277,7 @@ class FrameRules final {
             const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.indexBuffer));
             BufferRules::checkIndex(buffer);
             checkBundled(buffer);
-            checkIndexOffset(bindings.indexOffset, buffer);
+            checkIndexOffset(bindings.indexOffset, applied.indexType, buffer);
             indexBytes = buffer.size;
             indexOffset = static_cast<std::size_t>(bindings.indexOffset);
             indexLabel.assign(buffer.label);
@@ -473,7 +477,7 @@ class FrameRules final {
     [[nodiscard]] const PipelineRules::Description& requirePipeline() const;
     void requireDrawInputs(const PipelineRules::Description& applied) const;
     void checkVertexOffset(int offset, const BufferRules::Description& buffer) const;
-    void checkIndexOffset(int offset, const BufferRules::Description& buffer) const;
+    void checkIndexOffset(int offset, Device::IndexType type, const BufferRules::Description& buffer) const;
     void bindUniformBuffer(std::size_t slot, const BufferRules::Description& buffer, std::size_t offset);
 
     // Throws `ContractError` of the rule `Bundle` for a stream buffer that a bundle that records binds, whose bytes move from frame to frame.

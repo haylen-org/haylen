@@ -361,6 +361,7 @@ TEST_F(NullDeviceTest, ChecksTheSampleCountsAndTheSizesOfEachKindOfImage) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = floats, .sampleCount = 4, .label = "floats"})); }), gpu::ContractError::Rule::Pipeline);
     const std::array<Device::ColorTarget, 1> colors{};
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .depthStencil = {.format = Device::PixelFormat::Depth24Stencil8}, .sampleCount = 2, .label = "depth"})); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .alphaToCoverage = true, .label = "coverage"})); }), gpu::ContractError::Rule::Pipeline);
 
     device.detachSurface();
     const Surface::Size size{.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8};
@@ -1100,7 +1101,12 @@ TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices)
     Device::Bindings bindings;
     bindings.vertexBuffers[0] = vertices;
     bindings.indexBuffer = indices;
+    bindings.indexOffset = 1;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
     bindings.indexOffset = 2;
+    bindings.vertexOffsets[0] = 2;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    bindings.vertexOffsets[0] = 0;
     device.applyBindings(bindings);
     EXPECT_NO_THROW(device.draw(0, 5, 1));
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.draw(1, 5, 1)); }), gpu::ContractError::Rule::Draw);

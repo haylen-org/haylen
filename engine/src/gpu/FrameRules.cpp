@@ -356,11 +356,19 @@ void FrameRules::checkVertexOffset(int offset, const BufferRules::Description& b
     if (offset < 0 || static_cast<std::size_t>(offset) >= buffer.size) {
         raise(ContractError::Rule::Bindings, ContractError::Hazard::OutOfBounds, buffer.label);
     }
+
+    if (offset % 4 != 0) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
 }
 
-void FrameRules::checkIndexOffset(int offset, const BufferRules::Description& buffer) const {
+void FrameRules::checkIndexOffset(int offset, Device::IndexType type, const BufferRules::Description& buffer) const {
     if (offset < 0) {
         raise(ContractError::Rule::Bindings, ContractError::Hazard::OutOfBounds, buffer.label);
+    }
+
+    if (offset % (type == Device::IndexType::Uint16 ? 2 : 4) != 0) {
+        throw ContractError(ContractError::Rule::Bindings);
     }
 }
 
