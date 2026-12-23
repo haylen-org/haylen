@@ -271,28 +271,21 @@ TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
     EXPECT_NEAR(steps * static_cast<double>(kStep), duration, 0.1);
 }
 
-TEST_F(ScrollerTest, StopsAtItsEndsWhenItClamps) {
-    scroller.setPhysics(ScrollPhysics::Clamp, ScrollPhysics::Clamp, false, true);
-    scroller.setRange(1000.0, 600.0);
-    scroller.grab(-50.0, -3000.0, false);
-    EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
+TEST_F(ScrollerTest, StaysWithinItsEndsWhenItClampsOrItsAreaShowsNothingPastThem) {
+    for (const bool shows : {true, false}) {
+        const ScrollPhysics physics = shows ? ScrollPhysics::Clamp : ScrollPhysics::Bounce;
+        SCOPED_TRACE(shows);
+        scroller = Scroller();
+        scroller.setPhysics(physics, physics, false, shows);
+        scroller.setRange(1000.0, 600.0);
+        scroller.grab(-50.0, -3000.0, false);
+        EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
 
-    scroller.jumpTo(900.0);
-    flick(3000.0);
-    settle();
-    EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
-}
-
-TEST_F(ScrollerTest, StaysWithinItsEndsWhenItsAreaShowsNothingPastThem) {
-    scroller.setPhysics(ScrollPhysics::Bounce, ScrollPhysics::Bounce, false, false);
-    scroller.setRange(1000.0, 600.0);
-    scroller.grab(-50.0, -3000.0, false);
-    EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
-
-    scroller.jumpTo(900.0);
-    flick(3000.0);
-    settle();
-    EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
+        scroller.jumpTo(900.0);
+        flick(3000.0);
+        settle();
+        EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
+    }
 }
 
 TEST_F(ScrollerTest, KeepsThePhysicsOfTheGestureThatMovesIt) {

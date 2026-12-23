@@ -205,17 +205,22 @@ TEST_F(JobSystemTest, RunReportsExceptions) {
     EXPECT_NE(unknownError.find("unknown"), std::string::npos);
 }
 
-TEST_F(JobSystemTest, PostAndPostIoRunInBackground) {
-    // The count outlives the job system, which waits for the jobs that run as it goes.
-    std::atomic<int> count{0};
-    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+TEST_F(JobSystemTest, RunsBothPoolsWithTheWorkersItIsGiven) {
+    for (const JobSystem::Workers workers : {JobSystem::Workers::Processors, JobSystem::Workers::One}) {
+        // The count outlives the job system, which waits for the jobs that run as it goes.
+        std::atomic<int> count{0};
+        JobSystem jobs([](const std::string& message) { FAIL() << message; }, workers);
 
-    jobs.schedule([&] { ++count; });
-    jobs.schedule([&] { ++count; }, {.pool = JobSystem::Pool::Io});
-    jobs.postToFrame([&] { ++count; });
+        jobs.schedule([&] { ++count; });
+        jobs.schedule([&] { ++count; }, {.pool = JobSystem::Pool::Io});
+        jobs.postToFrame([&] { ++count; });
 
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return count.load() == 3; }));
-    EXPECT_GE(jobs.getWorkerCount(), 1U);
+        ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return count.load() == 3; }));
+        EXPECT_GE(jobs.getWorkerCount(), 1U);
+        if (workers == JobSystem::Workers::One) {
+            EXPECT_EQ(jobs.getWorkerCount(), 1U);
+        }
+    }
 }
 
 // A job system with an executor runs every job of both pools on the threads of the executor, splits parallel work by its threads and waits until the executor released every turn before it stops.
@@ -248,19 +253,6 @@ TEST_F(JobSystemTest, RunsItsJobsOnTheThreadsOfAnExecutor) {
     EXPECT_EQ(onExecutor, kJobs);
     EXPECT_GT(executor.getPosted(), 0U);
     EXPECT_EQ(executor.getReleased(), executor.getPosted());
-}
-
-// A job system of one worker in each pool, as a development connection keeps, still runs the jobs of both pools and the work of its event loop.
-TEST_F(JobSystemTest, RunsBothPoolsWithOneWorkerEach) {
-    std::atomic<int> count{0};
-    JobSystem jobs([](const std::string& message) { FAIL() << message; }, JobSystem::Workers::One);
-
-    jobs.schedule([&] { ++count; });
-    jobs.schedule([&] { ++count; }, {.pool = JobSystem::Pool::Io});
-    jobs.postToFrame([&] { ++count; });
-
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return count.load() == 3; }));
-    EXPECT_EQ(jobs.getWorkerCount(), 1U);
 }
 
 TEST_F(JobSystemTest, ReportsExceptionsThatEscapePostedWork) {

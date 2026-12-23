@@ -328,7 +328,6 @@ class GpuTextureTest : public test::GpuFixture {
     std::vector<Device::Image> views;
 };
 
-// Every color format that the device samples reads back the color its texels hold, with the channels it lacks at their defaults.
 TEST_P(GpuTextureTest, SamplesEveryFormatTheDeviceSupports) {
     ASSERT_TRUE(capabilities().getFormat(Device::PixelFormat::Rgba8).sample) << "Every device samples the format Rgba8, which the capabilities must mark.";
     const Device::Sampler sampler = makeSampler(kNearest);
@@ -339,14 +338,26 @@ TEST_P(GpuTextureTest, SamplesEveryFormatTheDeviceSupports) {
 
         const std::vector<std::byte> texel = encode(format);
         const std::array<std::span<const std::byte>, 1> levels{texel};
-        const Device::Image texture = makeTexture(1, 1, levels, format);
+        const Device::Image immutable = makeTexture(1, 1, levels, format);
+
+        std::vector<std::byte> texels;
+        for (int index = 0; index < 64; ++index) {
+            texels.insert(texels.end(), texel.begin(), texel.end());
+        }
+
+        const Device::Image dynamic = makeImage({.width = 8, .height = 8, .format = format, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-dynamic"});
+        const std::array<Device::ImageWrite, 1> writes{{{.image = dynamic, .region = {0, 0, 8, 8}, .pixels = texels}}};
+        device().writeImages(writes);
+
         math::Color expected = sampledColor(format);
         if (format == Device::PixelFormat::Rgba8Srgb) {
             expected = {math::ColorSpace::decodeSrgb(expected.r), math::ColorSpace::decodeSrgb(expected.g), math::ColorSpace::decodeSrgb(expected.b), expected.a};
         }
 
-        const Pixels pixels = sample(samplingProgram(format), texture, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
-        EXPECT_TRUE(isNear(pixels.at(0, 0), expected, 3)) << static_cast<int>(format);
+        for (const Device::Image texture : {immutable, dynamic}) {
+            const Pixels pixels = sample(samplingProgram(format), texture, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
+            EXPECT_TRUE(isNear(pixels.at(0, 0), expected, 3)) << (texture == dynamic ? "Dynamic " : "Immutable ") << static_cast<int>(format);
+        }
     }
 }
 
@@ -759,33 +770,6 @@ TEST_P(GpuTextureTest, RefusesNewPixelsForImagesThatAreNotDynamic) {
     const std::array<std::byte, 16> texels{};
     const std::array<Device::ImageWrite, 1> writes{{{.image = target, .region = {0, 0, 2, 2}, .pixels = texels}}};
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().writeImages(writes)); }), gpu::ContractError::Rule::ImageWrite);
-}
-
-// Every color format that the device samples reads back the color that a write of a dynamic image of the format gave it, which reaches the image the way the glyph atlases of text do.
-TEST_P(GpuTextureTest, SamplesEveryFormatThatDynamicImagesWrite) {
-    const Device::Sampler sampler = makeSampler(kNearest);
-    for (const Device::PixelFormat format : kColorFormats) {
-        if (!capabilities().getFormat(format).sample) {
-            continue;
-        }
-
-        const std::vector<std::byte> texel = encode(format);
-        std::vector<std::byte> texels;
-        for (int index = 0; index < 64; ++index) {
-            texels.insert(texels.end(), texel.begin(), texel.end());
-        }
-
-        const Device::Image texture = makeImage({.width = 8, .height = 8, .format = format, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-dynamic"});
-        const std::array<Device::ImageWrite, 1> writes{{{.image = texture, .region = {0, 0, 8, 8}, .pixels = texels}}};
-        device().writeImages(writes);
-        math::Color expected = sampledColor(format);
-        if (format == Device::PixelFormat::Rgba8Srgb) {
-            expected = {math::ColorSpace::decodeSrgb(expected.r), math::ColorSpace::decodeSrgb(expected.g), math::ColorSpace::decodeSrgb(expected.b), expected.a};
-        }
-
-        const Pixels pixels = sample(samplingProgram(format), texture, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
-        EXPECT_TRUE(isNear(pixels.at(0, 0), expected, 3)) << static_cast<int>(format);
-    }
 }
 
 // Each cube of a cube array reads the face that a draw asks for, on a device with cube arrays, and a device without them refuses one.

@@ -150,16 +150,16 @@ TEST(LocalizationPluginTest, StartsInTheLanguageOfHaylenJson) {
     EXPECT_EQ(fixture.lua("return localization.language() .. ' ' .. tostring(localization.followingSystem()) .. ' ' .. localization.fallback()"), "es false en");
 }
 
-TEST(LocalizationPluginTest, RefusesAFallbackWithoutItsFile) {
-    test::LuaFixture missing({{"haylen.json", R"({"localization": {"folder": "locale", "fallback": "de"}})"}, {"content/locale/en.json", "{}"}});
-    ASSERT_NE(missing.engine().getError(), nullptr);
-    EXPECT_EQ(missing.engine().getError()->getMessage(), "The \"localization.fallback\" of \"haylen.json\" names \"de\", whose file the folder \"locale\" lacks.");
-}
-
-TEST(LocalizationPluginTest, RefusesAnEmptyFolder) {
-    test::LuaFixture empty({{"haylen.json", R"({"localization": {"folder": "texts"}})"}, {"content/other/en.json", "{}"}});
-    ASSERT_NE(empty.engine().getError(), nullptr);
-    EXPECT_EQ(empty.engine().getError()->getMessage(), "The folder \"texts\" of \"localization.folder\" in \"haylen.json\" holds no language file. Add a file such as \"texts/en.json\".");
+TEST(LocalizationPluginTest, RefusesTheFilesThatItsFolderLacks) {
+    // clang-format off
+    const auto refusal = [](const std::string& settings, const std::string& file) {
+        test::LuaFixture fixture({{"haylen.json", R"({"localization": )" + settings + "}"}, {file, "{}"}});
+        const haylen::core::AppError* const error = fixture.engine().getError();
+        return error == nullptr ? std::string() : error->getMessage();
+    };
+    // clang-format on
+    EXPECT_EQ(refusal(R"({"folder": "locale", "fallback": "de"})", "content/locale/en.json"), "The \"localization.fallback\" of \"haylen.json\" names \"de\", whose file the folder \"locale\" lacks.");
+    EXPECT_EQ(refusal(R"({"folder": "texts"})", "content/other/en.json"), "The folder \"texts\" of \"localization.folder\" in \"haylen.json\" holds no language file. Add a file such as \"texts/en.json\".");
 }
 
 TEST(LocalizationPluginTest, ReadsTheLocalizationSectionOfHaylenJson) {

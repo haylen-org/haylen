@@ -99,17 +99,17 @@ TEST_F(RedrawTest, IdleAppThatRedrawsOnChangeDrawsAndAllocatesNothing) {
     EXPECT_FALSE(fixture->engine().isDrawing());
 }
 
-// The frame that a change needs draws, and the settle of the frames after it draws too, so state that follows a frame behind shows.
-TEST_F(RedrawTest, EventOfThePlatformDrawsTheFrameAndItsSettle) {
+TEST_F(RedrawTest, EventsRequestsAndResizesDrawTheNextFrameAndItsSettle) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
     fixture->engine().handleEvent({.type = haylen::platform::Event::Type::MouseMove, .position = {10.0F, 10.0F}});
     EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
-}
 
-TEST_F(RedrawTest, RequestFromCodeDrawsTheNextFrame) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
     fixture->runLua("require('haylen.window').requestRedraw()");
     EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
+
+    fixture->device().resize({800.0F, 600.0F});
+    EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
+    EXPECT_EQ(fixture->device().getGpu().getSurfaceSize().width, 800);
 }
 
 // A request for a later frame draws nothing until its moment, and then the frame of its moment and its settle.
@@ -224,13 +224,6 @@ TEST_F(RedrawTest, PluginThatAnimatesKeepsDrawing) {
     EXPECT_EQ(drawn(*fixture, 20), kSettle);
 }
 
-TEST_F(RedrawTest, ResizeDrawsTheNewSize) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->device().resize({800.0F, 600.0F});
-    EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
-    EXPECT_EQ(fixture->device().getGpu().getSurfaceSize().width, 800);
-}
-
 TEST_F(RedrawTest, ListenerOfTheEventBusDrawsTheNextFrame) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
     fixture->engine().getTypes().add<Changed>();
@@ -251,22 +244,25 @@ TEST_F(RedrawTest, ErrorScreenKeepsDrawing) {
     EXPECT_EQ(drawn(*fixture, 20), 20U);
 }
 
-TEST_F(RedrawTest, ParticlesThatLiveKeepDrawing) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->runLua("emitter = require('haylen.particles2d').newEmitter({texture = require('haylen.graphics').whiteTexture(), rate = 0, lifetime = {0.2, 0.2}}) emitter.emitting = false emitter:burst(10)");
-    EXPECT_EQ(drawn(*fixture, 5), 5U);
+TEST_F(RedrawTest, ParticlesThatLiveAndBodiesAwakeKeepDrawing) {
+    struct Motion {
+        const char* start;
+        const char* end;
+    };
 
-    fixture->runLua("emitter:update(1)");
-    EXPECT_EQ(drawn(*fixture, 10), kSettle);
-}
+    // clang-format off
+    for (const Motion& motion : {
+             Motion{"emitter = require('haylen.particles2d').newEmitter({texture = require('haylen.graphics').whiteTexture(), rate = 0, lifetime = {0.2, 0.2}}) emitter.emitting = false emitter:burst(10)", "emitter:update(1)"},
+             Motion{"nodesWorld = require('haylen.nodes').newWorld() world = require('haylen.physics2d').world(nodesWorld, {gravity = {0, 0}}) body = world:addBody({type = 'dynamic', position = {0, 0}})", "world:destroy()"},
+         }) {
+        // clang-format on
+        const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
+        fixture->runLua(motion.start);
+        EXPECT_EQ(drawn(*fixture, 5), 5U) << motion.start;
 
-TEST_F(RedrawTest, AwakeBodiesKeepDrawing) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->runLua("nodesWorld = require('haylen.nodes').newWorld() world = require('haylen.physics2d').world(nodesWorld, {gravity = {0, 0}}) body = world:addBody({type = 'dynamic', position = {0, 0}})");
-    EXPECT_EQ(drawn(*fixture, 5), 5U);
-
-    fixture->runLua("world:destroy()");
-    EXPECT_EQ(drawn(*fixture, 10), kSettle);
+        fixture->runLua(motion.end);
+        EXPECT_EQ(drawn(*fixture, 10), kSettle) << motion.end;
+    }
 }
 
 // The animator component of a tree of 3D nodes moves the nodes by itself, so the nodes plugin asks for frames while it plays.

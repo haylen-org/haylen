@@ -3,6 +3,7 @@
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gpu/opengl/Context.hpp"
@@ -114,20 +115,8 @@ TEST_P(ShaderProgramTest, GivesEachTexturePairTheUnitOfItsIndex) {
     EXPECT_EQ(program.getUnits()[0].target, Gl::kTexture2d);
 }
 
-TEST_P(ShaderProgramTest, NamesTheStageThatDidNotCompile) {
-    fragment = "#version 300 es\nvoid main() { broken }\n";
-
-    try {
-        ShaderProgram program(opened, describe(), false);
-        program.finish();
-        FAIL() << "The program compiled.";
-    } catch (const std::runtime_error& error) {
-        EXPECT_TRUE(std::string(error.what()).starts_with("The fragment stage of the program \"tinted\" did not compile:")) << error.what();
-    }
-}
-
 // Every pipeline of a program that did not compile fails with the same sentence.
-TEST_P(ShaderProgramTest, FailsEveryTimeWithTheSentenceOfTheFirstFailure) {
+TEST_P(ShaderProgramTest, NamesTheStageThatDidNotCompileEveryTimeItIsAsked) {
     fragment = "#version 300 es\nvoid main() { broken }\n";
     ShaderProgram program(opened, describe(), false);
     std::string first;
@@ -137,7 +126,7 @@ TEST_P(ShaderProgramTest, FailsEveryTimeWithTheSentenceOfTheFirstFailure) {
         first = error.what();
     }
 
-    EXPECT_FALSE(first.empty());
+    EXPECT_TRUE(first.starts_with("The fragment stage of the program \"tinted\" did not compile:")) << first;
     try {
         program.finish();
         FAIL() << "The program compiled.";
@@ -175,16 +164,25 @@ TEST_P(ShaderProgramTest, FlipsTheRowsOfAVertexStageThatCallsTheVertexFunctionOf
     EXPECT_TRUE(program.findBlock(2)->active);
 }
 
-TEST_P(ShaderProgramTest, NamesTheProgramWhoseFlippingVertexStageHasNoVersionLine) {
-    vertex = "void main() { gl_Position = vec4(0.0); }\n";
+TEST_P(ShaderProgramTest, NamesTheStageThatItRewritesWithoutAVersionLine) {
+    // clang-format off
+    const auto refusal = [this] {
+        try {
+            ShaderProgram program(opened, describe(), true);
+            program.finish();
+        } catch (const std::runtime_error& error) {
+            return std::string(error.what());
+        }
+        return std::string();
+    };
+    // clang-format on
 
-    try {
-        ShaderProgram program(opened, describe(), true);
-        program.finish();
-        FAIL() << "The program compiled.";
-    } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(), "The vertex stage of the program \"tinted\" does not start with its version line.");
-    }
+    const std::string versioned = std::exchange(vertex, "void main() { gl_Position = vec4(0.0); }\n");
+    EXPECT_EQ(refusal(), "The vertex stage of the program \"tinted\" does not start with its version line.");
+
+    vertex = versioned;
+    fragment = "void main() { gl_FragColor = gl_FrontFacing ? vec4(1.0) : vec4(0.0); }\n";
+    EXPECT_EQ(refusal(), "The fragment stage of the program \"tinted\" does not start with its version line.");
 }
 
 // The fragment stage of a program that flips rows reads which face it draws through the sign of the turn, which the vertex stage hands it in a flat varying declared after the extensions of the package, so the fragment stage gains no uniform, which some drivers count after the registers of its uniform blocks.
@@ -212,18 +210,6 @@ TEST_P(ShaderProgramTest, AddsNoVaryingToAFragmentStageThatReadsNoFace) {
     ASSERT_EQ(compiled.size(), 2U);
     EXPECT_EQ(compiled[0].find("haylen_facing_flip"), std::string::npos);
     EXPECT_EQ(compiled[1], fragment);
-}
-
-TEST_P(ShaderProgramTest, NamesTheProgramWhoseFacingFragmentStageHasNoVersionLine) {
-    fragment = "void main() { gl_FragColor = gl_FrontFacing ? vec4(1.0) : vec4(0.0); }\n";
-
-    try {
-        ShaderProgram program(opened, describe(), true);
-        program.finish();
-        FAIL() << "The program compiled.";
-    } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(), "The fragment stage of the program \"tinted\" does not start with its version line.");
-    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Flavours, ShaderProgramTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);

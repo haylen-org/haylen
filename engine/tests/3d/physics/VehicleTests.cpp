@@ -337,15 +337,16 @@ TEST_F(PhysicsVehicle3DTest, StaysOnItsWheelsAtFullThrottleAndAFullLock) {
     }
 }
 
-// The drive takes its share of the grip of the front tires first, so a car whose front wheels drive and steer slides wide at its full lock with the throttle open, and never spins or rolls over.
-TEST_F(PhysicsVehicle3DTest, SlidesWideAtAFullLockWithFrontWheelDrive) {
-    for (const float speed : {8.0F, 14.0F}) {
-        for (const float throttle : {0.5F, 1.0F}) {
-            const Turn turn = turnHard(roadCar(Layout::Front), speed, throttle);
-            SCOPED_TRACE(testing::Message() << speed << " meters per second, throttle " << throttle);
-            EXPECT_GT(turn.lowest, 0.9F);
-            EXPECT_LT(turn.slide, 0.3F);
-            EXPECT_LT(turn.turned, -1.0F);
+TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithFrontAndAllWheelDrive) {
+    for (const Layout layout : {Layout::Front, Layout::All}) {
+        for (const float speed : {8.0F, 14.0F}) {
+            for (const float throttle : {0.5F, 1.0F}) {
+                const Turn turn = turnHard(roadCar(layout), speed, throttle);
+                SCOPED_TRACE(testing::Message() << (layout == Layout::All ? "All" : "Front") << " wheel drive, " << speed << " meters per second, throttle " << throttle);
+                EXPECT_GT(turn.lowest, 0.9F);
+                EXPECT_LT(turn.slide, 0.3F);
+                EXPECT_LT(turn.turned, -1.0F);
+            }
         }
     }
 }
@@ -382,19 +383,6 @@ TEST_F(PhysicsVehicle3DTest, HoldsTheRearOfARearWheelDriveCarOnRearTiresThatGrip
         EXPECT_GT(gripped.lowest, 0.9F);
         EXPECT_LT(gripped.slide, 0.75F);
         EXPECT_LT(gripped.turned, -1.0F);
-    }
-}
-
-// A car that drives all four wheels shares the drive between both axles, so it holds its full lock with the throttle open on the same tires all around.
-TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithAllWheelDrive) {
-    for (const float speed : {8.0F, 14.0F}) {
-        for (const float throttle : {0.5F, 1.0F}) {
-            const Turn turn = turnHard(roadCar(Layout::All), speed, throttle);
-            SCOPED_TRACE(testing::Message() << speed << " meters per second, throttle " << throttle);
-            EXPECT_GT(turn.lowest, 0.9F);
-            EXPECT_LT(turn.slide, 0.3F);
-            EXPECT_LT(turn.turned, -1.0F);
-        }
     }
 }
 

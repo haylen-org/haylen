@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
+#include <vector>
 
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
@@ -49,65 +51,53 @@ class GestureArenaTest : public ::testing::Test {
     GestureArena arena;
 };
 
-TEST_F(GestureArenaTest, AControlThatClaimsWinsTheFingerAtOnce) {
-    const std::array<GestureArena::Member, 2> members{{{.gesture = Gesture::Claim}, {.gesture = Gesture::ScrollVertical}}};
-    open(1, Device::Touch, members);
+// A finger or the mouse presses over the members, travels and lifts, and the arena decides at the press, at a move past the slop or at the lift.
+TEST_F(GestureArenaTest, DecidesByWhatIsUnderAPressAndHowFarItTravels) {
+    struct Case {
+        std::string_view name;
+        Device device;
+        std::vector<GestureArena::Member> members;
+        std::vector<math::Vec2> moves;
+        std::optional<math::Vec2> lifted;
+        std::optional<std::size_t> winner;
+        Reason reason;
+    };
 
-    const std::optional<GestureArena::Decision> decision = findDecision(1);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_EQ(decision->winner, std::optional<std::size_t>(0));
-    EXPECT_EQ(decision->gesture, Gesture::Claim);
-    EXPECT_EQ(decision->reason, Reason::Claimed);
-}
+    // clang-format off
+    const std::vector<Case> cases{
+        {.name = "A control that claims wins at once.", .device = Device::Touch, .members = {{.gesture = Gesture::Claim}, {.gesture = Gesture::ScrollVertical}}, .moves = {}, .lifted = std::nullopt, .winner = 0, .reason = Reason::Claimed},
+        {.name = "Content that glides is caught and presses nothing.", .device = Device::Touch, .members = {{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical, .gliding = true}}, .moves = {}, .lifted = std::nullopt, .winner = 1, .reason = Reason::Caught},
+        {.name = "A release inside the slop taps.", .device = Device::Touch, .members = {{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical}}, .moves = {{3.0F, 4.0F}}, .lifted = math::Vec2{3.0F, 4.0F}, .winner = 0, .reason = Reason::Released},
+        {.name = "A drag on a button scrolls the innermost area along its axis.", .device = Device::Touch, .members = {{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollHorizontal}, {.gesture = Gesture::ScrollVertical}}, .moves = {{2.0F, 8.0F}, {3.0F, 20.0F}}, .lifted = std::nullopt, .winner = 2, .reason = Reason::Slop},
+        {.name = "The mouse never scrolls and keeps its press across the slop.", .device = Device::Mouse, .members = {{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical}}, .moves = {{0.0F, 60.0F}}, .lifted = math::Vec2{0.0F, 2.0F}, .winner = 0, .reason = Reason::Released},
+        {.name = "A finger past the slop presses nothing.", .device = Device::Touch, .members = {{.gesture = Gesture::Tap}}, .moves = {{30.0F, 0.0F}}, .lifted = std::nullopt, .winner = std::nullopt, .reason = Reason::Cancelled},
+        {.name = "A flick that lifts past the slop still gives the area the finger.", .device = Device::Touch, .members = {{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical}}, .moves = {}, .lifted = math::Vec2{0.0F, -40.0F}, .winner = 1, .reason = Reason::Slop},
+    };
+    // clang-format on
 
-TEST_F(GestureArenaTest, AReleaseInsideTheSlopTaps) {
-    const std::array<GestureArena::Member, 2> members{{{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical}}};
-    open(1, Device::Touch, members);
-    move(1, Device::Touch, {3.0F, 4.0F});
-    EXPECT_TRUE(arena.isUndecided(Device::Touch, 1));
-    lift(1, Device::Touch, {3.0F, 4.0F});
+    for (const Case& each : cases) {
+        SCOPED_TRACE(each.name);
+        const std::uint64_t pointer = each.device == Device::Mouse ? 0 : 1;
+        arena = GestureArena();
+        open(pointer, each.device, each.members);
+        for (std::size_t step = 0; step < each.moves.size(); ++step) {
+            EXPECT_TRUE(arena.isUndecided(each.device, pointer));
+            move(pointer, each.device, each.moves[step]);
+        }
 
-    const std::optional<GestureArena::Decision> decision = findDecision(1);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_EQ(decision->gesture, Gesture::Tap);
-    EXPECT_EQ(decision->reason, Reason::Released);
-}
+        if (each.lifted) {
+            EXPECT_TRUE(arena.isUndecided(each.device, pointer));
+            lift(pointer, each.device, *each.lifted);
+        }
 
-TEST_F(GestureArenaTest, ADragThatStartsOnAButtonScrollsTheInnermostAreaAlongItsAxis) {
-    const std::array<GestureArena::Member, 3> members{{{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollHorizontal}, {.gesture = Gesture::ScrollVertical}}};
-    open(1, Device::Touch, members);
-    move(1, Device::Touch, {2.0F, 8.0F});
-    EXPECT_TRUE(arena.isUndecided(Device::Touch, 1));
-    move(1, Device::Touch, {3.0F, 20.0F});
-
-    const std::optional<GestureArena::Decision> decision = findDecision(1);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_EQ(decision->winner, std::optional<std::size_t>(2));
-    EXPECT_EQ(decision->reason, Reason::Slop);
-}
-
-TEST_F(GestureArenaTest, TheMouseNeverScrollsAndKeepsItsPressAcrossTheSlop) {
-    const std::array<GestureArena::Member, 2> members{{{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical}}};
-    open(0, Device::Mouse, members);
-    move(0, Device::Mouse, {0.0F, 60.0F});
-    EXPECT_TRUE(arena.isUndecided(Device::Mouse, 0));
-    lift(0, Device::Mouse, {0.0F, 2.0F});
-
-    const std::optional<GestureArena::Decision> decision = findDecision(0);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_EQ(decision->gesture, Gesture::Tap);
-    EXPECT_EQ(decision->reason, Reason::Released);
-}
-
-TEST_F(GestureArenaTest, AFingerThatTravelsPastTheSlopPressesNothing) {
-    const std::array<GestureArena::Member, 1> members{{{.gesture = Gesture::Tap}}};
-    open(1, Device::Touch, members);
-    move(1, Device::Touch, {30.0F, 0.0F});
-
-    const std::optional<GestureArena::Decision> decision = findDecision(1);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_FALSE(decision->winner.has_value());
-    EXPECT_EQ(decision->reason, Reason::Cancelled);
+        const std::optional<GestureArena::Decision> decision = findDecision(pointer);
+        ASSERT_TRUE(decision.has_value());
+        EXPECT_EQ(decision->winner, each.winner);
+        EXPECT_EQ(decision->reason, each.reason);
+        if (each.winner) {
+            EXPECT_EQ(decision->gesture, each.members[*each.winner].gesture);
+        }
+    }
 }
 
 TEST_F(GestureArenaTest, ASecondFingerCancelsThePressesOfBothFingers) {
@@ -137,27 +127,6 @@ TEST_F(GestureArenaTest, AFingerThatAStickClaimedLeavesTheScreenToTheOthers) {
     EXPECT_EQ(decision->gesture, Gesture::Tap);
     EXPECT_EQ(decision->reason, Reason::Released);
     EXPECT_EQ(arena.getWinner(Device::Touch, 1), std::optional<std::size_t>(0));
-}
-
-TEST_F(GestureArenaTest, AFingerThatLandsOnGlidingContentCatchesItAndPressesNothing) {
-    const std::array<GestureArena::Member, 2> members{{{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical, .gliding = true}}};
-    open(1, Device::Touch, members);
-
-    const std::optional<GestureArena::Decision> decision = findDecision(1);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_EQ(decision->winner, std::optional<std::size_t>(1));
-    EXPECT_EQ(decision->reason, Reason::Caught);
-}
-
-TEST_F(GestureArenaTest, AFlickThatLiftsPastTheSlopStillGivesTheAreaTheFinger) {
-    const std::array<GestureArena::Member, 2> members{{{.gesture = Gesture::Tap}, {.gesture = Gesture::ScrollVertical}}};
-    open(1, Device::Touch, members);
-    lift(1, Device::Touch, {0.0F, -40.0F});
-
-    const std::optional<GestureArena::Decision> decision = findDecision(1);
-    ASSERT_TRUE(decision.has_value());
-    EXPECT_EQ(decision->gesture, Gesture::ScrollVertical);
-    EXPECT_EQ(decision->reason, Reason::Slop);
 }
 
 TEST_F(GestureArenaTest, APointerHeldStillWinsItsLongPress) {

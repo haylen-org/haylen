@@ -306,31 +306,19 @@ TEST_F(ApplicationsTest, HaltsAnAppOfTheRuntimeAtABreakpointOfTheDebuggerClient)
     EXPECT_FALSE(fixture.engine().isHalted());
 }
 
-TEST_F(ApplicationsTest, ShowsTheErrorOfTheRuntimeWhenTheEntryOfAnAppFails) {
-    test::EngineFixture fixture(makeTinyApp("log Starting\nfail The tiny app broke on purpose.\n"), nullptr, withTiny());
-    fixture.frames(2);
+TEST_F(ApplicationsTest, ShowsWhyAnAppOfAnotherRuntimeDoesNotStart) {
+    // clang-format off
+    const auto shown = [](test::EngineFixture fixture) {
+        fixture.frames(2);
+        const AppError* const error = fixture.engine().getError();
+        return error == nullptr ? std::string() : error->getMessage();
+    };
+    // clang-format on
 
-    const AppError* error = fixture.engine().getError();
-    ASSERT_NE(error, nullptr);
-    EXPECT_NE(error->getMessage().find("The tiny app broke on purpose."), std::string::npos);
-}
-
-TEST_F(ApplicationsTest, ShowsWhichFileAnAppOfTheKindLacks) {
-    test::EngineFixture fixture({{"haylen.json", R"({"kind": "tiny"})"}}, nullptr, withTiny());
-    fixture.frames(2);
-
-    const AppError* error = fixture.engine().getError();
-    ASSERT_NE(error, nullptr);
-    EXPECT_NE(error->getMessage().find("\"source/tiny/main.tiny\" or \"source/tiny/main.tinyc\""), std::string::npos);
-}
-
-TEST_F(ApplicationsTest, ShowsTheKindOfAnAppThatNoRuntimeOfTheProcessRuns) {
-    test::EngineFixture fixture({{"haylen.json", R"({"kind": "basic"})"}});
-    fixture.frames(2);
-
-    const AppError* error = fixture.engine().getError();
-    ASSERT_NE(error, nullptr);
-    EXPECT_NE(error->getMessage().find("\"basic\""), std::string::npos);
+    // The entry of the app fails, the app lacks every file that its kind starts from and no runtime of the process runs its kind.
+    EXPECT_NE(shown({makeTinyApp("log Starting\nfail The tiny app broke on purpose.\n"), nullptr, withTiny()}).find("The tiny app broke on purpose."), std::string::npos);
+    EXPECT_NE(shown({{{"haylen.json", R"({"kind": "tiny"})"}}, nullptr, withTiny()}).find("\"source/tiny/main.tiny\" or \"source/tiny/main.tinyc\""), std::string::npos);
+    EXPECT_NE(shown(test::EngineFixture({{"haylen.json", R"({"kind": "basic"})"}})).find("\"basic\""), std::string::npos);
 }
 
 } // namespace haylen::core
