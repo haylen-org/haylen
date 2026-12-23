@@ -3854,7 +3854,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos, e a leitura de volta de qualquer camada de qualquer textura. Falta: gravar uma textura em PNG, OpenEXR e KTX2, exportar um modelo ou uma árvore de nós, a quantização e a compressão opcionais e `graphics3d.writeSvg`.
+- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos, a leitura de volta de qualquer camada de qualquer textura, e a exportação de nós 3D para GLB com malhas, níveis de detalhe, materiais, texturas em PNG, JPEG ou KTX2, esqueletos, cópias e animações, com `graphics3d.encodeModelAsync` e `graphics3d.writeModelAsync`. Falta: a quantização e a compressão opcionais e `graphics3d.writeSvg`.
 
 #### Description
 
@@ -7490,7 +7490,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O app `samples/apps/product-configurator` (Haylen Configurator) está no `main`, com a sala HDR nos reflexos. Falta só exportar a cadeira com os materiais escolhidos para GLB, que usa a exportação de uma árvore de nós do [KB-118](#kb-118). O AR num celular aparece no app assim que um plugin de AR entra no seu `haylen.json`, e as amostras deste repositório não listam plugins de fora dele.
+- **Progress:** O app `samples/apps/product-configurator` (Haylen Configurator) está no `main`, com a sala HDR nos reflexos. Falta só exportar a cadeira com os materiais escolhidos para GLB com `graphics3d.writeModelAsync`, que está no `main`. O AR num celular aparece no app assim que um plugin de AR entra no seu `haylen.json`, e as amostras deste repositório não listam plugins de fora dele.
 
 #### Description
 
@@ -21136,7 +21136,7 @@ Nenhum: A correção é só das regras do repositório que o pytest confere, e a
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** O escritor está no `main` pelo [KB-118](#kb-118), que ainda ganha a exportação de um modelo e de uma árvore de nós. Este cartão fecha junto com ele e com a exportação do Haylen Configurator no [KB-244](#kb-244).
+- **Progress:** A exportação de uma árvore de nós está no `main` pelo [KB-118](#kb-118). Falta o Haylen Configurator exportar a cadeira por ela, no [KB-244](#kb-244), e este cartão fecha com ele.
 
 #### Description
 
