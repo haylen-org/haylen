@@ -138,6 +138,7 @@ class GridCollection : public Collection {
         std::size_t column = 0;
         bool resizing = false;
         bool moving = false;
+        bool dropped = false;
         float start = 0.0F;
         float current = 0.0F;
     };
@@ -156,7 +157,7 @@ class GridCollection : public Collection {
 
     // Lets the person press, move and resize the titles, and names every title to screen readers.
     void drawTitles(Context& context, const math::Rect2D& titles);
-    [[nodiscard]] bool followTitle(Context& context, const math::Rect2D& titles, std::size_t column, bool resizing, const Widgets::Interaction& state);
+    [[nodiscard]] bool followTitle(Context& context, std::size_t column, bool resizing, const Widgets::Interaction& state);
     void dropTitle(Context& context, const math::Rect2D& titles);
     [[nodiscard]] std::size_t findDropPlace(Context& context, const math::Rect2D& titles, float pointer) const;
     [[nodiscard]] float findDropEdge(Context& context, const math::Rect2D& titles, std::size_t place) const;

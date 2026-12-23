@@ -81,7 +81,9 @@ void GridCollection::completeProperties(const PropertyReader& reader) {
         matchFilters();
     }
 
+    // A press that drags a title ends with the columns it started on.
     if (reader.has("columns")) {
+        titleDrag.reset();
         setTypes(columns.buildTypes(indents));
     }
 }
@@ -274,7 +276,7 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
 
         context.popId();
         pendingStates[column] = state.state;
-        const bool dragged = followTitle(context, titles, column, false, state);
+        const bool dragged = followTitle(context, column, false, state);
 
         if (state.clicked && entry.sortable && !dragged) {
             context.playSound(Theme::Sound::Press);
@@ -298,7 +300,13 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
             context.getBackend().setCursor(platform::Window::Cursor::ResizeHorizontal);
         }
 
-        static_cast<void>(followTitle(context, titles, column, true, state));
+        static_cast<void>(followTitle(context, column, true, state));
+    }
+
+    // The drop changes the columns, so it waits until every title drew.
+    if (titleDrag && titleDrag->dropped) {
+        dropTitle(context, titles);
+        titleDrag.reset();
     }
 
     if (pendingStates != titleStates) {
@@ -307,8 +315,8 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
     }
 }
 
-// A title that the press holds follows the pointer, and moves its column once the drag of the press won, while the handle at its end resizes the column. The change lands as the press ends, and the result tells whether the press dragged, so it sorts nothing.
-bool GridCollection::followTitle(Context& context, const math::Rect2D& titles, std::size_t column, bool resizing, const Widgets::Interaction& state) {
+// A title that the press holds follows the pointer, and moves its column once the drag of the press won, while the handle at its end resizes the column. The change lands once the press ended, and the result tells whether the press dragged, so it sorts nothing.
+bool GridCollection::followTitle(Context& context, std::size_t column, bool resizing, const Widgets::Interaction& state) {
     const bool mine = titleDrag && titleDrag->column == column && titleDrag->resizing == resizing;
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     if (state.isPressed() && press) {
@@ -330,12 +338,13 @@ bool GridCollection::followTitle(Context& context, const math::Rect2D& titles, s
     }
 
     const bool dragged = titleDrag->moving || (titleDrag->resizing && titleDrag->current != titleDrag->start);
-    if (dragged) {
-        dropTitle(context, titles);
+    if (!dragged) {
+        titleDrag.reset();
+        return false;
     }
 
-    titleDrag.reset();
-    return dragged;
+    titleDrag->dropped = true;
+    return true;
 }
 
 // A resized column takes the width that the pointer reached, and a moved column the place among the columns of its group where the pointer left it. Both give the rows new types, which the collection builds from the next frame.
