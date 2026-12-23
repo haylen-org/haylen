@@ -1,0 +1,70 @@
+#pragma once
+
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <string_view>
+
+#include "gpu/support/LoggedErrors.hpp"
+#include "gpu/support/OffscreenSurface.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/gpu/Devices.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::test {
+
+// Draws a world of 3D with the renderer of a real engine on the device of each graphics API, through a capture into a render target that a test reads back. The view keeps its light in half floats with one sample on black, from 4 meters in front of the origin and without a curve of tone mapping, so every device draws the same pixels and a test reads the light as the surfaces sent it.
+class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
+  protected:
+    static constexpr int kSize = 64;
+
+    // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
+    static constexpr std::string_view kNoShadows = "The device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, which the capability \"depthReadsBesideComparisons\" tells, so its lights cast no shadows and its transmissive surfaces show no light behind them.";
+
+    void SetUp() override;
+    void TearDown() override;
+
+    [[nodiscard]] bool castsShadows() const;
+
+    // Whether the device samples the depth image of 3D views, which the G-buffer keeps for the surfaces that read it, such as the transmissive ones.
+    [[nodiscard]] bool samplesViewDepth();
+
+    // Draws the next image of a sequence on a fresh engine, whose views count their frames, and with them the jitter and the noise of their effects, from the first, whatever frames the read of the image before drew while it waited.
+    void restartEngine();
+
+    void useSize(int side);
+
+    // A square of the side that faces the camera, with normals and texture coordinates that grow to the right and down.
+    [[nodiscard]] graphics3d::Mesh3D makeQuad(float side);
+
+    [[nodiscard]] static math::Mat4 placedAt(math::Vec3 position, math::Quat rotation = math::Quat::identity(), float scale = 1.0F);
+
+    // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and plays frames until the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.
+    void drawFrames(int frames);
+
+    // Reads the target as the view drew it in its frame of the count, from 1 for its first frame.
+    [[nodiscard]] graphics::Image readScene(int frame);
+
+    // Reads the light of the target as the view drew it in its frame of the count, as `readScene` reads its image.
+    [[nodiscard]] graphics::Device::TargetLight readLight(int frame);
+
+    std::unique_ptr<LoggedErrors> errors;
+    std::unique_ptr<OffscreenSurface> surface;
+    std::unique_ptr<EngineFixture> fixture;
+    graphics::RenderTarget target;
+    graphics3d::Camera3D camera;
+    std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
+
+  private:
+    void startEngine();
+};
+
+} // namespace haylen::test

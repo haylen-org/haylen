@@ -1,0 +1,701 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string_view>
+
+#include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/Renderer3DFixture.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::gpu {
+
+// Draws a flat surface with one layer of a material of 3D at a time on the device of each graphics API, and compares the light of its pixels with the light that the model of the layer gives them, worked out here for the ray of each pixel: the layers of the extensions of glTF, the flakes, and the ways a texture covers a surface beyond its texture coordinates. No case needs a reference image, since the test computes what each pixel holds.
+class GpuMaterial3DTest : public test::Renderer3DFixture {
+  protected:
+    // The pixels a case of a smooth layer reads: the middle of the view and places toward three of its corners, where the rays of the view lean apart.
+    static constexpr std::array<std::array<int, 2>, 4> kPixels{{{32, 32}, {10, 18}, {52, 12}, {44, 54}}};
+
+    // The directions that a reflection takes and their cosines: of the light and the view with the normal, and of the half vector with both.
+    struct Reflection {
+        math::Vec3 view{};
+        math::Vec3 light{};
+        math::Vec3 half{};
+        float normalLight = 0.0F;
+        float normalView = 0.0F;
+        float normalHalf = 0.0F;
+        float viewHalf = 0.0F;
+    };
+
+    using Model = std::function<math::Vec3(const Reflection&)>;
+
+    // The direction that the ray of the middle of a pixel looks along.
+    [[nodiscard]] math::Vec3 getRay(int x, int y) const {
+        const float reach = std::tan(camera.fieldOfView * 0.5F);
+        const float across = (static_cast<float>(x) + 0.5F) / (kSize * 0.5F) - 1.0F;
+        const float up = 1.0F - (static_cast<float>(y) + 0.5F) / (kSize * 0.5F);
+        return math::Vec3{across * reach, up * reach, -1.0F}.getNormalized();
+    }
+
+    // The normal of a surface that faces the camera and turns by the angle around the axis that points up.
+    [[nodiscard]] static math::Vec3 getNormal(float turn) {
+        return {std::sin(turn), 0.0F, std::cos(turn)};
+    }
+
+    // Where the ray of a pixel meets the plane through the origin that turns by the angle, moved back along its normal by the depth.
+    [[nodiscard]] math::Vec3 findPoint(int x, int y, float turn, float depth = 0.0F) const {
+        const math::Vec3 ray = getRay(x, y);
+        const math::Vec3 normal = getNormal(turn);
+        const float distance = (-depth - math::Vec3::dot(normal, camera.position)) / math::Vec3::dot(normal, ray);
+        return camera.position + ray * distance;
+    }
+
+    [[nodiscard]] Reflection getReflection(int x, int y, float turn, math::Vec3 light) const {
+        const math::Vec3 normal = getNormal(turn);
+        Reflection reflection{.view = getRay(x, y) * -1.0F, .light = light.getNormalized()};
+        reflection.half = (reflection.light + reflection.view).getNormalized();
+        reflection.normalLight = math::Vec3::dot(normal, reflection.light);
+        reflection.normalView = math::Vec3::dot(normal, reflection.view);
+        reflection.normalHalf = math::Vec3::dot(normal, reflection.half);
+        reflection.viewHalf = math::Vec3::dot(reflection.view, reflection.half);
+        return reflection;
+    }
+
+    [[nodiscard]] static math::Vec3 getLinear(math::Color color) {
+        const math::Color linear = color.getLinear();
+        return {linear.r, linear.g, linear.b};
+    }
+
+    [[nodiscard]] static math::Vec3 makeGray(float value) {
+        return {value, value, value};
+    }
+
+    // The distribution of the microfacets of GGX, the visibility of Smith correlated by height and the reflectance of Schlick.
+    [[nodiscard]] static float getDistribution(float normalHalf, float alpha) {
+        const float spread = normalHalf * normalHalf * (alpha * alpha - 1.0F) + 1.0F;
+        return alpha * alpha / (math::Math::kPi * spread * spread);
+    }
+
+    [[nodiscard]] static float getVisibility(const Reflection& reflection, float alpha) {
+        const float alpha2 = alpha * alpha;
+        const float view = reflection.normalLight * std::sqrt(reflection.normalView * reflection.normalView * (1.0F - alpha2) + alpha2);
+        const float light = reflection.normalView * std::sqrt(reflection.normalLight * reflection.normalLight * (1.0F - alpha2) + alpha2);
+        return 0.5F / (view + light);
+    }
+
+    [[nodiscard]] static float getFresnel(float headOn, float grazing, float cosine) {
+        return headOn + (grazing - headOn) * std::pow(1.0F - cosine, 5.0F);
+    }
+
+    // The highlight of GGX of a roughness, before the reflectance of the surface scales it, for a light whose illuminance is pi.
+    [[nodiscard]] static float getHighlight(const Reflection& reflection, float roughness) {
+        const float alpha = roughness * roughness;
+        return getDistribution(reflection.normalHalf, alpha) * getVisibility(reflection, alpha) * reflection.normalLight * math::Math::kPi;
+    }
+
+    // The reflection of the fibers of a sheen of a roughness for each lux of a light, by the cosines of the light, the view and the half vector with the normal.
+    [[nodiscard]] static float getSheen(float normalLight, float normalView, float normalHalf, float roughness) {
+        const float inverse = 1.0F / (roughness * roughness);
+        const float sine2 = std::max(1.0F - normalHalf * normalHalf, 0.0078125F);
+        const float distribution = (2.0F + inverse) * std::pow(sine2, inverse * 0.5F) / (2.0F * math::Math::kPi);
+        return distribution * normalLight / (4.0F * (normalLight + normalView - normalLight * normalView));
+    }
+
+    // The share of the light of an even sky that the fibers of a sheen send toward a view, the integral of their reflection over the hemisphere of the lights.
+    [[nodiscard]] static float integrateSheen(float normalView, float roughness) {
+        constexpr int kCosines = 256;
+        constexpr int kTurns = 128;
+        const float viewSine = std::sqrt(1.0F - normalView * normalView);
+        double total = 0.0;
+        for (int step = 0; step < kCosines; ++step) {
+            const float cosine = (static_cast<float>(step) + 0.5F) / kCosines;
+            const float sine = std::sqrt(1.0F - cosine * cosine);
+            for (int side = 0; side < kTurns; ++side) {
+                const float turn = (static_cast<float>(side) + 0.5F) / kTurns * math::Math::kPi;
+                const math::Vec3 half = math::Vec3{sine * std::cos(turn) + viewSine, sine * std::sin(turn), cosine + normalView}.getNormalized();
+                total += static_cast<double>(getSheen(cosine, normalView, half.z, roughness));
+            }
+        }
+        return static_cast<float>(total / (kCosines * kTurns) * 2.0) * math::Math::kPi;
+    }
+
+    // The colors that the light of a path difference in nanometers takes through the sensitivity of the eye, by the fit of the model of thin films that the iridescence of glTF names.
+    [[nodiscard]] static math::Vec3 getFilmSensitivity(float difference, float shift) {
+        constexpr double kPi = 3.14159265358979323846;
+        constexpr std::array<double, 4> kValues{5.4856e-13, 4.4201e-13, 5.2481e-13, 9.7470e-14};
+        constexpr std::array<double, 4> kPlaces{1.6810e+06, 1.7953e+06, 2.2084e+06, 2.2399e+06};
+        constexpr std::array<double, 4> kSpreads{4.3278e+09, 9.3046e+09, 6.6121e+09, 4.5282e+09};
+        const double phase = 2.0 * kPi * static_cast<double>(difference) * 1e-9;
+        std::array<double, 4> lobes{};
+        for (std::size_t index = 0; index < lobes.size(); ++index) {
+            const double wave = std::cos(kPlaces.at(index) * phase + static_cast<double>(shift));
+            lobes.at(index) = kValues.at(index) * std::sqrt(2.0 * kPi * kSpreads.at(index)) * wave * std::exp(-phase * phase * kSpreads.at(index)) / 1.0685e-7;
+        }
+
+        const double x = lobes[0] + lobes[3];
+        const double y = lobes[1];
+        const double z = lobes[2];
+        return {static_cast<float>(3.2404542 * x - 1.5371385 * y - 0.4985314 * z), static_cast<float>(-0.9692660 * x + 1.8760108 * y + 0.0415560 * z), static_cast<float>(0.0556434 * x - 0.2040259 * y + 1.0572252 * z)};
+    }
+
+    // The reflectance of a film of an index of refraction and a thickness in nanometers over a denser dielectric that reflects the share at a head-on view, from the light that the film reflects twice.
+    [[nodiscard]] static math::Vec3 getFilmReflectance(float filmIor, float thickness, float cosine, float headOn) {
+        const float inner = std::sqrt(1.0F - (1.0F - cosine * cosine) / (filmIor * filmIor));
+        const float top = std::pow((filmIor - 1.0F) / (filmIor + 1.0F), 2.0F);
+        const float first = getFresnel(top, 1.0F, cosine);
+        const float baseIor = (1.0F + std::sqrt(headOn)) / (1.0F - std::sqrt(headOn));
+        const float second = getFresnel(std::pow((baseIor - filmIor) / (baseIor + filmIor), 2.0F), 1.0F, inner);
+        const float difference = 2.0F * filmIor * thickness * inner;
+        const float both = std::sqrt(first * second);
+        const float reflected = (1.0F - first) * (1.0F - first) * second / (1.0F - first * second);
+
+        math::Vec3 result = makeGray(first + reflected);
+        float order = reflected - (1.0F - first);
+        for (int index = 1; index <= 2; ++index) {
+            order *= both;
+            result = result + getFilmSensitivity(static_cast<float>(index) * difference, static_cast<float>(index) * math::Math::kPi) * (2.0F * order);
+        }
+        return {std::max(result.x, 0.0F), std::max(result.y, 0.0F), std::max(result.z, 0.0F)};
+    }
+
+    // A material whose base neither scatters nor reflects, so a layer over it shows alone.
+    [[nodiscard]] static graphics3d::Material3D::Options makeBlack() {
+        return {.baseColor = math::Color::black(), .roughness = 1.0F, .specular = 0.0F};
+    }
+
+    // Covers the view with the material on a square that turns by the angle, alone in a new world.
+    void coverView(const graphics3d::Material3D::Options& options, float turn = 0.0F, float side = 20.0F, math::Vec3 position = {}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = makeQuad(side), .materials = {graphics3d::Material3D::create(options)}, .transform = placedAt(position, math::Quat::fromAxisAngle(math::Vec3::up(), turn))}));
+    }
+
+    // Lights the world with a sun that stands along the direction, whose illuminance of pi a white surface that faces it sends back as 1.
+    void addSun(math::Vec3 toward) {
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = toward.getNormalized() * -1.0F}));
+    }
+
+    // Lights the world with an even sky, whose radiance is 1 from every side.
+    void addSky() {
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    }
+
+    [[nodiscard]] static math::Vec3 getLight(const graphics::Device::TargetLight& light, int x, int y) {
+        const std::size_t first = (static_cast<std::size_t>(y) * static_cast<std::size_t>(light.width) + static_cast<std::size_t>(x)) * 4;
+        return {light.values.at(first), light.values.at(first + 1), light.values.at(first + 2)};
+    }
+
+    static void expectLight(math::Vec3 actual, math::Vec3 expected, float tolerance, int x, int y, std::string_view what) {
+        EXPECT_NEAR(actual.x, expected.x, tolerance + std::abs(expected.x) * 0.015F) << what << ", red at " << x << ", " << y << ".";
+        EXPECT_NEAR(actual.y, expected.y, tolerance + std::abs(expected.y) * 0.015F) << what << ", green at " << x << ", " << y << ".";
+        EXPECT_NEAR(actual.z, expected.z, tolerance + std::abs(expected.z) * 0.015F) << what << ", blue at " << x << ", " << y << ".";
+    }
+
+    // Expects the pixels of the view to hold the light of the model, whose sines, powers and half floats a GPU rounds in its own way.
+    void expectModel(std::string_view what, const Model& model, float turn, math::Vec3 light, float tolerance = 0.002F) {
+        const graphics::Device::TargetLight read = readLight(3);
+        for (const std::array<int, 2>& pixel : kPixels) {
+            expectLight(getLight(read, pixel[0], pixel[1]), model(getReflection(pixel[0], pixel[1], turn, light)), tolerance, pixel[0], pixel[1], what);
+        }
+    }
+
+    // Expects the light that a sun sends back from the material on a square that faces the camera.
+    void expectUnderSun(std::string_view what, const graphics3d::Material3D::Options& options, math::Vec3 light, const Model& model) {
+        coverView(options);
+        addSun(light);
+        expectModel(what, model, 0.0F, light);
+    }
+
+    // A texture of the texels, from its top row, that repeats without blending them.
+    [[nodiscard]] graphics::Texture makeTexels(int width, int height, std::span<const math::Color> texels) {
+        graphics::Image image(width, height, math::Color::black());
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                image.setPixel(x, y, texels[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)]);
+            }
+        }
+
+        graphics::Texture::Options options{.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .anisotropy = 1, .colorSpace = graphics::Texture::ColorSpace::Srgb};
+        options.setWrap(graphics::Texture::Wrap::Repeat);
+        return fixture->engine().getGraphics().createTexture(image, options);
+    }
+
+    // A texture whose left half is red and whose right half is green.
+    [[nodiscard]] graphics::Texture makeSplit() {
+        constexpr std::array<math::Color, 2> kTexels{{{1.0F, 0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F, 1.0F}}};
+        return makeTexels(2, 1, kTexels);
+    }
+
+    // An array of one layer of one texel whose channels hold the level, which a map reads the same anywhere.
+    [[nodiscard]] graphics::Texture makeEvenMap(std::uint8_t level) {
+        const std::array<std::byte, 4> texel{std::byte{level}, std::byte{level}, std::byte{level}, std::byte{255}};
+        const std::array<std::span<const std::byte>, 1> levels{texel};
+        const graphics::Device::TextureData data{.type = Device::TextureType::Array, .width = 1, .height = 1, .levels = levels};
+        graphics::Texture::Options options{.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::Linear};
+        options.setWrap(graphics::Texture::Wrap::Repeat);
+        return fixture->engine().getGraphics().createTexture(data, options);
+    }
+
+    [[nodiscard]] static float getFraction(float value) {
+        return value - std::floor(value);
+    }
+
+    // The color of the split texture along its first coordinate.
+    [[nodiscard]] static math::Vec3 readSplit(float coordinate) {
+        return getFraction(coordinate) < 0.5F ? math::Vec3{1.0F, 0.0F, 0.0F} : math::Vec3{0.0F, 1.0F, 0.0F};
+    }
+
+    // Whether a coordinate lies farther than the margin from both edges between the halves of the split texture, where the rounding of a GPU never picks the other half.
+    [[nodiscard]] static bool isClearOfSplit(float coordinate) {
+        constexpr float kMargin = 0.01F;
+        const float place = getFraction(coordinate * 2.0F) * 0.5F;
+        return place > kMargin && place < 0.5F - kMargin;
+    }
+
+    // A read of stochastic tiling: the place of a corner of the triangle that holds the point, and its share of the blend.
+    struct Tile {
+        math::Vec2 place{};
+        float share = 0.0F;
+    };
+
+    // The shift of a corner of the grid of stochastic tiling, from the hash of its whole coordinates.
+    [[nodiscard]] static math::Vec2 getTileShift(int column, int row) {
+        std::uint32_t x = static_cast<std::uint32_t>(column) * 1664525U + 2654435769U;
+        std::uint32_t y = static_cast<std::uint32_t>(row) * 1013904223U + 40503U;
+        x += y * 1597334677U;
+        y += x * 3812015801U;
+        x = (x ^ (x >> 16U)) * 2246822519U;
+        y = (y ^ (y >> 16U)) * 3266489917U;
+        x ^= x >> 13U;
+        y ^= y >> 13U;
+        constexpr float kStep = 1.0F / 16777216.0F;
+        return {static_cast<float>(x >> 8U) * kStep, static_cast<float>(y >> 8U) * kStep};
+    }
+
+    // The three reads of a point of the texture coordinates, on a grid of triangles whose height spans the square root of 12 parts of a repeat of the texture.
+    [[nodiscard]] static std::array<Tile, 3> findTiles(math::Vec2 coordinates) {
+        const math::Vec2 point = coordinates * 3.46410162F;
+        const math::Vec2 skewed{point.x - 0.57735027F * point.y, 1.15470054F * point.y};
+        const int column = static_cast<int>(std::floor(skewed.x));
+        const int row = static_cast<int>(std::floor(skewed.y));
+        const float across = getFraction(skewed.x);
+        const float down = getFraction(skewed.y);
+        const float rest = 1.0F - across - down;
+        const bool lower = rest > 0.0F;
+        const Tile corner{.place = coordinates + (lower ? getTileShift(column, row) : getTileShift(column + 1, row + 1)), .share = std::abs(rest)};
+        const Tile above{.place = coordinates + getTileShift(column, row + 1), .share = lower ? down : 1.0F - across};
+        const Tile beside{.place = coordinates + getTileShift(column + 1, row), .share = lower ? across : 1.0F - down};
+        return {corner, above, beside};
+    }
+
+    // The meters that a slab of a thickness and an index of refraction shifts a ray to the side when the ray meets it at the angle, by the law of Snell.
+    [[nodiscard]] static float getSlabShift(float thickness, float angle, float ior) {
+        const float inside = std::asin(std::sin(angle) / ior);
+        return thickness * std::sin(angle - inside) / std::cos(inside);
+    }
+};
+
+// A clear coat adds a sharper highlight of its own over a rough white wall and takes the light that it reflects from the wall under it, by its strength.
+TEST_P(GpuMaterial3DTest, LaysAClearCoatOverTheLightOfASurface) {
+    constexpr float kRoughness = 0.4F;
+    const math::Vec3 light{0.3F, 0.2F, 1.0F};
+    for (const float strength : {0.0F, 0.5F, 1.0F}) {
+        const graphics3d::Material3D::Options options{.roughness = 1.0F, .specular = 0.0F, .clearcoat = strength, .clearcoatRoughness = kRoughness};
+        // clang-format off
+        expectUnderSun("The clear coat", options, light, [strength](const Reflection& reflection) {
+            const float cover = 1.0F - strength * getFresnel(0.04F, 1.0F, reflection.normalView);
+            const float coat = strength * getFresnel(0.04F, 1.0F, reflection.viewHalf) * getHighlight(reflection, kRoughness);
+            return makeGray(reflection.normalLight * cover + coat);
+        });
+        // clang-format on
+    }
+}
+
+// The specular layer scales the reflection of a dielectric by its strength at every angle and tints it by its color where the light meets it head-on, and a strength of 0 leaves no reflection.
+TEST_P(GpuMaterial3DTest, ScalesAndTintsTheReflectionOfADielectric) {
+    constexpr float kRoughness = 0.4F;
+    constexpr math::Color kTint{1.0F, 0.7F, 0.3F, 1.0F};
+    const math::Vec3 light{0.3F, 0.2F, 1.0F};
+    for (const float strength : {0.0F, 0.5F, 1.0F}) {
+        const graphics3d::Material3D::Options options{.baseColor = math::Color::black(), .roughness = kRoughness, .specular = strength, .specularColor = kTint};
+        // clang-format off
+        expectUnderSun("The specular layer", options, light, [strength, tint = getLinear(kTint)](const Reflection& reflection) {
+            const float highlight = strength * getHighlight(reflection, kRoughness);
+            const math::Vec3 fresnel{getFresnel(0.04F * tint.x, 1.0F, reflection.viewHalf), getFresnel(0.04F * tint.y, 1.0F, reflection.viewHalf), getFresnel(0.04F * tint.z, 1.0F, reflection.viewHalf)};
+            return fresnel * highlight;
+        });
+        // clang-format on
+    }
+}
+
+// The fibers of a sheen glow in its color under a sun that grazes a black cloth, and under an even sky as much as the integral of their reflection says.
+TEST_P(GpuMaterial3DTest, GlowsWithTheFibersOfASheen) {
+    constexpr math::Color kColor{1.0F, 0.7F, 0.3F, 1.0F};
+    constexpr float kTurn = math::Math::kPi / 3.0F;
+    const math::Vec3 color = getLinear(kColor);
+    for (const float roughness : {0.3F, 0.5F, 1.0F}) {
+        graphics3d::Material3D::Options cloth = makeBlack();
+        cloth.sheenColor = kColor;
+        cloth.sheenRoughness = roughness;
+        // clang-format off
+        expectUnderSun("The sheen under a sun", cloth, {0.8F, 0.1F, 0.5F}, [roughness, color](const Reflection& reflection) {
+            return color * (math::Math::kPi * getSheen(reflection.normalLight, reflection.normalView, reflection.normalHalf, roughness));
+        });
+
+        coverView(cloth, kTurn);
+        addSky();
+        expectModel("The sheen under a sky", [roughness, color](const Reflection& reflection) {
+            return color * integrateSheen(reflection.normalView, roughness);
+        }, kTurn, math::Vec3::up(), 0.008F);
+        // clang-format on
+    }
+}
+
+// A white cloth with a white sheen under an even sky sends back exactly the light it takes at any angle, since the cloth under the fibers loses what the fibers reflect.
+TEST_P(GpuMaterial3DTest, KeepsTheEnergyOfTheClothUnderASheen) {
+    for (const float roughness : {0.3F, 1.0F}) {
+        for (const float turn : {0.0F, math::Math::kPi / 3.0F}) {
+            coverView({.roughness = 1.0F, .specular = 0.0F, .sheenColor = math::Color::white(), .sheenRoughness = roughness}, turn);
+            addSky();
+            expectModel("The white cloth", [](const Reflection&) { return makeGray(1.0F); }, turn, math::Vec3::up());
+        }
+    }
+}
+
+// A thin film tints the highlight of a dielectric by the colors that its thickness lets interfere at the angle of the view, and half a film mixes them with the plain reflection.
+TEST_P(GpuMaterial3DTest, TintsAHighlightWithTheColorsOfAThinFilm) {
+    constexpr float kRoughness = 0.4F;
+    constexpr float kIor = 1.3F;
+    const math::Vec3 light{0.3F, 0.2F, 1.0F};
+    for (const float thickness : {250.0F, 500.0F}) {
+        for (const float strength : {0.5F, 1.0F}) {
+            const graphics3d::Material3D::Options options{.baseColor = math::Color::black(), .roughness = kRoughness, .iridescence = strength, .iridescenceIor = kIor, .iridescenceThicknessMaximum = thickness};
+            // clang-format off
+            expectUnderSun("The thin film", options, light, [thickness, strength](const Reflection& reflection) {
+                const math::Vec3 film = getFilmReflectance(kIor, thickness, reflection.normalView, 0.04F);
+                const math::Vec3 plain = makeGray(getFresnel(0.04F, 1.0F, reflection.viewHalf));
+                return (plain * (1.0F - strength) + film * strength) * getHighlight(reflection, kRoughness);
+            });
+            // clang-format on
+        }
+    }
+}
+
+// Anisotropy stretches the highlight along the first texture coordinate, so a light to the side reaches the eye far more than a light above, and a turn of a quarter stretches it along the second.
+TEST_P(GpuMaterial3DTest, StretchesAHighlightAlongItsDirection) {
+    constexpr float kAcross = 0.4F * 0.4F;
+    constexpr float kStrength = 0.8F;
+    const float along = kAcross + (1.0F - kAcross) * kStrength * kStrength;
+    for (const bool turned : {false, true}) {
+        const math::Vec3 stretch = turned ? math::Vec3::up() : math::Vec3::right();
+        const math::Vec3 side = turned ? math::Vec3::right() : math::Vec3::up();
+        const graphics3d::Material3D::Options options{.baseColor = math::Color::black(), .roughness = 0.4F, .anisotropy = kStrength, .anisotropyRotation = turned ? math::Math::kPi / 2.0F : 0.0F};
+        for (const math::Vec3 light : {math::Vec3{0.8F, 0.0F, 1.0F}, math::Vec3{0.0F, 0.8F, 1.0F}}) {
+            // clang-format off
+            expectUnderSun("The stretched highlight", options, light, [along, stretch, side](const Reflection& reflection) {
+                const float halfAlong = math::Vec3::dot(stretch, reflection.half) / along;
+                const float halfAcross = math::Vec3::dot(side, reflection.half) / kAcross;
+                const float slope = halfAlong * halfAlong + halfAcross * halfAcross + reflection.normalHalf * reflection.normalHalf;
+                const float distribution = 1.0F / (math::Math::kPi * along * kAcross * slope * slope);
+                const math::Vec3 widenedView{along * math::Vec3::dot(stretch, reflection.view), kAcross * math::Vec3::dot(side, reflection.view), reflection.normalView};
+                const math::Vec3 widenedLight{along * math::Vec3::dot(stretch, reflection.light), kAcross * math::Vec3::dot(side, reflection.light), reflection.normalLight};
+                const float visibility = 0.5F / (reflection.normalLight * widenedView.getLength() + reflection.normalView * widenedLight.getLength());
+                return makeGray(getFresnel(0.04F, 1.0F, reflection.viewHalf) * distribution * visibility * reflection.normalLight * math::Math::kPi);
+            });
+            // clang-format on
+        }
+    }
+}
+
+// A surface that lets diffuse light through glows in the color of that light under a sun behind it, and keeps the rest of its own light under a sun in front.
+TEST_P(GpuMaterial3DTest, GlowsWithTheDiffuseLightThatPassesFromBehind) {
+    constexpr float kShare = 0.7F;
+    constexpr math::Color kColor{0.3F, 1.0F, 0.6F, 1.0F};
+    const math::Vec3 color = getLinear(kColor);
+    const graphics3d::Material3D::Options leaf{.roughness = 1.0F, .specular = 0.0F, .diffuseTransmission = kShare, .diffuseTransmissionColor = kColor};
+    // clang-format off
+    expectUnderSun("The leaf with the sun behind", leaf, {0.3F, 0.2F, -1.0F}, [color](const Reflection& reflection) {
+        return color * (kShare * -reflection.normalLight);
+    });
+    expectUnderSun("The leaf with the sun in front", leaf, {0.3F, 0.2F, 1.0F}, [](const Reflection& reflection) {
+        return makeGray((1.0F - kShare) * reflection.normalLight);
+    });
+    // clang-format on
+}
+
+// A slab of glass across the view shifts the edge of a white wall behind it by the law of Snell, and its dispersion shifts it less in red and more in blue, by 1 part in 40 of what the index of refraction exceeds 1 for each unit of the dispersion.
+TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    constexpr float kTurn = math::Math::kPi / 4.0F;
+    constexpr float kIor = 1.5F;
+    constexpr float kDispersion = 10.0F;
+    constexpr float kThickness = 1.0F;
+
+    // The view spans a meter from far away, so its rays run side by side and a pixel spans 1 part in 64 of a meter.
+    constexpr float kDistance = 200.0F;
+    camera.position = {0.0F, 0.0F, kDistance};
+    camera.nearPlane = kDistance - 10.0F;
+    camera.farPlane = kDistance + 10.0F;
+    camera.fieldOfView = 2.0F * std::atan(0.5F / kDistance);
+
+    coverView({.roughness = 0.0F, .transmission = 1.0F, .ior = kIor, .refraction = graphics3d::Material3D::Refraction::Planar, .thickness = kThickness, .dispersion = kDispersion}, kTurn, 4.0F);
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    static_cast<void>(world->add({.mesh = makeQuad(8.0F), .materials = {white}, .transform = placedAt({4.0F, 0.0F, -3.0F})}));
+    const graphics::Device::TargetLight light = readLight(3);
+
+    // The normal of the slab leans to the right, so the glass turns the rays to the left and the edge at the middle of the view shows to the right of it. The white columns of a channel run from that edge to the right side of the view.
+    std::array<float, 3> whiteColumns{};
+    const math::Vec3 full = getLight(light, kSize - 1, kSize / 2);
+    ASSERT_GT(full.x, 0.8F);
+    ASSERT_GT(full.y, 0.8F);
+    ASSERT_GT(full.z, 0.8F);
+    for (int x = 0; x < kSize; ++x) {
+        const math::Vec3 pixel = getLight(light, x, kSize / 2);
+        whiteColumns[0] += pixel.x / full.x;
+        whiteColumns[1] += pixel.y / full.y;
+        whiteColumns[2] += pixel.z / full.z;
+    }
+
+    constexpr float kSpread = (kIor - 1.0F) * 0.025F * kDispersion;
+    const std::array<float, 3> iors{kIor - kSpread, kIor, kIor + kSpread};
+    for (std::size_t channel = 0; channel < iors.size(); ++channel) {
+        const float expected = kSize * (0.5F - getSlabShift(kThickness, kTurn, iors.at(channel)));
+        EXPECT_NEAR(whiteColumns.at(channel), expected, 0.75F) << "Channel " << channel << " bends by an index of refraction of " << iors.at(channel) << ".";
+    }
+}
+
+// The flakes of a paint stand apart near the eye, each a round fleck whose radius spans 0.3 of its cell in the share of the cells that the flakes take, with the paint between them as it is.
+TEST_P(GpuMaterial3DTest, ScattersFlakesOverTheirShareOfASurface) {
+    constexpr math::Color kColor{1.0F, 0.8F, 0.5F, 1.0F};
+    constexpr float kFleck = math::Math::kPi * 0.3F * 0.3F;
+    constexpr float kCount = static_cast<float>(kSize * kSize);
+    const math::Vec3 color = getLinear(kColor);
+    for (const float share : {0.5F, 1.0F}) {
+        graphics3d::Material3D::Options paint = makeBlack();
+        paint.flakes = share;
+        paint.flakeDensity = 40.0F;
+        paint.flakeTilt = 0.0F;
+        paint.flakeRoughness = 0.2F;
+        paint.flakeColor = kColor;
+        coverView(paint);
+        addSky();
+
+        const graphics::Device::TargetLight light = readLight(3);
+        float covered = 0.0F;
+        int bare = 0;
+        int whole = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const math::Vec3 pixel = getLight(light, x, y);
+                const float part = pixel.x / color.x;
+                ASSERT_LE(part, 1.03F);
+                covered += part;
+                bare += part < 0.01F ? 1 : 0;
+
+                // A metal reflects an even sky of a radiance of 1 in its own color.
+                if (part > 0.97F) {
+                    expectLight(pixel, color, 0.01F, x, y, "A fleck");
+                    ++whole;
+                }
+            }
+        }
+
+        EXPECT_NEAR(covered / kCount, share * kFleck, 0.05F) << "A share of " << share << " of the cells holds a fleck.";
+        EXPECT_GT(static_cast<float>(bare), (1.0F - share * kFleck) * kCount * 0.7F);
+        EXPECT_GT(static_cast<float>(whole), share * kFleck * kCount * 0.3F);
+    }
+}
+
+// Far from the eye, where many cells share a pixel, the flakes blend into the paint as a metal of their share, with a roughness that their tilts widen.
+TEST_P(GpuMaterial3DTest, BlendsFlakesSmallerThanAPixelIntoTheirAverage) {
+    constexpr math::Color kColor{1.0F, 0.8F, 0.5F, 1.0F};
+    constexpr float kFlakes = 0.8F;
+    constexpr float kTilt = 0.3F;
+    constexpr float kFlakeRoughness = 0.2F;
+    graphics3d::Material3D::Options paint = makeBlack();
+    paint.roughness = 0.4F;
+    paint.flakes = kFlakes;
+    paint.flakeDensity = 2000.0F;
+    paint.flakeTilt = kTilt;
+    paint.flakeRoughness = kFlakeRoughness;
+    paint.flakeColor = kColor;
+    // clang-format off
+    expectUnderSun("The paint", paint, {0.3F, 0.2F, 1.0F}, [color = getLinear(kColor)](const Reflection& reflection) {
+        const float share = kFlakes * 0.28F;
+        const float roughness = 0.4F + (std::sqrt(kFlakeRoughness * kFlakeRoughness + kTilt) - 0.4F) * share;
+
+        // The black paint leaves the base the color of the flakes by their share, which the metal of that share reflects and the rest scatters.
+        const math::Vec3 base = color * share;
+        const math::Vec3 fresnel{getFresnel(base.x * share, share, reflection.viewHalf), getFresnel(base.y * share, share, reflection.viewHalf), getFresnel(base.z * share, share, reflection.viewHalf)};
+        const float scattered = (1.0F - share) * reflection.normalLight;
+        const math::Vec3 diffuse{(1.0F - fresnel.x) * base.x * scattered, (1.0F - fresnel.y) * base.y * scattered, (1.0F - fresnel.z) * base.z * scattered};
+        return diffuse + fresnel * getHighlight(reflection, roughness);
+    });
+    // clang-format on
+}
+
+// A texture projected on the planes of the world blends its planes by how squarely the surface faces them, as sharply as the projection asks, whatever the texture coordinates of the mesh.
+TEST_P(GpuMaterial3DTest, BlendsAProjectedTextureByTheFacingOfItsPlanes) {
+    constexpr float kTurn = math::Math::kPi / 6.0F;
+    constexpr float kScale = 0.4F;
+    for (const float sharpness : {1.0F, 4.0F}) {
+        coverView({.baseColorTexture = makeSplit(), .roughness = 1.0F, .projection = graphics3d::Material3D::Projection::World, .projectionScale = kScale, .projectionSharpness = sharpness, .specular = 0.0F}, kTurn);
+        addSky();
+
+        const graphics::Device::TargetLight light = readLight(3);
+        const float side = std::pow(std::sin(kTurn), sharpness);
+        const float front = std::pow(std::cos(kTurn), sharpness);
+        int compared = 0;
+        for (int x = 0; x < kSize; ++x) {
+            const math::Vec3 point = findPoint(x, kSize / 2, kTurn) * kScale;
+            if (!isClearOfSplit(point.x) || !isClearOfSplit(point.z)) {
+                continue;
+            }
+
+            // The plane that faces the x axis runs along z, and the one that faces the z axis along x.
+            const math::Vec3 expected = (readSplit(point.z) * side + readSplit(point.x) * front) * (1.0F / (side + front));
+            expectLight(getLight(light, x, kSize / 2), expected, 0.01F, x, kSize / 2, "The projected texture");
+            ++compared;
+        }
+        EXPECT_GT(compared, kSize / 2);
+    }
+}
+
+// A projection in the space of the mesh moves with it, while one in the space of the world stays as the mesh moves through it.
+TEST_P(GpuMaterial3DTest, MovesAProjectedTextureWithItsMeshOnlyInItsOwnSpace) {
+    using Projection = graphics3d::Material3D::Projection;
+    constexpr float kScale = 0.4F;
+    constexpr float kOffset = 0.8F;
+    for (const Projection projection : {Projection::World, Projection::Object}) {
+        coverView({.baseColorTexture = makeSplit(), .roughness = 1.0F, .projection = projection, .projectionScale = kScale, .specular = 0.0F}, 0.0F, 20.0F, {kOffset, 0.0F, 0.0F});
+        addSky();
+
+        const bool moves = projection == Projection::Object;
+        const graphics::Device::TargetLight light = readLight(3);
+        int compared = 0;
+        for (int x = 0; x < kSize; ++x) {
+            const float place = (findPoint(x, kSize / 2, 0.0F).x - (moves ? kOffset : 0.0F)) * kScale;
+            if (!isClearOfSplit(place)) {
+                continue;
+            }
+
+            expectLight(getLight(light, x, kSize / 2), readSplit(place), 0.01F, x, kSize / 2, moves ? "The texture of the mesh" : "The texture of the world");
+            ++compared;
+        }
+        EXPECT_GT(compared, kSize / 2);
+    }
+}
+
+// Stochastic tiling reads a repeated texture at three places that the corners of its grid shift at random and blends them toward the nearest corner and the brighter read, so the repeats that plain tiling shows are gone.
+TEST_P(GpuMaterial3DTest, TilesATextureAtRandomWithoutItsRepeats) {
+    constexpr int kTexels = 4;
+    constexpr float kSide = 20.0F;
+    constexpr float kRepeats = 12.0F;
+    std::array<math::Color, 16> texels{};
+    for (std::size_t index = 0; index < texels.size(); ++index) {
+        const std::size_t color = index * 5 % 8;
+        texels.at(index) = {(color & 1U) != 0 ? 1.0F : 0.0F, (color & 2U) != 0 ? 1.0F : 0.0F, (color & 4U) != 0 ? 1.0F : 0.0F, 1.0F};
+    }
+
+    coverView({.baseColorTexture = makeTexels(kTexels, kTexels, texels), .roughness = 1.0F, .baseColorTransform = {.scale = {kRepeats, kRepeats}}, .stochasticTiling = true, .specular = 0.0F}, 0.0F, kSide);
+    addSky();
+    const graphics::Device::TargetLight light = readLight(3);
+
+    // clang-format off
+    const auto readTexel = [&texels](math::Vec2 place) {
+        const int column = std::min(static_cast<int>(getFraction(place.x) * kTexels), kTexels - 1);
+        const int row = std::min(static_cast<int>(getFraction(place.y) * kTexels), kTexels - 1);
+        return getLinear(texels.at(static_cast<std::size_t>(row * kTexels + column)));
+    };
+    const auto isClearOfEdges = [](const Tile& tile) {
+        const float across = getFraction(tile.place.x * kTexels);
+        const float down = getFraction(tile.place.y * kTexels);
+        return std::min(across, down) > 0.02F && std::max(across, down) < 0.98F;
+    };
+    // clang-format on
+
+    int compared = 0;
+    int moved = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const math::Vec3 point = findPoint(x, y, 0.0F);
+            const math::Vec2 coordinates = math::Vec2{point.x / kSide + 0.5F, 0.5F - point.y / kSide} * kRepeats;
+            const std::array<Tile, 3> tiles = findTiles(coordinates);
+            if (!std::ranges::all_of(tiles, isClearOfEdges)) {
+                continue;
+            }
+
+            math::Vec3 blend{};
+            float total = 0.0F;
+            for (const Tile& tile : tiles) {
+                const math::Vec3 read = readTexel(tile.place);
+                const float brightness = read.x * 0.2126F + read.y * 0.7152F + read.z * 0.0722F;
+                const float weight = (0.4F + 0.6F * brightness) * std::pow(tile.share, 7.0F);
+                blend = blend + read * weight;
+                total += weight;
+            }
+
+            const math::Vec3 pixel = getLight(light, x, y);
+            expectLight(pixel, blend * (1.0F / total), 0.02F, x, y, "The random tiling");
+            moved += (pixel - readTexel(coordinates)).getLength() > 0.5F ? 1 : 0;
+            ++compared;
+        }
+    }
+
+    EXPECT_GT(compared, kSize * kSize / 2);
+    EXPECT_GT(moved, compared / 3) << "Most reads land on other texels than the ones that plain tiling repeats.";
+}
+
+// A height map lowers a turned surface under its texture coordinates, so the texture shows where the ray of the view meets the lower plane, by the depth that the level of the map leaves of the height scale.
+TEST_P(GpuMaterial3DTest, LowersATextureUnderAHeightMapByParallax) {
+    constexpr float kTurn = math::Math::kPi / 4.0F;
+    constexpr float kSide = 4.0F;
+    constexpr float kHeight = 0.1F;
+    const math::Vec3 along{std::cos(kTurn), 0.0F, -std::sin(kTurn)};
+    for (const int level : {0, 128, 255}) {
+        coverView({.baseColorTexture = makeSplit(), .roughness = 1.0F, .specular = 0.0F, .heightScale = kHeight, .mapTexture = makeEvenMap(static_cast<std::uint8_t>(level)), .heightMap = {.layer = 0}}, kTurn, kSide);
+        addSky();
+
+        const graphics::Device::TargetLight light = readLight(3);
+        const float depth = (1.0F - static_cast<float>(level) / 255.0F) * kHeight * kSide;
+        int compared = 0;
+        for (int x = 0; x < kSize; ++x) {
+            const float surfacePlace = math::Vec3::dot(findPoint(x, kSize / 2, kTurn), along) / kSide + 0.5F;
+            const float loweredPlace = math::Vec3::dot(findPoint(x, kSize / 2, kTurn, depth), along) / kSide + 0.5F;
+            if (surfacePlace < 0.02F || surfacePlace > 0.98F || !isClearOfSplit(loweredPlace)) {
+                continue;
+            }
+
+            expectLight(getLight(light, x, kSize / 2), readSplit(loweredPlace), 0.01F, x, kSize / 2, "The lowered texture");
+            ++compared;
+        }
+        EXPECT_GT(compared, kSize / 3);
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(Devices, GpuMaterial3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
+
+} // namespace haylen::gpu

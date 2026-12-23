@@ -5,23 +5,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <map>
 #include <memory>
 #include <numbers>
 #include <numeric>
 #include <optional>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
-#include "gpu/support/LoggedErrors.hpp"
-#include "gpu/support/OffscreenSurface.hpp"
+#include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -37,11 +33,8 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/LifetimeSource.hpp"
-#include "haylen/core/SceneManager.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -49,15 +42,12 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
-#include "support/DrawingScene.hpp"
-#include "support/EngineFixture.hpp"
 
 namespace haylen::gpu {
 
 // Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing and flat colors that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
-class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
+class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
   protected:
-    static constexpr int kSize = 64;
     static constexpr int kLargeSize = 128;
 
     // The frames that a view draws before a case reads the effects whose history gathers samples over the frames.
@@ -68,88 +58,6 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
 
     // The base color of the lit surfaces, an sRGB gray of 0.5, which is about 0.214 in linear light.
     static constexpr math::Color kGray{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F};
-
-    void SetUp() override {
-        if (GetParam() == Api::None) {
-            FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names no graphics API.";
-        }
-
-        errors = std::make_unique<test::LoggedErrors>();
-        try {
-            startEngine();
-        } catch (const std::runtime_error& error) {
-            if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
-            }
-
-            GTEST_SKIP() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
-        }
-
-        const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
-        if (!halves.render || !halves.blend || !halves.filter) {
-            GTEST_SKIP() << "The device draws, blends or filters no half floats, which the views of the reference cases of 3D keep their light in.";
-        }
-
-        camera.position = {0.0F, 0.0F, 4.0F};
-        camera.clearColor = math::Color::black();
-        camera.colorFormat = Device::PixelFormat::Rgba16Float;
-        camera.samples = 1;
-        camera.post.toneMapping = "none";
-    }
-
-    // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
-    static constexpr std::string_view kNoShadows = "The device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, which the capability \"depthReadsBesideComparisons\" tells, so its lights cast no shadows and its transmissive surfaces show no light behind them.";
-
-    [[nodiscard]] bool castsShadows() const {
-        return fixture->engine().getGraphics().getGpu().getCapabilities().depthReadsBesideComparisons;
-    }
-
-    // The world, the meshes and the engine with its device go before the surface they draw into.
-    void TearDown() override {
-        world.reset();
-        target = {};
-        fixture.reset();
-        surface.reset();
-
-        if (errors && !IsSkipped()) {
-            errors->reportAsFailures();
-        }
-    }
-
-    void startEngine() {
-        // clang-format off
-        const auto makeDevice = [this]() -> std::unique_ptr<Device> {
-            return test::GpuFixture::makeDevice(GetParam(), surface);
-        };
-        // clang-format on
-        fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
-        ASSERT_TRUE(fixture->readShaders3D());
-        useSize(kSize);
-    }
-
-    // Draws the next image of a sequence on a fresh engine, whose views count their frames, and with them the jitter and the noise of their effects, from the first, whatever frames the read of the image before drew while it waited.
-    void restartEngine() {
-        world = std::make_shared<graphics3d::RenderWorld3D>();
-        target = {};
-        fixture.reset();
-        surface.reset();
-        startEngine();
-    }
-
-    void useSize(int side) {
-        target = fixture->engine().getGraphics().createRenderTarget(side, side);
-    }
-
-    // A square of the side that faces the camera, with normals and texture coordinates that grow to the right and down.
-    [[nodiscard]] graphics3d::Mesh3D makeQuad(float side) {
-        const float half = side * 0.5F;
-        graphics3d::MeshData3D data;
-        data.positions = {{-half, -half, 0.0F}, {half, -half, 0.0F}, {half, half, 0.0F}, {-half, half, 0.0F}};
-        data.normals.assign(4, {0.0F, 0.0F, 1.0F});
-        data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
-        data.indices = {0, 1, 2, 0, 2, 3};
-        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
-    }
 
     // A rectangle from its lower left corner with the width and height, which face the camera, with texture coordinates that grow to the right and down.
     [[nodiscard]] graphics3d::Mesh3D makeRectangle(float left, float bottom, float width, float height) {
@@ -176,10 +84,6 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         data.normals.assign(4, {0.0F, 1.0F, 0.0F});
         data.indices = {0, 1, 2, 0, 2, 3};
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
-    }
-
-    [[nodiscard]] static math::Mat4 placedAt(math::Vec3 position, math::Quat rotation = math::Quat::identity(), float scale = 1.0F) {
-        return math::Mat4::compose(position, rotation, {scale, scale, scale});
     }
 
     void addUnlit(const graphics3d::Mesh3D& mesh, const math::Mat4& transform, math::Color color, graphics3d::Material3D::AlphaMode mode = graphics3d::Material3D::AlphaMode::Opaque) {
@@ -281,68 +185,6 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         return fixture->engine().getGraphics().createTexture(document.decodeImage(source, graphics::Image::kMaxSide, fixture->engine().getService<graphics::ImageDecoders>()), options);
     }
 
-    // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and plays frames until the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.
-    void drawFrames(int frames) {
-        // clang-format off
-        const auto scene = std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-            engine.getFrameComposer().beginCapture(target);
-            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
-            engine.getFrameComposer().endCapture();
-        }, frames);
-        // clang-format on
-        fixture->engine().getService<core::SceneManager>().replace(scene);
-        EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene->hasDrawnItsFrames(fixture->engine()); })) << "The scene never drew its frames.";
-    }
-
-    // Reads the target as the view drew it in its frame of the count, from 1 for its first frame.
-    [[nodiscard]] graphics::Image readScene(int frame) {
-        drawFrames(frame);
-
-        std::optional<graphics::Image> image;
-        std::string failure;
-        bool done = false;
-        // The read ends with this call, so a read that the wait gave up on never writes into it later.
-        const core::LifetimeSource reading;
-        // clang-format off
-        fixture->engine().getGraphics().readTarget(target, [&](std::optional<graphics::Image> read, const std::string& error) {
-            image = std::move(read);
-            failure = error;
-            done = true;
-        }, reading.getLifetime());
-        // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the scene never finished.";
-        if (!image) {
-            ADD_FAILURE() << failure;
-            return graphics::Image(1, 1, math::Color::transparent());
-        }
-
-        return std::move(*image);
-    }
-
-    // Reads the light of the target as the view drew it in its frame of the count, as `readScene` reads its image.
-    [[nodiscard]] graphics::Device::TargetLight readLight(int frame) {
-        drawFrames(frame);
-
-        std::optional<graphics::Device::TargetLight> light;
-        std::string failure;
-        bool done = false;
-        const core::LifetimeSource reading;
-        // clang-format off
-        fixture->engine().getGraphics().readTargetLight(target, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
-            light = std::move(read);
-            failure = error;
-            done = true;
-        }, reading.getLifetime());
-        // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the light of the scene never finished.";
-        if (!light) {
-            ADD_FAILURE() << failure;
-            return {};
-        }
-
-        return std::move(*light);
-    }
-
     // Compares the image of the frame of the view with its reference `3d/<name>`.
     void expectScene(std::string_view name, test::ImageComparison::Tolerance tolerance, int frame = 3) {
         test::ImageComparison::expectReference(readScene(frame), std::format("3d/{}", name), tolerance);
@@ -387,13 +229,6 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         camera.position = {0.0F, 1.0F, 2.0F};
         camera.lookAt({0.0F, 0.0F, -1.0F});
     }
-
-    std::unique_ptr<test::LoggedErrors> errors;
-    std::unique_ptr<test::OffscreenSurface> surface;
-    std::unique_ptr<test::EngineFixture> fixture;
-    graphics::RenderTarget target;
-    graphics3d::Camera3D camera;
-    std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
 };
 
 // The grid of 7 by 7 spheres of the glTF file, with metalness growing up the rows and roughness along the columns, under a sun from the upper left and the front and a dim sky, through the curve of AgX.
