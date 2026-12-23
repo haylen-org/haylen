@@ -1,7 +1,5 @@
 #include "content/ChannelPublisher.hpp"
 
-#include <monocypher.h>
-
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -17,6 +15,7 @@
 #include "content/format/ChannelWriter.hpp"
 #include "content/format/ChunkRecord.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/AppConfig.hpp"
 
 namespace haylen::tools::content {
@@ -150,7 +149,7 @@ void ChannelPublisher::verify(const std::filesystem::path& tree, const haylen::c
         }
     }
 
-    crypto_wipe(buffer.data(), buffer.size());
+    haylen::content::SecureMemory::wipe(buffer);
 }
 
 void ChannelPublisher::placeImmutable(const std::filesystem::path& source, const std::filesystem::path& destination) {

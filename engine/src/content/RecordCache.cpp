@@ -1,7 +1,5 @@
 #include "content/RecordCache.hpp"
 
-#include <monocypher.h>
-
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -9,6 +7,7 @@
 
 #include "content/format/Compressor.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 
 namespace haylen::content {
 
@@ -40,7 +39,7 @@ std::optional<ChunkRecord> RecordCache::find(const ContentKey& key, const Digest
         std::vector<std::uint8_t> opened(bytes.begin() + ChunkRecord::kHeaderSize, bytes.end());
         std::vector<std::uint8_t> plain;
         record.open(key, opened, plain);
-        crypto_wipe(plain.data(), plain.size());
+        SecureMemory::wipe(plain);
         ciphertext.assign(bytes.begin() + ChunkRecord::kHeaderSize, bytes.end());
         return record;
     } catch (const Error&) {

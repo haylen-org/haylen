@@ -1,7 +1,5 @@
 #include "content/format/Catalog.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <limits>
 #include <span>
@@ -12,6 +10,7 @@
 #include "content/format/BinaryReader.hpp"
 #include "content/format/ChunkRecord.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -20,7 +19,7 @@ namespace haylen::content {
 Catalog::Catalog(std::vector<std::uint8_t> plain) noexcept : bytes(std::move(plain)) {}
 
 Catalog::~Catalog() {
-    crypto_wipe(bytes.data(), bytes.size());
+    SecureMemory::wipe(bytes);
 }
 
 template <std::unsigned_integral T> T Catalog::load(std::size_t offset) const noexcept {

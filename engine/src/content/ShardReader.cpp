@@ -1,13 +1,12 @@
 #include "content/ShardReader.hpp"
 
-#include <monocypher.h>
-
 #include <format>
 #include <optional>
 #include <utility>
 
 #include "content/format/ChunkRecord.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 
 namespace haylen::content {
 
@@ -47,13 +46,13 @@ ShardIndex ShardReader::readIndex(io::PackageReader& source, const ShardHeader& 
     try {
         parsed.openIndex(indexKey, bytes);
         ShardIndex entries = ShardIndex::parse(bytes, ShardHeader::kSize, parsed.indexOffset);
-        crypto_wipe(bytes.data(), bytes.size());
+        SecureMemory::wipe(bytes);
         return entries;
     } catch (const Error& failure) {
-        crypto_wipe(bytes.data(), bytes.size());
+        SecureMemory::wipe(bytes);
         throw nameFile(failure, fileName);
     } catch (...) {
-        crypto_wipe(bytes.data(), bytes.size());
+        SecureMemory::wipe(bytes);
         throw;
     }
 }

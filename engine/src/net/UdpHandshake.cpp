@@ -1,12 +1,12 @@
 #include "net/UdpHandshake.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <string>
 
 #include "content/crypto/Aead.hpp"
 #include "content/crypto/Hasher.hpp"
+#include "content/crypto/KeyExchange.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "net/UdpCipher.hpp"
 #include "varn/crypto/CryptoPrimitives.h"
 
@@ -20,20 +20,11 @@ UdpHandshake::Key UdpHandshake::makeRandomKey() {
 }
 
 UdpHandshake::Key UdpHandshake::getPublicKey(const Key& secretKey) noexcept {
-    Key publicKey{};
-    crypto_x25519_public_key(publicKey.data(), secretKey.data());
-    return publicKey;
+    return content::KeyExchange::getPublicKey(secretKey);
 }
 
 std::optional<UdpHandshake::Key> UdpHandshake::exchange(const Key& secretKey, const Key& publicKey) noexcept {
-    Key shared{};
-    crypto_x25519(shared.data(), secretKey.data(), publicKey.data());
-    const Key zeros{};
-    if (crypto_verify32(shared.data(), zeros.data()) == 0) {
-        return std::nullopt;
-    }
-
-    return shared;
+    return content::KeyExchange::agree(secretKey, publicKey);
 }
 
 // Each key is a keyed hash of its label under the hash of every secret and both ephemeral keys, so the keys of the two directions differ and each one holds the whole handshake.
@@ -54,7 +45,7 @@ UdpHandshake::Keys UdpHandshake::deriveKeys(const Key& ephemeralSecret, const st
     content::Hasher(keys.client.size(), master).updateLabel("client").finish(keys.client);
     content::Hasher(keys.server.size(), master).updateLabel("server").finish(keys.server);
     content::Hasher(keys.resume.size(), master).updateLabel("resume").finish(keys.resume);
-    crypto_wipe(master.data(), master.size());
+    content::SecureMemory::wipe(master);
     return keys;
 }
 
@@ -79,11 +70,11 @@ UdpProtocol::Proof UdpHandshake::makeProof(const Key& resumeKey, const Key& ephe
 }
 
 bool UdpHandshake::isEqual(const UdpProtocol::Cookie& value, const UdpProtocol::Cookie& other) noexcept {
-    return crypto_verify32(value.data(), other.data()) == 0;
+    return content::SecureMemory::isEqual(value, other);
 }
 
 bool UdpHandshake::isEqual(const UdpProtocol::Proof& value, const UdpProtocol::Proof& other) noexcept {
-    return crypto_verify16(value.data(), other.data()) == 0;
+    return content::SecureMemory::isEqual(value, other);
 }
 
 void UdpHandshake::sealWelcome(const Key& key, std::span<const std::byte> header, std::span<const std::byte> welcome, std::span<std::byte> sealed) noexcept {

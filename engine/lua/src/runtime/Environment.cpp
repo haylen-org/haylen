@@ -1,7 +1,5 @@
 #include "runtime/Environment.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <format>
 #include <limits>
@@ -9,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/Package.hpp"
@@ -188,7 +187,7 @@ int Environment::loadModule(lua_State* L, const haylen::io::Package& package, co
     const int status = luaL_loadbufferx(L, reinterpret_cast<const char*>(bytes.data()), bytes.size(), chunkName.c_str(), bytecode ? "b" : "t");
 
     if (bytecode) {
-        crypto_wipe(bytes.data(), bytes.size());
+        haylen::content::SecureMemory::wipe(bytes);
     }
 
     return status;

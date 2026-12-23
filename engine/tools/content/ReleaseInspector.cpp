@@ -1,7 +1,5 @@
 #include "content/ReleaseInspector.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -14,6 +12,7 @@
 #include "content/ReleasePackage.hpp"
 #include "content/format/ChunkRecord.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::tools::content {
@@ -118,7 +117,7 @@ ReleaseInspector::Verification ReleaseInspector::verify(const std::filesystem::p
         verification.bytes += reader->getSize();
     }
 
-    crypto_wipe(buffer.data(), buffer.size());
+    haylen::content::SecureMemory::wipe(buffer);
     return verification;
 }
 

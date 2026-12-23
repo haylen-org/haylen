@@ -342,7 +342,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/crypto/ContentKey.cpp
   src/content/crypto/Digest.cpp
   src/content/crypto/Hasher.cpp
+  src/content/crypto/KeyExchange.cpp
   src/content/crypto/KeyRing.cpp
+  src/content/crypto/SecureMemory.cpp
   src/content/crypto/SigningKey.cpp
   src/content/crypto/VerifyingKey.cpp
   src/content/EmbeddedKeyProvider.cpp

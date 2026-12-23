@@ -1,18 +1,17 @@
 #include "content/HpakFileReader.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <utility>
 
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 
 namespace haylen::content {
 
 HpakFileReader::HpakFileReader(std::shared_ptr<const Catalog> fileCatalog, std::shared_ptr<const ShardSet> fileShards, const Catalog::File& catalogFile) : catalog(std::move(fileCatalog)), shards(std::move(fileShards)), file(catalogFile) {}
 
 HpakFileReader::~HpakFileReader() {
-    crypto_wipe(plain.data(), plain.size());
+    SecureMemory::wipe(plain);
 }
 
 std::size_t HpakFileReader::read(std::uint64_t offset, std::span<std::uint8_t> target) {

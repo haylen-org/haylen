@@ -1,16 +1,16 @@
 #include "net/UdpCipher.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
+
+#include "haylen/content/SecureMemory.hpp"
 
 namespace haylen::net {
 
 UdpCipher::UdpCipher(const Key& send, const Key& receive) noexcept : sendKey(send), receiveKey(receive) {}
 
 UdpCipher::~UdpCipher() {
-    crypto_wipe(sendKey.data(), sendKey.size());
-    crypto_wipe(receiveKey.data(), receiveKey.size());
+    content::SecureMemory::wipe(sendKey);
+    content::SecureMemory::wipe(receiveKey);
 }
 
 std::span<const std::byte> UdpCipher::seal(std::span<const std::byte> packet) {

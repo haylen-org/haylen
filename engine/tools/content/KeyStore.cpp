@@ -1,7 +1,5 @@
 #include "content/KeyStore.hpp"
 
-#include <monocypher.h>
-
 #if defined(_WIN32)
 #include <windows.h>
 
@@ -15,6 +13,7 @@
 #include <vector>
 
 #include "content/SecureRandom.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::tools::content {
@@ -43,7 +42,7 @@ KeyStore KeyStore::create(const std::filesystem::path& folder, std::string ident
     SecureRandom::fill(seed);
     writePrivate(folder / kSigningKeyFile, seed);
     store.signingKey = std::make_shared<const haylen::content::SigningKey>(seed);
-    crypto_wipe(seed.data(), seed.size());
+    haylen::content::SecureMemory::wipe(seed);
     store.rotate();
     return store;
 }
@@ -74,17 +73,17 @@ KeyStore KeyStore::open(const std::filesystem::path& folder) {
 
         Secret master = readSecret(folder / getContentKeyFile(*id));
         if (store.ring->add(master) != *id) {
-            crypto_wipe(master.data(), master.size());
+            haylen::content::SecureMemory::wipe(master);
             throw std::runtime_error("The file \"" + (folder / getContentKeyFile(*id)).generic_string() + "\" holds another key than its name says.");
         }
 
-        crypto_wipe(master.data(), master.size());
+        haylen::content::SecureMemory::wipe(master);
         store.contentKeyIds.push_back(*id);
     }
 
     Secret seed = readSecret(folder / kSigningKeyFile);
     store.signingKey = std::make_shared<const haylen::content::SigningKey>(seed);
-    crypto_wipe(seed.data(), seed.size());
+    haylen::content::SecureMemory::wipe(seed);
 
     if (store.signingKey->getVerifyingKey().getId().toHex() != index["signingKey"].get<std::string>()) {
         throw std::runtime_error("The file \"" + (folder / kSigningKeyFile).generic_string() + "\" holds another signing key than \"" + std::string(kIndexFile) + "\" names.");
@@ -98,7 +97,7 @@ void KeyStore::rotate() {
     SecureRandom::fill(master);
     const haylen::content::Digest& id = ring->add(master);
     writePrivate(folder / getContentKeyFile(id), master);
-    crypto_wipe(master.data(), master.size());
+    haylen::content::SecureMemory::wipe(master);
     contentKeyIds.push_back(id);
     writeIndex();
 }
@@ -110,7 +109,7 @@ std::vector<haylen::content::EmbeddedKeyProvider::SealedKey> KeyStore::sealConte
         haylen::content::EmbeddedKeyProvider::KeyId keyId{};
         std::ranges::copy(id.getBytes(), keyId.begin());
         sealed.push_back(haylen::content::EmbeddedKeyProvider::seal(keyId, master));
-        crypto_wipe(master.data(), master.size());
+        haylen::content::SecureMemory::wipe(master);
     }
 
     return sealed;
@@ -126,7 +125,7 @@ KeyStore::Secret KeyStore::readSecret(const std::filesystem::path& file) {
     stream.read(reinterpret_cast<char*>(secret.data()), static_cast<std::streamsize>(secret.size()));
     const bool whole = stream.gcount() == static_cast<std::streamsize>(secret.size()) && stream.peek() == std::ifstream::traits_type::eof();
     if (!whole) {
-        crypto_wipe(secret.data(), secret.size());
+        haylen::content::SecureMemory::wipe(secret);
         throw std::runtime_error("The key file \"" + file.generic_string() + "\" is missing or does not hold the 32 bytes of a key.");
     }
 

@@ -1,13 +1,12 @@
 #include "content/format/ChunkRecord.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 
 #include "content/crypto/Hasher.hpp"
 #include "content/format/BinaryReader.hpp"
 #include "content/format/BinaryWriter.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 
 namespace haylen::content {
 
@@ -77,21 +76,21 @@ void ChunkRecord::open(const ContentKey& key, std::span<std::uint8_t> ciphertext
     }
 
     // An earlier chunk in the output is wiped before it resizes, the decrypted encoded bytes are wiped as soon as they are decoded, and output that fails its check never leaves.
-    crypto_wipe(plain.data(), plain.size());
+    SecureMemory::wipe(plain);
     plain.resize(static_cast<std::size_t>(plainSize));
     try {
         Compression::decode(codec, ciphertext, plain);
     } catch (...) {
-        crypto_wipe(ciphertext.data(), ciphertext.size());
-        crypto_wipe(plain.data(), plain.size());
+        SecureMemory::wipe(ciphertext);
+        SecureMemory::wipe(plain);
         plain.clear();
         throw;
     }
 
-    crypto_wipe(ciphertext.data(), ciphertext.size());
+    SecureMemory::wipe(ciphertext);
 
     if (identifyContent(plain) != contentId) {
-        crypto_wipe(plain.data(), plain.size());
+        SecureMemory::wipe(plain);
         plain.clear();
         throw Error(Error::Code::ChunkHashMismatch, "The chunk \"" + storedId.toHex() + "\" is damaged or was changed, since it does not hold the content it names.");
     }

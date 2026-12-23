@@ -202,7 +202,7 @@ A chunk is stored as it is when compression saves less than a thirty-second of i
 
 ## Cryptography
 
-The engine uses [Monocypher](https://monocypher.org), an audited library without dependencies that builds the same on every target, the web included. Haylen implements no cryptographic primitive itself.
+The engine uses [Monocypher](https://monocypher.org), an audited library without dependencies that builds the same on every target, the web included. Haylen implements no cryptographic primitive itself. The classes of `engine/src/content/crypto/` are the only ones that call Monocypher, and the rest of the engine goes through them, such as the network through `KeyExchange` and `Aead`. C++ code that holds a secret, such as a key that a `KeyProvider` reads, wipes its bytes with `content::SecureMemory::wipe` of `haylen/content/SecureMemory.hpp`.
 
 | Use | Algorithm |
 | --- | --- |

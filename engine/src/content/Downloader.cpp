@@ -1,7 +1,5 @@
 #include "content/Downloader.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <format>
 #include <unordered_set>
@@ -10,6 +8,7 @@
 #include "content/ShardIndexFile.hpp"
 #include "content/format/ChunkRecord.hpp"
 #include "content/format/ShardHeader.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::content {
@@ -621,7 +620,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
             std::vector<std::uint8_t> ciphertext(record.begin() + ChunkRecord::kHeaderSize, record.end());
             std::vector<std::uint8_t> plain;
             header.open(*keys->get(keyId), ciphertext, plain);
-            crypto_wipe(plain.data(), plain.size());
+            SecureMemory::wipe(plain);
         } catch (const Error& error) {
             failure = error;
         }
@@ -763,7 +762,7 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
             std::vector<std::uint8_t> ciphertext(record.begin() + ChunkRecord::kHeaderSize, record.end());
             std::vector<std::uint8_t> plain;
             header.open(*keys->get(keyId), ciphertext, plain);
-            crypto_wipe(plain.data(), plain.size());
+            SecureMemory::wipe(plain);
             localStore->addRecord(keyId, record);
         } catch (const Error& error) {
             failure = error;

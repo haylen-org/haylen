@@ -1,7 +1,5 @@
 #include "content/ReleasePackage.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <memory>
 #include <stdexcept>
@@ -12,6 +10,7 @@
 #include "content/ProcessStores.hpp"
 #include "haylen/content/CompositeKeyProvider.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -38,7 +37,7 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
         KeyProvider::Key key{};
         const bool provided = provider->getKey(id, key);
         const Digest added = provided ? keys->add(key) : Digest();
-        crypto_wipe(key.data(), key.size());
+        SecureMemory::wipe(key);
 
         if (added != Digest(id)) {
             throw Error(Error::Code::KeyUnavailable, "The content key \"" + Digest(id).toHex() + "\" of the app is not available, so the build of the app is damaged. Install the app again.");
@@ -131,7 +130,7 @@ void ReleasePackage::receiveKey(Keys& state, const KeyProvider& provider, const 
 
         waiting = std::move(state.waiting.extract(id).mapped());
     }
-    crypto_wipe(key.data(), key.size());
+    SecureMemory::wipe(key);
 
     for (const std::function<void(bool)>& done : waiting) {
         done(held);

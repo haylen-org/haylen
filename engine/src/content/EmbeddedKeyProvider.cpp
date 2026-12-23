@@ -1,12 +1,11 @@
 #include "haylen/content/EmbeddedKeyProvider.hpp"
 
-#include <monocypher.h>
-
 #include <algorithm>
 #include <iterator>
 #include <utility>
 
 #include "content/crypto/Hasher.hpp"
+#include "haylen/content/SecureMemory.hpp"
 
 namespace haylen::content {
 
@@ -16,7 +15,7 @@ void EmbeddedKeyProvider::applyPad(const SealedKey& key, const Key& source, Key&
     Key pad{};
     Hasher(kSize).updateLabel(kPadLabel).update(key.mask).update(key.id).finish(pad);
     std::ranges::transform(source, pad, target.begin(), [](std::uint8_t byte, std::uint8_t mask) { return static_cast<std::uint8_t>(byte ^ mask); });
-    crypto_wipe(pad.data(), pad.size());
+    SecureMemory::wipe(pad);
 }
 
 EmbeddedKeyProvider::SealedKey EmbeddedKeyProvider::seal(const KeyId& id, const Key& key) {
