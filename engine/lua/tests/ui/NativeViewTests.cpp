@@ -46,12 +46,12 @@ TEST_F(NativeViewTest, CallsThePluginOfTheViewAndHearsItsEvents) {
             onReady = function() heard[#heard + 1] = 'ready' end,
             onNativeEvent = function(event) heard[#heard + 1] = event.kind .. ' ' .. event.data end}}, {placement = 'screen'})
         map = page:node('map')
-        async.spawn(function()
-            local answer = map:callAsync('setZoom', {zoom = 12}):await()
-            heard[#heard + 1] = 'zoom ' .. answer.zoom
-        end)
     )");
     // clang-format on
+    EXPECT_NE(script.lua("map:callAsync('setZoom', {zoom = 12})").find("The \"nativeView\" node shows no view yet"), std::string::npos);
+    ASSERT_TRUE(script.frameUntil([&] { return script.lua("return #heard") == "1"; }));
+
+    script.runLua("async.spawn(function() heard[#heard + 1] = 'zoom ' .. map:callAsync('setZoom', {zoom = 12}):await().zoom end)");
     ASSERT_TRUE(script.frameUntil([&] { return script.device().getPlatformCalls().size() == 1; }));
     const auto& call = script.device().getPlatformCalls()[0];
     EXPECT_EQ(call.method, "maps.setZoom");

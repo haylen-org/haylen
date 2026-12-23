@@ -34,7 +34,7 @@ The one child of the node is its placeholder. It shows while the view is not rea
 
 ## Parameters and calls
 
-The table `params` reaches the view as JSON when the view starts and again every time the app changes it. The method `node:callAsync(method, params, options)` of the handle of the node calls a method of the plugin through the bridge. The call is `<plugin>.<method>`, and the bridge adds the number of the view in `view`, so the native part of the plugin knows which view the call is for.
+The table `params` reaches the view as JSON when the view starts and again every time the app changes it. The method `node:callAsync(method, params, options)` of the handle of the node calls a method of the plugin through the bridge. The call is `<plugin>.<method>`, and the bridge adds the number of the view in `view`, so the native part of the plugin knows which view the call is for. The view starts as the node first draws, so call it after the node reports `ready`. A call before that, or to a view that failed, raises an error.
 
 ```lua
 local map = page:node('map')

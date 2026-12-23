@@ -90,7 +90,7 @@ int NodeBinding::callAsync(lua_State* L) {
 
     const std::optional<std::uint64_t> view = native->getViewId();
     if (!view) {
-        throw std::invalid_argument("The \"nativeView\" node shows no view, since the platform has none or the view failed. Listen to its \"failed\" event.");
+        throw std::invalid_argument("The \"nativeView\" node shows no view yet, or its view failed. Call the view after its \"ready\" event, and listen to \"failed\" for a view that the platform cannot show.");
     }
 
     const std::string method = native->getPlugin() + "." + lua::Stack::read<std::string>(L, 2);

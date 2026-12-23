@@ -7189,11 +7189,21 @@ print(volume.value, volume.enabled)
 
 ### node:callAsync(method, params, options)
 
-Calls the method of the plugin of the view of a `nativeView` node through the bridge, as `<plugin>.<method>`, with the parameters of the table and the number of the view in `view`, and returns the promise of the answer of the plugin. The options are `owner`, `cancel` and `timeout`, as for `bridge.callAsync`. A node of another kind raises `A "<kind>" node calls no view. Only a "nativeView" node has "callAsync".`, a node that shows no view raises `The "nativeView" node shows no view, since the platform has none or the view failed. Listen to its "failed" event.`, and parameters that hold `view` raise `The parameters of a call of a native view hold no "view", since the call names the view itself.`.
+Calls the method of the plugin of the view of a `nativeView` node through the bridge, as `<plugin>.<method>`, with the parameters of the table and the number of the view in `view`, and returns the promise of the answer of the plugin. The options are `owner`, `cancel` and `timeout`, as for `bridge.callAsync`. A node of another kind raises `A "<kind>" node calls no view. Only a "nativeView" node has "callAsync".`, a node that shows no view raises `The "nativeView" node shows no view yet, or its view failed. Call the view after its "ready" event, and listen to "failed" for a view that the platform cannot show.`, and parameters that hold `view` raise `The parameters of a call of a native view hold no "view", since the call names the view itself.`.
 
 ```lua
-local map = page:node('map')
-local answer = map:callAsync('setZoom', {zoom = 14}):await()
+local ui = require('haylen.ui')
+local async = require('async')
+
+local page
+page = ui.mount(ui.column{
+    ui.nativeView{id = 'map', plugin = 'maps', view = 'map', width = 360, height = 320, onReady = function()
+        async.spawn(function()
+            local answer = page:node('map'):callAsync('setZoom', {zoom = 14}):await()
+            print(answer.zoom)
+        end)
+    end},
+})
 ```
 
 ## UiTransform
