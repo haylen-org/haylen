@@ -394,6 +394,7 @@ class SceneManager final {
 
     // Ends the pending change and makes the next queued change pending.
     void takeNext() noexcept;
+    void abandon(Change& change);
     void reportFailure(const Change& change, bool currentKept);
 
     // Moves time on for the load of the change and its loading view, and returns whether the change may go on.

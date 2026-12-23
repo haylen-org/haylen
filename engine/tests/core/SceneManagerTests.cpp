@@ -872,6 +872,48 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     EXPECT_EQ(std::count(log.begin(), log.end(), "menu:exit"), 0);
 }
 
+// An effect that shows both scenes keeps the replaced scene until its exit point, which a change that failed never reaches.
+TEST_F(SceneManagerTest, ChangesThatFailLetGoOfTheScenesThatOnlyTheyHeld) {
+    std::vector<std::string> log;
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    auto menu = std::make_shared<test::RecordingScene>("menu", log);
+    auto game = std::make_shared<test::RecordingScene>("game", log);
+    // clang-format off
+    game->onHook = [](const std::string& entry) {
+        if (entry == "game:enter") {
+            throw core::AppError("the enter broke");
+        }
+    };
+    // clang-format on
+
+    scenes.push(menu);
+    fixture.frames(1);
+    scenes.replace(game, {.transition = {.duration = 1.0F, .effect = std::make_shared<test::RecordingEffect>(0.0F, 1.0F)}});
+    fixture.frames(2, 0.05);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_STREQ(fixture.engine().getError()->what(), "the enter broke");
+    EXPECT_EQ(menu->getState(), Scene::State::Unloaded);
+
+    // The scene that failed before the screen was covered never took the next one in, which unloads as well.
+    auto map = std::make_shared<test::RecordingScene>("map", log);
+    fixture.engine().recover();
+    fixture.frames(1);
+    // clang-format off
+    game->onHook = [](const std::string& entry) {
+        if (entry == "game:exit") {
+            throw core::AppError("the exit broke");
+        }
+    };
+    // clang-format on
+
+    scenes.replace(map, {.transition = graphics2d::SceneTransition::fade(0.2F)});
+    fixture.frames(10, 0.05);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_STREQ(fixture.engine().getError()->what(), "the exit broke");
+    EXPECT_EQ(map->getState(), Scene::State::Unloaded);
+}
+
 TEST_F(SceneManagerTest, ChangesThatCannotStartFailWithoutHoldingTheQueue) {
     std::vector<std::string> log;
     std::optional<SceneManager::Result> rejected;

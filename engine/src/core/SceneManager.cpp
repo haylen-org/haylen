@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "core/NameSuccession.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -462,7 +463,7 @@ void SceneManager::lateUpdate(const FrameClock& clock) {
     }
 }
 
-// A change whose hook or listener fails ends there, with the scenes as the failure left them, so once the app recovers from the error no step runs twice, such as a pop that would pop one scene more.
+// A change whose hook or listener fails ends there, with the stack as the failure left it, so once the app recovers from the error no step runs twice, such as a pop that would pop one scene more.
 void SceneManager::advance(float deltaSeconds) {
     float remaining = deltaSeconds;
     while (pending) {
@@ -474,6 +475,7 @@ void SceneManager::advance(float deltaSeconds) {
         } catch (const std::exception& exception) {
             if (pending == change) {
                 takeNext();
+                abandon(*change);
 
                 if (change->options.completion) {
                     const auto* error = dynamic_cast<const core::AppError*>(&exception);
@@ -482,6 +484,30 @@ void SceneManager::advance(float deltaSeconds) {
             }
 
             throw;
+        }
+    }
+}
+
+// A change that failed lets go of what only it holds: its loading view, the scenes that waited to exit through its effect and the next scene that never entered. The app hears the failure of the change, so a step that fails here too reaches the log.
+void SceneManager::abandon(Change& change) {
+    FailureList failures;
+    if (change.viewShown) {
+        failures.attempt([this, &change] { hideLoadingView(change); });
+    }
+
+    failures.attempt([this] { exitLeaving(); });
+
+    const std::shared_ptr<Scene>& next = change.scene;
+    const bool waiting = next && (next->state == Scene::State::Loading || next->state == Scene::State::Loaded);
+    if (waiting && !isPreloaded(*next)) {
+        failures.attempt([this, &next] { unloadScene(next); });
+    }
+
+    for (const std::exception_ptr& failure : failures.take()) {
+        try {
+            std::rethrow_exception(failure);
+        } catch (const std::exception& exception) {
+            Log::error("A scene failed as well while the failed change of scenes let go of it: {}", exception.what());
         }
     }
 }
