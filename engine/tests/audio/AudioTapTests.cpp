@@ -32,7 +32,7 @@ class AudioTapTest : public MixerFixture {
     // A playback that reads the mix on a thread of its own, the way the audio thread of a platform does, and keeps everything it played.
     class RecordingPlayback final : public audio::PlaybackProvider {
       public:
-        RecordingPlayback(const audio::OutputClient::Request& request, audio::MixClient source, std::vector<float>& record, std::mutex& lock) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source), played(record), mutex(lock) {}
+        RecordingPlayback(const audio::OutputClient::Request& request, audio::MixClient source, std::vector<float>& record, std::mutex& lock, std::atomic<int>& allowed) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source), played(record), mutex(lock), allowance(allowed) {}
 
         RecordingPlayback(const RecordingPlayback&) = delete;
         RecordingPlayback& operator=(const RecordingPlayback&) = delete;
@@ -73,6 +73,12 @@ class AudioTapTest : public MixerFixture {
             bool last = false;
             while (!last) {
                 last = stopping;
+                if (!last && allowance.fetch_sub(1) <= 0) {
+                    allowance.fetch_add(1);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    continue;
+                }
+
                 std::ranges::fill(samples, kUnfilled);
                 const std::span<const std::byte> mixed = mix.render(kPeriod);
                 std::memcpy(samples.data(), mixed.data(), mixed.size());
@@ -89,6 +95,7 @@ class AudioTapTest : public MixerFixture {
         audio::MixClient mix;
         std::vector<float>& played;
         std::mutex& mutex;
+        std::atomic<int>& allowance;
         std::atomic<bool> stopping = false;
         std::thread reader;
     };
@@ -98,7 +105,7 @@ class AudioTapTest : public MixerFixture {
         RecordingOutput(std::vector<float>& record, std::mutex& lock) noexcept : played(record), mutex(lock) {}
 
         [[nodiscard]] audio::PlaybackClient open(const audio::OutputClient::Request& request, audio::MixClient mix) override {
-            auto* playback = new RecordingPlayback(request, mix, played, mutex);
+            auto* playback = new RecordingPlayback(request, mix, played, mutex, allowance);
             return playback->getClient();
         }
 
@@ -111,9 +118,15 @@ class AudioTapTest : public MixerFixture {
             return 0;
         }
 
+        // The output plays this many more periods before it stops, and as many as it likes until this says otherwise.
+        void allow(int periods) noexcept {
+            allowance = periods;
+        }
+
       private:
         std::vector<float>& played;
         std::mutex& mutex;
+        std::atomic<int> allowance = std::numeric_limits<int>::max();
     };
 
     static constexpr std::uint32_t kPeriod = 256;
@@ -283,9 +296,11 @@ TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
 }
 
 // The output of a platform that the host gives the mixer, such as the page of a browser or a console, reads the mix on its own thread, and the tap hears the same frames in the same order.
-// The tap opens before the voice plays, so what it hears holds the first frame of the voice, whose positions appear once in what the output played and place the whole stretch that the tap heard, its silence before the voice included, however late the test thread runs.
+// The output waits until the tap is open and the voice plays, and then plays fewer frames than the tap holds, so the tap hears the first frame of the voice and loses none, however late the test thread runs. The positions of the voice appear once in what the output played and place the whole stretch that the tap heard.
 TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
+    constexpr int kPeriods = 40;
     std::vector<float> heard;
+    recording.allow(0);
     {
         Mixer pulled({.device = true, .sampleRate = kRate, .output = recording.getClient()}, jobs);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
@@ -297,12 +312,14 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
         ASSERT_TRUE(pulled.isOutputAvailable());
         const std::shared_ptr<Tap> tap = pulled.tapMaster(kRate);
         pulled.play(decode(makePositions(kRate * 4)), {.bus = Mixer::kMusic});
-        while (tap->getAvailableFrames() < kRate / 10 && std::chrono::steady_clock::now() < deadline) {
+        pulled.update(0.0F);
+        recording.allow(kPeriods);
+        while (tap->getAvailableFrames() < kPeriods * kPeriod && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
-        ASSERT_GE(tap->getAvailableFrames(), kRate / 10);
+        ASSERT_EQ(tap->getAvailableFrames(), kPeriods * kPeriod);
         heard = drain(*tap);
 
         // The tap hears each block when the mix makes it, and the output plays it in periods of its own afterwards, so the test waits until the record holds every frame that the tap heard.
