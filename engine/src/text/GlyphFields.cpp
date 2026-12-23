@@ -9,7 +9,7 @@
 
 namespace haylen::text {
 
-GlyphFields::GlyphFields(core::JobSystem& jobSystem) : jobs(jobSystem) {}
+GlyphFields::GlyphFields(core::JobSystem& jobSystem) : jobs(jobSystem), lanes(std::max<std::size_t>(jobSystem.getWorkerCount() / 2, 1)) {}
 
 GlyphFields::~GlyphFields() = default;
 
@@ -117,6 +117,8 @@ void GlyphFields::draw(std::span<const Work> works) {
 
 // The task shares the file of the font and never the atlas, whose end drops the field that it built.
 void GlyphFields::schedule(GlyphAtlas& atlas, GlyphAtlas::Waiting& glyph) {
+    core::TaskHandle& lane = lanes[nextLane];
+    nextLane = (nextLane + 1) % lanes.size();
     // clang-format off
     glyph.task = jobs.run(
         [file = atlas.getFile(), index = glyph.glyph, scale = atlas.getScale(), spread = atlas.getSpread()] {
@@ -124,8 +126,9 @@ void GlyphFields::schedule(GlyphAtlas& atlas, GlyphAtlas::Waiting& glyph) {
         },
         [&atlas, index = glyph.glyph](core::JobSystem::Result<DistanceField> built) {
             atlas.receive(index, built);
-        }, {.owner = atlas.getLifetime()});
+        }, {.after = std::span(&lane, 1), .owner = atlas.getLifetime()});
     // clang-format on
+    lane = glyph.task;
 }
 
 std::unique_ptr<CoverageField> GlyphFields::takePainter() {

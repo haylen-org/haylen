@@ -67,9 +67,6 @@ class TextPlugin final : public core::Plugin {
     // Returns the function that rich text asks for the family of the name of a `[font]` tag, which keeps its own copy of the names and asks the font library for a name that the fonts given do not hold.
     [[nodiscard]] std::function<std::shared_ptr<FontFamily>(std::string_view)> makeFontLookup(std::span<const FontName> fonts);
 
-    // Returns once the tasks that build the exact images of the glyphs that show their first picture ended, so the next frame draws every glyph as every frame after it does, such as before a test compares two frames.
-    void waitForGlyphs() const;
-
   private:
     // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
     [[nodiscard]] bool isMoving() const;

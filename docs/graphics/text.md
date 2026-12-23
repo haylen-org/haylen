@@ -50,7 +50,7 @@ A glyph has its measures and its place in the atlas as soon as a string uses it,
 
 1. The first glyphs of the frame take their exact fields at once, on the threads of the task pool, with the frame thread among them. They follow the order of the text, and their work stays under a fixed bound, counted in pixels of the fields times the lines and curves of the outlines. The bound counts work and never time, so one text gives the same frames on every machine. The first glyph of a frame is always exact.
 2. Each glyph past the bound takes a first picture, which the engine makes from the pixels that the outline covers. That costs a tenth of the exact field for a character of many strokes. Its edge lies about a tenth of a pixel of the atlas from the exact one, and it carries outlines, glows, weights and blurs like the exact field.
-3. A task builds the exact field of each of those glyphs, which takes the pixels of the first picture a few frames later. The glyph keeps its place, its size and its advance, and only its corners get sharper.
+3. A task builds the exact field of each of those glyphs, which takes the pixels of the first picture a few frames later. These tasks keep at most half of the workers busy, so the sounds, images and paths that the app asks for meanwhile never wait behind a page of text. The glyph keeps its place, its size and its advance, and only its corners get sharper.
 
 So a character that a person types is exact in its first frame, and a page of new text shows whole and gets its last sharpness while the person starts to read it.
 

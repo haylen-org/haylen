@@ -384,12 +384,6 @@ void TextPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext
     }
 }
 
-void TextPlugin::waitForGlyphs() const {
-    if (glyphFields) {
-        glyphFields->waitForTasks();
-    }
-}
-
 std::size_t TextPlugin::hashDrawn(std::string_view markup, const RichTextOptions& options) noexcept {
     std::size_t hash = std::hash<std::string_view>{}(markup);
     for (const std::size_t part : {std::hash<const void*>{}(options.family.get()), std::hash<float>{}(options.size), std::hash<float>{}(options.maxWidth), std::hash<float>{}(options.scale), std::hash<std::string_view>{}(options.language)}) {

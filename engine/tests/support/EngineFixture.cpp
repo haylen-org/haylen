@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -19,7 +20,8 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/text/TextPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "platform/SdkShaders.hpp"
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/Player.hpp"
@@ -27,6 +29,7 @@
 #include "support/TestApplication.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestShaders.hpp"
+#include "text/GlyphFields.hpp"
 
 namespace haylen::test {
 
@@ -214,8 +217,9 @@ bool EngineFixture::frameEngineUntil(const std::function<bool()>& condition, std
 // The exact images of glyphs reach a frame when their tasks end, so the fixture waits for them and a test sees the same frames on every machine.
 void EngineFixture::play(double seconds) {
     if (core::Engine* playing = platform::Player::getEngine()) {
-        if (const text::TextPlugin* text = playing->findService<text::TextPlugin>()) {
-            text->waitForGlyphs();
+        const text::FontLibrary* fonts = playing->findService<text::FontLibrary>();
+        if (const std::shared_ptr<text::GlyphFields> glyphs = fonts != nullptr ? fonts->getTypesetter()->getGlyphFields().lock() : nullptr) {
+            glyphs->waitForTasks();
         }
     }
 

@@ -6,6 +6,7 @@
 #include <span>
 #include <vector>
 
+#include "haylen/core/TaskHandle.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "text/CoverageField.hpp"
 #include "text/GlyphAtlas.hpp"
@@ -71,6 +72,10 @@ class GlyphFields final : public graphics::FrameSource {
     std::vector<GlyphAtlas*> atlases;
     std::vector<Work> pending;
     std::size_t spent = 0;
+
+    // The last task of each lane. A task of a lane enters the queue of the pool once the one before it ended, and the lanes take half of the workers, so a page of new glyphs never holds back a sound, an image or a path that the app asks for after it.
+    std::vector<core::TaskHandle> lanes;
+    std::size_t nextLane = 0;
 
     // The painters that no thread uses, each with the buffers that it grew.
     std::mutex mutex;

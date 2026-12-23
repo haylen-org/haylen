@@ -121,7 +121,7 @@ TEST_F(GlyphFieldsTest, SharpensAGlyphInItsPlace) {
     }
 }
 
-// The workers stay busy until the font reads another file, so the fields of the earlier file build only after it left. Their tasks keep that file until they end, and what they built reaches nothing.
+// The workers stay busy until the font reads another file, so the fields of the earlier file build only after it left. Their tasks keep that file until they end, what they built reaches nothing, and the fields of the next file build after them.
 TEST_F(GlyphFieldsTest, DropsTheFieldsOfAFileThatTheFontLeft) {
     std::promise<void> leaving;
     const std::shared_future<void> left = leaving.get_future().share();
@@ -142,11 +142,13 @@ TEST_F(GlyphFieldsTest, DropsTheFieldsOfAFileThatTheFontLeft) {
     font.replace({.bytes = test::FontCollection::read("fira-sans-regular.otf")});
     const bool waiting = fields->isWaiting();
     const bool kept = !earlier.expired();
+    static_cast<void>(font.layout("ABCDEFGHIJKLMNOPQRSTUVWXYZ", {.size = 48.0F}));
+    fields->prepare(fixture.engine().getFrameComposer());
     leaving.set_value();
     EXPECT_TRUE(building);
     EXPECT_FALSE(waiting);
     EXPECT_TRUE(kept);
-    EXPECT_TRUE(fixture.frameUntil([&earlier] { return earlier.expired(); }));
+    EXPECT_TRUE(fixture.frameUntil([this, &earlier] { return earlier.expired() && !fields->isWaiting(); }));
     fixture.frames(1);
 }
 
