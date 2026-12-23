@@ -7910,7 +7910,7 @@ Nenhum: O cartão é só documentação, e o pytest das docs já provou os links
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: falta a página de `procedural3d`.
+- **Progress:** As tabelas de erros das páginas do 3D e do xr estão no main, com cada mensagem que o Lua alcança (2416455259). Falta só a página de `procedural3d`, que espera o KB-202.
 
 #### Description
 
@@ -7923,6 +7923,10 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+Nenhum: Card só de documentação: as tabelas de erros das páginas de `docs/lua-api/` foram conferidas com as frases do código, e os testes das regras do repositório leem as páginas. Falta só a página de `procedural3d`, que espera o KB-202.
 
 #### Attachments
 
