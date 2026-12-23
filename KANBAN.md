@@ -2840,7 +2840,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: o conjunto de malhas `graphics3d.newMeshPool`, que desenha muitas malhas num draw indireto, e o culling das cópias na GPU, revisado. Em curso: cor, dados, visibilidade e atributos por cópia. Falta juntar as malhas estáticas de um modelo e as linhas do benchmark.
+- **Progress:** Os dados próprios de cada cópia de um lote 3D, cor, quatro números, atributos e visibilidade, estão na main e revisados. Faltam a união das malhas estáticas de um modelo e as linhas de benchmark, e os testes entram na rodada seguinte do Mac de testes.
 
 #### Description
 
