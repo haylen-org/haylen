@@ -105,7 +105,7 @@ A file that a model cannot draw fails its load with a sentence that names the fi
 
 ## Models of other formats
 
-The engine reads glTF alone. A model of another format becomes a GLB file on the machine that builds the app, through Blender run without a window. The tooling reads FBX, OBJ, STL, PLY, USD, USDZ, Alembic, Blender files and BVH, and writes meters with `+Y` up.
+The engine reads glTF alone. A model of another format becomes a GLB file on the machine that builds the app, through Blender run without a window. The tooling reads FBX, OBJ, STL, PLY, USD, USDZ, Alembic, Blender files and BVH, and writes meters with `+Y` up. A PLY file that holds points without faces, such as a scan, becomes a glTF mesh of points with their colors.
 
 There are two ways to bring such a model into an app:
 
