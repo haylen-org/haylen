@@ -30,6 +30,11 @@ class ModelPreparerTest : public ::testing::Test {
   protected:
     ModelPreparerTest() {
         app.write("haylen.json", R"({"name": "Prepare Test", "identifier": "com.haylen.app.prepare"})");
+        save(makeGrid(1.0F));
+    }
+
+    // The grid with a side of a length in meters, whose mesh of lines draws its edges.
+    [[nodiscard]] static test::GltfFiles::File makeGrid(float side) {
         std::vector<float> positions;
         std::vector<float> normals;
         std::vector<float> uvs;
@@ -40,7 +45,7 @@ class ModelPreparerTest : public ::testing::Test {
                 for (const auto [x, z] : {std::pair{column, row}, std::pair{column + 1, row}, std::pair{column, row + 1}, std::pair{column + 1, row + 1}}) {
                     const float u = static_cast<float>(x) / kCells;
                     const float v = static_cast<float>(z) / kCells;
-                    positions.insert(positions.end(), {u, 0.0F, v});
+                    positions.insert(positions.end(), {u * side, 0.0F, v * side});
                     normals.insert(normals.end(), {0.0F, 1.0F, 0.0F});
                     uvs.insert(uvs.end(), {u, v});
                 }
@@ -55,8 +60,12 @@ class ModelPreparerTest : public ::testing::Test {
         const std::uint32_t indicesAt = test::GltfFiles::append(file.binary, indices);
         const std::size_t vertices = positions.size() / 3;
         file.document = {
-            {"asset", {{"version", "2.0"}}}, {"buffers", {{{"byteLength", file.binary.size()}}}}, {"bufferViews", {{{"buffer", 0}, {"byteOffset", positionsAt}, {"byteLength", positions.size() * 4}}, {{"buffer", 0}, {"byteOffset", normalsAt}, {"byteLength", normals.size() * 4}}, {{"buffer", 0}, {"byteOffset", uvsAt}, {"byteLength", uvs.size() * 4}}, {{"buffer", 0}, {"byteOffset", indicesAt}, {"byteLength", indices.size() * 2}}}}, {"accessors", {{{"bufferView", 0}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC3"}, {"min", {0.0, 0.0, 0.0}}, {"max", {1.0, 0.0, 1.0}}}, {{"bufferView", 1}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC3"}}, {{"bufferView", 2}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC2"}}, {{"bufferView", 3}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}}}}, {"materials", {{{"name", "Grass"}}}}, {"meshes", {{{"name", "Grid"}, {"primitives", {{{"attributes", {{"POSITION", 0}, {"NORMAL", 1}, {"TEXCOORD_0", 2}}}, {"indices", 3}, {"material", 0}}}}}, {{"name", "Edges"}, {"primitives", {{{"attributes", {{"POSITION", 0}}}, {"mode", 1}}}}}}}, {"nodes", {{{"name", "Grid"}, {"mesh", 0}}, {{"name", "Edges"}, {"mesh", 1}}}}, {"scenes", {{{"nodes", {0, 1}}}}}, {"scene", 0},
+            {"asset", {{"version", "2.0"}}}, {"buffers", {{{"byteLength", file.binary.size()}}}}, {"bufferViews", {{{"buffer", 0}, {"byteOffset", positionsAt}, {"byteLength", positions.size() * 4}}, {{"buffer", 0}, {"byteOffset", normalsAt}, {"byteLength", normals.size() * 4}}, {{"buffer", 0}, {"byteOffset", uvsAt}, {"byteLength", uvs.size() * 4}}, {{"buffer", 0}, {"byteOffset", indicesAt}, {"byteLength", indices.size() * 2}}}}, {"accessors", {{{"bufferView", 0}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC3"}, {"min", {0.0, 0.0, 0.0}}, {"max", {side, 0.0F, side}}}, {{"bufferView", 1}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC3"}}, {{"bufferView", 2}, {"componentType", 5126}, {"count", vertices}, {"type", "VEC2"}}, {{"bufferView", 3}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}}}}, {"materials", {{{"name", "Grass"}}}}, {"meshes", {{{"name", "Grid"}, {"primitives", {{{"attributes", {{"POSITION", 0}, {"NORMAL", 1}, {"TEXCOORD_0", 2}}}, {"indices", 3}, {"material", 0}}}}}, {{"name", "Edges"}, {"primitives", {{{"attributes", {{"POSITION", 0}}}, {"mode", 1}}}}}}}, {"nodes", {{{"name", "Grid"}, {"mesh", 0}}, {{"name", "Edges"}, {"mesh", 1}}}}, {"scenes", {{{"nodes", {0, 1}}}}}, {"scene", 0},
         };
+        return file;
+    }
+
+    void save(const test::GltfFiles::File& file) const {
         const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
         app.write("content/models/grid.glb", std::string(glb.begin(), glb.end()));
     }
@@ -109,6 +118,33 @@ TEST_F(ModelPreparerTest, WeldsAndQuantizesTheMeshesAndKeepsAMeshOfLinesWithTheR
     EXPECT_FLOAT_EQ(normal[1], 1.0F);
     EXPECT_NE(output.str().find("Prepared the mesh 0 from " + std::to_string(kVertices) + " to " + std::to_string(kWelded) + " vertices and from 128 to 128 triangles.\n"), std::string::npos) << output.str();
     EXPECT_NE(output.str().find("Kept the mesh 1 as it is, since it draws points or lines.\n"), std::string::npos) << output.str();
+}
+
+// Many programs write a mesh in a tiny unit and scale it up in its node, so a weld of a fixed length would join whole letters of a label into one point.
+TEST_F(ModelPreparerTest, WeldsAMeshSmallerThanAMillimeterWithoutLosingItsTriangles) {
+    save(makeGrid(0.0004F));
+    ASSERT_EQ(run({"--weld"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    const gltf::Mesh::Primitive& primitive = document.meshes[0].primitives.front();
+    EXPECT_EQ(document.accessors[*primitive.findAttribute("POSITION")].count, kWelded);
+    EXPECT_EQ(document.accessors[*primitive.indices].count, kCells * kCells * 6U);
+}
+
+// An accessor without a buffer view holds zeros, so the second primitive draws one triangle whose corners are one vertex, and the format takes no accessor of no elements in its place.
+TEST_F(ModelPreparerTest, LeavesOutAPrimitiveWhoseTrianglesHaveNoArea) {
+    test::GltfFiles::File file = makeGrid(1.0F);
+    file.document["accessors"].push_back({{"componentType", 5123}, {"count", 3}, {"type", "SCALAR"}});
+    core::Json& primitives = file.document["meshes"][0]["primitives"];
+    core::Json flat = primitives[0];
+    flat["indices"] = 4;
+    primitives.insert(primitives.begin(), flat);
+    save(file);
+    ASSERT_EQ(run({"--weld"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    ASSERT_EQ(document.meshes[0].primitives.size(), 1U);
+    EXPECT_EQ(document.accessors[*document.meshes[0].primitives.front().indices].count, kCells * kCells * 6U);
 }
 
 // The sets of texture coordinates of a primitive skip no number, so another reader refuses a file whose mesh brings only the second one.

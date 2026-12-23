@@ -12,6 +12,7 @@
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "model/GltfFileWriter.hpp"
 #include "model/MeshRepacker.hpp"
 #include "model/ModelMetadata.hpp"
@@ -95,6 +96,11 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
         const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, MeshRepacker::findJointCount(document, mesh), {}).mesh.data;
         const std::string label = std::format("mesh \"{}\" of the model \"{}\"", document.meshes[mesh].name.empty() ? std::to_string(mesh) : document.meshes[mesh].name, request.source.empty() ? request.model : request.source);
         const Prepared prepared = transform(mesh, before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label);
+        if (prepared.data.positions.empty()) {
+            result.meshes.push_back({.mesh = mesh, .verticesBefore = 0, .vertices = 0, .trianglesBefore = 0, .triangles = 0, .levels = 0, .kept = "none of its triangles has an area"});
+            continue;
+        }
+
         const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, request.options);
         written.insert(meshes.begin(), meshes.end());
 
@@ -126,12 +132,17 @@ bool ModelPreparer::hasLevels(const gltf::Document& document, std::size_t mesh) 
     return false;
 }
 
-// The vertices of a manifold mesh weld only where every value is the same, since a weld within a tolerance could close a triangle of the solid into a line.
+// Many models keep their meshes tiny and scale them up in their nodes, so the tolerance of a weld follows the size of a mesh up to the one that hides in a mesh of a meter or more. The vertices of a manifold mesh weld only where every value is the same, since a weld within a tolerance could close a triangle of the solid into a line.
 ModelPreparer::Prepared ModelPreparer::transform(std::size_t mesh, graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label) {
     using graphics3d::MeshTools3D;
     Prepared prepared{.mesh = mesh};
     if (options.weld) {
-        data = manifold ? MeshTools3D::reindex(data) : MeshTools3D::weld(data, {});
+        constexpr MeshTools3D::WeldOptions kLargest;
+        const float size = math::Box3D::bounds(data.positions).getSize().getLength();
+        data = manifold ? MeshTools3D::reindex(data) : MeshTools3D::weld(data, {.tolerance = kLargest.tolerance * std::min(size, 1.0F)});
+        if (data.positions.empty()) {
+            return prepared;
+        }
     }
     if (options.tangents && data.tangents.empty() && !data.normals.empty() && !data.uv0.empty()) {
         data.generateTangents();

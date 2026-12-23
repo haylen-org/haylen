@@ -86,18 +86,24 @@ std::size_t MeshRepacker::findJointCount(const gltf::Document& document, std::si
 core::Json MeshRepacker::writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets, GltfRepacker::Use use) {
     const auto highest = static_cast<std::uint32_t>(data.getVertexCount());
     std::vector<GltfRepacker::Data> parts;
+    std::vector<std::uint32_t> materials;
     for (const graphics3d::MeshData3D::Submesh& submesh : submeshes) {
+        if (submesh.indexCount == 0) {
+            continue;
+        }
+
         std::vector<std::uint32_t> corners(submesh.indexCount);
         for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
             corners[corner] = data.getCorner(submesh.firstIndex + corner);
         }
         parts.push_back(writeIntegers(corners, highest, use));
+        materials.push_back(submesh.material);
     }
 
     const std::vector<std::size_t> indices = repacker.addShared(std::move(parts));
     core::Json primitives = core::Json::array();
-    for (std::size_t part = 0; part < submeshes.size(); ++part) {
-        primitives.push_back(writePrimitive(original["primitives"][submeshes[part].material], attributes, indices[part], targets));
+    for (std::size_t part = 0; part < materials.size(); ++part) {
+        primitives.push_back(writePrimitive(original["primitives"][materials[part]], attributes, indices[part], targets));
     }
     return primitives;
 }

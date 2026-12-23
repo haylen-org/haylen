@@ -34,7 +34,7 @@ class MeshRepacker final {
     [[nodiscard]] static core::Json writeAttributes(GltfRepacker& repacker, const graphics3d::MeshData3D& data, bool quantize);
     [[nodiscard]] static core::Json writeTargets(GltfRepacker& repacker, const graphics3d::MeshData3D& data);
 
-    // Returns a primitive for each submesh, which keeps the material and the extras of the primitive of `original` at the place of its material slot.
+    // Returns a primitive for each submesh with triangles, since the format takes no empty accessor, which keeps the material and the extras of the primitive of `original` at the place of its material slot.
     [[nodiscard]] static core::Json writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets, GltfRepacker::Use use);
 
     // Gives the manifold of a mesh the solid of its written vertices, whose positions lie in the accessor `positions`.
