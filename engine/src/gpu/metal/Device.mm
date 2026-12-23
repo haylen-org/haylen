@@ -1532,7 +1532,13 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
             described.bufferIndex = Native::kFirstVertexBuffer + static_cast<NSUInteger>(attribute.buffer);
         }
 
+        // Metal refuses the layout of a buffer that no attribute reads, such as the one with the normals of a mesh in a pass that draws its positions alone.
         for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
+            const bool used = std::ranges::any_of(desc.attributes, [index](const VertexAttribute& attribute) { return static_cast<std::size_t>(attribute.buffer) == index; });
+            if (!used) {
+                continue;
+            }
+
             MTLVertexBufferLayoutDescriptor* layout = vertices.layouts[Native::kFirstVertexBuffer + index];
             layout.stride = static_cast<NSUInteger>(desc.buffers[index].stride);
             layout.stepFunction = desc.buffers[index].perInstance ? MTLVertexStepFunctionPerInstance : MTLVertexStepFunctionPerVertex;
