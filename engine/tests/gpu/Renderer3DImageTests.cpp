@@ -9491,7 +9491,18 @@ TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
         EXPECT_GT(readLight(under, kSize / 4, kSize / 8), 0.95F) << oblique;
     }
 
+    // The disk of the sun over the closed clouds is a dozen pixels wide in this view and brighter than any image holds, so the least share that they let through would show it. The most steps end the march closest to the share where it stops.
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    graphics3d::Quality3D quality = renderer.getQuality();
+    quality.clouds.steps = graphics3d::Quality3D::Clouds::kMaxSteps;
+    renderer.setQuality(quality);
     camera.obliquePlane.reset();
+    camera.fieldOfView = 0.05F;
+    camera.lookAt(camera.position + math::Vec3::up(), math::Vec3::forward());
+    const graphics::Image sunward = readScene();
+    EXPECT_NEAR(readLight(sunward, kSize / 2, kSize / 2), readLight(sunward, kSize / 8, kSize / 8), 0.02F);
+
+    camera.fieldOfView = math::Math::kPi * 0.5F;
     camera.position.y = 400.0F;
     camera.lookAt(camera.position + math::Vec3{0.0F, 0.0F, -1.0F});
     EXPECT_LT(readLight(readScene(), kSize * 3 / 4, kSize / 2), 0.5F);
