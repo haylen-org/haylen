@@ -77,20 +77,22 @@ TEST_F(PopupTest, ClosesWithAPressOutsideThatPressesNothingUnderIt) {
     EXPECT_TRUE(hasEvent("play:click"));
 }
 
-// Cancel closes the overlay on top, and the focus goes back to the control that opened it.
+// The focus goes to a row of the open list, cancel closes the overlay on top, and the focus goes back to the control that opened it.
 TEST_F(PopupTest, ClosesWithCancelAndGivesTheFocusBack) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "combo", "id": "mode", "width": 300, "autofocus": true, "selected": "easy", "items": [{"id": "easy", "text": "Easy"}, {"id": "hard", "text": "Hard"}]}]})");
     frames(2);
     ASSERT_TRUE(isFocused(*gui, "mode"));
+    const TargetId control = getUi().getFocus().getFocusedTarget();
     key(input::Key::Enter);
     frames(2);
     ASSERT_EQ(getOverlays().getEntries().size(), 1U);
-    EXPECT_FALSE(isFocused(*gui, "mode"));
+    EXPECT_NE(getUi().getFocus().getFocusedTarget(), control);
     EXPECT_TRUE(getEngine().isBackCaptured());
 
     key(input::Key::Escape);
     frames(2);
     EXPECT_TRUE(getOverlays().isEmpty());
+    EXPECT_EQ(getUi().getFocus().getFocusedTarget(), control);
     EXPECT_TRUE(isFocused(*gui, "mode"));
     EXPECT_FALSE(getEngine().isBackCaptured());
 }

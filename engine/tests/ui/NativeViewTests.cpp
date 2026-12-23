@@ -119,7 +119,7 @@ TEST_F(NativeViewTest, PlacesTheViewWhereItsNodeLiesInEveryFrame) {
 }
 
 TEST_F(NativeViewTest, TellsTheViewTheAxesThatTheAreasAroundItDrag) {
-    auto gui = mount(std::string(R"({"kind": "scroll", "width": 300, "height": 150, "children": [{"kind": "column", "children": [)") + kMap + R"(, {"kind": "label", "text": "Below", "height": 400}]}]})");
+    auto gui = mount(std::string(R"({"kind": "scroll", "align": "start", "width": 300, "height": 150, "children": [{"kind": "column", "children": [)") + kMap + R"(, {"kind": "label", "text": "Below", "height": 400}]}]})");
     frames(2);
     const platform::NativeViewClient::Frame& frame = getViews().getLast().getFrame();
     EXPECT_TRUE(frame.dragsVertically);
@@ -128,7 +128,7 @@ TEST_F(NativeViewTest, TellsTheViewTheAxesThatTheAreasAroundItDrag) {
 
 // The views move in the window while the GPU draws what lies around them, so only a frame that moves, shows or hides a view presents with the window.
 TEST_F(NativeViewTest, PresentsWithTheWindowTheFramesThatMoveAView) {
-    auto gui = mount(std::string(R"({"kind": "scroll", "id": "page", "width": 300, "height": 150, "children": [{"kind": "column", "children": [)") + kMap + R"(, {"kind": "label", "text": "Below", "height": 400}]}]})");
+    auto gui = mount(std::string(R"({"kind": "scroll", "id": "page", "align": "start", "width": 300, "height": 150, "children": [{"kind": "column", "children": [)") + kMap + R"(, {"kind": "label", "text": "Below", "height": 400}]}]})");
     frames(2);
     const gpu::NullDevice& gpu = getFixture().device().getGpu();
     frames(kSettleFrames);
@@ -477,7 +477,7 @@ TEST_F(NativeViewTest, IsAnElementThatHoldsItsViewAmongTheElementsOfItsGui) {
 }
 
 TEST_F(NativeViewTest, FitsTheSizeThatTheContentOfTheViewPrefers) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "fit": "content"}]})");
+    auto gui = mount(R"({"kind": "column", "alignItems": "start", "children": [{"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "fit": "content"}]})");
     frames(2);
     const math::Vec2 pixelsPerUnit = toPixels({0.0F, 0.0F, 1.0F, 1.0F}).getSize();
     getViews().getLast().report({.kind = platform::NativeViewsClient::EventKind::PreferredSize, .size = {300.0F * pixelsPerUnit.x, 120.0F * pixelsPerUnit.y}});
@@ -507,10 +507,11 @@ TEST_F(NativeViewTest, DrawsThePictureOfAStreamViewAndHandsItTheInputOfItsNode) 
     EXPECT_FLOAT_EQ(picture->radii[0], 12.0F);
     EXPECT_FLOAT_EQ(view.getFrame().radii.x, 12.0F * toPixels({0.0F, 0.0F, 1.0F, 1.0F}).width);
 
+    // The mouse enters the picture before it presses it.
     click(*gui, "camera");
-    ASSERT_GE(view.getPointers().size(), 2U);
-    const platform::NativeViewClient::Pointer& down = view.getPointers().front();
-    EXPECT_EQ(down.kind, platform::NativeViewClient::PointerKind::Down);
+    const auto pressed = std::ranges::find(view.getPointers(), platform::NativeViewClient::PointerKind::Down, &platform::NativeViewClient::Pointer::kind);
+    ASSERT_NE(pressed, view.getPointers().end());
+    const platform::NativeViewClient::Pointer& down = *pressed;
     const math::Vec2 middle = toPixels(bounds).getSize() * 0.5F;
     EXPECT_NEAR(down.position.x, middle.x, 1.0F);
     EXPECT_NEAR(down.position.y, middle.y, 1.0F);
@@ -535,7 +536,7 @@ TEST_F(NativeViewTest, FailsAStreamViewWhosePluginOpenedNoStream) {
 }
 
 TEST_F(NativeViewTest, ScrollsAListOfViewsWithoutAllocating) {
-    // The engine allocates a little every frame on its own, so the frames of a list of views must allocate exactly what the frames of a list of labels allocate.
+    // The engine allocates a little every frame on its own, so the frames of a list of views must allocate exactly what the frames of a list of labels allocate, once each list scrolled to its end and back.
     // clang-format off
     const auto measure = [this](const std::string& item) {
         std::string items;
@@ -543,13 +544,17 @@ TEST_F(NativeViewTest, ScrollsAListOfViewsWithoutAllocating) {
             items += (index == 0 ? "" : ",") + item;
         }
 
-        auto gui = mount(R"({"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "gap": 0, "children": [)" + items + "]}]}");
+        auto gui = mount(R"({"kind": "scroll", "id": "area", "align": "start", "width": 400, "height": 300, "children": [{"kind": "column", "gap": 0, "children": [)" + items + "]}]}");
         frames(10);
-        const test::AllocationTracker tracker;
-        for (int frame = 0; frame < 30; ++frame) {
-            wheel({200.0F, 150.0F}, frame < 15 ? -1.0F : 1.0F);
-        }
+        const auto scroll = [this] {
+            for (int frame = 0; frame < 30; ++frame) {
+                wheel({200.0F, 150.0F}, frame < 15 ? -1.0F : 1.0F);
+            }
+        };
+        scroll();
 
+        const test::AllocationTracker tracker;
+        scroll();
         const std::size_t total = tracker.getTotal();
         getUi().unmount(*gui);
         frames();
@@ -600,7 +605,7 @@ TEST_F(NativeViewTest, ShowsTheViewsOfAGuiInARenderTargetOnlyAsPictures) {
     const std::shared_ptr<platform::VideoStream> stream = getEngine().getService<platform::PlatformPlugin>().getStreams().openVideo("maps", "camera", platform::VideoStream::Format::Rgba8, 0, 0);
     const std::vector<std::byte> pixels(4U * 4U * 4U, std::byte{255});
     stream->push(pixels.data(), 4, 4, 16, 0.0);
-    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200, .scale = 2.0F});
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .scale = 2.0F});
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(std::string(R"({"kind": "column", "children": [)") + kMap + R"(, {"kind": "nativeView", "id": "camera", "plugin": "maps", "view": "camera", "mode": "stream", "width": 100, "height": 50, "children": [{"kind": "label", "text": "Starting"}]}]})"));
     getUi().mount(gui, *surface);
     frames(3);

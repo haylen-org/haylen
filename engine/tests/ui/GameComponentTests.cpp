@@ -1027,7 +1027,7 @@ TEST_F(GameComponentTest, PicksAColorWithThePointerThatHoldsTheSquareOfThePicker
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");
     frames(2);
     click(*gui, "tint");
-    frames(3);
+    frames(getTransitionFrames());
 
     // The ring of the picker marks the color, which a full red puts on the top right corner of the square.
     const DrawListPlayer::Drawn painted = inspect(getUi());
@@ -1051,7 +1051,7 @@ TEST_F(GameComponentTest, MovesTheFocusIntoThePickerThatTheKeyboardOpens) {
     const math::Rect2D field = getBounds(*gui, "tint");
     focus(*gui, "tint");
     key(input::Key::Enter);
-    frames(2);
+    frames(getTransitionFrames());
 
     const math::Color focus = getUi().getTheme().getColor(Theme::Color::Focus);
     const DrawListPlayer::Drawn opened = inspect(getUi());

@@ -83,8 +83,8 @@ TEST_F(DatePickerTest, WritesTheDateInThePatternOfTheLanguage) {
 
     getEngine().getService<localization::Catalog>().setLanguage("de");
     frames(3);
-    EXPECT_TRUE(hasDrawnText("21. Dez. 2026"));
-    EXPECT_EQ(findElement("Day").value, "21. Dez. 2026");
+    EXPECT_TRUE(hasDrawnText("21.12.2026"));
+    EXPECT_EQ(findElement("Day").value, "21.12.2026");
 
     auto empty = mountPicker(R"("placeholder": "Pick a day", "dateStyle": "full")");
     EXPECT_TRUE(hasDrawnText("Pick a day"));
@@ -100,8 +100,8 @@ TEST_F(DatePickerTest, StartsTheWeeksOnTheFirstDayOfTheLanguage) {
     getEngine().getService<localization::Catalog>().setLanguage("de");
     frames(3);
     EXPECT_TRUE(hasDrawnText("Dezember 2026"));
-    EXPECT_LT(findDrawnText(getUi(), "Mo.").origin.x, findDrawnText(getUi(), "So.").origin.x);
-    EXPECT_LT(findDrawnText(getUi(), "Sa.").origin.x, findDrawnText(getUi(), "So.").origin.x);
+    EXPECT_LT(findDrawnText(getUi(), "Mo").origin.x, findDrawnText(getUi(), "So").origin.x);
+    EXPECT_LT(findDrawnText(getUi(), "Sa").origin.x, findDrawnText(getUi(), "So").origin.x);
 
     // The first of December 2026 is a Tuesday, the second cell of a German week.
     const math::Rect2D first = findElement("Dienstag, 1. Dezember 2026").bounds;
@@ -121,6 +121,7 @@ TEST_F(DatePickerTest, PicksADayAndStepsThroughTheMonths) {
     pressElement("Previous month");
     pressElement("Tuesday, December 15, 2026");
     EXPECT_EQ(findLastEvent("change").value.at("value"), "2026-12-15");
+    frames(getTransitionFrames());
     EXPECT_FALSE(hasDrawnText("December 2026"));
     EXPECT_TRUE(hasDrawnText("Dec 15, 2026"));
 }

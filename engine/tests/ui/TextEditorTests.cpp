@@ -162,6 +162,7 @@ TEST_F(TextEditorTest, TellsWhetherTheTextIsTheSavedOne) {
     run(*gui, "focus");
     run(*gui, "markSaved");
     type(U"x");
+    frames();
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"saved", false}}));
 
     run(*gui, "undo");

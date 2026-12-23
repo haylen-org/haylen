@@ -115,7 +115,7 @@ TEST_F(AccessibilityTreeTest, ScrollsTheContentOfAnAreaByItsOffset) {
         rows += std::string(row > 1 ? ", " : "") + R"({"kind": "button", "text": "Row )" + std::to_string(row) + R"(", "height": 40})";
     }
 
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [)" + rows + "]}]}]})");
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [)" + rows + "]}]}]}");
     frames(2);
     const Element list = get("List");
     const math::Rect2D third = get("Row 3").box;
@@ -157,7 +157,7 @@ TEST_F(AccessibilityTreeTest, GraftsTheElementsOfAProviderUnderItsLayer) {
 
 // The elements that the app describes for what a node draws itself lie under the element of the node at the place of its content, describing the same elements again changes nothing, and an action of a screen reader on one reaches the app as an event of the node.
 TEST_F(AccessibilityTreeTest, DescribesTheElementsThatANodeDrawsItself) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "playArea", "id": "board", "accessibilityLabel": "Board", "padding": 20, "width": 300, "height": 200}]})");
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "playArea", "id": "board", "accessibilityLabel": "Board", "style": {"padding": 20}, "width": 300, "height": 200}]})");
     const std::vector<DrawnElements::Element> pieces{
         {.id = "rook", .bounds = {10.0F, 10.0F, 40.0F, 40.0F}, .role = Element::Role::Button, .label = "Rook", .actions = Element::Activate},
         {.id = "rookMoves", .parent = "rook", .bounds = {10.0F, 60.0F, 40.0F, 40.0F}, .role = Element::Role::Text, .label = "Three moves", .states = Element::Disabled},

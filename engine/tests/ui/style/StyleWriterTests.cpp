@@ -49,7 +49,7 @@ TEST_F(StyleWriterTest, WritesEveryValueThatTheReaderReadsBack) {
         "clip": "shape"
     })");
     // clang-format on
-    const StyleBlock& block = read(source).getNode().getBase();
+    const StyleBlock block = read(source).getNode().getBase();
 
     EXPECT_EQ(readBack(block), block);
 }

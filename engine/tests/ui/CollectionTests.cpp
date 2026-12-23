@@ -532,10 +532,18 @@ TEST_F(CollectionTest, PlacesAStaggeredGridInLanesThatTheFocusFollows) {
         EXPECT_LE(getCells().alive - before.alive, 48U) << step;
     }
 
+    // The scroll to an item aims again while the items on the way are measured, and then the end of the content is the end of its longest lane.
+    list.scrollTo(9999, {.align = Collection::ScrollAlign::End, .offset = 0.0F, .animated = false});
+    frames(5);
+    EXPECT_LE(getItemBounds(list, 9999).getBottom(), area.getBottom() + 0.5F);
     list.setScrollOffset(1.0e12);
     frames(3);
-    const math::Rect2D last = getItemBounds(list, 9999);
-    EXPECT_LE(last.getBottom(), area.getBottom() + 0.5F);
+    float farthest = 0.0F;
+    for (std::size_t index = 9990; index < 10000; ++index) {
+        farthest = std::max(farthest, getItemBounds(list, index).getBottom());
+    }
+
+    EXPECT_NEAR(farthest, area.getBottom(), 0.5F);
 }
 
 TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {

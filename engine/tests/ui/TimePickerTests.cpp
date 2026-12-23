@@ -73,10 +73,10 @@ class TimePickerTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
-// A clock of twelve hours shows the hours from 12 to 11 with the periods of the day, while a clock of the 24 hours shows every hour and no period.
+// A clock of twelve hours shows the hours from 12 to 11 with the periods of the day, which English writes after a narrow space that keeps the line, while a clock of the 24 hours shows every hour and no period.
 TEST_F(TimePickerTest, CountsTheHoursAsTheClockOfTheLanguage) {
     auto gui = mountPicker(R"("value": "14:30", "minuteStep": 15)");
-    EXPECT_EQ(findElement("Alarm").value, "2:30 PM");
+    EXPECT_EQ(findElement("Alarm").value, "2:30\u202FPM");
     EXPECT_TRUE(hasDrawnText("12"));
     EXPECT_TRUE(hasDrawnText("PM"));
     EXPECT_TRUE(hasDrawnText("45"));
@@ -93,16 +93,17 @@ TEST_F(TimePickerTest, CountsTheHoursAsTheClockOfTheLanguage) {
 // An hour or a period changes one part of the time and keeps the clock open, and a minute finishes the time and closes it.
 TEST_F(TimePickerTest, PicksTheHourThePeriodAndTheMinute) {
     auto gui = mountPicker(R"("value": "14:30")");
-    pressElement("9:30 PM");
+    pressElement("9:30\u202FPM");
     EXPECT_EQ(findLastEvent("change").value.at("value"), "21:30");
     pressElement("AM");
     EXPECT_EQ(findLastEvent("change").value.at("value"), "09:30");
-    EXPECT_NE(findElement("9:30 AM").states & platform::AccessibilityElement::Selected, 0);
+    EXPECT_NE(findElement("9:30\u202FAM").states & platform::AccessibilityElement::Selected, 0);
 
-    pressElement("9:45 AM");
+    pressElement("9:45\u202FAM");
     EXPECT_EQ(findLastEvent("change").value.at("value"), "09:45");
+    frames(getTransitionFrames());
     EXPECT_FALSE(hasDrawnText("AM"));
-    EXPECT_EQ(findElement("Alarm").value, "9:45 AM");
+    EXPECT_EQ(findElement("Alarm").value, "9:45\u202FAM");
 }
 
 TEST_F(TimePickerTest, RefusesTimesAndStepsThatDoNotFitAClock) {

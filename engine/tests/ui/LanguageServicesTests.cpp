@@ -261,7 +261,7 @@ TEST_F(LanguageServicesTest, ShowsTheHintOfTheWordUnderThePointer) {
     EXPECT_TRUE(isDrawn("A number."));
 
     pointer(platform::Event::Type::MouseMove, {line.x + 70.0F, line.y + 300.0F});
-    frames(2);
+    frames(2 + getTransitionFrames());
     EXPECT_FALSE(isDrawn("A number."));
 }
 
@@ -277,7 +277,7 @@ TEST_F(LanguageServicesTest, ShowsTheSignatureOfTheCall) {
     EXPECT_EQ(provider->signatureRequest->position, (LanguageProvider::Position{1, 3}));
 
     type(U")");
-    frames(2);
+    frames(2 + getTransitionFrames());
     EXPECT_FALSE(isDrawn("print(value, more)"));
 }
 
