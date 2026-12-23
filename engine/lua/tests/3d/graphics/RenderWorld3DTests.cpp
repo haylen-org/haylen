@@ -215,6 +215,8 @@ TEST_F(RenderWorld3DTest, ClipGroupsReadAndWriteTheirWorld) {
 
     EXPECT_EQ(lua("local group = world:findClipGroup(node) return f(group.planes[1].distance) .. ' ' .. tostring(group.shadows) .. ' ' .. part:get('mode')"), "3.00 true union");
     EXPECT_EQ(lua("local face = graphics3d.newMaterial() open.cap = face local given = open.cap == face open.cap = nil return tostring(given) .. ' ' .. tostring(open.cap) .. ' ' .. tostring(world:addClipGroup({cap = face}).cap == face)"), "true nil true");
+    EXPECT_EQ(lua("open.frame = engine.transform local kept = open.frame == engine.transform local place = world:findClipGroup(node).frame:apply(m.vec3(0, 0, 0)) return tostring(kept) .. ' ' .. f(place.y)"), "true 2.00");
+    EXPECT_NE(lua("open.frame = m.compose({0, 0, 0}, m.quat(), {1, 0, 1})").find("The frame of a clip group is a placement in the world"), std::string::npos);
     EXPECT_EQ(lua("local face = graphics3d.newMaterial() graphics3d.setClipCap(part, face) node.y = 3 local group = world:findClipGroup(node) return tostring(group.cap == face) .. ' ' .. tostring(part:get('cap') == '')"), "true true");
     EXPECT_NE(lua("open.cap = graphics3d.newMaterial({alphaMode = 'blend'})").find("A cap closes a cut with a solid face"), std::string::npos);
     EXPECT_NE(lua("graphics3d.setClipCap(node:addComponent('mesh3d'), nil)").find("The cap of a clip group needs a component of the type \"clipGroup3d\"."), std::string::npos);

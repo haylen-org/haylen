@@ -53,7 +53,7 @@ class ClipGroup3DBinding final {
     [[nodiscard]] static haylen::graphics3d::ClipGroup3D readGroup(lua_State* L, int index, int world);
 
   private:
-    static constexpr std::array<std::string_view, 5> kFields{"planes", "mode", "shadows", "cap", "parent"};
+    static constexpr std::array<std::string_view, 6> kFields{"planes", "mode", "shadows", "cap", "frame", "parent"};
 
     // Reads the material at `index`, or none for `nil`.
     [[nodiscard]] static std::optional<haylen::graphics3d::Material3D> readCap(lua_State* L, int index);

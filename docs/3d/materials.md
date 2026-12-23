@@ -717,11 +717,25 @@ A clip group takes a material in its `cap`, which closes the cuts through every 
 model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}, cap = 'materials/section.material3d'})
 ```
 
+A group made in code takes the place of the body in its `frame`, so the pattern of its caps turns with the body:
+
+```lua
+local engine = world:add({mesh = block, materials = {paint}, clipGroup = opened})
+
+-- The cut engine turns on its stand, and so do the plane that cuts it and the hatching of its cap.
+function Workbench:turn(angle)
+    engine.transform = m.compose({0, 0, 0}, m.fromAxisAngle(m.up(), angle))
+    opened.planes = {m.plane3d(engine.transform:applyVector({-1, 0, 0}), 0)}
+    opened.frame = engine.transform
+end
+```
+
 Every plane that cuts the body gets its cap, whether the camera, a clip group or the material holds the plane. In a `'union'` the cap of a plane ends where another plane cuts, and in an `'intersection'` it shows only where the other planes of the list cut too, so the faces of a corner that was taken out meet at its edges.
 
 - The mesh has to be closed, with its front faces outside, as a box or a scanned bone without holes is. The renderer counts the faces that the eye passes to know where the body is solid, so a hole in the mesh lets the cap leak along the ray through the hole.
 - A mesh of several materials is one body. It takes the cap of the first of its materials that has one.
-- The textures of a cap repeat once for each meter along the plane, wherever the body stands, so the hatching of two parts that touch runs on across both. The `baseColorTransform` of the material changes the size of the pattern.
+- The textures of a cap repeat once for each meter along the plane, whatever the size of the body, so the hatching of two parts that touch runs on across both. The `baseColorTransform` of the material changes the size of the pattern.
+- The pattern stands still in the `frame` of the clip group whose plane is cut. The frame of a `clipGroup3d` component is its node, so the hatching stays on a model that moves and turns with its cut. A group made in code has its pattern in the world until the app gives it a frame, as below. The planes of a camera and of a material keep their pattern in the world, so it slides over a body that moves through them. The meters of a pattern count anew at every whole kilometer from the origin of its frame, which shows no seam while the scale of the `baseColorTransform` has at most three decimals.
 - A cap is a flat face among the opaque surfaces, so its material is opaque and tone mapped, writes its depth, and has no transmission, `overlay`, `stencil`, `shells` or displacement map. A blended or masked material closes its cuts with another material.
 - A cap keeps the tint, the layers and the `stencil` of its instance, so an effect that is masked by them, and an outline around the instance, take the face of the cut too.
 - The cap follows the vertices that skins, morph targets, vertex animations and the surface shaders of opaque and masked materials move. A blended surface whose shader moves its vertices is closed as its mesh stands without the shader.
@@ -730,4 +744,4 @@ Every plane that cuts the body gets its cap, whether the camera, a clip group or
 - A pick of [`graphics3d.pickAsync`](render-worlds.md#picking-through-the-gpu) finds the instance at its cap, while a ray of `world:raycast` passes through the cap into the body.
 - A cap casts no shadow, and the depth texture of a render target and the [vector images](rendering.md#vector-images) leave it out.
 
-In C++, `Material3D::Options` holds `clipPlanes`, `clipMode`, `clipShadows` and `clipCap`, `RenderWorld3D::addClipGroup` takes the `ClipGroups3D::Options` of a group and returns its `ClipGroup3D` handle, `Graphics3DPlugin::findClipGroup` returns the group of a node, `ClipGroups3D::Options::cap` and `Graphics3DPlugin::setClipCap` take the material of the caps, and `ClipPlanes3D` holds the modes and the limit.
+In C++, `Material3D::Options` holds `clipPlanes`, `clipMode`, `clipShadows` and `clipCap`, `RenderWorld3D::addClipGroup` takes the `ClipGroups3D::Options` of a group and returns its `ClipGroup3D` handle, `Graphics3DPlugin::findClipGroup` returns the group of a node, `ClipGroups3D::Options::cap` and `Graphics3DPlugin::setClipCap` take the material of the caps, `ClipGroups3D::Options::frame` takes the placement that their patterns stand still in, and `ClipPlanes3D` holds the modes and the limit.

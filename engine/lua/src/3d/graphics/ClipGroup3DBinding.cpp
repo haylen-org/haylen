@@ -73,6 +73,7 @@ int ClipGroup3DBinding::addClipGroup(lua_State* L) {
     fields.read("planes", options.planes);
     fields.read("mode", options.mode);
     fields.read("shadows", options.shadows);
+    fields.read("frame", options.frame);
     if (fields.push("cap")) {
         options.cap = readCap(L, lua_gettop(L));
         lua_pop(L, 1);
@@ -244,6 +245,7 @@ void ClipGroup3DBinding::install(lua_State* L) {
         .property("mode", &lua::Binding::native<&getField<&ClipGroups3D::Options::mode>>, &lua::Binding::native<&setField<&ClipGroups3D::Options::mode>>)
         .property("shadows", &lua::Binding::native<&getField<&ClipGroups3D::Options::shadows>>, &lua::Binding::native<&setField<&ClipGroups3D::Options::shadows>>)
         .property("cap", &lua::Binding::native<&getCap>, &lua::Binding::native<&setCap>)
+        .property("frame", &lua::Binding::native<&getField<&ClipGroups3D::Options::frame>>, &lua::Binding::native<&setField<&ClipGroups3D::Options::frame>>)
         .property("parent", &lua::Binding::native<&getParent>, &lua::Binding::native<&setParent>)
         .property("valid", &lua::Binding::native<&getValid>)
         .meta("__eq", &lua::Binding::native<&equal>)

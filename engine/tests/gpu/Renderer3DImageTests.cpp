@@ -1226,6 +1226,43 @@ TEST_P(GpuRenderer3DTest, ClosesTheCutsOfABodyWithItsCap) {
     expectColor(held, static_cast<int>(before.x), static_cast<int>(before.y), green);
 }
 
+// A box that a plane opens toward the camera shows a cap of green and blue halves of a meter. The halves stay on the box as it moves with the frame of its group, and on the world as the box moves alone, also after the origin of the world moved.
+TEST_P(GpuRenderer3DTest, KeepsThePatternOfACapInTheFrameOfItsGroup) {
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    graphics::Image halves(2, 1);
+    halves.setPixel(0, 0, green);
+    halves.setPixel(1, 0, blue);
+    const graphics::Texture pattern = fixture->engine().getGraphics().createTexture(halves, {.filter = graphics::Texture::Filter::Nearest, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .mipmaps = false});
+    const graphics3d::Material3D cap = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = pattern});
+    graphics3d::ClipGroups3D::Options options{.planes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .cap = cap};
+    const graphics3d::ClipGroup3D group = world->addClipGroup(options);
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    const graphics3d::MeshInstance3D body = world->add({.mesh = box, .materials = {graphics3d::Material3D::create({})}, .clipGroup = group});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    // clang-format off
+    const auto expectHalves = [&](float middle, math::Color left, math::Color right) {
+        const graphics::Image image = readScene();
+        for (const float side : {-0.25F, 0.25F}) {
+            const math::Vec3 place = camera.project({middle + side, 0.1F, 0.0F}, destination);
+            expectColor(image, static_cast<int>(place.x), static_cast<int>(place.y), side < 0.0F ? left : right);
+        }
+    };
+    // clang-format on
+    expectHalves(0.0F, blue, green);
+
+    options.frame = math::Mat4::compose({0.5F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    world->setTransform(body, options.frame);
+    expectHalves(0.5F, green, blue);
+    world->setClipGroup(group, options);
+    expectHalves(0.5F, blue, green);
+
+    const math::DVec3 offset{0.5, 0.0, 0.0};
+    world->setOrigin(offset);
+    camera.shiftOrigin(offset);
+    expectHalves(0.0F, blue, green);
+}
+
 // One cap closes the cut of all the copies of a batch, also where two of them overlap, and leaves the view between the others open.
 TEST_P(GpuRenderer3DTest, ClosesTheCutsOfOverlappingCopies) {
     const math::Color green = math::Color::fromHex(0x00FF00FFU);

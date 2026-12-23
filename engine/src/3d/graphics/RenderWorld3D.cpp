@@ -1755,6 +1755,7 @@ void RenderWorld3D::clearChanged() noexcept {
     }
 
     changed.list.clear();
+    clips.keepFrames();
     clearedClips = clips.getVersion();
 }
 

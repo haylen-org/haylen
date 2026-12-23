@@ -2065,7 +2065,7 @@ struct Renderer3D::State {
     [[nodiscard]] static const Material3D& getMarksMaterial() noexcept;
     [[nodiscard]] static RenderState getCapState(const Draw& draw) noexcept;
     [[nodiscard]] static RenderState getDrawState(const Draw& draw, const Material3D& material) noexcept;
-    [[nodiscard]] const Mesh3D& getDrawMesh(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept;
+    [[nodiscard]] const Mesh3D& getDrawMesh(const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept;
     [[nodiscard]] static bool coversMask(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
 
@@ -2319,6 +2319,7 @@ struct Renderer3D::State {
     void listCaps(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const CopyRange> ranges) const;
     static void listCapDraws(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const CopyRange> ranges, bool wipes);
     void prepareCaps(View& view);
+    void writeCapQuads();
     void writeCaps(View& view, const WorldBuffer& buffer);
     void listParts(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
     void listSurface(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const CopyRange> ranges) const;
@@ -2790,8 +2791,11 @@ struct Renderer3D::State {
     std::vector<View> views;
     std::size_t viewCount = 0;
 
-    // The quads that the faces of caps draw, one for each size, made as caps need them.
-    std::array<Mesh3D, ClipCap3D::kSizes> capQuads;
+    // The quads that the faces of the caps of every view draw, each a submesh of one mesh: those of the frame, those that the mesh holds, and the data that writes them.
+    std::vector<ClipCap3D::Quad> capQuads;
+    std::vector<ClipCap3D::Quad> writtenCapQuads;
+    MeshData3D capData;
+    Mesh3D capMesh;
     std::uint32_t numberedViews = 0;
 
     // The active view of each world that the last frame showed, which leaves with the next frame.
@@ -2887,7 +2891,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
 void Renderer3D::State::forgetImages() {
     views.clear();
     viewCount = 0;
-    capQuads = {};
+    capMesh = {};
     buffers.clear();
     traceMeshes.reset();
     meshEdges.clear();
@@ -3029,9 +3033,9 @@ Renderer3D::State::RenderState Renderer3D::State::getDrawState(const Draw& draw,
     return face;
 }
 
-const Mesh3D& Renderer3D::State::getDrawMesh(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept {
+const Mesh3D& Renderer3D::State::getDrawMesh(const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept {
     const bool faces = draw.part == Part::CapFace || draw.part == Part::CapWipe;
-    return faces ? capQuads[view.caps[draw.cap].shape.getSize()] : instances.meshes[draw.place];
+    return faces ? capMesh : instances.meshes[draw.place];
 }
 
 // The masks of outlines and effects take each surface of an instance once, without the passes that draw it again, its contour and the wireframe over it, while a wireframe that draws alone stands for the surface that it leaves out.
@@ -3489,7 +3493,7 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
     return static_cast<int>(getDrawnCopies(draw, instances));
 }
 
-// The face of a cap takes the record of its instance with the matrix of its quad, whose vertices no skin bends.
+// The face of a cap takes the record of its instance with the matrices of its quad, whose vertices no skin bends.
 void Renderer3D::State::writeCaps(View& view, const WorldBuffer& buffer) {
     if (view.caps.empty()) {
         return;
@@ -3502,16 +3506,17 @@ void Renderer3D::State::writeCaps(View& view, const WorldBuffer& buffer) {
             continue;
         }
 
-        const math::Mat4& transform = view.caps[draw.cap].shape.getTransform();
+        const ClipCap3D& shape = view.caps[draw.cap].shape;
         InstanceRecord3D& record = stream.records[draw.cap];
         record = buffer.records[draw.place];
         record.deform = 0.0F;
         const std::array<std::array<float, 4>*, 3> rows{&record.row0, &record.row1, &record.row2};
         const std::array<std::array<float, 4>*, 3> previous{&record.previous0, &record.previous1, &record.previous2};
         for (std::size_t row = 0; row < rows.size(); ++row) {
-            const math::Vec4 values = transform.getRow(row);
-            *rows[row] = {values.x, values.y, values.z, values.w};
-            *previous[row] = *rows[row];
+            const math::Vec4 now = shape.getTransform().getRow(row);
+            const math::Vec4 before = shape.getPreviousTransform().getRow(row);
+            *rows[row] = {now.x, now.y, now.z, now.w};
+            *previous[row] = {before.x, before.y, before.z, before.w};
         }
     }
 
@@ -6187,16 +6192,23 @@ void Renderer3D::State::listCaps(View& view, const RenderWorld3D::Instances& ins
     Material3D::checkClipCap(material.getOptions());
 
     const ClipPlanes3D planes = owners.gather();
-    const math::Sphere3D& body = instances.bounds[place];
     const bool bounded = instances.culled[place] != 0 && !view.prepares;
     const bool severalEyes = view.grouped || view.partner.has_value() || view.prepares;
+    const math::Sphere3D& bounds = instances.bounds[place];
+    const math::Sphere3D body = bounded ? bounds : math::Sphere3D{bounds.center, ClipCap3D::kReach};
     const std::size_t listed = view.caps.size();
     for (std::size_t index = 0; index < planes.getPlanes().size(); ++index) {
         if (bounded && !ClipCap3D::closes(planes, index, body)) {
             continue;
         }
 
-        const ClipCap3D shape(material, planes, index, body);
+        // An instance that teleported takes its cap along without motion.
+        ClipGroups3D::Frame anchor = owners.findFrame(index, view.world->getOrigin());
+        if (instances.teleported[place] != 0) {
+            anchor.before = anchor.now;
+        }
+
+        const ClipCap3D shape(material, planes, index, anchor, body);
         const bool faces = sight.projection == Camera3D::Projection::Orthographic ? shape.facesDirection(sight.getForward()) : shape.facesPoint(sight.position);
         if (faces || severalEyes) {
             view.caps.push_back({.shape = shape, .submesh = capped});
@@ -6212,7 +6224,7 @@ void Renderer3D::State::listCaps(View& view, const RenderWorld3D::Instances& ins
     view.stencilDraws += added;
     view.digest = fold(fold(view.digest, place), added);
     if (foldSurface(view.digest, mesh, material)) {
-        askLevels(view, {.sphere = body}, material);
+        askLevels(view, {.sphere = bounds}, material);
     }
 
     view.readsTime = view.readsTime || readsTime(material);
@@ -6240,7 +6252,7 @@ void Renderer3D::State::listCapDraws(View& view, const RenderWorld3D::Instances&
     }
 }
 
-// A device without a depth that holds a stencil draws no caps, which `measureSurfaces` tells as it does for the materials with a stencil.
+// Each cap of the view takes the next quad of the frame. A device without a depth that holds a stencil draws no caps, which `measureSurfaces` tells as it does for the materials with a stencil.
 void Renderer3D::State::prepareCaps(View& view) {
     if (!deviceSupport.getStencilDepthFormat()) {
         view.caps.clear();
@@ -6248,12 +6260,33 @@ void Renderer3D::State::prepareCaps(View& view) {
         return;
     }
 
+    const auto first = static_cast<std::uint32_t>(capQuads.size());
     for (const Cap& cap : view.caps) {
-        Mesh3D& quad = capQuads[cap.shape.getSize()];
-        if (!quad.isValid()) {
-            quad = Mesh3D::create(device, ClipCap3D::makeQuad(cap.shape.getSize()));
+        capQuads.push_back(cap.shape.getQuad());
+    }
+
+    for (Draw& draw : view.capDraws) {
+        if (draw.part != Part::CapMarks) {
+            draw.submesh = first + draw.cap;
         }
     }
+}
+
+// The mesh of the quads grows to hold those of the frame and takes them only when they changed.
+void Renderer3D::State::writeCapQuads() {
+    if (capQuads.empty() || (capMesh.isValid() && capQuads == writtenCapQuads)) {
+        return;
+    }
+
+    if (!capMesh.isValid() || capMesh.getSubmeshes().size() < capQuads.size()) {
+        constexpr std::size_t kFewest = 16;
+        capData = ClipCap3D::makeQuads(std::max(kFewest, capQuads.size() * 2));
+        capMesh = Mesh3D::create(device, capData, {.dynamic = true, .label = "haylen-cap-quads3d"});
+    }
+
+    ClipCap3D::placeQuads(capQuads, capData);
+    capMesh.updateVertices(device, capData, 0);
+    writtenCapQuads.assign(capQuads.begin(), capQuads.end());
 }
 
 // An opaque surface that planes cross draws among the masked ones, whose edges take the share of the samples that the cut leaves, so it hides nothing before it draws.
@@ -9291,7 +9324,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
+    const Mesh3D& mesh = getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getDrawMaterial(view, instances, draw);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
@@ -9501,7 +9534,7 @@ std::uint64_t Renderer3D::State::getMaskBits(const View& view, const Draw& draw,
 
 gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
+    const Mesh3D& mesh = getDrawMesh(instances, draw);
     const Material3D& material = getPartedMaterial(view, instances, draw);
     return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples, ink.layers, getMaskState(view, draw));
 }
@@ -9525,7 +9558,7 @@ Renderer3D::State::RenderState Renderer3D::State::getMaskState(const View& view,
 void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, const MaskInk& ink, int samples, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
+    const Mesh3D& mesh = getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getPartedMaterial(view, instances, draw);
     std::optional<IndexRange> range = getIndexRange(mesh, submesh);
@@ -9864,7 +9897,7 @@ void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image val
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
     for (const Draw& draw : view.capDraws) {
-        const Material3D* const substitute = draw.part == Part::CapFace ? findSubstitute(view, draw, getDrawMesh(view, instances, draw), getDrawMaterial(view, instances, draw)) : nullptr;
+        const Material3D* const substitute = draw.part == Part::CapFace ? findSubstitute(view, draw, getDrawMesh(instances, draw), getDrawMaterial(view, instances, draw)) : nullptr;
         if (substitute != nullptr) {
             drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = DepthTest::Exact}, applied);
         }
@@ -11436,7 +11469,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
 
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
+    const Mesh3D& mesh = getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
@@ -14974,6 +15007,7 @@ void Renderer3D::closeEntry() {}
 void Renderer3D::prepare(graphics::FrameComposer&) {
     State& current = *state;
     current.drawing = false;
+    current.capQuads.clear();
 
     // The parts of the worlds place their instances first, which may make meshes and write textures that the frame uploads next.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
@@ -15027,6 +15061,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
             current.prepareCaps(current.views[index]);
         }
     }
+
+    current.writeCapQuads();
 
     // The views of group cameras take what the views leading them culled, once those culled.
     bool follows = false;

@@ -22,6 +22,8 @@ ClipGroup3D ClipGroups3D::add(const Options& options) {
     const std::uint32_t slot = freeSlots.back();
     Group& group = groups[slot];
     group.options = options;
+    group.frame.now = place(options.frame);
+    group.frame.before = group.frame.now;
     group.version = ++lastVersion;
     group.used = true;
     freeSlots.pop_back();
@@ -67,6 +69,10 @@ void ClipGroups3D::set(ClipGroup3D group, const Options& value) {
         }
     }
 
+    if (changed.options.frame != value.frame) {
+        changed.frame.now = place(value.frame);
+    }
+
     changed.options = value;
     changed.version = ++lastVersion;
 }
@@ -103,6 +109,24 @@ void ClipGroups3D::gather(ClipGroup3D group, bool forShadow, ClipPlanes3D& plane
     }
 }
 
+std::optional<ClipGroups3D::Frame> ClipGroups3D::findFrame(ClipGroup3D group, bool forShadow, std::size_t plane) const noexcept {
+    std::size_t end = 0;
+    for (const Group* outer = find(group); outer != nullptr; outer = find(outer->options.parent)) {
+        end += !forShadow || outer->options.shadows ? outer->options.planes.size() : 0;
+        if (plane < end) {
+            return outer->frame;
+        }
+    }
+
+    return std::nullopt;
+}
+
+void ClipGroups3D::keepFrames() noexcept {
+    for (Group& group : groups) {
+        group.frame.before = group.frame.now;
+    }
+}
+
 const Material3D* ClipGroups3D::findCap(ClipGroup3D group) const noexcept {
     for (const Group* outer = find(group); outer != nullptr; outer = find(outer->options.parent)) {
         if (outer->options.cap) {
@@ -125,10 +149,13 @@ std::uint64_t ClipGroups3D::getVersion(ClipGroup3D group) const noexcept {
 
 void ClipGroups3D::shiftOrigin(const math::DVec3& offset) noexcept {
     for (Group& group : groups) {
-        if (group.options.planes.empty()) {
+        if (!group.used) {
             continue;
         }
 
+        group.options.frame = offset.rebase(group.options.frame);
+        group.frame.now.position -= offset;
+        group.frame.before.position -= offset;
         for (math::Plane3D& plane : group.options.planes) {
             plane = offset.rebase(plane);
         }
@@ -142,6 +169,15 @@ void ClipGroups3D::check(const Options& options) {
     if (options.cap) {
         Material3D::checkClipCap(options.cap->getOptions());
     }
+
+    if (!options.frame.isAffine() || !options.frame.isInvertible() || !options.frame.getTranslation().isFinite()) {
+        throw std::invalid_argument("The frame of a clip group is a placement in the world, such as the transform of an instance, so it needs an affine matrix of finite numbers that scales no axis to zero.");
+    }
+}
+
+ClipGroups3D::Placement ClipGroups3D::place(const math::Mat4& frame) {
+    const math::Mat4::Decomposition parts = frame.decompose();
+    return {.position = math::DVec3::fromVec3(parts.translation), .rotation = parts.rotation.getNormalized()};
 }
 
 const ClipGroups3D::Group* ClipGroups3D::find(ClipGroup3D group) const noexcept {

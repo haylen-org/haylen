@@ -9,6 +9,7 @@
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/math/DVec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -27,6 +28,9 @@ class ClipOwners3D final {
 
     // The planes of all the owners. Throws `std::invalid_argument`, whose sentence gives the count of each owner, when they pass `ClipPlanes3D::kMaxPlanes` together.
     [[nodiscard]] ClipPlanes3D gather() const;
+
+    // The frame that the pattern of a cap of one of those planes stands still in: that of its clip group, and the world itself for a plane of the camera or of the material, whose origin the caller names.
+    [[nodiscard]] ClipGroups3D::Frame findFrame(std::size_t plane, const math::DVec3& origin) const noexcept;
 
     // The material that closes the cuts through the surface, that of its own material or else of its groups, or null.
     [[nodiscard]] const Material3D* findCap() const noexcept;

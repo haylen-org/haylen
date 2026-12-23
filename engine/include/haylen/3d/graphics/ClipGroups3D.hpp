@@ -9,7 +9,9 @@
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/math/DVec3.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Plane3D.hpp"
+#include "haylen/math/Quat.hpp"
 
 namespace haylen::graphics3d {
 
@@ -27,15 +29,32 @@ class ClipGroups3D final {
         // The material that closes the cuts through the instances whose own materials have no cap and do not keep from writing their depth, which `Material3D::checkClipCap` has to take, or none, which shows their inside.
         std::optional<Material3D> cap{};
 
+        // The placement of what the group cuts, such as the transform of a turntable that carries an engine and its planes, which moves with the origin of the world. The pattern of a cap stands still in this frame, counted in meters whatever its scale, so it turns and moves with the frame while the planes stay in the world. The identity lays the pattern in the world.
+        math::Mat4 frame = math::Mat4::identity();
+
         // The group that this one lies in.
         ClipGroup3D parent{};
 
         friend bool operator==(const Options&, const Options&) = default;
     };
 
+    // Where the frame of a group lies in the world and how it turns, without its scale.
+    struct Placement {
+        math::DVec3 position{};
+        math::Quat rotation{};
+
+        friend bool operator==(const Placement&, const Placement&) = default;
+    };
+
+    // The frame of a group now and in the last frame that drew the world, as they lie from the origin of now.
+    struct Frame {
+        Placement now{};
+        Placement before{};
+    };
+
     ClipGroups3D();
 
-    // Adds a group. Throws `std::invalid_argument` for planes that `ClipPlanes3D::check` refuses, a cap that `Material3D::checkClipCap` refuses and a parent that does not exist.
+    // Adds a group. Throws `std::invalid_argument` for planes that `ClipPlanes3D::check` refuses, a cap that `Material3D::checkClipCap` refuses, a frame that is no affine matrix with an inverse and a parent that does not exist.
     ClipGroup3D add(const Options& options);
 
     // Removes a group, whose instances and groups then show as if they had none, and does nothing for a handle that names none.
@@ -56,6 +75,12 @@ class ClipGroups3D final {
     [[nodiscard]] std::size_t countPlanes(ClipGroup3D group, bool forShadow) const noexcept;
     void gather(ClipGroup3D group, bool forShadow, ClipPlanes3D& planes) const;
 
+    // The frame of the group that gives a plane among those that `gather` adds, or none for a plane past them.
+    [[nodiscard]] std::optional<Frame> findFrame(ClipGroup3D group, bool forShadow, std::size_t plane) const noexcept;
+
+    // Takes the frames of the groups as those of the last frame that drew.
+    void keepFrames() noexcept;
+
     // The cap of the group, or of the nearest group around it that has one, or null.
     [[nodiscard]] const Material3D* findCap(ClipGroup3D group) const noexcept;
 
@@ -65,14 +90,16 @@ class ClipGroups3D final {
         return lastVersion;
     }
 
-    // Moves the planes of the groups to an origin moved by the offset.
+    // Moves the planes and the frames of the groups to an origin moved by the offset.
     void shiftOrigin(const math::DVec3& offset) noexcept;
 
   private:
     static void check(const Options& options);
+    [[nodiscard]] static Placement place(const math::Mat4& frame);
 
     struct Group {
         Options options{};
+        Frame frame{};
         std::uint32_t generation = 1;
         std::uint64_t version = 0;
         bool used = false;

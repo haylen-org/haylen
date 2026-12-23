@@ -4888,7 +4888,7 @@ print(world:containsLodGroup(block))
 
 ### world:addClipGroup(options)
 
-Adds a [`ClipGroup3D`](#clipgroup3d), whose planes cut everything that joins it, as [clip groups](../3d/materials.md#clip-groups) explains, and returns it. The table `options` takes `planes`, `mode`, `shadows`, `cap` and `parent`, the properties of a group with their checks. An unknown key raises `Unknown option "<key>".`
+Adds a [`ClipGroup3D`](#clipgroup3d), whose planes cut everything that joins it, as [clip groups](../3d/materials.md#clip-groups) explains, and returns it. The table `options` takes `planes`, `mode`, `shadows`, `cap`, `frame` and `parent`, the properties of a group with their checks. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')
@@ -5955,6 +5955,7 @@ A clip group of a render world, which keeps its world alive and cuts everything 
 | `mode` | string | `'union'` | How the planes of the list cut: `'union'` cuts a point behind any of them, `'intersection'` only a point behind all of them. |
 | `shadows` | boolean | `false` | Whether the planes cut the shadows of the members too. |
 | `cap` | `Material3D` or `nil` | `nil` | The material that closes the cuts through the members whose own materials have no `clipCap`, as [caps](../3d/materials.md#caps) explain, with the errors of the `clipCap` of a [Material3D](#material3d). Without it the members take the cap of the nearest group around the group. |
+| `frame` | [`Mat4`](math.md#mat4) | the identity | The placement that the pattern of the caps of its planes stands still in, such as the transform of a body that turns with its cut, as [caps](../3d/materials.md#caps) explain. It moves with the origin of the world, and its scale changes no pattern. A matrix that is not affine or scales an axis to zero raises `The frame of a clip group is a placement in the world, such as the transform of an instance, so it needs an affine matrix of finite numbers that scales no axis to zero.` |
 | `parent` | `ClipGroup3D` or `nil` | `nil` | The group that this one lies in, whose planes cut its members too. A group inside itself raises `A clip group cannot lie inside itself.`, and a group of another world raises `This clip group belongs to another render world.` |
 | `valid` | boolean | | Whether it is still in its world. |
 

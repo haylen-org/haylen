@@ -1,6 +1,7 @@
 #include "3d/graphics/ClipOwners3D.hpp"
 
 #include <format>
+#include <optional>
 #include <stdexcept>
 
 namespace haylen::graphics3d {
@@ -38,6 +39,13 @@ ClipPlanes3D ClipOwners3D::gather() const {
     }
 
     return planes;
+}
+
+ClipGroups3D::Frame ClipOwners3D::findFrame(std::size_t plane, const math::DVec3& origin) const noexcept {
+    const ClipGroups3D::Placement world{.position = -origin};
+    const std::size_t seen = countSight();
+    const std::optional<ClipGroups3D::Frame> grouped = plane >= seen ? groups.findFrame(group, shadow, plane - seen) : std::nullopt;
+    return grouped.value_or(ClipGroups3D::Frame{.now = world, .before = world});
 }
 
 const Material3D* ClipOwners3D::findCap() const noexcept {

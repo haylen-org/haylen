@@ -186,6 +186,7 @@ void ClipGroupComponent3D::Pool::place(Entry& entry) {
     entry.placed.cap = entry.cap;
     entry.placed.planes.clear();
     const bool flat = !entry.transform.isInvertible();
+    entry.placed.frame = flat ? math::Mat4::identity() : entry.transform;
     const math::Mat3 normals = flat ? math::Mat3::identity() : entry.transform.getNormalMatrix();
     for (const math::Vec4& value : entry.settings.planes) {
         const math::Plane3D plane = readPlane(value);

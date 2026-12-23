@@ -187,7 +187,7 @@ end, {owner = self})
 | What | How it moves |
 | --- | --- |
 | Nodes, bodies, joints, characters, vehicles, ray batches and senses | With the origin. |
-| Instances, lights, decals, sprites, lines, splats and [clip groups](materials.md#clip-groups) of the render world, with a node or without one, and a pick or a capture that waits for its answer | With the origin. The motion vectors and the shadows of the sun see no motion. |
+| Instances, lights, decals, sprites, lines, splats and [clip groups](materials.md#clip-groups) of the render world, with the patterns of their caps, with a node or without one, and a pick or a capture that waits for its answer | With the origin. The motion vectors and the shadows of the sun see no motion. |
 | The targets and the spring bones of an [`animator3d`](../lua-api/animation3d.md) component | With the origin. A modifier of a script that keeps places of its own moves them itself. |
 | The listener, the voices and the zones of the space `'world'` | With the origin of the tree whose [`listener3d`](../lua-api/audio.md#the-listener3d-component) component places the listener. An app that calls `audio.setListener` calls [`audio.shiftOrigin`](../lua-api/audio.md#audioshiftoriginoffset). |
 | Prefabs that `tree:instantiateAsync` and the cells still build | With the origin. They stand at the place that the app asked for. |
