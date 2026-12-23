@@ -31,7 +31,7 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
     static constexpr std::string_view kBadge = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><rect width="24" height="12" rx="6" fill="#FF3366"/><circle cx="6" cy="6" r="4" fill="currentColor"/></svg>)";
     static constexpr std::string_view kSquare = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3366FF"/></svg>)";
 
-    ImageLibraryTest() : LuaUiFixture({{"content/icons/badge.svg", std::string(kBadge)}, {"content/icons/square.svg", std::string(kSquare)}, {"content/icons/broken.svg", "not a picture"}}) {}
+    ImageLibraryTest() : LuaUiFixture({{"content/icons/badge.svg", std::string(kBadge)}, {"content/icons/square.svg", std::string(kSquare)}, {"content/icons/broken.svg", "not a picture"}, {"plugins/ocean-kit/plugin.json", "{}"}, {"plugins/ocean-kit/content/icons/buoy.svg", std::string(kBadge)}}) {}
 
     [[nodiscard]] haylen::ui::Context& getContext() {
         return getUi().getContext();
@@ -103,6 +103,12 @@ TEST_F(ImageLibraryTest, ShowsSvgDocumentsAtTheSizeTheyGiveThemselves) {
     ASSERT_TRUE(getFixture().frameUntil([&] { return getFixture().lua("local area = made:bounds('scaled') return tostring(area ~= nil and area.width > 0)") == "true"; }));
     EXPECT_EQ(getFixture().lua("local plain, scaled = made:bounds('plain'), made:bounds('scaled') return tostring(scaled.width == plain.width * 2 and scaled.height == plain.height * 2 and plain.width == plain.height * 2)"), "true");
     EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+TEST_F(ImageLibraryTest, ShowsThePicturesOfTheContentOfAPlugin) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "buoy", "image": "@ocean-kit/icons/buoy.svg"}]})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getBounds(*gui, "buoy").width > 0.0F || getEngine().getError() != nullptr; }));
+    EXPECT_EQ(getBounds(*gui, "buoy").getSize(), haylen::math::Vec2(24.0F, 12.0F));
 }
 
 // A GUI of a surface lays out again as its picture arrives, as a GUI of the screen does.
@@ -374,7 +380,7 @@ TEST_F(ImageLibraryTest, ShowsTexturesRenderTargetsAndImagesMadeAtRunTime) {
     EXPECT_EQ(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F).getSize(), haylen::math::Vec2(8.0F, 8.0F));
     library.remove("@swatch");
     EXPECT_THROW(static_cast<void>(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F)), std::runtime_error);
-    EXPECT_NE(getFixture().lua("ui.setImage('minimap', minimap)").find("A UI image made at run time has a name that starts with \"@\", such as \"@minimap\", not \"minimap\"."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.setImage('minimap', minimap)").find("A UI image made at run time has a name that starts with \"@\" and holds no \"/\", such as \"@minimap\", not \"minimap\"."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.setImage('@x', 5)").find("haylen.Texture expected"), std::string::npos);
     getFixture().runLua("ui.removeImage('@stamp')");
     getFixture().frames(2);

@@ -5025,7 +5025,7 @@ The tables of properties name these types.
 | length | A non-negative number, or `'auto'` to let the content decide. |
 | insets | One number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of the [sides](#sides) it sets, such as `{top = 8, start = 16}`. Every value is non-negative. |
 | sides | The forms of insets, where a side may be negative and a side that is not set stays free. |
-| image | A path relative to the package `content/` folder, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. |
+| image | A path relative to the package `content/` folder, the path of a file of a plugin, such as `@ocean-kit/icons/buoy.png`, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. |
 | tone | `'neutral'`, `'accent'`, `'success'`, `'warning'`, `'danger'` or `'information'`. |
 | variant | `'default'`, `'primary'`, `'destructive'`, `'toolbar'`, `'icon'` or `'link'`, as [button](#uibuttonproperties) describes. |
 | items | A list of [items](#items). |
@@ -5096,7 +5096,7 @@ Gives an image made at run time a name, which every image value of the UI takes,
 - A `VectorImage`, which rasterizes for the pixels it covers, like an SVG file.
 - An `Image`, which becomes a texture with the image filter of the theme.
 
-Names start with `@`, which no path of the package does. Another name raises `A UI image made at run time has a name that starts with "@", such as "@minimap", not "<name>".`. A component that shows a name that nothing gives stops the app with `The UI image "@name" could not be loaded. No image of that name was set with "ui.setImage".`.
+Names start with `@` and hold no `/`, so they never clash with a file of the content of a plugin, such as `@ocean-kit/icons/buoy.png`. Another name raises `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".`. A component that shows a name that nothing gives stops the app with `The UI image "@name" could not be loaded. No image of that name was set with "ui.setImage".`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -7504,7 +7504,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "items" of a "<kind>" cannot nest items, which only a tree does.` | Raised by [Items](#items), as its section explains. |
 | `The property "items.children" of a "tree" must be a list of items.` | Raised by [Items](#items), as its section explains. |
 | `The property "items.iconColor" of a "<kind>" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by [Items](#items), as its section explains. |
-| `A UI image made at run time has a name that starts with "@", such as "@minimap", not "<name>".` | Raised by `ui.setImage`, as its section explains. |
+| `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".` | Raised by `ui.setImage`, as its section explains. |
 | `The property "<key>" of a "<kind>" does not exist.` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
 | `A screen needs a "build" method that returns the node table of its GUI.` | Raised by `ui.Screen`, as its section explains. |
 | `The "build" method of a screen must return a node table, not <type>.` | Raised by `ui.Screen`, as its section explains. |

@@ -70,7 +70,7 @@ class ImageLibrary final {
     // Counts the frames that tell which rasters were drawn lately, and releases the rasters drawn longest ago while the rasters pass the budget, keeping those of this frame and the one before.
     void beginFrame();
 
-    // Gives an image made at run time a name that every image value of the UI takes, such as the texture of a render target that a minimap renders into or a vector image built in code, in place of the image of that name. Names start with `@`, which no package path does. Throws `std::invalid_argument` for another name or an empty source.
+    // Gives an image made at run time a name that every image value of the UI takes, such as the texture of a render target that a minimap renders into or a vector image built in code, in place of the image of that name. Names start with `@` and hold no `/`, which every path of the content of a plugin does. Throws `std::invalid_argument` for another name or an empty source.
     void setTexture(std::string_view name, graphics::Texture texture);
     void setVector(std::string_view name, graphics::VectorImage image);
     void remove(std::string_view name);

@@ -1512,7 +1512,7 @@ The color `currentColor` of an SVG document paints white, so the UI can tint it.
 
 The rasters that no frame drew lately go once they pass a memory budget, `ImageLibrary::kRasterBudget` in `engine/include/haylen/ui/ImageLibrary.hpp`. So a long list of pictures keeps only the memory of the pictures in view. An SVG document that changes during hot reload shows once the app restarts. The property `radius` of `ui.image` rounds the corners of a picture, such as a photo on a card.
 
-An image made while the app runs, such as a minimap from a render target, takes a name that starts with `@` through [`ui.setImage`](../lua-api/ui.md#uisetimagename-source). Every picture of the UI then shows it like a file.
+An image made while the app runs, such as a minimap from a render target, takes a name that starts with `@` and holds no `/` through [`ui.setImage`](../lua-api/ui.md#uisetimagename-source). Every picture of the UI then shows it like a file.
 
 ```lua
 local graphics = require('haylen.graphics')

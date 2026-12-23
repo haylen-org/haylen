@@ -35,13 +35,14 @@ float ImageLibrary::getStepScale(int step) noexcept {
     return std::exp2(static_cast<float>(step) / static_cast<float>(kStepsPerOctave));
 }
 
+// A file of the content of a plugin starts with `@` too, and its path holds a `/` after the id of the plugin.
 bool ImageLibrary::isNamed(std::string_view path) noexcept {
-    return path.starts_with('@');
+    return path.starts_with('@') && path.find('/') == std::string_view::npos;
 }
 
 void ImageLibrary::checkName(std::string_view name) {
     if (!isNamed(name) || name.size() < 2) {
-        throw std::invalid_argument("A UI image made at run time has a name that starts with \"@\", such as \"@minimap\", not \"" + std::string(name) + "\".");
+        throw std::invalid_argument("A UI image made at run time has a name that starts with \"@\" and holds no \"/\", such as \"@minimap\", not \"" + std::string(name) + "\".");
     }
 }
 
