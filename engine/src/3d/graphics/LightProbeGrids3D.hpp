@@ -56,6 +56,9 @@ class LightProbeGrids3D final {
     // The rays of a frame count so many times until the app shows its first complete frame.
     static constexpr int kFirstRays = 4;
 
+    // The frames without a ray after which a grid in sight takes one turn before the grids of a higher priority.
+    static constexpr int kMostWaitingFrames = 30;
+
     LightProbeGrids3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, LightLayers3D& lightLayers, ProbeTiles3D& places) noexcept;
 
     // Starts a frame, which lets go of the grids that left their worlds and of the images of captures that none used for a while.
@@ -79,7 +82,7 @@ class LightProbeGrids3D final {
     // Whether the grid follows its world, so the rays of the frame need the scene of that world.
     [[nodiscard]] bool isFollowing(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept;
 
-    // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those that waited longest. Runs once the scenes of the worlds are up to date.
+    // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those whose last rays lie longest ago. A grid that got no ray for `kMostWaitingFrames` frames takes one turn before all of them, so a grid of a higher priority never keeps the light of another one old. Runs once the scenes of the worlds are up to date.
     void planRays(std::span<const LiveProbes3D::World> worlds, int raysPerFrame, bool first);
 
     // The rays that the frame sends.
@@ -157,10 +160,11 @@ class LightProbeGrids3D final {
         int perRow = 0;
     };
 
-    // The light of a grid that follows its world: its probes once the rays gather them, the frame that sent its last rays, and whether the world gives no surface that a ray meets, holds more than the device traces, or has yet to come.
+    // The light of a grid that follows its world: its probes once the rays gather them, the frame that sent its last rays, the frames in sight since then in which it had light to gather, and whether the world gives no surface that a ray meets, holds more than the device traces, or has yet to come.
     struct Following {
         std::unique_ptr<LiveProbes3D> probes{};
         std::uint64_t servedFrame = 0;
+        int waitedFrames = 0;
         bool empty = false;
         bool untraced = false;
         bool waits = true;

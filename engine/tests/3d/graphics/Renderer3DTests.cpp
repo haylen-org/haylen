@@ -2019,9 +2019,24 @@ TEST_F(Renderer3DTest, FollowsItsWorldWithTheRaysOfAGridUntilTheWorldHoldsStill)
     EXPECT_GT(countRaysToRest(), 0U);
 
     options.position = {0.5F, 0.0F, 0.0F};
+    options.priority = 1;
     world->setLightProbeGrid(grid, options);
     fixture.frames(1);
     EXPECT_GT(countRaysToRest(), 0U);
+
+    // A pass over the grid of the higher priority takes more than the budget, and a world that changes in every frame never lets it rest, so the other grid takes its light in the turns of those that waited.
+    ASSERT_FALSE(getRenderer().isAwaitingProbes());
+    static_cast<void>(world->addLightProbeGrid({.size = {2.0F, 2.0F, 2.0F}, .counts = {2, 2, 2}, .update = Update::Live}));
+    fixture.frames(1);
+    ASSERT_TRUE(getRenderer().isAwaitingProbes());
+    float place = 0.0F;
+    // clang-format off
+    EXPECT_TRUE(fixture.frameUntil([this, &box, &place] {
+        place = place > 0.5F ? 0.0F : place + 0.01F;
+        world->setTransform(box, placedAt({place, 0.0F, 0.0F}));
+        return !getRenderer().isAwaitingProbes();
+    }));
+    // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

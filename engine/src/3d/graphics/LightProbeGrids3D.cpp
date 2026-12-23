@@ -551,7 +551,14 @@ void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, in
         return;
     }
 
-    std::ranges::sort(served, {}, [](const auto& place) { return std::tuple(-static_cast<std::int64_t>(place.first->grid.priority), place.first->following->servedFrame, place.first->turn); });
+    // clang-format off
+    std::ranges::sort(served, {}, [](const auto& place) {
+        const Entry& entry = *place.first;
+        const int late = entry.following->waitedFrames >= kMostWaitingFrames ? entry.following->waitedFrames : 0;
+        return std::tuple(-late, -static_cast<std::int64_t>(entry.grid.priority), entry.following->servedFrame, entry.turn);
+    });
+    // clang-format on
+
     const bool hurries = first || lost;
     const int most = hurries ? raysPerFrame * kFirstRays : raysPerFrame;
     for (const auto& [entry, world] : served) {
@@ -565,7 +572,10 @@ void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, in
         if (sent > 0) {
             rayCount += sent;
             entry->following->servedFrame = frame;
+            entry->following->waitedFrames = 0;
             ++entry->revision;
+        } else if (!probes->isResting()) {
+            ++entry->following->waitedFrames;
         }
     }
 
