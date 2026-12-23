@@ -24,9 +24,6 @@ namespace haylen::physics2d::box2d {
 // A 2D world of Box2D, which keeps its bodies in meters and converts every value with the pixels per meter of its settings. The ids of bodies and joints are the stored ids of Box2D, and the parts of a body are its shapes. Box2D joins every joint to two bodies, so the simulation holds a static body without parts, its ground, which every joint to the world takes as its first Box2D body and which no caller sees.
 class Simulation2D final : public physics2d::Simulation2D {
   public:
-    // A world of more than one thread steps on its threads only while this many bodies are awake, because below it waking the workers costs more than they save.
-    static constexpr int kParallelBodies = 1000;
-
     // One-way platforms keep contacts whose normal leans at least this much toward their direction. A body starts standing on one only when it is at most `kOneWayDepth` meters inside it, or reached that depth within the step, so a body that rises halfway through falls back instead of popping up. A body that stands on one keeps standing however deep a fast landing left it, while the solver pushes it out.
     static constexpr float kOneWayThreshold = 0.5F;
     static constexpr float kOneWayDepth = 0.02F;
@@ -37,8 +34,8 @@ class Simulation2D final : public physics2d::Simulation2D {
         math::Vec2 worldDirection{};
     };
 
-    // Throws `std::runtime_error` when Box2D holds too many worlds already.
-    Simulation2D(const WorldSettings2D& settings, core::JobSystem* jobs);
+    // A world of more than one thread steps on its threads while at least `parallelBodies` of its bodies are awake. Throws `std::runtime_error` when Box2D holds too many worlds already.
+    Simulation2D(const WorldSettings2D& settings, core::JobSystem* jobs, int parallelBodies);
     ~Simulation2D() override;
 
     Simulation2D(const Simulation2D&) = delete;
@@ -238,6 +235,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     b2WorldId world{};
     b2BodyId ground{};
     WorldSettings2D settings;
+    int parallelThreshold;
     float lastStep = 0.0F;
     std::unique_ptr<StepTasks2D> tasks;
     ContactHandler* handler = nullptr;

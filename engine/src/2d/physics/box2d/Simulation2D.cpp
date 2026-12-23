@@ -22,7 +22,7 @@
 namespace haylen::physics2d::box2d {
 
 // Box2D steps a world without task callbacks on threads of its own, so a world of one thread gives none and Box2D steps it on the calling thread. The unset speeds of the settings take the values that Box2D chose.
-Simulation2D::Simulation2D(const WorldSettings2D& value, core::JobSystem* jobs) : settings(value) {
+Simulation2D::Simulation2D(const WorldSettings2D& value, core::JobSystem* jobs, int parallelBodies) : settings(value), parallelThreshold(parallelBodies) {
     const float scale = settings.pixelsPerMeter;
     b2WorldDef def = b2DefaultWorldDef();
     def.gravity = Converter2D::toMeters(settings.gravity, scale);
@@ -66,7 +66,7 @@ void Simulation2D::step(float deltaSeconds) {
     prepareOneWayPlatforms(deltaSeconds);
     lastStep = deltaSeconds;
     if (tasks) {
-        tasks->setParallel(b2World_GetAwakeBodyCount(world) >= kParallelBodies);
+        tasks->setParallel(b2World_GetAwakeBodyCount(world) >= parallelThreshold);
     }
 
     b2World_Step(world, deltaSeconds, settings.subSteps);

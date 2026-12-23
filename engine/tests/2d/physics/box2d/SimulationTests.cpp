@@ -38,7 +38,7 @@ TEST_F(Simulation2DTest, ThreadedStepsMatchSingleThreadedSteps) {
         EXPECT_EQ(world.getThreads(), threads);
         static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .position = {0.0F, 400.0F}}));
         const std::shared_ptr<const CollisionShape2D> crate = box({20.0F, 20.0F});
-        for (int index = 0; index < Simulation2D::kParallelBodies + 200; ++index) {
+        for (int index = 0; index < Backend2D::kParallelBodies + 200; ++index) {
             static_cast<void>(world.addBody({.shape = crate, .position = {static_cast<float>(index % 40) * 30.0F - 600.0F, 360.0F - static_cast<float>(index / 40) * 22.0F}, .rotation = static_cast<float>(index) * 0.1F}));
         }
 

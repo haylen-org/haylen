@@ -1,4 +1,5 @@
 import json
+import shlex
 import zipfile
 from typing import ClassVar
 
@@ -53,8 +54,10 @@ class DeviceFarmBenchmarksTest:
         assert report["results"] == [{"graphicsApi": None, "rows": [DeviceFarmBenchmarksTest.ROW]}]
 
     def test_the_specification_runs_each_api_and_keeps_its_files(self):
-        specification = DeviceFarmBenchmarks.specification("nodes", "haylen-node-benchmark", ["vulkan", "openGlEs"], drawing=True)
+        specification = DeviceFarmBenchmarks.specification("physics", "haylen-physics-benchmark", ["vulkan", "openGlEs"], ["--threads", "1,4"], drawing=True)
 
         assert '"mkdir -p $DEVICEFARM_LOG_DIR/vulkan"' in specification
-        assert "--esa arguments --graphics-api,openGlEs" in specification
+        # The shell of the host and the shell of the phone each take one layer of quotes, and `am` splits the array at the commas without a backslash.
+        starts = [shlex.split(shlex.split(json.loads(line.strip().removeprefix("- ")))[-1]) for line in specification.splitlines() if "am start" in line]
+        assert [start[-1] for start in starts] == [r"--graphics-api,vulkan,--threads,1\,4", r"--graphics-api,openGlEs,--threads,1\,4"]
         assert specification.endswith("artifacts:\n  - $DEVICEFARM_LOG_DIR\n")

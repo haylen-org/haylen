@@ -16,18 +16,15 @@
 
 namespace haylen::bench {
 
-BenchmarkGpu::BenchmarkGpu(int argc, char** argv) {
-    for (int index = 1; index < argc; ++index) {
-        const std::string_view argument = argv[index];
-        if (argument != "--graphics-api" || index + 1 == argc) {
-            throw std::invalid_argument(std::format("The benchmark takes only \"--graphics-api <name>\", not \"{}\".", argument));
-        }
+BenchmarkGpu::BenchmarkGpu(const BenchmarkArguments& arguments) {
+    const std::optional<std::string_view> name = arguments.find(kApiOption);
+    if (!name) {
+        return;
+    }
 
-        const std::string_view name = argv[++index];
-        api = core::EnumNames<gpu::Api>::fromName(name);
-        if (!api || *api == gpu::Api::None) {
-            throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API, such as \"metal\", \"vulkan\" or \"direct3D12\".", name));
-        }
+    api = core::EnumNames<gpu::Api>::fromName(*name);
+    if (!api || *api == gpu::Api::None) {
+        throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API, such as \"metal\", \"vulkan\" or \"direct3D12\".", *name));
     }
 }
 
@@ -35,11 +32,18 @@ BenchmarkGpu::~BenchmarkGpu() = default;
 
 // The output goes out unbuffered, so a benchmark whose output goes to a file or a pipe keeps every row it printed even when it stops early.
 int BenchmarkGpu::run(int argc, char** argv, const std::function<int(BenchmarkGpu&)>& benchmark) {
+    return run(argc, argv, {}, [&benchmark](BenchmarkGpu& gpu, const BenchmarkArguments&) { return benchmark(gpu); });
+}
+
+int BenchmarkGpu::run(int argc, char** argv, std::span<const std::string_view> options, const std::function<int(BenchmarkGpu&, const BenchmarkArguments&)>& benchmark) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
 
     try {
-        BenchmarkGpu gpu(argc, argv);
-        return benchmark(gpu);
+        std::vector<std::string_view> names{kApiOption};
+        names.insert(names.end(), options.begin(), options.end());
+        const BenchmarkArguments arguments(argc, argv, names);
+        BenchmarkGpu gpu(arguments);
+        return benchmark(gpu, arguments);
     } catch (const std::invalid_argument& error) {
         std::fprintf(stderr, "%s\n", error.what());
         return kInvalidArguments;

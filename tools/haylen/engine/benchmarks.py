@@ -22,16 +22,16 @@ class Benchmarks:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, suite: str, api: str | None, every_api: bool, target: str, device: str | None, device_farm: Sequence[str]) -> dict[str, object]:
-        BenchmarkRuns.check(suite, api, every_api, target not in Benchmarks.PHONES)
+    def run(self, suite: str, api: str | None, every_api: bool, options: Sequence[str], target: str, device: str | None, device_farm: Sequence[str]) -> dict[str, object]:
+        BenchmarkRuns.check(suite, api, every_api, options, target not in Benchmarks.PHONES)
         if device_farm:
-            return DeviceFarmBenchmarks(self.context).run(target, suite, api, every_api, device_farm)
+            return DeviceFarmBenchmarks(self.context).run(target, suite, api, every_api, options, device_farm)
         if target == "android":
-            return AndroidBenchmarks(self.context).run(suite, api, every_api, device)
+            return AndroidBenchmarks(self.context).run(suite, api, every_api, options, device)
         if target == "ios-simulator":
-            return AppleSimulatorBenchmarks(self.context).run(suite, api, every_api, device)
+            return AppleSimulatorBenchmarks(self.context).run(suite, api, every_api, options, device)
         if target == "ios":
-            return AppleDeviceBenchmarks(self.context).run(suite, api, every_api, device)
+            return AppleDeviceBenchmarks(self.context).run(suite, api, every_api, options, device)
 
         tree = EngineTree(self.context, EngineTree.host_name(BenchmarkRuns.CONFIGURATION))
         tree.ensure(tree.command(BenchmarkRuns.CONFIGURATION, *EngineTree.host_options()))
@@ -41,12 +41,12 @@ class Benchmarks:
         executable = tree.folder / "bin" / target_name / Host.executable(target_name) if target_name == BenchmarkRuns.SPRITES else tree.binary(target_name)
         apis = BenchmarkRuns.graphics_apis(tree, api, every_api)
         runs = BenchmarkRuns(self.context, suite, "on this machine")
-        result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, executable, suite))
+        result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, executable, suite, options))
         return {**result, "target": Host.system()}
 
-    def launch(self, executable: Path, suite: str, api: str | None, results: Path) -> int:
+    def launch(self, executable: Path, suite: str, options: Sequence[str], api: str | None, results: Path) -> int:
         """Runs the benchmark on this machine with the file of its results in its environment."""
         package = [BenchmarkRuns.LUA_PACKAGE] if suite == "lua" else []
-        command = [executable, *package, *BenchmarkRuns.arguments(api)]
+        command = [executable, *package, *BenchmarkRuns.arguments(api, options)]
         environment = {**self.context.environment, BenchmarkResults.VARIABLE: str(results)}
         return self.context.process.stream(command, env=environment, seconds=BenchmarkRuns.RUN_SECONDS)

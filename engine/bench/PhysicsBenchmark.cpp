@@ -1,17 +1,23 @@
 #include <lua.hpp>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <format>
 #include <map>
 #include <memory>
+#include <numbers>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -31,6 +37,7 @@
 #include "haylen/math/Random.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/BenchmarkApp.hpp"
+#include "support/BenchmarkArguments.hpp"
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkLua.hpp"
 #include "support/BenchmarkProgram.hpp"
@@ -38,10 +45,17 @@
 
 namespace haylen::bench {
 
-// Times the physics of the engine on the CPU: the step of piles, stacks, joints and ragdolls of 2D on one thread and on the job system, sleeping and sub-steps, fluids, queries, the bulk sync of transforms, the debug drawing and the events that reach Lua. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
+// Times the physics of the engine on the CPU: the step of piles, stacks, joints and ragdolls of 2D on one thread and on the job system, a drum whose bodies never rest at steps of 60 and 30 Hz and at a step that varies, sleeping and sub-steps, fluids, queries, the bulk sync of transforms, the debug drawing and the events that reach Lua. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
+//
+// Any of the options `--bodies`, `--threads` and `--parallel-bodies` runs the drum alone, with lists of the counts of its bodies and threads and with the count of awake bodies from which a world uses its threads, to find the values that a machine steps fastest with.
 class PhysicsBenchmark final {
   public:
-    static int run(BenchmarkGpu& gpu) {
+    static constexpr std::string_view kBodiesOption = "--bodies";
+    static constexpr std::string_view kThreadsOption = "--threads";
+    static constexpr std::string_view kParallelBodiesOption = "--parallel-bodies";
+    static constexpr std::array<std::string_view, 3> kOptions{kBodiesOption, kThreadsOption, kParallelBodiesOption};
+
+    static int run(BenchmarkGpu& gpu, const BenchmarkArguments& arguments) {
         BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-physics-benchmark");
         gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
@@ -54,12 +68,21 @@ class PhysicsBenchmark final {
 
         gpu.printDevice(engine);
         std::printf("Workers of the job system: %zu\n", jobs.getWorkerCount());
+
+        const DrumOptions drum{.bodies = arguments.getCounts(kBodiesOption, {2500}), .threads = arguments.getCounts(kThreadsOption, {1, 2, 3, 4}), .parallelBodies = arguments.getCount(kParallelBodiesOption, physics2d::box2d::Backend2D::kParallelBodies)};
+        std::printf("Awake bodies from which the drum steps on its threads: %d\n", drum.parallelBodies);
         BenchmarkTable::printTitles("Scene", BenchmarkGpu::kColumns);
+        if (std::ranges::any_of(kOptions, [&arguments](std::string_view option) { return arguments.find(option).has_value(); })) {
+            measureDrums(jobs, drum);
+            engine.stop();
+            return 0;
+        }
 
         for (const int threads : {1, 2, 4, 8}) {
             measurePile(backend, jobs, threads);
         }
 
+        measureDrums(jobs, drum);
         measureSleeping(backend, jobs);
 
         for (const int threads : {1, 4}) {
@@ -83,7 +106,22 @@ class PhysicsBenchmark final {
     }
 
   private:
+    // The counts of bodies and threads that the drum steps with, and the count of awake bodies from which its world uses its threads.
+    struct DrumOptions {
+        std::vector<int> bodies;
+        std::vector<int> threads;
+        int parallelBodies;
+    };
+
+    // The time between two steps of a world, in seconds, picked between its two bounds for each step.
+    struct Rhythm {
+        std::string_view name;
+        float shortest;
+        float longest;
+    };
+
     static constexpr float kStep = 1.0F / 60.0F;
+    static constexpr std::array<Rhythm, 3> kRhythms{{{"60 Hz", 1.0F / 60.0F, 1.0F / 60.0F}, {"30 Hz", 1.0F / 30.0F, 1.0F / 30.0F}, {"a variable step", 1.0F / 120.0F, 1.0F / 30.0F}}};
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
@@ -101,12 +139,81 @@ class PhysicsBenchmark final {
 
         std::vector<double> milliseconds;
         for (int step = 0; step < steps; ++step) {
-            const auto start = std::chrono::steady_clock::now();
-            world.step(kStep);
-            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            milliseconds.push_back(timeStep(world, kStep));
         }
 
         BenchmarkTable::addRow(name, milliseconds);
+    }
+
+    [[nodiscard]] static double timeStep(physics2d::World2D& world, float seconds) {
+        const auto start = std::chrono::steady_clock::now();
+        world.step(seconds);
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    }
+
+    // Each rhythm steps the same drum on every count of threads, and prints how much of the time of one thread the others save once one thread was measured.
+    static void measureDrums(core::JobSystem& jobs, const DrumOptions& options) {
+        physics2d::box2d::Backend2D backend(options.parallelBodies);
+        for (const int bodies : options.bodies) {
+            for (const Rhythm& rhythm : kRhythms) {
+                std::optional<double> single;
+                for (const int threads : options.threads) {
+                    const std::string name = std::format("Drum of {} active boxes at {}, {}", bodies, rhythm.name, threadCount(threads));
+                    const double average = measureDrum(backend, jobs, name, bodies, threads, rhythm);
+                    if (threads == 1) {
+                        single = average;
+                    } else if (single) {
+                        BenchmarkTable::printValue("Time saved against 1 thread", std::format("{:.1f}%", (1.0 - average / *single) * 100.0));
+                    }
+                }
+            }
+        }
+    }
+
+    // A square drum that turns half full of boxes, so its boxes tumble and hit each other in every step and none ever rests. Returns the average milliseconds of a step, which it times once the boxes fell onto the walls.
+    static double measureDrum(physics2d::Backend2D& backend, core::JobSystem& jobs, const std::string& name, int count, int threads, const Rhythm& rhythm) {
+        constexpr float kSize = 20.0F;
+        constexpr float kSpacing = kSize * 1.4F;
+        const int columns = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
+        const float width = static_cast<float>(columns) * kSpacing;
+        physics2d::World2D world({.threads = threads, .sleepEnabled = false}, backend, &jobs);
+        addDrum(world, width);
+
+        const std::shared_ptr<const physics2d::CollisionShape2D> box = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{kSize, kSize}});
+        for (int index = 0; index < count; ++index) {
+            const math::Vec2 cell{static_cast<float>(index % columns) + 0.5F, static_cast<float>(index / columns) + 0.5F};
+            static_cast<void>(world.addBody({.shape = box, .position = {cell.x * kSpacing - width * 0.5F, cell.y * kSpacing - width * 0.5F}}));
+        }
+
+        math::Random random(11);
+        for (float elapsed = 0.0F; elapsed < 3.0F;) {
+            const float seconds = random.range(rhythm.shortest, rhythm.longest);
+            world.step(seconds);
+            elapsed += seconds;
+        }
+
+        constexpr int kSteps = 300;
+        std::vector<double> milliseconds;
+        for (int step = 0; step < kSteps; ++step) {
+            milliseconds.push_back(timeStep(world, random.range(rhythm.shortest, rhythm.longest)));
+        }
+
+        BenchmarkTable::addRow(name, milliseconds);
+        return std::accumulate(milliseconds.begin(), milliseconds.end(), 0.0) / static_cast<double>(kSteps);
+    }
+
+    // Four walls around a square of the width, as one kinematic body that makes a turn in 12 seconds.
+    static void addDrum(physics2d::World2D& world, float width) {
+        constexpr float kWall = 100.0F;
+        const float middle = (width + kWall) * 0.5F;
+        const std::shared_ptr<const physics2d::CollisionShape2D> floor = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{width + kWall * 2.0F, kWall}});
+        const std::shared_ptr<const physics2d::CollisionShape2D> side = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{kWall, width + kWall * 2.0F}});
+        physics2d::CollisionShape2D::Compound walls;
+        walls.children.push_back({.shape = floor, .position = {0.0F, middle}});
+        walls.children.push_back({.shape = floor, .position = {0.0F, -middle}});
+        walls.children.push_back({.shape = side, .position = {middle, 0.0F}});
+        walls.children.push_back({.shape = side, .position = {-middle, 0.0F}});
+        static_cast<void>(world.addBody({.type = physics2d::Body2D::Type::Kinematic, .shape = physics2d::CollisionShape2D::make(std::move(walls)), .angularVelocity = std::numbers::pi_v<float> / 6.0F}));
     }
 
     static void addPit(physics2d::World2D& world, float width, float depth) {
@@ -368,7 +475,7 @@ class PhysicsBenchmark final {
 };
 
 int BenchmarkProgram::run(int argc, char** argv) {
-    return BenchmarkGpu::run(argc, argv, &PhysicsBenchmark::run);
+    return BenchmarkGpu::run(argc, argv, PhysicsBenchmark::kOptions, &PhysicsBenchmark::run);
 }
 
 } // namespace haylen::bench

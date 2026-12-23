@@ -13,6 +13,7 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/PipelineFile.hpp"
+#include "support/BenchmarkArguments.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::core {
@@ -33,6 +34,9 @@ class BenchmarkGpu final {
     static constexpr int kUnavailable = 3;
     static constexpr int kLost = 4;
 
+    // The option that names the graphics API, which every benchmark that draws takes.
+    static constexpr std::string_view kApiOption = "--graphics-api";
+
     // The titles of the columns of the whole frames that the rows of a benchmark of the renderer add to their times.
     static constexpr std::array<std::string_view, 2> kColumns{"Frame ms", "GPU ms"};
 
@@ -48,14 +52,17 @@ class BenchmarkGpu final {
         using std::runtime_error::runtime_error;
     };
 
-    // Reads `--graphics-api <name>` from the arguments of the benchmark. Throws `std::invalid_argument` with the reason for any other argument or a name that is not an API of the build.
-    BenchmarkGpu(int argc, char** argv);
+    // Takes the graphics API that the arguments name. Throws `std::invalid_argument` with the reason for a name that is not an API of the build.
+    explicit BenchmarkGpu(const BenchmarkArguments& arguments);
     BenchmarkGpu(const BenchmarkGpu&) = delete;
     BenchmarkGpu& operator=(const BenchmarkGpu&) = delete;
     ~BenchmarkGpu();
 
     // Runs a benchmark with the device that its arguments name and returns its exit status, or `kInvalidArguments`, `kUnavailable` or `kLost` with the reason on the standard error.
     static int run(int argc, char** argv, const std::function<int(BenchmarkGpu&)>& benchmark);
+
+    // Runs a benchmark that takes options of its own besides `--graphics-api`, which it reads from the arguments.
+    static int run(int argc, char** argv, std::span<const std::string_view> options, const std::function<int(BenchmarkGpu&, const BenchmarkArguments&)>& benchmark);
 
     // Makes the apps that the headless device plays draw through the device of the API, when the arguments named one, and keeps the null device otherwise.
     void install(platform::headless::Device& headless);

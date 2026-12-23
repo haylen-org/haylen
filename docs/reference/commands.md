@@ -715,10 +715,10 @@ Result: the build tree with what ran, which depends on what the command ran:
 ### engine bench
 
 ```sh
-haylen engine bench [--suite <suite>] [--graphics-api <api>] [--gpu] [--target <target>] [--device <device>] [--device-farm <devices>]
+haylen engine bench [--suite <suite>] [--graphics-api <api>] [--gpu] [--target <target>] [--device <device>] [--device-farm <devices>] [-- <options>]
 ```
 
-Builds a benchmark in Release and runs it, on this machine by default. The [benchmarks guide](../tools/benchmarks.md) lists the suites and what they measure.
+Builds a benchmark in Release and runs it, on this machine by default. The [benchmarks guide](../tools/benchmarks.md) lists the suites and what they measure. The words after `--` are the options of the benchmark itself, which only the `physics` suite takes: `--bodies`, `--threads` and `--parallel-bodies`, as [the physics guide](../2d/physics.md#tuning-the-threads) describes.
 
 | Option | Meaning |
 | --- | --- |

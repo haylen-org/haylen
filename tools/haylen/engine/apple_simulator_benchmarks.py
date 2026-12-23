@@ -1,4 +1,5 @@
 import functools
+from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.cmake.engine_tree import EngineTree
@@ -17,7 +18,7 @@ class AppleSimulatorBenchmarks:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, suite: str, api: str | None, every_api: bool, requested: str | None) -> dict[str, object]:
+    def run(self, suite: str, api: str | None, every_api: bool, options: Sequence[str], requested: str | None) -> dict[str, object]:
         if Host.system() != "macos":
             raise UnsupportedTargetError(f'The benchmarks of "ios-simulator" build only on macOS, and this machine runs "{Host.system()}".')
         architecture = "arm64" if Host.architecture() == "arm64" else "x86_64"
@@ -29,12 +30,12 @@ class AppleSimulatorBenchmarks:
 
         with AppleSimulators(self.context).booted("iOS", requested) as simulator:
             runs = BenchmarkRuns(self.context, suite, f'in the simulator "{simulator["name"]}"')
-            result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, simulator["udid"], tree.folder / "bin" / target, suite))
+            result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, simulator["udid"], tree.folder / "bin" / target, suite, options))
         return {**result, "target": "ios-simulator", "device": simulator["name"]}
 
-    def launch(self, simulator: str, executable: Path, suite: str, api: str | None, results: Path) -> int:
+    def launch(self, simulator: str, executable: Path, suite: str, options: Sequence[str], api: str | None, results: Path) -> int:
         """Spawns the program inside the simulator, which takes the file of its results through the prefix of simctl."""
         package = [BenchmarkRuns.LUA_PACKAGE] if suite == "lua" else []
-        command = ["xcrun", "simctl", "spawn", simulator, executable, *package, *BenchmarkRuns.arguments(api)]
+        command = ["xcrun", "simctl", "spawn", simulator, executable, *package, *BenchmarkRuns.arguments(api, options)]
         environment = {**self.context.environment, f"SIMCTL_CHILD_{BenchmarkResults.VARIABLE}": str(results)}
         return self.context.process.stream(command, env=environment, seconds=BenchmarkRuns.RUN_SECONDS)

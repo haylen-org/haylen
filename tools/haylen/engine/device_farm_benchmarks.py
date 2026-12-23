@@ -45,11 +45,11 @@ class DeviceFarmBenchmarks:
         self.context = context
         self.farm = DeviceFarmUiTests(context)
 
-    def run(self, target: str, suite: str, api: str | None, every_api: bool, names: Sequence[str]) -> dict[str, object]:
+    def run(self, target: str, suite: str, api: str | None, every_api: bool, options: Sequence[str], names: Sequence[str]) -> dict[str, object]:
         if target == "android":
-            folder, apis, uploads, kinds = self.prepare_android(suite, api, every_api)
+            folder, apis, uploads, kinds = self.prepare_android(suite, api, every_api, options)
         elif target == "ios":
-            folder, apis, uploads, kinds = self.prepare_ios(suite, api, every_api)
+            folder, apis, uploads, kinds = self.prepare_ios(suite, api, every_api, options)
         else:
             raise UnsupportedTargetError('Device Farm runs the benchmarks on Android phones and on iPhones and iPads. Pick them with "--target android" or "--target ios".')
 
@@ -88,7 +88,7 @@ class DeviceFarmBenchmarks:
             reports.append(self.report(job["device"], output, suite, statuses(job["device"], output / DeviceFarmUiTests.folder_name(job["device"]), apis)))
         return {"suite": suite, "target": target, "devices": reports, "output": str(output)}
 
-    def prepare_android(self, suite: str, api: str | None, every_api: bool) -> tuple[Path, list[str | None], dict[str, Path], tuple[str, str, str, str]]:
+    def prepare_android(self, suite: str, api: str | None, every_api: bool, options: Sequence[str]) -> tuple[Path, list[str | None], dict[str, Path], tuple[str, str, str, str]]:
         """Builds the benchmark for the ABI of the phones of Device Farm and writes the test app, the test package and the test specification of the run."""
         app = AndroidGpuTests(self.context)
         tree = EngineTree(self.context, f"android-benchmarks-{DeviceFarmBenchmarks.ABI}-release")
@@ -102,12 +102,12 @@ class DeviceFarmBenchmarks:
         folder = DeviceFarmBenchmarks.folder(tree)
         package = self.test_package(folder, None if drawing else tree.folder / "bin" / benchmark, suite)
         specification = folder / "benchmark.yml"
-        specification.write_text(DeviceFarmBenchmarks.specification(suite, benchmark, apis, drawing), encoding="utf-8")
+        specification.write_text(DeviceFarmBenchmarks.specification(suite, benchmark, apis, options, drawing), encoding="utf-8")
         app_type, package_type, test_type = DeviceFarmBenchmarks.ANDROID_TYPES
         uploads = {app_type: apk, package_type: package, DeviceFarmBenchmarks.SPEC_TYPE: specification}
         return folder, apis, uploads, (app_type, package_type, DeviceFarmBenchmarks.SPEC_TYPE, test_type)
 
-    def prepare_ios(self, suite: str, api: str | None, every_api: bool) -> tuple[Path, list[str | None], dict[str, Path], tuple[str, str, str, str]]:
+    def prepare_ios(self, suite: str, api: str | None, every_api: bool, options: Sequence[str]) -> tuple[Path, list[str | None], dict[str, Path], tuple[str, str, str, str]]:
         """Builds the test app of the benchmark and the runner of its test for any iOS device and packs both into IPA files."""
         tree, target, apis = AppleDeviceBenchmarks(self.context).build(suite, api, every_api)
         folder = DeviceFarmBenchmarks.folder(tree)
@@ -115,7 +115,7 @@ class DeviceFarmBenchmarks:
         tests = runner / "tests"
         tests.mkdir(parents=True)
         shutil.copyfile(DeviceFarmBenchmarks.IOS_TEST, tests / DeviceFarmBenchmarks.IOS_TEST.name)
-        runs = {"results": BenchmarkResults.FILE, "runs": [BenchmarkRuns.device_arguments(suite, api) for api in apis]}
+        runs = {"results": BenchmarkResults.FILE, "runs": [BenchmarkRuns.device_arguments(suite, api, options) for api in apis]}
         (tests / DeviceFarmBenchmarks.IOS_RUNS).write_text(json.dumps(runs), encoding="utf-8")
 
         self.context.terminal.step(f"Generating the UI test runner in `{Repository.shown(runner)}`")
@@ -218,34 +218,35 @@ class DeviceFarmBenchmarks:
         return package
 
     @staticmethod
-    def specification(suite: str, benchmark: str, apis: list[str | None], drawing: bool) -> str:
+    def specification(suite: str, benchmark: str, apis: list[str | None], options: Sequence[str], drawing: bool) -> str:
         """The test specification of the custom environment of Android, whose commands run the benchmark once for each graphics API and keep its rows and exit status in a folder of the API inside `$DEVICEFARM_LOG_DIR`."""
         commands = []
         for api in apis:
             kept = f"$DEVICEFARM_LOG_DIR/{api or BenchmarkRuns.DEFAULT_API}"
             commands.append(f"mkdir -p {kept}")
-            commands += DeviceFarmBenchmarks.app_commands(api, kept) if drawing else DeviceFarmBenchmarks.program_commands(suite, benchmark, api, kept)
+            commands += DeviceFarmBenchmarks.app_commands(api, options, kept) if drawing else DeviceFarmBenchmarks.program_commands(suite, benchmark, api, options, kept)
         lines = ["version: 0.1", "phases:", "  test:", "    commands:", *(f"      - {json.dumps(command)}" for command in commands), "artifacts:", "  - $DEVICEFARM_LOG_DIR", ""]
         return "\n".join(lines)
 
     @staticmethod
-    def app_commands(api: str | None, kept: str) -> list[str]:
+    def app_commands(api: str | None, options: Sequence[str], kept: str) -> list[str]:
         """Starts the test app with the arguments of the benchmark, waits until its process ends and copies the folder of its results out of its files."""
         adb = "adb -s $DEVICEFARM_DEVICE_UDID"
         app = AndroidGpuTests.APP
-        arguments = AndroidGpuTests.string_array("arguments", BenchmarkRuns.arguments(api))
+        arguments = AndroidGpuTests.string_array("arguments", BenchmarkRuns.arguments(api, options))
+        start = " ".join(["am", "start", "-S", "-W", "-n", f"{app}/android.app.NativeActivity", *arguments])
         return [
-            f"{adb} shell am start -S -W -n {app}/android.app.NativeActivity {' '.join(arguments)}".strip(),
+            f"{adb} shell {shlex.quote(start)}",
             f'while [ -n "$({adb} shell pidof {app})" ]; do sleep {DeviceFarmBenchmarks.WAIT_SECONDS}; done',
             f"{adb} exec-out run-as {app} tar -c -C files/gpu-test-output . | tar -x -C {kept} || true",
         ]
 
     @staticmethod
-    def program_commands(suite: str, benchmark: str, api: str | None, kept: str) -> list[str]:
+    def program_commands(suite: str, benchmark: str, api: str | None, options: Sequence[str], kept: str) -> list[str]:
         """Pushes the program of the benchmark into its folder on the phone, runs it there and pulls its rows and its exit status back."""
         adb = "adb -s $DEVICEFARM_DEVICE_UDID"
         folder = AndroidBenchmarks.FOLDER
-        arguments = " ".join(shlex.quote(argument) for argument in BenchmarkRuns.device_arguments(suite, api))
+        arguments = " ".join(shlex.quote(argument) for argument in BenchmarkRuns.device_arguments(suite, api, options))
         run = f"cd {folder} && chmod 755 ./{benchmark} && TMPDIR={folder}/tmp {BenchmarkResults.VARIABLE}={folder}/{BenchmarkResults.FILE} ./{benchmark} {arguments}".strip()
         return [
             f'{adb} shell "rm -rf {folder} && mkdir -p {folder}/tmp"',

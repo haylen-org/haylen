@@ -505,6 +505,7 @@ Configures the tree when it needs it and runs `cmake --build`. It takes the opti
 ```sh
 haylen engine bench
 haylen engine bench --suite physics
+haylen engine bench --suite physics -- --bodies 2500 --threads 1,4 --parallel-bodies 500
 haylen engine bench --suite lua --jobs 4
 haylen engine bench --suite render --graphics-api vulkan
 haylen engine bench --suite render --gpu

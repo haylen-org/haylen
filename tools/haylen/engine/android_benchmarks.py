@@ -1,5 +1,7 @@
 import functools
+import shlex
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.cmake.engine_tree import EngineTree
@@ -26,7 +28,7 @@ class AndroidBenchmarks:
         self.context = context
         self.app = AndroidGpuTests(context)
 
-    def run(self, suite: str, api: str | None, every_api: bool, requested: str | None) -> dict[str, object]:
+    def run(self, suite: str, api: str | None, every_api: bool, options: Sequence[str], requested: str | None) -> dict[str, object]:
         device = AndroidTestDevice(self.context, self.app.sdk, requested)
         abi = device.abi()
         tree = EngineTree(self.context, f"android-benchmarks-{abi}-release")
@@ -38,25 +40,25 @@ class AndroidBenchmarks:
         with device as serial:
             runs = BenchmarkRuns(self.context, suite, f'on "{serial}"')
             if suite not in BenchmarkRuns.DRAWING:
-                result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.run_program, serial, tree.folder / "bin" / target, suite))
+                result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.run_program, serial, tree.folder / "bin" / target, suite, options))
                 return {**result, "target": "android", "device": serial, "abi": abi}
 
             apk = self.app.package(tree.folder, abi, f"lib{target}.so")
             self.context.terminal.step(f'Installing the test app with the "{suite}" benchmark on "{serial}"')
             self.app.bridge.install_test_app(serial, AndroidGpuTests.APP, apk)
             try:
-                result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.run_app, serial, tree.folder / "gpu-test-output"))
+                result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.run_app, serial, tree.folder / "gpu-test-output", options))
             finally:
                 self.app.bridge.uninstall(serial, AndroidGpuTests.APP)
         return {**result, "target": "android", "device": serial, "abi": abi}
 
-    def run_app(self, serial: str, output: Path, api: str | None, results: Path) -> int:
+    def run_app(self, serial: str, output: Path, options: Sequence[str], api: str | None, results: Path) -> int:
         """Runs the benchmark in the test app and returns the exit status that it wrote into the files of the app, which it copies back with its rows."""
         Folders.remove(output)
         bridge = self.app.bridge
         try:
             self.context.process.run(bridge.command(serial, "logcat", "-b", "crash", "-c"))
-            self.context.process.run(self.app.launch_command(serial, None, {}, BenchmarkRuns.arguments(api)))
+            self.context.process.run(self.app.launch_command(serial, None, {}, BenchmarkRuns.arguments(api, options)))
             self.app.follow(serial)
             self.app.print_crash(serial)
         finally:
@@ -70,7 +72,7 @@ class AndroidBenchmarks:
             shutil.copyfile(rows, results)
         return int(status.read_text(encoding="utf-8").strip())
 
-    def run_program(self, serial: str, executable: Path, suite: str, api: str | None, results: Path) -> int:
+    def run_program(self, serial: str, executable: Path, suite: str, options: Sequence[str], api: str | None, results: Path) -> int:
         """Pushes the program of the benchmark into its folder on the device, runs it there with that folder as its temporary folder and pulls its rows back, and returns its exit status, which adb hands over."""
         bridge = self.app.bridge
         folder = AndroidBenchmarks.FOLDER
@@ -81,7 +83,7 @@ class AndroidBenchmarks:
             if suite == "lua":
                 self.context.process.run(bridge.command(serial, "push", BenchmarkRuns.LUA_PACKAGE, f"{folder}/{BenchmarkRuns.LUA_PACKAGE.name}"), seconds=AndroidBenchmarks.COPY_SECONDS)
                 package = [BenchmarkRuns.LUA_PACKAGE.name]
-            arguments = " ".join([*package, *BenchmarkRuns.arguments(api)])
+            arguments = shlex.join([*package, *BenchmarkRuns.arguments(api, options)])
             script = f"cd {folder} && TMPDIR={folder}/tmp {BenchmarkResults.VARIABLE}={folder}/{BenchmarkResults.FILE} ./{executable.name} {arguments}"
             code = self.context.process.stream(bridge.command(serial, "shell", script.strip()), seconds=BenchmarkRuns.RUN_SECONDS)
             # A program that stopped before its first row leaves no file to pull.

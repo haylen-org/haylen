@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import ClassVar
 
@@ -43,6 +43,8 @@ class BenchmarkRuns:
     DRAWING = frozenset({"sprites", "physics", "ui", "render", "render3d", "particles", "nodes", "animation"})
     # The suites that run only on a desktop: the sprite benchmark, an app with a window of the player, and the content benchmark, which builds releases with the writing side of the content tool.
     DESKTOP_ONLY = frozenset({"sprites", "content"})
+    # The suites whose programs take options of their own, which the command hands on from the words after "--".
+    TAKING_OPTIONS = frozenset({"physics"})
     # The package of the Lua benchmark, which its program takes as its argument.
     LUA_PACKAGE = Repository.ENGINE / "bench" / "lua-benchmark"
     # The exit status of a benchmark whose device cannot start where it runs, `BenchmarkGpu::kUnavailable`.
@@ -60,28 +62,31 @@ class BenchmarkRuns:
         self.where = where
 
     @staticmethod
-    def check(suite: str, api: str | None, every_api: bool, desktop: bool) -> None:
-        """Stops a suite that the place does not run and a graphics API for a suite that draws nothing."""
+    def check(suite: str, api: str | None, every_api: bool, options: Sequence[str], desktop: bool) -> None:
+        """Stops a suite that the place does not run, a graphics API for a suite that draws nothing and options for a suite that takes none of its own."""
         if not desktop and suite in BenchmarkRuns.DESKTOP_ONLY:
             raise UnsupportedTargetError(f'The "{suite}" benchmark runs only on a desktop. Run it without "--target", or pick another suite with "--suite".')
         if (api or every_api) and suite not in BenchmarkRuns.DRAWING:
             names = ", ".join(f'"{name}"' for name in sorted(BenchmarkRuns.DRAWING))
             raise UnsupportedTargetError(f'The "{suite}" benchmark draws nothing, so it takes neither "--gpu" nor "--graphics-api". The benchmarks that draw are {names}.')
+        if options and suite not in BenchmarkRuns.TAKING_OPTIONS:
+            names = ", ".join(f'"{name}"' for name in sorted(BenchmarkRuns.TAKING_OPTIONS))
+            raise UnsupportedTargetError(f'The "{suite}" benchmark takes no options after "--". The benchmarks that take them are {names}.')
 
     @staticmethod
     def target(suite: str) -> str:
         return BenchmarkRuns.LUA if suite == "lua" else BenchmarkRuns.CPU.get(suite, BenchmarkRuns.SPRITES)
 
     @staticmethod
-    def arguments(api: str | None) -> list[str]:
-        """The arguments of a benchmark that draws through the graphics API, or none for the null device or the first API that starts."""
-        return ["--graphics-api", api] if api else []
+    def arguments(api: str | None, options: Sequence[str]) -> list[str]:
+        """The arguments of a benchmark: the graphics API that it draws through, or none for the null device or the first API that starts, and the options of its own."""
+        return [*(["--graphics-api", api] if api else []), *options]
 
     @staticmethod
-    def device_arguments(suite: str, api: str | None) -> list[str]:
+    def device_arguments(suite: str, api: str | None, options: Sequence[str]) -> list[str]:
         """The arguments of a benchmark on a device, where the package of the Lua benchmark lies in the folder of the benchmark under its own name."""
         package = [BenchmarkRuns.LUA_PACKAGE.name] if suite == "lua" else []
-        return [*package, *BenchmarkRuns.arguments(api)]
+        return [*package, *BenchmarkRuns.arguments(api, options)]
 
     @staticmethod
     def graphics_apis(tree: EngineTree, api: str | None, every_api: bool) -> list[str | None]:

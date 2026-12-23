@@ -2687,6 +2687,7 @@ if(haylen_benchmarks)
 
   # The benchmarks of the renderer take `--graphics-api` to draw their frames offscreen through a device of the build instead of the null GPU device of the headless platform, with the offscreen contexts of OpenGL that the GPU tests draw through.
   add_library(haylen-benchmark-gpu STATIC
+    bench/support/BenchmarkArguments.cpp
     bench/support/BenchmarkGpu.cpp
     bench/support/OffscreenSwapchain.cpp
     tests/gpu/support/OffscreenSurface.cpp

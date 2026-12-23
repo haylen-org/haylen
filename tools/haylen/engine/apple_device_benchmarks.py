@@ -1,5 +1,6 @@
 import functools
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.cmake.engine_tree import EngineTree
@@ -20,7 +21,7 @@ class AppleDeviceBenchmarks:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, suite: str, api: str | None, every_api: bool, device: str | None) -> dict[str, object]:
+    def run(self, suite: str, api: str | None, every_api: bool, options: Sequence[str], device: str | None) -> dict[str, object]:
         if not device:
             raise UnsupportedTargetError(f'Name the device with "--device". {UnsupportedTargetError.DEVICES_HINT}')
         tree, target, apis = self.build(suite, api, every_api)
@@ -30,7 +31,7 @@ class AppleDeviceBenchmarks:
         self.context.process.run(["xcrun", "devicectl", "device", "install", "app", "--device", device, AppleDeviceBenchmarks.app(tree, target)])
         try:
             runs = BenchmarkRuns(self.context, suite, f'on "{device}"')
-            result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, device, tree.folder / "gpu-test-output", suite))
+            result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, device, tree.folder / "gpu-test-output", suite, options))
         finally:
             devices.uninstall(device, AppleDeviceGpuTests.APP)
         return {**result, "target": "ios", "device": device}
@@ -51,11 +52,11 @@ class AppleDeviceBenchmarks:
     def app(tree: EngineTree, target: str) -> Path:
         return tree.folder / "bin" / f"{target}.app"
 
-    def launch(self, device: str, output: Path, suite: str, api: str | None, results: Path) -> int:
+    def launch(self, device: str, output: Path, suite: str, options: Sequence[str], api: str | None, results: Path) -> int:
         """Launches the app with the arguments of the benchmark, waits for it to quit and copies its rows back, and returns its exit status."""
         Folders.remove(output)
         launch = ["xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing", "--device", device]
-        command = [*launch, AppleDeviceGpuTests.APP, *BenchmarkRuns.device_arguments(suite, api)]
+        command = [*launch, AppleDeviceGpuTests.APP, *BenchmarkRuns.device_arguments(suite, api, options)]
         code = self.context.process.stream(command, seconds=BenchmarkRuns.RUN_SECONDS)
         AppleDevices(self.context).copy_from_app(device, AppleDeviceGpuTests.APP, AppleDeviceGpuTests.DEVICE_OUTPUT, output)
         rows = output / BenchmarkResults.FILE

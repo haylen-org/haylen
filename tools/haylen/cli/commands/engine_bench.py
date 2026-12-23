@@ -12,7 +12,8 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineBenchCommand(Command):
     PATH = ("engine", "bench")
-    HELP = "Build a benchmark of the engine in Release and run it on this machine, on an Android device or emulator, on an iOS simulator or device, or on the phones of AWS Device Farm, and show the rows it measured."
+    HELP = 'Build a benchmark of the engine in Release and run it on this machine, on an Android device or emulator, on an iOS simulator or device, or on the phones of AWS Device Farm, and show the rows it measured. The words after "--" are the options of the "physics" benchmark, such as "--threads 1,4".'
+    LAUNCH_ARGUMENTS = True
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
@@ -45,4 +46,4 @@ class EngineBenchCommand(Command):
         if arguments.device and arguments.target not in Benchmarks.PHONES:
             raise InvalidOptionError('The option "--device" picks the device of "--target android", "ios-simulator" or "ios".')
         benchmarks = Benchmarks(session.context)
-        return benchmarks.run(arguments.suite, arguments.graphics_api, arguments.gpu, arguments.target, arguments.device, arguments.device_farm)
+        return benchmarks.run(arguments.suite, arguments.graphics_api, arguments.gpu, arguments.launch_arguments, arguments.target, arguments.device, arguments.device_farm)

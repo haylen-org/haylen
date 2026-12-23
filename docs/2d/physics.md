@@ -313,9 +313,9 @@ scene.push({
 
 ## Threads
 
-Box2D splits a step into tasks, such as finding contacts, or solving the constraints of one color of the graph of contacts. The engine runs those tasks on its job system through the private class `StepTasks2D`. Each task splits into at most one chunk per thread of the world. The workers of the task pool take chunks as they come. The thread that steps runs every chunk that no worker took yet. So a step never waits behind other work queued on the pool, such as a navigation mesh that builds in the background. A task of one chunk runs on the stepping thread alone.
+Box2D splits a step into tasks, such as finding contacts, or solving the constraints of one color of the graph of contacts. The engine runs those tasks on its job system through the private class `StepTasks2D`. Box2D makes at most one task for each thread of the world, and the tasks share the work in small blocks, so a slow core never holds the others up. The workers of the task pool take the tasks as they come. The thread that steps runs every task that no worker took yet. So a step never waits behind other work queued on the pool, such as a navigation mesh that builds in the background.
 
-A world steps on the number of threads of its `threads` option. The default is the number of workers of the job system, but at most 4, because the solver gains little from more workers and slow cores hold it back. A world uses at most 32 threads, whatever it asks for. It uses its threads only while at least 1000 of its bodies are awake. Below that, waking the workers costs more than they save. So a world of a few hundred bodies steps on the frame thread at no extra cost. The web build has one thread, so every world there steps on one thread and `world.threads` reads 1.
+A world steps on the number of threads of its `threads` option. The default is the number of workers of the job system, but at most 4, because the solver gains little from more workers and slow cores hold it back. A world uses at most 32 threads, whatever it asks for. It uses its threads only while at least 1000 of its bodies are awake. Below that, waking the workers costs more than they save. So a world of a few hundred bodies steps on the frame thread at no extra cost. The physics benchmark [measures both limits](#tuning-the-threads) on any machine. The web build has one thread, so every world there steps on one thread and `world.threads` reads 1.
 
 Threads never change the result. Box2D solves in the same order on any number of threads. So a world steps to the same positions and velocities, bit for bit, on one thread or on eight. The method [`world:stateHash()`](../lua-api/physics2d.md#worldstatehash) hashes the whole world, every body and every joint, and returns the same number for both. It also checks that a replay matches its recording. The physics benchmark steps a pile of 4000 falling boxes in 2.12 milliseconds on one thread, 1.75 on two, 1.53 on four and 1.52 on eight.
 
@@ -1110,7 +1110,26 @@ The command `haylen engine bench --suite physics` builds `haylen-physics-benchma
 
 The benchmark also prints the time of the fluid pass alone next to each whole step. It prints the time of the debug drawing of a pile of 2000 boxes, and the number of events that reached Lua.
 
-What the numbers say:
+### Tuning the threads
+
+The physics benchmark also steps a drum: a square box that turns, half full of 2500 boxes that tumble in every step and never sleep. It steps the drum at 60 Hz, at 30 Hz and at a step that varies from 1/120 to 1/30 of a second, each on 1, 2, 3 and 4 threads. After each row of several threads it prints how much of the time of one thread they save.
+
+The words after `--` change the drum, and any of them makes the benchmark step the drum alone:
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `--bodies` | The counts of boxes, separated by commas. | `2500` |
+| `--threads` | The counts of threads, separated by commas. Name `1` first to see what the others save. | `1,2,3,4` |
+| `--parallel-bodies` | The count of awake bodies from which a world uses its threads. | `1000` |
+
+```sh
+haylen engine bench --suite physics -- --threads 1,2,4,6
+haylen engine bench --suite physics -- --bodies 250,500,1000,2000 --threads 1,4 --parallel-bodies 1
+```
+
+The second command shows from how many bodies the threads pay on a machine. The threads run at every count there, so the first count whose row of four threads saves time is the one from which they help.
+
+### What the numbers say
 
 - On four threads, a large awake pile steps about a quarter faster, and so does a large pyramid. Four more threads add almost nothing, which is why worlds default to at most four. Small worlds, such as the chain and the ragdolls, stay on one thread, where they cost what they cost without threads.
 - A pile at rest costs nothing while it sleeps, and as much as a falling pile while it is kept awake.
