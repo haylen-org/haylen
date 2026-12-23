@@ -35,6 +35,7 @@ class DebugRelay:
         self.configuration: dict[tuple[str, str | None], dict] = {}
         self.pending: list[dict] = []
         self.replayed = DebugRelay.REPLAY_SEQUENCE
+        # The events "initialized" that the app still sends for the requests that the relay sent it again.
         self.silenced = 0
 
     def start(self) -> None:
@@ -135,12 +136,14 @@ class DebugRelay:
         if not isinstance(message, dict):
             return
         with self.lock:
-            if client is not self.app or self.editor is None:
+            if client is not self.app:
                 return
             if message.get("type") == "response" and message.get("request_seq", 0) > DebugRelay.REPLAY_SEQUENCE:
                 return
             if message.get("type") == "event" and message.get("event") == "initialized" and self.silenced > 0:
                 self.silenced -= 1
+                return
+            if self.editor is None:
                 return
             editor = self.editor
 
@@ -152,10 +155,13 @@ class DebugRelay:
         """Makes the app that connected last the one the editor debugs, sends it the configuration of the editor again and then what the editor sent while no app was connected."""
         with self.lock:
             self.app = client
+            # An app that left before it answered the configuration never sends the event that the relay would have kept from the editor.
+            self.silenced = 0
             if self.editor is None:
                 return
+
             replay = [self.replay_request(request["command"], request.get("arguments")) for request in self.configuration.values()]
-            self.silenced += sum(1 for request in replay if request["command"] == "initialize")
+            self.silenced = sum(1 for request in replay if request["command"] == "initialize")
             pending, self.pending = self.pending, []
             for message in pending:
                 self.remember(message)

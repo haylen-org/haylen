@@ -93,6 +93,33 @@ class DebugRelayTest:
             editor.close()
             relay.close()
 
+    def test_an_app_that_stops_before_it_answers_never_keeps_a_later_editor_waiting(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        relay = DebugRelay(PackageLayout.of(fixture.folder, {}, True), 0, fixture.context.terminal)
+        first, connection = socket.socketpair()
+        relay.editor = connection
+        app = DebugRelayTest.App()
+        relay.app_connected(app)
+        relay.from_editor({"seq": 1, "type": "request", "command": "initialize", "arguments": {}})
+        for _ in range(2):
+            relay.app_left(app)
+            app = DebugRelayTest.App()
+            relay.app_connected(app)
+        relay.forget(connection)
+        relay.from_app(app, {"seq": 1, "type": "event", "event": "initialized"})
+        first.close()
+
+        second, connection = socket.socketpair()
+        second.settimeout(5)
+        relay.editor = connection
+        try:
+            relay.from_editor({"seq": 1, "type": "request", "command": "initialize", "arguments": {}})
+            relay.from_app(app, {"seq": 2, "type": "event", "event": "initialized"})
+            assert DebugMessage.read(second.makefile("rb"))["event"] == "initialized"
+        finally:
+            second.close()
+            relay.close()
+
     def test_a_message_that_the_protocol_cannot_read_is_reported_and_a_failure_of_the_relay_is_never_an_editor_that_left(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         with pytest.raises(DevelopmentError, match='header "Content-Length" is "ten"'):
