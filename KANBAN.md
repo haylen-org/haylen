@@ -6621,8 +6621,8 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** Auditoria do código em 2026-12-22: falta o componente de nó do terreno.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** O componente de nó do terreno está escrito com os seus testes em uma branch local, ainda sem compilar o motor inteiro. Falta a documentação dele e a transição suave entre os níveis de detalhe, cujo desenho foi aprovado em 2026-12-23.
 
 #### Description
 
@@ -23855,7 +23855,7 @@ O trabalho fica num branch local do site até existir o runtime da web da mesma 
 - **Priority:** high
 - **Complexity:** 5
 - **Dependencies:** [KB-234](#kb-234), [KB-768](#kb-768)
-- **Progress:** O desenho está decidido: o compilador deixa de fora o que nenhum nó lê, e o grafo nomeia os recursos que usa na chave `features`. O código está em branches locais do compilador e entra no pino seguinte ao do KB-768.
+- **Progress:** O código está escrito nos dois lados, em branches locais do compilador e do motor, e lido pelo coordenador. Entra no pino do compilador que vem depois do KB-768, junto com o KB-778, com uma só prova. Falta medir a primeira compilação de um grafo iluminado.
 
 #### Description
 
@@ -23884,7 +23884,7 @@ Um material feito com um grafo de nós (`.materialgraph`) que recebe luz compila
 - **Priority:** medium
 - **Complexity:** 5
 - **Dependencies:** [KB-777](#kb-777)
-- **Progress:** Desenho aprovado em 2026-12-23: o compilador segue o código da superfície até as entradas de vértice e guarda no pacote quais atributos ela lê. Vale também para superfícies com linhas `@variants` próprias. Entra na mesma troca do compilador que o KB-777.
+- **Progress:** O código está escrito nos dois lados, em branches locais, e lido pelo coordenador: o compilador guarda no pacote os atributos que a superfície lê, e o primeiro desenho sem eles falha com a frase que diz o que acrescentar. Entra no mesmo pino do KB-777. As suítes do motor ainda não rodaram.
 
 #### Description
 
