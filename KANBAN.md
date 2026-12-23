@@ -70,7 +70,7 @@
 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-712 · Os plugins da engine e os bindings de Lua chamam os serviços pelos clientes do contrato](#kb-712)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-148 · Streaming de mundo](#kb-148)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-706 · glTF 2.0 completo no asset de modelo: compressão, morph, luzes, câmeras e as texturas que faltam](#kb-706)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-149 · Interação com o mundo 3D](#kb-149)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-703 · Vídeo no Linux pelo GStreamer do sistema, carregado em tempo de execução](#kb-703)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-152 · Grade de ladrilhos 3D](#kb-152)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-702 · Plugin `sofa` no repositório de plugins, que carrega conjuntos de HRTF medidos em arquivos SOFA](#kb-702)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-152 · Grade de ladrilhos 3D](#kb-152)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-702 · Plugin `audio-sofa` no repositório de plugins, que carrega conjuntos de HRTF medidos em arquivos SOFA](#kb-702)**<br>🟡 medium · `feature` · 4/10 |
 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-701 · O solve da árvore articulada leva também as linhas macias, os motores de posição e as juntas de caminho, engrenagem e polia do corpo que a carrega](#kb-701)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-154 · Caminhos, marcadores e anexos](#kb-154)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-678 · Verificar as dependências do Gradle por SHA-256 e guardá-las no cache como as fontes do CPM](#kb-678)**<br>🟡 medium · `improvement` · 5/10 |
 | **[KB-155 · Interpolação de desenho no passo fixo](#kb-155)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-659 · Textos cortados nos testes de interface com o texto grande do sistema](#kb-659)**<br>🟠 high · `bug` · 5/10 |
@@ -89,7 +89,7 @@
 | **[KB-234 · O build dos apps com 3D](#kb-234)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-548 · O teste de janela alta ao lado de outro app passa no simulador do iPad mini](#kb-548)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-242 · Um jogo 3D completo em samples/games/ com nome e arte próprios no estilo da família da Tiny Island levado ao…](#kb-242)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-543 · Plugin `watch-companion` no repositório de plugins](#kb-543)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 |
+| **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-542 · Plugin `car-display` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-244 · Um app 3D de produto real com dados falsos em samples/apps/](#kb-244)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-541 · Plugin `audio-player` no repositório de plugins](#kb-541)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-246 · Uma amostra de XR em samples/xr/ (categoria nova)](#kb-246)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-540 · Contrato de plugins, bloco 24: produtos companheiros e de carro nas ferramentas](#kb-540)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-248 · Arte 3D das amostras feita para o projeto, com as ferramentas de geração de modelos em tools/ que escrevem…](#kb-248)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-539 · Contrato de plugins, bloco 23: sons remotos em streaming e o mixer sem janela](#kb-539)**<br>🟡 medium · `feature` · 6/10 |
@@ -8109,7 +8109,7 @@ Convenções desta lista: "todas as plataformas" quer dizer macOS, Windows, Linu
 
 Etapa: Permissões e capacidades fora da engine.
 
-Os samples de cada plugin do repositório irmão de plugins testam tudo o que a engine deixa aos plugins, de forma automática, nos simuladores, no emulador, no navegador e só no aparelho real o que só ele mostra: `permissions`, `local-network`, `media-session`, `notifications` e cada plugin com permissão, cada `sample/` com o seu teste de UI (XCUITest em `ui-tests/` e UIAutomator) pelo `haylen test --ui`, e o `AGENTS.md` daquele repositório dizendo como rodar cada um. Pronto quando cada sample passa nos alvos que o seu `plugin.json` lista e o relatório diz o que só um aparelho mostrou.
+Os samples de cada plugin do repositório irmão de plugins testam tudo o que a engine deixa aos plugins, de forma automática, nos simuladores, no emulador, no navegador e só no aparelho real o que só ele mostra: `system-permissions`, `local-network`, `audio-player`, `local-notifications` e cada plugin com permissão, cada `sample/` com o seu teste de UI (XCUITest em `ui-tests/` e UIAutomator) pelo `haylen test --ui`, e o `AGENTS.md` daquele repositório dizendo como rodar cada um. Pronto quando cada sample passa nos alvos que o seu `plugin.json` lista e o relatório diz o que só um aparelho mostrou.
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
@@ -14140,7 +14140,7 @@ Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins leva
 
 #### Testes pendentes
 
-- [ ] **Mac, Windows e Linux, repositório dos plugins:** `haylen plugin test eos`, com o SDK na variável `EOS_SDK_DIR`: suíte `EosEngineTest`. Esperado: A parte da engine compila e, sem o ID do produto, roda sem o serviço e diz por quê.
+- [ ] **Mac, Windows e Linux, repositório dos plugins:** `haylen plugin test epic-online-services`, com o SDK na variável `EOS_SDK_DIR`: suíte `EpicOnlineServicesEngineTest`. Esperado: A parte da engine compila e, sem o ID do produto, roda sem o serviço e diz por quê.
 - [ ] **Windows, Linux, macOS, iOS e Android:** Gerar o app de exemplo do plugin para cada plataforma. As partes do Windows e do Kotlin nunca compilaram e o Android ainda precisa dos hashes em `verification-metadata.xml`. Esperado: O exemplo compila e abre em todas.
 - [ ] **Windows e celular:** Entrar pelo portal de contas no exemplo, com `EOS_CLIENT_SECRET` definida no build. Esperado: O login termina e o nome da pessoa aparece.
 - [ ] **Dois aparelhos:** Criar uma sala num aparelho, entrar pelo outro e trocar mensagens diretas. Esperado: As mensagens chegam dos dois lados.
@@ -16844,7 +16844,7 @@ Faz parte do [KB-365](#kb-365). A engine não roda no watchOS, cujo SDK não tem
 
 #### Description
 
-Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin de player de áudio para toda plataforma, carros incluídos, do tipo que as bibliotecas de player de mídia dos frameworks móveis de web view dão. O plugin `audio-player`, no repositório irmão de plugins, substitui o `media-session`, porque um processo tem uma só central de informação do que toca, um só conjunto de comandos remotos e uma só sessão de mídia que o carro encontra. A API em Lua tem uma fila de itens, cada um um endereço remoto, um arquivo do app ou um som que o app toca pelo mixer, com tocar, pausar, buscar, pular, velocidade, repetir e embaralhar, eventos de estado, faixa, progresso, buffer, erros e comandos do sistema, a informação do que toca e uma biblioteca de mídia: o app dá a sua árvore como nós e funções de filhos e de busca, que o plugin guarda em cache para responder na hora e atualiza pelo Lua com espera limitada, segurando o motor sem janela quando nenhum roda. Os itens remotos e os arquivos tocam pelo player de cada plataforma, que faz streaming, buffer, cache, troca sem pausa e toca sem motor nenhum: a fila de AVFoundation nas plataformas da Apple, o player do Media3 com o seu cache no Android, um elemento de áudio da página na web (também no modo Worker, porque o iOS suspende o `AudioContext` de uma página no fundo) e o player de mídia do Windows Runtime no Windows. No Linux os itens tocam pelo mixer com os sons remotos do bloco 23, e o plugin serve o MPRIS no barramento de sessão. Os sons do mixer aparecem nos controles do sistema pelo que o Lua conta: a central de informação e os comandos remotos do MediaPlayer, a sessão de mídia da plataforma e um `SimpleBasePlayer` do Media3 sobre o mixer no Android, a Media Session API na web e os controles de transporte de mídia do sistema no Windows. O Android serve a biblioteca por um `MediaLibraryService` do Media3 com o tipo de serviço `mediaPlayback`, que o Android Auto, o Android Automotive OS, o Wear OS e o assistente consultam sem activity, e o CarPlay mostra a biblioteca nos templates de lista, abas e tocando agora do `car-app` com a categoria de áudio. O foco de áudio do Android e a sessão de áudio da Apple são pedidos do dono do player, e o mixer abaixa ou pausa sob ele. O README documenta a API em Lua completa, a configuração de cada plataforma, o que cada plataforma responde e o que o player da plataforma não passa pelo mixer.
+Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin de player de áudio para toda plataforma, carros incluídos, do tipo que as bibliotecas de player de mídia dos frameworks móveis de web view dão. O plugin `audio-player`, no repositório irmão de plugins, substitui o `media-session`, porque um processo tem uma só central de informação do que toca, um só conjunto de comandos remotos e uma só sessão de mídia que o carro encontra. A API em Lua tem uma fila de itens, cada um um endereço remoto, um arquivo do app ou um som que o app toca pelo mixer, com tocar, pausar, buscar, pular, velocidade, repetir e embaralhar, eventos de estado, faixa, progresso, buffer, erros e comandos do sistema, a informação do que toca e uma biblioteca de mídia: o app dá a sua árvore como nós e funções de filhos e de busca, que o plugin guarda em cache para responder na hora e atualiza pelo Lua com espera limitada, segurando o motor sem janela quando nenhum roda. Os itens remotos e os arquivos tocam pelo player de cada plataforma, que faz streaming, buffer, cache, troca sem pausa e toca sem motor nenhum: a fila de AVFoundation nas plataformas da Apple, o player do Media3 com o seu cache no Android, um elemento de áudio da página na web (também no modo Worker, porque o iOS suspende o `AudioContext` de uma página no fundo) e o player de mídia do Windows Runtime no Windows. No Linux os itens tocam pelo mixer com os sons remotos do bloco 23, e o plugin serve o MPRIS no barramento de sessão. Os sons do mixer aparecem nos controles do sistema pelo que o Lua conta: a central de informação e os comandos remotos do MediaPlayer, a sessão de mídia da plataforma e um `SimpleBasePlayer` do Media3 sobre o mixer no Android, a Media Session API na web e os controles de transporte de mídia do sistema no Windows. O Android serve a biblioteca por um `MediaLibraryService` do Media3 com o tipo de serviço `mediaPlayback`, que o Android Auto, o Android Automotive OS, o Wear OS e o assistente consultam sem activity, e o CarPlay mostra a biblioteca nos templates de lista, abas e tocando agora do `car-display` com a categoria de áudio. O foco de áudio do Android e a sessão de áudio da Apple são pedidos do dono do player, e o mixer abaixa ou pausa sob ele. O README documenta a API em Lua completa, a configuração de cada plataforma, o que cada plataforma responde e o que o player da plataforma não passa pelo mixer.
 
 #### Acceptance criteria
 
@@ -16867,7 +16867,7 @@ Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin de player d
 
 ### KB-542
 
-- **Title:** Plugin `car-app` no repositório de plugins
+- **Title:** Plugin `car-display` no repositório de plugins
 - **Status:** done
 - **Type:** feature
 - **Priority:** medium
@@ -16878,7 +16878,7 @@ Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin de player d
 
 #### Description
 
-Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sample de CarPlay. O plugin `car-app`, no repositório irmão de plugins, é o dono da cena do CarPlay e do `CarAppService` do Android for Cars. A API em Lua descreve os templates uma vez (lista, grade, abas, informação, ponto de interesse, mapa com conteúdo, busca, controle por voz, alerta e folha de ações) e o plugin os mostra pelo framework CarPlay e pela Car App Library. A categoria do app é um parâmetro que escolhe a permissão do CarPlay (áudio, vídeo, comunicação, navegação, recarga de carro elétrico, combustível, estacionamento, pedido rápido de comida, tarefa de direção, segurança pública e conversa por voz) ou a categoria do Android for Cars (navegação, ponto de interesse, IoT e clima), e um template que a categoria não permite falha com uma frase que diz a categoria e o template. O plugin declara a cena pela contribuição `appleScene` com as cenas do painel e do cluster para apps de navegação, segura o motor sem janela quando o carro abre o app sozinho, e entrega a superfície da vista base do CarPlay e a superfície do mapa do Android for Cars, também no cluster, como saídas da engine, onde o app desenha só o mapa, como as plataformas exigem. Ele publica o estado de direção para jogos estacionados e para o som que para com o carro em movimento. O CarPlay não aceita jogos e só deixa apps de navegação desenharem, e o guia do plugin registra cada limite com o motivo. O README documenta a API em Lua, a configuração de cada plataforma, os pedidos de permissão do CarPlay à Apple e as trilhas de teste das categorias em laboratório do Android Auto.
+Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sample de CarPlay. O plugin `car-display`, no repositório irmão de plugins, é o dono da cena do CarPlay e do `CarAppService` do Android for Cars. A API em Lua descreve os templates uma vez (lista, grade, abas, informação, ponto de interesse, mapa com conteúdo, busca, controle por voz, alerta e folha de ações) e o plugin os mostra pelo framework CarPlay e pela Car App Library. A categoria do app é um parâmetro que escolhe a permissão do CarPlay (áudio, vídeo, comunicação, navegação, recarga de carro elétrico, combustível, estacionamento, pedido rápido de comida, tarefa de direção, segurança pública e conversa por voz) ou a categoria do Android for Cars (navegação, ponto de interesse, IoT e clima), e um template que a categoria não permite falha com uma frase que diz a categoria e o template. O plugin declara a cena pela contribuição `appleScene` com as cenas do painel e do cluster para apps de navegação, segura o motor sem janela quando o carro abre o app sozinho, e entrega a superfície da vista base do CarPlay e a superfície do mapa do Android for Cars, também no cluster, como saídas da engine, onde o app desenha só o mapa, como as plataformas exigem. Ele publica o estado de direção para jogos estacionados e para o som que para com o carro em movimento. O CarPlay não aceita jogos e só deixa apps de navegação desenharem, e o guia do plugin registra cada limite com o motivo. O README documenta a API em Lua, a configuração de cada plataforma, os pedidos de permissão do CarPlay à Apple e as trilhas de teste das categorias em laboratório do Android Auto.
 
 #### Acceptance criteria
 
@@ -16889,8 +16889,8 @@ Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sampl
 
 #### Testes pendentes
 
-- [ ] **Emulador Android com a tela de carro:** No repositório de plugins: `haylen app test car-app/sample --target android --ui-test CarAppTests`. Só cobre a categoria de navegação. Esperado: A categoria certa sobe e um template proibido falha com a sua frase.
-- [ ] **Simulador de iPhone com CarPlay:** No repositório de plugins: `haylen app test car-app/sample --target ios-simulator --ui-test CarAppTests`. Só cobre a categoria de navegação. Esperado: Os templates aparecem no CarPlay e o proibido falha com a sua frase.
+- [ ] **Emulador Android com a tela de carro:** No repositório de plugins: `haylen app test car-display/sample --target android --ui-test CarDisplayTests`. Só cobre a categoria de navegação. Esperado: A categoria certa sobe e um template proibido falha com a sua frase.
+- [ ] **Simulador de iPhone com CarPlay:** No repositório de plugins: `haylen app test car-display/sample --target ios-simulator --ui-test CarDisplayTests`. Só cobre a categoria de navegação. Esperado: Os templates aparecem no CarPlay e o proibido falha com a sua frase.
 - [ ] **CarPlay e Android Auto:** Teste à mão: abra o exemplo no carro e olhe o mapa na vista principal e no painel. Não há teste automático do desenho. Esperado: O motor desenha o mapa nos dois carros.
 - [ ] **CarPlay e Android Auto:** Teste à mão: troque a categoria do exemplo por cada uma das outras do README e abra de novo. Não há teste automático disso. Esperado: Cada categoria mostra só os templates que o sistema permite.
 
@@ -17233,7 +17233,7 @@ No main, no player de desktop do macOS com Metal, as máscaras e os grupos numa 
 
 #### Description
 
-No main, todo build de um app cujo `haylen.json` pega um plugin por `path` ou `git` para antes da preparação. A etapa de shaders roda `haylen-content shaders` na pasta do app, e a ferramenta lê essa pasta como um pacote, que exige o `plugin.json` de cada plugin dentro de `plugins/`, onde um plugin de fora não está. Isso trava o Runner, que pega o plugin `dialogs` por `git`. A correção faz a ferramenta ler o `haylen.json` do app e tomar só o que a etapa de shaders usa, com um teste de regressão, e confere se outro caminho das ferramentas lê a pasta de um app como pacote. Encontrado pela linha do KB-551 e do KB-552 em 2026-12-07.
+No main, todo build de um app cujo `haylen.json` pega um plugin por `path` ou `git` para antes da preparação. A etapa de shaders roda `haylen-content shaders` na pasta do app, e a ferramenta lê essa pasta como um pacote, que exige o `plugin.json` de cada plugin dentro de `plugins/`, onde um plugin de fora não está. Isso trava o Runner, que pega o plugin `system-dialogs` por `git`. A correção faz a ferramenta ler o `haylen.json` do app e tomar só o que a etapa de shaders usa, com um teste de regressão, e confere se outro caminho das ferramentas lê a pasta de um app como pacote. Encontrado pela linha do KB-551 e do KB-552 em 2026-12-07.
 
 #### Acceptance criteria
 
@@ -17242,7 +17242,7 @@ No main, todo build de um app cujo `haylen.json` pega um plugin por `path` ou `g
 
 #### Progress
 
-- Em 2026-12-07 a correção entrou no main (`79ad46a2c`): a etapa de shaders lê só o `haylen.json` do app, e o `ContentToolTest.MeasuresTheShaderPackagesOfAnAppWhosePluginsComeFromElsewhere` cobre um plugin por `path` e outro por `git`. O Runner, que pega o plugin `dialogs` por `git`, compilou com ela os builds 5 e 6.
+- Em 2026-12-07 a correção entrou no main (`79ad46a2c`): a etapa de shaders lê só o `haylen.json` do app, e o `ContentToolTest.MeasuresTheShaderPackagesOfAnAppWhosePluginsComeFromElsewhere` cobre um plugin por `path` e outro por `git`. O Runner, que pega o plugin `system-dialogs` por `git`, compilou com ela os builds 5 e 6.
 
 #### Attachments
 
@@ -19627,9 +19627,9 @@ O modelo de rede de rollback vive num plugin do repositório `haylen-plugins`, m
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop, repositório de plugins:** `haylen app build rollback/tests --target player`, e depois o pacote montado no `haylen-headless` do SDK. Esperado: A saída diz que todos os testes do plugin passaram, com latência, perda de pacotes e servidor.
-- [ ] **Dois desktops na mesma rede:** `haylen app run rollback/sample` em cada máquina. Esperado: Os dois jogadores veem a mesma partida, sem travar nem se separar.
-- [ ] **Um desktop e um navegador:** `haylen app run rollback/sample` no desktop e `haylen app run rollback/sample --target web` no navegador. Esperado: A partida entre o desktop e o navegador fica igual nos dois lados.
+- [ ] **Qualquer desktop, repositório de plugins:** `haylen app build network-rollback/tests --target player`, e depois o pacote montado no `haylen-headless` do SDK. Esperado: A saída diz que todos os testes do plugin passaram, com latência, perda de pacotes e servidor.
+- [ ] **Dois desktops na mesma rede:** `haylen app run network-rollback/sample` em cada máquina. Esperado: Os dois jogadores veem a mesma partida, sem travar nem se separar.
+- [ ] **Um desktop e um navegador:** `haylen app run network-rollback/sample` no desktop e `haylen app run network-rollback/sample --target web` no navegador. Esperado: A partida entre o desktop e o navegador fica igual nos dois lados.
 
 #### Attachments
 
@@ -21143,26 +21143,26 @@ Tarefas: linhas macias no solve da árvore com a mesma frequência e amortecimen
 
 ### KB-702
 
-- **Title:** Plugin `sofa` no repositório de plugins, que carrega conjuntos de HRTF medidos em arquivos SOFA
+- **Title:** Plugin `audio-sofa` no repositório de plugins, que carrega conjuntos de HRTF medidos em arquivos SOFA
 - **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
 - **Finished:** 2026-12-22
-- **Dependencies:** [KB-192](#kb-192), [KB-526](#kb-526), [KB-707](#kb-707): o plugin registra o tipo de asset `sofa.hrtfSet` pelo registro de tipos de asset do contrato.
+- **Dependencies:** [KB-192](#kb-192), [KB-526](#kb-526), [KB-707](#kb-707): o plugin registra o tipo de asset `audio-sofa.hrtfSet` pelo registro de tipos de asset do contrato.
 
 #### Description
 
-A engine lê o formato `.hrtf` próprio e gera o conjunto da cabeça esférica, sem dependência de HDF5. Os conjuntos medidos vêm em arquivos SOFA, que são HDF5. O plugin `sofa` do repositório irmão de plugins traz a libmysofa fixada na última release e, na sua parte de engine, carrega os arquivos `.sofa` do conteúdo como o tipo de asset `sofa.hrtfSet`, reamostrado para a taxa do mixer, e entrega o `audio::HrtfSet` ao mixer, em todas as plataformas, com a API Lua do plugin.
+A engine lê o formato `.hrtf` próprio e gera o conjunto da cabeça esférica, sem dependência de HDF5. Os conjuntos medidos vêm em arquivos SOFA, que são HDF5. O plugin `audio-sofa` do repositório irmão de plugins traz a libmysofa fixada na última release e, na sua parte de engine, carrega os arquivos `.sofa` do conteúdo como o tipo de asset `audio-sofa.hrtfSet`, reamostrado para a taxa do mixer, e entrega o `audio::HrtfSet` ao mixer, em todas as plataformas, com a API Lua do plugin.
 
 Tarefas: o plugin com a parte de engine, o README com a API e a configuração, um sample do plugin, testes com um arquivo SOFA pequeno e a documentação em `docs/audio/audio.md` que aponta para o plugin.
 
 #### Testes pendentes
 
-- [ ] **macOS, Windows e Linux:** `haylen plugin test sofa`, com a pasta `sofa` do repositório dos plugins, suíte `SofaEngineTest`. Esperado: Os 8 testes passam: o arquivo válido chega ao mixer com as amostras certas, e o arquivo cortado, o de outra convenção, o de três receptores e o que declara mais valores do que tem falham cada um com a sua frase.
-- [ ] **Qualquer desktop, com fones:** `haylen app run sofa/sample`, na pasta do repositório dos plugins. Esperado: O app mostra a taxa, o tamanho e as 36 direções do conjunto, e o som gira em volta da cabeça tanto pelo conjunto do arquivo quanto pelo que a engine gera.
-- [ ] **iPhone (simulador), Android (emulador) e web:** `haylen app run sofa/sample --target ios-simulator`, `--target android` e `--target web`. Esperado: O arquivo carrega e o app mostra os mesmos números do desktop.
-- [ ] **Qualquer desktop:** Copiar `sofa/tests/data/room.sofa` sobre `sofa/sample/content/heads/sphere.sofa` numa cópia do sample e rodar com `haylen app run`. Esperado: A tela de erro diz que o arquivo não tem um conjunto de respostas de cabeça que o plugin lê e pede a convenção "SimpleFreeFieldHRIR".
+- [ ] **macOS, Windows e Linux:** `haylen plugin test audio-sofa`, com a pasta `audio-sofa` do repositório dos plugins, suíte `AudioSofaEngineTest`. Esperado: Os 8 testes passam: o arquivo válido chega ao mixer com as amostras certas, e o arquivo cortado, o de outra convenção, o de três receptores e o que declara mais valores do que tem falham cada um com a sua frase.
+- [ ] **Qualquer desktop, com fones:** `haylen app run audio-sofa/sample`, na pasta do repositório dos plugins. Esperado: O app mostra a taxa, o tamanho e as 36 direções do conjunto, e o som gira em volta da cabeça tanto pelo conjunto do arquivo quanto pelo que a engine gera.
+- [ ] **iPhone (simulador), Android (emulador) e web:** `haylen app run audio-sofa/sample --target ios-simulator`, `--target android` e `--target web`. Esperado: O arquivo carrega e o app mostra os mesmos números do desktop.
+- [ ] **Qualquer desktop:** Copiar `audio-sofa/tests/data/room.sofa` sobre `audio-sofa/sample/content/heads/sphere.sofa` numa cópia do sample e rodar com `haylen app run`. Esperado: A tela de erro diz que o arquivo não tem um conjunto de respostas de cabeça que o plugin lê e pede a convenção "SimpleFreeFieldHRIR".
 
 #### Attachments
 
@@ -21293,7 +21293,7 @@ Testes: a CPU de cada extensão com arquivos que o `haylen_art` escreve, a GPU d
 
 #### Description
 
-O [KB-385](#kb-385) deu ao `assets::Manager` tipos registrados pelo plugin dono, mas só em C++: o contrato não tem a descrição de `haylen.assets`, então a parte da engine de um plugin, que só chega à engine pelo contrato, não registra um tipo de asset. Isso é um ponto de extensão que falta, e todo tipo de plugin, como o `sofa.hrtfSet` do [KB-702](#kb-702), depende dele.
+O [KB-385](#kb-385) deu ao `assets::Manager` tipos registrados pelo plugin dono, mas só em C++: o contrato não tem a descrição de `haylen.assets`, então a parte da engine de um plugin, que só chega à engine pelo contrato, não registra um tipo de asset. Isso é um ponto de extensão que falta, e todo tipo de plugin, como o `audio-sofa.hrtfSet` do [KB-702](#kb-702), depende dele.
 
 O `engine/contract/assets.json` descreve o contexto: o registro `haylen.assets.Types`, em que um plugin adiciona com um dono o carregador do seu tipo, com o nome `<id do plugin>.<tipo>` da gramática do contrato, as extensões que ele lê e as dependências que declara; a leitura dos bytes por faixas pelo `io::PackageReader` no pool de tarefas; a criação do valor na thread do quadro; a recarga no lugar no desenvolvimento; e o valor que o tipo entrega a Lua. O serviço `haylen.assets.Assets` carrega, pré-carrega e solta assets de qualquer tipo pelo caminho, com o mesmo `ContentManager` de entrega de conteúdo, então um tipo de plugin entra na entrega, na recarga e nas dependências como os tipos da engine. Os tipos embutidos passam pelo mesmo registro.
 
@@ -22376,21 +22376,21 @@ Cada defeito é corrigido na raiz, com o nome certo das propriedades das vistas 
 
 #### Description
 
-O plugin `car-app` mostrou dois limites do `plugin.json`. Uma contribuição não pode depender de um parâmetro, então as entradas do manifesto do Android usam um parâmetro vazio como truque para sumir quando o app não escolhe uma categoria, a permissão de templates de navegação e de mapa entra em toda categoria e o suporte ao painel de instrumentos (`FEATURE_CLUSTER`) ficou de fora. E o meta-data `com.google.android.gms.car.application` do Android Auto tem um dono só, então o `audio-player` e o `car-app` não convivem num app.
+O plugin `car-display` mostrou dois limites do `plugin.json`. Uma contribuição não pode depender de um parâmetro, então as entradas do manifesto do Android usam um parâmetro vazio como truque para sumir quando o app não escolhe uma categoria, a permissão de templates de navegação e de mapa entra em toda categoria e o suporte ao painel de instrumentos (`FEATURE_CLUSTER`) ficou de fora. E o meta-data `com.google.android.gms.car.application` do Android Auto tem um dono só, então o `audio-player` e o `car-display` não convivem num app.
 
-Toda contribuição ganha `when`, uma condição sobre os parâmetros do plugin (definido, igual a um valor ou dentro de uma lista), que a resolução avalia com os valores do app, e o `project inspect` mostra a condição e o resultado. O backend do Android ganha o tipo `android.automotiveUses`, que acumula os usos de cada plugin (`media`, `template`, `notification`) e escreve um só `automotive_app_desc.xml` com o seu meta-data. O `audio-player` e o `car-app` passam a usar os dois.
+Toda contribuição ganha `when`, uma condição sobre os parâmetros do plugin (definido, igual a um valor ou dentro de uma lista), que a resolução avalia com os valores do app, e o `project inspect` mostra a condição e o resultado. O backend do Android ganha o tipo `android.automotiveUses`, que acumula os usos de cada plugin (`media`, `template`, `notification`) e escreve um só `automotive_app_desc.xml` com o seu meta-data. O `audio-player` e o `car-display` passam a usar os dois.
 
 #### Acceptance criteria
 
 - [ ] `when` funciona em toda contribuição, com schema, mensagens e testes da resolução.
 - [ ] `android.automotiveUses` junta os usos de vários plugins num descritor só, com teste.
-- [ ] O `car-app` declara categorias, permissões e o painel de instrumentos só quando o app pede, e convive com o `audio-player`.
+- [ ] O `car-display` declara categorias, permissões e o painel de instrumentos só quando o app pede, e convive com o `audio-player`.
 
 #### Testes pendentes
 
-- [ ] **Android (emulador), repositório de plugins:** `haylen app build car-app/sample --target android`, e depois `haylen project inspect car-app/sample --target android`. Esperado: O app compila, e a lista mostra cada condição com o seu resultado.
-- [ ] **Android (emulador), repositório de plugins:** Um app com os plugins `car-app` e `audio-player` juntos, com `haylen app build --target android`. Esperado: O app tem um descritor de carro só, com os usos `media` e `template`.
-- [ ] **Android Automotive OS (emulador) ou Android Auto, repositório de plugins:** `haylen app run car-app/sample --target android`, com `androidCluster` ligado e depois desligado. Esperado: O mapa aparece no painel de instrumentos só quando o app pede.
+- [ ] **Android (emulador), repositório de plugins:** `haylen app build car-display/sample --target android`, e depois `haylen project inspect car-display/sample --target android`. Esperado: O app compila, e a lista mostra cada condição com o seu resultado.
+- [ ] **Android (emulador), repositório de plugins:** Um app com os plugins `car-display` e `audio-player` juntos, com `haylen app build --target android`. Esperado: O app tem um descritor de carro só, com os usos `media` e `template`.
+- [ ] **Android Automotive OS (emulador) ou Android Auto, repositório de plugins:** `haylen app run car-display/sample --target android`, com `androidCluster` ligado e depois desligado. Esperado: O mapa aparece no painel de instrumentos só quando o app pede.
 - [ ] **Qualquer desktop:** `haylen engine test`, teste `ReaderRulesTest.ChecksTheBoundsOfMeshesOfDracoWithinTheStepsOfTheirQuantization` do programa `haylen-tests`. Esperado: A correção dos limites do Draco, que entrou junto, compila e passa.
 
 #### Attachments
@@ -22463,7 +22463,7 @@ Os plugins locais dos samples `music-car` e `rides-car` ainda trazem o seu próp
 
 #### Description
 
-O plugin `car-app` mostrou dois limites das contribuições. A condição `when` lê um só parâmetro, então o recurso do painel de instrumentos, que precisa da categoria do app e de uma escolha do app, não fica condicional. E a contribuição `android.manifest` não leva `uses-permission`, então as permissões dos templates de carro ficam no manifesto do módulo para todo app. O `when` passa a aceitar também `{"all": [...]}` e `{"any": [...]}` com as condições de hoje, com as mesmas checagens de cada parâmetro, e as permissões do manifesto do Android chegam por uma contribuição que pode ter `when`, juntas por acumulação, sem que um plugin as escreva no manifesto do seu módulo.
+O plugin `car-display` mostrou dois limites das contribuições. A condição `when` lê um só parâmetro, então o recurso do painel de instrumentos, que precisa da categoria do app e de uma escolha do app, não fica condicional. E a contribuição `android.manifest` não leva `uses-permission`, então as permissões dos templates de carro ficam no manifesto do módulo para todo app. O `when` passa a aceitar também `{"all": [...]}` e `{"any": [...]}` com as condições de hoje, com as mesmas checagens de cada parâmetro, e as permissões do manifesto do Android chegam por uma contribuição que pode ter `when`, juntas por acumulação, sem que um plugin as escreva no manifesto do seu módulo.
 
 #### Acceptance criteria
 
@@ -22473,8 +22473,8 @@ O plugin `car-app` mostrou dois limites das contribuições. A condição `when`
 
 #### Testes pendentes
 
-- [ ] **Android, repositório de plugins:** `haylen project inspect car-app/sample --target android` com `androidCluster` ligado e depois desligado. Esperado: Cada permissão aparece com o plugin dono, a condição e o resultado.
-- [ ] **Android, repositório de plugins:** `haylen app build car-app/sample --target android`, com a categoria de navegação e depois sem categoria. Esperado: O manifesto final tem as permissões de carro só quando a categoria está escolhida.
+- [ ] **Android, repositório de plugins:** `haylen project inspect car-display/sample --target android` com `androidCluster` ligado e depois desligado. Esperado: Cada permissão aparece com o plugin dono, a condição e o resultado.
+- [ ] **Android, repositório de plugins:** `haylen app build car-display/sample --target android`, com a categoria de navegação e depois sem categoria. Esperado: O manifesto final tem as permissões de carro só quando a categoria está escolhida.
 - [ ] **Android:** `haylen app build samples/apps/ride-hailing --target android`. Esperado: O app de corridas guarda as duas permissões de carro, que agora vêm da contribuição.
 
 #### Attachments
@@ -22514,7 +22514,7 @@ Nenhum: A mudança é só das ferramentas em Python. O pytest `ToolTasksTest.tes
 
 #### Description
 
-O plugin `eos` mostrou que a parte de engine de um plugin de escopo `process` não lê os valores dos parâmetros do plugin quando o processo começa, antes de o pacote abrir, e por isso o plugin os levava por variáveis de ambiente, por um arquivo próprio ou pelo `Info.plist`. Os backends já escrevem os parâmetros de cada plugin no `haylen-plugins.json` de cada produto, que o runtime lê antes de o pacote abrir. A definição de um plugin passa a receber os seus parâmetros resolvidos no seu início, pelo contrato de plugins, em toda plataforma, os desktops e o player de desenvolvimento incluídos, assim nenhum plugin inventa um caminho próprio para a sua configuração.
+O plugin `epic-online-services` mostrou que a parte de engine de um plugin de escopo `process` não lê os valores dos parâmetros do plugin quando o processo começa, antes de o pacote abrir, e por isso o plugin os levava por variáveis de ambiente, por um arquivo próprio ou pelo `Info.plist`. Os backends já escrevem os parâmetros de cada plugin no `haylen-plugins.json` de cada produto, que o runtime lê antes de o pacote abrir. A definição de um plugin passa a receber os seus parâmetros resolvidos no seu início, pelo contrato de plugins, em toda plataforma, os desktops e o player de desenvolvimento incluídos, assim nenhum plugin inventa um caminho próprio para a sua configuração.
 
 #### Acceptance criteria
 
@@ -22526,8 +22526,8 @@ O plugin `eos` mostrou que a parte de engine de um plugin de escopo `process` n�
 
 - [ ] **macOS, Windows e Linux:** `haylen engine test`, teste `KernelTest.HandsEveryEnginePartTheValuesOfItsParametersBeforeAnyPackageOpens` do programa `haylen-tests`. Esperado: A parte de engine lê os seus parâmetros antes de o pacote abrir.
 - [ ] **Qualquer desktop:** `haylen engine test`, suíte `HeadlessPlayerTest` do programa `haylen-lua-tests`. Esperado: O player de desenvolvimento entrega os parâmetros da lista de plugins.
-- [ ] **macOS, Windows e Linux, repositório de plugins:** `haylen plugin test eos` e `haylen plugin test steam`, com os SDKs dessas lojas instalados. Esperado: As partes de processo leem os seus valores pelo contrato.
-- [ ] **macOS, Windows, iPhone e Android, repositório de plugins:** `haylen app build eos/sample --config Release`, com `--target` de cada plataforma, `EOS_SDK_DIR` e `EOS_CLIENT_SECRET` definidos e os dados de um produto real no `haylen.json`. Esperado: O app entra no serviço, e o segredo não aparece em nenhum arquivo do pacote.
+- [ ] **macOS, Windows e Linux, repositório de plugins:** `haylen plugin test epic-online-services` e `haylen plugin test steam`, com os SDKs dessas lojas instalados. Esperado: As partes de processo leem os seus valores pelo contrato.
+- [ ] **macOS, Windows, iPhone e Android, repositório de plugins:** `haylen app build epic-online-services/sample --config Release`, com `--target` de cada plataforma, `EOS_SDK_DIR` e `EOS_CLIENT_SECRET` definidos e os dados de um produto real no `haylen.json`. Esperado: O app entra no serviço, e o segredo não aparece em nenhum arquivo do pacote.
 
 #### Attachments
 
@@ -22580,8 +22580,8 @@ O SDK de serviços online da Epic no Android exige o desugaring da biblioteca ce
 
 #### Testes pendentes
 
-- [ ] **Android (emulador), repositório de plugins:** `haylen app build eos/sample --target android`, com `EOS_SDK_DIR` e `EOS_CLIENT_SECRET` definidos. Esperado: O app compila com o desugaring, e a conferência do Gradle aceita a biblioteca na versão fixada.
-- [ ] **Android, repositório de plugins:** `haylen project inspect eos/sample --target android`. Esperado: A lista mostra o desugaring com o plugin que pediu.
+- [ ] **Android (emulador), repositório de plugins:** `haylen app build epic-online-services/sample --target android`, com `EOS_SDK_DIR` e `EOS_CLIENT_SECRET` definidos. Esperado: O app compila com o desugaring, e a conferência do Gradle aceita a biblioteca na versão fixada.
+- [ ] **Android, repositório de plugins:** `haylen project inspect epic-online-services/sample --target android`. Esperado: A lista mostra o desugaring com o plugin que pediu.
 - [ ] **Android:** `haylen app build samples/tests --target android`. Esperado: Um app sem esse pedido compila sem a biblioteca.
 
 #### Attachments
@@ -22717,7 +22717,7 @@ O plugin `colyseus` registra no MessagePack da engine os tipos de extensão 0 e 
 
 #### Description
 
-O `haylen plugin list` aponta um parâmetro secreto exigido como faltando mesmo com a variável de ambiente dele definida, porque `tools/haylen/resolution/app_plugins.py` confere os valores de `haylen.json` sem separar os secretos, e o `haylen plugin add` escreve um texto vazio para um secreto exigido em `haylen.json`, que a resolução depois recusa. Um secreto nunca vai para `haylen.json`: o `plugin add` não escreve nada para ele, e o `plugin list` diz se a variável que o `plugin.json` nomeia está definida, sem mostrar o valor, como a resolução já faz. O plugin `eos` de `haylen-plugins` mostra o problema com `clientSecret`.
+O `haylen plugin list` aponta um parâmetro secreto exigido como faltando mesmo com a variável de ambiente dele definida, porque `tools/haylen/resolution/app_plugins.py` confere os valores de `haylen.json` sem separar os secretos, e o `haylen plugin add` escreve um texto vazio para um secreto exigido em `haylen.json`, que a resolução depois recusa. Um secreto nunca vai para `haylen.json`: o `plugin add` não escreve nada para ele, e o `plugin list` diz se a variável que o `plugin.json` nomeia está definida, sem mostrar o valor, como a resolução já faz. O plugin `epic-online-services` de `haylen-plugins` mostra o problema com `clientSecret`.
 
 #### Acceptance criteria
 
@@ -22725,9 +22725,9 @@ O `haylen plugin list` aponta um parâmetro secreto exigido como faltando mesmo 
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop, repositório de plugins:** `haylen plugin list eos/sample`, sem e depois com `EOS_CLIENT_SECRET` definido. Esperado: O comando diz se a variável está definida e nunca mostra o valor.
-- [ ] **Qualquer desktop:** `haylen plugin add` com o plugin `eos` num app novo. Esperado: O `haylen.json` não ganha nenhum texto para o segredo.
-- [ ] **macOS ou Windows, repositório de plugins:** `haylen app build eos/sample` sem e depois com `EOS_CLIENT_SECRET`, com `EOS_SDK_DIR` definido. Esperado: Sem a variável o build para com uma frase que diz o nome dela, e com a variável o app compila.
+- [ ] **Qualquer desktop, repositório de plugins:** `haylen plugin list epic-online-services/sample`, sem e depois com `EOS_CLIENT_SECRET` definido. Esperado: O comando diz se a variável está definida e nunca mostra o valor.
+- [ ] **Qualquer desktop:** `haylen plugin add` com o plugin `epic-online-services` num app novo. Esperado: O `haylen.json` não ganha nenhum texto para o segredo.
+- [ ] **macOS ou Windows, repositório de plugins:** `haylen app build epic-online-services/sample` sem e depois com `EOS_CLIENT_SECRET`, com `EOS_SDK_DIR` definido. Esperado: Sem a variável o build para com uma frase que diz o nome dela, e com a variável o app compila.
 
 #### Attachments
 
@@ -22856,7 +22856,7 @@ O levantamento dos testes pendentes achou testes que os cartões pedem e que nã
 
 - o mixer que abaixa sob o player do sistema no `audio-player` ([KB-529](#kb-529));
 - a biblioteca que o carro lista com o app fechado no telefone ([KB-541](#kb-541));
-- o mapa desenhado pela engine e os templates de cada categoria no `car-app` ([KB-542](#kb-542));
+- o mapa desenhado pela engine e os templates de cada categoria no `car-display` ([KB-542](#kb-542));
 - a coroa e o modo ambiente no relógio redondo do Wear OS ([KB-547](#kb-547)).
 
 O módulo de Wear OS do `watch-companion` compila, com o seu `verification-metadata.xml` ([KB-543](#kb-543)).
