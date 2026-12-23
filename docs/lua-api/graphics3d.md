@@ -172,7 +172,7 @@ A surface without one of its corners raises `A surface needs the three corners "
 
 #### graphics3d.reflect(camera, mirror)
 
-Returns the camera that sees what the `mirror` shows to `camera`, whose image a mirror mesh reads with `u` from 1 at its left edge to 0 at its right one.
+Returns the camera that sees what the `mirror` shows to `camera`, whose image a mirror mesh reads with `u` from 1 at its left edge to 0 at its right one. The `mirror` is a surface with corners or a [`Plane3D`](math.md#plane3d) whose normal faces the camera, for a mirror without edges, such as still water. The camera of a plane keeps the projection of `camera`, an `orthographic` one too, and its image shows the same view turned left to right.
 
 ```lua
 local m = require('haylen.math')
@@ -1301,6 +1301,8 @@ Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or o
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
+| `without` | [`Material3D`](#material3d) | none | The material whose surfaces the view leaves out, such as the one of a mirror in the view that draws what the mirror shows. |
+| `feedsWorld` | boolean | `false` | Whether the view draws an image that surfaces of the world read, such as what a mirror shows. No debug view takes its place, and what follows the cameras of the world, such as the wakes of [`Water3D`](#water3d), takes no notice of it. |
 
 A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
 
@@ -5030,6 +5032,10 @@ The water of a render world, which [`world:addWater`](#worldaddwateroptions) add
 | `wakeArea` | number | `40` | The side of that square in meters. It only reads. |
 | `wakeLife` | number | `6` | The seconds after which a wave and the foam of a wake keep about a third of themselves. It only reads. |
 | `wakeCenter` | `Vec3` or `nil` | `nil` | The middle of the square of the wakes in the world, or `nil` for the camera of the first view of the world in each frame. |
+| `level` | number | `0` | The height of the still water in the world in meters, which mirrors the world for planar reflections. It moves by itself with the origin of the tree of the world. |
+| `reflections` | string | `'sky'` | What the water mirrors besides the sky and the reflection probes: nothing with `'sky'`, the opaque surfaces of the view with `'screen'`, on a material with a `transmission` above 0, or the whole world with `'planar'`, drawn once more for each of up to 4 views. |
+| `reflectionScale` | number | `0.5` | The size of the planar reflections against the view, from 0.1 to 1. It only reads. |
+| `reflectionLayers` | integer | every layer | The bits of the layers that the planar reflections show. It only reads. |
 | `detailHeight` | number | | The height in meters from trough to crest of the short waves that the water draws and that floating bodies do not follow, 0 for water without them. It only reads. |
 | `valid` | boolean | | Whether the water is still in its world. |
 
@@ -5070,6 +5076,10 @@ A list or a table that a property returns is a copy, so a change of it reaches t
 - `The "wakeCenter" of the water must be a finite place.`
 - `The flow of the water needs a finite velocity, and a map holds finite velocities that fill rows of "columns" each over a finite "center" and a "size" above zero.`
 - `The map of the flow of the water takes two numbers for each place, the velocity along "x" and "z".`
+- `The map of the flow of the water holds <columns> by <rows> velocities, more than the <size> along a side that a texture of this device holds.`
+- `The map of the flow of the water holds velocities of at most 65504 meters per second along each axis, not <speed>.`
+- `The "level" of the water must be a finite height.`
+- `The "reflectionScale" of the water must be a number from 0.1 to 1.`
 
 ```lua
 local sea = world:addWater({material = surface, waves = field.waves})
@@ -5083,7 +5093,7 @@ end
 
 ### water:support()
 
-Returns how the parts of the water that depend on the device run, a table with `detail`, the short waves of a wind, and `wake`, the wakes of what pushes the water. Each one holds the `state`, `'supported'` or `'fallback'`, and the `reason`, a sentence that says why the water draws without that part, or `''`.
+Returns how the parts of the water that depend on the device or on its material run, a table with `detail`, the short waves of a wind, `wake`, the wakes of what pushes the water, and `reflections`, what the property `reflections` asks for. Each one holds the `state`, `'supported'` or `'fallback'`, or `'unsupported'` for reflections that show the sky alone, and the `reason`, a sentence that says why the water draws without that part, or `''`.
 
 ```lua
 local detail = sea:support().detail
@@ -7357,6 +7367,10 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The "wakeCenter" of the water must be a finite place.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The flow of the water needs a finite velocity, and a map holds finite velocities that fill rows of "columns" each over a finite "center" and a "size" above zero.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The map of the flow of the water takes two numbers for each place, the velocity along "x" and "z".` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The map of the flow of the water holds <columns> by <rows> velocities, more than the <size> along a side that a texture of this device holds.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The map of the flow of the water holds velocities of at most 65504 meters per second along each axis, not <speed>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The "level" of the water must be a finite height.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The "reflectionScale" of the water must be a number from 0.1 to 1.` | Raised by `world:addWater`, as its section explains. |
 | `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The water surface takes at most 8 pushers, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |

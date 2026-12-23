@@ -113,6 +113,8 @@ layout(binding=6) uniform water3d_material {
     vec4 water_cells[3];
     vec4 water_flow;
     vec4 water_flow_place;
+    vec4 water_reflection;
+    vec4 water_mirrors[20];
 };
 
 // The slope of the short waves along both axes, the sharpness of their crests and the mean square of the slope, a layer for each square.
@@ -132,6 +134,82 @@ vec3 water3d_wake(vec2 at) {
 // The velocity of the current at each place of its map along `x` and `z` of the world, in meters per second.
 layout(binding=4) uniform texture2D water_flow_map;
 layout(binding=4) uniform sampler water_flow_map_sampler;
+
+#ifdef HAYLEN_LIT
+// The world as the water mirrors it in the view, in linear light times the exposure of the view. It takes a slot past those of the materials of apps and reads through the sampler of the lights, since the other textures of the water take the ones that materials have.
+layout(binding=20) uniform texture2D water_mirror;
+
+// The index of refraction of water, and the meters that a reflection over the screen looks ahead.
+const float kWaterIndex = 1.333;
+const float kWaterReach = 200.0;
+
+// The light of the mirrored world that a ray from the water meets, with the share of the sky that it takes the place of. The ray meets the mirrored world as far from the water as the eye stands from it, so the waves tilt what lies far away more than what stands in the water.
+vec4 water3d_mirrored(vec3 point, vec3 direction, float roughness) {
+    vec4 reached = vec4(point + direction * distance(haylen_eye.xyz, point), 1.0);
+    int count = int(water_reflection.y + 0.5);
+    for (int index = 0; index < count; ++index) {
+        vec4 view = water_mirrors[index * 5];
+        float ahead = dot(water_mirrors[index * 5 + 3], reached);
+        if (abs(view.x - haylen_screen_light.w) > 0.5 || ahead <= 0.0) {
+            continue;
+        }
+
+        vec4 inside = water_mirrors[index * 5 + 4];
+        vec2 at = clamp(vec2(dot(water_mirrors[index * 5 + 1], reached), dot(water_mirrors[index * 5 + 2], reached)) / ahead, inside.xy, inside.zw);
+        vec2 texels = vec2(textureSize(sampler2D(water_mirror, haylen_linear_sampler), 0));
+        vec4 found = textureLod(sampler2D(water_mirror, haylen_linear_sampler), at, log2(max(texels.x, texels.y)) * roughness);
+        return vec4(found.rgb / max(found.a, 1e-4) / view.w, found.a);
+    }
+    return vec4(0.0);
+}
+
+// The light that deep water gives off to every side, its color under the light of the sky above and of the suns.
+vec3 water3d_depths(vec3 point) {
+    vec3 light = haylen_sky_light(point, vec3(0.0, 1.0, 0.0));
+    int count = int(haylen_light_counts.x + 0.5);
+    for (int index = 0; index < count; ++index) {
+        vec4 direction = haylen_light_direction(index);
+        if (haylen_light_type(direction) == 0) {
+            light += haylen_light_color(index).rgb * max(-direction.y, 0.0) / kHaylenPi;
+        }
+    }
+    return water_color.rgb * light;
+}
+
+// The surface from under the water: a window onto the sky that the water bends together overhead, and around it the mirror of the depths, since past that angle no light leaves the water. A surface that blends covers only what it mirrors, so the window shows what lies behind it.
+void water3d_from_below(HaylenFragment f, float foam, inout HaylenSurface s) {
+    float cosine = clamp(dot(s.normal, f.view_direction), 0.0, 1.0);
+    float bent = 1.0 - kWaterIndex * kWaterIndex * (1.0 - cosine * cosine);
+    float mirrored = 1.0;
+    vec3 above = vec3(0.0);
+    if (bent > 0.0) {
+        float leaving = sqrt(bent);
+        vec2 waves = vec2((kWaterIndex * cosine - leaving) / (kWaterIndex * cosine + leaving), (cosine - kWaterIndex * leaving) / (cosine + kWaterIndex * leaving));
+        mirrored = 0.5 * dot(waves, waves);
+        vec3 out_of_water = refract(-f.view_direction, s.normal, kWaterIndex);
+#ifdef HAYLEN_TRANSMISSION
+        // What the view shows there counts only where it lies behind the surface.
+        vec3 place = haylen_transmission_place(vec4(out_of_water, 0.0));
+        place.z *= haylen_ray_scene(place.xy) * f.view_depth < 1.0 ? 1.0 : 0.0;
+        above = haylen_transmission_light(f.world_position, place, out_of_water, 0.0);
+#else
+        above = haylen_sky_light(f.world_position, out_of_water);
+#endif
+    }
+
+#ifdef HAYLEN_TRANSMISSION
+    bool covers = true;
+#else
+    bool covers = haylen_draw_settings.z < 0.5;
+#endif
+    vec3 depths = water3d_depths(f.world_position);
+    s.base_color = water_foam.rgb * foam;
+    s.emission = (covers ? mix(above, depths, mirrored) : depths) * (1.0 - foam);
+    s.alpha = covers ? 1.0 : mix(mirrored, 1.0, foam);
+    s.transmission = 0.0;
+    s.reflection = vec4(0.0, 0.0, 0.0, 1.0);
+}
+#endif
 
 // The seconds after which the pattern that the current carries starts over.
 const float kWaterFlowPeriod = 2.0;
@@ -258,6 +336,18 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.thickness = water_transmission.y;
     s.attenuation_color = water_color.rgb;
     s.attenuation = 1.0 / max(water_transmission.z, 1e-3);
+#ifdef HAYLEN_LIT
+    if (side < 0.0) {
+        water3d_from_below(f, foam, s);
+    } else if (water_reflection.x > 1.5) {
+        s.reflection = water3d_mirrored(f.world_position, reflect(-f.view_direction, s.normal), s.roughness);
+    }
+#ifdef HAYLEN_TRANSMISSION
+    else if (water_reflection.x > 0.5) {
+        s.reflection = haylen_scene_reflection(f.world_position, reflect(-f.view_direction, s.normal), kWaterReach, s.roughness);
+    }
+#endif
+#endif
 }
 @end
 

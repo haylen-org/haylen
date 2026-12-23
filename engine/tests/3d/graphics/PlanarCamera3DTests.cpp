@@ -8,6 +8,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -93,6 +94,28 @@ TEST_F(PlanarCamera3DTest, ReflectsTheViewAtTheMirror) {
     expectDevice(deviceOf(*reflected, point), {-seen.x, seen.y});
     expectKept(*reflected, point);
     expectCut(*reflected, {0.0F, 0.0F, -0.5F});
+}
+
+// A plane without edges mirrors the world for every kind of camera that has one eye: each point shows turned left to right where the camera sees its mirror image, and what lies under the plane is cut away.
+TEST_F(PlanarCamera3DTest, MirrorsTheWorldInAPlaneForEveryProjection) {
+    const math::Plane3D water = math::Plane3D::fromPoint(math::Vec3::up(), {0.0F, 1.0F, 0.0F});
+    Camera3D camera;
+    camera.position = {0.5F, 3.0F, 4.0F};
+    camera.lookAt({0.0F, 1.5F, -1.0F});
+    for (const Camera3D::Projection projection : {Camera3D::Projection::Perspective, Camera3D::Projection::Orthographic, Camera3D::Projection::Frustum, Camera3D::Projection::Screen}) {
+        camera.projection = projection;
+        camera.edges = {.left = -0.5F, .right = 0.8F, .bottom = -0.6F, .top = 0.7F};
+        camera.screen = {.lowerLeft = {-1.0F, 1.2F, 1.0F}, .lowerRight = {1.4F, 1.2F, 1.0F}, .upperLeft = {-1.0F, 3.0F, 1.0F}};
+        const std::optional<Camera3D> reflected = PlanarCamera3D::reflect(camera, water);
+        ASSERT_TRUE(reflected.has_value());
+        const math::Vec2 seen = deviceOf(camera, {0.3F, 0.4F, -2.0F});
+        expectDevice(deviceOf(*reflected, {0.3F, 1.6F, -2.0F}), {-seen.x, seen.y});
+        expectKept(*reflected, {0.3F, 1.6F, -2.0F});
+        expectCut(*reflected, {0.3F, 0.5F, -2.0F});
+    }
+
+    camera.position.y = 0.5F;
+    EXPECT_FALSE(PlanarCamera3D::reflect(camera, water).has_value());
 }
 
 // A refractor shows each point behind its surface where the eye sees it at the depth that refraction gives it, such as the floor of a pool that looks closer, and cuts what lies in front of the surface.

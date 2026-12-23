@@ -1257,7 +1257,7 @@ vec3 haylen_sky_color(int index, vec3 facing) {
 }
 
 // The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection. With the layers, the sky also lights the diffuse light that passes from behind, the sheen and the clear coat, whose reflection takes the sky alone, and a stretched highlight reflects the sky along the normal that its stretch bends. A light lights only the instances that share a layer with it, and the lights that take light away leave the surface black at the darkest.
-vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion, float transmission, float ior, HaylenLayers layers, vec4 baked_light) {
+vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion, float transmission, float ior, HaylenLayers layers, vec4 baked_light, vec4 reflection) {
     HaylenLobes lobes = haylen_make_lobes(n, v, base, metallic, roughness, transmission, ior, layers);
     float n_dot_v = max(dot(n, v), 0.0001);
     vec3 facing = n;
@@ -1436,6 +1436,8 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     diffuse_light = diffuse_light * (1.0 - bounced.a) + bounced.rgb;
     mirrored = mirrored * (1.0 - found.a) + found.rgb;
 #endif
+    mirrored = mix(mirrored, reflection.rgb, reflection.a);
+
     // The light of the sky that the reflection takes leaves the diffuse light the rest.
     vec3 f0 = lobes.f0;
 #ifndef HAYLEN_LAYERS
@@ -1462,11 +1464,6 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
 #endif
 }
-#endif
-
-#ifdef HAYLEN_TRANSMISSION
-// The share of the half size of the view, from its edges inward, over which the light that a transmissive surface bends turns at most from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
-const float kHaylenTransmissionEdge = 0.1;
 
 // The light of the sky that reaches a point from a direction, the radiance E / pi of the ambient and hemisphere lights of the view with the sharp sky of its environment, behind the reflection probes around the point, which shows behind a transmissive surface where its light comes from outside the view.
 vec3 haylen_sky_light(vec3 p, vec3 direction) {
@@ -1489,6 +1486,11 @@ vec3 haylen_sky_light(vec3 p, vec3 direction) {
 #endif
     return light;
 }
+#endif
+
+#ifdef HAYLEN_TRANSMISSION
+// The share of the half size of the view, from its edges inward, over which the light that a transmissive surface bends turns at most from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
+const float kHaylenTransmissionEdge = 0.1;
 
 // Where the light that leaves the volume of a transmissive surface meets the scene, as a point, or as a direction with a w of 0: on the plane that faces the camera at the distance whose reciprocal the scene gives, inside the volume where the scene lies closer than the point where the light leaves, as the floor of a pool does, and along the light where nothing lies or the light runs away from the plane. The distance that the light crossed inside the volume comes back in `crossed`.
 vec4 haylen_transmission_hit(vec3 p, vec3 inside, float chord, vec3 exit_point, vec3 leaving, float scene_inverse, out float crossed) {
@@ -1658,13 +1660,18 @@ vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refractio
     return haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, reached, crossed));
 }
 
-// The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view.
-vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level) {
-    vec3 copied = haylen_view_copy_lod(place.xy, level).rgb;
+// The light of the copy of the light of the view at a place from 0 to 1 and a mip level, without the exposure of the view.
+vec3 haylen_copied_light(vec2 place, float level) {
+    vec3 copied = haylen_view_copy_lod(place, level).rgb;
     if (haylen_light_counts.z > 0.5) {
         copied = haylen_expand_light(copied);
     }
-    return mix(haylen_sky_light(p, leaving), copied / haylen_eye.w, place.z);
+    return copied / haylen_eye.w;
+}
+
+// The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view.
+vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level) {
+    return mix(haylen_sky_light(p, leaving), haylen_copied_light(place.xy, level), place.z);
 }
 
 // The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene where it reaches the depth of the G-buffer on its way across the view, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.

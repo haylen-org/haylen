@@ -86,6 +86,12 @@ class Renderer3D final : public graphics::FrameSource {
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
     struct ViewOptions {
         int order = 0;
+
+        // The material whose surfaces the view leaves out, such as the one of a mirror in the view that draws what the mirror shows.
+        std::optional<Material3D> without{};
+
+        // Whether the view draws an image that surfaces of the world read, such as what a mirror shows, so no debug view takes its place and the parts of the world, such as a water whose wakes follow the camera, take no notice of it.
+        bool feedsWorld = false;
     };
 
     // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the triangles that their meshes sent to the GPU in every pass, once for each instance and before the GPU culled any copy, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the decals and the reflection probes alike, the faces of the captures of reflection probes that drew, the instances that the shadow maps drew, once for each map that drew them, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, the bytes of the instances and of the lights sent to the GPU, and the views of two eyes that drew both eyes in one pass of two views.

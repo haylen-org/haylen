@@ -10,6 +10,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Plane3D.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -18,6 +19,10 @@ using haylen::graphics3d::PlanarCamera3D;
 
 int PlanarCamera3DBinding::reflect(lua_State* L) {
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    if (const auto* plane = lua::Userdata::test<haylen::math::Plane3D>(L, 2)) {
+        return pushCamera(L, PlanarCamera3D::reflect(camera, *plane));
+    }
+
     const Camera3D::Screen mirror = readSurface(L, 2);
     return pushCamera(L, PlanarCamera3D::reflect(camera, mirror));
 }

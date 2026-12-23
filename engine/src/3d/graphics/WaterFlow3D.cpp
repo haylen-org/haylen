@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -13,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-void WaterFlow3D::check(const Water3D::Flow& flow) {
+void WaterFlow3D::check(const Water3D::Flow& flow, int maxTextureSize) {
     const auto columns = static_cast<std::size_t>(std::max(flow.columns, 0));
     const bool mapped = !flow.map.empty() || flow.columns != 0;
     const bool rows = columns > 0 && !flow.map.empty() && flow.map.size() % columns == 0;
@@ -21,6 +22,17 @@ void WaterFlow3D::check(const Water3D::Flow& flow) {
     const bool sized = std::isfinite(flow.size.x) && std::isfinite(flow.size.y) && flow.size.x > 0.0F && flow.size.y > 0.0F;
     if (!std::isfinite(flow.velocity.x) || !std::isfinite(flow.velocity.y) || (mapped && (!rows || !flowing || !sized || !flow.center.isFinite()))) {
         throw std::invalid_argument("The flow of the water needs a finite velocity, and a map holds finite velocities that fill rows of \"columns\" each over a finite \"center\" and a \"size\" above zero.");
+    }
+
+    const std::size_t lines = mapped ? flow.map.size() / columns : 0;
+    const auto most = static_cast<std::size_t>(maxTextureSize);
+    if (columns > most || lines > most) {
+        throw std::invalid_argument(std::format("The map of the flow of the water holds {} by {} velocities, more than the {} along a side that a texture of this device holds.", columns, lines, maxTextureSize));
+    }
+
+    const auto fast = std::ranges::find_if(flow.map, [](math::Vec2 each) { return std::max(std::abs(each.x), std::abs(each.y)) > kMaxSpeed; });
+    if (fast != flow.map.end()) {
+        throw std::invalid_argument(std::format("The map of the flow of the water holds velocities of at most {:.0f} meters per second along each axis, not {:.0f}.", kMaxSpeed, std::max(std::abs(fast->x), std::abs(fast->y))));
     }
 }
 

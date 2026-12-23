@@ -946,7 +946,7 @@ end)
 
 ## Parts of plugins
 
-What lives in a render world besides its meshes, lights and decals is a part, a class that derives `graphics3d::RenderWorld3D::Part`, such as a sprite, a text or an emitter of particles. A part adds its mesh instances and lights to the world in `prepare`, before each frame draws, hears of the cameras in `see` and takes everything back in `leave`. A C++ plugin adds parts of its own with `RenderWorld3D::addPart`, and the binding of its class calls `lua::RenderParts3D::add<T>`, so `world:add`, `world:remove` and the hits of rays take it in Lua as they take the parts of the engine.
+What lives in a render world besides its meshes, lights and decals is a part, a class that derives `graphics3d::RenderWorld3D::Part`, such as a sprite, a text or an emitter of particles. A part adds its mesh instances and lights to the world in `prepare`, before each frame draws, hears of the cameras in `see` and takes everything back in `leave`. A part whose surfaces show a view of their own, such as the water that mirrors the world, draws that view in `precede`, which hears each view with one eye right before it joins the frame. A C++ plugin adds parts of its own with `RenderWorld3D::addPart`, and the binding of its class calls `lua::RenderParts3D::add<T>`, so `world:add`, `world:remove` and the hits of rays take it in Lua as they take the parts of the engine.
 
 ## Plugins of any language
 

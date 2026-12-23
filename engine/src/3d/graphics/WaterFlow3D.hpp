@@ -18,8 +18,8 @@ namespace haylen::graphics3d {
 // The current of a `Water3D` on the GPU: its velocity everywhere and the texture of its flow map, which the surface and the wake of the water read.
 class WaterFlow3D final {
   public:
-    // Throws `std::invalid_argument` with a sentence that says what a current takes.
-    static void check(const Water3D::Flow& flow);
+    // Throws `std::invalid_argument` with a sentence that says what a current takes, whose map has at most as many velocities along a side as a texture of the device has texels.
+    static void check(const Water3D::Flow& flow, int maxTextureSize);
 
     WaterFlow3D() = default;
     WaterFlow3D(graphics::Device& device, const Water3D::Flow& flow);
@@ -42,6 +42,9 @@ class WaterFlow3D final {
     }
 
   private:
+    // The fastest velocity in meters per second that a half float of the map holds.
+    static constexpr float kMaxSpeed = 65504.0F;
+
     math::Vec2 velocity{};
     std::optional<graphics::Texture> map;
     std::array<float, 4> place{};

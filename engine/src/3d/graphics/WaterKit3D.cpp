@@ -3,13 +3,14 @@
 #include <format>
 #include <utility>
 
+#include "3d/graphics/DeviceSupport3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
 
-WaterKit3D::WaterKit3D(graphics::Device& device, graphics::FrameComposer& composer, const Shaders3D& shaderPackages) : refusals({findDetailRefusal(device.getGpu().getCapabilities()), findWakeRefusal(device.getGpu().getCapabilities())}), shaders(&shaderPackages) {
+WaterKit3D::WaterKit3D(graphics::Device& device, graphics::FrameComposer& composer, const Shaders3D& shaderPackages) : refusals({findDetailRefusal(device.getGpu().getCapabilities()), findWakeRefusal(device.getGpu().getCapabilities())}), screenRefusal(findScreenRefusal(device.getGpu().getCapabilities())), mirrorRefusal(findMirrorRefusal(device.getGpu().getCapabilities())), maxTextureSize(device.getGpu().getCapabilities().maxImageSize), shaders(&shaderPackages) {
     programs.emplace(device, composer, "waterwaves3d", getNames(), [this] { return shaders->get("waterwaves3d"); });
 }
 
@@ -43,6 +44,30 @@ std::vector<std::string_view> WaterKit3D::getNames() {
     }
 
     return names;
+}
+
+std::string_view WaterKit3D::findScreenRefusal(const gpu::Device::Capabilities& capabilities) {
+    const DeviceSupport3D support(capabilities);
+    if (support.getShadowFormat().has_value() && support.samplesDepth()) {
+        return {};
+    }
+
+    return "The water mirrors the sky alone, since this device draws no surfaces that transmit light, which read the view that the reflections of the screen search. Set \"reflections\" to \"planar\".";
+}
+
+std::string_view WaterKit3D::findMirrorRefusal(const gpu::Device::Capabilities& capabilities) {
+    const gpu::Device::FormatSupport& support = capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float);
+    if (support.blend && support.filter) {
+        return {};
+    }
+
+    return "The water mirrors the sky alone, since this device blends into no texture of half floats that it filters, which holds the light of the world that the water mirrors.";
+}
+
+void WaterKit3D::noteReflections(std::string_view refusal) {
+    if (!std::exchange(noted[static_cast<std::size_t>(Water3D::Feature::Reflections)], true)) {
+        core::Log::warning("{}", refusal);
+    }
 }
 
 void WaterKit3D::noteRefusal(Water3D::Feature feature) {

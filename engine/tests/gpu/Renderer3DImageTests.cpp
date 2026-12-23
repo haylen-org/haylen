@@ -838,7 +838,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     }
 
     // A square sea of water of the engine, `side` meters wide and `cells` cells along each side, double sided, in the world of the test, and its material.
-    graphics3d::Material3D addSea(int cells, float side) {
+    graphics3d::Material3D addSea(int cells, float side, float transmission = 0.0F) {
         graphics3d::MeshData3D gridData;
         for (int row = 0; row <= cells; ++row) {
             for (int column = 0; column <= cells; ++column) {
@@ -856,10 +856,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
             }
         }
 
-        graphics3d::Material3D::Options options{.doubleSided = true};
+        graphics3d::Material3D::Options options{.transmission = transmission, .doubleSided = true};
         options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("water");
         graphics3d::Material3D sea = graphics3d::Material3D::create(options);
-        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
+        lastSea = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}});
         return sea;
     }
 
@@ -901,6 +901,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     graphics3d::Camera3D camera;
     graphics3d::Mesh3D triangle;
     std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
+
+    // The grid of the sea that a test added last.
+    graphics3d::MeshInstance3D lastSea;
 
     // The orbit control that moves the camera in every frame that draws the scene, as an app moves its camera, when a test makes one, and the frames it moved the camera in.
     std::optional<graphics3d::OrbitControl3D> orbit;
@@ -7025,6 +7028,98 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
         EXPECT_EQ(holes, 0) << "from " << side;
         EXPECT_GT(darkest, 0.01F) << "from " << side;
         EXPECT_GT(brightest - darkest, 0.01F) << "The waves shade the water from " << side << ".";
+    }
+}
+
+// Still water shows what stands behind it upside down in each of two views from eyes of their own, by a mirrored view and by a search over the screen, and the dark sky alone without them.
+TEST_P(GpuRenderer3DTest, MirrorsWhatStandsBehindTheWaterInEveryView) {
+    struct Case {
+        graphics3d::Water3D::Reflections reflections;
+        float transmission;
+    };
+
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = box, .materials = {red}, .transform = math::Mat4::compose({0.0F, 1.2F, -3.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+
+    // Both cameras look at the place under the water where the front of the box shows upside down.
+    const math::Vec3 image{0.0F, -1.2F, -2.5F};
+    camera.position = {0.0F, 1.0F, 6.0F};
+    camera.lookAt(image);
+    camera.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
+    graphics3d::Camera3D second = camera;
+    second.position = {1.5F, 1.4F, 6.0F};
+    second.lookAt(image);
+    second.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
+    const auto drawSecond = [&](graphics2d::Renderer2D&) { fixture->engine().getService<haylen::graphics3d::Renderer3D>().render(world, second); };
+
+    const std::array color{0.0F, 0.0F, 0.0F, 1.0F};
+    const std::array foam{1.0F, 1.0F, 1.0F, 10.0F};
+    const std::array calm{0.0F, 0.0F, 1.0F, 0.0F};
+    for (const Case& each : {Case{graphics3d::Water3D::Reflections::Sky, 0.0F}, Case{graphics3d::Water3D::Reflections::Planar, 0.0F}, Case{graphics3d::Water3D::Reflections::Planar, 1.0F}, Case{graphics3d::Water3D::Reflections::Screen, 1.0F}}) {
+        graphics3d::Material3D sea = addSea(4, 40.0F, each.transmission);
+        sea.set("water_color", color);
+        sea.set("water_foam", foam);
+        sea.set("water_surface", calm);
+        const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+        water->setReflections(each.reflections);
+        if (const graphics3d::ViewEffect3D::Support support = water->getSupport(graphics3d::Water3D::Feature::Reflections); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+            EXPECT_FALSE(support.reason.empty());
+            GTEST_SKIP() << support.reason;
+        }
+
+        const graphics::Image shown = readScene(drawSecond);
+        const std::string_view name = core::EnumNames<graphics3d::Water3D::Reflections>::name(each.reflections);
+        for (const int column : {kSize / 4, kSize * 3 / 4}) {
+            const float light = shown.getPixel(column, kSize / 2).getLinear().r;
+            if (each.reflections == graphics3d::Water3D::Reflections::Sky) {
+                EXPECT_LT(light, 0.01F) << name << " at " << column;
+            } else {
+                EXPECT_GT(light, 0.05F) << name << " at " << column;
+            }
+        }
+
+        // A second view from the same eye that looks elsewhere sees past the mirrored world of the first.
+        if (each.reflections == graphics3d::Water3D::Reflections::Planar) {
+            const graphics3d::Camera3D kept = second;
+            second = camera;
+            second.viewport = kept.viewport;
+            camera.lookAt({-6.0F, -1.2F, -2.5F});
+            EXPECT_GT(readScene(drawSecond).getPixel(kSize * 3 / 4, kSize / 2).getLinear().r, 0.05F) << "from the eye of the first view";
+            camera.lookAt(image);
+            second = kept;
+        }
+
+        world->removePart(*water);
+        world->remove(lastSea);
+    }
+}
+
+// From under still water the sky shows only within about 49 degrees of straight up, and past that the surface mirrors the dark depths of the water.
+TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
+    for (const float transmission : {0.0F, 1.0F}) {
+        graphics3d::Material3D sea = addSea(4, 60.0F, transmission);
+        const std::array color{0.0F, 0.02F, 0.02F, 1.0F};
+        const std::array foam{1.0F, 1.0F, 1.0F, 10.0F};
+        const std::array calm{0.0F, 0.0F, 1.0F, 0.0F};
+        sea.set("water_color", color);
+        sea.set("water_foam", foam);
+        sea.set("water_surface", calm);
+        const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+        const graphics3d::LightInstance3D sky = world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = math::Math::kPi});
+        camera.position = {0.0F, -3.0F, 0.0F};
+        // clang-format off
+        const auto readToward = [&](float degrees) {
+            const float angle = degrees * math::Math::kPi / 180.0F;
+            camera.lookAt({3.0F * std::tan(angle), 0.0F, 0.0F});
+            return readLight(readScene(), kSize / 2, kSize / 2);
+        };
+        // clang-format on
+        EXPECT_GT(readToward(30.0F), 0.6F) << "with a transmission of " << transmission;
+        EXPECT_LT(readToward(65.0F), 0.1F) << "with a transmission of " << transmission;
+        world->removePart(*water);
+        world->remove(lastSea);
+        world->removeLight(sky);
     }
 }
 

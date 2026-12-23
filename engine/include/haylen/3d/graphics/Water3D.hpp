@@ -36,10 +36,18 @@ class Water3D final : public RenderWorld3D::Part {
     // The most texels along a side of the square that holds the wakes.
     static constexpr int kMaxWakeSize = 512;
 
-    // The parts of the water that depend on the device: the short waves of a wind and the wakes of what pushes the water.
+    // The parts of the water that depend on the device or on its material: the short waves of a wind, the wakes of what pushes the water, and what it mirrors besides the sky.
     enum class Feature : std::uint8_t {
         Detail,
         Wake,
+        Reflections,
+    };
+
+    // What the water mirrors around the light of the sky and of the reflection probes, which it always takes: nothing more, the opaque surfaces that the view already shows, which costs a search over the screen for each pixel of water that transmits light, or the whole world, drawn once more for each view as still water mirrors it and tilted by the waves.
+    enum class Reflections : std::uint8_t {
+        Sky,
+        Screen,
+        Planar,
     };
 
     // What pushes the water in the world, such as a boat, a duck or a person who wades through it: where it stands, its radius in meters and how deep the water sinks under it in meters. The water rises in a ring around it with foam, and one that comes, moves or leaves sends waves out. What floats on the water of 3D physics keeps to the waves alone.
@@ -87,9 +95,17 @@ class Water3D final : public RenderWorld3D::Part {
 
         // The middle of the square of the wakes in the world, such as the boat of the player, or nothing for the camera of the first view of the world in each frame.
         std::optional<math::Vec3> wakeCenter{};
+
+        // The height of the still water in the world, around which the waves rise and sink and which mirrors the world.
+        float level = 0.0F;
+
+        // What the water mirrors. The size of the planar reflections against the view, from 0.1 to 1, and the layers that they show, such as those without the grass of a shore, count for `Planar` alone.
+        Reflections reflections = Reflections::Sky;
+        float reflectionScale = 0.5F;
+        std::uint32_t reflectionLayers = 0xFFFFFFFFU;
     };
 
-    // Throws `std::invalid_argument` for options without a material of the water surface shader, with both waves and a spectrum, with a detail size other than 0, 64, 128 or 256, a wake size other than 0, 128, 256 or 512 and a foam life, a wake area or a wake life that is not finite and above 0, and for what the setters refuse.
+    // Throws `std::invalid_argument` for options without a material of the water surface shader, with both waves and a spectrum, with a detail size other than 0, 64, 128 or 256, a wake size other than 0, 128, 256 or 512, a reflection scale outside of 0.1 to 1 and a foam life, a wake area or a wake life that is not finite and above 0, and for what the setters refuse.
     Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value);
     ~Water3D() override;
 
@@ -114,11 +130,15 @@ class Water3D final : public RenderWorld3D::Part {
     // Throws `std::invalid_argument` for more than `kMaxExclusions` boxes or a box whose numbers are not finite or whose half extents are not above zero.
     void setExclusions(std::vector<math::Obb3D> value);
 
-    // Throws `std::invalid_argument` for velocities that are not finite and for a map whose velocities fill no rows of its columns or that has no center and no size above zero.
+    // Throws `std::invalid_argument` for velocities that are not finite or above what a half float holds, and for a map whose velocities fill no rows of its columns, that has no center and no size above zero or that is larger than a texture of the device.
     void setFlow(Flow value);
 
     // Throws `std::invalid_argument` for a center that is not finite.
     void setWakeCenter(std::optional<math::Vec3> value);
+
+    // Throws `std::invalid_argument` for a level that is not finite.
+    void setLevel(float value);
+    void setReflections(Reflections value) noexcept;
 
     // The height in meters from trough to crest, the mean of the highest third, of the short waves that the water draws and that the physics does not see, 0 for water without them.
     [[nodiscard]] float getDetailHeight() const noexcept;
@@ -126,6 +146,7 @@ class Water3D final : public RenderWorld3D::Part {
     // How a part of the water runs on this device, with the sentence that says why where it does not run as itself.
     [[nodiscard]] ViewEffect3D::Support getSupport(Feature feature) const;
 
+    void precede(Renderer3D& renderer, const RenderWorld3D::View& view) override;
     void see(const RenderWorld3D::View& view) override;
     void prepare(RenderWorld3D& world) override;
     void shiftOrigin(const math::DVec3& offset) override;
@@ -142,7 +163,11 @@ class Water3D final : public RenderWorld3D::Part {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Water3D::Feature> : EnumTable<haylen::graphics3d::Water3D::Feature> {
-    static constexpr std::array<Entry, 2> kNames{{{"detail", Value::Detail}, {"wake", Value::Wake}}};
+    static constexpr std::array<Entry, 3> kNames{{{"detail", Value::Detail}, {"wake", Value::Wake}, {"reflections", Value::Reflections}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Water3D::Reflections> : EnumTable<haylen::graphics3d::Water3D::Reflections> {
+    static constexpr std::array<Entry, 3> kNames{{{"sky", Value::Sky}, {"screen", Value::Screen}, {"planar", Value::Planar}}};
 };
 
 } // namespace haylen::core

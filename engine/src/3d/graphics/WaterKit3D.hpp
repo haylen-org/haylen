@@ -55,6 +55,22 @@ class WaterKit3D final {
     // Logs the refusal of the part once.
     void noteRefusal(Water3D::Feature feature);
 
+    // The sentences that say why this device draws no water that transmits light, whose view the reflections of the screen search, and no mirrored world, each empty where it does.
+    [[nodiscard]] std::string_view getScreenRefusal() const noexcept {
+        return screenRefusal;
+    }
+    [[nodiscard]] std::string_view getMirrorRefusal() const noexcept {
+        return mirrorRefusal;
+    }
+
+    // Logs why a water mirrors the sky alone, once.
+    void noteReflections(std::string_view refusal);
+
+    // The most texels along a side of a texture of the device.
+    [[nodiscard]] int getMaxTextureSize() const noexcept {
+        return maxTextureSize;
+    }
+
     // Whether the programs compiled. The first call starts the compiles in the background, once the shaders of 3D were read, and a frame whose water waits for them is incomplete. Throws `std::runtime_error` with the sentence of a program that does not compile.
     [[nodiscard]] bool isReady();
 
@@ -82,10 +98,15 @@ class WaterKit3D final {
 
     [[nodiscard]] static std::optional<std::string> findDetailRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::optional<std::string> findWakeRefusal(const gpu::Device::Capabilities& capabilities);
+    [[nodiscard]] static std::string_view findScreenRefusal(const gpu::Device::Capabilities& capabilities);
+    [[nodiscard]] static std::string_view findMirrorRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::vector<std::string_view> getNames();
 
     std::array<std::optional<std::string>, kFeatures> refusals;
     std::array<bool, kFeatures> noted{};
+    std::string_view screenRefusal;
+    std::string_view mirrorRefusal;
+    int maxTextureSize = 0;
     const Shaders3D* shaders = nullptr;
     std::optional<graphics::ComputePrograms> programs;
     bool waiting = false;

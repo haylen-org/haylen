@@ -22,6 +22,29 @@ std::optional<Camera3D> PlanarCamera3D::reflect(const Camera3D& camera, const Ca
     return makeCamera(camera, eye, back, math::Plane3D::fromPoint(frame.normal, frame.origin));
 }
 
+// The mirrored axes of a camera would turn right-handed axes into left-handed ones, so the camera keeps its forward and its up axis, and its right axis and what lies along it turn around.
+std::optional<Camera3D> PlanarCamera3D::reflect(const Camera3D& camera, const math::Plane3D& mirror) {
+    checkEyes(camera);
+    const float distance = mirror.getSignedDistance(camera.position);
+    if (!(distance > 0.0F)) {
+        return std::nullopt;
+    }
+
+    const auto across = [&mirror](math::Vec3 point) { return point - mirror.normal * (2.0F * mirror.getSignedDistance(point)); };
+    Camera3D result = camera;
+    result.position = across(camera.position);
+    result.lookAt(across(camera.position + camera.getForward()), across(camera.position + camera.getUp()) - result.position);
+    result.edges.left = -camera.edges.right;
+    result.edges.right = -camera.edges.left;
+    if (camera.projection == Camera3D::Projection::Screen) {
+        const Camera3D::Screen& screen = camera.screen;
+        result.screen = {.lowerLeft = across(screen.lowerRight), .lowerRight = across(screen.lowerLeft), .upperLeft = across(screen.upperLeft + screen.lowerRight - screen.lowerLeft)};
+    }
+
+    startAtPlane(result, mirror);
+    return result;
+}
+
 // A point at a depth behind the surface shows at that depth over the index for a view straight onto the surface, and an eye moved away from the surface to its distance times the index sees each point there.
 std::optional<Camera3D> PlanarCamera3D::refract(const Camera3D& camera, const Camera3D::Screen& surface, float indexOfRefraction) {
     if (!(std::isfinite(indexOfRefraction) && indexOfRefraction > 0.0F)) {
@@ -79,6 +102,10 @@ void PlanarCamera3D::checkCamera(const Camera3D& camera) {
         throw std::invalid_argument("A camera that looks into a mirror, a refractor or a portal must have a perspective, since the view through the surface starts from its eye.");
     }
 
+    checkEyes(camera);
+}
+
+void PlanarCamera3D::checkEyes(const Camera3D& camera) {
     if (camera.stereo) {
         throw std::invalid_argument("A camera with two eyes cannot look into a mirror, a refractor or a portal. Give each eye a camera of its own at the position of that eye.");
     }
@@ -90,14 +117,18 @@ Camera3D PlanarCamera3D::makeCamera(const Camera3D& camera, math::Vec3 eye, cons
     result.screen = screen;
     result.position = eye;
     result.rotation = result.getOrientation();
-    result.obliquePlane = obliquePlane;
-    result.effects.clear();
-    result.pathTracing.reset();
-    result.logarithmicDepth = false;
-    result.jitter = {};
-    result.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
-    result.scissor.reset();
+    startAtPlane(result, obliquePlane);
     return result;
+}
+
+void PlanarCamera3D::startAtPlane(Camera3D& camera, const math::Plane3D& obliquePlane) {
+    camera.obliquePlane = obliquePlane;
+    camera.effects.clear();
+    camera.pathTracing.reset();
+    camera.logarithmicDepth = false;
+    camera.jitter = {};
+    camera.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
+    camera.scissor.reset();
 }
 
 } // namespace haylen::graphics3d

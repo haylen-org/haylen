@@ -1952,6 +1952,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/WaterDetail3D.cpp
     src/3d/graphics/WaterFlow3D.cpp
     src/3d/graphics/WaterKit3D.cpp
+    src/3d/graphics/WaterMirror3D.cpp
     src/3d/graphics/WaterUniforms3D.cpp
     src/3d/graphics/WaterWake3D.cpp
     src/3d/graphics/WorldInspector3D.cpp

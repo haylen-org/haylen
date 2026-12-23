@@ -4,12 +4,14 @@
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "3d/graphics/WaterDetail3D.hpp"
 #include "3d/graphics/WaterFlow3D.hpp"
 #include "3d/graphics/WaterKit3D.hpp"
+#include "3d/graphics/WaterMirror3D.hpp"
 #include "3d/graphics/WaterUniforms3D.hpp"
 #include "3d/graphics/WaterWake3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -28,10 +30,17 @@ struct Water3D::State {
     void moveWake(double seconds);
     void writeWake();
 
+    // Tells the shader what the water mirrors, with the views of the frame that see the world mirrored.
+    void writeReflections();
+
+    // The sentence that says why the water mirrors the sky alone though the options ask for more, or an empty one.
+    [[nodiscard]] std::string_view findReflectionRefusal() const noexcept;
+
     std::shared_ptr<WaterKit3D> kit;
     Options options;
     std::unique_ptr<WaterDetail3D> detail;
     std::unique_ptr<WaterWake3D> wake;
+    std::unique_ptr<WaterMirror3D> mirror;
     WaterFlow3D flow;
 
     // The frame that the water moved in last, the time that it showed then, and the times that its uniforms hold.
@@ -42,7 +51,11 @@ struct Water3D::State {
     // Where the camera of the first view of the frame stood, the frame of that view, and whether a frame showed the water before anything pushed it.
     math::Vec3 viewer{};
     std::optional<std::uint64_t> seen;
+
+    // The frame whose views the mirror draws.
+    std::optional<std::uint64_t> mirrored;
     bool settled = false;
+    std::array<float, 4> reflectionWritten{};
     bool wakeWritten = false;
     bool detailWritten = false;
     bool flowChanged = true;
@@ -76,6 +89,10 @@ Water3D::Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value) : state(s
         throw std::invalid_argument("The \"wakeArea\" of the water must be a finite number of meters above 0, and the \"wakeLife\" of seconds above 0.");
     }
 
+    if (!std::isfinite(value.reflectionScale) || value.reflectionScale < 0.1F || value.reflectionScale > 1.0F) {
+        throw std::invalid_argument("The \"reflectionScale\" of the water must be a number from 0.1 to 1.");
+    }
+
     WaterUniforms3D::checkShader(*value.material);
     state->kit = std::move(sharedKit);
     state->options.material = std::move(value.material);
@@ -84,6 +101,8 @@ Water3D::Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value) : state(s
     state->options.wakeSize = side;
     state->options.wakeArea = value.wakeArea;
     state->options.wakeLife = value.wakeLife;
+    state->options.reflectionScale = value.reflectionScale;
+    state->options.reflectionLayers = value.reflectionLayers;
     setWaves(std::move(value.waves));
     if (value.spectrum) {
         setSpectrum(std::move(value.spectrum));
@@ -95,6 +114,8 @@ Water3D::Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value) : state(s
     setExclusions(std::move(value.exclusions));
     setFlow(std::move(value.flow));
     setWakeCenter(value.wakeCenter);
+    setLevel(value.level);
+    setReflections(value.reflections);
 }
 
 Water3D::~Water3D() = default;
@@ -152,7 +173,7 @@ void Water3D::setExclusions(std::vector<math::Obb3D> value) {
 }
 
 void Water3D::setFlow(Flow value) {
-    WaterFlow3D::check(value);
+    WaterFlow3D::check(value, state->kit->getMaxTextureSize());
     state->options.flow = std::move(value);
     state->flowChanged = true;
 }
@@ -165,6 +186,22 @@ void Water3D::setWakeCenter(std::optional<math::Vec3> value) {
     state->options.wakeCenter = value;
 }
 
+void Water3D::setLevel(float value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("The \"level\" of the water must be a finite height.");
+    }
+
+    state->options.level = value;
+}
+
+void Water3D::setReflections(Reflections value) noexcept {
+    state->options.reflections = value;
+    if (value != Reflections::Planar && state->mirror) {
+        state->mirror.reset();
+        state->options.material->setTexture("water_mirror", {});
+    }
+}
+
 float Water3D::getDetailHeight() const noexcept {
     const Options& options = state->options;
     const bool draws = options.spectrum && options.detailSize > 0 && !state->kit->getRefusal(Feature::Detail);
@@ -172,6 +209,11 @@ float Water3D::getDetailHeight() const noexcept {
 }
 
 ViewEffect3D::Support Water3D::getSupport(Feature feature) const {
+    if (feature == Feature::Reflections) {
+        const std::string_view refusal = state->findReflectionRefusal();
+        return refusal.empty() ? ViewEffect3D::Support{} : ViewEffect3D::Support{.state = ViewEffect3D::Support::State::Unsupported, .reason = std::string(refusal)};
+    }
+
     if (const std::optional<std::string>& refusal = state->kit->getRefusal(feature)) {
         return {.state = ViewEffect3D::Support::State::Fallback, .reason = *refusal};
     }
@@ -265,6 +307,62 @@ void Water3D::State::writeWake() {
     }
 }
 
+std::string_view Water3D::State::findReflectionRefusal() const noexcept {
+    switch (options.reflections) {
+    case Reflections::Sky:
+        break;
+    case Reflections::Screen:
+        if (options.material->getOptions().transmission > 0.0F) {
+            return kit->getScreenRefusal();
+        }
+
+        return "The water mirrors the sky alone, since only a material with a \"transmission\" above 0 reads the view that the reflections of the screen search. Give the material of the water a transmission, or set \"reflections\" to \"planar\".";
+    case Reflections::Planar:
+        return kit->getMirrorRefusal();
+    }
+
+    return {};
+}
+
+void Water3D::State::writeReflections() {
+    const std::string_view refusal = findReflectionRefusal();
+    if (!refusal.empty()) {
+        kit->noteReflections(refusal);
+    }
+
+    // A mirror that no view of the frame drew keeps the views of an earlier frame, which this one leaves out.
+    const bool current = mirror && mirrored == kit->getPrograms().getFrame() && mirror->getViews() > 0;
+    if (current) {
+        options.material->setTexture("water_mirror", mirror->getTarget().getTexture());
+        options.material->set("water_mirrors", mirror->getRows());
+    }
+
+    const auto mirrors = static_cast<float>(refusal.empty() ? options.reflections : Reflections::Sky);
+    const std::array<float, 4> values{mirrors, current ? static_cast<float>(mirror->getViews()) : 0.0F, 0.0F, 0.0F};
+    if (reflectionWritten != values) {
+        options.material->set("water_reflection", values);
+        reflectionWritten = values;
+    }
+}
+
+void Water3D::precede(Renderer3D& renderer, const RenderWorld3D::View& view) {
+    const Options& options = state->options;
+    if (!state->kit->isRunning() || options.reflections != Reflections::Planar || !state->kit->getMirrorRefusal().empty()) {
+        return;
+    }
+
+    if (!state->mirror) {
+        state->mirror = std::make_unique<WaterMirror3D>(state->kit->getPrograms().getDevice(), state->kit->getPrograms().getComposer());
+    }
+
+    const std::uint64_t frame = state->kit->getPrograms().getFrame();
+    if (std::exchange(state->mirrored, frame) != frame) {
+        state->mirror->begin();
+    }
+
+    state->mirror->draw(renderer, view, {.level = options.level, .depth = options.waves.getMaxHeight(), .scale = options.reflectionScale, .layers = options.reflectionLayers, .water = *options.material});
+}
+
 void Water3D::see(const RenderWorld3D::View& view) {
     if (!state->kit->isRunning()) {
         return;
@@ -294,6 +392,7 @@ void Water3D::prepare(RenderWorld3D& world) {
 
     state->moveWake(times.first - times.second);
     state->writeWake();
+    state->writeReflections();
     if (state->changed || state->written != times) {
         WaterUniforms3D::writeWaves(*state->options.material, options.waves, static_cast<float>(times.first), static_cast<float>(times.second), options.origin);
         state->written = times;
@@ -326,6 +425,7 @@ void Water3D::shiftOrigin(const math::DVec3& offset) {
         options.wakeCenter = offset.rebase(*options.wakeCenter);
     }
 
+    options.level = offset.rebase(math::Vec3{0.0F, options.level, 0.0F}).y;
     state->viewer = offset.rebase(state->viewer);
     state->flowChanged = true;
     state->changed = true;

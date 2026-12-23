@@ -587,6 +587,9 @@ struct Renderer3D::State {
         // The order of a view that shows one picture of its world on the screen, which the parts of the world hear.
         std::optional<int> order{};
 
+        // The number of a view that the app draws with one eye among those of the frame, from 1, by which the surface shaders know it, or 0 for any other view.
+        std::uint32_t number = 0;
+
         // The point that the viewer of a view of a group sees from, the middle of the views of the group, or nothing for the position of the camera.
         std::optional<math::Vec3> viewer{};
 
@@ -607,6 +610,9 @@ struct Renderer3D::State {
 
         // Whether the view draws an image that the world reads, such as a sky, which no debug view takes the place of.
         bool feedsWorld = false;
+
+        // The identity of the material whose surfaces the view leaves out, or 0 for none.
+        std::uint32_t without = 0;
 
         // The face of the capture of a reflection probe that the view draws, which reads the light of no probe itself.
         std::optional<std::size_t> probeFace{};
@@ -1053,6 +1059,9 @@ struct Renderer3D::State {
 
         // The draws of a view that picks, one for each surface of its job in their order.
         bool picks = false;
+
+        // The identity of the material whose surfaces the view leaves out, or 0 for none.
+        std::uint32_t without = 0;
         std::vector<Draw> pickDraws;
 
         // The draws of the casters of depth and of the transparent casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
@@ -1247,10 +1256,11 @@ struct Renderer3D::State {
         std::uint64_t digest = 0;
         std::uint64_t previousDigest = 0;
 
-        // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of spot and point lights, its projection without a jitter, which plans those of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares.
+        // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of spot and point lights, its projection without a jitter, which plans those of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares. The number is the one of its sight.
         ViewTile3D tile;
         math::Mat4 planningViewProjection;
         math::Mat4 planningProjection;
+        std::uint32_t number = 0;
         std::uint64_t capture = 0;
         std::uint64_t tileFrame = 0;
         graphics::RenderTarget lockedExposure;
@@ -2042,6 +2052,7 @@ struct Renderer3D::State {
     };
 
     [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect2D& destination);
+    [[nodiscard]] static std::uint32_t getWithout(const ViewOptions& options) noexcept;
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static float findScale(const Camera3D& camera, int height) noexcept;
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
@@ -2440,8 +2451,8 @@ struct Renderer3D::State {
     void recordTargetDepth(const View& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
     [[nodiscard]] TransitionImageRows getTransitionRows(const graphics::RenderTarget& image);
     void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
-    void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, std::optional<int> order);
-    void drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, std::optional<int> order);
+    void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, const ViewOptions& options);
+    void drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, const ViewOptions& options);
     void compositeLens(const LensDraw& draw, const graphics::FramePass& pass);
     [[nodiscard]] static std::array<float, 4> makeTangents(const Camera3D::Edges& edges) noexcept;
 
@@ -2594,6 +2605,7 @@ struct Renderer3D::State {
     gpu::Device::Sampler linearSampler{};
     std::vector<View> views;
     std::size_t viewCount = 0;
+    std::uint32_t numberedViews = 0;
 
     // The active view of each world that the last frame showed, which leaves with the next frame.
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
@@ -3468,11 +3480,18 @@ void Renderer3D::State::forgetParameters() noexcept {
     parameterBytes.clear();
 }
 
+// A texture past the slots with a sampler of their own, which only surfaces of the engine declare, reads through a sampler of the view.
 void Renderer3D::State::bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const {
     const graphics::Shader& shader = material.getOptions().shader;
     for (const graphics::Shader::TextureSlot& slot : shader.getTextures()) {
         const graphics::Texture texture = material.getTextureAt(slot.slot);
-        bindTexture(bindings, static_cast<std::size_t>(slot.slot), texture.isValid() ? texture : device.getWhiteTexture(slot.type));
+        const graphics::Texture& bound = texture.isValid() ? texture : device.getWhiteTexture(slot.type);
+        const auto place = static_cast<std::size_t>(slot.slot);
+        if (place < bindings.samplers.size()) {
+            bindTexture(bindings, place, bound);
+        } else {
+            bindings.textures[place] = bound.getResource()->getImage();
+        }
     }
 }
 
@@ -5686,6 +5705,10 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
+        if (material.getId() == view.without) {
+            continue;
+        }
+
         const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
         listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
     }
@@ -5704,7 +5727,8 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
 
         const Queue queue = taken.overlay ? Queue::Overlay : getDrawQueue(taken.material);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            if (!taken.tags.empty() && !sharesTag(getMaterial(materials, submeshes[submesh].material).getOptions().tags, taken.tags)) {
+            const Material3D& material = getMaterial(materials, submeshes[submesh].material);
+            if (material.getId() == view.without || (!taken.tags.empty() && !sharesTag(material.getOptions().tags, taken.tags))) {
                 continue;
             }
 
@@ -6844,7 +6868,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     }
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
-    block.screen = {occludes ? 1.0F : 0.0F, static_cast<float>(view.decals.size()), 0.0F, 0.0F};
+    block.screen = {occludes ? 1.0F : 0.0F, static_cast<float>(view.decals.size()), 0.0F, static_cast<float>(view.number)};
     block.environment = {};
     block.environmentTurn = getSkyTurn(math::Quat::identity());
     block.irradiance = {};
@@ -9451,18 +9475,18 @@ std::array<float, 4> Renderer3D::State::makeTangents(const Camera3D::Edges& edge
 }
 
 // The first eye takes the left half of the view, and each eye joins the frame as a view of an image of its own and an entry that bends the image against its lens.
-void Renderer3D::State::drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, std::optional<int> order) {
+void Renderer3D::State::drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, const ViewOptions& options) {
     const math::Rect2D& area = placed.area;
     const math::Rect2D shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
     const math::Rect2D first{area.x, area.y, std::round(area.width * 0.5F), area.height};
     const math::Rect2D second{first.getRight(), area.y, std::max(1.0F, area.width - first.width), area.height};
     const bool swapped = camera.stereo->swapEyes;
-    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Right : Camera3D::Eye::Left, placed, {.area = first, .scissor = shown}, order);
-    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Left : Camera3D::Eye::Right, placed, {.area = second, .scissor = shown}, order);
+    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Right : Camera3D::Eye::Left, placed, {.area = first, .scissor = shown}, options);
+    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Left : Camera3D::Eye::Right, placed, {.area = second, .scissor = shown}, options);
 }
 
 // The image of an eye holds a pixel for each pixel of the display at the center of the lens, where the eye looks most and the lens magnifies least.
-void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, std::optional<int> order) {
+void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, const ViewOptions& options) {
     const Camera3D::Lenses& viewer = camera.stereo->lenses;
     const float aspect = placed.size.x / placed.size.y;
     draw.block.display = makeTangents(viewer.getDisplayEdges(eye, aspect));
@@ -9488,14 +9512,14 @@ void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<Ren
     through.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     through.scissor.reset();
     const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
-    const Sight sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye};
+    const Sight sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = getWithout(options)};
     composer.beginCapture(image, math::Color::black());
     composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt);
     composer.endCapture();
 
     draw.image = image;
     lenses.push_back(std::move(draw));
-    composer.addEntry(renderer, kLensEntry + index, order);
+    composer.addEntry(renderer, kLensEntry + index, options.order);
 }
 
 void Renderer3D::State::compositeLens(const LensDraw& draw, const graphics::FramePass& pass) {
@@ -11781,6 +11805,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.cuts = camera.cuts;
     view.capture = sight.capture;
     view.settling = false;
+    view.number = sight.number;
     view.cells = sight.cells;
     view.onScreen = onScreen;
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
@@ -11794,6 +11819,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.prepares = sight.prepares;
     view.picks = sight.picks;
     view.feedsWorld = sight.feedsWorld;
+    view.without = sight.without;
     view.probeFace = sight.probeFace;
     view.grouped = sight.group != nullptr;
     view.leader = sight.leader.value_or(viewCount);
@@ -11950,6 +11976,10 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
     // A debug view draws one sample in each pixel, so the edges of its surfaces mix no values.
     const bool shows = debugView != DebugView3D::None || camera.debugView != DebugView3D::None;
     return Placement{.area = area, .size = size, .format = format, .samples = shows ? 1 : samples};
+}
+
+std::uint32_t Renderer3D::State::getWithout(const ViewOptions& options) noexcept {
+    return options.without ? options.without->getId() : 0;
 }
 
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
@@ -13296,10 +13326,29 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     }
 
     if (!camera.stereo) {
+        const bool onScreen = current.composer.getCurrentDestination() == 0;
+        const std::uint32_t number = options.feedsWorld ? 0U : ++current.numberedViews;
+        if (!options.feedsWorld) {
+            const math::Rect2D shown = onScreen ? current.composer.getViewport().getVisibleRect() : destination;
+            world->precedeParts(*this, {.world = world, .camera = camera, .destination = shown, .pixels = size, .viewer = camera.position, .screenOrder = onScreen ? std::optional(options.order) : std::nullopt, .number = number});
+        }
+
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
-        const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area, .order = options.order};
+        const State::Sight sight{
+            .camera = &camera,
+            .position = camera.position,
+            .width = static_cast<int>(size.x),
+            .height = static_cast<int>(size.y),
+            .viewMatrix = camera.getViewMatrix(),
+            .projection = projection,
+            .area = area,
+            .order = options.order,
+            .number = number,
+            .feedsWorld = options.feedsWorld,
+            .without = State::getWithout(options),
+        };
         current.composer.addEntry(*this, current.addView(world, sight, destination, samples, format), options.order);
-        if (current.composer.getCurrentDestination() == 0) {
+        if (onScreen) {
             current.offerPicks(*world, camera, options.order);
         }
 
@@ -13311,6 +13360,10 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     const Camera3D::Eye secondEye = stereo.swapEyes ? Camera3D::Eye::Left : Camera3D::Eye::Right;
     State::Sight first = State::seeEye(camera, firstEye, area, size, current.depth);
     State::Sight second = State::seeEye(camera, secondEye, area, size, current.depth);
+    first.feedsWorld = options.feedsWorld;
+    first.without = State::getWithout(options);
+    second.feedsWorld = first.feedsWorld;
+    second.without = first.without;
     switch (stereo.layout) {
     case Camera3D::StereoLayout::SideBySide:
         first.area.width = std::round(area.width * 0.5F);
@@ -13335,7 +13388,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         second.parity = 1;
         break;
     case Camera3D::StereoLayout::Lenses:
-        current.drawLenses(*this, world, camera, *placed, destination, options.order);
+        current.drawLenses(*this, world, camera, *placed, destination, options);
         return;
     }
 
@@ -13544,7 +13597,7 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
         const Camera3D& subcamera = *subcameras[index];
         const State::Placement& placed = *placements[index];
         const math::Mat4 projection = subcamera.getProjectionMatrix(placed.size, current.depth.depthRange, current.depth.reversedDepth);
-        const State::Sight sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .group = &group, .groupProjection = groupProjection, .leader = leader};
+        const State::Sight sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .feedsWorld = options.feedsWorld, .without = State::getWithout(options), .group = &group, .groupProjection = groupProjection, .leader = leader};
         const std::size_t view = current.addView(world, sight, destination, placed.samples, placed.format);
         current.composer.addEntry(*this, view, options.order);
         leader = leader.value_or(view);
@@ -14949,6 +15002,7 @@ void Renderer3D::endFrame() noexcept {
 
     debugDraw.finishFrame();
     current.viewCount = 0;
+    current.numberedViews = 0;
     current.waitingCells.clear();
     current.eyePairs.clear();
     current.depthTargets.clear();

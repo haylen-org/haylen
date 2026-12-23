@@ -120,7 +120,13 @@ haylen::graphics3d::Renderer3D::ViewOptions Graphics3DBinding::readViewOptions(l
     luaL_checktype(L, index, LUA_TTABLE);
     // clang-format off
     lua::Table::readFields(L, index, kViewFields, {}, [L, &options](std::string_view key) {
-        lua::Table::readValue(L, key, options.order);
+        if (key == "order") {
+            lua::Table::readValue(L, key, options.order);
+        } else if (key == "feedsWorld") {
+            lua::Table::readValue(L, key, options.feedsWorld);
+        } else {
+            options.without = lua::Userdata::check<haylen::graphics3d::Material3D>(L, -1);
+        }
     });
     // clang-format on
     return options;

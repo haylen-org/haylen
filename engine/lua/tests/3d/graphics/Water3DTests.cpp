@@ -40,11 +40,16 @@ TEST_F(Water3DTest, KeepsWhatItsOptionsAndItsPropertiesSay) {
             wakeArea = 12,
             wakeLife = 3,
             wakeCenter = m.vec3(7, 0, 0),
+            level = 2,
+            reflections = 'planar',
+            reflectionScale = 0.25,
+            reflectionLayers = 3,
         })
         local pusher = water.pushers[1]
         return string.format('%s %d %g %g %g %g %g %g %d %g %s', water.material == material, water.waves.waveCount, water.time, water.origin.x, pusher.center.z, pusher.radius, pusher.depth, water.exclusions[1].center.y, water.detailSize, water.foamLife, water.valid)
             .. string.format(' %g %g %d %g %g %d %g %g %g', water.flow.velocity.x, water.flow.map[4], water.flow.columns, water.flow.center.z, water.flow.size.y, water.wakeSize, water.wakeArea, water.wakeLife, water.wakeCenter.x)
-    )"), "true 1 3 4 6 2 0.1 2 64 4 true 1 2 2 2 4 128 12 3 7");
+            .. string.format(' %g %s %g %d', water.level, water.reflections, water.reflectionScale, water.reflectionLayers)
+    )"), "true 1 3 4 6 2 0.1 2 64 4 true 1 2 2 2 4 128 12 3 7 2 planar 0.25 3");
     EXPECT_EQ(fixture.lua(R"(
         local water = world:addWater({material = material, waves = {{wavelength = 10}}})
         water.spectrum = {windSpeed = 10}
@@ -61,6 +66,12 @@ TEST_F(Water3DTest, KeepsWhatItsOptionsAndItsPropertiesSay) {
     // clang-format on
 }
 
+// Only water that transmits light searches the screen for its reflections, so other water says why it mirrors the sky alone.
+TEST_F(Water3DTest, TellsWhyTheWaterMirrorsTheSkyAlone) {
+    EXPECT_EQ(fixture.lua("water = world:addWater({material = material}) return water:support().reflections.state"), "supported");
+    EXPECT_EQ(fixture.lua("water.reflections = 'screen' local reflections = water:support().reflections return reflections.state .. ' ' .. tostring(reflections.reason:find('only a material with a \"transmission\" above 0', 1, true) ~= nil)"), "unsupported true");
+}
+
 // An app reads whether the device draws the wakes and the short waves of a wind, and how high those are where it does, which floating bodies do not follow.
 TEST_F(Water3DTest, TellsWhatTheDeviceDrawsOfTheWater) {
     EXPECT_EQ(fixture.lua("local water = world:addWater({material = material, spectrum = m.waveSpectrum3d()}) local detail = water:support().detail return tostring((detail.state == 'supported') == (water.detailHeight > 0) and (detail.state == 'supported') == (detail.reason == ''))"), "true");
@@ -75,6 +86,7 @@ TEST_F(Water3DTest, RefusesWhatIsNotWater) {
     EXPECT_NE(fixture.lua("world:addWater({material = material, wakeSize = 100})").find("The \"wakeSize\" of the water is 128, 256 or 512 texels, or 0 for water without wakes, not 100."), std::string::npos);
     EXPECT_NE(fixture.lua("world:addWater({material = material, flow = {map = {1, 2, 3}, columns = 1, size = {1, 1}}})").find("takes two numbers for each place"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addWater({material = material, flow = {map = {1, 2, 3, 4, 5, 6}, columns = 2, size = {1, 1}}})").find("a map holds finite velocities that fill rows of \"columns\" each"), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addWater({material = material, reflectionScale = 2})").find("The \"reflectionScale\" of the water must be a number from 0.1 to 1."), std::string::npos);
     EXPECT_NE(fixture.lua("world:addWater({material = material, waters = 1})").find("Unknown option \"waters\"."), std::string::npos);
 }
 

@@ -584,6 +584,18 @@ class Render3DBenchmark final {
         };
         // clang-format on
         frames.measure("3D water over a bank, the short waves of a wind", blow);
+
+        // The water that transmits light draws once for each reflection, so the differences are what the search over the screen and the mirrored view cost.
+        water->setWaves(waves);
+        options.softDistance = 0.0F;
+        options.alphaMode = graphics3d::Material3D::AlphaMode::Opaque;
+        options.transmission = 1.0F;
+        sea.setOptions(options);
+        sea.set("water_transmission", std::array{0.85F, 1.5F, 4.0F, 0.0F});
+        for (const graphics3d::Water3D::Reflections reflections : {graphics3d::Water3D::Reflections::Sky, graphics3d::Water3D::Reflections::Screen, graphics3d::Water3D::Reflections::Planar}) {
+            water->setReflections(reflections);
+            frames.measure(std::format("3D water over a bank, clear, {} reflections", core::EnumNames<graphics3d::Water3D::Reflections>::name(reflections)), draw);
+        }
     }
 
     // A 3D view of a hill of a quarter of a million gaussian splats of degree 1 and then of a million, each once with a camera that stays, whose order lasts, and once with one that goes around the hill, whose splats sort again in every frame, so the difference is what the sort costs, on the GPU where compute programs run and on the task pool elsewhere.

@@ -27,7 +27,7 @@ class Graphics3DBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 1> kViewFields{"order"};
+    static constexpr std::array<std::string_view, 3> kViewFields{"order", "without", "feedsWorld"};
     static constexpr std::array<std::string_view, 5> kSessionFields{"order", "mirror", "cameraImage", "lightEstimate", "depthOcclusion"};
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};

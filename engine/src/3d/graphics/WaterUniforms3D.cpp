@@ -16,7 +16,7 @@ namespace haylen::graphics3d {
 
 void WaterUniforms3D::checkShader(const Material3D& material) {
     const graphics::Shader& shader = material.getOptions().shader;
-    const std::array<std::string_view, 13> names{"water_waves", "water_count", "water_pushers", "water_surface", "water_ripples", "water_cells", "water_exclusions", "water_detail", "water_cascades", "water_layers", "water_wake", "water_flow", "water_flow_place"};
+    const std::array<std::string_view, 15> names{"water_waves", "water_count", "water_pushers", "water_surface", "water_ripples", "water_cells", "water_exclusions", "water_detail", "water_cascades", "water_layers", "water_wake", "water_flow", "water_flow_place", "water_reflection", "water_mirrors"};
     if (!shader.isValid() || std::ranges::any_of(names, [&shader](std::string_view name) { return shader.findUniform(name) == nullptr; })) {
         throw std::invalid_argument("The water of a world needs a material with the water surface shader of \"graphics3d.surfaceShader\", such as the one that \"graphics3d.newMaterial\" makes with the preset \"water\".");
     }

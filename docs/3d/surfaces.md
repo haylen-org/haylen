@@ -135,6 +135,7 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `retroreflection` | `float` | `0` | The share of the reflection of the base that goes back toward the light, from 0 to 1, as the `retroreflection` of a material describes it. |
 | `subsurface`, `subsurface_color`, `subsurface_radius`, `subsurface_anisotropy` | `float`, `vec3`, `vec3`, `float` | `0`, white, `(0.01, 0.005, 0.0025)`, `0` | The share of the diffuse light that scatters under the surface, the color it takes times the base color, how far in meters each color wanders, and how the light that passes through turns, as the [layers of materials](materials.md#layers-of-materials) describe. The light behind the surface crosses its `thickness` at least. |
 | `baked_light` | `vec4` | zero | The light from every side that a light map baked for the point in linear light, in the same units as the light of an ambient light, and in its alpha the share of the light of the ambient and hemisphere lights that it takes the place of, as the [light map of a material](materials.md#relief-details-and-baked-light) does. |
+| `reflection` | `vec4` | zero | The light in linear light that the surface mirrors, and in its alpha the share of the sky, the reflection probes and the reflections of the screen that it takes the place of, such as what `haylen_scene_reflection` finds. The roughness and the Fresnel term weigh it as they weigh the sky. |
 
 The fields from `specular` to `subsurface_anisotropy` are the [layers of a material](materials.md#layers-of-materials), which the lights reflect only in the variants of `extensions`, while `dispersion` splits the light of the transmissive pass. A surface hook sets the layers it draws, and the renderer picks a variant of `extensions` for every lit draw of a surface shader whose `@variants surface3d` lines take it, such as `@variants surface3d (lit) (extensions) [normal|normal tangent] [uv] [shadows] [occlusion] [logdepth]`, while the variants that the contract declares for a source without lines of its own leave the layers out, so its package stays small.
 
@@ -443,6 +444,7 @@ A hook can read what the opaque surfaces of its view drew behind each pixel, whi
 | `vec3 haylen_scene_normal()` | `soft` | The normal in the world of the opaque surface behind the pixel. |
 | `vec2 haylen_scene_place()` | `transmission` | The place of the pixel on the view, from 0 at the top-left corner to 1 at the bottom-right one. |
 | `vec3 haylen_scene_color(vec2 place)` | `transmission` | The light of the view behind the surface at a place, in linear light. |
+| `vec4 haylen_scene_reflection(vec3 point, vec3 direction, float reach, float roughness)` | `transmission` | The light of the opaque scene that a ray from a point of the world meets within a reach in meters, blurred by the roughness, for the field `reflection`. Its alpha is 0 where the ray leaves the view or meets nothing that the view shows. |
 
 A blended surface with `softDistance` reads the distance and the normal, as a decal that follows the ground behind it does, and a transmissive surface reads the distance and the light behind it, as a heat haze that shifts the scene does.
 
@@ -827,6 +829,30 @@ local field = physics:addForceField({kind = 'buoyancy', position = {0, -10, 0}, 
 The water draws the 16 longest waves of the wind and adds the shorter ones on the GPU, with three squares of waves of different lengths that repeat without a pattern that shows. Their crests foam where they break, and the foam fades over the `foamLife` of the water. The floating bodies of the physics follow the 16 long waves alone, since the short ones live only on the GPU. The property `detailHeight` of the water tells how high those short waves are, about 6 centimeters in a light breeze of 4 meters per second, 25 at 8 and 57 in a gale of 20.
 
 The short waves need a device with compute programs that write images of half floats. Elsewhere, such as in WebGL2, the water draws the long waves with the ripples of its material, `water:support()` answers `fallback` for `detail` with the reason, and the log says it once. The option `detailSize` gives the texels along each square, 256 by default, 128 for a phone, 64 for a distant lake and 0 for the long waves alone. The squares take about 19 MB of the memory of the GPU at 256 texels, 4.7 MB at 128 and 1.2 MB at 64. A sea whose time stands still computes nothing.
+
+#### Reflections
+
+Water mirrors the light of the sky and of the [reflection probes](reflection-probes.md) by itself. A pier, a cliff or a boat shows in the water once the property `reflections` asks for more:
+
+| `reflections` | What the water mirrors | What it costs | Where it runs |
+| --- | --- | --- | --- |
+| `'sky'`, the default | The sky and the reflection probes. | Nothing more. | Everywhere. |
+| `'screen'` | Also the opaque surfaces that the view already shows. What stands outside the view or hides behind something is missing, and the sky takes its place. | A search of up to 32 steps over the screen for each pixel of water. | On water that transmits light, a material with a `transmission` above 0. |
+| `'planar'` | The whole world, as still water mirrors it, tilted by the waves. | The world draws once more for each view, at the `reflectionScale` of its size. | On every device that blends into textures of half floats and filters them. |
+
+A lake with a village on its shore looks best with `'planar'`, and an open sea with a few boats does well with `'screen'` or `'sky'`. The `reflectionScale`, 0.5 by default, makes the mirrored view smaller, and `reflectionLayers` holds the bits of the layers that it draws, such as 1 for the first layer alone while the grass of the shore stands in the second. The mirrored view leaves the water itself out and draws without the effects of the screen.
+
+```lua
+local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), transmission = 1})
+surface:set('water_transmission', {0.85, 1.5, 4, 0})
+local lake = world:addWater({material = surface, waves = waves, level = 12, reflections = 'planar', reflectionScale = 0.5, reflectionLayers = 1})
+```
+
+The property `level` is the height of the still water in the world, around which the waves rise and sink. The planar reflections mirror the world at that height, so give the water the height of its grid. Up to 4 views of a frame see planar reflections, such as the halves of a split screen, and further ones mirror the sky. The eyes of a stereo camera, of a headset and of a group camera mirror the sky too, since one mirrored view fits one eye. Water that cannot mirror what it was asked to mirrors the sky, `water:support()` answers `unsupported` for `reflections` with the reason, and the log says it once.
+
+#### The surface from below
+
+A diver who looks up sees the sky only through a round window overhead, since water bends light. Around that window, about 49 degrees from straight up, the surface turns into a mirror. The water draws both: inside the window it shows the bent sky, or the surfaces above the water that the view shows when the material transmits light, and around it the `water_color` under the light that falls on the water. The grid of the water needs a material with `doubleSided` to show from below.
 
 #### Foam and far water
 

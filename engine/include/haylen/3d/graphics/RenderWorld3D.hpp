@@ -57,6 +57,7 @@ class Skin3D;
 namespace haylen::graphics3d {
 
 class Camera3D;
+class Renderer3D;
 
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
 class RenderWorld3D final {
@@ -338,7 +339,7 @@ class RenderWorld3D final {
         [[nodiscard]] std::uint32_t getFirstRecord(std::size_t place, const CopyBlocks3D::Block& block) const noexcept;
     };
 
-    // How a view that draws the world in the frame sees it: the world, its camera, the whole area of its destination, in whose units the camera places points and casts rays, such as the design units of the screen, the pixels of the view and the point that the viewer sees from, the middle of the eyes for a view of a headset. A view that shows one picture of the world on the screen has its order among the views and canvases there, and the view of an eye, of a capture or of a render target has none. Nobody sees a hidden view, which only draws an image that the world reads, such as a face of a sky or of a reflection probe, or compiles what the world needs.
+    // How a view that draws the world in the frame sees it: the world, its camera, the whole area of its destination, in whose units the camera places points and casts rays, such as the design units of the screen, the pixels of the view and the point that the viewer sees from, the middle of the eyes for a view of a headset. A view that shows one picture of the world on the screen has its order among the views and canvases there, and the view of an eye, of a capture or of a render target has none. Each view that the app draws with one eye has its number among those of the frame, from 1, which the surface shaders read in the third number of `haylen_screen_light`, and every other view has 0. Nobody sees a hidden view, which only draws an image that the world reads, such as a face of a sky or of a reflection probe, or compiles what the world needs.
     struct View {
         const std::shared_ptr<RenderWorld3D>& world;
         const Camera3D& camera;
@@ -346,6 +347,7 @@ class RenderWorld3D final {
         math::Vec2 pixels{};
         math::Vec3 viewer{};
         std::optional<int> screenOrder{};
+        std::uint32_t number = 0;
         bool hidden = false;
     };
 
@@ -359,6 +361,9 @@ class RenderWorld3D final {
 
         // Adds, changes or removes its instances in the world that holds it. It runs on the frame thread, once for each view that draws the world, and what it leaves as it is must cost nothing.
         virtual void prepare(RenderWorld3D& world) = 0;
+
+        // Draws what the surfaces of the part show in a view that the app draws of the world with one eye, before that view joins the frame, such as the world that water mirrors, with `Renderer3D::render` into a capture whose options set `feedsWorld`.
+        virtual void precede(Renderer3D& renderer, const View& view);
 
         // Hears of each view that the app draws of the world in the frame, before `prepare`, such as to follow its camera or to take the detail that the view shows.
         virtual void see(const View& view);
@@ -589,6 +594,7 @@ class RenderWorld3D final {
 
     // Tells every part of a view that draws the world in the frame, which the renderer does as the app draws it.
     void seeParts(const View& view);
+    void precedeParts(Renderer3D& renderer, const View& view);
 
     // Brings the instances of every part up to date, which the renderer does before it draws the world.
     void prepareParts();

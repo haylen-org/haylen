@@ -445,6 +445,7 @@ struct HaylenSurface {
     vec3 subsurface_radius;
     float subsurface_anisotropy;
     vec4 baked_light;
+    vec4 reflection;
     int shading;
     float toon_bands;
     float toon_softness;
@@ -570,6 +571,7 @@ HaylenSurface haylen_default_surface(HaylenFragment f) {
     s.subsurface_radius = vec3(0.01, 0.005, 0.0025);
     s.subsurface_anisotropy = 0.0;
     s.baked_light = vec4(0.0);
+    s.reflection = vec4(0.0);
     s.shading = kHaylenShadingStandard;
     s.toon_bands = 3.0;
     s.toon_softness = 0.05;
@@ -668,6 +670,67 @@ vec3 haylen_scene_color(vec2 place) {
 // The place of the pixel on the view, from 0 at the top-left corner to 1 at the bottom-right one, which `haylen_scene_color` reads.
 vec2 haylen_scene_place() {
     return gl_FragCoord.xy / haylen_transmission_pixels.xy;
+}
+
+// The place on the view, from 0 at its top-left corner to 1 at the bottom-right one, of a point in the coordinates of the clip space.
+vec2 haylen_ray_place(vec2 device) {
+    return vec2(device.x, -device.y) * 0.5 + 0.5;
+}
+
+// 1 over the distance of the opaque scene at a place of the view, 0 for the sky.
+float haylen_ray_scene(vec2 place) {
+    ivec2 pixel = clamp(ivec2(place * haylen_transmission_pixels.xy), ivec2(0), ivec2(haylen_transmission_pixels.xy) - 1);
+    return haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, pixel), haylen_draw_depth);
+}
+
+// The steps that a ray over the screen takes to pass a surface, and the halves by which it then closes in on it.
+const int kHaylenRaySteps = 32;
+const int kHaylenRayHalves = 5;
+
+// The light of the opaque scene that a ray of the world meets within a reach in meters, for the field `reflection`, with a share of 0 where the ray leaves the view or meets nothing that the view shows. The roughness from 0 to 1 blurs it.
+vec4 haylen_scene_reflection(vec3 point, vec3 direction, float reach, float roughness) {
+    vec4 from = haylen_transmission_view_projection * vec4(point, 1.0);
+    vec4 along = haylen_transmission_view_projection * vec4(direction, 0.0);
+
+    // A ray toward the camera ends before it passes it, and every ray at the edge of the view.
+    float span = along.w < 0.0 ? min(reach, -0.9 * from.w / along.w) : reach;
+    vec4 to = from + along * span;
+    vec2 start = from.xy / from.w;
+    vec2 across = to.xy / to.w - start;
+    vec2 side = step(vec2(0.0), across) * 2.0 - 1.0;
+    vec2 room = (side - start) / (across + side * 1e-6);
+    float last = clamp(min(room.x, room.y), 0.0, 1.0);
+
+    // Equal steps over the screen visit every surface that spans a step, whatever its distance.
+    float depth = dot(haylen_transmission_depth_row, vec4(point, 1.0));
+    float deeper = dot(haylen_transmission_depth_row.xyz, direction) * span;
+    float before = depth;
+    for (int index = 1; index <= kHaylenRaySteps; ++index) {
+        float far = last * float(index) / float(kHaylenRaySteps);
+        float ray = depth + deeper * far * from.w / mix(to.w, from.w, far);
+        vec2 place = haylen_ray_place(start + across * far);
+        float scene = haylen_ray_scene(place);
+
+        // A ray that lies much deeper than the surface passes behind it, where the view shows nothing.
+        if (ray * scene > 1.0 && ray - 1.0 / scene < abs(ray - before) + 0.05 * ray) {
+            float near = last * float(index - 1) / float(kHaylenRaySteps);
+            for (int halved = 0; halved < kHaylenRayHalves; ++halved) {
+                float middle = 0.5 * (near + far);
+                float reached = depth + deeper * middle * from.w / mix(to.w, from.w, middle);
+                bool passed = reached * haylen_ray_scene(haylen_ray_place(start + across * middle)) > 1.0;
+                near = passed ? near : middle;
+                far = passed ? middle : far;
+            }
+
+            vec2 hit = start + across * far;
+            float share = clamp((1.0 - max(abs(hit.x), abs(hit.y))) / kHaylenTransmissionEdge, 0.0, 1.0);
+            float level = min(log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * roughness, haylen_transmission_pixels.w - 1.0);
+            return vec4(haylen_copied_light(haylen_ray_place(hit), level), share);
+        }
+
+        before = ray;
+    }
+    return vec4(0.0);
 }
 #endif
 
@@ -822,7 +885,7 @@ void main() {
     haylen_lighting_fragment = f;
     haylen_lighting_surface = s;
 #endif
-    result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light) + s.emission;
+    result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light, s.reflection) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
     result.rgb += through;
 #endif

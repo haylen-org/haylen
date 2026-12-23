@@ -87,6 +87,7 @@ TEST_F(Renderer3DViewsTest, MakesTheCamerasOfMirrorsRefractorsAndPortals) {
     EXPECT_EQ(lua("local mirrored = graphics3d.reflect(camera, wall) return mirrored.projection .. ' ' .. f(mirrored.position.x, mirrored.position.z, mirrored.screen.lowerLeft.x) .. ' ' .. tostring(mirrored.obliquePlane ~= nil)"), "screen 0.50 -3.00 1.00 true");
     EXPECT_EQ(lua("local seen = graphics3d.refract(camera, wall, 1.5) return f(seen.position.z, seen.screen.lowerLeft.x)"), "4.50 -1.00");
     EXPECT_EQ(lua("local exit = {lowerLeft = m.vec3(10, -2, 2), lowerRight = m.vec3(10, -2, -2), upperLeft = m.vec3(10, 2, 2)} local out = graphics3d.throughPortal(camera, wall, exit) return f(out.position.x, out.position.y, out.position.z)"), "4.00 0.00 1.00");
+    EXPECT_EQ(lua("local mirrored = graphics3d.reflect(camera, m.plane3d(m.vec3(0, 1, 0), 2)) return mirrored.projection .. ' ' .. f(mirrored.position.x, mirrored.position.y, mirrored.position.z)"), "perspective 0.50 -4.00 3.00");
     EXPECT_EQ(lua("camera.position = m.vec3(0, 0, -2) return tostring(graphics3d.reflect(camera, wall))"), "nil");
 
     EXPECT_NE(lua("graphics3d.reflect(camera, {lowerLeft = m.vec3(0, 0, 0), lowerRight = m.vec3(1, 0, 0)})").find("A surface needs the three corners \"lowerLeft\", \"lowerRight\" and \"upperLeft\"."), std::string::npos);

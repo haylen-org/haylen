@@ -327,6 +327,7 @@ The `clipMode` of the camera, the limit of 8 planes with those of a material and
 A flat surface that shows another view, a mirror, the face of water or glass that a person looks into, or the entrance of a portal, draws that view into a render target, and the material of the surface reads the texture of the target. The functions `graphics3d.reflect`, `graphics3d.refract` and `graphics3d.throughPortal` make the camera of that view from the camera of the frame and the corners of the surface, `lowerLeft`, `lowerRight` and `upperLeft`, whose front faces the side where the edges from the lower left corner to the lower right corner and to the upper left corner turn counter-clockwise. Each camera that comes back has a `screen` projection through the surface and an oblique plane at the surface, so nothing between its eye and the surface hides the view, and it covers its whole target. It keeps the settings of the camera of the frame but its effects, its logarithmic depth, its jitter, its viewport and its scissor. A camera that stands behind the surface sees nothing through it, so the functions return `nil` and the app skips the view.
 
 - A mirror reflects the eye through its plane. Its image runs from the right edge of the mirror to the left one, as a reflection does, so the mesh of the mirror reads it with `u` from 1 at its left edge to 0 at its right one.
+- A mirror without edges, such as the still water of a lake, is a plane, `graphics3d.reflect(camera, m.plane3d(m.vec3(0, 1, 0), 0))`. The camera that comes back keeps the projection of the camera of the frame, a perspective, an orthographic one or a screen, and its image covers the same view turned left to right, so the pixel at `x` of the view reads the image at `1 - x`. The [water of a render world](surfaces.md#reflections) does this by itself.
 - A refractor looks into what lies behind its surface with an index of refraction, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface, such as the floor of a pool that looks closer than it is.
 - A portal looks out of its exit as the camera looks into its entrance, scaled by the width of the exit over the width of the entrance, so the exit takes the proportions of the entrance.
 
@@ -356,7 +357,13 @@ function scene:render()
 end
 ```
 
-The views of a frame draw before the captures take their images, so a mirror that sees itself, or two mirrors that face each other, show the image that their target held in the frame before, one reflection deeper in every frame, and no pass ever samples the image it draws into. A camera with an `orthographic` projection or with stereo raises a sentence, since a view through a surface starts from one eye, and each eye of a stereo view takes a camera of its own at the position of that eye.
+The mesh of a flat mirror lies in the plane where its view starts, so it never hides that view. A surface that leaves the plane, such as water with waves, would cover its own reflection, and the option `without` of `graphics3d.render` leaves out the surfaces of its material. The option `feedsWorld` says that the view draws an image for the world itself, so no debug view takes its place and what follows the camera of the player, such as the square of the wakes of water, takes no notice of it.
+
+```lua
+graphics3d.render(world, mirrored, {without = surface, feedsWorld = true})
+```
+
+The views of a frame draw before the captures take their images, so a mirror that sees itself, or two mirrors that face each other, show the image that their target held in the frame before, one reflection deeper in every frame, and no pass ever samples the image it draws into. A camera with stereo raises a sentence, as one with an `orthographic` projection does for a surface with corners, since a view through a surface starts from one eye, and each eye of a stereo view takes a camera of its own at the position of that eye.
 
 ## Screens that follow the head
 

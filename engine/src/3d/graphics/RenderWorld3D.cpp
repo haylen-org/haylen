@@ -223,6 +223,15 @@ void RenderWorld3D::seeParts(const View& view) {
     }
 }
 
+void RenderWorld3D::precedeParts(Renderer3D& renderer, const View& view) {
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        const std::shared_ptr<Part> part = parts[index];
+        part->precede(renderer, view);
+    }
+}
+
+void RenderWorld3D::Part::precede(Renderer3D&, const View&) {}
+
 void RenderWorld3D::Part::see(const View&) {}
 
 void RenderWorld3D::Part::shiftOrigin(const math::DVec3&) {}
