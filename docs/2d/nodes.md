@@ -125,7 +125,7 @@ The registry of component types, the component handles and the saves of componen
 Call `tree:draw()` in the render of your scene.
 
 - The world state of a node is always current. When you change a node and then read a world value, the tree first computes the world state of what changed. Nodes that did not change cost almost nothing, so a still scene is cheap.
-- Every frame, after the scenes updated, the engine runs the components of the 2D tree of each [world](../lua-api/nodes.md#world) that is not paused, such as the particles that nodes show, and brings the tree up to date. Call `tree:update()` to bring it up to date earlier, such as in the middle of the update of a scene that moved many nodes and then reads them.
+- Every frame, after the scenes updated, the engine brings the 2D tree of each [world](../lua-api/nodes.md#world) up to date and runs the components that follow its nodes, such as the particles that nodes show, unless the world is paused. The [phases of components](../3d/nodes.md#phases-of-components) list what runs when. Call `tree:update()` to bring it up to date earlier, such as in the middle of the update of a scene that moved many nodes and then reads them.
 - The draw brings the tree up to date, so a node you move after the update still draws in its new place. Then it draws every visible node into the open canvas.
 
 Nodes draw in tree order: parents before their children, and siblings in the order you added them. A node that comes later draws on top of the nodes before it, unless their layers say otherwise.

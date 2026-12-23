@@ -45,7 +45,6 @@ void ListenerComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
 
 // The up axis is the turn of the right axis of the node a quarter turn toward `y`, so the listener faces into the plane along `-z`, and a listener that comes back on measures no velocity from where it was before.
 void ListenerComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
-    tree.update();
     bool placed = false;
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = entries[index];

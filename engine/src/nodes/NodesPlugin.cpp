@@ -38,7 +38,8 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&NodesPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate);
     definition.hook<&NodesPlugin::update>(core::Stages::kUpdate);
-    definition.hook<&NodesPlugin::lateUpdate>(core::Stages::kLateUpdate);
+    definition.hook<&NodesPlugin::moveNodes>(core::Stages::kLateUpdate);
+    definition.hook<&NodesPlugin::placeFollowers>(core::Stages::kLateUpdate, {.before = {}, .after = {"haylen.scenes", "haylen.lua"}});
 }
 
 void NodesPlugin::start(core::Engine& engine) {
@@ -170,23 +171,28 @@ void NodesPlugin::update(core::Engine&, const core::Plugin::StageContext& contex
     run(Phase::Update, deltaSeconds);
 }
 
-// The trees update after their late components, which are the last to move nodes in the frame.
-void NodesPlugin::lateUpdate(core::Engine& engine, const core::Plugin::StageContext& context) {
+// The components that move nodes run before the scenes update late, so a camera of a scene follows a body where it is in this frame.
+void NodesPlugin::moveNodes(core::Engine& engine, const core::Plugin::StageContext& context) {
     const float deltaSeconds = context.delta;
     run(Phase::LateUpdate, deltaSeconds);
+    updateTrees(engine);
+}
+
+// What follows a node runs once the scenes and the scripts moved their last nodes of the frame.
+void NodesPlugin::placeFollowers(core::Engine& engine, const core::Plugin::StageContext& context) {
+    updateTrees(engine);
+    const float deltaSeconds = context.delta;
+    run(Phase::AfterTransforms, deltaSeconds);
+}
+
+// The trees of paused worlds update too, since a paused scene still draws.
+void NodesPlugin::updateTrees(core::Engine& engine) {
     core::JobSystem& jobs = engine.getJobs();
     forEachTree(false, [&jobs](NodeTree& tree) { tree.update(&jobs); });
 }
 
+// The types run one after the other in the order they registered, so what a type reads of an earlier one holds whatever order the nodes took their components in, and a script adds or removes types without changing the ones that this phase runs.
 void NodesPlugin::run(Phase phase, float seconds) {
-    // clang-format off
-    forEachTree(true, [this, phase, seconds](NodeTree& tree) {
-        if (clock->canProcess(tree.getProcessMode())) {
-            tree.getComponents().run(phase, seconds);
-        }
-    });
-    // clang-format on
-
     phaseTypes.clear();
     for (const std::shared_ptr<const ComponentType>& type : types.getTypes()) {
         if (type->runsIn(phase)) {
@@ -195,6 +201,14 @@ void NodesPlugin::run(Phase phase, float seconds) {
     }
 
     for (const std::shared_ptr<const ComponentType>& type : phaseTypes) {
+        // clang-format off
+        forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
+            if (clock->canProcess(tree.getProcessMode())) {
+                tree.getComponents().run(*type, phase, seconds);
+            }
+        });
+        // clang-format on
+
         type->finishPhase(phase, seconds);
     }
 }

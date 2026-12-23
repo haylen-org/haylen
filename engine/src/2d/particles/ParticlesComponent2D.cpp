@@ -120,9 +120,8 @@ void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConf
     entry.loaded.clear();
 }
 
-// The tree brings its world state up to date first, so particles are born where their nodes moved this frame.
+// The tree placed its nodes before this phase, so particles are born where their nodes moved this frame.
 void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
-    tree.update(&jobs);
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (batch.active[index] == 0) {
             continue;

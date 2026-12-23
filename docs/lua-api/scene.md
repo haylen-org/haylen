@@ -26,7 +26,7 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | `reloaded` | In development, after a save reloaded Lua modules in place. Every scene of the stack hears it, from the bottom up, as [`haylen.hotReload`](hot-reload.md#the-reloaded-hook) describes. | `self` and a table with `modules` and `paths`, the names and the files of the reloaded modules. |
 | `fixedUpdate` | On the top scene, once for each fixed step of the frame, which may be zero or several times. It runs only while its process mode runs and no scene covers it. | `self` and the length of a fixed step in seconds, which [`haylen.fixedStep()`](haylen.md#haylenfixedstep) returns. |
 | `update` | On the top scene, once per frame, while its process mode runs and no scene covers it. | `self` and the scaled time of the frame in seconds. |
-| `lateUpdate` | On the top scene, once per frame after every scene and plugin updated and before anything draws, such as for a camera that follows what moved. It runs when `update` runs. | `self` and the scaled time of the frame in seconds. |
+| `lateUpdate` | On the top scene, once per frame after every scene and plugin updated and the bodies placed their nodes, and before anything draws, such as for a camera that follows what moved. It runs when `update` runs. | `self` and the scaled time of the frame in seconds. |
 | `render` | On every visible scene, from the bottom up. | `self` |
 | `ui` | On every visible scene, from the bottom up, after every `render`. | `self` |
 | `transparent` | Read every frame. When it is `true`, the scene below renders too. | Not a function. |

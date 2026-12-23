@@ -146,7 +146,6 @@ void DecalComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         return;
     }
 
-    tree.update();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         place(entries[index], batch.active[index] != 0);
     }

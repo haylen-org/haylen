@@ -94,8 +94,11 @@ class ComponentStore final {
     // Adds the components of an object that `save` wrote, whose types the registry names. Throws `std::invalid_argument` for a type that the registry lacks, before it adds anything.
     void load(const Node& node, const core::Json& components, const ComponentTypes& registry);
 
-    // Runs every pool whose type runs in the phase, with the time of the phase.
+    // Runs every pool whose type runs in the phase, with the time of the phase, in the order the tree first held each type.
     void run(Phase phase, float deltaSeconds);
+
+    // Runs the pool of one type in a phase that the type names, or does nothing for a tree without components of it. The nodes plugin runs the trees of the worlds type by type, in the order the types registered.
+    void run(const ComponentType& type, Phase phase, float deltaSeconds);
 
     // Whether a component of the tree moves by itself, as its pool answers.
     [[nodiscard]] bool isAnimating() const;
@@ -129,6 +132,7 @@ class ComponentStore final {
     [[nodiscard]] static std::uint32_t indexOf(const Pool& pool, const Node& node) noexcept;
     [[nodiscard]] std::size_t place(const Pool& pool, const Node& node) const;
     [[nodiscard]] const Pool& requirePool(const Node& node, const ComponentType& type) const;
+    static void run(Pool& pool, Phase phase, float deltaSeconds);
     void track(Pool& pool, const Node& node);
     void removeAt(Pool& pool, std::size_t index);
 

@@ -19,6 +19,7 @@
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/Phase.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/PropertySlots.hpp"
 
@@ -84,7 +85,7 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
     std::shared_ptr<lua::Owners::Function> script;
 
     // The nodes that the pools ran in each phase, and the ones that the script receives while it runs.
-    mutable std::array<std::vector<haylen::nodes::Node>, 3> pending;
+    mutable std::array<std::vector<haylen::nodes::Node>, haylen::core::EnumNames<haylen::nodes::Phase>::kNames.size()> pending;
     mutable std::vector<haylen::nodes::Node> running;
 };
 

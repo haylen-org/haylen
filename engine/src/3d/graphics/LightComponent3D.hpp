@@ -117,7 +117,7 @@ class LightComponent3D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
-    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
     // The pool of a component and its place in it.
     [[nodiscard]] static std::pair<Pool&, std::size_t> locate(const nodes::Component& component);

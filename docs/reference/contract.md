@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 264 of the contract.
+The engine follows version 265 of the contract.
 
 ## The context ai
 
@@ -6284,9 +6284,10 @@ The phases of the frame that the nodes plugin runs the components in.
 
 | Value | Description |
 | --- | --- |
-| `fixedUpdate` | With every fixed step, before the scenes step. |
+| `fixedUpdate` | With every fixed step, after the scenes step. |
 | `update` | Before the scenes update. |
-| `lateUpdate` | After the scenes update, before the trees place their nodes in the world. |
+| `lateUpdate` | After the scenes update and before they update late, where what moves nodes runs, such as a body. |
+| `afterTransforms` | After the scenes and the scripts updated late and the trees placed their nodes in the world, where what follows the world place of its node runs, such as a light or a sound. |
 
 ### `haylen.nodes.ComponentType`
 

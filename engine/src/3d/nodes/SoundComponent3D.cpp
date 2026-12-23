@@ -35,12 +35,11 @@ void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::doppler>("doppler", {.flags = saved});
 }
 
-// The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
-std::unique_ptr<nodes::ComponentPool> SoundComponent3D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), mixer, assets);
+std::unique_ptr<nodes::ComponentPool> SoundComponent3D::createPool(nodes::NodeTree&) const {
+    return std::make_unique<Pool>(*this, mixer, assets);
 }
 
-SoundComponent3D::Pool::Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::MixerClient sound, assets::Manager& manager) : ComponentPool(soundType), tree(owner), mixer(sound), assets(manager) {}
+SoundComponent3D::Pool::Pool(const SoundComponent3D& soundType, audio::MixerClient sound, assets::Manager& manager) : ComponentPool(soundType), mixer(sound), assets(manager) {}
 
 SoundComponent3D::Pool::~Pool() {
     for (Entry& entry : entries) {
@@ -95,7 +94,6 @@ void SoundComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
 }
 
 void SoundComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
-    tree.update();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = entries[index];
         if (batch.active[index] == 0 || !entry.settings.playing || !entry.sound.isValid()) {

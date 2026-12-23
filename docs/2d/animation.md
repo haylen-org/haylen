@@ -264,7 +264,7 @@ Four parts split the work, as in 3D:
 
 A `ClipPlayer2D` plays one clip without layers and samples it into any pose with a weight, for an app that mixes clips itself, scrubs through one or poses a character without nodes. A `BoneMask2D` of `animation2d.newBoneMask(skeleton, weights)` keeps such a sample to the bones it weighs, made once and used in every frame.
 
-The animators move in the update phase of the nodes plugin, after the scenes update, and an app that redraws on change keeps drawing while one of them plays. The component keeps the name of its clip and the way it plays as its properties `clip`, `time`, `speed`, `loop`, `paused` and `holding`, so `node:saveComponents()` saves them. The skeleton and the layers are objects of the app, so a loaded animator gets them from the app again.
+The animators move in the update phase of the nodes plugin, before the scenes update, so the `update` of a scene reads the pose of this frame, and an app that redraws on change keeps drawing while one of them plays. The component keeps the name of its clip and the way it plays as its properties `clip`, `time`, `speed`, `loop`, `paused` and `holding`, so `node:saveComponents()` saves them. The skeleton and the layers are objects of the app, so a loaded animator gets them from the app again.
 
 Constraints bend bones toward goals:
 

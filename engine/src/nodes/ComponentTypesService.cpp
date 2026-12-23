@@ -37,7 +37,7 @@ HaylenHandle ComponentTypesService::add(std::string_view name, const ComponentTy
     }
 
     for (const std::uint32_t phase : description.phases) {
-        if (phase > static_cast<std::uint32_t>(Phase::LateUpdate)) {
+        if (phase > static_cast<std::uint32_t>(Phase::AfterTransforms)) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The component type \"{}\" names the phase {}, which the frame does not have.", name, phase));
         }
 

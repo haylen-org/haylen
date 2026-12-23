@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `bd1967ba87b5c07aae7b8e6e828d257b06a5d01d936b08de70c56c2950b30bea`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `69381b6441e9d95042187e4dc085faefdcb427e6f884607927adbddf196b6b9e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,7 +11,7 @@ extern "C" {
 // The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
 
 // The phases of the frame that the nodes plugin runs the components in.
-enum HaylenNodesPhase { HAYLEN_NODES_PHASE_FIXED_UPDATE = 0, HAYLEN_NODES_PHASE_UPDATE = 1, HAYLEN_NODES_PHASE_LATE_UPDATE = 2 };
+enum HaylenNodesPhase { HAYLEN_NODES_PHASE_FIXED_UPDATE = 0, HAYLEN_NODES_PHASE_UPDATE = 1, HAYLEN_NODES_PHASE_LATE_UPDATE = 2, HAYLEN_NODES_PHASE_AFTER_TRANSFORMS = 3 };
 
 // What the engine tells of a component that a type makes.
 typedef struct HaylenNodesComponentTypeComponent {

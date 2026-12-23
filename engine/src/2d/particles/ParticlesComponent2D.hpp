@@ -116,7 +116,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
-    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
     [[nodiscard]] static Pool& poolOf(const nodes::Component& component, std::size_t& index);
 

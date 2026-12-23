@@ -199,11 +199,20 @@ void ComponentStore::load(const Node& node, const core::Json& components, const 
 void ComponentStore::run(Phase phase, float deltaSeconds) {
     const std::size_t count = pools.size();
     for (std::size_t index = 0; index < count; ++index) {
-        Pool& pool = pools[index];
-        if (pool.nodes.empty() || !pool.type->runsIn(phase)) {
-            continue;
+        if (pools[index].type->runsIn(phase)) {
+            run(pools[index], phase, deltaSeconds);
         }
+    }
+}
 
+void ComponentStore::run(const ComponentType& type, Phase phase, float deltaSeconds) {
+    if (Pool* pool = findPool(type)) {
+        run(*pool, phase, deltaSeconds);
+    }
+}
+
+void ComponentStore::run(Pool& pool, Phase phase, float deltaSeconds) {
+    if (!pool.nodes.empty()) {
         pool.components->run(phase, {.nodes = pool.nodes, .active = pool.active, .deltaSeconds = deltaSeconds});
     }
 }

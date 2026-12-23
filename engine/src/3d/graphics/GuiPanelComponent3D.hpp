@@ -60,7 +60,7 @@ class GuiPanelComponent3D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
-    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
     std::shared_ptr<const MeshComponent3D> meshes;
     std::shared_ptr<GuiPanels3D> panels;

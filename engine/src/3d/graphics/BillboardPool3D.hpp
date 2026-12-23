@@ -70,7 +70,6 @@ template <typename Settings, typename Source, typename Drawn> class BillboardPoo
             return;
         }
 
-        tree.update();
         for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
             place(entries[index], batch.active[index] != 0);
         }

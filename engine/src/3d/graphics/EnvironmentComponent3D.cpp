@@ -77,7 +77,6 @@ void EnvironmentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         return;
     }
 
-    tree.update();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         const Entry& entry = entries[index];
         if (batch.active[index] == 0 || !entry.environment) {

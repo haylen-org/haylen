@@ -198,13 +198,13 @@ A `Component` is a handle to the component of one type that a node of either dim
 
 ### nodes.addComponentType(type, options)
 
-Adds a component type of Lua that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The values of its components live in C++ like those of every type, so `component:get`, `component:set`, saves, tweens of numbers and the inspector reach them, and its function `run` is called once for each phase it names, after the types of C++ ran the phase in every tree, with the list of the nodes of its components that are on, the seconds of the phase and the name of the phase. The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again. A type added again under the name of an earlier one takes properties of the same names and kinds, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
+Adds a component type of Lua that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The values of its components live in C++ like those of every type, so `component:get`, `component:set`, saves, tweens of numbers and the inspector reach them, and its function `run` is called once for each phase it names, after the types added before it ran the phase in every tree, with the list of the nodes of its components that are on, the seconds of the phase and the name of the phase. The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again. A type added again under the name of an earlier one takes properties of the same names and kinds, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `name` | string | none | The name that `node:addComponent` takes, of letters and digits that start with a lowercase letter, such as `'spinner'`. |
 | `dimensions` | list of integers | `{2, 3}` | The dimensions whose nodes take the type, `2`, `3` or both. |
-| `phases` | list of strings | `{'update'}` | The phases that call `run`: `'fixedUpdate'`, `'update'` and `'lateUpdate'`. |
+| `phases` | list of strings | `{'update'}` | The [phases](../3d/nodes.md#phases-of-components) that call `run`: `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`. |
 | `properties` | table | none | The default value of each property by its name: a boolean, a number, a string, a vector, a quaternion or a color, whose kind is the kind of the property. |
 | `run` | `function(nodes, seconds, phase)` | none | Called once for each phase with the nodes of the components of the type that are on, in no fixed order. |
 
@@ -232,7 +232,7 @@ nodes.addComponentType({
 
 ### nodes.componentTypes()
 
-Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
+Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
 
 ```lua
 local nodes = require('haylen.nodes')

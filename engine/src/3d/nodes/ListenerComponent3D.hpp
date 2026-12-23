@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -38,7 +37,7 @@ class ListenerComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const ListenerComponent3D& listenerType, NodeTree3D& owner, audio::MixerClient sound);
+        Pool(const ListenerComponent3D& listenerType, audio::MixerClient sound);
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return entries.size();
@@ -54,11 +53,10 @@ class ListenerComponent3D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
-        // Brings the world state of the tree up to date and places the listener at the first active listener.
+        // Places the listener at the first active listener.
         void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
-        NodeTree3D& tree;
         audio::MixerClient mixer;
         std::vector<Entry> entries;
     };
@@ -79,7 +77,7 @@ class ListenerComponent3D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
-    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
     audio::MixerClient mixer;
 };

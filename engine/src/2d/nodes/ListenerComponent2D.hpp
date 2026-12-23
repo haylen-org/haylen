@@ -52,7 +52,7 @@ class ListenerComponent2D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
-        // Brings the world state of the tree up to date and places the listener at the first active listener.
+        // Places the listener at the first active listener.
         void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
@@ -77,7 +77,7 @@ class ListenerComponent2D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
-    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
     audio::MixerClient mixer;
 };

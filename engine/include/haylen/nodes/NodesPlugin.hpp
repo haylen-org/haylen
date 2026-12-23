@@ -40,7 +40,8 @@ class NodesPlugin final : public core::Plugin {
     void stop(core::Engine& engine) override;
     void fixedUpdate(core::Engine& engine, const core::Plugin::StageContext& context);
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
-    void lateUpdate(core::Engine& engine, const core::Plugin::StageContext& context);
+    void moveNodes(core::Engine& engine, const core::Plugin::StageContext& context);
+    void placeFollowers(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
@@ -115,6 +116,7 @@ class NodesPlugin final : public core::Plugin {
     [[nodiscard]] bool isMoving() const;
 
     void run(Phase phase, float seconds);
+    void updateTrees(core::Engine& engine);
 
     // Makes an empty tree of the dimension for a world.
     [[nodiscard]] std::shared_ptr<NodeTree> createTree(Dimension dimension) const;

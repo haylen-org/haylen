@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `c67f3b735ccb32f2e157811cafa58d480471735752cf1cb4b0f13e441ed2ccd1`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `12a166d7f2a070959ef8bc0cc3ad40d139abe36aeda0ac4cd3d3ec92212a35e3`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@ enum class Phase : std::uint32_t {
     FixedUpdate,
     Update,
     LateUpdate,
+    AfterTransforms,
 };
 
 } // namespace haylen::nodes
@@ -19,7 +20,7 @@ enum class Phase : std::uint32_t {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::nodes::Phase> : EnumTable<haylen::nodes::Phase> {
-    static constexpr std::array<Entry, 3> kNames{{{"fixedUpdate", Value::FixedUpdate}, {"update", Value::Update}, {"lateUpdate", Value::LateUpdate}}};
+    static constexpr std::array<Entry, 4> kNames{{{"fixedUpdate", Value::FixedUpdate}, {"update", Value::Update}, {"lateUpdate", Value::LateUpdate}, {"afterTransforms", Value::AfterTransforms}}};
 };
 
 } // namespace haylen::core

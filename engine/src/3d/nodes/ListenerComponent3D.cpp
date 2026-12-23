@@ -15,12 +15,11 @@ void ListenerComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) 
     type.field<&Settings::doppler>("doppler", {.flags = {.serialize = true, .inspect = true}});
 }
 
-// The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
-std::unique_ptr<nodes::ComponentPool> ListenerComponent3D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), mixer);
+std::unique_ptr<nodes::ComponentPool> ListenerComponent3D::createPool(nodes::NodeTree&) const {
+    return std::make_unique<Pool>(*this, mixer);
 }
 
-ListenerComponent3D::Pool::Pool(const ListenerComponent3D& listenerType, NodeTree3D& owner, audio::MixerClient sound) : ComponentPool(listenerType), tree(owner), mixer(sound) {}
+ListenerComponent3D::Pool::Pool(const ListenerComponent3D& listenerType, audio::MixerClient sound) : ComponentPool(listenerType), mixer(sound) {}
 
 void ListenerComponent3D::Pool::add(const nodes::Node& node) {
     entries.push_back({.node = Node3D::from(node)});
@@ -43,7 +42,6 @@ void ListenerComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
 
 // A listener that comes back on measures no velocity from where it was before.
 void ListenerComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
-    tree.update();
     bool placed = false;
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = entries[index];

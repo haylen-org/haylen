@@ -29,7 +29,7 @@ A node reads its world state through `worldMatrix`, `worldPosition`, `worldRotat
 
 The tree only computes the subtrees that changed. It marks each node whose local state changes, and before the next read it walks only the subtrees under the highest marked nodes. A tree of a hundred thousand nodes where one wheel turned computes that wheel and its children, and nothing else. A tree where nothing changed costs almost nothing to read.
 
-Every frame, after the scenes updated, the engine updates the 3D tree of each [world](../lua-api/nodes.md#world) that is not paused, such as the world that every scene owns and that [`nodes3d.tree(world)`](../lua-api/nodes3d.md#nodes3dtreeworld) returns. The update does the same work as a read, but it splits large changes over the worker threads of the job system. A change of 4096 nodes or more runs in parallel, even inside one deep subtree, because the tree splits a subtree below its root. Call `tree:update()` to run that work earlier, such as in the middle of the update of a scene that moved many nodes and then reads them. The property `tree.updatedCount` tells how many nodes the last update computed.
+Every frame, after the scenes updated, the engine updates the 3D tree of each [world](../lua-api/nodes.md#world), such as the world that every scene owns and that [`nodes3d.tree(world)`](../lua-api/nodes3d.md#nodes3dtreeworld) returns. The update does the same work as a read, but it splits large changes over the worker threads of the job system. A change of 4096 nodes or more runs in parallel, even inside one deep subtree, because the tree splits a subtree below its root. Call `tree:update()` to run that work earlier, such as in the middle of the update of a scene that moved many nodes and then reads them. The property `tree.updatedCount` tells how many nodes the last update computed.
 
 ```lua
 local m = require('haylen.math')
@@ -202,7 +202,7 @@ scene.push({
 
 ## Components
 
-A component gives a node a part that works on it, such as a body that moves it or an agent that walks it. Each kind of component is a component type with a name. A type says which properties its components take, with their kinds and units, and in which phases of the frame they run: with the fixed steps, before the scenes update or after them, as `componentTypes()` of [`haylen.nodes`](../lua-api/nodes.md) lists. The properties of a type are the properties of one type of the [type registry](../core/types.md), so tools, saves and Lua read and write them the same way. A node holds at most one component of each type.
+A component gives a node a part that works on it, such as a body that moves it or an agent that walks it. Each kind of component is a component type with a name. A type says which properties its components take, with their kinds and units, and in which [phases of the frame](#phases-of-components) they run, as `componentTypes()` of [`haylen.nodes`](../lua-api/nodes.md) lists. The properties of a type are the properties of one type of the [type registry](../core/types.md), so tools, saves and Lua read and write them the same way. A node holds at most one component of each type.
 
 - `node:addComponent(type, options)` adds a component from a table of its properties and returns it. A `Vec3` or a `Quat` passes as itself.
 - `node:component(type)` returns the component of a type, or `nil`, and `node:components()` lists them all.
@@ -212,7 +212,7 @@ The components of a type live in arrays, one set for each tree, and one call run
 
 `node:saveComponents()` returns the components of a node as a table of the saved properties of each one by its type, and `node:loadComponents(table)` adds them to another node, which is how saved scenes recreate them.
 
-The engine registers the `animator3d`, which plays clips on a node and its subtree, and the `boneAttachment3d`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `mesh3d` shows a mesh at a node in the render world of its tree, as [render worlds](render-worlds.md#meshes-of-nodes) explains. The `sprite3d` and the `text3d` show a picture and a text at a node, as [billboards](billboards.md#on-nodes) explains. The `guiPanel3d` shows a panel of GUIs at a node, as [GUIs in the world](world-guis.md#on-nodes) explains. The `light3d` shines a light at a node in that render world, as [render worlds](lighting.md#lights-of-nodes) explains, the `decal3d` projects a picture from a node onto the surfaces around it, as [decals](decals.md#decals-of-nodes) explains, and the `camera3d` holds a camera that rides on a node, as [cameras](cameras.md#cameras-on-nodes) explains. The `environment3d` gives that render world the sky of an environment turned with its node, as [lighting](environment.md#environments-on-nodes) explains. The `body3d` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle3d` and the `vehicleWheel3d` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. The `sound3d` plays a sound from a node and the `listener3d` hears from a node, as [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) lists. Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows, and plugins of every language add them through `haylen.nodes.ComponentTypes` of the contract, whose types receive the nodes of their components as objects of the registered type `Node3D`, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) explains. A plugin or an app of Lua adds a component type with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options): its values live in C++ like those of every type, and its function `run` receives, once for each phase it names, the list of the nodes of its components that are on in every tree, after the types of C++ ran. So a thousand components of Lua cost one call of Lua for each phase, never one for each node, and the type leaves with its owner, which takes its components off every node.
+The engine registers the `animator3d`, which plays clips on a node and its subtree, and the `boneAttachment3d`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `mesh3d` shows a mesh at a node in the render world of its tree, as [render worlds](render-worlds.md#meshes-of-nodes) explains. The `sprite3d` and the `text3d` show a picture and a text at a node, as [billboards](billboards.md#on-nodes) explains. The `guiPanel3d` shows a panel of GUIs at a node, as [GUIs in the world](world-guis.md#on-nodes) explains. The `light3d` shines a light at a node in that render world, as [render worlds](lighting.md#lights-of-nodes) explains, the `decal3d` projects a picture from a node onto the surfaces around it, as [decals](decals.md#decals-of-nodes) explains, and the `camera3d` holds a camera that rides on a node, as [cameras](cameras.md#cameras-on-nodes) explains. The `environment3d` gives that render world the sky of an environment turned with its node, as [lighting](environment.md#environments-on-nodes) explains. The `body3d` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle3d` and the `vehicleWheel3d` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. The `sound3d` plays a sound from a node and the `listener3d` hears from a node, as [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) lists. Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows, and plugins of every language add them through `haylen.nodes.ComponentTypes` of the contract, whose types receive the nodes of their components as objects of the registered type `Node3D`, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) explains. A plugin or an app of Lua adds a component type with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options): its values live in C++ like those of every type, and its function `run` receives, once for each phase it names, the list of the nodes of its components that are on in every tree, after the types added before it ran. So a thousand components of Lua cost one call of Lua for each phase, never one for each node, and the type leaves with its owner, which takes its components off every node.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -231,6 +231,40 @@ nodes.addComponentType({
     end,
 }, {owner = self})
 ```
+
+### Phases of components
+
+Every frame runs the components of a [world](../lua-api/nodes.md#world) in four phases, in this order. The phase of a component says what it may read and what it may move.
+
+| Phase | When it runs | What runs there |
+| --- | --- | --- |
+| `fixedUpdate` | With each fixed step, after the `fixedUpdate` of the scene. | What steps with the physics. |
+| `update` | Once per frame, before the `update` of the scene. | The animators, whose poses the scene then reads, and the behaviors of glTF files. |
+| `lateUpdate` | After the `update` of the scene and before its `lateUpdate`. | What moves nodes: the attachments to bones, the bodies and the vehicles. |
+| `afterTransforms` | After the `lateUpdate` of the scene and of the autoloads, once the tree placed its nodes in the world. | What follows a node: the listeners, the sounds, the lights, the environments, the sprites, the texts and the particles. |
+
+- In each phase, the types run one after the other in the order they were added, and each type runs in every tree before the next one. So a light on the node of a body stands where the body is in the same frame, whichever component the app added first.
+- The `lateUpdate` of a scene sees every node where the bodies and the bones put it in this frame, so a camera that follows a car belongs there.
+- A component that moves its node in `afterTransforms` shows the move in the next frame, so a component that moves nodes belongs in `lateUpdate`.
+- A component of an app that follows a node, such as a trail behind a car, reads `node.worldPosition` in `afterTransforms`.
+
+```lua
+local nodes = require('haylen.nodes')
+
+nodes.addComponentType({
+    name = 'trail',
+    dimensions = {3},
+    phases = {'afterTransforms'},
+    properties = {length = 32},
+    run = function(list)
+        for _, node in ipairs(list) do
+            self.trails:addPoint(node, node.worldPosition)
+        end
+    end,
+}, {owner = self})
+```
+
+The page of [the frame](../core/architecture.md#a-frame-with-3d) shows where the phases stand among the other steps of a frame.
 
 ## Saving and loading nodes
 

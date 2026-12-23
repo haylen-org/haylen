@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
@@ -62,7 +61,7 @@ class SoundComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::MixerClient sound, assets::Manager& manager);
+        Pool(const SoundComponent3D& soundType, audio::MixerClient sound, assets::Manager& manager);
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -84,7 +83,7 @@ class SoundComponent3D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
-        // Brings the world state of the tree up to date, starts and stops the voices as their nodes and settings ask, and moves each voice to its node.
+        // Starts and stops the voices as their nodes and settings ask, and moves each voice to its node.
         void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
@@ -94,7 +93,6 @@ class SoundComponent3D final : public nodes::ComponentType {
         [[nodiscard]] HaylenHandle findBus(const std::string& name) const;
         void stopVoice(Entry& entry);
 
-        NodeTree3D& tree;
         audio::MixerClient mixer;
         assets::Manager& assets;
         std::vector<Entry> entries;
@@ -116,7 +114,7 @@ class SoundComponent3D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
-    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
     audio::MixerClient mixer;
     assets::Manager& assets;
