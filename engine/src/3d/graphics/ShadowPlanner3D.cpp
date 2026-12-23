@@ -87,10 +87,10 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
     }
 
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
-    const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::Uint32 ? 1U : 0U;
+    const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::Uint32 ? kWideIndicesBit : 0U;
     const std::uint32_t skin = mesh.isSkinned() ? kSkinBit : 0U;
     const std::uint32_t morph = mesh.hasMorphTargets() ? kMorphBit : 0U;
-    return bits | (layout << 4U) | (attributes << 5U) | (wide << 11U) | skin | morph;
+    return bits | (layout << kLayoutShift) | (attributes << kAttributesShift) | wide | skin | morph;
 }
 
 ShadowPlanner3D::Cast ShadowPlanner3D::getCast(const Material3D& material) const noexcept {

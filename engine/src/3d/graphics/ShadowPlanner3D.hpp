@@ -32,7 +32,6 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kTextureBit = 2;
     static constexpr std::uint32_t kColorBit = 4;
     static constexpr std::uint32_t kDoubleSidedBit = 8;
-    static constexpr std::uint32_t kPreskinnedBit = 1U << 11U;
     static constexpr std::uint32_t kSkinBit = 1U << 12U;
     static constexpr std::uint32_t kMorphBit = 1U << 13U;
     static constexpr std::uint32_t kMomentsBit = 1U << 14U;
@@ -46,6 +45,13 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kCausticsBit = 1U << 22U;
     static constexpr std::uint32_t kStereoBit = 1U << 23U;
     static constexpr std::uint32_t kDisplacedBit = 1U << 30U;
+    static constexpr std::uint32_t kPreskinnedBit = 1U << 31U;
+
+    // The places in the pipeline bits of a caster of what its mesh gives them: how it lays out its vertices, the attributes it has, one bit for each of `Mesh3D::kAttributes`, and whether its indices take 32 bits.
+    static constexpr std::uint32_t kLayoutShift = 4;
+    static constexpr std::uint32_t kAttributesShift = 5;
+    static constexpr std::uint32_t kWideIndicesBit = 1U << 11U;
+    static_assert(kAttributesShift + Mesh3D::kAttributes.size() <= 11);
 
     // The bit of the sort key of a draw of mirrored copies, whose triangles turn the other way around on the screen, above the steps of distance and below the id of the mesh, so the mirrored draws of a mesh and a material lie next to each other.
     static constexpr std::uint64_t kMirroredKey = 1ULL << 8U;
