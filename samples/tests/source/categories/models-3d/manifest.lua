@@ -16,5 +16,6 @@ return {
         {code = 'MDL-010', dimension = '3d', title = 'Behavior graphs', description = 'Two cottages whose file brings a program of its own, which opens the door that the person presses, lights the lamp and turns the vane, each copy on its own.', module = 'behavior-graphs'},
         {code = 'MDL-011', dimension = '3d', title = 'Videos', description = 'A television that plays the video of its file by itself, and a theater whose picture runs and goes back with the crank that the person turns.', module = 'videos', platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = 'The headless platform decodes no video files.'}},
         {code = 'MDL-012', dimension = '3d', title = 'Procedural textures', description = 'Three boards of marble, terrazzo and glazed tiles whose file holds no picture, only the graphs that paint them as sharp as the person asks.', module = 'procedural-textures'},
+        {code = 'MDL-013', dimension = '3d', title = 'Sounds', description = 'Two music chests whose file brings the song and the way the lid muffles it, so each one sounds from its place and turns clear as it opens.', module = 'sounds'},
     },
 }

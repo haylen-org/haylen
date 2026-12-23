@@ -1,6 +1,6 @@
 """Writes the glTF files of the tests of 3D models into `content/models-3d/`, made for the project in the chunky toy style of the samples.
 
-The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, three boards whose pictures procedural graphs paint, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
+The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, three boards whose pictures procedural graphs paint, a music chest whose lid muffles its song, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
 """
 
 import itertools
@@ -729,6 +729,73 @@ class ModelFiles:
         files["boards.glb"] = builder.glb()
 
     @staticmethod
+    def chest_file(files: dict) -> None:
+        """Adds a music chest that plays `audio/music/lively-loop.mp3`, which stays in its own file, from its place through a graph of `KHR_audio_graph`, a lowpass and a gain. The animation `Lid` opens the lid over one second and moves the frequency of the lowpass and the gain with it, so the song sounds muffled under the lid and clear once it is open."""
+        builder = GltfScene()
+        builder.document["extensionsUsed"] = ["KHR_animation_pointer", "KHR_audio_emitter", "KHR_audio_graph"]
+        cutoffs, levels = [260.0, 900.0, 2600.0, 6500.0, 14000.0], [0.35, 0.5, 0.65, 0.8, 0.9]
+        builder.document["extensions"] = {
+            "KHR_audio_emitter": {
+                "audio": [{"name": "Song", "uri": "../audio/music/lively-loop.mp3", "mimeType": "audio/mpeg"}],
+                "sources": [{"name": "Song", "audio": 0, "loop": True, "autoPlay": True}],
+                "emitters": [{"name": "Chest", "type": "positional", "positional": {"refDistance": 1.5}}],
+            },
+            "KHR_audio_graph": {
+                "graphs": [
+                    {
+                        "name": "Lid",
+                        "nodes": [{"kind": "lowpass", "label": "Wood", "params": {"frequency": cutoffs[0]}}, {"kind": "gain", "label": "Level", "params": {"gain": levels[0]}}],
+                        "connections": [{"from": {"node": 0}, "to": {"node": 1}}],
+                        "inputs": [{"source": 0, "node": 0}],
+                        "outputs": [{"node": 1, "emitter": 0}],
+                    }
+                ]
+            },
+        }
+
+        wood = builder.material("Wood", "#9A6440", 0.7)
+        coral = builder.material("Coral", "#E8674A", 0.5)
+        brass = builder.material("Brass", "#D9A441", 0.35, 0.9)
+        steel = builder.material("Steel", "#D6D9DE", 0.3, 0.9)
+        walls = [
+            MeshShape.place(MeshShape.rounded_box((1.2, 0.08, 0.8), 0.03), (0, 0.04, 0)),
+            *[MeshShape.place(MeshShape.rounded_box((1.2, 0.6, 0.08), 0.03), (0, 0.3, z)) for z in (-0.36, 0.36)],
+            *[MeshShape.place(MeshShape.rounded_box((0.08, 0.6, 0.8), 0.03), (x, 0.3, 0)) for x in (-0.56, 0.56)],
+        ]
+        fittings = [
+            *[MeshShape.place(MeshShape.rounded_box((0.16, 0.16, 0.16), 0.045), (x, 0.08, z)) for x in (-0.54, 0.54) for z in (-0.34, 0.34)],
+            MeshShape.place(MeshShape.rounded_box((0.2, 0.2, 0.04), 0.018), (0, 0.47, 0.41)),
+        ]
+        cover = MeshShape.merge(MeshShape.place(MeshShape.rounded_box((1.26, 0.14, 0.86), 0.05), (0, 0.07, 0.4)), MeshShape.place(MeshShape.rounded_box((1.12, 0.14, 0.62), 0.06), (0, 0.17, 0.4)))
+        bands = [MeshShape.place(MeshShape.rounded_box((0.1, 0.285, 0.885), 0.05), (x, 0.1125, 0.4)) for x in (-0.38, 0.38)]
+        barrel = MeshShape.place(MeshShape.roll(MeshShape.cylinder(0.15, 0.86, 40), -math.pi / 2), (-0.43, 0, 0))
+        pins = []
+        for index in range(28):
+            angle = index * 2.4
+            pins.append(MeshShape.place(MeshShape.sphere(0.022, 6, 10), (-0.38 + 0.76 * index / 27, 0.152 * math.cos(angle), 0.152 * math.sin(angle))))
+
+        lid = builder.node("Lid", mesh=builder.add_mesh("Lid", [(cover, coral), (MeshShape.merge(*bands), brass)]), translation=[0, 0.6, -0.4])
+        drum = builder.node("Drum", mesh=builder.add_mesh("Drum", [(barrel, brass), (MeshShape.merge(*pins), steel)]), translation=[0, 0.36, -0.04])
+        comb = MeshShape.place(MeshShape.rounded_box((0.86, 0.03, 0.2), 0.012), (0, 0.36, 0.23))
+        chest = builder.node(
+            "Chest",
+            mesh=builder.add_mesh("Chest", [(MeshShape.merge(*walls), wood), (MeshShape.merge(*fittings), brass), (comb, steel)]),
+            children=[lid, drum],
+            extensions={"KHR_audio_emitter": {"emitter": 0}},
+        )
+        builder.scene("Chest", [chest])
+
+        times = [step * 0.25 for step in range(5)]
+        ModelFiles.animation(builder, "Lid", [(lid, "rotation", "LINEAR", times, [VectorMath.axis_angle((1, 0, 0), -1.8 * time) for time in times])])
+        animation = builder.document["animations"][0]
+        for values, pointer in ((cutoffs, "0/params/frequency"), (levels, "1/params/gain")):
+            animation["channels"].append(
+                {"sampler": len(animation["samplers"]), "target": {"path": "pointer", "extensions": {"KHR_animation_pointer": {"pointer": f"/extensions/KHR_audio_graph/graphs/0/nodes/{pointer}"}}}}
+            )
+            animation["samplers"].append({"input": builder.accessor(times, "float", "SCALAR"), "output": builder.accessor(values, "float", "SCALAR", bounds=False), "interpolation": "LINEAR"})
+        files["chest.glb"] = builder.glb()
+
+    @staticmethod
     def finish_graph(graph: dict) -> dict:
         """Gives a graph of a texture its output, the result of its last node."""
         graph["outputs"] = {"out": {"nodetype": "output", "type": "color3", "node": len(graph["nodes"]) - 1, "output": "out"}}
@@ -782,6 +849,7 @@ class ModelFiles:
         ModelFiles.signal_cottage_file(files)
         ModelFiles.screens_file(files)
         ModelFiles.boards_file(files)
+        ModelFiles.chest_file(files)
         ModelFiles.broken_files(files)
         return files
 
