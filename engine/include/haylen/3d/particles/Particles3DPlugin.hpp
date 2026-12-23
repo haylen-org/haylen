@@ -57,7 +57,7 @@ class Particles3DPlugin final : public core::Plugin {
     // Whether the emitters that ask for the simulation on the GPU run on it, or `Fallback` with the reason when they simulate on the CPU, and the most particles that such an emitter holds on this device, since one that asks for more holds that many.
     struct Support {
         graphics3d::ViewEffect3D::Support::State state = graphics3d::ViewEffect3D::Support::State::Supported;
-        std::string reason;
+        std::string reason{};
         std::size_t maxParticles = 0;
     };
 

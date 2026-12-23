@@ -54,7 +54,7 @@ class GpuSimulation2D final {
         };
 
         State state = State::Supported;
-        std::string reason;
+        std::string reason{};
         std::size_t maxParticles = 0;
     };
 
