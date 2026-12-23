@@ -406,7 +406,7 @@ end)
 
 ### Windows
 
-The debug tools draw their windows, such as the statistics and the inspector, as GUIs of [`haylen.ui`](ui.md) in the theme `debug`, dark and translucent in the font that the engine embeds whatever the theme and the font families of the app. They show above every GUI of the app and inside the safe area, and the person moves each one by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button. A script adds a window of its own, such as a panel of the state of a level, with `debug.addWindow`.
+The debug tools draw their windows, such as the statistics, the inspector and the textures, as GUIs of [`haylen.ui`](ui.md) in the theme `debug`, dark and translucent in the font that the engine embeds whatever the theme and the font families of the app. They show above every GUI of the app and inside the safe area, and the person moves each one by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button. A script adds a window of its own, such as a panel of the state of a level, with `debug.addWindow`.
 
 #### debug.addWindow(description, options)
 
@@ -835,6 +835,7 @@ The engine registers these commands:
 | `pause [boolean]` | Pauses or resumes the app, or switches between the two when the line leaves the state out. |
 | `restart` | Restarts the app. |
 | `inspector [boolean]` | Shows or hides the [inspector](#inspector) window, or switches it when the line leaves the state out. |
+| `textures [boolean]` | Shows or hides the [texture window](#textures), or switches it when the line leaves the state out. |
 | `inspect [word]` | Lists the values at a path of the inspector, such as `inspect scenes.1`, or its roots when the line names none. |
 | `set <word> <text>` | Sets a value at a path of the inspector from text, such as `set watched.player.speed 300`. |
 | `guiTree` | Lists the nodes of every mounted GUI with their kind, id, bounds, states and how many times they painted, as the [GUI inspector](../tools/developer-tools.md#the-gui-inspector) describes. |
@@ -924,7 +925,7 @@ end
 
 #### debug.consoleEnabled()
 
-Returns whether the console takes lines from outside the app and the inspector opens, which a development run or `debug.console` in `haylen.json` decides.
+Returns whether the console takes lines from outside the app and the inspector and the texture window open, which a development run or `debug.console` in `haylen.json` decides.
 
 ```lua
 local debug = require('haylen.debug')
@@ -1159,6 +1160,82 @@ scene.push({
 })
 ```
 
+### Textures
+
+The texture window shows what the GPU holds: every texture of the app, of its render targets and of the renderers of the engine, such as the shadow maps of 3D under the name `3D shadow maps`. A list picks one, with the named textures first. A line under it tells the size of the texture, its kind, its format, its mip levels, its layers and its memory, and a picture shows its pixels.
+
+The picture zooms with the wheel, the trackpad or two fingers and moves under a drag. A line under it reads the place and the color of the pixel under the pointer. These controls change what it shows:
+
+| Control | What it does |
+| --- | --- |
+| Mip level | Picks the mip level, on a texture with more than one. A texture that streams its levels shows only the ones it holds now. |
+| Layer | Picks the layer of an array, the slice of a volume or the cube of a cube array. |
+| Faces | Pick one of the six faces of a cube, from `+X` to `-Z`. |
+| Channels | Show the colors with their alpha, the colors alone or one channel as gray. `Auto` picks by the texture: a render target shows its colors alone, and a depth or a format of one channel shows as gray. |
+| Black at, White at | Set the values that show black and white. A smaller range spreads values that lie close together, such as depths, and a larger one shows light above 1. |
+
+The picture draws again in every frame while the window shows, so a render target shows what the last frame left in it. The window opens with the console command `textures`, with `debug.setTexturesVisible(true)` or with `debug.showTexture`, in development runs and in any run with `debug.console`. A hidden window keeps nothing on the GPU.
+
+#### debug.textures()
+
+Returns a list of the textures that live on the GPU, in the order they were made, without the views of other textures and the streams of the system. Each entry is a table:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `texture` | [Texture](graphics.md#texture) | The texture, with its size, its kind and its other properties. |
+| `name` | string or nil | The path of the file of a texture from the package, or the name that a renderer gives its own. A texture that the app makes at run time has none. |
+| `memory` | integer | The bytes of GPU memory that it holds. |
+
+The list keeps its textures alive while the app holds it.
+
+```lua
+local debug = require('haylen.debug')
+
+for _, entry in ipairs(debug.textures()) do
+    local texture = entry.texture
+    print(entry.name or 'Unnamed', texture.width, texture.height, texture.kind, entry.memory)
+end
+```
+
+#### debug.showTexture(texture, options)
+
+Opens the texture window with a [texture](graphics.md#texture). The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mipLevel` | integer | `0` | The mip level, the largest one first. |
+| `layer` | integer | `0` | The layer of an array, the slice of a volume, or the face of a cube, six for each cube of a cube array. |
+| `channels` | string | by the texture | `'rgba'`, `'rgb'`, `'red'`, `'green'`, `'blue'` or `'alpha'`. |
+| `low`, `high` | number | `0`, `1` | The values that show black and white. |
+
+```lua
+local debug = require('haylen.debug')
+local graphics = require('haylen.graphics')
+
+local target = graphics.newRenderTarget(512, 512, {depthFormat = 'depth32Float', depthTexture = true})
+debug.showTexture(target.depthTexture, {low = 0, high = 0.1})
+```
+
+#### debug.setTexturesVisible(visible)
+
+Shows or hides the texture window. Showing it while the console is off raises `The texture window is off outside development runs. Set "debug.console" to true in "haylen.json" to turn it on.`.
+
+```lua
+local debug = require('haylen.debug')
+
+debug.setTexturesVisible(true)
+```
+
+#### debug.texturesVisible()
+
+Returns whether the texture window shows.
+
+```lua
+local debug = require('haylen.debug')
+
+print(debug.texturesVisible())
+```
+
 ### Debugger
 
 An editor attaches to the debugger of an app in development with the Debug Adapter Protocol, as the [debugger guide](../tools/debugger.md) explains, and sets its breakpoints there. The app can also halt itself.
@@ -1219,4 +1296,10 @@ end)
 | `The console is off outside development runs. Set "debug.console" to true in "haylen.json" to turn it on.` | A line from outside the app while the console is off. |
 | `The inspector is off outside development runs. Set "debug.console" to true in "haylen.json" to turn it on.` | `debug.setInspectorVisible(true)` while the console is off. |
 | The messages of [`debug.addCommand`](#debugaddcommandname-fn-options) and [`debug.runCommand`](#debugruncommandline) | The console. |
+| `The texture window is off outside development runs. Set "debug.console" to true in "haylen.json" to turn it on.` | `debug.setTexturesVisible(true)` or `debug.showTexture` while the console is off. |
+| `The texture window shows whole textures, and this one is a view of another texture. Show the texture that it views.` | `debug.showTexture` got a view that [`texture:view`](graphics.md#textureviewoptions) made. |
+| `A picture shows a texture of the engine, and this one shows the frames of a stream of the system.` | `debug.showTexture` got the texture of a stream of the system, such as a camera. |
+| `The range of a picture of a texture runs from its low to its high value, and <low> is not below <high>.` | The option `low` of `debug.showTexture` is not below its option `high`. |
+| `The texture has <n> mip levels, counted from 0, so a picture of the level <level> finds none.` | `debug.showTexture` asked for a level that the texture lacks. |
+| `The mip level <level> of the texture has <n> layers, counted from 0, so a picture of the layer <layer> finds none.` | `debug.showTexture` asked for a layer that the level lacks. |
 | The messages of [`debug.inspect`](#debuginspectpath) | The inspector. |

@@ -133,6 +133,9 @@ class Texture final {
     // The layers of an array, the six faces of a cube and six faces for each cube of a cube array, and 1 for a flat texture and a volume.
     [[nodiscard]] int getLayers() const noexcept;
 
+    // The layers that a mip level holds, which are the slices of that level for a volume and the layers of the texture for the other types.
+    [[nodiscard]] int getLevelLayers(int mipLevel) const noexcept;
+
     // The slices of a volume, and 1 for the other types.
     [[nodiscard]] int getDepth() const noexcept;
 
@@ -149,7 +152,7 @@ class Texture final {
     // Whether compute programs write the texture, a storage texture or a view of one, through the storage images of their dispatches.
     [[nodiscard]] bool isStorage() const noexcept;
 
-    // The path of a texture that the assets loaded from the package, or an empty text for a texture made at run time.
+    // The path of a texture that the assets loaded from the package, the name of an attachment of a renderer, or an empty text for any other texture made at run time.
     [[nodiscard]] std::string_view getLabel() const noexcept;
     [[nodiscard]] const std::shared_ptr<TextureResource>& getResource() const noexcept {
         return resource;

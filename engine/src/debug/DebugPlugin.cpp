@@ -24,6 +24,7 @@
 #include "debug/RuntimeCommands.hpp"
 #include "debug/SelectionOverlay.hpp"
 #include "debug/StatsWindow.hpp"
+#include "debug/TexturesWindow.hpp"
 #include "debug/WindowFrame.hpp"
 #include "debug/WindowsService.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
@@ -121,9 +122,11 @@ void DebugPlugin::start(core::Engine& engine) {
 
     statsWindow = std::make_shared<debug::StatsWindow>(engine, *this);
     inspectorWindow = std::make_shared<debug::InspectorWindow>(*this, inspector, development);
+    texturesWindow = std::make_shared<debug::TexturesWindow>(engine, *this);
     inspector.addRoot(std::string(FrameInspector::kName), std::make_shared<FrameInspector>(engine.getFrameComposer()), getLifetime());
     builtInWindows.push_back(addWindow(statsWindow, getLifetime()));
     builtInWindows.push_back(addWindow(inspectorWindow, getLifetime()));
+    builtInWindows.push_back(addWindow(texturesWindow, getLifetime()));
 
     // Only development gives the renderers something to offer their draws to, so outside it no draw ever offers itself. Other renderers, such as the one of 3D, take the picking from the plugin as they start.
     if (development) {
@@ -148,7 +151,9 @@ void DebugPlugin::stop(core::Engine& engine) {
     windowSnapshot.clear();
     statsWindow.reset();
     inspectorWindow.reset();
+    texturesWindow.reset();
     inspectorVisible = false;
+    texturesVisible = false;
     picking = false;
     picker.clear();
     engine.getService<haylen::graphics2d::Renderer2D>().setPicking(nullptr);
@@ -579,6 +584,23 @@ void DebugPlugin::setInspectorVisible(bool value) {
     }
 }
 
+void DebugPlugin::setTexturesVisible(bool value) {
+    if (value && !consoleEnabled) {
+        throw std::logic_error("The texture window is off outside development runs. Set \"debug.console\" to true in \"haylen.json\" to turn it on.");
+    }
+
+    texturesVisible = value;
+}
+
+void DebugPlugin::showTexture(const graphics::Texture& texture, const graphics::TextureDisplay& display) {
+    texturesWindow->choose(texture, display);
+    setTexturesVisible(true);
+}
+
+void DebugPlugin::readTextures(std::vector<graphics::Texture>& textures) const {
+    texturesWindow->readTextures(textures);
+}
+
 // A trace of a number of frames stops at the start of the next frame, since the profiler records the end of the last one after the plugins end their frame.
 void DebugPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     picker.beginFrame();
@@ -847,6 +869,10 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         setInspectorVisible(arguments.empty() ? !inspectorVisible : arguments[0].get<bool>());
         return std::string(inspectorVisible ? "The inspector shows." : "The inspector is hidden.");
     }}));
+    builtInCommands.push_back(console.addCommand({.name = "textures", .help = "Shows or hides the window of the textures on the GPU, or switches it when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [this](const core::Json& arguments) {
+        setTexturesVisible(arguments.empty() ? !texturesVisible : arguments[0].get<bool>());
+        return std::string(texturesVisible ? "The texture window shows." : "The texture window is hidden.");
+    }}));
     builtInCommands.push_back(console.addCommand({.name = "guiTree", .help = "Lists the nodes of every mounted GUI with their place, their states, how many times they painted and what their kind adds, such as the view of a native view.", .parameters = {}, .handler = [&engine](const core::Json&) {
         return debug::GuiCommands::describeTree(engine.getService<ui::Ui>());
     }}));
@@ -984,6 +1010,10 @@ void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContex
 
     if ((logChanged.exchange(false) || std::exchange(breadcrumbsChanged, false)) && crashReports.isPresent()) {
         publishCrashContext(engine);
+    }
+
+    if (!texturesVisible) {
+        texturesWindow->release();
     }
 
     if (tracing) {

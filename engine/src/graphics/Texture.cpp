@@ -51,6 +51,10 @@ int Texture::getLayers() const noexcept {
     return resource && resource->getType() != gpu::Device::TextureType::Volume ? resource->getLayers() : 1;
 }
 
+int Texture::getLevelLayers(int mipLevel) const noexcept {
+    return resource && resource->getType() == gpu::Device::TextureType::Volume ? std::max(1, resource->getLayers() >> mipLevel) : getLayers();
+}
+
 int Texture::getDepth() const noexcept {
     return resource && resource->getType() == gpu::Device::TextureType::Volume ? resource->getLayers() : 1;
 }

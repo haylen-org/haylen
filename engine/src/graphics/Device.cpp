@@ -25,6 +25,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/TextureDisplay.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
@@ -250,7 +251,7 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
     resource->sampler = state->samplers.get(options);
     resource->width = image.getWidth();
     resource->height = image.getHeight();
-    resource->id = state->nextTextureId++;
+    state->addTexture(resource);
     resource->options = options;
     return Texture(std::move(resource));
 }
@@ -282,7 +283,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     resource->sampler = state->samplers.get(options);
     resource->width = data.width;
     resource->height = data.height;
-    resource->id = state->nextTextureId++;
+    state->addTexture(resource);
     resource->options = options;
     state->setFormat(*resource, data.format);
     resource->type = data.type;
@@ -397,7 +398,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
     resource->sampler = state->samplers.get(options);
     resource->width = shape.width;
     resource->height = shape.height;
-    resource->id = state->nextTextureId++;
+    state->addTexture(resource);
     resource->options = options;
     state->setFormat(*resource, shape.format);
     resource->type = shape.type;
@@ -457,7 +458,7 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     resource->sampler = viewed->sampler;
     resource->width = std::max(1, viewed->width >> view.mipLevel);
     resource->height = std::max(1, viewed->height >> view.mipLevel);
-    resource->id = state->nextTextureId++;
+    state->addTexture(resource);
     resource->options = viewed->options;
     state->setFormat(*resource, viewed->format);
     resource->type = view.type;
@@ -652,6 +653,21 @@ RenderTarget Device::createRenderTarget(int width, int height, Texture::Options 
     }
 
     return state->createRenderTarget(width, height, options, attachments);
+}
+
+Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::string_view label) {
+    checkThread();
+    if (shape.kind != gpu::Device::ImageKind::RenderTarget && shape.kind != gpu::Device::ImageKind::DepthStencil) {
+        throw std::invalid_argument("An attachment is an image that passes draw their colors or their depth into.");
+    }
+
+    if (shape.sampleCount > 1 || shape.mipLevels > 1 || shape.transient) {
+        throw std::invalid_argument("An attachment that draws sample has one sample and one mip level, and keeps what its passes leave in it.");
+    }
+
+    Texture made = state->createTargetTexture(shape, state->samplers.settle({}));
+    setTextureLabel(made, label);
+    return made;
 }
 
 // Canvases and captures draw into the first color alone, so the levels of a second color would hold what nothing generated.
@@ -951,6 +967,50 @@ void Device::readTextureLight(const Texture& texture, TextureLayer place, LightR
     state->textureReads.read(texture, place, std::move(done));
 }
 
+void Device::displayTexture(FrameComposer& composer, const Texture& texture, const TextureDisplay& display, const RenderTarget& picture) {
+    checkThread();
+    validateDisplay(texture, display);
+    if (!picture.isValid()) {
+        throw std::invalid_argument("A picture of a texture needs a valid render target.");
+    }
+
+    const RenderTarget::Options& attachments = picture.getOptions();
+    if (picture.getColorCount() != 1 || attachments.samples > 1 || picture.getTexture().getFormat() != gpu::Device::PixelFormat::Rgba8) {
+        throw std::invalid_argument("A picture of a texture draws into a render target of one color of the format \"rgba8\" and one sample.");
+    }
+
+    if (&texture.getResource()->getViewed() == picture.getTexture().getResource().get()) {
+        throw std::invalid_argument("A picture of a texture draws into another render target than the one it shows.");
+    }
+
+    state->textureReads.show(composer, texture, display, picture);
+}
+
+void Device::validateDisplay(const Texture& texture, const TextureDisplay& display) {
+    if (!texture.isValid()) {
+        throw std::invalid_argument("A picture of a texture needs a valid texture.");
+    }
+
+    if (texture.getResource()->isFrame()) {
+        throw std::invalid_argument("A picture shows a texture of the engine, and this one shows the frames of a stream of the system.");
+    }
+
+    if (!(display.high > display.low)) {
+        throw std::invalid_argument(std::format("The range of a picture of a texture runs from its low to its high value, and {} is not below {}.", display.low, display.high));
+    }
+
+    validateLayer(texture, display.place, "a picture");
+}
+
+void Device::readTextures(std::vector<Texture>& textures) const {
+    textures.clear();
+    for (const std::weak_ptr<TextureResource>& entry : state->textures) {
+        if (std::shared_ptr<TextureResource> resource = entry.lock()) {
+            textures.emplace_back(std::move(resource));
+        }
+    }
+}
+
 void Device::validateReadTexture(const Texture& texture, TextureLayer place) {
     if (!texture.isValid()) {
         throw std::invalid_argument("A read needs a valid texture.");
@@ -960,18 +1020,21 @@ void Device::validateReadTexture(const Texture& texture, TextureLayer place) {
         throw std::invalid_argument("A read takes the colors of a texture, and this one holds the depth of a render target.");
     }
 
+    validateLayer(texture, place, "a read");
+}
+
+void Device::validateLayer(const Texture& texture, TextureLayer place, std::string_view use) {
     if (place.mipLevel < 0 || place.mipLevel >= texture.getMipLevels()) {
-        throw std::invalid_argument(std::format("The texture has {} mip levels, counted from 0, so a read of the level {} finds none.", texture.getMipLevels(), place.mipLevel));
+        throw std::invalid_argument(std::format("The texture has {} mip levels, counted from 0, so {} of the level {} finds none.", texture.getMipLevels(), use, place.mipLevel));
     }
 
     if (const int first = texture.getResource()->getLoadedLevel(); place.mipLevel < first) {
         throw std::invalid_argument(std::format("The texture \"{}\" streams its levels and holds them from the level {} on, so the level {} cannot be read. Ask for it with \"requestLevels\" in every frame until it arrived.", texture.getLabel(), first, place.mipLevel));
     }
 
-    const bool volume = texture.getType() == gpu::Device::TextureType::Volume;
-    const int layers = volume ? std::max(1, texture.getDepth() >> place.mipLevel) : texture.getLayers();
+    const int layers = texture.getLevelLayers(place.mipLevel);
     if (place.layer < 0 || place.layer >= layers) {
-        throw std::invalid_argument(std::format("The mip level {} of the texture has {} layers, counted from 0, so a read of the layer {} finds none.", place.mipLevel, layers, place.layer));
+        throw std::invalid_argument(std::format("The mip level {} of the texture has {} layers, counted from 0, so {} of the layer {} finds none.", place.mipLevel, layers, use, place.layer));
     }
 }
 

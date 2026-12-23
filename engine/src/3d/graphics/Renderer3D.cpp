@@ -2160,9 +2160,9 @@ struct Renderer3D::State {
     std::vector<std::size_t> localViews;
     std::vector<std::uint8_t> localComplete;
     std::optional<gpu::Device::PixelFormat> shadowFormat;
-    graphics::GpuObject<gpu::Device::Image> shadowAtlas;
+    graphics::Texture shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
-    graphics::GpuObject<gpu::Device::Image> shadowLayers;
+    graphics::Texture shadowLayers;
     std::array<MomentsScratch, 6> momentsScratch;
     std::optional<graphics::Shader> tilesShader;
     bool shadowsWarned = false;
@@ -6394,7 +6394,7 @@ void Renderer3D::State::prepareShadows() {
     }
 
     if (planned && !shadowAtlas.isValid()) {
-        shadowAtlas = device.own(device.getGpu().makeImage({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}));
+        shadowAtlas = device.createAttachment({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}, "3D shadow maps");
         prepareShadowSampler();
     }
 
@@ -6414,7 +6414,7 @@ void Renderer3D::State::prepareShadowLayers() {
         return;
     }
 
-    shadowLayers = device.own(device.getGpu().makeImage({.type = gpu::Device::TextureType::Array, .width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .layers = 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadow-layers3d"}));
+    shadowLayers = device.createAttachment({.type = gpu::Device::TextureType::Array, .width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .layers = 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadow-layers3d"}, "3D shadow moments and transmittance");
 }
 
 // The black texel takes the place of an image of the light of the screen that no effect of a view writes, and an array of a black texel for each eye takes it in a pass of two views.
@@ -6931,7 +6931,7 @@ void Renderer3D::State::drawShadows(View& view) {
     }
 
     const bool keeps = !shadowCache.getEntries().empty();
-    const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
+    const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.getResource()->getImage(), .depthLoad = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
     composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-pass"});
     ++stats.passes;
     for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
@@ -6955,7 +6955,7 @@ void Renderer3D::State::drawCascadeTransmittance(const View& leader) {
         return;
     }
 
-    const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+    const gpu::Device::ColorAttachment color{.image = shadowLayers.getResource()->getImage(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-pass"});
     ++stats.passes;
     for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
@@ -7076,7 +7076,7 @@ void Renderer3D::State::drawLocalShadows() {
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
     if (depths) {
-        const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
+        const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.getResource()->getImage(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
         composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-tiles-pass"});
         ++stats.passes;
         for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -7108,7 +7108,7 @@ void Renderer3D::State::drawLocalShadows() {
 
     const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter) && !entry.tile.transparent.empty(); });
     if (transparent) {
-        const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+        const gpu::Device::ColorAttachment color{.image = shadowLayers.getResource()->getImage(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
         composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-tiles-pass"});
         ++stats.passes;
         for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -7197,7 +7197,7 @@ void Renderer3D::State::drawMomentsTransmittance(const ShadowPlanner3D::Tile& ti
         return;
     }
 
-    const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+    const gpu::Device::ColorAttachment color{.image = shadowLayers.getResource()->getImage(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-moments-pass"});
     ++stats.passes;
     drawTransmittance(tile, casters, view, stream);
@@ -7380,7 +7380,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     }
 
     if (focuses) {
-        bindings.textures[kShadowDepthsSlot] = shadowAtlas.get();
+        bindings.textures[kShadowDepthsSlot] = shadowAtlas.getResource()->getImage();
         bindings.textures[kCausticsMomentsSlot] = pass.causticsMoments;
         bindings.samplers[kNearestSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
@@ -7418,13 +7418,13 @@ void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span
     const auto size = static_cast<float>(side);
     const math::Rect2D placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
     blurMoments(scratch.moments.get(), scratch.blurred.get(), 0, {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
-    blurMoments(scratch.blurred.get(), shadowLayers.get(), kMomentsLayer, placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
+    blurMoments(scratch.blurred.get(), shadowLayers.getResource()->getImage(), kMomentsLayer, placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
 }
 
 // One pass of the blur writes the pixels of the destination at its layer, keeping the rest of the layers over the atlas, and each pixel reads the pixels of the source around its place past the first pixel of the destination. The settings hold the step between lookups, the radius and 1 for the moments of the variance filter, whose two parts of each moment the blur adds and splits again.
 void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin) {
     gpu::Device& gpu = device.getGpu();
-    const bool atlas = destination == shadowLayers.get();
+    const bool atlas = destination == shadowLayers.getResource()->getImage();
     const gpu::Device::ColorAttachment color{.image = destination, .layer = layer, .load = atlas ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-moments3d-blur-pass"});
     ++stats.passes;
@@ -9385,12 +9385,12 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
     if ((bits & kShadowBit) != 0) {
-        const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.get() : shadowStandIn.get();
+        const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.getResource()->getImage() : shadowStandIn.get();
         bindings.uniformBuffers[kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
         bindings.textures[kShadowSlot] = atlas;
         bindings.samplers[kShadowSlot] = shadowSampler.get();
         bindings.textures[kShadowDepthsSlot] = atlas;
-        bindings.textures[kShadowLayersSlot] = shadowLayers.isValid() ? shadowLayers.get() : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
+        bindings.textures[kShadowLayersSlot] = shadowLayers.isValid() ? shadowLayers.getResource()->getImage() : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
     }
 

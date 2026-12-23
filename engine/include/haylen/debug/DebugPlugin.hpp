@@ -42,6 +42,8 @@
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/debug/Window.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureDisplay.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/CrashReportsClient.hpp"
 #include "haylen/platform/Event.hpp"
@@ -70,8 +72,9 @@ class InspectorWindow;
 class MonitorsService;
 class SelectionOverlay;
 class StatsWindow;
+class TexturesWindow;
 
-// Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas and view the app draws, by name: `physics2d` shows the bodies, shapes, joints and contacts of every physics world of 2D, `bounds2d` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else, such as `navigation3d` and `physics3d` in the views of 3D. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The statistics and the inspector are windows of the debug tools, which `addWindow` adds next to the windows of the app and its plugins. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
+// Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas and view the app draws, by name: `physics2d` shows the bodies, shapes, joints and contacts of every physics world of 2D, `bounds2d` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else, such as `navigation3d` and `physics3d` in the views of 3D. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The statistics, the inspector and the textures are windows of the debug tools, which `addWindow` adds next to the windows of the app and its plugins. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. The texture window shows what every texture on the GPU holds, opened by the console or by the app. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
 class DebugPlugin final : public core::Plugin {
   public:
     // A breadcrumb that the app added, valid while the event is delivered, which the plugin registers when it starts with the counts of objects.
@@ -248,6 +251,18 @@ class DebugPlugin final : public core::Plugin {
         inspectorKey = value;
     }
 
+    // Shows or hides the texture window, which lists every texture that lives on the GPU and shows what the chosen one holds. Throws `std::logic_error` where the console is off, as the inspector does.
+    void setTexturesVisible(bool value);
+    [[nodiscard]] bool isTexturesVisible() const noexcept {
+        return texturesVisible;
+    }
+
+    // Shows a texture in the texture window, which opens for it, with the mip level, the layer, the channels and the range of the display. Throws `std::invalid_argument` for a view of another texture, for the frames of a stream of the system and for a display that the texture cannot take.
+    void showTexture(const graphics::Texture& texture, const graphics::TextureDisplay& display);
+
+    // Fills the list with the textures that the texture window lists: those of the app, of its render targets and of the renderers.
+    void readTextures(std::vector<graphics::Texture>& textures) const;
+
     // Turns on the pick on the screen while the inspector shows: a press on the app selects what draws under it instead of reaching the app, and gizmos move, turn and scale the selection. Throws `std::logic_error` outside development, where the renderer offers nothing to pick.
     void setPicking(bool value);
     [[nodiscard]] bool isPicking() const noexcept {
@@ -262,7 +277,7 @@ class DebugPlugin final : public core::Plugin {
         return inspectorKey;
     }
 
-    // Adds a window of the debug tools, which shows over every GUI of the app while it says it is shown, over the windows added before it. Disconnecting the connection removes the window, blocking it hides it, and a window whose owner ended leaves before the next frame shows the windows. The statistics and the inspector are the windows that the plugin adds itself.
+    // Adds a window of the debug tools, which shows over every GUI of the app while it says it is shown, over the windows added before it. Disconnecting the connection removes the window, blocking it hides it, and a window whose owner ended leaves before the next frame shows the windows. The statistics, the inspector and the textures are the windows that the plugin adds itself.
     core::Connection addWindow(std::shared_ptr<debug::Window> window, core::Lifetime lifetime = {});
 
     // The GUI of the window with the title, once it showed, or null, such as for tests and tools that read what a window shows.
@@ -441,6 +456,7 @@ class DebugPlugin final : public core::Plugin {
     std::unique_ptr<WindowsService> windowsService;
     std::shared_ptr<debug::InspectorWindow> inspectorWindow;
     std::shared_ptr<debug::StatsWindow> statsWindow;
+    std::shared_ptr<debug::TexturesWindow> texturesWindow;
     std::vector<core::Connection> builtInWindows;
     std::unique_ptr<debug::SelectionOverlay> selectionOverlay;
     std::unique_ptr<AudioDrawing> audioDrawing;
@@ -464,6 +480,7 @@ class DebugPlugin final : public core::Plugin {
     bool development = false;
     bool consoleEnabled = false;
     bool inspectorVisible = false;
+    bool texturesVisible = false;
     bool picking = false;
 };
 

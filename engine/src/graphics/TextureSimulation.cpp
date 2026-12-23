@@ -105,7 +105,7 @@ TextureSimulation::TextureSimulation(FrameComposer& composer, Options options) :
     data->slots.reserve(data->options.states.size());
     for (const State& state : data->options.states) {
         Slot& slot = data->slots.emplace_back();
-        slot.texture = device.state->createTargetTexture(width, height, state.format, gpu::Device::ImageKind::RenderTarget, device.state->samplers.settle(state.sampling));
+        slot.texture = device.state->createTargetTexture({.width = width, .height = height, .format = state.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-render-target"}, device.state->samplers.settle(state.sampling));
         slot.next = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = state.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-simulation"}));
 
         TextureResource& shown = *slot.texture.getResource();

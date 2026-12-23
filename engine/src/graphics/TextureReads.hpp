@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureDisplay.hpp"
 
 namespace haylen::graphics {
 
@@ -29,6 +31,9 @@ class TextureReads final {
 
     // Draws the first level of a flat texture over an image of its size and of a format that the device draws into, in the frame of the composer before its dispatches, with every channel as the texture holds it. The owner keeps the image.
     void copy(FrameComposer& composer, const Texture& source, gpu::Device::Image image, gpu::Device::PixelFormat format, std::shared_ptr<const void> owner);
+
+    // Draws a layer of a texture as a picture over the whole of a render target of one color, before the dispatches of the frame of the composer.
+    void show(FrameComposer& composer, const Texture& source, const TextureDisplay& display, const RenderTarget& picture);
 
     void cancel() noexcept;
 
@@ -51,6 +56,14 @@ class TextureReads final {
         std::array<float, 4> place{};
     };
 
+    // The block of a picture, which goes on with the pixels of the level that one of its own covers, the value that shows black and what brings the range to 1, the weights of the channel that shows as gray, and whether the picture keeps the alpha, the colors are multiplied by it and one channel shows alone.
+    struct PictureParams {
+        PlaceParams level;
+        std::array<float, 4> view{};
+        std::array<float, 4> channel{};
+        std::array<float, 4> picture{};
+    };
+
     struct TurnParams {
         std::array<float, 4> turn{};
     };
@@ -61,12 +74,25 @@ class TextureReads final {
     static constexpr int kTurnBlock = 1;
     static constexpr std::size_t kChannels = 4;
 
+    // What a program writes: the bytes of a pixel, the bits of the floats of its channels, or a picture of it.
+    enum class Output : std::uint8_t {
+        Bytes,
+        Floats,
+        Picture,
+    };
+
     // The first key of the pipelines of copies, which each format follows, after the keys of the kinds of textures.
     static constexpr std::uint64_t kCopyKey = 256;
 
-    [[nodiscard]] static std::string_view getProgramName(gpu::Device::TextureType type, bool floats) noexcept;
+    [[nodiscard]] static std::string getProgramName(gpu::Device::TextureType type, Output output);
+
+    // Whether the texture holds light above 1 or the colors of a format of sRGB that the sampler decodes, which a picture takes back to the curve of sRGB.
+    [[nodiscard]] static bool holdsLight(gpu::Device::PixelFormat format) noexcept;
+
+    // The channels that a picture shows of a texture whose display names none.
+    [[nodiscard]] static TextureDisplay::Channels getChannels(const Texture& texture) noexcept;
     [[nodiscard]] RenderTarget drawLayer(Device& device, const Texture& texture, Device::TextureLayer place, bool floats);
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(Device& device, gpu::Device::TextureType type, bool floats);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(Device& device, gpu::Device::TextureType type, Output output);
 
     // The pipeline of a program that draws into the count of colors of the format, which the shader keeps under the key.
     [[nodiscard]] gpu::Device::Pipeline getPipeline(Device& device, std::uint64_t key, std::string_view program, gpu::Device::PixelFormat format, std::size_t colors);

@@ -1,13 +1,32 @@
-// Copies the pixels of one layer of one mip level of a texture of any kind into images of 8 bits that every GPU device reads back, one program for each kind of texture. The programs write formats of 8 bits as their bytes, and the variant `floats` writes the bits of the float of each channel into an image of its own, so every other format reaches the CPU as the GPU samples it.
+// Copies the pixels of one layer of one mip level of a texture of any kind into images of 8 bits that every GPU device reads back, one program for each kind of texture. The programs write formats of 8 bits as their bytes, and the variant `floats` writes the bits of the float of each channel into an image of its own, so every other format reaches the CPU as the GPU samples it. The variant `view` draws the layer as a picture of any size for a person to look at, with the channels and the range of values that it picks.
 @include haylen/screen.glsl
 @feature floats HAYLEN_FLOATS
-@variants * [floats]
+@feature view HAYLEN_VIEW
+@variants * [floats|view]
 
 @block texels_out
-// The mip level, the layer, face or slice, the side of the faces of a cube in pixels, and 1 for colors that the sampler decoded from the curve of sRGB, which go back to it.
+// The mip level, the layer, face or slice, the side of the faces of a cube in pixels, and 1 for colors in linear light, which take the curve of sRGB. A picture adds the pixels of the level that one of its own covers with the value that shows black and what brings the range to 1, the weights of the channel that it shows as gray, and 1 for a picture that keeps the alpha, for colors multiplied by their alpha and for one channel alone.
 layout(binding=0) uniform texels_params {
     vec4 texels_place;
+#ifdef HAYLEN_VIEW
+    vec4 texels_view;
+    vec4 texels_channel;
+    vec4 texels_picture;
+#endif
 };
+
+// The pixel of the level that the pixel of the target shows.
+ivec2 texels_pixel() {
+#ifdef HAYLEN_VIEW
+    return ivec2((floor(gl_FragCoord.xy) + 0.5) * texels_view.xy);
+#else
+    return ivec2(gl_FragCoord.xy);
+#endif
+}
+
+vec3 texels_encode(vec3 color) {
+    return mix(color * 12.92, 1.055 * pow(max(color, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), color));
+}
 
 #ifdef HAYLEN_FLOATS
 layout(location=0) out vec4 frag_red;
@@ -30,19 +49,38 @@ void texels_write(vec4 texel) {
 #else
 layout(location=0) out vec4 frag_color;
 
+#ifdef HAYLEN_VIEW
+// The picture is a render target, whose colors are multiplied by their alpha.
+void texels_write(vec4 texel) {
+    float alpha = texels_picture.x > 0.5 ? clamp(texel.a, 0.0, 1.0) : 1.0;
+    vec3 color = texel.rgb;
+    if (texels_picture.z > 0.5) {
+        color = vec3(dot(texel, texels_channel));
+    } else if (texels_picture.x > 0.5 && texels_picture.y > 0.5) {
+        color /= max(texel.a, 0.0001);
+    }
+
+    color = clamp((color - texels_view.z) * texels_view.w, 0.0, 1.0);
+    if (texels_place.w > 0.5) {
+        color = texels_encode(color);
+    }
+    frag_color = vec4(color * alpha, alpha);
+}
+#else
 void texels_write(vec4 texel) {
     if (texels_place.w > 0.5) {
-        texel.rgb = mix(texel.rgb * 12.92, 1.055 * pow(max(texel.rgb, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), texel.rgb));
+        texel.rgb = texels_encode(texel.rgb);
     }
     frag_color = texel;
 }
+#endif
 #endif
 @end
 
 // The direction of the center of a pixel of a face of a cube, whose faces run in the order +X, -X, +Y, -Y, +Z and -Z with their rows from the top.
 @block texels_direction
 vec3 texels_direction(int face) {
-    vec2 place = gl_FragCoord.xy / texels_place.z * 2.0 - 1.0;
+    vec2 place = (vec2(texels_pixel()) + 0.5) / texels_place.z * 2.0 - 1.0;
     if (face == 0) {
         return vec3(1.0, -place.y, -place.x);
     }
@@ -70,7 +108,7 @@ layout(binding=0) uniform texture2D texels_image;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(texelFetch(sampler2D(texels_image, texels_sampler), ivec2(gl_FragCoord.xy), int(texels_place.x)));
+    texels_write(texelFetch(sampler2D(texels_image, texels_sampler), texels_pixel(), int(texels_place.x)));
 }
 @end
 
@@ -82,7 +120,7 @@ layout(binding=0) uniform texture2DArray texels_image;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(texelFetch(sampler2DArray(texels_image, texels_sampler), ivec3(gl_FragCoord.xy, texels_place.y), int(texels_place.x)));
+    texels_write(texelFetch(sampler2DArray(texels_image, texels_sampler), ivec3(texels_pixel(), texels_place.y), int(texels_place.x)));
 }
 @end
 
@@ -94,7 +132,7 @@ layout(binding=0) uniform texture3D texels_image;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(texelFetch(sampler3D(texels_image, texels_sampler), ivec3(gl_FragCoord.xy, texels_place.y), int(texels_place.x)));
+    texels_write(texelFetch(sampler3D(texels_image, texels_sampler), ivec3(texels_pixel(), texels_place.y), int(texels_place.x)));
 }
 @end
 

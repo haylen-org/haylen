@@ -95,7 +95,7 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
     resource->sampler = samplers.get(options);
     resource->width = data.width;
     resource->height = data.height;
-    resource->id = nextTextureId++;
+    addTexture(resource);
     resource->options = options;
     setFormat(*resource, data.format);
     resource->type = data.type;
@@ -127,7 +127,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
     const bool multisampled = attachments.samples > 1;
     std::size_t attachmentBytes = 0;
     for (const gpu::Device::PixelFormat format : attachments.colors) {
-        resource->textures.push_back(createTargetTexture(width, height, format, gpu::Device::ImageKind::RenderTarget, options));
+        resource->textures.push_back(createTargetTexture({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-render-target"}, options));
         if (multisampled) {
             resource->samples.push_back(own(gpu->makeImage({.width = width, .height = height, .sampleCount = attachments.samples, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = attachments.memoryless, .label = "haylen-render-target-samples"})));
             attachmentBytes += getImageBytes(width, height, format) * static_cast<std::size_t>(attachments.samples);
@@ -141,7 +141,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
             sampling.filter = Texture::Filter::Nearest;
             sampling.mipmaps = false;
             sampling.anisotropy = 1;
-            resource->depthTexture = createTargetTexture(width, height, format, gpu::Device::ImageKind::DepthStencil, samplers.settle(sampling));
+            resource->depthTexture = createTargetTexture({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-render-target"}, samplers.settle(sampling));
         }
 
         if (multisampled || !attachments.depthTexture) {
@@ -174,7 +174,7 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
     texture->sampler = samplers.get(options);
     texture->width = images.color.width;
     texture->height = images.color.height;
-    texture->id = nextTextureId++;
+    addTexture(texture);
     texture->options = options;
     setFormat(*texture, images.color.format);
     texture->target = true;
@@ -182,11 +182,21 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
     return RenderTarget(std::move(resource));
 }
 
-Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, Texture::Options options) {
-    settleColorSpace(options, format);
+// The list lets go of the textures that went only once it doubled, so a new texture costs the same however many live.
+void DeviceState::addTexture(const std::shared_ptr<TextureResource>& resource) {
+    resource->id = nextTextureId++;
+    if (textures.size() >= textureRoom) {
+        std::erase_if(textures, [](const std::weak_ptr<TextureResource>& entry) { return entry.expired(); });
+        textureRoom = std::max(kTextureRoom, textures.size() * 2);
+    }
+
+    textures.push_back(resource);
+}
+
+Texture DeviceState::createTargetTexture(gpu::Device::ImageDesc shape, Texture::Options options) {
+    settleColorSpace(options, shape.format);
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);
     const bool mipmaps = options.mipmaps.value_or(false);
-    gpu::Device::ImageDesc shape{.width = width, .height = height, .format = format, .kind = kind, .label = "haylen-render-target"};
     const int levels = mipmaps ? gpu::ImageInfo::getMaxMipLevels(shape) : 1;
     shape.mipLevels = levels;
     texture->image = own(gpu->makeImage(shape));
@@ -199,11 +209,13 @@ Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::Pix
     texture->mipLevels = levels;
     texture->generatesMipmaps = mipmaps;
     texture->sampler = samplers.get(options);
-    texture->width = width;
-    texture->height = height;
-    texture->id = nextTextureId++;
+    texture->width = shape.width;
+    texture->height = shape.height;
+    addTexture(texture);
     texture->options = options;
-    setFormat(*texture, format);
+    setFormat(*texture, shape.format);
+    texture->type = shape.type;
+    texture->layers = shape.layers;
     texture->target = true;
     return Texture(std::move(texture));
 }

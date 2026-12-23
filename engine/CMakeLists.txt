@@ -498,6 +498,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Variant.cpp
   src/core/VariantJson.cpp
   src/debug/AudioDrawing.cpp
+  src/debug/ByteText.cpp
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
   src/debug/ConsoleService.cpp
@@ -527,6 +528,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Stats.cpp
   src/debug/StatsDisplay.cpp
   src/debug/StatsWindow.cpp
+  src/debug/TexturesWindow.cpp
   src/debug/TraceRecorder.cpp
   src/debug/TraceSpan.cpp
   src/debug/TypeInspector.cpp

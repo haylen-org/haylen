@@ -74,6 +74,14 @@ struct DeviceState {
     std::array<Texture, core::EnumNames<gpu::Device::TextureType>::kNames.size()> whites;
     std::uint32_t nextTextureId = 1;
 
+    // Every texture of the device that lives, and how many of them the list holds before it lets go of the ones that went.
+    std::vector<std::weak_ptr<TextureResource>> textures;
+    std::size_t textureRoom = kTextureRoom;
+    static constexpr std::size_t kTextureRoom = 256;
+
+    // Gives a new texture its id and lists it with the others.
+    void addTexture(const std::shared_ptr<TextureResource>& resource);
+
     // The features of drawing that the app leaves out, by their names in `haylen.json`.
     std::vector<std::string> leftOut;
     gpu::Device::PixelFormat offscreenFormat = gpu::Device::PixelFormat::Rgba8;
@@ -122,8 +130,8 @@ struct DeviceState {
         return GpuObject<Handle>(graveyard, handle);
     }
 
-    // Creates a texture that passes draw into, with the sampling of the options, which the caller settled.
-    [[nodiscard]] Texture createTargetTexture(int width, int height, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, Texture::Options options);
+    // Creates a texture that passes draw into, with the sampling of the options, which the caller settled and which give it every mip level or one.
+    [[nodiscard]] Texture createTargetTexture(gpu::Device::ImageDesc shape, Texture::Options options);
 };
 
 } // namespace haylen::graphics

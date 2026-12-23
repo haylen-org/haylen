@@ -38,6 +38,7 @@ class FrameComposer;
 class StreamedResource;
 struct DeviceState;
 struct ShaderResource;
+struct TextureDisplay;
 
 // Creates textures and render targets on the GPU device of the platform, which it owns. Every method must be called on the frame thread, and one that makes, changes or reads an object of the GPU throws `std::logic_error` on another thread before it does anything.
 class Device final {
@@ -127,6 +128,9 @@ class Device final {
 
     // Creates a render target of the size with the attachments that the render target options name, whose textures sample as the texture options say. With `mipmaps` set to `true` a target of one color keeps the smaller levels that the GPU generates after each canvas or capture that draws into it, so a picture that shrinks or tilts, such as a screen on a wall of a 3D world, stays smooth. Throws `std::invalid_argument` for a size the device lacks, no color or more than four, mipmaps of more than one color or of a format whose mipmaps the device does not generate, a color format that the device does not draw into or filter, a format that is no depth format for the depth, a sample count that a format does not take, or a kept depth that the device does not sample or resolve, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] RenderTarget createRenderTarget(int width, int height, Texture::Options options = {}, const RenderTarget::Options& attachments = {});
+
+    // Creates an image of any type that passes of a renderer draw their colors or their depth into and that draws sample, such as the shadow maps of 3D, as a texture with the name that the debug tools show it by. Throws `std::invalid_argument` for a shape of several samples or mip levels, one that keeps nothing, or a kind that no pass draws into.
+    [[nodiscard]] Texture createAttachment(const gpu::Device::ImageDesc& shape, std::string_view label);
 
     // Fills the smaller levels of a render target that keeps mipmaps from what its first color holds, outside a pass, which a renderer calls once a pass of its own into the target ended, as the canvases of 2D and the captures of the frame do by themselves. A target without mipmaps takes nothing.
     void generateMipmaps(const RenderTarget& target);
@@ -295,6 +299,15 @@ class Device final {
     // Reads the light of one layer of a texture the way `readTexture` reads its pixels, with every channel exactly as the format of the texture holds it, above 1, below 0 or infinite, such as the half floats of an environment or the data that a renderer keeps in a texture. A format of 8 bits a channel gives its bytes over 255.
     void readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner = {});
 
+    // Draws one layer of one mip level of a texture of any kind and any format, a depth too, over the whole of a render target of one color of the format `Rgba8`, whatever its size, at the start of the frame that the app draws now, with the channels and the range of values of the display. The nearest pixel of the level shows, and colors in linear light take the curve of sRGB while they show as colors. Throws `std::invalid_argument` for a texture or a target that is not valid, for the frames of a stream of the system, for a range whose low value is not below its high one, and for a level or a layer that the texture does not have or did not load.
+    void displayTexture(FrameComposer& composer, const Texture& texture, const TextureDisplay& display, const RenderTarget& picture);
+
+    // Throws the `std::invalid_argument` that `displayTexture` throws for a texture that it cannot show with the display.
+    static void validateDisplay(const Texture& texture, const TextureDisplay& display);
+
+    // Fills the list with every texture of the device that lives, those of render targets, views and renderers included, in the order they were made and in the storage that the list holds.
+    void readTextures(std::vector<Texture>& textures) const;
+
     // Clears the images that start at zero and that no frame cleared yet, such as the states of a new simulation. The composer calls it once per frame, before its first pass.
     void drawImageClears(FrameComposer& composer);
 
@@ -372,6 +385,9 @@ class Device final {
     static void validateSize(int width, int height, int limit);
     static void validateReadTarget(const RenderTarget& target);
     static void validateReadTexture(const Texture& texture, TextureLayer place);
+
+    // Checks that the texture holds the layer, for the use that the sentence of a refused call names, such as "a read".
+    static void validateLayer(const Texture& texture, TextureLayer place, std::string_view use);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;
     static void validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords);
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);

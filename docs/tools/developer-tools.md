@@ -1,6 +1,6 @@
 # 🧰 Developer tools
 
-This guide explains the tools that help you see inside a running app: the statistics with their window, the profiler and traces, the debug drawings, the inspector that reads and edits values and picks what the app draws, the developer console of the terminal, GPU captures, and the network of a match with its recordings. It also explains how the keys of `haylen app run` reach those tools on any device and which tools stay in a shipped app. The Lua debugger has a guide of its own, the [debugger guide](debugger.md), and the [`haylen.debug` reference](../lua-api/debug.md) lists every function, option and message of these tools.
+This guide explains the tools that help you see inside a running app: the statistics with their window, the profiler and traces, the debug drawings, the inspector that reads and edits values and picks what the app draws, the window of the textures on the GPU, the developer console of the terminal, GPU captures, and the network of a match with its recordings. It also explains how the keys of `haylen app run` reach those tools on any device and which tools stay in a shipped app. The Lua debugger has a guide of its own, the [debugger guide](debugger.md), and the [`haylen.debug` reference](../lua-api/debug.md) lists every function, option and message of these tools.
 
 ## The tools at a glance
 
@@ -11,6 +11,7 @@ Each tool answers one kind of question. The table says how to reach it: a key on
 | [Statistics](../lua-api/debug.md#statistics) | How fast is the app, and what does it hold? | F3 | `s` | `stats` | `debug.setStatsMode` |
 | [Drawings](../lua-api/debug.md#drawings) | Where are the bodies, the sprites and the shapes I cannot see? | F4 | `p` | `draw` | `debug.setDrawing` |
 | [Inspector](../lua-api/debug.md#inspector) | What value does this field hold right now, and what if it held another? | F2 | `i` | `inspector`, `inspect` and `set` | `debug.setInspectorVisible` |
+| [Texture window](../lua-api/debug.md#textures) | What does this texture, this render target or this shadow map hold? | None | None | `textures` | `debug.showTexture` |
 | [GUI inspector](../lua-api/ui.md#inspecting-guis) | Why does this node sit, look or take the focus the way it does? | None | None | None | `ui.setInspecting` and `ui.setLayoutBoundsVisible` |
 | [Console](../lua-api/debug.md#console) | Can I run this command in the app without a button for it? | None | `d` | All of them | `debug.runCommand` |
 | [GPU captures](../lua-api/debug.md#gpu-captures) | Which draw went wrong on this device, and with which state? | None | `g` | `gpuCapture` | `debug.captureGpuAsync` |
@@ -23,7 +24,7 @@ The keys of the app are defaults, and each one changes or turns off with its own
 
 Most tools belong to development. An app is in development when `haylen app run` starts it in the Debug configuration, or when `haylen app serve` hands it to another device, as [development mode](distribution.md#development-mode) explains. Then the terminal reaches it, the console takes lines from outside the app, the inspector opens and the pick on the screen works.
 
-Outside development, the console and the inspector are off unless the key `console` of the `debug` section of `haylen.json` is `true`. The statistics, the drawings and the profiler stay available to the code of the app in every build, so an app can show its own performance panel or add a hidden command for testers. Turn off the shortcuts of the keyboard in a build that players get, so a press of F3 never opens the statistics in a store build.
+Outside development, the console, the inspector and the texture window are off unless the key `console` of the `debug` section of `haylen.json` is `true`. The statistics, the drawings and the profiler stay available to the code of the app in every build, so an app can show its own performance panel or add a hidden command for testers. Turn off the shortcuts of the keyboard in a build that players get, so a press of F3 never opens the statistics in a store build.
 
 ```lua
 local debug = require('haylen.debug')
@@ -296,9 +297,33 @@ scene.push({
 })
 ```
 
+## The texture window
+
+The texture window answers questions about pictures that never reach the screen: whether a render target holds what its canvas drew, why a shadow is missing from the shadow map, or how much a mip level lost. The console command `textures` opens it. Its list holds every texture on the GPU, and the picture under it shows the chosen one from any mip level, layer or face, one channel at a time when you ask for it. The [reference](../lua-api/debug.md#textures) lists its controls.
+
+Depths are the usual surprise. The depth of a 3D view crowds near one end of its range, so its picture looks like one flat color. Narrow the range with `Black at` and `White at` until the shapes come out. The same two fields bring light above 1 back into sight.
+
+An app opens the window on what it works on:
+
+```lua
+local debug = require('haylen.debug')
+local graphics = require('haylen.graphics')
+
+local minimap = graphics.newRenderTarget(256, 256)
+debug.showTexture(minimap.texture, {channels = 'alpha'})
+```
+
+In C++, `DebugPlugin::showTexture` does the same with a `graphics::TextureDisplay`. A tool that shows textures its own way draws them with `graphics::Device::displayTexture`, which writes one layer of a texture of any kind and format, a depth too, into a render target, and `graphics::Device::readTextures` lists what lives. A renderer of a plugin makes its own attachments with `graphics::Device::createAttachment`, whose name the window then shows.
+
+```cpp
+graphics::Device& device = engine.getGraphics();
+const graphics::RenderTarget picture = device.createRenderTarget(256, 256);
+device.displayTexture(engine.getFrameComposer(), shadows, {.channels = graphics::TextureDisplay::Channels::Red, .low = 0.9F}, picture);
+```
+
 ## The windows of the tools
 
-The statistics, the inspector and the windows that apps and plugins add are windows of the debug tools. Each one is a GUI of [`haylen.ui`](../lua-api/ui.md) in the theme `debug`, dark and translucent in the fonts that the engine embeds, which no theme and no font family of the app changes, so the tools read the same in every app. The windows show above every GUI of the app and inside the safe area. The person moves a window by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button, which turns its tool off. The sections of the statistics window open and close by their headers, and the inspector edits the fields of the value of the selected row under its table, each in the editor of its type, as the [`inspector`](../lua-api/ui.md#uiinspectorproperties) component of the UI shows them. The fields of a native object follow what its [type](../core/types.md) tells of each property: the fields without a group come first and the others stand under the title of their group, a number with a range edits within it next to its unit, an enum offers the names of its values, and the label of a field shows its hint as a tooltip.
+The statistics, the inspector, the textures and the windows that apps and plugins add are windows of the debug tools. Each one is a GUI of [`haylen.ui`](../lua-api/ui.md) in the theme `debug`, dark and translucent in the fonts that the engine embeds, which no theme and no font family of the app changes, so the tools read the same in every app. The windows show above every GUI of the app and inside the safe area. The person moves a window by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button, which turns its tool off. The sections of the statistics window open and close by their headers, and the inspector edits the fields of the value of the selected row under its table, each in the editor of its type, as the [`inspector`](../lua-api/ui.md#uiinspectorproperties) component of the UI shows them. The fields of a native object follow what its [type](../core/types.md) tells of each property: the fields without a group come first and the others stand under the title of their group, a number with a range edits within it next to its unit, an enum offers the names of its values, and the label of a field shows its hint as a tooltip.
 
 A script adds a window of its own with [`debug.addWindow`](../lua-api/debug.md#debugaddwindowdescription-options), whose body function returns the nodes of its body and whose `on` hears their events.
 

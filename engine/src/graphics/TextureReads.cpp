@@ -50,21 +50,48 @@ void TextureReads::clear() noexcept {
     shader.reset();
 }
 
-std::string_view TextureReads::getProgramName(gpu::Device::TextureType type, bool floats) noexcept {
-    switch (type) {
-    case gpu::Device::TextureType::Flat:
-        return floats ? "flat_floats" : "flat";
-    case gpu::Device::TextureType::Array:
-        return floats ? "array_floats" : "array";
-    case gpu::Device::TextureType::Volume:
-        return floats ? "volume_floats" : "volume";
-    case gpu::Device::TextureType::Cube:
-        return floats ? "cube_floats" : "cube";
-    case gpu::Device::TextureType::CubeArray:
-        return floats ? "cubeArray_floats" : "cubeArray";
+// Each program takes the name of the kind of texture that it reads, and its variants the name of their feature after it.
+std::string TextureReads::getProgramName(gpu::Device::TextureType type, Output output) {
+    std::string name(core::EnumNames<gpu::Device::TextureType>::name(type));
+    if (output != Output::Bytes) {
+        name += output == Output::Floats ? "_floats" : "_view";
     }
 
-    return "flat";
+    return name;
+}
+
+bool TextureReads::holdsLight(gpu::Device::PixelFormat format) noexcept {
+    switch (format) {
+    case gpu::Device::PixelFormat::Rg11B10Float:
+    case gpu::Device::PixelFormat::Rgba16Float:
+    case gpu::Device::PixelFormat::Rgba32Float:
+    case gpu::Device::PixelFormat::Bc6hUfloat:
+    case gpu::Device::PixelFormat::Bc6hFloat:
+        return true;
+    default:
+        return gpu::ImageInfo::isSrgb(format) || gpu::ImageInfo::getCompression(format) == gpu::ImageInfo::Compression::AstcHdr;
+    }
+}
+
+TextureDisplay::Channels TextureReads::getChannels(const Texture& texture) noexcept {
+    switch (texture.getFormat()) {
+    case gpu::Device::PixelFormat::R8:
+    case gpu::Device::PixelFormat::R16Float:
+    case gpu::Device::PixelFormat::R32Float:
+    case gpu::Device::PixelFormat::Bc4:
+    case gpu::Device::PixelFormat::Bc4Snorm:
+    case gpu::Device::PixelFormat::EacR11:
+    case gpu::Device::PixelFormat::EacR11Snorm:
+        return TextureDisplay::Channels::Red;
+    default:
+        break;
+    }
+
+    if (gpu::ImageInfo::isDepth(texture.getFormat())) {
+        return TextureDisplay::Channels::Red;
+    }
+
+    return texture.getResource()->isTarget() ? TextureDisplay::Channels::Rgb : TextureDisplay::Channels::Rgba;
 }
 
 // A streamed texture may have let go of the level since the app asked for it, which the callback then hears.
@@ -79,7 +106,7 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     const int height = std::max(1, texture.getHeight() >> place.mipLevel);
     const std::size_t count = floats ? kChannels : 1;
     RenderTarget target = device.createRenderTarget(width, height, {}, {.colors = std::vector(count, gpu::Device::PixelFormat::Rgba8)});
-    const gpu::Device::Pipeline pipeline = getPipeline(device, texture.getType(), floats);
+    const gpu::Device::Pipeline pipeline = getPipeline(device, texture.getType(), floats ? Output::Floats : Output::Bytes);
 
     std::array<gpu::Device::ColorAttachment, kChannels> colors{};
     for (std::size_t index = 0; index < count; ++index) {
@@ -114,7 +141,7 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
 // The image holds the texels in linear order as the sampler hands them over, so nothing takes the curve of sRGB back.
 void TextureReads::copy(FrameComposer& composer, const Texture& source, gpu::Device::Image image, gpu::Device::PixelFormat format, std::shared_ptr<const void> owner) {
     Device& device = composer.getDevice();
-    FrameComposer::ImagePass pass{.image = image, .width = source.getWidth(), .height = source.getHeight(), .pipeline = getPipeline(device, kCopyKey + static_cast<std::uint64_t>(format), getProgramName(gpu::Device::TextureType::Flat, false), format, 1), .label = "haylen-texture-copy", .owner = std::move(owner)};
+    FrameComposer::ImagePass pass{.image = image, .width = source.getWidth(), .height = source.getHeight(), .pipeline = getPipeline(device, kCopyKey + static_cast<std::uint64_t>(format), getProgramName(gpu::Device::TextureType::Flat, Output::Bytes), format, 1), .label = "haylen-texture-copy", .owner = std::move(owner)};
     pass.bindings.textures[kImageSlot] = source.getResource()->getImage();
     pass.bindings.samplers[kSamplerSlot] = device.getSampler({.filter = Texture::Filter::Nearest, .mipmaps = true});
 
@@ -124,10 +151,37 @@ void TextureReads::copy(FrameComposer& composer, const Texture& source, gpu::Dev
     composer.addImagePass(std::move(pass), blocks, std::span(&source, 1));
 }
 
-// The targets hold 8 bits whatever the texture does, so one pipeline serves each kind of texture for its bytes and one for its floats.
-gpu::Device::Pipeline TextureReads::getPipeline(Device& device, gpu::Device::TextureType type, bool floats) {
-    const std::uint64_t key = static_cast<std::uint64_t>(type) * 2 + (floats ? 1 : 0);
-    return getPipeline(device, key, getProgramName(type, floats), gpu::Device::PixelFormat::Rgba8, floats ? kChannels : 1);
+// The picture is a texture of a render target, so the composer keeps it as the owner of the image until the pass ran.
+void TextureReads::show(FrameComposer& composer, const Texture& source, const TextureDisplay& display, const RenderTarget& picture) {
+    Device& device = composer.getDevice();
+    const std::shared_ptr<TextureResource>& resource = source.getResource();
+    FrameComposer::ImagePass pass{.image = picture.getColorAttachment(0), .width = picture.getWidth(), .height = picture.getHeight(), .pipeline = getPipeline(device, source.getType(), Output::Picture), .label = "haylen-texture-picture", .owner = picture.getResource()};
+    pass.bindings.textures[kImageSlot] = resource->getImage();
+    pass.bindings.samplers[kSamplerSlot] = device.getSampler({.filter = Texture::Filter::Nearest, .mipmaps = true});
+
+    const TextureDisplay::Channels channels = display.channels.value_or(getChannels(source));
+    const bool colors = channels == TextureDisplay::Channels::Rgba || channels == TextureDisplay::Channels::Rgb;
+    const bool encodes = holdsLight(source.getFormat()) && (colors || gpu::ImageInfo::isSrgb(source.getFormat()));
+    const auto width = static_cast<float>(std::max(1, source.getWidth() >> display.place.mipLevel));
+    const auto height = static_cast<float>(std::max(1, source.getHeight() >> display.place.mipLevel));
+    PictureParams params;
+    params.level.place = {static_cast<float>(display.place.mipLevel - resource->getLoadedLevel()), static_cast<float>(display.place.layer), width, encodes ? 1.0F : 0.0F};
+    params.view = {width / static_cast<float>(pass.width), height / static_cast<float>(pass.height), display.low, 1.0F / (display.high - display.low)};
+    params.picture = {channels == TextureDisplay::Channels::Rgba ? 1.0F : 0.0F, resource->isPremultiplied() ? 1.0F : 0.0F, colors ? 0.0F : 1.0F, 0.0F};
+    if (!colors) {
+        params.channel[static_cast<std::size_t>(channels) - static_cast<std::size_t>(TextureDisplay::Channels::Red)] = 1.0F;
+    }
+
+    const TurnParams turn{.turn = {1.0F, 0.0F, 0.0F, 1.0F}};
+    const std::array<FrameComposer::ImagePass::Block, 2> blocks{{{.slot = kPlaceBlock, .bytes = std::as_bytes(std::span(&params, 1))}, {.slot = kTurnBlock, .bytes = std::as_bytes(std::span(&turn, 1))}}};
+    composer.addImagePass(std::move(pass), blocks, std::span(&source, 1));
+}
+
+// The targets hold 8 bits whatever the texture does, so one pipeline serves each kind of texture for each output.
+gpu::Device::Pipeline TextureReads::getPipeline(Device& device, gpu::Device::TextureType type, Output output) {
+    constexpr std::uint64_t kOutputs = 3;
+    const std::uint64_t key = static_cast<std::uint64_t>(type) * kOutputs + static_cast<std::uint64_t>(output);
+    return getPipeline(device, key, getProgramName(type, output), gpu::Device::PixelFormat::Rgba8, output == Output::Floats ? kChannels : 1);
 }
 
 // The program is made the first time that an app reads or copies such a texture, since most apps read none.

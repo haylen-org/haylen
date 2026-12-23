@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 
+#include "debug/ByteText.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -46,15 +47,7 @@ std::string_view StatsWindow::getLevelColor(core::Log::Level level) noexcept {
 const std::string& StatsWindow::formatBytes(std::size_t slot, std::int64_t value) {
     std::string& text = bytes[slot];
     text.clear();
-    const auto amount = static_cast<double>(value);
-    if (amount >= 1024.0 * 1024.0) {
-        std::format_to(std::back_inserter(text), "{:.1f} MB", amount / (1024.0 * 1024.0));
-    } else if (amount >= 1024.0) {
-        std::format_to(std::back_inserter(text), "{:.1f} KB", amount / 1024.0);
-    } else {
-        std::format_to(std::back_inserter(text), "{} B", value);
-    }
-
+    ByteText::append(text, value);
     return text;
 }
 

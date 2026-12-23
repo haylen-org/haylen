@@ -176,7 +176,7 @@ class TextureResource final {
     int loadedLevel = 0;
     std::atomic<float> askedPixels{0.0F};
 
-    // The path of a texture the assets loaded from the package, which debug drawings name it by.
+    // The path of a texture the assets loaded from the package, or the name of an attachment of a renderer, which the debug tools name it by.
     std::string label;
 
     // The frame of the graphics device until whose end a renderer keeps the texture alive, which keeps it once however many draws use it.

@@ -16,6 +16,7 @@
 #include "debug/DebugWindowBinding.hpp"
 #include "debug/GpuCaptureBinding.hpp"
 #include "debug/InspectorBinding.hpp"
+#include "debug/TexturesBinding.hpp"
 #include "debug/TraceBinding.hpp"
 #include "development/Debugger.hpp"
 #include "haylen/core/Engine.hpp"
@@ -511,6 +512,7 @@ int DebugBinding::open(lua_State* L) {
     GpuCaptureBinding::addFunctions(L);
     CrashBinding::addFunctions(L);
     InspectorBinding::addFunctions(L);
+    TexturesBinding::addFunctions(L);
     DebugWindowBinding::addFunctions(L);
     return 1;
 }

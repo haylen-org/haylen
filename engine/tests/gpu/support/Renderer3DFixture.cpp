@@ -123,20 +123,23 @@ void Renderer3DFixture::drawFrames(int frames) {
 
 graphics::Image Renderer3DFixture::readScene(int frame) {
     drawFrames(frame);
+    return readTarget(target);
+}
 
+graphics::Image Renderer3DFixture::readTarget(const graphics::RenderTarget& source) {
     std::optional<graphics::Image> image;
     std::string failure;
     bool done = false;
     // The read ends with this call, so a read that the wait gave up on never writes into it later.
     const core::LifetimeSource reading;
     // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&](std::optional<graphics::Image> read, const std::string& error) {
+    fixture->engine().getGraphics().readTarget(source, [&](std::optional<graphics::Image> read, const std::string& error) {
         image = std::move(read);
         failure = error;
         done = true;
     }, reading.getLifetime());
     // clang-format on
-    EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the scene never finished.";
+    EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the render target never finished.";
     if (!image) {
         ADD_FAILURE() << failure;
         return graphics::Image(1, 1, math::Color::transparent());

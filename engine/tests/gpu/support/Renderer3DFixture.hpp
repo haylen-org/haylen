@@ -56,6 +56,9 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
     // Reads the target as the view drew it in its frame of the count, from 1 for its first frame.
     [[nodiscard]] graphics::Image readScene(int frame);
 
+    // Reads a render target as the last frame left it.
+    [[nodiscard]] graphics::Image readTarget(const graphics::RenderTarget& source);
+
     // Reads the light of the target of `useLight` as the view drew it in its frame of the count, as `readScene` reads its image.
     [[nodiscard]] graphics::Device::TargetLight readLight(int frame);
 
