@@ -736,8 +736,9 @@ bool ShaderResource::isProgramReady(gpu::Device& device, core::SerialQueue& prep
         return true;
     }
 
+    // A device prepares nothing of a program without code of its language, such as the device of the headless platform, which runs no language.
     prepare(device, preparations, program);
-    return decoded.preparation->isDone();
+    return !decoded.preparation || decoded.preparation->isDone();
 }
 
 // A program that requires what the device lacks holds no code of its language, so the sentence names the capability before the code is looked for.
