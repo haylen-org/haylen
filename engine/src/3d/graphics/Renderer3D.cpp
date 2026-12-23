@@ -2849,7 +2849,7 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
     } else if (pass == Pass::Reveal) {
         asked.emplace_back("reveal");
     } else if (pass == Pass::Caster) {
-        asked.emplace_back("caster");
+        asked.emplace_back(Material3D::kCasterFeature);
     } else if (pass == Pass::Outline) {
         asked.emplace_back("outline");
     }
@@ -5185,7 +5185,7 @@ bool Renderer3D::State::hidesCopies(const View& view) const noexcept {
     return view.camera.occlusionCulling && !view.grouped && capabilities.maxComputeStorageBuffers >= 5 && capabilities.getFormat(depthFormat).sample;
 }
 
-// The surfaces that hide the most of a view are its opaque ones that write their depth as they stand, whatever the stencil holds, and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself.
+// The surfaces that hide the most of a view are its opaque ones that write their depth as they stand, whatever the stencil holds, and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself. No app asks for a surface to hide copies, so one whose shader draws no depth alone, such as a sky, is never picked.
 void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instances& instances) const {
     std::vector<std::pair<float, std::uint32_t>>& shares = view.occluderShares;
     shares.clear();
@@ -5199,7 +5199,7 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
         const bool plain = draw.pass == 0 && draw.part == Part::Surface && draw.shells == 0 && draw.fade == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
-        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || isUntoned(material) || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
+        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || isUntoned(material) || !material.hasCaster() || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
             continue;
         }
 
@@ -6962,7 +6962,7 @@ void Renderer3D::State::drawCascadeTransmittance(const View& leader) {
     composer.endPass();
 }
 
-// A view whose destination is a render target with a depth attachment that outlives its passes writes the depth of its opaque and masked surfaces there, in its area and its scissor, through the caster variants of their surface shaders with the projection of its camera without the jitter of its antialiasing, so later passes and draws read the depth of what the target shows. The first view of the frame that writes into the target clears its depth, the nearest surface of the views that cover a pixel keeps its depth there, and a target with several samples resolves its depth into its depth texture after each view.
+// A view whose destination is a render target with a depth attachment that outlives its passes writes the depth of its opaque and masked surfaces there, in its area and its scissor, through the caster variants of their surface shaders with the projection of its camera without the jitter of its antialiasing, so later passes and draws read the depth of what the target shows. The first view of the frame that writes into the target clears its depth, the nearest surface of the views that cover a pixel keeps its depth there, and a target with several samples resolves its depth into its depth texture after each view. A surface whose shader draws no depth alone, such as a sky, leaves none there.
 void Renderer3D::State::drawTargetDepth(const View& view) {
     if (!view.depthTarget.isValid()) {
         return;
@@ -7003,7 +7003,7 @@ void Renderer3D::State::drawTargetDepth(const View& view) {
             break;
         }
 
-        if (!writesDepth(material.getOptions())) {
+        if (!writesDepth(material.getOptions()) || !material.hasCaster()) {
             continue;
         }
 
@@ -7301,7 +7301,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
                     prepareCaster(shadow, caster);
                 }
 
-                if (hides && getDrawQueue(material) == Queue::Opaque && !isUntoned(material) && writesDepth(material.getOptions())) {
+                if (hides && getDrawQueue(material) == Queue::Opaque && !isUntoned(material) && material.hasCaster() && writesDepth(material.getOptions())) {
                     prepareCaster(occluder, caster);
                 }
             }

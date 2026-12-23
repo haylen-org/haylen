@@ -417,6 +417,9 @@ class Material3D final {
     static constexpr std::string_view kShellsFeature = "shells";
     static constexpr std::string_view kBarycentricFeature = "barycentric";
 
+    // The feature that the variants of a surface shader that draws its depth alone take, for shadow maps and depth images.
+    static constexpr std::string_view kCasterFeature = "caster";
+
     // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for a model that lets no light through or for a masked or hashed surface, a reflection environment for a surface that shows no sky, a surface that shows only shadows without the alpha mode `Blend`, a matcap without its texture, a model besides `Lit` and `Unlit` or an environment mapping with a shader, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface or transmission scatter anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, shells outside 1 to `kMaxShells` or more than one for a material whose shader draws none, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
@@ -516,6 +519,9 @@ class Material3D final {
     // Whether the shader of the material takes the feature `barycentric`, whose draws read the barycentric coordinates of their meshes.
     [[nodiscard]] bool readsBarycentrics() const;
 
+    // Whether the surface of the material draws its depth alone, as the standard surface does and a shader whose variants take the feature `caster` does, while another shader, such as the one of a sky, hides nothing from the GPU culling and leaves no depth in a render target.
+    [[nodiscard]] bool hasCaster() const;
+
     // Sets a uniform of the surface shader by name: a number fills a `float` or `int`, a vector fills a `vec2` or `vec3`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a matrix fills a `mat4`. Every number of a uniform at once fills an array or a matrix in column order. Throws `std::logic_error` for a material without a shader and `std::invalid_argument` when the shader has no such uniform or the value does not fit its type.
     void set(std::string_view name, float value);
     void set(std::string_view name, math::Vec2 value);
@@ -567,7 +573,14 @@ class Material3D final {
     void takeOptions(const Options& value);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     [[nodiscard]] static bool declares(const graphics::Shader& shader, std::string_view feature);
-    void readFeatures(const graphics::Shader& shader) const;
+
+    // The bits of what the variants of the shader take, under the version of the contents of the shader.
+    static constexpr std::uint64_t kShellsTrait = 1U << 0U;
+    static constexpr std::uint64_t kBarycentricTrait = 1U << 1U;
+    static constexpr std::uint64_t kCasterTrait = 1U << 2U;
+    static constexpr unsigned kTraitsVersionShift = 32;
+
+    [[nodiscard]] std::uint64_t readTraits(const graphics::Shader& shader) const;
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);
     static void checkExtensions(const Options& options);

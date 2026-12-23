@@ -27,11 +27,8 @@ struct Material3D::State {
     std::uint32_t packedVersion = 0;
     std::uint32_t packedShader = 0;
 
-    // Whether the variants of the shader draw in shells and read the barycentric coordinates of the mesh, read again once the material or its shader changed, so a frame asks for them without allocating.
-    bool drawsShells = false;
-    bool readsBarycentrics = false;
-    std::uint32_t featuresVersion = 0;
-    std::uint32_t featuresShader = 0;
+    // What the variants of the shader take, a bit each, with the version of the contents of the shader that they were read from above them, or 0 until a frame asks for them and once the material took other options. Views that cull at once on several threads ask, so one value holds both, and a frame asks without allocating.
+    std::atomic<std::uint64_t> traits{0};
 
     // The material of the contour with the version of the options that it follows.
     Material3D contour;
@@ -301,6 +298,7 @@ void Material3D::takeOptions(const Options& value) {
 
     state->options = value;
     ++state->version;
+    state->traits.store(0, std::memory_order_relaxed);
     followWireframe();
 }
 
@@ -331,29 +329,32 @@ int Material3D::getShells() const {
         return 0;
     }
 
-    readFeatures(shader);
-    return state->drawsShells ? state->options.shells : 0;
+    return (readTraits(shader) & kShellsTrait) != 0 ? state->options.shells : 0;
 }
 
 bool Material3D::readsBarycentrics() const {
     const graphics::Shader& shader = state->options.shader;
-    if (!shader.isValid()) {
-        return false;
-    }
-
-    readFeatures(shader);
-    return state->readsBarycentrics;
+    return shader.isValid() && (readTraits(shader) & kBarycentricTrait) != 0;
 }
 
-void Material3D::readFeatures(const graphics::Shader& shader) const {
-    if (state->featuresVersion == state->version && state->featuresShader == shader.getVersion()) {
-        return;
+bool Material3D::hasCaster() const {
+    const graphics::Shader& shader = state->options.shader;
+    return !shader.isValid() || (readTraits(shader) & kCasterTrait) != 0;
+}
+
+std::uint64_t Material3D::readTraits(const graphics::Shader& shader) const {
+    const std::uint64_t version = std::uint64_t{shader.getVersion()} << kTraitsVersionShift;
+    const std::uint64_t kept = state->traits.load(std::memory_order_relaxed);
+    if (kept >> kTraitsVersionShift == shader.getVersion()) {
+        return kept;
     }
 
-    state->drawsShells = declares(shader, kShellsFeature);
-    state->readsBarycentrics = declares(shader, kBarycentricFeature);
-    state->featuresVersion = state->version;
-    state->featuresShader = shader.getVersion();
+    const std::uint64_t shells = declares(shader, kShellsFeature) ? kShellsTrait : 0U;
+    const std::uint64_t barycentrics = declares(shader, kBarycentricFeature) ? kBarycentricTrait : 0U;
+    const std::uint64_t caster = declares(shader, kCasterFeature) ? kCasterTrait : 0U;
+    const std::uint64_t traits = version | shells | barycentrics | caster;
+    state->traits.store(traits, std::memory_order_relaxed);
+    return traits;
 }
 
 bool Material3D::hasContour() const noexcept {

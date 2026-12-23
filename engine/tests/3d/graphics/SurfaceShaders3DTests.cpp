@@ -37,8 +37,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
@@ -202,6 +205,42 @@ TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderTheSoftFiltersOfItsShadows) {
 
         EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
     }
+}
+
+// A sky takes most of a view and its shader draws no depth alone, so it hides no copy of a large batch from the GPU, which still culls them, and leaves no depth in a render target that keeps the depth of its views.
+TEST_F(SurfaceShaders3DTest, DrawsASkyThatHasNoCasterBehindALargeBatch) {
+    const graphics::Shader sky = graphics::Shader::parse(test::MaterialShaders::read("surface-sky"));
+    const Mesh3D dome = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::sphere({.radius = 50.0F}));
+    static_cast<void>(world->add({.mesh = dome, .materials = {Material3D::create({.model = Material3D::Model::Unlit, .doubleSided = true, .shader = sky})}, .castsShadows = false}));
+
+    const MeshInstance3D grass = world->add({.mesh = makeQuad(), .materials = {Material3D::create()}});
+    std::vector<math::Mat4> copies;
+    for (int copy = 0; copy < 1000; ++copy) {
+        copies.push_back(math::Mat4::compose({static_cast<float>(copy % 40) - 20.0F, 0.0F, -static_cast<float>(copy / 40)}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    }
+
+    world->setBatch(grass, copies);
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 64, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &target](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture.frames(3);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.engine().getService<graphics3d::Renderer3D>().getStats().testedCopies, 1000U);
+
+    // The only pass without colors writes the depth of the target, where the batch draws alone.
+    std::vector<int> draws;
+    for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+        if (pass.colors == 0 && !pass.swapchain) {
+            draws.push_back(pass.draws);
+        }
+    }
+
+    EXPECT_EQ(draws, std::vector<int>{1});
 }
 
 // The vertex hook of a surface shader may move its vertices with the time of its world, as the wind moves the foliage, so the tile of a spot light that sees such a caster draws again in every frame instead of keeping its depths.
