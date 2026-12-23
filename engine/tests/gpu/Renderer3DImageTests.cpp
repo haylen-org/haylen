@@ -49,6 +49,7 @@
 #include "haylen/3d/graphics/Crt3D.hpp"
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
+#include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/EffectMaterial3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
@@ -58,6 +59,7 @@
 #include "haylen/3d/graphics/GuiPanel3D.hpp"
 #include "haylen/3d/graphics/Halftone3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
+#include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/Lines3D.hpp"
@@ -70,6 +72,7 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Mirror3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/MotionBlur3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/Pixelation3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
@@ -80,6 +83,7 @@
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Posterize3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/RadialBlur3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -283,6 +287,31 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         }
 
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    }
+
+    // The place in the world of a point of the view in pixels from its top left corner, on the plane through the origin that faces the camera at 4 meters.
+    [[nodiscard]] static math::Vec3 getPlace(math::Vec2 pixel) {
+        constexpr float kMiddle = kSize * 0.5F;
+        const float metersPerPixel = 4.0F * std::tan(math::Math::kPi / 6.0F) / kMiddle;
+        return {(pixel.x - kMiddle) * metersPerPixel, (kMiddle - pixel.y) * metersPerPixel, 0.0F};
+    }
+
+    // The transform that brings the wall of `makeWall` onto that plane as a square around a point of the view, whose edges lie as many pixels away from it.
+    [[nodiscard]] static math::Mat4 getSquare(math::Vec2 middle, float reach) {
+        const float scale = getPlace({kSize * 0.5F + reach, 0.0F}).x / 10.0F;
+        return math::Mat4::compose(getPlace(middle), math::Quat::identity(), {scale, scale, 1.0F});
+    }
+
+    graphics3d::MeshInstance3D addSquare(math::Vec2 middle, float reach, math::Color color) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color});
+        return world->add({.mesh = makeWall(false), .materials = {material}, .transform = getSquare(middle, reach)});
+    }
+
+    // Draws the world through one effect of the lens.
+    [[nodiscard]] graphics::Image readWith(std::string_view name, graphics3d::PostSettings3D settings) {
+        camera.samples = 1;
+        camera.post.effects = {{.name = std::string(name), .settings = std::move(settings)}};
+        return readScene();
     }
 
     // Adds an emitter with one particle at the origin to the world, which moved for a moment.
@@ -3394,6 +3423,189 @@ TEST_P(GpuRenderer3DTest, DrawsAnEdgeLineBetweenTwoInstancesOfOnePlane) {
     ASSERT_EQ(lines.size(), 1U);
     EXPECT_NEAR(lines.front(), kSize / 2, 1);
     EXPECT_TRUE(countLines(false).empty());
+}
+
+// The border of a red and a blue wall stays sharp in the focus of each mode of the depth of field and mixes both colors out of it. A card in focus keeps its edge in front of a blurred wall, and a card in front of the focus spreads its color over the sharp wall behind it.
+TEST_P(GpuRenderer3DTest, BlursWhatLiesOutOfTheFocusOfTheDepthOfField) {
+    using Depth = graphics3d::DepthOfField3D;
+    const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+    if (!halves.render || !halves.filter) {
+        GTEST_SKIP() << "The device draws or filters no images of half floats, which hold the light and the blur of a depth of field.";
+    }
+
+    constexpr int kMiddle = kSize / 2;
+    addSplitWall(0.0F);
+    // clang-format off
+    const auto readMix = [this](const Depth::Options& options, int row) {
+        const graphics::Image image = readWith("depthOfField", graphics3d::PostSettings3D::of(options));
+        return std::min(image.getPixel(kMiddle - 1, row).getLinear().b, image.getPixel(kMiddle, row).getLinear().r);
+    };
+    // clang-format on
+    constexpr float kSharp = 0.01F;
+    constexpr float kBlurred = 0.1F;
+    EXPECT_LT(readMix({.focusDistance = 6.0F, .maxBlur = 0.05F}, kMiddle), kSharp);
+    EXPECT_GT(readMix({.focusDistance = 2.0F, .farTransition = 1.0F, .maxBlur = 0.05F}, kMiddle), kBlurred);
+    EXPECT_GT(readMix({.focusDistance = 20.0F, .nearTransition = 1.0F, .maxBlur = 0.05F}, kMiddle), kBlurred);
+
+    const Depth::Options band{.mode = Depth::Mode::TiltShift, .maxBlur = 0.05F};
+    EXPECT_LT(readMix(band, kMiddle), kSharp);
+    EXPECT_GT(readMix(band, 2), kBlurred);
+
+    // The aperture, the time of the shutter and the sensitivity give the light of the view as it is.
+    camera.physical = graphics3d::Camera3D::Physical{.focalLength = 85.0F, .aperture = 1.0F, .shutterTime = 1.2F, .iso = 100.0F};
+    EXPECT_LT(readMix({.mode = Depth::Mode::Physical, .focusDistance = 6.0F, .maxBlur = 0.05F}, kMiddle), kSharp);
+    EXPECT_GT(readMix({.mode = Depth::Mode::Physical, .focusDistance = 2.0F, .maxBlur = 0.05F}, kMiddle), kBlurred);
+    camera.physical.reset();
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    addAt(makeWall(false), -2.0F, blue);
+    addSquare({0.0F, static_cast<float>(kMiddle)}, static_cast<float>(kMiddle), green);
+    const graphics::Image cardInFocus = readWith("depthOfField", graphics3d::PostSettings3D::of(Depth::Options{.focusDistance = 4.0F, .focusRange = 0.5F, .farTransition = 1.0F, .maxBlur = 0.05F}));
+    expectColor(cardInFocus, kMiddle - 3, kMiddle, green);
+    expectColor(cardInFocus, kMiddle + 6, kMiddle, blue);
+    const graphics::Image wallInFocus = readWith("depthOfField", graphics3d::PostSettings3D::of(Depth::Options{.focusDistance = 6.0F, .focusRange = 0.5F, .nearTransition = 1.0F, .maxBlur = 0.05F}));
+    EXPECT_GT(readLight(wallInFocus, kMiddle + 1, kMiddle), kBlurred);
+    expectColor(wallInFocus, kMiddle + 8, kMiddle, blue);
+}
+
+// A square that jumps from side to side by 8 pixels in every frame smears its edges along its way with the motion blur, while a square that holds still in the same view keeps them sharp.
+TEST_P(GpuRenderer3DTest, BlursEachObjectAlongItsOwnMotion) {
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(graphics3d::ViewEffect3D::kMotionFormat).render) {
+        GTEST_SKIP() << "The device draws no half floats, which the motion image of the G-buffer holds.";
+    }
+
+    constexpr int kMovingRow = 14;
+    constexpr int kStillRow = 50;
+    constexpr float kReach = 10.0F;
+    constexpr float kJump = 4.0F;
+    const graphics3d::MeshInstance3D moving = addSquare({kSize * 0.5F - kJump, static_cast<float>(kMovingRow)}, kReach, math::Color::white());
+    addSquare({kSize * 0.5F, static_cast<float>(kStillRow)}, kReach, math::Color::white());
+    // clang-format off
+    const auto countSmeared = [](const graphics::Image& image, int row) {
+        int smeared = 0;
+        for (int x = 0; x < kSize; ++x) {
+            const float light = readLight(image, x, row);
+            smeared += light > 0.05F && light < 0.95F ? 1 : 0;
+        }
+        return smeared;
+    };
+    const auto readMoving = [this, moving] {
+        int drawn = 0;
+        return readScene([this, moving, &drawn](graphics2d::Renderer2D&) {
+            const float jump = ++drawn % 2 == 0 ? -kJump : kJump;
+            world->setTransform(moving, getSquare({kSize * 0.5F + jump, static_cast<float>(kMovingRow)}, kReach));
+        }, 4);
+    };
+    // clang-format on
+    camera.samples = 1;
+    EXPECT_EQ(countSmeared(readMoving(), kMovingRow), 0);
+
+    camera.post.effects = {{.name = "motionBlur", .settings = graphics3d::PostSettings3D::of(graphics3d::MotionBlur3D::Options{.intensity = 1.0F, .maxLength = 0.25F})}};
+    const graphics::Image blurred = readMoving();
+    EXPECT_GE(countSmeared(blurred, kMovingRow), 4);
+    EXPECT_EQ(countSmeared(blurred, kStillRow), 0);
+}
+
+// A radial blur that zooms spreads a white square away from the center of the view and leaves its middle white, and one that spins mixes the border of two walls the more the farther it lies from the center.
+TEST_P(GpuRenderer3DTest, BlursAroundTheCenterOfTheViewAndTowardIt) {
+    using Radial = graphics3d::RadialBlur3D;
+    constexpr int kMiddle = kSize / 2;
+    addSquare({kSize * 0.5F, kSize * 0.5F}, 8.0F, math::Color::white());
+    const graphics::Image zoomed = readWith("radialBlur", graphics3d::PostSettings3D::of(Radial::Options{.mode = Radial::Mode::Zoom, .strength = 0.5F}));
+    EXPECT_GT(readLight(zoomed, kMiddle + 10, kMiddle), 0.2F);
+    expectColor(zoomed, kMiddle + 2, kMiddle, math::Color::white());
+    expectColor(zoomed, kMiddle + 24, kMiddle, math::Color::black());
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    addSplitWall(0.0F);
+    const graphics::Image spun = readWith("radialBlur", graphics3d::PostSettings3D::of(Radial::Options{.mode = Radial::Mode::Spin, .strength = 0.3F}));
+    EXPECT_GT(spun.getPixel(kMiddle, 4).getLinear().r, 0.1F);
+    EXPECT_GT(spun.getPixel(kMiddle - 1, 4).getLinear().b, 0.1F);
+    expectColor(spun, kMiddle + 3, kMiddle, math::Color::fromHex(0x0000FFFFU));
+    expectColor(spun, kMiddle - 4, kMiddle, math::Color::fromHex(0xFF0000FFU));
+}
+
+// The bend of the lens keeps a view whose red grows evenly to the right filled from edge to edge, without a fold or a border that repeats: an image that bulges out grows in its middle and shrinks toward its edges, and one that pinches in does the opposite.
+TEST_P(GpuRenderer3DTest, BendsTheViewAsALensWhileItFillsTheView) {
+    const float half = getPlace({static_cast<float>(kSize), 0.0F}).x;
+    graphics3d::MeshData3D data;
+    data.positions = {{-half, -half, 0.0F}, {half, -half, 0.0F}, {half, half, 0.0F}, {-half, half, 0.0F}};
+    data.colors = {math::Color::black(), math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0xFF0000FFU), math::Color::black()};
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {material}}));
+
+    // The growth of the red over a few pixels, which is their share of the width without a bend.
+    constexpr int kSpan = 6;
+    constexpr int kMiddle = kSize / 2;
+    constexpr float kEven = static_cast<float>(kSpan) / kSize;
+    for (const float distortion : {-0.9F, -0.4F, 0.4F, 0.9F}) {
+        SCOPED_TRACE(std::format("A distortion of {}.", distortion));
+        const graphics::Image bent = readWith("lens", graphics3d::PostSettings3D::of(graphics3d::Lens3D::Options{.distortion = distortion}));
+        // clang-format off
+        const auto readGrowth = [&bent](int x, int y) { return bent.getPixel(x + kSpan, y).getLinear().r - bent.getPixel(x, y).getLinear().r; };
+        // clang-format on
+        const float inside = readGrowth(kMiddle - kSpan / 2, kMiddle);
+        const float outside = readGrowth(kSize - 1 - kSpan, kMiddle);
+        EXPECT_GT(inside, kEven * 0.3F);
+        EXPECT_GT(outside, kEven * 0.3F);
+        if (distortion < 0.0F) {
+            EXPECT_LT(inside, outside * 0.9F);
+        } else {
+            EXPECT_LT(outside, inside * 0.9F);
+        }
+
+        for (int x = 0; x + kSpan < kSize; ++x) {
+            EXPECT_GT(readGrowth(x, 1), 0.0F) << "The top row folds or repeats at " << x << ".";
+        }
+    }
+}
+
+// The lens splits the colors of a square away from the middle of the view, blue past its outer edge and red past its inner one, darkens the corners with its vignette and keeps the middle, sharpens the edge of a square, and its grain scatters the light of a wall around the light that it had.
+TEST_P(GpuRenderer3DTest, LeavesTheMarksOfALensOnTheView) {
+    using Lens = graphics3d::Lens3D;
+    constexpr int kMiddle = kSize / 2;
+    addSquare({50.0F, kSize * 0.5F}, 6.0F, math::Color::white());
+    const graphics::Image split = readWith("lens", graphics3d::PostSettings3D::of(Lens::Options{.chromaticAberration = 0.1F}));
+    const math::Color outer = split.getPixel(56, kMiddle);
+    const math::Color inner = split.getPixel(43, kMiddle);
+    EXPECT_GT(outer.b, 0.8F);
+    EXPECT_LT(outer.r, 0.1F);
+    EXPECT_GT(inner.r, 0.8F);
+    EXPECT_LT(inner.b, 0.1F);
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    constexpr float kLight = 0.4F;
+    const math::Color gray = math::Color::fromLinear({kLight, kLight, kLight, 1.0F});
+    const graphics3d::MeshInstance3D square = addSquare({kSize * 0.5F, kSize * 0.5F}, 8.0F, gray);
+    const graphics::Image sharpened = readWith("lens", graphics3d::PostSettings3D::of(Lens::Options{.sharpen = 1.0F}));
+    EXPECT_NEAR(readLight(sharpened, kMiddle, kMiddle), kLight, kLightTolerance);
+    EXPECT_NEAR(readLight(sharpened, kMiddle + 7, kMiddle), kLight * 1.25F, kLightTolerance);
+
+    world->remove(square);
+    addAt(makeWall(false), 0.0F, gray);
+    const graphics::Image darkened = readWith("lens", graphics3d::PostSettings3D::of(Lens::Options{.vignette = 1.0F}));
+    EXPECT_NEAR(readLight(darkened, kMiddle, kMiddle), kLight, kLightTolerance);
+    EXPECT_LT(readLight(darkened, 1, 1), 0.01F);
+
+    const graphics::Image grained = readWith("lens", graphics3d::PostSettings3D::of(Lens::Options{.grain = 0.5F}));
+    float sum = 0.0F;
+    float darkest = 1.0F;
+    float brightest = 0.0F;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = readLight(grained, x, y);
+            sum += light;
+            darkest = std::min(darkest, light);
+            brightest = std::max(brightest, light);
+        }
+    }
+
+    EXPECT_LT(darkest, kLight * 0.75F);
+    EXPECT_GT(brightest, kLight * 1.25F);
+    EXPECT_NEAR(sum / (kSize * kSize), kLight, 0.02F);
 }
 
 // Each stylized effect gives a view of a red and a blue half the look that names it.
