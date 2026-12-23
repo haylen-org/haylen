@@ -45,6 +45,7 @@ int Material3DBinding::create(lua_State* L) {
         fields.read("preset", preset);
         if (preset) {
             options = MaterialPresets3D::getOptions(*preset);
+            checkPreset(L, *preset, fields);
         }
 
         fields.read("shader", options.shader);
@@ -203,6 +204,15 @@ int Material3DBinding::create(lua_State* L) {
 
     lua::Userdata::emplace<Material3D>(L, material);
     return 1;
+}
+
+void Material3DBinding::checkPreset(lua_State* L, MaterialPresets3D::Preset preset, const lua::Options& fields) {
+    for (const MaterialPresets3D::UnreadOption& option : MaterialPresets3D::kUnreadOptions) {
+        if (fields.push(option.name.data())) {
+            lua_pop(L, 1);
+            MaterialPresets3D::checkOption(preset, option.name);
+        }
+    }
 }
 
 // The values of the options go to the uniforms and textures of the shader of the material by their names, as `material:set` sends one.

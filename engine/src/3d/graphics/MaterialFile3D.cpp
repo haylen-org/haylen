@@ -22,7 +22,7 @@ MaterialFile3D MaterialFile3D::read(std::span<const std::uint8_t> bytes, std::st
     file.requireObject(kKeys);
 
     MaterialFile3D read;
-    read.readPreset(file);
+    read.readPreset(file, path);
     read.readOptions(file);
     read.readFiles(file);
     read.readShaderValues(file);
@@ -30,7 +30,7 @@ MaterialFile3D MaterialFile3D::read(std::span<const std::uint8_t> bytes, std::st
 }
 
 // The options of the file change those of its preset, and the preset brings its shader.
-void MaterialFile3D::readPreset(const core::JsonReader& file) {
+void MaterialFile3D::readPreset(const core::JsonReader& file, std::string_view path) {
     const std::optional<core::JsonReader> named = file.find("preset");
     if (!named) {
         return;
@@ -42,6 +42,18 @@ void MaterialFile3D::readPreset(const core::JsonReader& file) {
 
     file.readInto("preset", preset.emplace());
     options = MaterialPresets3D::getOptions(*preset);
+    for (const auto& item : file.getValue().items()) {
+        try {
+            MaterialPresets3D::checkOption(*preset, item.key(), "textures");
+        } catch (const std::invalid_argument& error) {
+            throw std::invalid_argument(describeFailure(path, error));
+        }
+    }
+}
+
+// The checks of the material, of its preset and of the uniforms of its shader name what is wrong, and the sentence before them names the file.
+std::string MaterialFile3D::describeFailure(std::string_view path, const std::invalid_argument& error) {
+    return std::format("The material file \"{}\" makes no material. {}", path, error.what());
 }
 
 // The options take the names and the values of the options of `graphics3d.newMaterial`, with colors as texts such as "#FF8800" and vectors as lists of numbers.
@@ -387,7 +399,6 @@ std::vector<assets::Manager::Dependency> MaterialFile3D::getDependencies() const
     return needed;
 }
 
-// The checks of the material and of the uniforms of its shader name what is wrong, and the sentence before them names the file.
 Material3D MaterialFile3D::create(assets::Manager& assets, graphics::Device& device, const Shaders3D& shaders, std::string_view path) const {
     Material3D::Options made = options;
     for (const TextureFile& texture : textures) {
@@ -434,7 +445,7 @@ Material3D MaterialFile3D::create(assets::Manager& assets, graphics::Device& dev
 
         return material;
     } catch (const std::invalid_argument& error) {
-        throw std::invalid_argument(std::format("The material file \"{}\" makes no material. {}", path, error.what()));
+        throw std::invalid_argument(describeFailure(path, error));
     }
 }
 

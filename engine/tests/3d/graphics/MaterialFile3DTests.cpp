@@ -89,15 +89,18 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
 // The options and the values of the file change those of its preset.
 TEST_F(MaterialFile3DTest, StartsFromThePresetThatTheFileNames) {
     ASSERT_TRUE(fixture.readShaders3D());
-    write("materials/wall.material3d", R"({"preset": "brick", "roughness": 0.25, "values": {"pattern_gap": 0.02}, "textures": {"surface_texture": "textures/crate.png"}})");
+    write("materials/wall.material3d", R"({"preset": "brick", "doubleSided": true, "values": {"pattern_gap": 0.02}, "textures": {"surface_texture": "textures/crate.png"}})");
     const Material3D material = load("materials/wall.material3d");
-    EXPECT_FLOAT_EQ(material.getOptions().roughness, 0.25F);
+    EXPECT_TRUE(material.getOptions().doubleSided);
     EXPECT_EQ(material.get("pattern_gap"), std::vector<float>{0.02F});
     EXPECT_GT(material.get("pattern_kind")[0], 0.0F);
     EXPECT_TRUE(material.getTexture("surface_texture").isValid());
 
     write("materials/both.material3d", R"({"preset": "brick", "shader": "shaders/glow.shader"})");
     EXPECT_NE(failLoad("materials/both.material3d").find(R"(comes with a "preset")"), std::string::npos);
+
+    write("materials/unread.material3d", R"({"preset": "brick", "baseColorTexture": "textures/crate.png"})");
+    EXPECT_NE(failLoad("materials/unread.material3d").find(R"(The material file "materials/unread.material3d" makes no material. The preset "brick" takes its texture from "surface_texture" in "textures", not from "baseColorTexture".)"), std::string::npos) << failLoad("materials/unread.material3d");
 }
 
 TEST_F(MaterialFile3DTest, NamesTheFileAndTheKeyOfAMistake) {

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -80,7 +81,8 @@ class MaterialFile3D final {
     static constexpr std::array<std::string_view, 8> kStencilKeys{"compare", "fail", "depthFail", "pass", "reference", "readMask", "writeMask", "backFaces"};
     static constexpr std::array<std::string_view, 4> kStencilFaceKeys{"compare", "fail", "depthFail", "pass"};
 
-    void readPreset(const core::JsonReader& file);
+    [[nodiscard]] static std::string describeFailure(std::string_view path, const std::invalid_argument& error);
+    void readPreset(const core::JsonReader& file, std::string_view path);
     void readOptions(const core::JsonReader& file);
     void readFiles(const core::JsonReader& file);
     void readShaderValues(const core::JsonReader& file);

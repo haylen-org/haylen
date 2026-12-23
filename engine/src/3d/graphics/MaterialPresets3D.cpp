@@ -1,5 +1,9 @@
 #include "haylen/3d/graphics/MaterialPresets3D.hpp"
 
+#include <algorithm>
+#include <format>
+#include <stdexcept>
+
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/math/Color.hpp"
@@ -86,6 +90,22 @@ void MaterialPresets3D::writeValues(Preset preset, Material3D& material) {
     } else if (surface == "water") {
         write(material, std::array<Value, 4>{{{"water_color", {0.02F, 0.12F, 0.16F, 0.85F}, 4}, {"water_foam", {0.9F, 0.95F, 1.0F, 0.3F}, 4}, {"water_surface", {0.05F, 0.2F, 2.0F, 0.5F}, 4}, {"water_transmission", {0.0F, 1.0F, 4.0F, 0.0F}, 4}}});
     }
+}
+
+void MaterialPresets3D::checkOption(Preset preset, std::string_view option, std::string_view textures) {
+    const std::string_view surface = getSurface(preset);
+    const auto unread = std::ranges::find(kUnreadOptions, option, &UnreadOption::name);
+    if (surface.empty() || unread == kUnreadOptions.end()) {
+        return;
+    }
+
+    const std::string_view name = core::EnumNames<Preset>::name(preset);
+    const std::string_view value = surface == "effects" ? unread->effects : surface == "energy" ? unread->energy : surface == "foliage" ? unread->foliage : unread->water;
+    if (value.empty()) {
+        throw std::invalid_argument(std::format("The preset \"{}\" never reads \"{}\", so leave it out.", name, option));
+    }
+
+    throw std::invalid_argument(std::format("The preset \"{}\" takes its {} from \"{}\" in \"{}\", not from \"{}\".", name, unread->subject, value, option == "baseColorTexture" ? textures : "values", option));
 }
 
 Material3D MaterialPresets3D::create(Preset preset, const Shaders3D& shaders) {

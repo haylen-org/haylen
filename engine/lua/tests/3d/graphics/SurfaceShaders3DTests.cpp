@@ -115,6 +115,9 @@ TEST_F(SurfaceShaders3DTest, MakesTheMaterialOfAPresetWithTheOptionsAndValuesOfT
     // clang-format on
     EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'ice', shader = graphics3d.surfaceShader('water')}) return message").find("A material takes a \"preset\" or a \"shader\", not both"), std::string::npos);
     EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'dissolve', values = {melt = 1}}) return message").find("has no uniform named \"melt\"."), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'brick', baseColor = 'red'}) return message").find("The preset \"brick\" takes its color from \"surface_color\" in \"values\", not from \"baseColor\"."), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'water', metallic = 1}) return message").find("The preset \"water\" never reads \"metallic\", so leave it out."), std::string::npos);
+    EXPECT_EQ(lua("return string.format('%g', graphics3d.newMaterial({preset = 'ice', roughness = 0.5}).roughness)"), "0.5");
 }
 
 TEST_F(SurfaceShaders3DTest, DrawsBatchesAndMovesTheTimeOfTheWorld) {

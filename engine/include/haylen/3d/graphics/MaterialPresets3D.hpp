@@ -37,6 +37,27 @@ class MaterialPresets3D final {
         Wood,
     };
 
+    // An option of the standard surface that no surface shader reads, with what it sets and the value of each surface shader of the presets that sets the same, empty where the shader has none.
+    struct UnreadOption {
+        std::string_view name;
+        std::string_view subject;
+        std::string_view effects;
+        std::string_view energy;
+        std::string_view foliage;
+        std::string_view water;
+    };
+
+    static constexpr std::array<UnreadOption, 8> kUnreadOptions{{
+        {.name = "baseColor", .subject = "color", .effects = "surface_color", .energy = "energy_color", .foliage = "foliage_color", .water = "water_color"},
+        {.name = "baseColorTexture", .subject = "texture", .effects = "surface_texture", .energy = "", .foliage = "foliage_texture", .water = ""},
+        {.name = "metallic", .subject = "metallic share", .effects = "surface_metallic", .energy = "", .foliage = "", .water = ""},
+        {.name = "roughness", .subject = "roughness", .effects = "surface_roughness", .energy = "", .foliage = "foliage_settings", .water = "water_surface"},
+        {.name = "metallicRoughnessTexture", .subject = "roughness", .effects = "", .energy = "", .foliage = "", .water = ""},
+        {.name = "emissiveColor", .subject = "light", .effects = "surface_emission", .energy = "energy_color", .foliage = "", .water = ""},
+        {.name = "emissiveTexture", .subject = "light", .effects = "", .energy = "", .foliage = "", .water = ""},
+        {.name = "emissiveStrength", .subject = "light", .effects = "surface_emission", .energy = "energy_color", .foliage = "", .water = ""},
+    }};
+
     // The options of a preset, without its shader.
     [[nodiscard]] static Material3D::Options getOptions(Preset preset);
 
@@ -45,6 +66,9 @@ class MaterialPresets3D final {
 
     // Writes the values that the shader of a preset starts with into a material that draws with that shader. A preset of the standard surface has none.
     static void writeValues(Preset preset, Material3D& material);
+
+    // Refuses an option that a material names beside its preset when the shader of the preset never reads it. Throws `std::invalid_argument` with the sentence that names the value to set instead, in the table `values` of the material, or in the one that `textures` names for a texture.
+    static void checkOption(Preset preset, std::string_view option, std::string_view textures = "values");
 
     // Makes the material of a preset as it starts. Throws as `Shaders3D::getSurface` does for a shader that the features of 3D of the app leave out.
     [[nodiscard]] static Material3D create(Preset preset, const Shaders3D& shaders);

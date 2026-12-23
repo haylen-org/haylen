@@ -359,7 +359,9 @@ A `.materialgraph` file builds the look of a material from nodes and links in pl
 
 ## Ready materials
 
-The engine brings materials that are ready to use. The option `preset` of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) names one, and the material starts with the options of the preset, its surface shader and the values of that shader. Any other option of the table changes the one of the preset, and the table `values` changes the values of the shader by name, as [`material:set`](../lua-api/graphics3d.md#materialsetname-value) does later.
+The engine brings materials that are ready to use. The option `preset` of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) names one, and the material starts with the options of the preset, its surface shader and the values of that shader. The table `values` changes the values of the shader by name, as [`material:set`](../lua-api/graphics3d.md#materialsetname-value) does later. The other options of the table change how the material draws, such as `alphaMode`, `doubleSided` and `renderOrder`.
+
+A preset with a surface shader takes its color, its texture, its roughness, its metallic share and its light from its values, never from options such as `baseColor` and `roughness`. The material refuses such an option with a sentence that names the value to set, such as `surface_color`. A preset of the standard surface, such as `'ice'`, takes every option.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

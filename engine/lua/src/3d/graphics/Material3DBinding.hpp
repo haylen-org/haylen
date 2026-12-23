@@ -4,6 +4,8 @@
 #include <string_view>
 
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/MaterialPresets3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 struct lua_State;
@@ -44,6 +46,7 @@ class Material3DBinding final {
     // Sets a uniform or texture of the surface shader with `material:set(name, value)`: a number, a `Vec2`, a `Vec3`, a `Color` or color string, a `Mat4`, a `Texture` or `nil` for a texture, or a list of numbers, and reads it with `material:get(name)`.
     static int set(lua_State* L);
     static void setValue(lua_State* L, int index, haylen::graphics3d::Material3D& material, std::string_view name);
+    static void checkPreset(lua_State* L, haylen::graphics3d::MaterialPresets3D::Preset preset, const lua::Options& fields);
     static void readValues(lua_State* L, int index, haylen::graphics3d::Material3D& material);
     static int get(lua_State* L);
     static int getShader(lua_State* L);
