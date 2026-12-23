@@ -58,7 +58,7 @@ void AudioGraphWriter::writePort(SoundGraph::Port port, const char* key, core::J
 // A node that took another kind keeps no parameter of the one before.
 void AudioGraphWriter::writeNode(const SoundGraph::Node& node, core::Json& object) {
     const std::string_view kind = FormatNames::AudioNodeKinds::name(node.kind);
-    if (!object.contains("kind") || object["kind"] != kind || !object.contains("params")) {
+    if (!object.contains("kind") || object["kind"] != core::Json(kind) || !object.contains("params")) {
         object["params"] = core::Json::object();
     }
 
