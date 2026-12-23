@@ -83,6 +83,22 @@ local statue = world:add({mesh = statueMesh, materials = {stone}, lodBias = 2})
 print(statue.lodLevel) -- 0 while it is large on the screen
 ```
 
+### How a level changes
+
+A level never pops in. When an instance changes its level, the view draws both levels for a quarter of a second. The new level draws a growing share of its pixels, and the old level draws exactly the other pixels, so the surface stays whole and the change is hard to see. The `lodFadeDuration` of the camera sets the seconds, and `0` changes every level at once.
+
+```lua
+camera.lodFadeDuration = 0.4 -- A slow camera hides the change better with more time.
+```
+
+- Opaque, masked and hashed surfaces fade. Blended surfaces, contours and wireframes show the new level from the first step.
+- A level changes at once in the first frame of a view, after `camera:cut()`, for an instance that comes into sight or teleports, and in captures.
+- Shadows cast with the new level from the first step.
+- The fade draws through the programs of the feature `alphaMask`. An app that lists its [features of 3D](rendering.md#features-of-3d) without `alphaMask` changes its levels at once, and so does a material whose own shader has no `mask` variants.
+- The first change between two levels waits for its programs. The instance keeps its old level until they are ready, so no surface is ever missing. `graphics3d.prepareAsync` compiles these programs ahead with the others.
+
+The two levels draw together during the change, so many instances that change at the same time cost more for that moment. A shorter duration lowers the cost.
+
 ## Occluders
 
 An occluder is a shape that hides what lies behind it, such as a wall, a floor between two stories, a house or a large rock, so a camera skips the instances it cannot see through it. The app adds it with `world:addOccluder`, as a rectangle or as a mesh, and draws the wall or the rock itself with instances of its own, so an occluder never reaches the GPU. A rectangle has a `size` in meters on the plane of `x` and `y` of its `transform` and hides from both of its sides. The option `layers` limits an occluder to the cameras whose layers share a bit with its own.

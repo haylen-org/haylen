@@ -732,6 +732,7 @@ void main() {
     } else {
         cut = s.alpha < haylen_draw_settings.x || cut;
     }
+    cut = haylen_fade_leaves_out(gl_FragCoord.xy, haylen_draw_receiver.z, haylen_draw_settings.w) || cut;
 #endif
 
     // What reads the slopes of the surface across the pixels runs before the cut, since a pixel that is cut away gives the pixels beside it no slopes: the decals with the mip levels of their textures, the turn of the normals that widens the highlights, the curve of the mesh, the mip level of the light behind a transmissive surface, the spread of the depth in the moments of the shadows and the focus of the caustics.

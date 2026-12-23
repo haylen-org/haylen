@@ -161,6 +161,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
     } else {
         cut = alpha < haylen_draw_settings.x;
     }
+    cut = haylen_fade_leaves_out(gl_FragCoord.xy, haylen_draw_receiver.z, haylen_draw_settings.w) || cut;
 #endif
 
     // The depth of the fragment: the depth of the point that the pixel shows for a source that moves it, the depth of logarithmic depth from the distance of the fragment, or the depth that the GPU interpolated.

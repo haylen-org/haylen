@@ -1653,6 +1653,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
+    src/3d/graphics/LodLevels3D.cpp
+    src/3d/graphics/LodPrograms3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp
     src/3d/graphics/MaterialFile3D.cpp

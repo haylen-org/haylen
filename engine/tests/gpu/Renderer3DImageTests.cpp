@@ -3587,6 +3587,51 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfASurfaceByItsPolicy) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// Halfway through a change of level of detail, each pixel shows one of the two levels, about as many pixels each, and none shows what lies behind both.
+TEST_P(GpuRenderer3DTest, ShowsOneOfTwoLevelsOfDetailInEveryPixelWhileTheyChange) {
+    using Material3D = graphics3d::Material3D;
+    graphics3d::MeshData3D data;
+    data.positions = {{-10.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {-10.0F, 10.0F, 0.0F}};
+    data.indices = {0, 1, 2, 0, 2, 3};
+    data.submeshes = {{.firstIndex = 0, .indexCount = 6, .material = 0}};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 6, .material = 1}}}};
+    const Material3D fine = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    const Material3D coarse = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {fine, coarse}});
+    world->setLodBias(wall, 100.0F);
+    camera.clearColor = {1.0F, 0.0F, 0.0F, 1.0F};
+    camera.post.toneMapping = "none";
+    for (const bool prepass : {false, true}) {
+        SCOPED_TRACE(prepass ? "With a depth prepass" : "Without a depth prepass");
+        camera.depthPrepass = prepass;
+        camera.lodFadeDuration = 0.5F;
+        world->setLodBias(wall, 100.0F);
+        camera.cut();
+        const std::shared_ptr<test::DrawingScene> scene = drawScene({}, std::nullopt);
+        waitForView();
+        ASSERT_EQ(world->getLodLevel(wall), 0U);
+
+        // The change holds still at its half while the target is read.
+        world->setLodBias(wall, 0.001F);
+        ASSERT_TRUE(fixture->frameUntil([this, wall] { return world->getLodLevel(wall) == 1; })) << "The level never changed.";
+        fixture->frames(15);
+        camera.lodFadeDuration = 1e6F;
+        fixture->frames(2);
+        const graphics::Image image = readTarget(target);
+        int came = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const math::Color pixel = image.getPixel(x, y);
+                ASSERT_LT(pixel.r, 0.05F) << "At " << x << ", " << y;
+                ASSERT_GT(std::max(pixel.g, pixel.b), 0.95F) << "At " << x << ", " << y;
+                came += pixel.b > pixel.g ? 1 : 0;
+            }
+        }
+
+        EXPECT_NEAR(static_cast<float>(came) / static_cast<float>(kSize * kSize), 0.5F, 0.1F);
+    }
+}
+
 // A dim hashed surface of a third of alpha covers about a third of the pixels of one sample, each fully, and under temporal antialiasing its noise spreads over the pixels of the screen, turns every frame and averages into about a third of its light in every pixel, where the history weighs bright pixels too little to bend a dim average.
 TEST_P(GpuRenderer3DTest, CoversTheShareOfAHashedLeafThatItsAlphaGivesAndAveragesItOverTheFrames) {
     constexpr float kDim = 0.1F;

@@ -17,6 +17,9 @@ class Features3D final {
   public:
     static constexpr std::array<std::string_view, 20> kFeatures{"alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes"};
 
+    // The feature of the surfaces that leave out points, which the change between two levels of detail draws through too.
+    static constexpr std::string_view kAlphaMask = "alphaMask";
+
     // The feature of the contours of materials, whose normals the meshes of an app that leaves it out never make.
     static constexpr std::string_view kContours = "contours";
 

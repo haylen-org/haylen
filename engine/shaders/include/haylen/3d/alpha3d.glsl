@@ -11,11 +11,21 @@ float haylen_hash_cell(vec3 cell) {
     return float(value.x >> 8u) * (1.0 / 16777216.0);
 }
 
+// The noise of a pixel from 0 to 1, which spreads evenly over every few pixels around it.
+float haylen_screen_noise(vec2 pixel) {
+    return fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715))));
+}
+
+// Whether a surface leaves a pixel out while its instance changes its level of detail. The level that comes draws where the noise is below its share, and the level that leaves, whose share is below 0, draws every other pixel. A share of 0 leaves out none.
+bool haylen_fade_leaves_out(vec2 pixel, float share, float turn) {
+    float noise = fract(haylen_screen_noise(pixel) + max(turn, 0.0));
+    return share > 0.0 ? noise >= share : noise < -share;
+}
+
 // The threshold at a point of the surface, in the space of its mesh, and at a pixel counted from the top of the image, for a turn of the noise below 0 for noise that stays on the surface, or from 0 to 1 for noise of the screen turned by that much. The grid of the noise of the surface takes the two sizes of a power of 2 around one pixel and blends them, and the blend keeps the thresholds spread evenly from 0 to 1.
 float haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn) {
     if (turn >= 0.0) {
-        float screen = fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715))));
-        return clamp(fract(screen + turn), 1e-6, 1.0);
+        return clamp(fract(haylen_screen_noise(pixel) + turn), 1e-6, 1.0);
     }
 
     float footprint = max(length(dFdx(point)), length(dFdy(point)));

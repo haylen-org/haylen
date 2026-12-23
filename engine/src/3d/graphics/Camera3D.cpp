@@ -354,6 +354,12 @@ void Camera3D::checkResolutionScale(float value) {
     }
 }
 
+void Camera3D::checkLodFadeDuration(float value) {
+    if (!(std::isfinite(value) && value >= 0.0F)) {
+        throw std::invalid_argument("The seconds in which the levels of detail of a camera change must be a finite number of 0 or more.");
+    }
+}
+
 void Camera3D::checkColorFormat(gpu::Device::PixelFormat value) {
     if (std::ranges::find(kColorFormats, value) == kColorFormats.end()) {
         throw std::invalid_argument(std::format("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"{}\".", core::EnumNames<gpu::Device::PixelFormat>::name(value)));

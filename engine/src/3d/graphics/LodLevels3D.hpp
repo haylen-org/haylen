@@ -1,0 +1,84 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/graphics/MeshData3D.hpp"
+
+namespace haylen::graphics3d {
+
+// The levels of detail that one view shows the instances of its world at. A change of level takes a while in which both levels draw, each at the points of the noise that the other leaves out, so no level pops in.
+class LodLevels3D final {
+  public:
+    // How many steps a change takes, so the instances that change together share their draws.
+    static constexpr int kSteps = 16;
+
+    // The share of a screen size that an instance passes before its level changes, so an instance at the edge of a level never flickers between two.
+    static constexpr float kMargin = 0.1F;
+
+    struct Frame {
+        std::uint64_t number = 0;
+
+        // Whether the view goes on from its frame before. The levels of a view that starts over change at once.
+        bool continues = false;
+        float seconds = 0.0F;
+        float duration = 0.0F;
+    };
+
+    struct Instance {
+        std::uint32_t slot = 0;
+        std::uint32_t generation = 0;
+        std::uint32_t mesh = 0;
+    };
+
+    // The level that an instance draws at and the level that it wants, which differ until the renderer changes it. During a change, the step from 1 to `kSteps` - 1 tells how much of the level shows, and the level that leaves shows the rest.
+    struct Shown {
+        std::uint32_t level = 0;
+        std::uint32_t leaving = 0;
+        int step = 0;
+        std::uint32_t wanted = 0;
+
+        friend bool operator==(const Shown&, const Shown&) = default;
+    };
+
+    // Forgets every level, for a view of another world.
+    void reset() noexcept;
+
+    void begin(const Frame& value) noexcept;
+
+    // The level that an instance is at, or the one it starts at when the view never showed it.
+    [[nodiscard]] std::uint32_t getLevel(const Instance& instance, std::uint32_t start) const noexcept;
+
+    // Returns what the view shows of an instance that wants a level. An instance that the view did not show in the frame before, or that jumps, takes the level at once.
+    [[nodiscard]] Shown choose(const Instance& instance, std::uint32_t wanted, bool jumps);
+
+    // Moves an instance to a level, over the duration or at once.
+    Shown change(const Instance& instance, std::uint32_t level, bool fades);
+
+    // Whether a level changes or waits for its programs, so the view needs its next frame.
+    [[nodiscard]] bool isChanging() const noexcept;
+
+    // The level of an instance that covers the share of the view: a level draws while the share is below its screen size, with the margin around it.
+    [[nodiscard]] static std::uint32_t pick(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
+
+  private:
+    struct State {
+        std::uint64_t frame = 0;
+        std::uint32_t generation = 0;
+        std::uint32_t mesh = 0;
+        std::uint32_t level = 0;
+        std::uint32_t leaving = 0;
+        float left = 0.0F;
+    };
+
+    [[nodiscard]] static bool isKnown(const State& state, const Instance& instance) noexcept;
+    [[nodiscard]] Shown show(const State& state, std::uint32_t wanted) noexcept;
+
+    Frame frame{};
+    std::vector<State> states;
+    bool changing = false;
+};
+
+} // namespace haylen::graphics3d

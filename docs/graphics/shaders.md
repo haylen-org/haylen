@@ -428,6 +428,8 @@ void main() {
 @end
 ```
 
+The function `haylen_fade_leaves_out(vec2 pixel, float share, float turn)` of the same block tells whether a surface leaves a pixel out while its level of detail changes, for a `share` above 0 for the level that comes and below 0 for the level that leaves. A program that writes its own fragment stage without `haylen_raw_write` discards the pixel when `haylen_fade_leaves_out(gl_FragCoord.xy, haylen_draw_receiver.z, haylen_draw_settings.w)` is true, in its `mask` variants.
+
 The file `haylen/3d/brdf3d.glsl` holds the terms of the reflection of light that every lit surface of 3D is made of, which the lights of the surface contract use and a program that lights by a model of its own pastes into its fragment stage with `@include_block haylen_brdf3d`. They read no texture and no buffer, and the GPU tests compare each one with its formula on every graphics API.
 
 | Name | Kind | Meaning |

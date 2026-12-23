@@ -343,6 +343,9 @@ class Camera3D final {
     // Whether the view skips what its occluders hide: the instances behind the occluders of its world and, on a device that culls on the GPU, the copies of large batches and runs behind the large opaque surfaces that the view draws. The image is the same either way, and a camera whose view hides little, such as one that looks straight down on a field, saves the work of the test without it.
     bool occlusionCulling = true;
 
+    // The seconds in which an instance goes from one level of detail of its mesh to another, while the view draws both and each leaves out the points that the other draws, so no level pops in, or 0 to change it at once.
+    float lodFadeDuration = 0.25F;
+
     // Whether the view draws the depth of its opaque surfaces before it lights them, so each pixel lights only the surface in front, which pays where many lit surfaces cover each other on a GPU that shades every surface it draws, and costs a second draw of every opaque surface on a GPU that hides what lies behind by itself, as the GPUs of phones and of Apple do.
     bool depthPrepass = false;
 
@@ -443,6 +446,9 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for a resolution scale that is not a finite number from 0.25 to 4.
     static void checkResolutionScale(float value);
+
+    // Throws `std::invalid_argument` for a duration that is not a finite number of 0 or more.
+    static void checkLodFadeDuration(float value);
 
     // The formats that a view draws its light into: half floats, packed floats and 8 bits of sRGB.
     static constexpr std::array<gpu::Device::PixelFormat, 3> kColorFormats{gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rg11B10Float, gpu::Device::PixelFormat::Rgba8Srgb};

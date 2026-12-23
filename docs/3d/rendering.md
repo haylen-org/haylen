@@ -45,7 +45,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 
 | Feature | What it keeps |
 | --- | --- |
-| `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, and hashed alpha. |
+| `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, hashed alpha, and the [fade between levels of detail](performance.md#how-a-level-changes). |
 | `contours` | The [contours](materials.md#contours) of materials, with the normals that meshes and models with hard edges keep for them. |
 | `displayModels` | The [models](materials.md#models-of-a-material) `matcap`, `normal`, `depth` and `distance` and the [environment mapping](materials.md#environment-mapping) of unlit surfaces, whose normal textures and maps need `materialTextures` and `materialExtensions` too. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |

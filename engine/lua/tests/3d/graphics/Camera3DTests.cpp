@@ -191,6 +191,11 @@ TEST_F(Camera3DTest, TakesLogarithmicDepthWhenItAsksForIt) {
     EXPECT_EQ(lua("return tostring(camera.logarithmicDepth)"), "false");
 }
 
+TEST_F(Camera3DTest, SetsHowLongTheLevelsOfDetailChange) {
+    EXPECT_EQ(lua("return graphics3d.newCamera().lodFadeDuration .. ' ' .. graphics3d.newCamera({lodFadeDuration = 0}).lodFadeDuration"), "0.25 0.0");
+    EXPECT_NE(lua("graphics3d.newCamera({lodFadeDuration = -1})").find("The seconds in which the levels of detail of a camera change must be a finite number of 0 or more."), std::string::npos);
+}
+
 // A camera skips what its occluders hide unless the app turns the test off.
 TEST_F(Camera3DTest, TurnsTheCullingOfOccludersOff) {
     EXPECT_EQ(lua("return tostring(graphics3d.newCamera().occlusionCulling) .. ' ' .. tostring(graphics3d.newCamera({occlusionCulling = false}).occlusionCulling)"), "true false");

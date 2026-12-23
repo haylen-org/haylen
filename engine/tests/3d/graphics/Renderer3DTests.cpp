@@ -3297,6 +3297,7 @@ TEST_F(Renderer3DTest, PicksTheLevelOfDetailWithAMarginAroundEachScreenSize) {
     const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
     const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
     const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
+    camera.lodFadeDuration = 0.0F;
     renderWorldEachFrame();
 
     world->setLodBias(instance, 0.25F / share);
@@ -3318,6 +3319,44 @@ TEST_F(Renderer3DTest, PicksTheLevelOfDetailWithAMarginAroundEachScreenSize) {
     EXPECT_EQ(world->getLodLevel(instance), 0U);
 }
 
+// A change of level draws both levels for its duration and ends with the level that came. The instance keeps the level it had while the programs that leave points out compile, so the view never misses a surface, and a cut of the camera changes the level at once.
+TEST_F(Renderer3DTest, DrawsBothLevelsOfDetailWhileOneTakesThePlaceOfTheOther) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}};
+    const MeshInstance3D instance = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}});
+    world->setLodBias(instance, 100.0F);
+    renderWorldEachFrame();
+    fixture.frames(2);
+    ASSERT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+
+    getGpu().holdPipelines(true);
+    world->setLodBias(instance, 0.01F);
+    fixture.frames(3);
+    EXPECT_EQ(world->getLodLevel(instance), 0U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_EQ(getRenderer().getStats().waitingDraws, 0U);
+
+    getGpu().holdPipelines(false);
+    fixture.frames(2);
+    EXPECT_EQ(world->getLodLevel(instance), 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+    EXPECT_TRUE(getRenderer().isSettling());
+
+    fixture.frames(20);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_EQ(getRenderer().getStats().lodDraws, 1U);
+    EXPECT_FALSE(getRenderer().isSettling());
+
+    world->setLodBias(instance, 100.0F);
+    camera.cut();
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 0U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
 // A last level without submeshes draws nothing while the instance covers less than its screen size, and the instance keeps that level, so it casts no shadow either.
 TEST_F(Renderer3DTest, DrawsNothingAtALastLevelOfDetailWithoutSubmeshes) {
     MeshData3D data;
@@ -3327,6 +3366,7 @@ TEST_F(Renderer3DTest, DrawsNothingAtALastLevelOfDetailWithoutSubmeshes) {
     const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
     const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
     const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
+    camera.lodFadeDuration = 0.0F;
     renderWorldEachFrame();
 
     world->setLodBias(instance, 0.1F / share);
