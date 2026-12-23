@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "haylen/core/Fnv1a.hpp"
@@ -15,7 +14,7 @@ class ItemStack final {
   public:
     using Id = std::uint32_t;
 
-    // Forgets the scopes that a frame which failed while it drew left open.
+    // Forgets the scopes that a frame which failed while it drew left open and the values that no item asked for in the frame before.
     void beginFrame() noexcept;
 
     // Pushes a scope of ids named by a word, a number or an object, inside the scope that was pushed last, and pops it.
@@ -48,7 +47,7 @@ class ItemStack final {
         return disabledScopes.empty() ? 1.0F : disabledScopes.back().opacity;
     }
 
-    // The value that an item keeps from frame to frame, which starts at `initial` the first time the item asks for it. The reference stays valid until another item asks for a value it has not kept yet.
+    // The value that an item keeps while it asks for it in every frame, which starts at `initial` for an item that did not ask in the frame before, such as one that shows again. The reference stays valid until another item asks for a value it has not kept yet.
     [[nodiscard]] float& getValue(Id item, float initial);
 
     // The item that holds the keyboard while it edits, such as a text field, or 0 without one. An item stays active while it calls `keepActive` in every frame it draws, and a frame that begins after one where it did not lets it go.
@@ -65,6 +64,12 @@ class ItemStack final {
         float opacity = 1.0F;
     };
 
+    struct Value {
+        Id item = 0;
+        float amount = 0.0F;
+        bool asked = false;
+    };
+
     [[nodiscard]] core::Fnv1a<Id> getSeed() const noexcept;
 
     // The id that a hash names, which is never 0, since 0 names no item.
@@ -72,7 +77,7 @@ class ItemStack final {
 
     std::vector<Id> idScopes;
     std::vector<DisabledScope> disabledScopes;
-    std::vector<std::pair<Id, float>> values;
+    std::vector<Value> values;
     Id active = 0;
     bool activeKept = false;
 };

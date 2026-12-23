@@ -253,6 +253,20 @@ TEST_F(ComponentAssetTest, DrawsTogglesInTheirTrackInEveryState) {
     EXPECT_FALSE(off.contains("ui/fill.png"));
 }
 
+// A switch that turned while it was hidden shows at its side at once, since only a turn that the person sees slides.
+TEST_F(ComponentAssetTest, ShowsASwitchThatTurnedWhileItWasHiddenAtItsSide) {
+    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "toggle", "id": "sound", "checked": true}]})");
+    ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/fill.png"); }));
+
+    gui->set("sound", {{"visible", false}});
+    frames(2);
+    gui->set("sound", {{"visible", true}, {"checked", false}});
+    const auto shown = drawFrame();
+    EXPECT_TRUE(shown.contains("ui/panel.png"));
+    EXPECT_FALSE(shown.contains("ui/fill.png"));
+}
+
 // The track of a switch keeps its place and its size while the switch turns, and the fill of the on state covers the same groove in every frame of the animation instead of growing or shrinking across it.
 TEST_F(ComponentAssetTest, KeepsTheTrackOfASwitchStillWhileItTurns) {
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));

@@ -15,6 +15,11 @@ void ItemStack::beginFrame() noexcept {
     }
 
     activeKept = false;
+
+    std::erase_if(values, [](const Value& value) { return !value.asked; });
+    for (Value& value : values) {
+        value.asked = false;
+    }
 }
 
 void ItemStack::pushId(std::string_view name) {
@@ -73,12 +78,13 @@ void ItemStack::endDisabled() {
 }
 
 float& ItemStack::getValue(Id item, float initial) {
-    const auto found = std::ranges::lower_bound(values, item, {}, &std::pair<Id, float>::first);
-    if (found != values.end() && found->first == item) {
-        return found->second;
+    const auto found = std::ranges::lower_bound(values, item, {}, &Value::item);
+    if (found != values.end() && found->item == item) {
+        found->asked = true;
+        return found->amount;
     }
 
-    return values.insert(found, {item, initial})->second;
+    return values.insert(found, {.item = item, .amount = initial, .asked = true})->amount;
 }
 
 void ItemStack::setActive(Id item) noexcept {
