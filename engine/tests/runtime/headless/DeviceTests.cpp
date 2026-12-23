@@ -16,7 +16,7 @@
 
 namespace haylen::platform::headless {
 
-class DeviceTest : public ::testing::Test {
+class HeadlessDeviceTest : public ::testing::Test {
   protected:
     // A plugin of the process that wraps `haylen.platform.FrameDriver` with a pacing of its own, as a runtime of XR does: it starts a frame at every second offer and advances each frame by an eighth of a second, whatever the offers measured.
     class FixedPacing final : public core::Plugin, public FrameDriverProvider {
@@ -49,7 +49,7 @@ class DeviceTest : public ::testing::Test {
 };
 
 // Every refresh of the display of the device reaches the frame driver as the plugins of the process wrap it, which decides which refreshes play and by how much each frame advances the app.
-TEST_F(DeviceTest, PlaysTheFramesThatTheFrameDriverOfTheProcessStarts) {
+TEST_F(HeadlessDeviceTest, PlaysTheFramesThatTheFrameDriverOfTheProcessStarts) {
     // clang-format off
     test::EngineFixture fixture({}, nullptr, {.processPlugins = [](core::PluginSet& set) {
         set.add(std::make_unique<FixedPacing>());
