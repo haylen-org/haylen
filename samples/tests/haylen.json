@@ -24,6 +24,9 @@
     "debug": {
         "console": true
     },
+    "storage": {
+        "appGroups": ["group.com.haylen.app.tests"]
+    },
     "lua": {
         "autoloads": ["categories.events.player-data", "categories.plugins.watch-messages"]
     },

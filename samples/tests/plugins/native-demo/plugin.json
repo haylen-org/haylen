@@ -18,6 +18,7 @@
         "bannerColor": {"type": "string", "default": "#264653", "description": "Background of the native banner and the native screen, as \"#RRGGBB\"."},
         "tickInterval": {"type": "number", "default": 1, "description": "Seconds between two \"tick\" events."},
         "urlScheme": {"type": "string", "default": "haylendemo", "description": "URL scheme that opens the app, such as \"haylendemo://hello\"."},
+        "appGroup": {"type": "string", "platforms": ["ios"], "default": "group.com.haylen.app.tests", "description": "App group of \"storage.appGroups\" whose note the widget of the plugin shows."},
         "cameraUsage": {"type": "string", "platforms": ["ios", "catalyst", "visionos", "macos"], "default": "The Native Demo plugin asks for the camera to show how a plugin asks the system for it and to simulate the camera of an SDK.", "description": "Text of the camera permission prompt on Apple platforms."},
         "microphoneUsage": {"type": "string", "platforms": ["ios", "catalyst", "visionos", "macos"], "default": "The Native Demo plugin records the microphone to simulate the audio capture of an SDK.", "description": "Text of the microphone permission prompt on Apple platforms."},
         "locationUsage": {"type": "string", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "default": "The Native Demo plugin reads the location to simulate the location and the map of an SDK.", "description": "Text of the location permission prompt on Apple platforms."},
@@ -49,6 +50,18 @@
             }
         },
         {"type": "urlScheme", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "windows", "linux"], "scheme": "${urlScheme}"},
+        {
+            "type": "apple.appExtension",
+            "platforms": ["ios"],
+            "name": "NativeDemoWidget",
+            "kind": "appExtension",
+            "point": "com.apple.widgetkit-extension",
+            "sources": "widget",
+            "minimumVersion": "17.0",
+            "frameworks": ["SwiftUI.framework", "WidgetKit.framework"],
+            "infoPlist": {"NativeDemoAppGroup": "${appGroup}"},
+            "entitlements": {"com.apple.security.application-groups": ["${appGroup}"]}
+        },
         {
             "type": "fileType",
             "platforms": ["ios", "catalyst", "visionos", "macos", "android", "windows", "linux", "web"],

@@ -40,6 +40,7 @@ Every platform links in `engine/`, the engine part of the plugin, a plugin of th
 | `bannerColor` | string | `"#264653"` | Background of the native banner and the native screen, as `#RRGGBB`. Another text fails `showBanner` and `showScreen` with the code `invalidColor`. |
 | `tickInterval` | number | `1` | Seconds between two `tick` events. |
 | `urlScheme` | string | `"haylendemo"` | URL scheme that opens the app, which the `urlScheme` contribution of the plugin registers on Apple platforms, Android, Windows and Linux. |
+| `appGroup` | string | `"group.com.haylen.app.tests"` | The app group whose note the widget shows, on iOS. The app lists the same group in `storage.appGroups` of its `haylen.json`. |
 | `cameraUsage` | string | `"The Native Demo plugin asks for the camera to show how a plugin asks the system for it and to simulate the camera of an SDK."` | The `NSCameraUsageDescription` of iOS, iPadOS, Mac Catalyst and macOS, which the camera prompt shows. |
 | `microphoneUsage` | string | `"The Native Demo plugin records the microphone to simulate the audio capture of an SDK."` | The `NSMicrophoneUsageDescription` of iOS, iPadOS, Mac Catalyst and macOS. |
 | `locationUsage` | string | `"The Native Demo plugin reads the location to simulate the location and the map of an SDK."` | The `NSLocationWhenInUseUsageDescription` and `NSLocationUsageDescription` of the Apple platforms. |
@@ -48,6 +49,16 @@ Every platform links in `engine/`, the engine part of the plugin, a plugin of th
 ## Notes
 
 The contribution `fileType` of the plugin declares its notes, text files that end in `.demonote` with the MIME type `application/x-native-demo-note`, as a type that the app owns. A note that the person opens with the app on iOS, iPadOS, Mac Catalyst, visionOS, macOS, Android, Windows, Linux or an installed web app reaches it as the event [`fileOpened`](../../../../docs/lua-api/events.md#app-and-plugins), so the plugin needs no native part for it.
+
+## Widget
+
+On iOS and iPadOS 17 and later the plugin brings the widget `Note`, whose SwiftUI and WidgetKit sources in `widget/` the contribution `apple.appExtension` adds to the app. The widget runs without the engine and shows the text that the app wrote into the file `widget/note.txt` of the app group of the parameter `appGroup`, as the [storage guide](../../../../docs/core/storage.md#app-groups) describes. The system reads the file when the person adds the widget and again after a quarter of an hour or later.
+
+```lua
+local storage = require('haylen.storage')
+
+storage.shared('group.com.haylen.app.tests'):writeText('widget/note.txt', 'Buy bread')
+```
 
 ## Native views
 
