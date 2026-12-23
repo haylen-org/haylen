@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +70,7 @@ class Updater final {
     void fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(std::vector<std::uint8_t>, std::optional<Error>)> done);
     void readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done);
     void requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done);
+    void cancelDownloads();
     void commit(const UpdateOffer& offer, std::function<void(std::optional<Error>)> done) const;
     static void markPending(LocalStore& store, const UpdateOffer& offer);
     [[nodiscard]] static LocalStore::Retained retain(const ReleasePackage& releasePackage, const StoreState& state);
@@ -86,7 +88,9 @@ class Updater final {
     core::LifetimeSource lifetime;
     std::shared_ptr<std::atomic<bool>> stopping = std::make_shared<std::atomic<bool>>(false);
     std::vector<std::shared_ptr<Transport::Transfer>> transfers;
-    std::optional<std::uint64_t> download;
+
+    // The requests of the installs that run, such as one that the engine started by itself next to one of the app.
+    std::set<std::uint64_t> downloads;
     std::uint64_t checks = 0;
 };
 

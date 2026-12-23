@@ -26,9 +26,7 @@ Updater::~Updater() {
     stopping->store(true);
     lifetime.end();
 
-    if (download) {
-        downloader.cancel(*download);
-    }
+    cancelDownloads();
 }
 
 std::string Updater::locate(const ShardReference& pack) const {
@@ -239,14 +237,15 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
                 return;
             }
 
-            download = downloader.fetch(offer.content->shards, offer.missing, [this](const ShardReference& pack) { return locate(pack); }, {
+            const auto request = std::make_shared<std::uint64_t>(0);
+            *request = downloader.fetch(offer.content->shards, offer.missing, [this](const ShardReference& pack) { return locate(pack); }, {
                 .onProgress = std::move(progress),
-                .onComplete = [this, owner, offer, done = std::move(done)](std::optional<Error> downloadFailure) mutable {
+                .onComplete = [this, owner, request, offer, done = std::move(done)](std::optional<Error> downloadFailure) mutable {
                     if (owner.isEnded()) {
                         return;
                     }
 
-                    download.reset();
+                    downloads.erase(*request);
 
                     if (downloadFailure) {
                         done(std::move(downloadFailure));
@@ -256,6 +255,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
                     commit(offer, std::move(done));
                 },
             });
+            downloads.insert(*request);
         });
     }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
@@ -311,8 +311,12 @@ void Updater::cancel() {
         transfer->cancel();
     }
 
-    if (download) {
-        downloader.cancel(*download);
+    cancelDownloads();
+}
+
+void Updater::cancelDownloads() {
+    for (const std::uint64_t request : downloads) {
+        downloader.cancel(request);
     }
 }
 
