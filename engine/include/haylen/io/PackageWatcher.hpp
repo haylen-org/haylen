@@ -50,6 +50,9 @@ class PackageWatcher final {
     // Tells whether a rule names a path that is not hidden or a backup.
     [[nodiscard]] static bool matches(const Rule& rule, std::string_view path);
 
+    // Tells whether a package path is one that `isWatched` names or a file of a package folder that one of the rules names.
+    [[nodiscard]] static bool watches(std::span<const Rule> watchRules, std::string_view path);
+
   private:
     static constexpr std::array<std::string_view, 6> kBackupExtensions{".swp", ".swo", ".swx", ".tmp", ".bak", ".orig"};
 
@@ -62,7 +65,6 @@ class PackageWatcher final {
 
     static void waitSettleTime();
 
-    [[nodiscard]] static bool watches(std::span<const Rule> watchRules, std::string_view path);
     [[nodiscard]] std::map<std::string, Stamp> snapshot(std::span<const Rule> watchRules) const;
     [[nodiscard]] Stamp stamp(const std::string& path) const;
 

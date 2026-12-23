@@ -75,18 +75,19 @@ void DevelopmentConnection::sendHello() {
 }
 
 void DevelopmentConnection::setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules) {
-    reloadRules = core::Json::array();
-    for (const io::PackageWatcher::Rule& rule : rules) {
-        reloadRules.push_back({{"folder", rule.folder}, {"extension", rule.extension}});
-    }
-
+    reloadRules = rules;
     if (socket && socket->getState() == net::WebSocket::State::Open) {
         sendReloadRules();
     }
 }
 
 void DevelopmentConnection::sendReloadRules() {
-    socket->send(core::Json{{"type", "reloadRules"}, {"rules", reloadRules}}.dump());
+    core::Json rules = core::Json::array();
+    for (const io::PackageWatcher::Rule& rule : reloadRules) {
+        rules.push_back({{"folder", rule.folder}, {"extension", rule.extension}});
+    }
+
+    socket->send(core::Json{{"type", "reloadRules"}, {"rules", std::move(rules)}}.dump());
 }
 
 void DevelopmentConnection::report(const core::Json& value) {
@@ -236,15 +237,15 @@ bool DevelopmentConnection::isBatch(const core::Json& message) {
     return (server == message.end() || server->is_string()) && (number == message.end() || number->is_number_integer());
 }
 
-// Only files of the package reach the overlay, so a path that is absolute, leaves the package or names anything but a file that hot reload watches is refused.
+// Only files of the package reach the overlay, so a path that is absolute, leaves the package or names neither a file that hot reload watches nor one that a rule of a reload handler names is refused.
 void DevelopmentConnection::apply() {
     io::OverlayPackage* overlay = session.getOverlay();
     std::vector<std::string> paths;
     // clang-format off
-    const auto accept = [&paths](const std::string& path) -> std::string {
+    const auto accept = [this, &paths](const std::string& path) -> std::string {
         try {
             std::string normalized = io::Path::normalize(path);
-            if (io::PackageWatcher::isWatched(normalized)) {
+            if (io::PackageWatcher::watches(reloadRules, normalized)) {
                 paths.push_back(normalized);
                 return normalized;
             }

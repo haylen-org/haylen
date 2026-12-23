@@ -77,7 +77,7 @@ bool PackageWatcher::matches(const Rule& rule, std::string_view path) {
 }
 
 bool PackageWatcher::watches(std::span<const Rule> watchRules, std::string_view path) {
-    return isWatched(path) || std::ranges::any_of(watchRules, [path](const Rule& rule) { return matches(rule, path); });
+    return isWatched(path) || (isPackageFolder(Path::directory(path)) && std::ranges::any_of(watchRules, [path](const Rule& rule) { return matches(rule, path); }));
 }
 
 bool PackageWatcher::isWatched(std::string_view path) {

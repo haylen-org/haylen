@@ -77,7 +77,7 @@ class DevelopmentConnection final {
     std::vector<std::vector<std::uint8_t>> contents;
     std::string serverSession;
     std::int64_t revision = 0;
-    core::Json reloadRules = core::Json::array();
+    std::vector<io::PackageWatcher::Rule> reloadRules;
 };
 
 } // namespace haylen::platform
