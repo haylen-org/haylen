@@ -1210,7 +1210,7 @@ end})
 
 #### ui.numberField(properties)
 
-A number field holds a number between a minimum and a maximum. Its minus and plus buttons change it, and the player can also type it in the middle. The number shows centered between the buttons, however wide the field is, and a number too long for the room scrolls from its start as the player types. The signs of the buttons are strokes of one weight. A number that rounds to zero shows without a sign, as the values of sliders do. A change reports `change`, with the number as `value`.
+A number field holds a number between a minimum and a maximum. Its minus and plus buttons change it, and the player can also type it in the middle. The number shows centered between the buttons, however wide the field is. The buttons are as wide as a control of the theme is high, however tall the field is, and give up width on a narrow field, so the number always keeps two fifths of it. A number too long for the room scrolls from its start as the player types. The signs of the buttons are strokes of one weight. A number that rounds to zero shows without a sign, as the values of sliders do. A change reports `change`, with the number as `value`.
 
 A typed number inside the range reports at once. A number outside the range waits until the player submits or leaves the field, which brings it into the range. Text that is not a finite number, such as `nan`, changes nothing, and the field shows the number again once the editing ends.
 
@@ -1282,7 +1282,7 @@ end})
 
 #### ui.stepper(properties)
 
-A stepper shows a value between two arrows that step it, the way console settings pick a difficulty. The value is a number or one of a list of options. The arrows are chevrons of two strokes with round ends, like the arrows of combos, carousels, accordions and trees. A click or a tap on the value moves to the next one. A change reports `change`, with the number or the item id as `value`. It takes the focus as a whole. Left and right step it, and accept moves to the next value, starting over after the last one.
+A stepper shows a value between two arrows that step it, the way console settings pick a difficulty. The value is a number or one of a list of options. The arrows are chevrons of two strokes with round ends, like the arrows of combos, carousels, accordions and trees. The arrows are as wide as a control of the theme is high, however tall the stepper is, and give up width on a narrow one, so the value always keeps a quarter of it. A click or a tap on the value moves to the next one. A change reports `change`, with the number or the item id as `value`. It takes the focus as a whole. Left and right step it, and accept moves to the next value, starting over after the last one.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

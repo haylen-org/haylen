@@ -52,19 +52,10 @@ math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
-NumberField::Parts NumberField::getParts(const Context& context, const math::Rect2D& bounds) {
-    const float side = bounds.height;
-    return {
-        .minus = context.mirror({bounds.x, bounds.y, side, side}, bounds),
-        .plus = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds),
-        .middle = math::Rect2D::fromMinMax({bounds.x + side + 4.0F, bounds.y}, {bounds.getRight() - side - 4.0F, bounds.getBottom()}),
-    };
-}
-
 // The signs of the buttons are strokes of one weight, so the minus is as long and as thick as the bar of the plus, which the hyphen of a font is not.
 void NumberField::paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus) {
     const math::Vec2 center = button.getCenter();
-    const float arm = std::round(button.height * kSignArm);
+    const float arm = std::round(std::min(button.width, button.height) * kSignArm);
     const float width = std::round(context.getMetric(Theme::Metric::StrokeWidth) * kSignWeight);
     const math::Color color = context.getColor(Theme::Color::Text);
     Widgets::line(painter, {center.x - arm, center.y - width * 0.5F}, {center.x + arm, center.y - width * 0.5F}, width, color);
@@ -77,9 +68,9 @@ void NumberField::paintSign(Painter& painter, Context& context, const math::Rect
 // The surfaces of the buttons follow the pointer and paint as the highlight under the signs, and the editor paints its field between them.
 void NumberField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const Parts parts = getParts(context, paintContext.getContent());
-    paintSign(painter, context, parts.minus, false);
-    paintSign(painter, context, parts.plus, true);
+    const StepButtons parts = StepButtons::place(context, paintContext.getContent(), kButtons);
+    paintSign(painter, context, parts.previous, false);
+    paintSign(painter, context, parts.next, true);
     field.paint(painter, context);
     recordSelection(context);
     recordCaret(context);
@@ -87,9 +78,9 @@ void NumberField::paint(PaintContext& paintContext, Painter& painter) {
 
 void NumberField::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const Parts parts = getParts(context, paintContext.getContent());
-    Widgets::paintButtonSurface(painter, context, parts.minus, Widgets::ButtonVariant::Default, false, minusState);
-    Widgets::paintButtonSurface(painter, context, parts.plus, Widgets::ButtonVariant::Default, false, plusState);
+    const StepButtons parts = StepButtons::place(context, paintContext.getContent(), kButtons);
+    Widgets::paintButtonSurface(painter, context, parts.previous, Widgets::ButtonVariant::Default, false, minusState);
+    Widgets::paintButtonSurface(painter, context, parts.next, Widgets::ButtonVariant::Default, false, plusState);
 }
 
 void NumberField::recordSelection(Context& context) {
@@ -103,15 +94,15 @@ void NumberField::recordCaret(Context& context) {
 }
 
 void NumberField::render(Context& context, const math::Rect2D& bounds) {
-    const Parts parts = getParts(context, bounds);
+    const StepButtons parts = StepButtons::place(context, bounds, kButtons);
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
 
     context.pushId("minus");
-    const Widgets::Interaction lowered = Widgets::interact(context, parts.minus, radius);
+    const Widgets::Interaction lowered = Widgets::interact(context, parts.previous, radius);
     minusState = lowered.state;
     context.popId();
     context.pushId("plus");
-    const Widgets::Interaction raised = Widgets::interact(context, parts.plus, radius);
+    const Widgets::Interaction raised = Widgets::interact(context, parts.next, radius);
     plusState = raised.state;
     context.popId();
     const bool lower = lowered.clicked;
@@ -122,7 +113,7 @@ void NumberField::render(Context& context, const math::Rect2D& bounds) {
     const platform::TextInput::Keyboard keyboard = minimum < 0.0 ? platform::TextInput::Keyboard::Text : keypad;
     const EditableText::Options options{.input = {.keyboard = keyboard, .returnKey = returnKey, .capitalization = platform::TextInput::Capitalization::None}, .focus = takeFocusRequest(), .centered = true};
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
-    const EditableText::Result typed = field.update(context, parts.middle, offset, text, options);
+    const EditableText::Result typed = field.update(context, parts.value, offset, text, options);
     if (typed.fieldChanged) {
         invalidatePaint();
     }

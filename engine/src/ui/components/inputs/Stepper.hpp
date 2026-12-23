@@ -60,14 +60,6 @@ class Stepper final : public Component {
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
-    // The squares of the arrows at the start and the end of the control.
-    struct Arrows {
-        math::Rect2D previous;
-        math::Rect2D next;
-    };
-
-    [[nodiscard]] static Arrows placeArrows(const Context& context, const math::Rect2D& bounds);
-
     [[nodiscard]] std::string_view getShownText(Context& context) const;
     [[nodiscard]] bool canStep(int direction) const;
     void step(Context& context, int direction);

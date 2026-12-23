@@ -1139,6 +1139,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/overlays/Window.cpp
   src/ui/components/PopupField.cpp
   src/ui/components/PopupList.cpp
+  src/ui/components/StepButtons.cpp
   src/ui/components/settings/SettingsActions.cpp
   src/ui/components/settings/SettingsForm.cpp
   src/ui/components/settings/SettingsRow.cpp

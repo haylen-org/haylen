@@ -990,6 +990,27 @@ TEST_F(GameComponentTest, CentersTheValueOfANumberField) {
     EXPECT_NEAR(value->origin.x + width * 0.5F, field.getCenter().x, 1.0F);
 }
 
+// The buttons of a value take their width from the theme and never from a stretched height, and give up width on a narrow control, so the value always keeps room to show.
+TEST_F(GameComponentTest, KeepsRoomForAValueBetweenItsButtonsAtAnySize) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "align": "start", "children": [
+        {"kind": "numberField", "id": "tall-field", "value": 2, "width": 300, "height": 200},
+        {"kind": "numberField", "id": "narrow-field", "value": 3, "width": 120},
+        {"kind": "stepper", "id": "tall-stepper", "value": 4, "width": 300, "height": 200},
+        {"kind": "stepper", "id": "narrow-stepper", "value": 5, "width": 120}
+    ]})");
+    // clang-format on
+    frames(2);
+    ASSERT_EQ(getEngine().getError(), nullptr);
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    for (const auto& [id, content] : {std::pair{"tall-field", "2"}, std::pair{"narrow-field", "3"}, std::pair{"tall-stepper", "4"}, std::pair{"narrow-stepper", "5"}}) {
+        const auto value = std::ranges::find_if(painted.texts, [content](const DrawListPlayer::DrawnText& text) { return text.content == content; });
+        ASSERT_NE(value, painted.texts.end()) << id;
+        const float width = Typography::measure(getUi().getContext(), Theme::Font::Body, content).x;
+        EXPECT_NEAR(value->origin.x + width * 0.5F, getBounds(*gui, id).getCenter().x, 1.0F) << id;
+    }
+}
+
 // A label that fits once the padding of its button shrinks to the content spacing stays on one line, so the button keeps the height of a control beside the buttons around it.
 TEST_F(GameComponentTest, KeepsTheHeightOfAButtonWhoseLabelFitsInsideTheContentSpacing) {
     frames();

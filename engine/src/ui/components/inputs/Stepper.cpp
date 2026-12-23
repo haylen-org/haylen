@@ -13,6 +13,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/components/StepButtons.hpp"
 
 namespace haylen::ui {
 
@@ -78,7 +79,7 @@ math::Vec2 Stepper::measureContent(LayoutContext& layout, const Constraints& con
 
 void Stepper::render(Context& context, const math::Rect2D& bounds) {
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    const Arrows arrows = placeArrows(context, bounds);
+    const StepButtons arrows = StepButtons::place(context, bounds, {});
 
     // The arrows enter the pointer after the value, so they lie over it and win the pointer where they cover, even at the end of the range, and only the whole control takes the focus.
     const Widgets::Interaction body = Widgets::interact(context, getBounds(), radius, "##value");
@@ -116,26 +117,23 @@ void Stepper::render(Context& context, const math::Rect2D& bounds) {
 // The hover of the arrows lies between the surface and the arrows.
 void Stepper::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect2D& content = paintContext.getContent();
-    const float side = content.height;
-    const Arrows arrows = placeArrows(context, content);
+    const StepButtons arrows = StepButtons::place(context, paintContext.getContent(), {});
     Surfaces::draw(painter, context, Theme::Surface::Field, paintContext.getBounds(), context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border));
     painter.drawLayer(PaintLayer::Highlight);
 
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         const math::Color color = context.getColor(canStep(direction) ? Theme::Color::TextMuted : Theme::Color::TextDisabled);
-        Widgets::arrow(painter, context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? FocusDirection::Left : FocusDirection::Right), color);
+        Widgets::arrow(painter, context, area.getCenter(), std::min(area.width, area.height) * 0.28F, Widgets::mirror(context, direction < 0 ? FocusDirection::Left : FocusDirection::Right), color);
     }
 
-    const math::Rect2D shownArea{content.x + side, content.y, std::max(0.0F, content.width - side * 2.0F), content.height};
-    Typography::drawAligned(painter, context, Theme::Font::Body, shownArea, context.getColor(Theme::Color::Text), getShownText(context), Alignment::Center);
+    Typography::drawAligned(painter, context, Theme::Font::Body, arrows.value, context.getColor(Theme::Color::Text), getShownText(context), Alignment::Center);
 }
 
 // An arrow that can step fills under the pointer.
 void Stepper::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    const Arrows arrows = placeArrows(context, paintContext.getContent());
+    const StepButtons arrows = StepButtons::place(context, paintContext.getContent(), {});
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         const InteractionState& state = direction < 0 ? previousState : nextState;
         if (!state.has(InteractionState::State::Hovered) || !canStep(direction)) {
@@ -145,13 +143,6 @@ void Stepper::paintHighlight(PaintContext& paintContext, Painter& painter) {
         const bool pressed = state.has(InteractionState::State::Pressed);
         Surfaces::fill(painter, area, context.getColor(pressed ? Theme::Color::Pressed : Theme::Color::Hover), radius);
     }
-}
-
-Stepper::Arrows Stepper::placeArrows(const Context& context, const math::Rect2D& bounds) {
-    const float side = bounds.height;
-    const math::Rect2D previous = context.mirror({bounds.x, bounds.y, side, side}, bounds);
-    const math::Rect2D next = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds);
-    return {.previous = previous, .next = next};
 }
 
 std::string_view Stepper::getShownText(Context& context) const {

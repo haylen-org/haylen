@@ -11,6 +11,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/components/StepButtons.hpp"
 #include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
@@ -58,18 +59,13 @@ class NumberField final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
-    // The buttons at both ends of the field and the editor between them.
-    struct Parts {
-        math::Rect2D minus;
-        math::Rect2D plus;
-        math::Rect2D middle;
-    };
+    // The editor keeps a larger share than plain text, since its padding takes room of it.
+    static constexpr StepButtons::Options kButtons{.valueShare = 0.4F, .gap = 4.0F};
 
-    // The arm of a sign as a share of the height of its button, and its weight as a multiple of the stroke width of the theme.
+    // The arm of a sign as a share of the smaller side of its button, and its weight as a multiple of the stroke width of the theme.
     static constexpr float kSignArm = 0.16F;
     static constexpr float kSignWeight = 1.5F;
 
-    [[nodiscard]] static Parts getParts(const Context& context, const math::Rect2D& bounds);
     static void paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus);
     void recordSelection(Context& context);
     void recordCaret(Context& context);
