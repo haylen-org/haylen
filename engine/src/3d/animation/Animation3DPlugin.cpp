@@ -42,6 +42,7 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D animation");
     definition.provide(*this);
     definition.require(animation::AnimationPlugin::kService, animationObject);
+    definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.hook<&Animation3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Animation3DPlugin::weighScriptNodes>(core::Stages::kPreUpdate);
     definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);

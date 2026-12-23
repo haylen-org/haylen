@@ -67,6 +67,7 @@ class Animation3DPlugin final : public core::Plugin {
     void addTimelineType(core::Engine& engine);
 
     HaylenObject animationObject{};
+    HaylenObject nodesObject{};
     std::shared_ptr<AnimatorComponent3D> animator;
     std::shared_ptr<BoneAttachmentComponent3D> boneAttachment;
     std::unique_ptr<ScriptNodes3D> scriptNodes;

@@ -64,6 +64,8 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.provide(InspectorClient::kName, inspectorService->getObject());
     definition.provide(InspectorRootsClient::kName, inspectorRootsService->getObject());
     definition.provide(WindowsClient::kName, windowsService->getObject());
+    definition.require(input::Input::kService, inputObject);
+    definition.require(graphics2d::Renderer2D::kService, rendererObject);
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);

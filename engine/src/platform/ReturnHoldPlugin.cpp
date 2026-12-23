@@ -23,6 +23,7 @@ void ReturnHoldPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform.return-hold");
     definition.setName("Return hold");
     definition.provide(*this);
+    definition.require(input::Input::kService, inputObject);
     definition.hook<&ReturnHoldPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ReturnHoldPlugin::beginFrame>(core::Stages::kPreUpdate);
     definition.hook<&ReturnHoldPlugin::renderOverlay>(core::Stages::kOverlay);

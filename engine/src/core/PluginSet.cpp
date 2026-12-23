@@ -191,34 +191,35 @@ PluginSet::Entry* PluginSet::resolve(std::string_view service) const {
 }
 
 std::vector<PluginSet::Entry*> PluginSet::sortByRequirements() const {
-    std::vector<Entry*> pending;
-    for (const std::unique_ptr<Entry>& entry : entries) {
-        pending.push_back(entry.get());
-    }
-
-    // A plugin is ready once no plugin that is still pending provides a service it requires, and the first ready plugin of the set starts next.
-    // clang-format off
-    const auto isReady = [this, &pending](const Entry* entry) {
-        const std::span requirements(entry->definition.requirements, entry->definition.requirementCount);
-        return std::ranges::none_of(requirements, [this, &pending, entry](const HaylenServiceRequirement& requirement) {
-            const Entry* provider = resolve(getText(requirement.service));
-            return provider != nullptr && provider != entry && std::ranges::find(pending, provider) != pending.end();
-        });
-    };
-    // clang-format on
-
     std::vector<Entry*> sorted;
-    while (!pending.empty()) {
-        const auto ready = std::ranges::find_if(pending, isReady);
-        if (ready == pending.end()) {
-            throw Error(Error::Problem::Cycle, std::format("The plugins {} require services of one another, so none of them can start first.", quote(pending)));
-        }
-
-        sorted.push_back(*ready);
-        pending.erase(ready);
+    std::vector<Entry*> waiting;
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        placeAfterProviders(entry.get(), waiting, sorted);
     }
 
     return sorted;
+}
+
+// A provider that stands later in the set comes right before the first plugin that requires it, so no other plugin leaves its place. The plugins that wait for their providers lead from one to the next, so one that comes again closes a circle.
+void PluginSet::placeAfterProviders(Entry* entry, std::vector<Entry*>& waiting, std::vector<Entry*>& sorted) const {
+    if (std::ranges::find(sorted, entry) != sorted.end()) {
+        return;
+    }
+
+    if (const auto start = std::ranges::find(waiting, entry); start != waiting.end()) {
+        throw Error(Error::Problem::Cycle, std::format("The plugins {} require services of one another, so none of them can start first.", quote(std::vector<Entry*>(start, waiting.end()))));
+    }
+
+    waiting.push_back(entry);
+    for (const HaylenServiceRequirement& requirement : std::span(entry->definition.requirements, entry->definition.requirementCount)) {
+        Entry* provider = resolve(getText(requirement.service));
+        if (provider != nullptr && provider != entry) {
+            placeAfterProviders(provider, waiting, sorted);
+        }
+    }
+
+    waiting.pop_back();
+    sorted.push_back(entry);
 }
 
 std::vector<PluginSet::Entry*> PluginSet::sortWrappers(std::string_view service) const {

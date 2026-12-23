@@ -46,6 +46,12 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] static std::vector<assets::Manager::Dependency> findThemeFiles(const core::Json& document, const assets::Manager::Request& request);
 
     Ui ui;
+    HaylenObject viewportObject{};
+    HaylenObject inputObject{};
+    HaylenObject rendererObject{};
+    HaylenObject fontsObject{};
+    HaylenObject mixerObject{};
+    HaylenObject catalogsObject{};
     HaylenObject nativeViewsObject{};
     HaylenObject formatterObject{};
     GuisService guisService{ui};

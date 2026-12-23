@@ -332,4 +332,20 @@ TEST_F(EnginePluginsTest, StartsAPluginAfterTheProvidersOfWhatItRequiresAndAnnou
     EXPECT_EQ(steps, (std::vector<std::string>{"test.listener", "test.listener heard test.listener", "test.tool", "test.listener heard test.tool", "test.tool heard test.tool", "test.user", "test.listener heard test.user", "test.tool heard test.user", "test.user heard test.user"}));
 }
 
+// A plugin of the app that provides a service that a built-in plugin requires, such as an audio output, starts right before that plugin, so the built-in plugins and the plugins of the app keep their order.
+TEST_F(EnginePluginsTest, KeepsTheOrderOfTheOtherPluginsWhenAProviderStandsLaterInTheSet) {
+    std::vector<std::string> steps;
+    // clang-format off
+    Fixture fixture([&steps](PluginSet& set) {
+        set.add(std::make_unique<Recorder>("test.first", steps, "", ""));
+        set.add(std::make_unique<Recorder>("test.user", steps, "", "test.Tool"));
+        set.add(std::make_unique<Recorder>("test.other", steps, "", ""));
+        set.add(std::make_unique<Recorder>("test.tool", steps, "test.Tool", ""));
+    });
+    // clang-format on
+    std::erase_if(steps, [](const std::string& step) { return step.find("heard") != std::string::npos; });
+
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.first", "test.tool", "test.user", "test.other"}));
+}
+
 } // namespace haylen::core

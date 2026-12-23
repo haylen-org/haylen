@@ -47,6 +47,7 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(static_cast<animation3d::Ground3D&>(*ground));
     definition.provide(Backends3DClient::kName, backendsService->getObject());
     definition.provide(Worlds3DClient::kName, worldsService->getObject());
+    definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.readSection(kSection);
     definition.hook<&Physics3DPlugin::requestFrames>(core::Stages::kPlatform);

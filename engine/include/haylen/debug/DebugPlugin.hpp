@@ -409,6 +409,8 @@ class DebugPlugin final : public core::Plugin {
     core::Engine* owner = nullptr;
     platform::DevelopmentSession* session = nullptr;
     platform::ConsoleRelay& relay;
+    HaylenObject inputObject{};
+    HaylenObject rendererObject{};
     HaylenObject crashReportsObject{};
     platform::CrashReportsClient crashReports;
     debug::Counters lastRendering;

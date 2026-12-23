@@ -125,6 +125,7 @@ class PluginSet final {
 
     // The plugins in the order they start, each one after the plugins of the set that provide what it requires and otherwise in the order of the set.
     [[nodiscard]] std::vector<Entry*> sortByRequirements() const;
+    void placeAfterProviders(Entry* entry, std::vector<Entry*>& waiting, std::vector<Entry*>& sorted) const;
 
     // The wrappers of a service from the innermost, which stack in the order of the set, the latest outermost, unless their `before` and `after` say otherwise.
     [[nodiscard]] std::vector<Entry*> sortWrappers(std::string_view service) const;

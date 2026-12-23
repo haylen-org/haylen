@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/JsonValidator.hpp"
@@ -15,8 +17,12 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/AccessibilityProvidersClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
@@ -48,6 +54,12 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(AccessibilityProvidersClient::kName, accessibilityProvidersService.getObject());
     definition.provide(LanguageProvidersClient::kName, languageProvidersService.getObject());
     definition.provide(TextInputSessionsClient::kName, textInputSessionsService.getObject());
+    definition.require(graphics::Viewport::kService, viewportObject);
+    definition.require(input::Input::kService, inputObject);
+    definition.require(graphics2d::Renderer2D::kService, rendererObject);
+    definition.require(text::FontLibrary::kService, fontsObject);
+    definition.require(audio::MixerClient::kName, mixerObject);
+    definition.require(localization::CatalogsClient::kName, catalogsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::NativeViewsClient::kName, nativeViewsObject, core::PluginDefinition::Need::Optional);
     definition.require(localization::FormatterClient::kName, formatterObject, core::PluginDefinition::Need::Optional);
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);

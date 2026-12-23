@@ -142,6 +142,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::shared_ptr<BodyComponent3D> body;
     std::shared_ptr<VehicleWheelComponent3D> vehicleWheel;
     std::shared_ptr<VehicleComponent3D> vehicle;
+    HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;
     HaylenHandle drawer = 0;

@@ -30,6 +30,7 @@ void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.require(TransportClient::kName, transportObject);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(input::Input::kService, inputObject);
     definition.provide(UpdateScreensClient::kName, screens.getObject());
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ContentPlugin::update>(core::Stages::kUpdate);
