@@ -77,7 +77,6 @@ class WorldInspector3D final : public debug::Inspector::Root {
 
     // What the inspector selected: a node, an instance or a light of a render world, of which only one holds.
     struct Selection {
-        std::weak_ptr<nodes3d::NodeTree3D> tree{};
         std::weak_ptr<const RenderWorld3D> render{};
         nodes3d::Node3D node{};
         MeshInstance3D instance{};

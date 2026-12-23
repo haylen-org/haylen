@@ -89,7 +89,6 @@ void WorldInspector3D::highlight(std::span<const std::string> path) {
         return;
     }
 
-    selection.tree = found->tree;
     selection.render = found->render;
     if (path[1] == kNodes) {
         selection.node = reach(*found->tree, path.subspan(2)).node;
