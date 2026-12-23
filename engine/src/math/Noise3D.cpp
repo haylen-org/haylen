@@ -98,10 +98,10 @@ float Noise3D::simplex(Vec3 point) const noexcept {
     std::array<int, 3> second{};
     std::array<int, 3> third{};
     if (first.x >= first.y) {
-        second = first.y >= first.z ? std::array<int, 3>{1, 0, 0} : (first.x >= first.z ? std::array<int, 3>{1, 0, 0} : std::array<int, 3>{0, 0, 1});
+        second = first.x >= first.z ? std::array<int, 3>{1, 0, 0} : std::array<int, 3>{0, 0, 1};
         third = first.y >= first.z ? std::array<int, 3>{1, 1, 0} : std::array<int, 3>{1, 0, 1};
     } else {
-        second = first.y < first.z ? std::array<int, 3>{0, 0, 1} : (first.x < first.z ? std::array<int, 3>{0, 1, 0} : std::array<int, 3>{0, 1, 0});
+        second = first.y < first.z ? std::array<int, 3>{0, 0, 1} : std::array<int, 3>{0, 1, 0};
         third = first.x < first.z ? std::array<int, 3>{0, 1, 1} : std::array<int, 3>{1, 1, 0};
     }
 
