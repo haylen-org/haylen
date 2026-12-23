@@ -8,7 +8,7 @@
 @include haylen/3d/pathmaterial3d.glsl
 
 @block pathtrace3d_view
-// The rays of the pixels, which start at `path_origin` and run along `path_direction`, each with what a pixel to the right and a pixel down adds, the turn of the sky, how its light scales diffuse light and reflections with its last mip level and whether there is one, the size of the image with the first tile and the tiles of a row, the number of the sample with the bounces of a path and the layers of the camera, and the first record of the lights with their count, whether the camera sees the sky itself, and the count of the ambient and hemisphere lights, which come first.
+// The rays of the pixels, which start at `path_origin` and run along `path_direction`, each with what a pixel to the right and a pixel down adds, the turn of the sky, how its light scales diffuse light and reflections with its last mip level and whether there is one, the size of the image with the first tile and the tiles of a row, the number of the sample with the bounces of a path, the layers of the camera and the root of the tree of the world, and the first record of the lights with their count, whether the camera sees the sky itself, and the count of the ambient and hemisphere lights, which come first.
 layout(binding=0) uniform pathtrace3d_params {
     vec4 path_origin;
     vec4 path_origin_across;
@@ -162,6 +162,10 @@ void path_seed(uvec2 pixel, uint index) {
     path_spread = fract(start + vec4(steps >> 8u) / 16777216.0);
     path_random_state += index * 26699u;
     path_random();
+}
+
+uint haylen_trace_root() {
+    return uint(path_sample.w);
 }
 
 // Whether a ray stops at a triangle. A blended surface stops the share of the paths that its alpha covers and holds back that share of the light of a lamp, and a masked one stops where its alpha reaches the cutoff.

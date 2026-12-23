@@ -44,6 +44,11 @@ vec4 find_color(HaylenTraceHit hit) {
     return path_base_color(point);
 }
 
+// The scene of the tests follows no world that moves, so its tree stands at the start of the buffers.
+uint haylen_trace_root() {
+    return 0u;
+}
+
 bool haylen_trace_accept(HaylenTraceHit hit, vec3 direction) {
     uint material = path_find_material(hit.instance, hit.triangle);
     return path_material(material, kPathKind).w < 0.5 || find_color(hit).a >= path_material(material, 1u).x;

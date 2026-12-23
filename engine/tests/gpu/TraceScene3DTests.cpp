@@ -174,7 +174,7 @@ class GpuTraceScene3DTest : public test::Renderer3DFixture {
         // clang-format off
         auto drawing = std::make_shared<test::DrawingScene>([&](core::Engine& running) {
             const std::array<std::span<const lighting3d::Light3D>, 1> seen{world->getLights()};
-            scene.update(*world, seen, false, ++frame);
+            scene.update(*world, seen, false, false, ++frame);
             if (followed || scene.getState() != TraceScene3D::State::Ready || !program.isReady(device)) {
                 return;
             }

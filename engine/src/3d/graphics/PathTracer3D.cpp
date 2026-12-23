@@ -20,7 +20,8 @@ bool PathTracer3D::Programs::isReady(graphics::Device& graphics) const {
 }
 
 bool PathTracer3D::runs(const gpu::Device::Capabilities& capabilities) noexcept {
-    return TraceScene3D::canTrace(capabilities) && capabilities.maxFragmentStorageBuffers >= kShowStorages;
+    static_assert(kShowStorages <= gpu::Device::kMinStorageBuffers, "Every device that runs compute programs shows the paths.");
+    return TraceScene3D::canTrace(capabilities);
 }
 
 PathTracer3D::PathTracer3D(graphics::Device& graphics, std::span<const float> cosines) : device(graphics) {
@@ -272,7 +273,7 @@ PathTracer3D::ParamsBlock PathTracer3D::makeBlock(const Frame& frame) {
         .directionAcross = pack(right * turns),
         .directionDown = pack(below * turns),
         .image = {frame.width, frame.height, 0, countTiles(frame.width)},
-        .sample = {0, frame.options.bounces, static_cast<std::int32_t>(frame.layers), 0},
+        .sample = {0, frame.options.bounces, static_cast<std::int32_t>(frame.layers), static_cast<std::int32_t>(frame.scene.getRoot())},
     };
     if (frame.sky) {
         block.skyTurn = frame.sky->turn;

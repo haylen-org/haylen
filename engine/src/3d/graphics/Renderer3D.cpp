@@ -4281,7 +4281,7 @@ void Renderer3D::State::updateScenes() {
             buffer.scene = std::make_unique<TraceScene3D>(device, composer, jobs, shaders, *traceMeshes);
         }
 
-        buffer.scene->update(*buffer.world.lock(), tracedLights, buffer.changed, frame);
+        buffer.scene->update(*buffer.world.lock(), tracedLights, buffer.changed, false, frame);
     }
 
     if (traceMeshes) {

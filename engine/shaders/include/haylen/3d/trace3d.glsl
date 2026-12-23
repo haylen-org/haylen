@@ -1,7 +1,7 @@
 // The rays of the compute programs that follow light through a world of 3D, over four storage buffers: one tree of boxes over the instances of the world and one over the triangles of each mesh, whose nodes share one buffer.
-// A program that pastes `haylen_trace3d` defines the hook `haylen_trace_accept`, which tells whether a ray stops at a triangle, such as to let it pass the holes of a masked surface. Every distance counts in lengths of the direction of the ray in the world.
+// A program that pastes `haylen_trace3d` defines two hooks: `haylen_trace_root` names the node that every ray starts at, the root of the tree of the world, and `haylen_trace_accept` tells whether a ray stops at a triangle, such as to let it pass the holes of a masked surface. Every distance counts in lengths of the direction of the ray in the world.
 @block haylen_trace3d
-// Two vectors for each node: the lowest corner of its box with the link, and the highest corner with the count of what a leaf holds, which is 0 for a node with children. The first child of a node follows it and its link names the second, while the link of a leaf names the first of its triangles, or of its instances in the tree of the world, whose root is the node 0.
+// Two vectors for each node: the lowest corner of its box with the link, and the highest corner with the count of what a leaf holds, which is 0 for a node with children. The first child of a node follows it and its link names the second, while the link of a leaf names the first of its triangles, or of its instances in the tree of the world.
 layout(binding=0) readonly buffer haylen_trace_nodes {
     uvec4 haylen_trace_boxes[];
 };
@@ -28,6 +28,9 @@ struct HaylenTraceHit {
     uint triangle;
     vec2 corners;
 };
+
+// The root of the tree of the world, which the program defines.
+uint haylen_trace_root();
 
 // Whether a ray along the direction in the world stops at the triangle that it meets, which the program defines.
 bool haylen_trace_accept(HaylenTraceHit hit, vec3 direction);
@@ -72,8 +75,8 @@ bool haylen_trace(vec3 origin, vec3 direction, float farthest, bool any_hit, out
     uint waiting[kHaylenTraceStack];
     float entries[kHaylenTraceStack];
     vec3 world_inverse = haylen_trace_inverse(direction);
-    waiting[0] = 0u;
-    entries[0] = haylen_trace_enter(0u, origin, world_inverse, farthest);
+    waiting[0] = haylen_trace_root();
+    entries[0] = haylen_trace_enter(waiting[0], origin, world_inverse, farthest);
     int top = entries[0] >= 0.0 ? 1 : 0;
 
     vec3 ray_origin = origin;
