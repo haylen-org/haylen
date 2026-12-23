@@ -1,0 +1,104 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/layers/Layer.hpp"
+
+namespace haylen::core {
+class Engine;
+}
+
+namespace haylen::ui {
+class Ui;
+}
+
+namespace haylen::graphics3d {
+
+// The pointers of the screen that the GUIs of the screen leave, which it casts into the worlds through the cameras of the views on the screen that show a part that hears them, such as a panel. It hears the views of a frame as they draw and casts through them from the next frame on.
+class WorldPointers3D final {
+  public:
+    WorldPointers3D(core::Engine& owner, ui::Ui& interface, core::Lifetime lifetime);
+    ~WorldPointers3D() = default;
+
+    WorldPointers3D(const WorldPointers3D&) = delete;
+    WorldPointers3D& operator=(const WorldPointers3D&) = delete;
+
+    // Leaves the UI before it ends.
+    void stop() noexcept;
+
+    // Keeps a view on the screen that shows a part that hears pointers, for the pointers of the frames that follow. A view on no screen keeps nothing.
+    void noticeView(const RenderWorld3D::View& view);
+
+    // Tells the pointers that the frame drew its views.
+    void endViews() noexcept {
+        drew = true;
+    }
+
+    // Lets the pointers follow the views of the last frame that drew, before the UI takes its input.
+    void settle();
+
+  private:
+    // Takes the pointers that the GUIs of the screen leave, right under them.
+    class Pointers final : public ui::Layer {
+      public:
+        explicit Pointers(WorldPointers3D& owner) noexcept : world(owner) {}
+
+        [[nodiscard]] int getOrder() const noexcept override {
+            return kGuiOrder - 1;
+        }
+        [[nodiscard]] bool hitTest(math::Vec2 point) const override;
+        bool handlePointer(const ui::PointerEvent& event) override;
+        [[nodiscard]] bool isUsingPointer(bool held) const override;
+
+      private:
+        WorldPointers3D& world;
+    };
+
+    struct ScreenView {
+        std::weak_ptr<RenderWorld3D> world;
+        Camera3D camera;
+        math::Rect2D destination{};
+        int order = 0;
+    };
+
+    // The views of a frame in slots that the next frame reuses.
+    struct Views {
+        std::vector<ScreenView> slots;
+        std::size_t count = 0;
+    };
+
+    // A pointer whose press a world took, which goes on through the view of that world and order.
+    struct Press {
+        ui::PointerEvent::Device device{};
+        std::uint64_t id = 0;
+        std::weak_ptr<RenderWorld3D> world;
+        int order = 0;
+    };
+
+    bool cast(const ui::PointerEvent& event);
+    [[nodiscard]] bool castInto(const ScreenView& view, const ui::PointerEvent& event, math::Vec2 point);
+    [[nodiscard]] static bool covers(const ScreenView& view, math::Vec2 point);
+    void leaveOthers(const RenderWorld3D* taker, std::optional<math::Vec2> point, const ui::PointerEvent& event);
+    bool continuePress(std::size_t index, const ui::PointerEvent& event, math::Vec2 point);
+
+    core::Engine* engine;
+    ui::Ui* ui;
+    std::shared_ptr<Pointers> pointers;
+    Views drawing;
+    Views shown;
+    std::vector<Press> presses;
+    bool drew = false;
+    bool hovering = false;
+};
+
+} // namespace haylen::graphics3d

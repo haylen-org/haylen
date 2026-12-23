@@ -42,6 +42,7 @@
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
 #include "3d/graphics/WorldInspector3D.hpp"
+#include "3d/graphics/WorldPointers3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -196,7 +197,8 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     if (ui::Ui* ui = engine.findService<ui::Ui>()) {
-        panels = std::make_shared<GuiPanels3D>(engine, *ui, billboards, getLifetime());
+        worldPointers = std::make_shared<WorldPointers3D>(engine, *ui, getLifetime());
+        panels = std::make_shared<GuiPanels3D>(engine, *ui, billboards, worldPointers, getLifetime());
         guiPanels = std::make_shared<GuiPanelComponent3D>(engine.getTypes(), mesh, panels);
     }
 
@@ -556,6 +558,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
     if (panels) {
         panels->stop();
+        worldPointers->stop();
     }
 
     // A sprite or a text that a script holds past the end of the plugin draws no more.
@@ -588,8 +591,11 @@ math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& c
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer.drawDebug(worldInspector ? Renderer3D::DebugDrawer([this](DebugDraw3D& draw) { worldInspector->mark(draw); }) : nullptr);
     renderer.drawCaptures();
-    if (panels && engine.isDrawing() && !panels->endViews()) {
-        engine.getFrames().markIncomplete();
+    if (panels && engine.isDrawing()) {
+        worldPointers->endViews();
+        if (!panels->endViews()) {
+            engine.getFrames().markIncomplete();
+        }
     }
 
     if (renderer.isReadingShaders() || renderer.isBakingEnvironments()) {
@@ -605,6 +611,10 @@ void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::Sta
 
 // The lines that code keeps on the views take their time in every frame, also in those that an app that redraws on change skips, and ask for a frame alone once one of them ends.
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (worldPointers) {
+        worldPointers->settle();
+    }
+
     const bool settled = panels && panels->settle();
     const double time = engine.getFrames().getTime();
     const bool ended = renderer.getDebugDraw().advance(static_cast<float>(time - std::exchange(linesTime, time)));

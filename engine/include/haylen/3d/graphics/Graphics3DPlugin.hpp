@@ -61,6 +61,7 @@ class MeshComponent3D;
 class SpriteComponent3D;
 class TextComponent3D;
 class WorldInspector3D;
+class WorldPointers3D;
 } // namespace haylen::graphics3d
 
 namespace haylen::audio {
@@ -401,6 +402,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<SpriteComponent3D> sprites;
     std::shared_ptr<TextComponent3D> texts;
     text::FontLibrary* fonts = nullptr;
+    std::shared_ptr<WorldPointers3D> worldPointers;
     std::shared_ptr<GuiPanels3D> panels;
     std::shared_ptr<GuiPanelComponent3D> guiPanels;
     std::shared_ptr<WorldInspector3D> worldInspector;

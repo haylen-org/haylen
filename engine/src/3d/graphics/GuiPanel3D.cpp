@@ -10,6 +10,7 @@
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/GuiPanelShape3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
+#include "3d/graphics/WorldPointers3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -218,7 +219,7 @@ void GuiPanel3D::see(const RenderWorld3D::View& view) {
         return;
     }
 
-    current.panels->noticeView(view);
+    current.panels->getPointers().noticeView(view);
     const std::uint64_t frame = current.panels->getFrame();
     if (!current.sight || current.sight->frame != frame || current.sight->order <= *view.screenOrder) {
         current.sight = State::Sight{.camera = camera, .destination = view.destination, .order = *view.screenOrder, .frame = frame};
