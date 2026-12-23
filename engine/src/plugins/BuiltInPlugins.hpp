@@ -36,7 +36,7 @@ class BuiltInPlugins final {
     };
 
     // The built-in plugins that a program of an app may leave out, each with the static library of its own that the CMake option `HAYLEN_PLUGIN_<ID>` builds, which the generated project of an app links only while the `engine` section of its `haylen.json` keeps the plugin, or adds one that is off by default.
-    static const std::array<Optional, 16> kOptional;
+    static const std::array<Optional, 17> kOptional;
 
     [[nodiscard]] static bool isOffByDefault(std::string_view id) noexcept;
     static void addLinked(core::PluginSet& set, std::span<const core::AppPlugins::BuiltIn> linked, std::string_view id);

@@ -1,0 +1,124 @@
+# 🎲 Procedural generation 3D
+
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+
+## What the generators give
+
+A generator takes a few options and a seed and returns data, never something on the screen. Most of them return a [`MeshData3D`](../lua-api/graphics3d.md#meshdata3d), the triangles in the memory of the app, which goes three ways:
+
+- To the screen: `graphics3d.newMesh` puts it on the GPU, and a [render world](render-worlds.md) draws it with any [material](materials.md).
+- To the physics: a [mesh shape](physics.md) of `haylen.physics3d` takes it as ground, and a convex hull makes a body that falls.
+- To the navigation: the [geometry of a bake](navigation.md) takes it, so agents walk on ground that nobody modeled.
+
+The [mesh tools](meshes.md) work on it as on any mesh. The table `graphics3d.meshTools` welds, simplifies, subdivides and makes the convex hull of a mesh and its levels of detail, so no generator repeats them.
+
+## Seeds and repeatable results
+
+The same options and the same seed give the same content to the bit on every platform. So a world fits in one number: players of one game send each other the seed and the edits, never the triangles, and a bug report with its seed shows the exact world again. The generators draw from the [noise](../core/math.md#noise-and-random-points) and the random numbers of `haylen.math`, which hold the same promise.
+
+## Solids that players dig
+
+A mesh is only a skin, so a hole in it shows its empty inside. A distance field stores the solid itself. It is a grid of samples, and each sample holds its distance to the surface in meters, below zero inside the solid. Digging is then a small sum on the samples around the hole, and the triangles follow from them.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local rock = procedural3d.newDistanceField({width = 41, height = 41, depth = 41, spacing = 0.25, origin = {-5, -5, -5}})
+rock:apply({shape = 'sphere', radius = 4, relief = {seed = 7, frequency = 0.3, amplitude = 0.6}})
+rock:apply({operation = 'subtract', shape = 'capsule', radius = 0.8, height = 10})
+
+local mesh = graphics3d.newMesh(procedural3d.surface(rock))
+```
+
+An edit is a shape and an operation. The operation `add` joins the shape to the solid, `subtract` cuts it out, `intersect` keeps only what both share and `paint` changes only colors. The shapes are a sphere, a box, a capsule, a cylinder, a torus, the half space under a plane and pure noise. Three options shape an edit further:
+
+- The `relief` moves the surface of the shape in and out with noise, which turns a ball into a rock and a plane into hills. The noise is sampled at places of the world, so shapes side by side share one relief.
+- The `blend` rounds the seam over as many meters, so a mound flows into the ground.
+- The `color` paints the solid where the shape forms its surface. It is linear light, like every color of a vertex, so `m.color('#FF7BC74D'):linear()` turns a color that a person picked into it.
+
+The spacing decides the detail. A part thinner than about one spacing disappears between the samples, so pick a spacing of half of the smallest thing that the game shows. The `band` is the farthest distance that a sample keeps. It bounds the samples that an edit touches, so an edit costs what its shape is large, whatever the size of the field, and a `blend` never goes past it.
+
+A shape that a formula describes needs no edits. The method `field:fill` asks a function for the distance of every sample, and `field:setValues` takes them all from a float buffer, such as one that a file or a compute program filled.
+
+## From the solid to triangles
+
+The function `procedural3d.surface` builds the triangles of the surface with smooth normals. It has two methods:
+
+| Method | What it gives | Use it for |
+| --- | --- | --- |
+| `surfaceNets` | One vertex in each cell that the surface crosses, so even triangles with soft edges. | Ground, rocks, caves and everything organic. This is the default. |
+| `marchingCubes` | Vertices on the lines between the samples, exactly where the distance is zero. | Solids whose flat sides and thin parts must keep their place, such as measured data. |
+
+The option `level` moves the surface out or in by some meters without touching the field, such as a shell of snow around a rock.
+
+A solid that reaches the edge of its field stays open there, because the field does not know what lies past it. Intersect the solid with a box inside the field to close it.
+
+## Worlds in regions
+
+One mesh for a whole world would build again with every stroke of a shovel. Cut the field into regions, keep one mesh for each, and build again only the regions that an edit touched. The meshes of neighboring regions share the vertices and the normals of their seam, so nobody sees where one ends.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local Digging = {side = 4}
+
+-- Builds the meshes of the regions that the box touches.
+function Digging.build(world, field, pieces, box)
+    for index = 0, 7 do
+        local low = field.origin + m.vec3(index % 2, index // 2 % 2, index // 4) * Digging.side
+        local region = m.box3d(low, low + m.vec3(Digging.side, Digging.side, Digging.side))
+        if region:intersects(box) then
+            if pieces[index] then
+                world:remove(pieces[index])
+            end
+            local mesh = procedural3d.surface(field, {region = region})
+            pieces[index] = mesh and world:add({mesh = graphics3d.newMesh(mesh)})
+        end
+    end
+end
+
+-- Digs where the ray of the pointer meets the solid.
+function Digging.dig(world, field, pieces, ray)
+    local hit = field:raycast(ray)
+    local changed = hit and field:apply({operation = 'subtract', shape = 'sphere', center = hit.point, radius = 0.6, blend = 0.2})
+    if changed then
+        Digging.build(world, field, pieces, changed)
+    end
+end
+```
+
+The method `field:apply` returns the box around the cells whose surface may have changed, or `nil` when the edit changed nothing. A region without a surface, such as one in the air or deep in the ground, gives `nil` instead of a mesh.
+
+The function `procedural3d.surfaceAsync` builds the triangles on the worker threads. It copies the samples of its region first, so the game goes on digging while the mesh builds, and the new mesh takes the place of the old one when it arrives. A world larger than one field holds takes several fields side by side whose first and last samples share their places.
+
+## Costs
+
+| Work | What it costs |
+| --- | --- |
+| A distance field | 4 bytes for each sample, and 16 more once an edit paints it. |
+| An edit | The samples of the box of its shape grown by the band. A relief adds its noise, one octave at a time. |
+| A surface | Every cell of its region, and memory only for the triangles. |
+
+Use `spacing` first when something is too slow, because half of the spacing means eight times the samples. Then make the regions smaller, which makes each edit cheaper and the count of draws higher. Between 16 and 32 cells along each side suit most games.
+
+## From C++
+
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+
+```cpp
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/procedural/DistanceField3D.hpp"
+#include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
+
+using haylen::procedural3d::DistanceField3D;
+using haylen::procedural3d::SurfaceExtraction3D;
+
+DistanceField3D rock({.width = 41, .height = 41, .depth = 41, .origin = {-5.0F, -5.0F, -5.0F}});
+rock.apply({.shape = {.radius = 4.0F}});
+const auto mesh = haylen::graphics3d::MeshData3D::fromGeometry(SurfaceExtraction3D::extract(rock, {}));
+```
+
+The generators are the optional plugin `haylen.procedural3d`, which the `engine.remove` of `haylen.json` leaves out of an app that makes no content of its own, as the [plugins guide](../core/plugins.md) describes.

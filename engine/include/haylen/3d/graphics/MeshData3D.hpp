@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -105,6 +106,9 @@ class MeshData3D final {
     // The box and the sphere around every position, which `recomputeBounds` computes.
     math::Box3D box{};
     math::Sphere3D sphere{};
+
+    // Takes the vertices and triangles that a generator of 3D built, a submesh for each of its groups, with their bounds.
+    [[nodiscard]] static MeshData3D fromGeometry(procedural3d::Geometry3D geometry);
 
     // The format of the vertex buffers of the GPU that reads an attribute in a format, such as the program of a renderer of a plugin that draws the bytes that `MeshTools3D::interleave` returns. Throws `std::invalid_argument` with the formats that the attribute takes for another one.
     [[nodiscard]] static gpu::Device::VertexFormat getVertexFormat(Semantic semantic, Format format = Format::Full);

@@ -965,6 +965,16 @@ Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF fi
 | `P3D-017` | Water | A boat on Gerstner waves whose hold fills with water and floats its cargo next to one whose exclusion keeps the hold dry, with the waves, the density of the water and more cargo set live. |  |
 | `P3D-018` | Fracture | Slabs that a heavy ball breaks into Voronoi cells made ahead of time next to slabs cut by planes through the point where the ball struck. |  |
 
+#### Procedural generation 3D (PRC)
+
+Solids, worlds and models of `haylen.procedural3d`, which code makes from a few options and a seed. Each test shows one generator on the plinth of `harness/stage3d.lua` with its options to set. The tests are in `source/categories/procedural-3d/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `PRC-001` | Digging | A grassy rock with a tunnel on the plinth, a solid of a distance field that the person digs, piles up and paints where a tap lands, with the radius and the blend of the edit and the two methods that build its surface, while only the regions that an edit touched build their meshes again. |  |
+
+- `PRC-001` finds the point under the tap with `field:raycast` and applies the edit there. The field is cut into 32 regions of 3 meters, and `field:apply` returns the box around the cells whose surface may have changed, so the test builds only the regions that this box touches. The meshes of the regions meet without a crack, and the status counts the meshes built.
+
 ### 2D and 3D
 
 #### 2D and 3D together (HYB)

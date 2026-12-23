@@ -285,6 +285,7 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.physics2d.box2d` | The backend `box2d` of 2D physics, with Box2D. | `haylen.physics2d` |
 | `haylen.physics3d` | The 3D physics worlds and their registry of backends. | `haylen.gltf` and `haylen.animation3d` |
 | `haylen.physics3d.jolt` | The backend `jolt` of 3D physics, with Jolt Physics. | `haylen.physics3d` |
+| `haylen.procedural3d` | The [generators of 3D content](../3d/procedural.md), such as solids of any form that players dig. | `haylen.graphics3d` |
 
 A plugin that few apps need is off by default, and only an app that names it in `engine.add` links it and runs it. The players hold it like every optional plugin and start it only for such an app, so an app behaves the same in a player and once it is built. The reader of glTF files opens a model that Draco compressed in every app that keeps `haylen.gltf`, since the plugin holds the encoder alone:
 

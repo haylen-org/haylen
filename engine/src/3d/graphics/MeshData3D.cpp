@@ -12,6 +12,7 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 
 #include "3d/graphics/CornerKey3D.hpp"
 #include "3d/graphics/TangentSpace3D.hpp"
@@ -19,6 +20,25 @@
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
+
+MeshData3D MeshData3D::fromGeometry(procedural3d::Geometry3D geometry) {
+    MeshData3D data;
+    data.positions = std::move(geometry.positions);
+    data.normals = std::move(geometry.normals);
+    data.uv0 = std::move(geometry.uvs);
+    data.colors = std::move(geometry.colors);
+    data.indices = std::move(geometry.indices);
+    data.submeshes.reserve(geometry.groups.size());
+    for (const procedural3d::Geometry3D::Group& group : geometry.groups) {
+        data.submeshes.push_back({group.firstIndex, group.indexCount, group.material});
+    }
+
+    if (!data.positions.empty()) {
+        data.recomputeBounds();
+    }
+
+    return data;
+}
 
 gpu::Device::VertexFormat MeshData3D::getVertexFormat(Semantic semantic, Format format) {
     const std::array<std::optional<gpu::Device::VertexFormat>, 6>& row = kVertexFormats[static_cast<std::size_t>(semantic)];

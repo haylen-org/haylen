@@ -31,7 +31,7 @@ class AppModules final {
     }
 
     // The Lua modules of the optional built-in plugins, whose `require` in a program that leaves the plugin out raises the error that names the plugin.
-    static constexpr std::array<Optional, 10> kOptional{{
+    static constexpr std::array<Optional, 11> kOptional{{
         {.name = "haylen.physics2d", .plugin = "haylen.physics2d"},
         {.name = "haylen.particles2d", .plugin = "haylen.particles2d"},
         {.name = "haylen.navigation2d", .plugin = "haylen.navigation2d"},
@@ -39,6 +39,7 @@ class AppModules final {
         {.name = "haylen.animation3d", .plugin = "haylen.animation3d"},
         {.name = "haylen.graphics3d", .plugin = "haylen.graphics3d"},
         {.name = "haylen.particles3d", .plugin = "haylen.graphics3d"},
+        {.name = "haylen.procedural3d", .plugin = "haylen.procedural3d"},
         {.name = "haylen.physics3d", .plugin = "haylen.physics3d"},
         {.name = "haylen.navigation3d", .plugin = "haylen.navigation3d"},
         {.name = "haylen.terrain3d", .plugin = "haylen.navigation3d"},

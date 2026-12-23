@@ -495,6 +495,11 @@ haylen_add_plugin_module(haylen.particles3d PLUGIN haylen.graphics3d CLASS hayle
   src/3d/particles/Trail3DBinding.cpp
   src/modules/Particles3DModule.cpp
 )
+haylen_add_plugin_module(haylen.procedural3d PLUGIN haylen.procedural3d CLASS haylen::lua::modules::Procedural3DModule HEADER haylen/lua/modules/Procedural3DModule.hpp SOURCES
+  src/3d/procedural/DistanceField3DBinding.cpp
+  src/3d/procedural/Procedural3DBinding.cpp
+  src/modules/Procedural3DModule.cpp
+)
 haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::lua::modules::Physics3DModule HEADER haylen/lua/modules/Physics3DModule.hpp SOURCES
   src/3d/physics/Articulation3DBinding.cpp
   src/3d/physics/Boat3DBinding.cpp

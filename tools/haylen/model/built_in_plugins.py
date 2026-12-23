@@ -71,6 +71,13 @@ class BuiltInPlugins:
             ),
         ),
         Plugin(
+            "haylen.procedural3d",
+            "haylen::procedural3d::Procedural3DPlugin",
+            "haylen/3d/procedural/Procedural3DPlugin.hpp",
+            ("haylen.graphics3d",),
+            (Module("haylen.procedural3d", "haylen::lua::modules::Procedural3DModule", "haylen/lua/modules/Procedural3DModule.hpp"),),
+        ),
+        Plugin(
             "haylen.physics3d",
             "haylen::physics3d::Physics3DPlugin",
             "haylen/3d/physics/Physics3DPlugin.hpp",

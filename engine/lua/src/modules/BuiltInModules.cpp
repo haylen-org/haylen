@@ -112,6 +112,7 @@ void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::E
     modules.add(std::make_unique<Spatial2DModule>());
     modules.add(std::make_unique<Spatial3DModule>());
     modules.add(std::make_unique<Procedural2DModule>());
+    addLinked(modules, linked, "haylen.procedural3d");
     addLinked(modules, linked, "haylen.navigation2d");
     addLinked(modules, linked, "haylen.navigation3d");
     modules.add(std::make_unique<LocalizationModule>());
