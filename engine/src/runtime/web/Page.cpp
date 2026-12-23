@@ -66,7 +66,7 @@ EM_JS(char*, haylen_js_canvas_selector, (), {
 
 namespace haylen::platform::web {
 
-Page::Page(std::function<void(bool raw)> rawMouseListener) : rawMouseListener(std::move(rawMouseListener)) {}
+Page::Page(std::function<void(bool raw)> listener) : rawMouseListener(std::move(listener)) {}
 
 bool Page::isFullscreen() noexcept {
     return haylen_js_fullscreen() != 0;

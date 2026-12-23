@@ -17,7 +17,7 @@ namespace haylen::platform::web {
 class Page final {
   public:
     // Takes what hears whether the pointer that the page locked reports the raw movement of the mouse, which the page tells at every change of the lock and the runtime of the mode hands its moves.
-    explicit Page(std::function<void(bool raw)> rawMouseListener);
+    explicit Page(std::function<void(bool raw)> listener);
 
     // Returns the CSS selector of the canvas the page handed to the runtime as `Module.canvas`.
     [[nodiscard]] static std::string getCanvasSelector();

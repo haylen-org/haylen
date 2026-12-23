@@ -15,9 +15,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::core {} // namespace haylen::core
-
-namespace haylen::platform {
+namespace haylen::core {
 class Engine;
 }
 
