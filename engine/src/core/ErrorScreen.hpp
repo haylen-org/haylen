@@ -196,7 +196,9 @@ class ErrorScreen final {
     [[nodiscard]] float drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) const;
     [[nodiscard]] float drawStack(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float unit) const;
     [[nodiscard]] float drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& area, float unit);
-    [[nodiscard]] math::Rect2D drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const;
+    void drawAction(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, Action action, std::string_view key, std::string_view label, float unit) const;
+    [[nodiscard]] float getKeyWidth(text::Font& font, std::string_view key, float unit) const;
+    [[nodiscard]] float getActionWidth(text::Font& font, std::string_view key, std::string_view label, float unit) const;
 
     Engine& engine;
     core::AppError error;

@@ -694,42 +694,75 @@ float ErrorScreen::drawStack(graphics::ScreenCanvas& canvas, text::Font& font, m
 }
 
 // Keyboards see the key of each action in front of its label, touch devices get plain buttons, and gamepads see the focused button outlined. Every button answers to a click or a tap.
-math::Rect2D ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
+void ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, Action action, std::string_view key, std::string_view label, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = kTextColor};
     const float padding = kPadding * unit;
-    const float height = kButtonHeight * unit;
-    const math::Vec2 labelSize = font.measure(label, style);
-    const bool gamepad = isGamepadDriven();
-    const bool keyboard = !gamepad && !isTouchDevice();
-    const float keyWidth = keyboard ? font.measure(key, style).x + padding * 1.6F : 0.0F;
-    const math::Rect2D button{position.x, position.y, keyWidth + labelSize.x + padding * 2.0F, height};
+    const float keyWidth = getKeyWidth(font, key, unit);
     canvas.drawRect(button, kButtonColor);
 
-    if (gamepad && action == focused) {
+    if (isGamepadDriven() && action == focused) {
         canvas.drawRectOutline(button, std::max(2.0F, 2.0F * unit), kAccentColor);
     }
 
     float x = button.x + padding;
-    const float textY = button.y + (height - labelSize.y) * 0.5F;
-    if (keyboard) {
-        const float keySize = height - padding;
+    const float textY = button.y + (button.height - font.measure(label, style).y) * 0.5F;
+    if (keyWidth > 0.0F) {
+        const float keySize = button.height - padding;
         canvas.drawRect({x - padding * 0.4F, button.y + padding * 0.5F, keyWidth - padding * 0.4F, keySize}, kKeyColor);
         canvas.drawText(font, key, {x + padding * 0.2F, textY}, style);
         x += keyWidth;
     }
 
     canvas.drawText(font, label, {x, textY}, style);
-    return button;
+}
+
+// Only keyboards see the key of an action.
+float ErrorScreen::getKeyWidth(text::Font& font, std::string_view key, float unit) const {
+    const bool keyboard = !isGamepadDriven() && !isTouchDevice();
+    return keyboard ? font.measure(key, {.size = kBodySize * unit, .color = kTextColor}).x + kPadding * unit * 1.6F : 0.0F;
+}
+
+float ErrorScreen::getActionWidth(text::Font& font, std::string_view key, std::string_view label, float unit) const {
+    return getKeyWidth(font, key, unit) + font.measure(label, {.size = kBodySize * unit, .color = kTextColor}).x + kPadding * unit * 2.0F;
 }
 
 float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& area, float unit) {
+    struct Button {
+        Action action;
+        std::string_view key;
+        std::string_view label;
+        math::Rect2D* bounds;
+    };
+
     const float gap = kGap * unit;
-    const float buttonsTop = area.getBottom() - kButtonHeight * unit;
-    copyButton = drawAction(canvas, font, {area.x, buttonsTop}, Action::Copy, "C", getCopyLabel(), unit);
-    restartButton = drawAction(canvas, font, {copyButton.getRight() + gap, buttonsTop}, Action::Restart, "R", "Restart app", unit);
-    backButton = engine.isRecoverable() ? drawAction(canvas, font, {restartButton.getRight() + gap, buttonsTop}, Action::Back, "Esc", "Back to the app", unit) : math::Rect2D{};
-    const float closeLeft = (engine.isRecoverable() ? backButton.getRight() : restartButton.getRight()) + gap;
-    closeButton = engine.isLaunched() ? drawAction(canvas, font, {closeLeft, buttonsTop}, Action::Close, "Q", "Close app", unit) : math::Rect2D{};
+    const float rowHeight = (kButtonHeight + kGap) * unit;
+    const std::array<Button, kActionCount> buttons{{
+        {Action::Copy, "C", getCopyLabel(), &copyButton},
+        {Action::Restart, "R", "Restart app", &restartButton},
+        {Action::Back, "Esc", "Back to the app", &backButton},
+        {Action::Close, "Q", "Close app", &closeButton},
+    }};
+
+    // The buttons wrap into rows on a screen too narrow for all of them, such as a phone held upright, and the last row stands on the bottom of the area.
+    math::Vec2 place;
+    for (const Button& button : buttons) {
+        const float width = isShown(button.action) ? getActionWidth(font, button.key, button.label, unit) : 0.0F;
+        if (width > 0.0F && place.x > 0.0F && place.x + width > area.width) {
+            place = {0.0F, place.y + rowHeight};
+        }
+
+        *button.bounds = width > 0.0F ? math::Rect2D{place.x, place.y, width, kButtonHeight * unit} : math::Rect2D{};
+        place.x += width > 0.0F ? width + gap : 0.0F;
+    }
+
+    const float buttonsTop = area.getBottom() - kButtonHeight * unit - place.y;
+    for (const Button& button : buttons) {
+        if (isShown(button.action)) {
+            button.bounds->x += area.x;
+            button.bounds->y += buttonsTop;
+            drawAction(canvas, font, *button.bounds, button.action, button.key, button.label, unit);
+        }
+    }
 
     float top = buttonsTop - gap;
     if (!copy->reason.empty()) {

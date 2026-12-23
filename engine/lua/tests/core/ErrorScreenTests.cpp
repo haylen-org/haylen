@@ -23,6 +23,7 @@
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/DrawingScene.hpp"
@@ -360,6 +361,24 @@ TEST_F(ErrorScreenTest, ClosesAnAppThatAnotherAppLaunched) {
     fixture.frames(1);
     EXPECT_FALSE(fixture.engine().isLaunched());
     EXPECT_TRUE(fixture.engine().isRunning());
+}
+
+// A phone held upright is too narrow for every button in one row, and a finger reaches only the ones on the screen.
+TEST_F(ErrorScreenTest, KeepsEveryButtonOnANarrowScreen) {
+    test::LuaFixture fixture({{"source/scenes/battle.lua", std::string(kBattle)}, {"source/main.lua", "require('haylen').setRecoverable(true)"}});
+    fixture.device().resize({360.0F, 800.0F});
+    haylen::core::ErrorScreen screen(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "boom"), true);
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
+    fixture.frames(2);
+
+    const haylen::math::Rect2D safe = fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect();
+    for (const haylen::math::Rect2D& button : {screen.getCopyButton(), screen.getRestartButton(), screen.getBackButton()}) {
+        EXPECT_GT(button.width, 0.0F);
+        EXPECT_LE(button.getRight(), safe.getRight());
+        EXPECT_LE(button.getBottom(), safe.getBottom());
+    }
+
+    EXPECT_FALSE(screen.getCopyButton().intersects(screen.getBackButton()));
 }
 
 TEST_F(ErrorScreenTest, GoesBackWithTheButtonsOfAGamepad) {
