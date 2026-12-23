@@ -221,8 +221,16 @@ bool NativeViewCompositor::addCover(const Placed& entry, const Noted& noted, std
         return true;
     }
 
-    touchRegions.push_back(core::ContractValues::toC(toPixels(covered)));
+    addTouchRegion(toPixels(covered));
     return true;
+}
+
+// A part of a node, such as the press area of a button, lies inside the region of its node, so the platform tests each place of the GUI once.
+void NativeViewCompositor::addTouchRegion(const math::Rect2D& pixels) {
+    const auto holds = [&pixels](const HaylenRect& region) { return math::Rect2D(region.x, region.y, region.width, region.height).contains(pixels); };
+    if (std::ranges::none_of(touchRegions, holds)) {
+        touchRegions.push_back(core::ContractValues::toC(pixels));
+    }
 }
 
 // A layer over the GUIs takes the pointer where it paints over the view, unless the view keeps every pointer.
@@ -232,7 +240,7 @@ bool NativeViewCompositor::addLayerCover(const Placed& entry, const math::Rect2D
     }
 
     if (!entry.placement.exclusive && stacking != platform::NativeViewsClient::Stacking::Above) {
-        touchRegions.push_back(core::ContractValues::toC(toPixels(covered)));
+        addTouchRegion(toPixels(covered));
     }
 
     return true;

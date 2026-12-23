@@ -149,6 +149,9 @@ class NativeViewCompositor final {
     [[nodiscard]] bool addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
     [[nodiscard]] bool addLayerCover(const Placed& entry, const math::Rect2D& covered);
 
+    // Adds a part of the view that the GUI keeps, in pixels, unless a part of the view that holds it is there already.
+    void addTouchRegion(const math::Rect2D& pixels);
+
     // Draws the content of the GUIs over the view of a layer into an overlay, the overlays of the frame taken in order and opened by the platform the first time, and hides the overlays that no view used in the frame.
     void drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend);
     void hideOverlays(std::size_t used);
