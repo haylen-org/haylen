@@ -37,7 +37,7 @@ class ArticulationSolver3D final {
         double seconds = 0.0;
     };
 
-    // A row keeps the velocity along it at the target or above, with its impulse between the bounds. A row of friction takes its bounds from the impulse of its normal row times the friction instead, and a row with a spring adds the pull of the spring to its target and gives way as the spring does.
+    // A row keeps the velocity along it at the target or above, with its impulse between the bounds. A row of friction takes its bounds from the impulse of its normal row times the friction instead, and a row with a spring adds the pull of the spring to its target and gives way as the spring does. The solve starts from the impulse `start`, such as the one that the row held in the substep before, which takes a heavy load through light bodies in few iterations.
     struct Row {
         double target = 0.0;
         double lower = 0.0;
@@ -46,6 +46,7 @@ class ArticulationSolver3D final {
         double friction = 0.0;
         std::optional<BodyPart> body{};
         std::optional<Spring> spring{};
+        double start = 0.0;
     };
 
     // Starts a substep of a tree of the degrees of freedom, without rows.
@@ -94,6 +95,9 @@ class ArticulationSolver3D final {
     [[nodiscard]] double bodyVelocity(const Row& row) const noexcept;
     [[nodiscard]] double bodyResponse(const Row& row) const noexcept;
     void prepareRows();
+
+    // Changes the impulse of a row, and with it the velocities of the tree and of the body of the row.
+    void push(std::size_t row, double change, std::span<double> velocities);
 
     std::size_t degrees = 0;
     std::size_t held = 0;

@@ -42,6 +42,8 @@ ArticulationDynamics3D::ArticulationDynamics3D(std::vector<Joint> built, const B
     accelerations.resize(joints.size());
     wrenches.resize(joints.size());
     composites.resize(joints.size());
+    holds.resize(joints.size());
+    tensions.resize(joints.size());
     update();
 }
 
@@ -156,8 +158,12 @@ ArticulationDynamics3D::Twist ArticulationDynamics3D::add(const Twist& first, co
 void ArticulationDynamics3D::add(Inertia& total, const Inertia& part) noexcept {
     total.mass += part.mass;
     total.moment += part.moment;
-    for (std::size_t index = 0; index < total.rotational.values.size(); ++index) {
-        total.rotational.values[index] += part.rotational.values[index];
+    add(total.rotational, part.rotational);
+}
+
+void ArticulationDynamics3D::add(math::Mat3& total, const math::Mat3& part) noexcept {
+    for (std::size_t index = 0; index < total.values.size(); ++index) {
+        total.values[index] += part.values[index];
     }
 }
 
@@ -420,7 +426,77 @@ void ArticulationDynamics3D::addSpring(std::size_t link, std::span<double> force
     }
 }
 
-void ArticulationDynamics3D::addImplicitTerms(std::span<double> matrix, float seconds) const {
+// A pull along an arm turns the arm toward it, as gravity turns a pendulum, and the pull grows with the turn as a spring does. The matrix is at least that stiffness for any two directions and keeps the arm along the middle of them free, so it never takes less than zero from the mass of the tree, and no arm that a push turns away counts.
+math::Mat3 ArticulationDynamics3D::tensionOf(math::Vec3 arm, math::Vec3 force) noexcept {
+    const float reach = arm.getLength();
+    const float pull = force.getLength();
+    if (!(reach > 0.0F) || !(pull > 0.0F)) {
+        return kNoStiffness;
+    }
+
+    const math::Vec3 middle = arm / reach + force / pull;
+    const std::array<float, 3> parts{middle.x, middle.y, middle.z};
+    const float diagonal = (reach * pull + math::Vec3::dot(arm, force)) * 0.5F;
+    math::Mat3 stiffness = kNoStiffness;
+    for (std::size_t column = 0; column < parts.size(); ++column) {
+        for (std::size_t row = 0; row < parts.size(); ++row) {
+            stiffness.values[column * 3 + row] = (row == column ? diagonal : 0.0F) - reach * pull * parts[row] * parts[column] * 0.25F;
+        }
+    }
+
+    return stiffness;
+}
+
+// The forces that `computeForces` found hang each subtree on the point of its joint and each link on its own center of mass, and the stiffness that a link takes from them acts on its turn in the world, so it adds up along the tree as a rotational inertia does.
+void ArticulationDynamics3D::addTensions(std::span<double> matrix, float seconds) {
+    for (std::size_t link = 0; link < joints.size(); ++link) {
+        holds[link] = wrenches[link].force;
+        tensions[link] = kNoStiffness;
+    }
+
+    for (std::size_t link = joints.size(); link-- > 1;) {
+        holds[*joints[link].parent] -= wrenches[link].force;
+    }
+
+    for (std::size_t link = joints.size(); link-- > 0;) {
+        add(tensions[link], tensionOf(poses[link].center - poses[link].point, -holds[link]));
+        if (joints[link].parent) {
+            const std::size_t parent = *joints[link].parent;
+            add(tensions[parent], tensionOf(poses[link].point - poses[parent].point, -wrenches[link].force));
+        }
+    }
+
+    const double share = static_cast<double>(seconds) * static_cast<double>(seconds);
+    for (std::size_t link = joints.size(); link-- > 0;) {
+        addTension(link, matrix, share);
+        if (joints[link].parent) {
+            add(tensions[*joints[link].parent], tensions[link]);
+        }
+    }
+}
+
+void ArticulationDynamics3D::addTension(std::size_t link, std::span<double> matrix, double share) const {
+    const std::size_t first = velocityOffsets[link];
+    for (std::size_t degree = first; degree < first + degreesOf(joints[link].type); ++degree) {
+        const math::Vec3 moment = tensions[link] * columns[degree].angular;
+        std::optional<std::size_t> above = link;
+        while (above) {
+            const std::size_t start = velocityOffsets[*above];
+            for (std::size_t other = start; other < start + degreesOf(joints[*above].type); ++other) {
+                const double value = share * static_cast<double>(math::Vec3::dot(columns[other].angular, moment));
+                matrix[degree * degrees + other] += value;
+                if (above != link) {
+                    matrix[other * degrees + degree] += value;
+                }
+            }
+
+            above = joints[*above].parent;
+        }
+    }
+}
+
+void ArticulationDynamics3D::addImplicitTerms(std::span<double> matrix, float seconds) {
+    addTensions(matrix, seconds);
     for (std::size_t link = 0; link < joints.size(); ++link) {
         const Joint& joint = joints[link];
         const double term = static_cast<double>(seconds * joint.damping) + static_cast<double>(seconds * seconds * joint.stiffness);

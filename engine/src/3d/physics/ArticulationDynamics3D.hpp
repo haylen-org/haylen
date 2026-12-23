@@ -132,8 +132,8 @@ class ArticulationDynamics3D final {
     // Writes the forces that move each degree of freedom: gravity, the forces of the velocities, the springs of the joints and the forces and torques of the app, less what holds the tree up.
     void computeForces(math::Vec3 gravity, std::span<double> forces);
 
-    // Adds to the diagonal of the mass matrix the damping and the stiffness of the joints that the next velocities take, which keeps a stiff spring steady at any step.
-    void addImplicitTerms(std::span<double> matrix, float seconds) const;
+    // Adds to the mass matrix what the next velocities take: the damping and the stiffness of the joints, and the stiffness that the forces of the last `computeForces` give the tree as they pull it straight, which keep a stiff spring and a light chain under a heavy pull steady at any step.
+    void addImplicitTerms(std::span<double> matrix, float seconds);
 
     // Writes how fast the motion of every degree of freedom moves the link against the wrench, such as the push of a contact along its normal at its point.
     void computeRow(std::size_t link, const Wrench& wrench, std::span<double> row) const;
@@ -159,6 +159,7 @@ class ArticulationDynamics3D final {
 
     // Below this sine a spherical joint has no direction of swing to limit.
     static constexpr float kSmallestSine = 1.0e-6F;
+    static constexpr math::Mat3 kNoStiffness{{0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F}};
 
     // The inertia of a body or of a subtree about the reference point: its mass, its mass times its center from the reference point and its rotational inertia about the reference point.
     struct Inertia {
@@ -196,6 +197,10 @@ class ArticulationDynamics3D final {
     [[nodiscard]] static Wrench add(const Wrench& first, const Wrench& second) noexcept;
     [[nodiscard]] static Twist add(const Twist& first, const Twist& second) noexcept;
     static void add(Inertia& total, const Inertia& part) noexcept;
+    static void add(math::Mat3& total, const math::Mat3& part) noexcept;
+
+    // The stiffness against a turn that a force gives the arm whose end it pulls.
+    [[nodiscard]] static math::Mat3 tensionOf(math::Vec3 arm, math::Vec3 force) noexcept;
 
     [[nodiscard]] Pose place(std::size_t link) const;
     void findColumns(std::size_t link);
@@ -205,6 +210,11 @@ class ArticulationDynamics3D final {
 
     // Adds the force of the spring of a joint that pulls it toward its target.
     void addSpring(std::size_t link, std::span<double> forces) const;
+
+    void addTensions(std::span<double> matrix, float seconds);
+
+    // Adds the stiffness that the subtree of a link gives the degrees of its joint and of every joint above it.
+    void addTension(std::size_t link, std::span<double> matrix, double share) const;
 
     // Adds the rows of the swing and twist limits of a spherical joint.
     void addSphericalRows(std::size_t link, ArticulationSolver3D& solver, std::span<const double> predicted, float seconds) const;
@@ -229,6 +239,8 @@ class ArticulationDynamics3D final {
     std::vector<Twist> accelerations;
     std::vector<Wrench> wrenches;
     std::vector<Inertia> composites;
+    std::vector<math::Vec3> holds;
+    std::vector<math::Mat3> tensions;
 };
 
 } // namespace haylen::physics3d

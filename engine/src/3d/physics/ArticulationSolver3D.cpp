@@ -156,8 +156,27 @@ void ArticulationSolver3D::prepareRows() {
     }
 }
 
+void ArticulationSolver3D::push(std::size_t row, double change, std::span<double> velocities) {
+    impulses[row] += change;
+    const std::span<const double> response = std::span<const double>(responses).subspan(row * degrees, degrees);
+    for (std::size_t degree = 0; degree < degrees; ++degree) {
+        velocities[degree] += response[degree] * change;
+    }
+
+    if (const std::optional<BodyPart>& part = rows[row].body) {
+        BodyState& state = bodies[part->body];
+        const auto given = static_cast<float>(change);
+        state.linear -= part->direction * (state.inverseMass * given);
+        state.angular -= state.inverseInertia * (part->arm * given);
+    }
+}
+
 void ArticulationSolver3D::solveRows(std::span<double> velocities, int iterations) {
     prepareRows();
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        push(index, rows[index].start, velocities);
+    }
+
     for (int iteration = 0; iteration < iterations; ++iteration) {
         for (std::size_t index = 0; index < rows.size(); ++index) {
             const Row& row = rows[index];
@@ -170,19 +189,8 @@ void ArticulationSolver3D::solveRows(std::span<double> velocities, int iteration
             }
 
             const double previous = impulses[index];
-            impulses[index] = std::clamp(previous + (targets[index] - velocity - softnesses[index] * previous) * effectiveMasses[index], lower, upper);
-            const double change = impulses[index] - previous;
-            const std::span<const double> response = std::span<const double>(responses).subspan(index * degrees, degrees);
-            for (std::size_t degree = 0; degree < degrees; ++degree) {
-                velocities[degree] += response[degree] * change;
-            }
-
-            if (row.body) {
-                BodyState& state = bodies[row.body->body];
-                const auto push = static_cast<float>(change);
-                state.linear -= row.body->direction * (state.inverseMass * push);
-                state.angular -= state.inverseInertia * (row.body->arm * push);
-            }
+            const double solved = std::clamp(previous + (targets[index] - velocity - softnesses[index] * previous) * effectiveMasses[index], lower, upper);
+            push(index, solved - previous, velocities);
         }
     }
 }

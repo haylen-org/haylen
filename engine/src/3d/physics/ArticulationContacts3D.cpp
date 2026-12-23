@@ -27,18 +27,16 @@ double ArticulationContacts3D::frictionOf(const Body& body, const Body& other) {
     return static_cast<double>(Body::combine(rule, body.getFriction(), other.getFriction()));
 }
 
-// A body that does not collide with static bodies leaves them out of its contacts here too.
 void ArticulationContacts3D::collect(World& world, const ArticulationDynamics3D& dynamics, const Body& body, std::size_t joint, std::span<const Body> ignored, const CollisionFilter& filter, ArticulationSolver3D& solver) {
     const Body::Transform transform = dynamics.getTransform(joint);
-    const bool meetsStatic = body.isCollidingWithStatic();
     hits.clear();
     world.collideContacts(*body.getShape(), transform, hits, {.mask = filter.mask, .ignore = ignored});
     for (const ShapeHit3D& hit : hits) {
-        const Body::Type type = hit.body.getType();
-        if (!filter.canCollide(hit.body.getFilter()) || (type == Body::Type::Static && !meetsStatic)) {
+        if (!filter.canCollide(hit.body.getFilter())) {
             continue;
         }
 
+        const Body::Type type = hit.body.getType();
         const math::Vec3 tangent = tangentOf(hit.normal);
         Contact contact{.joint = joint, .body = hit.body, .point = hit.point, .local = transform.rotation.getInverse().rotate(hit.point - transform.position), .normal = hit.normal, .tangent = tangent, .bitangent = math::Vec3::cross(hit.normal, tangent), .depth = hit.depth, .friction = frictionOf(body, hit.body)};
         if (type == Body::Type::Dynamic) {
@@ -87,12 +85,11 @@ void ArticulationContacts3D::collectSupports(World& world, std::span<const Body>
     for (std::size_t state = 0; state < touched.size(); ++state) {
         const Body& body = touched[state];
         const CollisionFilter filter = body.getFilter();
-        const bool meetsStatic = body.isCollidingWithStatic();
         hits.clear();
         world.collideContacts(*body.getShape(), body.getTransform(), hits, {.mask = filter.mask, .ignore = skipped});
         for (const ShapeHit3D& hit : hits) {
             const Body::Type type = hit.body.getType();
-            if (type == Body::Type::Dynamic || !filter.canCollide(hit.body.getFilter()) || (type == Body::Type::Static && !meetsStatic)) {
+            if (type == Body::Type::Dynamic || !filter.canCollide(hit.body.getFilter())) {
                 continue;
             }
 
@@ -118,6 +115,15 @@ std::size_t ArticulationContacts3D::stateOf(const World& world, const Body& body
     return solver.addBody({.linear = body.getLinearVelocity(), .angular = body.getAngularVelocity(), .inverseMass = 1.0F / body.getMass(), .inverseInertia = body.getInverseInertia()});
 }
 
+// The bodies of the world rest the same way, so a link and the body under it agree on where they touch.
+double ArticulationContacts3D::separationOf(double depth, double slop, double seconds) noexcept {
+    if (depth < 0.0) {
+        return depth / seconds;
+    }
+
+    return kRecovery * std::max(depth - slop, 0.0) / seconds;
+}
+
 // The world adds the gravity of a dynamic body before it solves its contacts and joints, as each substep does here.
 void ArticulationContacts3D::addRows(ArticulationSolver3D& solver, const ArticulationDynamics3D& dynamics, float slop, float seconds) {
     for (std::size_t state = 0; state < gravities.size(); ++state) {
@@ -130,14 +136,13 @@ void ArticulationContacts3D::addRows(ArticulationSolver3D& solver, const Articul
         const Body::Transform transform = dynamics.getTransform(contact.joint);
         const math::Vec3 point = transform.position + transform.rotation.rotate(contact.local);
         const double depth = static_cast<double>(contact.depth - math::Vec3::dot(contact.normal, point - contact.point));
-        const double excess = depth - static_cast<double>(slop);
-        const double target = (excess > 0.0 ? kRecovery : 1.0) * excess / step;
+        const double target = separationOf(depth, static_cast<double>(slop), step);
         const double infinite = std::numeric_limits<double>::infinity();
-        contact.row = addRow(solver, dynamics, contact, point, contact.normal, {.target = target + static_cast<double>(math::Vec3::dot(contact.normal, contact.velocity)), .lower = 0.0, .upper = infinite});
-        for (const math::Vec3 direction : {contact.tangent, contact.bitangent}) {
-            const double moving = static_cast<double>(math::Vec3::dot(direction, contact.velocity));
-            addRow(solver, dynamics, contact, point, direction, {.target = moving, .normal = contact.row, .friction = contact.friction});
-        }
+        contact.row = addRow(solver, dynamics, contact, point, contact.normal, {.target = target + static_cast<double>(math::Vec3::dot(contact.normal, contact.velocity)), .lower = 0.0, .upper = infinite, .start = contact.held.normal});
+        const double along = static_cast<double>(math::Vec3::dot(contact.tangent, contact.velocity));
+        const double across = static_cast<double>(math::Vec3::dot(contact.bitangent, contact.velocity));
+        addRow(solver, dynamics, contact, point, contact.tangent, {.target = along, .normal = contact.row, .friction = contact.friction, .start = contact.held.along});
+        addRow(solver, dynamics, contact, point, contact.bitangent, {.target = across, .normal = contact.row, .friction = contact.friction, .start = contact.held.across});
     }
 
     addHoldRows(solver, dynamics, seconds);
@@ -153,13 +158,12 @@ void ArticulationContacts3D::addSupportRows(ArticulationSolver3D& solver, float 
     const double infinite = std::numeric_limits<double>::infinity();
     for (Support& support : supports) {
         const double depth = static_cast<double>(support.depth) - support.moved;
-        const double excess = depth - static_cast<double>(slop);
-        const double target = (excess > 0.0 ? kRecovery : 1.0) * excess / step;
-        support.row = solver.addRow({.target = target + static_cast<double>(math::Vec3::dot(support.normal, support.velocity)), .lower = 0.0, .upper = infinite, .body = partOf(support, support.normal)});
-        for (const math::Vec3 direction : {support.tangent, support.bitangent}) {
-            const double moving = static_cast<double>(math::Vec3::dot(direction, support.velocity));
-            solver.addRow({.target = moving, .normal = support.row, .friction = support.friction, .body = partOf(support, direction)});
-        }
+        const double target = separationOf(depth, static_cast<double>(slop), step);
+        support.row = solver.addRow({.target = target + static_cast<double>(math::Vec3::dot(support.normal, support.velocity)), .lower = 0.0, .upper = infinite, .body = partOf(support, support.normal), .start = support.held.normal});
+        const double along = static_cast<double>(math::Vec3::dot(support.tangent, support.velocity));
+        const double across = static_cast<double>(math::Vec3::dot(support.bitangent, support.velocity));
+        solver.addRow({.target = along, .normal = support.row, .friction = support.friction, .body = partOf(support, support.tangent), .start = support.held.along});
+        solver.addRow({.target = across, .normal = support.row, .friction = support.friction, .body = partOf(support, support.bitangent), .start = support.held.across});
     }
 }
 
@@ -214,7 +218,7 @@ void ArticulationContacts3D::addHoldRows(ArticulationSolver3D& solver, const Art
         }
 
         const double moving = hold.state ? 0.0 : otherVelocity(hold, solver);
-        ArticulationSolver3D::Row filled{.target = static_cast<double>(row.velocity) + moving, .lower = static_cast<double>(row.lower) * step, .upper = static_cast<double>(row.upper) * step};
+        ArticulationSolver3D::Row filled{.target = static_cast<double>(row.velocity) + moving, .lower = static_cast<double>(row.lower) * step, .upper = static_cast<double>(row.upper) * step, .start = hold.held};
         if (row.spring) {
             const Joint::Spring& spring = *row.spring;
             const bool frequency = spring.mode == Joint::SpringMode::Frequency;
@@ -255,22 +259,27 @@ std::size_t ArticulationContacts3D::addRow(ArticulationSolver3D& solver, const A
     return index;
 }
 
+// The rows of friction of a contact follow its normal row.
+ArticulationContacts3D::Held ArticulationContacts3D::heldBy(const ArticulationSolver3D& solver, std::size_t row) {
+    return {.normal = solver.getImpulse(row), .along = solver.getImpulse(row + 1), .across = solver.getImpulse(row + 2)};
+}
+
 void ArticulationContacts3D::gather(const ArticulationSolver3D& solver, float seconds) {
     for (Contact& contact : contacts) {
-        const auto normal = static_cast<float>(solver.getImpulse(contact.row));
-        const auto along = static_cast<float>(solver.getImpulse(contact.row + 1));
-        const auto across = static_cast<float>(solver.getImpulse(contact.row + 2));
-        contact.impulse += contact.normal * normal + contact.tangent * along + contact.bitangent * across;
+        contact.held = heldBy(solver, contact.row);
+        contact.impulse += contact.normal * static_cast<float>(contact.held.normal) + contact.tangent * static_cast<float>(contact.held.along) + contact.bitangent * static_cast<float>(contact.held.across);
     }
 
     for (Support& support : supports) {
+        support.held = heldBy(solver, support.row);
         const ArticulationSolver3D::BodyState& state = solver.getBody(support.state);
         const math::Vec3 velocity = state.linear + math::Vec3::cross(state.angular, support.point - support.center);
         support.moved += static_cast<double>(math::Vec3::dot(support.normal, velocity - support.velocity) * seconds);
     }
 
     for (Hold& hold : holds) {
-        hold.impulse += solver.getImpulse(hold.index);
+        hold.held = solver.getImpulse(hold.index);
+        hold.impulse += hold.held;
         if (!hold.link) {
             hold.moved += otherVelocity(hold, solver) * static_cast<double>(seconds);
         }

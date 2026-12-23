@@ -29,6 +29,9 @@ class Articulation3DTest : public ::testing::Test {
     static constexpr float kLoadRadius = 0.25F;
     static constexpr float kSpringFrequency = 2.0F;
 
+    // How far a body at rest stands from the ground at most, besides the slop that every body of the world may sink into it.
+    static constexpr float kRestTolerance = 1.0e-3F;
+
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
         return backend.createShape({.geometry = CollisionShape3D::Box{.size = size}});
     }
@@ -55,11 +58,15 @@ class Articulation3DTest : public ::testing::Test {
         return options;
     }
 
-    // The widest gap that a joint opened between the point it holds on its parent, or on the world, and the point it holds on its link, measured on the bodies of the world where the steps left them.
+    // The widest gap that a joint opened between the point it holds on its parent, or on the world, and the point it holds on its link, measured on the bodies of the world where the steps left them. A free root holds to nothing, so it has no gap.
     [[nodiscard]] static float widestGap(const Articulation3D& articulation, const Articulation3D::Options& options) {
         float widest = 0.0F;
         for (std::size_t index = 0; index < options.links.size(); ++index) {
             const Articulation3D::Link& link = options.links[index];
+            if (link.joint == Articulation3D::JointType::Free) {
+                continue;
+            }
+
             const Body::Transform body = articulation.getLink(index).getTransform();
             const math::Vec3 onLink = body.position + body.rotation.rotate(link.rotation.getInverse().rotate(link.point - link.position));
             math::Vec3 onParent = link.point;
@@ -295,7 +302,8 @@ TEST_F(Articulation3DTest, RestsAFlatBoxStillOnTheContactsOfItsCorners) {
     const Body::Transform later = articulation.getRootTransform();
     const math::Vec3 up{0.0F, 1.0F, 0.0F};
     EXPECT_TRUE(articulation.isAwake());
-    EXPECT_NEAR(later.position.y, 0.1F, 0.01F);
+    EXPECT_LE(later.position.y, 0.1F + kRestTolerance);
+    EXPECT_GE(later.position.y, 0.1F - world.getPenetrationSlop() - kRestTolerance);
     EXPECT_GT(math::Vec3::dot(later.rotation.rotate(up), up), 0.9999F);
     EXPECT_LT((later.position - rest.position).getLength(), 1.0e-3F);
     EXPECT_LT(articulation.getRootAngularVelocity().getLength(), 0.01F);
