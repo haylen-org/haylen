@@ -531,8 +531,7 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
 
 TEST_F(EngineTest, PublishesTheLinksThatOpenTheApp) {
     // The link that launched the process waits until the main script of the app listens.
-    haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=harbor");
-    test::LuaFixture fixture({{"source/main.lua", "links = {} require('haylen.events').on('linkOpened', function(link) links[#links + 1] = link.url end)"}});
+    test::LuaFixture fixture({{"source/main.lua", "links = {} require('haylen.events').on('linkOpened', function(link) links[#links + 1] = link.url end)"}}, nullptr, {.link = "island://open?map=harbor"});
     fixture.frames(1);
     haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=cave");
     haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=peak");
@@ -542,7 +541,6 @@ TEST_F(EngineTest, PublishesTheLinksThatOpenTheApp) {
 
 // A file of a type that the app declares arrives as its URL with the links, and the app hears its path apart from them.
 TEST_F(EngineTest, PublishesTheFilesThatOpenTheAppApartFromTheLinks) {
-    haylen::platform::Process::getCurrent().getSystemState().reportLink("file:///levels/My%20Level.level");
     // clang-format off
     const std::string main = R"(
         opened = {}
@@ -550,7 +548,7 @@ TEST_F(EngineTest, PublishesTheFilesThatOpenTheAppApartFromTheLinks) {
         events.on('fileOpened', function(file) opened[#opened + 1] = file.path .. ' ' .. file.name end)
         events.on('linkOpened', function(link) opened[#opened + 1] = link.url end))";
     // clang-format on
-    test::LuaFixture fixture({{"source/main.lua", main}});
+    test::LuaFixture fixture({{"source/main.lua", main}}, nullptr, {.link = "file:///levels/My%20Level.level"});
     fixture.frames(1);
     haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=cave");
     fixture.frames(1);

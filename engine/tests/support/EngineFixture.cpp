@@ -112,6 +112,10 @@ std::vector<std::string> EngineFixture::getCommandLine(const Options& options) {
         commandLine.emplace_back("--dev");
     }
 
+    if (!options.link.empty()) {
+        commandLine.insert(commandLine.end(), {"--link", options.link});
+    }
+
     commandLine.emplace_back("--");
     commandLine.insert(commandLine.end(), options.arguments.begin(), options.arguments.end());
     return commandLine;

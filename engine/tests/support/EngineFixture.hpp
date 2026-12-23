@@ -48,6 +48,9 @@ class EngineFixture {
         // The launch arguments of the app, which the command line of the player gives after "--".
         std::vector<std::string> arguments{};
 
+        // The link that opens the app, which the system gives the process that it launches for the link.
+        std::string link{};
+
         // Whether the debugger may halt the frames, which a fixture turns off to play the way a web page does.
         bool haltable = true;
         audio::OutputClient audioOutput{};
