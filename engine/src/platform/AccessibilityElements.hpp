@@ -31,7 +31,7 @@ class AccessibilityElements final {
         bool structureChanged = false;
         std::uint64_t focused = 0;
         // The elements that tell a change as a live region whose label or value came or changed, which a platform without live regions of its own announces.
-        std::span<const std::uint64_t> told;
+        std::span<const std::uint64_t> told{};
     };
 
     // An element as the update gave it, with its bounds in the content of its parent, the place of its children in its content and whether it cuts them to its bounds.

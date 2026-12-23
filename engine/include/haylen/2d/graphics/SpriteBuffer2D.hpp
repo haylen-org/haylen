@@ -13,8 +13,8 @@ namespace haylen::graphics2d {
 struct SpriteBuffer2D {
     static constexpr std::size_t kRecordSize = 48;
 
-    graphics::Buffer instances;
-    graphics::Buffer arguments;
+    graphics::Buffer instances{};
+    graphics::Buffer arguments{};
     std::size_t offset = 0;
     float standingY = 0.0F;
 

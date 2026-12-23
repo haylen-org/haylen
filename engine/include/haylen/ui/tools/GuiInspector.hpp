@@ -52,11 +52,11 @@ class GuiInspector final {
     // A value of the style of a node or of a part, empty for the node, as the layer that set it writes it: the layer with its name, the variant or the class, the block of states and conditions it came from, empty for the base, and whether it applies or a later layer or block sets the key over it.
     struct StyleValue {
         std::string part;
-        std::string key;
-        core::Json value;
+        std::string key{};
+        core::Json value{};
         StyleLayer layer = StyleLayer::Kind;
         std::string name;
-        std::string block;
+        std::string block{};
         bool applied = false;
     };
 
@@ -71,8 +71,8 @@ class GuiInspector final {
     // The style of a node: the states and conditions it resolved for, joined by dots, every value of every layer in the order they apply, and the transitions in progress.
     struct NodeStyle {
         std::string key;
-        std::vector<StyleValue> values;
-        std::vector<Motion> motions;
+        std::vector<StyleValue> values{};
+        std::vector<Motion> motions{};
     };
 
     // An event a node reported while the inspector inspected: the frame, the kind and the id of the node, the name that Lua hears it by, its fields, and the item and its place for an event of a collection cell.

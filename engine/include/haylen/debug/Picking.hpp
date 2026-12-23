@@ -111,7 +111,7 @@ class Picking final {
     struct Hit {
         Tag tag;
         Depth depth;
-        std::optional<float> distance;
+        std::optional<float> distance{};
     };
 
     std::optional<math::Vec2> requested;

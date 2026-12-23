@@ -17,8 +17,8 @@ class GuiHandover final {
     // What the person did to the nodes of one GUI: the kept state of every node by its key, and the key of the node with the focus.
     struct Kept {
         NodeKey root;
-        NodeStateStore states;
-        std::optional<NodeKey> focused;
+        NodeStateStore states{};
+        std::optional<NodeKey> focused{};
     };
 
     void keep(const Gui& gui);

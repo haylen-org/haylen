@@ -301,16 +301,16 @@ class Manager final {
     // A type with its decoded data and its resource behind one pointer each, so the cache and the queues of the manager keep the assets of every type alike.
     struct Loader {
         std::string name;
-        std::vector<std::string> extensions;
-        std::vector<std::string> options;
-        std::function<core::Json(const core::Json&)> normalize;
+        std::vector<std::string> extensions{};
+        std::vector<std::string> options{};
+        std::function<core::Json(const core::Json&)> normalize{};
         std::function<std::shared_ptr<void>(Request&)> decode;
         std::function<std::shared_ptr<void>(std::shared_ptr<void>, const Request&)> finalize;
-        std::shared_ptr<const void> view;
-        std::function<bool(const core::Json&)> streams;
-        std::function<void(const std::shared_ptr<void>&, Request&)> reload;
-        std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies;
-        std::function<bool(const std::shared_ptr<void>&, const Request&)> upload;
+        std::shared_ptr<const void> view{};
+        std::function<bool(const core::Json&)> streams{};
+        std::function<void(const std::shared_ptr<void>&, Request&)> reload{};
+        std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies{};
+        std::function<bool(const std::shared_ptr<void>&, const Request&)> upload{};
     };
 
     template <typename T, typename Decoded, typename Resource> static Loader erase(Type<T, Decoded, Resource> type) {

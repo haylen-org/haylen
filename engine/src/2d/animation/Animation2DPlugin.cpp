@@ -33,12 +33,12 @@ void Animation2DPlugin::define(core::PluginDefinition& definition) {
 
 struct Animation2DPlugin::DecodedAtlas {
     nlohmann::ordered_json document;
-    std::string imagePath;
+    std::string imagePath{};
 };
 
 struct Animation2DPlugin::DecodedSkeleton {
     core::Json document;
-    std::string atlasPath;
+    std::string atlasPath{};
 };
 
 // The image of an atlas loads as a texture and the atlas of a skeleton as an atlas, both with the texture options of the asset, so direct loads share them.

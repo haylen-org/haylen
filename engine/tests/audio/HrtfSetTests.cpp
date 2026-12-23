@@ -22,7 +22,7 @@ class HrtfSetTest : public ::testing::Test {
     struct Ears {
         std::vector<float> left;
         std::vector<float> right;
-        HrtfSet::Delays delays;
+        HrtfSet::Delays delays{};
     };
 
     [[nodiscard]] static Ears hear(const HrtfSet& set, float azimuthDegrees, float elevationDegrees) {

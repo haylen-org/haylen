@@ -116,7 +116,7 @@ class Device : public NativeWindow {
     // A tree of accessible elements the engine handed the platform for the window or an output, with how many elements the update that made it changed.
     struct AccessibilityTree {
         std::uint32_t output = 0;
-        std::vector<AccessibilityElement> elements;
+        std::vector<AccessibilityElement> elements{};
         std::uint64_t focused = 0;
         std::size_t changed = 0;
     };

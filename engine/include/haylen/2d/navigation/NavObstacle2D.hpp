@@ -27,7 +27,7 @@ struct NavObstacle2D {
     float radius = 16.0F;
     math::Vec2 halfExtents{16.0F, 16.0F};
     float rotation = 0.0F;
-    std::vector<math::Vec2> points;
+    std::vector<math::Vec2> points{};
 
     static constexpr std::size_t kMaxPoints = 256;
 

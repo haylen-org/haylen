@@ -52,7 +52,7 @@ void TextPlugin::define(core::PluginDefinition& definition) {
 
 struct TextPlugin::DecodedFont {
     BitmapFont::Description description;
-    std::vector<std::string> paths;
+    std::vector<std::string> paths{};
 };
 
 // Grid options travel as `{"characters": "ABC", "cellWidth": 8, "cellHeight": 8, "spacing": [1, 1], "margin": [0, 0], "advance": 0, "lineHeight": 0, "baseline": 0}` with the texture options of the image.

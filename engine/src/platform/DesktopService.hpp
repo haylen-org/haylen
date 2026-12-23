@@ -21,7 +21,7 @@ class DesktopService final : public DesktopProvider {
         std::function<void(const math::Rect2D& value)> frame;
         std::function<void(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions)> passthrough;
         std::function<void()> drag;
-        std::function<DesktopClient::Limits()> limits;
+        std::function<DesktopClient::Limits()> limits{};
         std::function<void()> watch;
         std::function<void()> update;
     };

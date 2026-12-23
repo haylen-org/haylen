@@ -98,7 +98,7 @@ struct Device::Native {
         int layer = 0;
         id<MTLRasterizationRateMap> rateMap = nil;
         NSArray<id<MTLTexture>>* levels = nil;
-        std::vector<LayeredView> layered;
+        std::vector<LayeredView> layered{};
         HaylenFrameHold* frame = nil;
         id<MTLTexture> chroma = nil;
     };
@@ -176,7 +176,7 @@ struct Device::Native {
         std::uint64_t pipeline = 0;
         id<MTLRenderPipelineState> state = nil;
         std::string label;
-        std::string error;
+        std::string error{};
     };
 
     // The pipelines that the threads of Metal finished, which the frame thread lands at the start of a pass, and which outlive a device whose compilations still run.

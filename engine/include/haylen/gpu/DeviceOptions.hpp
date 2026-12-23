@@ -34,7 +34,7 @@ struct DeviceOptions {
     bool xrCompatible = false;
 
     // What the owners that draw with the device ask of it before it exists, such as the XR runtime of the system and the plugins of `gpu::DeviceRequests`, in the order the platform gathered them.
-    std::vector<std::shared_ptr<const DeviceRequest>> requests;
+    std::vector<std::shared_ptr<const DeviceRequest>> requests{};
 };
 
 } // namespace haylen::gpu

@@ -43,8 +43,8 @@ class WebTransportBinding final {
 
     // The function of a listener with the lifetime of its owner, which every signal calls the same way.
     struct Listener {
-        std::shared_ptr<lua::Owners::Function> function;
-        haylen::core::Lifetime lifetime;
+        std::shared_ptr<lua::Owners::Function> function{};
+        haylen::core::Lifetime lifetime{};
         lua_State* main = nullptr;
         int owner = 0;
 

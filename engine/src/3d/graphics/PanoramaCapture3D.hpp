@@ -36,13 +36,13 @@ class PanoramaCapture3D final {
 
     // A view of the panorama: its turn and the inverse of it and its offset in the axes of the camera, its size in pixels, its focal length in pixels, the pixels of one unit of the tangent of an angle away from its middle, and the image that its capture drew.
     struct Part {
-        math::Quat rotation;
-        math::Quat inverse;
-        math::Vec3 offset;
+        math::Quat rotation{};
+        math::Quat inverse{};
+        math::Vec3 offset{};
         int width = 1;
         int height = 1;
         float focal = 1.0F;
-        graphics::Image image;
+        graphics::Image image{};
     };
 
     // A panorama that draws: its options, whether it has two eyes and which eye takes the upper half, whether its images hold colors with the curve of sRGB and the tables that decode and encode them, its views, the count of those drawn and of the tiles that drew them, whether a capture failed, what it changes and the callback that takes the image.

@@ -137,9 +137,9 @@ class WebTransportSessionTest : public ::testing::Test {
             EventKind kind = EventKind::Opened;
             std::int64_t stream = 0;
             bool bidirectional = false;
-            std::vector<std::byte> data;
+            std::vector<std::byte> data{};
             std::uint32_t maxDatagramSize = 0;
-            std::string text;
+            std::string text{};
         };
 
         // What the server knows of one connection.
@@ -156,7 +156,7 @@ class WebTransportSessionTest : public ::testing::Test {
             Peer::EventKind kind = Peer::EventKind::Received;
             std::uint32_t player = 0;
             Peer::Channel channel = Peer::Channel::ReliableOrdered;
-            std::vector<std::byte> data;
+            std::vector<std::byte> data{};
         };
 
         class Connection final : public platform::WebTransportConnectionProvider {

@@ -59,7 +59,7 @@ class DrawLists2DService final : public DrawLists2DProvider {
   private:
     // A list with the owner that ends it and the clips, fades and filters it left open.
     struct List {
-        DrawList2D draws;
+        DrawList2D draws{};
         core::Lifetime owner;
         std::uint32_t clips = 0;
         std::uint32_t fades = 0;

@@ -104,8 +104,8 @@ class StateGraph final {
         std::size_t end = 0;
         bool fromAny = false;
         std::size_t to = 0;
-        std::optional<std::size_t> condition;
-        std::vector<std::size_t> triggers;
+        std::optional<std::size_t> condition{};
+        std::vector<std::size_t> triggers{};
         float exitTime = 0.0F;
         Fade fade{};
         std::int64_t priority = 0;

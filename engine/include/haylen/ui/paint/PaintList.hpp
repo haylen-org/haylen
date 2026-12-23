@@ -41,17 +41,17 @@ class PaintList final {
     // A paragraph of text that wraps inside its bounds, in a font of the theme, and without a color of its own in the text color of a part of the style of the node, at its place in the parts of the kind, or else in the text color of the theme.
     struct Text {
         math::Rect2D bounds;
-        std::string text;
+        std::string text{};
         Theme::Font font = Theme::Font::Body;
-        std::optional<math::Color> color;
-        std::optional<std::size_t> part;
+        std::optional<math::Color> color{};
+        std::optional<std::size_t> part{};
         Alignment align = Alignment::Start;
     };
 
     // A picture of the package or of a name of `ui.setImage`, fitted into its bounds with rounded corners.
     struct Image {
         math::Rect2D bounds;
-        std::string image;
+        std::string image{};
         math::Color tint = math::Color::white();
         float radius = 0.0F;
     };

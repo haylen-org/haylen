@@ -44,7 +44,7 @@ class GridColumns final {
     struct Column {
         std::string key;
         TextValue text;
-        std::optional<float> width;
+        std::optional<float> width{};
         float minWidth = 0.0F;
         Alignment align = Alignment::Start;
         bool sortable = false;
@@ -54,7 +54,7 @@ class GridColumns final {
         bool filterable = false;
         Type type = Type::Text;
         bool editable = false;
-        std::vector<std::string> options;
+        std::vector<std::string> options{};
     };
 
     // The field of an item of a tree table that holds the room before its first column, which no item of the app names, since the names that start with `#` belong to the engine.

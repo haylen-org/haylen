@@ -61,7 +61,7 @@ class UdpProtocol final {
         Cookie cookie{};
         std::uint64_t resume = 0;
         Proof proof{};
-        std::span<const std::byte> token;
+        std::span<const std::byte> token{};
     };
 
     struct Challenge {

@@ -37,7 +37,7 @@ class DisplayList final {
     struct Node {
         NodeHandle handle{};
         math::Rect2D rect;
-        std::optional<Panes::Id> pane;
+        std::optional<Panes::Id> pane{};
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
         bool enabled = true;

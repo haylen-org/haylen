@@ -26,8 +26,8 @@ class PlatformView final {
     // A report of the view that its node hands its listeners.
     struct Notice {
         platform::NativeViewsClient::EventKind kind = platform::NativeViewsClient::EventKind::Ready;
-        std::string name;
-        std::string data;
+        std::string name{};
+        std::string data{};
     };
 
     // Asks the platform for the view in the window of the app, or in the window of the output of that number, which throws the failure of the service, such as a mode that the platform does not show.

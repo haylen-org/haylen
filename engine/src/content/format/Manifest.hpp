@@ -38,7 +38,7 @@ class Manifest final {
     struct Envelope {
         Domain domain = Domain::Content;
         Digest application;
-        std::string profile;
+        std::string profile{};
         std::string channel{};
 
         // The ABI of the Lua bytecode that the catalog holds, empty when it holds none.

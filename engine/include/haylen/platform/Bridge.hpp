@@ -141,8 +141,8 @@ class Bridge final {
     // A registered handler and the link of its connection, which ends once the handler is removed or replaced.
     struct HandlerEntry final : core::Connection::Link {
         Bridge* bridge = nullptr;
-        std::string method;
-        Handler handler;
+        std::string method{};
+        Handler handler{};
         core::Lifetime owner;
         bool blocked = false;
 

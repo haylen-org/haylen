@@ -35,7 +35,7 @@ class ScriptedTablePart final : public haylen::core::SnapshotPartProvider {
         Tag tag = Tag::False;
         lua_Integer integer = 0;
         lua_Number number = 0.0;
-        std::string_view text;
+        std::string_view text{};
 
         friend bool operator<(const Key& left, const Key& right) noexcept {
             if (left.tag != right.tag) {

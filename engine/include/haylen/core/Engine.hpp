@@ -502,7 +502,7 @@ class Engine final {
         AppVariant appVariant = AppVariant::App;
         bool audioDevice = false;
         bool embedded = false;
-        std::optional<Budget> budget;
+        std::optional<Budget> budget{};
     };
 
     // Makes the plugin set of an engine of an app: the built-ins with the optional built-ins that the program links, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, which reads the package of the app through `PluginSet::findPackage`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold and that is no optional built-in, which the program leaves out once the app removes it, and `PluginSet::Error` for an entry that fails.

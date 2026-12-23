@@ -19,7 +19,7 @@ class AppPlugins final {
         PluginDefinition::Scope scope = PluginDefinition::Scope::Engine;
 
         // The services of the process that the `choose` of the section `engine` of `haylen.json` gives a plugin of the process.
-        std::span<const std::string_view> chooses;
+        std::span<const std::string_view> chooses{};
 
         // The JSON object of the values of the parameters of the plugin over the defaults of its `plugin.json`, with the secrets that it ships, which the plugin reads through `haylen.core.PluginParameters`.
         std::string_view parameters = "{}";

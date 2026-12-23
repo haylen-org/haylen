@@ -25,9 +25,9 @@ class WebRtcSession final : public std::enable_shared_from_this<WebRtcSession> {
   public:
     // A STUN or TURN server, which finds the way between the networks of two players or carries their bytes where no direct way exists.
     struct IceServer {
-        std::vector<std::string> urls;
-        std::string username;
-        std::string credential;
+        std::vector<std::string> urls{};
+        std::string username{};
+        std::string credential{};
     };
 
     struct Options {

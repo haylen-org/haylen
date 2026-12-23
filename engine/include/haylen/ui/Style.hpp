@@ -22,9 +22,9 @@ class Style final {
     struct Font {
         std::optional<std::string> font;
         std::optional<float> size;
-        std::optional<bool> bold;
-        std::optional<bool> italic;
-        std::optional<bool> ligatures;
+        std::optional<bool> bold{};
+        std::optional<bool> italic{};
+        std::optional<bool> ligatures{};
     };
 
     // A color that the theme roles of a style set: a color of its own, or a theme color role, which takes the color of that role around the style each time it draws.

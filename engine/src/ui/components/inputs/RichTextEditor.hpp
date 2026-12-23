@@ -118,7 +118,7 @@ class RichTextEditor final : public TextEditor {
     // The rich text of a line, which lines of the same markup share, its layout at the width it was laid out at, and the frame that last shaped it.
     struct ShapedLine {
         std::shared_ptr<text::RichText> text;
-        std::shared_ptr<const text::Layout> layout;
+        std::shared_ptr<const text::Layout> layout{};
         float width = 0.0F;
         std::uint64_t frame = 0;
     };

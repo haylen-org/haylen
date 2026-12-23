@@ -28,7 +28,7 @@ class PopupPlacement final {
 
     // The rectangle the popup hangs from, the size its content asks for, the area it must stay in, such as the safe area above the on-screen keyboard, and the gap between the anchor and the popup.
     struct Request {
-        math::Rect2D anchor;
+        math::Rect2D anchor{};
         math::Vec2 size;
         math::Rect2D area;
         Side side = Side::Bottom;

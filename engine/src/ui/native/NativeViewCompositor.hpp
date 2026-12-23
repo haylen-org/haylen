@@ -136,7 +136,7 @@ class NativeViewCompositor final {
         platform::NativeOverlayClient client;
         int surface = 0;
         gpu::Surface::Size surfaceSize{};
-        graphics::RenderTarget target;
+        graphics::RenderTarget target{};
         std::uint32_t layer = 0;
         bool shown = false;
     };

@@ -28,9 +28,9 @@ class ContractComponentType final : public ComponentType {
     // What the plugin declared of the type.
     struct Definition {
         std::string name;
-        std::vector<Dimension> dimensions;
-        std::vector<Phase> phases;
-        std::string group;
+        std::vector<Dimension> dimensions{};
+        std::vector<Phase> phases{};
+        std::string group{};
     };
 
     // Takes the objects that lend the nodes of 2D and of 3D trees, which outlive the type.

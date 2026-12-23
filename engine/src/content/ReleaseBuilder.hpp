@@ -34,7 +34,7 @@ class ReleaseBuilder final {
         std::uint64_t generation = 1;
         std::uint64_t shardTarget = ContentBuilder::kDefaultShardTarget;
         // The suffixes of the code that the compilers of the language runtimes of the app wrote, such as `.tinyc`, whose files under `source` the catalog holds as compiled code.
-        std::vector<std::string> compiledCode;
+        std::vector<std::string> compiledCode{};
     };
 
     struct Domain {

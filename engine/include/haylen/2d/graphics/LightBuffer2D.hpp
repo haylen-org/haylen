@@ -12,9 +12,9 @@ namespace haylen::graphics2d {
 struct LightBuffer2D {
     static constexpr std::size_t kRecordSize = 144;
 
-    lighting2d::Light light;
-    graphics::Buffer lights;
-    graphics::Buffer arguments;
+    lighting2d::Light light{};
+    graphics::Buffer lights{};
+    graphics::Buffer arguments{};
     std::size_t offset = 0;
 
     // Returns the record of a point or spot light as the light program reads it, which `docs/2d/graphics.md` lays out. Throws `std::invalid_argument` for a directional light or a light with shadows, since a canvas places those for each light it draws, and what `Light::validate` throws.

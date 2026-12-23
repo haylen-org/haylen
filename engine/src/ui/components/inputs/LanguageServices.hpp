@@ -42,7 +42,7 @@ class LanguageServices final {
     // The boxes that the floating parts point at, in UI coordinates: the main caret and the range that the hint describes.
     struct Anchors {
         math::Rect2D caret;
-        math::Rect2D hovered;
+        math::Rect2D hovered{};
     };
 
     // Follows the provider of the language, takes the answers that arrived, asks what is due and returns the edits of a formatting that arrived, which the editor takes as one step of undo.

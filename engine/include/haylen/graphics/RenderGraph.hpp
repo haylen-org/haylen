@@ -152,9 +152,9 @@ class RenderGraph final {
     struct GraphPass {
         std::string_view name;
         Execute execute;
-        std::array<Write, kMaxColors> colors;
+        std::array<Write, kMaxColors> colors{};
         std::size_t colorCount = 0;
-        Write depth;
+        Write depth{};
         bool alive = false;
         std::uint32_t devicePass = kNone;
     };

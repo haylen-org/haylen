@@ -28,7 +28,7 @@ struct SpriteAnimation2D {
         math::Vec2 spacing{};
     };
 
-    graphics::Texture texture;
+    graphics::Texture texture{};
     std::vector<SpriteFrame> frames{};
     animation::Loop loop = animation::Loop::Loop;
 

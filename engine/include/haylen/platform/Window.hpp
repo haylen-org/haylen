@@ -277,7 +277,7 @@ class Window {
     struct Wanted {
         bool fullscreen = false;
         MouseMode mouseMode = MouseMode::Normal;
-        MouseModeOptions mouseOptions;
+        MouseModeOptions mouseOptions{};
         Cursor cursor = Cursor::Default;
         Orientation orientation = Orientation::Any;
         StatusBar statusBar = StatusBar::Hidden;

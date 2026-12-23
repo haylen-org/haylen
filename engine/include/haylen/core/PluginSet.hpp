@@ -102,8 +102,8 @@ class PluginSet final {
 
     struct Entry {
         std::string id;
-        std::unique_ptr<Plugin> face;
-        std::unique_ptr<PluginDefinition> built;
+        std::unique_ptr<Plugin> face{};
+        std::unique_ptr<PluginDefinition> built{};
         HaylenPluginDefinition definition{};
     };
 

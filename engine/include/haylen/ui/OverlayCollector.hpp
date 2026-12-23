@@ -19,8 +19,8 @@ class OverlayCollector final {
     struct Entry {
         TargetId key = 0;
         TargetId returnFocus = 0;
-        math::Rect2D frame;
-        std::optional<Panes::Id> pane;
+        math::Rect2D frame{};
+        std::optional<Panes::Id> pane{};
         bool drawn = false;
     };
 

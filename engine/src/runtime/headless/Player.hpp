@@ -14,7 +14,7 @@ class Player final {
         std::filesystem::path package;
         std::optional<long long> frames;
         bool development = false;
-        std::optional<std::filesystem::path> plugins;
+        std::optional<std::filesystem::path> plugins{};
         std::optional<std::filesystem::path> dataDirectory;
         std::vector<std::string> arguments{};
     };

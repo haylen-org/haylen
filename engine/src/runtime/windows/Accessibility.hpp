@@ -51,7 +51,7 @@ class Accessibility final {
         std::uint32_t output = 0;
         HWND window = nullptr;
         WNDPROC previous = nullptr;
-        std::shared_ptr<AccessibilityTree> tree;
+        std::shared_ptr<AccessibilityTree> tree{};
         bool asked = false;
     };
 

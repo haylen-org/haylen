@@ -28,7 +28,7 @@ class AmbientOcclusion3D final : public ViewEffect3D {
         float radius = 0.5F;
         float intensity = 1.0F;
         float bias = 0.05F;
-        std::optional<Method> method;
+        std::optional<Method> method{};
         float history = 0.9F;
 
         // Throws `std::invalid_argument` for a radius that is not a finite number above 0, an intensity below 0, a bias outside 0 to 1 and a history that `Denoiser3D::Options::check` refuses.

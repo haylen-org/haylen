@@ -12,9 +12,9 @@ namespace haylen::graphics2d {
 struct MeshBuffer2D {
     static constexpr std::size_t kVertexSize = 20;
 
-    graphics::Buffer vertices;
-    graphics::Buffer indices;
-    graphics::Buffer arguments;
+    graphics::Buffer vertices{};
+    graphics::Buffer indices{};
+    graphics::Buffer arguments{};
     std::size_t offset = 0;
     float standingY = 0.0F;
 

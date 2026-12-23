@@ -76,7 +76,7 @@ class HotReloadPlugin final : public core::Plugin {
         std::vector<Rejection> rejected{};
         bool resumed = false;
         bool restarted = false;
-        std::string reason;
+        std::string reason{};
         double milliseconds = 0.0;
 
         [[nodiscard]] core::Json toJson() const;
@@ -106,7 +106,7 @@ class HotReloadPlugin final : public core::Plugin {
         // What the reload of a file did and why, which the report of the batch shows, where a restart restarts the app.
         struct Result {
             Change change = Change::InPlace;
-            std::string reason;
+            std::string reason{};
         };
 
         virtual ~Handler() = default;

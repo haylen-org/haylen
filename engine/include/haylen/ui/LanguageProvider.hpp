@@ -74,8 +74,8 @@ class LanguageProvider {
     // A hint about the text at a place, such as the type of a name, over the range it describes.
     struct Hover {
         std::string text;
-        Position from;
-        Position to;
+        Position from{};
+        Position to{};
 
         friend bool operator==(const Hover&, const Hover&) = default;
     };
@@ -83,9 +83,9 @@ class LanguageProvider {
     // The signature of the call around the caret: its label, the text of each parameter as the label holds it, the parameter that the caret stands in, counted from zero, and its documentation.
     struct Signature {
         std::string label;
-        std::vector<std::string> parameters;
+        std::vector<std::string> parameters{};
         std::size_t active = 0;
-        std::string documentation;
+        std::string documentation{};
 
         friend bool operator==(const Signature&, const Signature&) = default;
     };

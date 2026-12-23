@@ -24,7 +24,7 @@ namespace haylen::animation2d {
 class Skeleton2D final {
   public:
     struct Bone {
-        std::string name;
+        std::string name{};
         std::optional<std::size_t> parent{};
         math::Vec2 position{};
         float rotation = 0.0F;

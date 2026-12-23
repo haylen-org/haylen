@@ -35,9 +35,9 @@ class API_AVAILABLE(visionos(26.0)) Session final : public haylen::xr::SessionPr
         std::uint64_t id = 0;
         bool active = false;
         haylen::xr::SessionClient::Handedness handedness = haylen::xr::SessionClient::Handedness::None;
-        std::optional<simd_float3> rayOrigin;
+        std::optional<simd_float3> rayOrigin{};
         simd_float3 rayDirection{0.0F, 0.0F, -1.0F};
-        std::optional<simd_float4x4> devicePose;
+        std::optional<simd_float4x4> devicePose{};
     };
 
     Session(Runtime& owner, const haylen::xr::RuntimeClient::Request& request, core::ContractCallback callback, haylen::xr::TrackingClient published, gpu::NativeHandles handles);

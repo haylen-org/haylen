@@ -50,10 +50,10 @@ class ModelCopies3D final {
         std::weak_ptr<Model3D::State> alive;
         nodes3d::Node3D root;
         std::vector<nodes3d::Node3D> nodes;
-        std::string variant;
+        std::string variant{};
 
         // The materials of the file that clips animate in this copy, by their place in the file, with the material of the copy that takes the place of each.
-        std::vector<std::pair<std::size_t, Material3D>> animated;
+        std::vector<std::pair<std::size_t, Material3D>> animated{};
     };
 
     // One reload: the content that the model had, the content it takes and the component types of the copies.

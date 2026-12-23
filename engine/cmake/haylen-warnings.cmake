@@ -51,8 +51,8 @@ function(haylen_enable_warnings target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:preprocessor /utf-8)
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # Clang finds a parameter of a constructor that hides a member, as "-Wshadow" of GCC does, only with a warning of its own.
-    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wshadow-field-in-constructor)
+    # Clang finds a parameter of a constructor that hides a member, as "-Wshadow" of GCC does, only with a warning of its own. A member that a designated initializer leaves out and that has no default initializer is in "-Wextra" of GCC and of the newest Clang, while the Clang of Xcode raises it only by its name.
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wshadow-field-in-constructor -Wmissing-designated-field-initializers)
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow)
   endif()

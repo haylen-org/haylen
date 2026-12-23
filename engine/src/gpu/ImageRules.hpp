@@ -33,7 +33,7 @@ class ImageRules final {
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;
-        std::string label;
+        std::string label{};
 
         [[nodiscard]] bool isView() const noexcept {
             return viewed.isValid();

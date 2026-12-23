@@ -50,7 +50,7 @@ class ComputeProgram final {
     struct Resource {
         Buffer buffer;
         std::size_t offset = 0;
-        Texture texture;
+        Texture texture{};
         int mipLevel = 0;
     };
 

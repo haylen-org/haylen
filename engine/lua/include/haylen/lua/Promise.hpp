@@ -30,7 +30,7 @@ class Promise final {
     struct Failure {
         std::string code;
         std::string message;
-        haylen::core::Json data;
+        haylen::core::Json data{};
     };
 
     // The keys that every asynchronous function takes in its options table for `tie`, which its own keys join in `Table::checkFields`.

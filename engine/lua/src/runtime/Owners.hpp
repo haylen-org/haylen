@@ -62,7 +62,7 @@ class Owners final {
     // A listener that a binding registers: its owner on the stack, or 0 without one, the lifetime its connection ends with and its function, which a registration without a Lua function leaves empty.
     struct Listener {
         int owner = 0;
-        haylen::core::Lifetime lifetime;
+        haylen::core::Lifetime lifetime{};
         std::shared_ptr<Function> function;
     };
 

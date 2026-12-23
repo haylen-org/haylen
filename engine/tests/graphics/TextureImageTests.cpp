@@ -59,7 +59,7 @@ class TextureImageTest : public ::testing::Test {
         std::uint32_t faces = 1;
         std::uint32_t supercompression = 0;
         std::vector<std::vector<std::uint8_t>> levels;
-        std::vector<std::uint64_t> plainLengths;
+        std::vector<std::uint64_t> plainLengths{};
     };
 
     // The little-endian bytes of a number of the size.

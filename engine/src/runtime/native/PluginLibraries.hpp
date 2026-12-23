@@ -26,7 +26,7 @@ class PluginLibraries final {
   private:
     struct Listed {
         std::string id;
-        std::filesystem::path library;
+        std::filesystem::path library{};
         std::string entry;
         core::PluginDefinition::Scope scope = core::PluginDefinition::Scope::Engine;
         std::vector<std::string> chooses;

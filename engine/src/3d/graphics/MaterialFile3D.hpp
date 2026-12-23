@@ -27,7 +27,7 @@ class MaterialFile3D final {
     // A texture that the file names: the option of the material or the uniform of the shader that takes it, its path in the package and the options of its load.
     struct TextureFile {
         std::string target;
-        std::string path;
+        std::string path{};
         core::Json options;
     };
 

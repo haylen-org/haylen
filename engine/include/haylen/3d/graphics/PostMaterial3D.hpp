@@ -27,7 +27,7 @@ class PostMaterial3D final : public PostEffect3D {
     struct Options {
         graphics::Shader shader;
         Stage stage = Stage::Display;
-        std::vector<Pass> passes;
+        std::vector<Pass> passes{};
     };
 
     // The largest number that divides the size of the view into the image of a pass.

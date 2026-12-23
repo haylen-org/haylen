@@ -15,7 +15,7 @@ class CodeTypingTest : public ::testing::Test {
   protected:
     // The text after an edit, with the first range of the selection after it.
     struct Typed {
-        std::string text;
+        std::string text{};
         std::size_t anchor = 0;
         std::size_t head = 0;
 

@@ -18,7 +18,7 @@ class PipelineRules final {
         bool swapchain = false;
         std::array<Device::PixelFormat, Device::kMaxColorTargets> colors{};
         std::size_t colorCount = 0;
-        std::optional<Device::PixelFormat> depthStencil;
+        std::optional<Device::PixelFormat> depthStencil{};
         int sampleCount = 1;
         int views = 1;
 

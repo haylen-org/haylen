@@ -36,8 +36,8 @@ class DrawLists2DTest : public ::testing::Test {
   protected:
     // What the GPU device did in the last frame, pass by pass, which two frames that draw the same compare.
     struct Recorded {
-        std::vector<int> draws;
-        std::vector<int> instances;
+        std::vector<int> draws{};
+        std::vector<int> instances{};
         Renderer2D::Stats stats;
     };
 

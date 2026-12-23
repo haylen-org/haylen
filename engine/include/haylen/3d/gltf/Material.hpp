@@ -108,7 +108,7 @@ struct Material {
     // The volume behind a surface of `KHR_materials_volume`: its thickness in meters along the scale of the node, in the green channel of its texture, and the linear color that the light takes after the attenuation distance in meters, which is infinite without one.
     struct Volume {
         float thicknessFactor = 0.0F;
-        std::optional<TextureInfo> thicknessTexture;
+        std::optional<TextureInfo> thicknessTexture{};
         float attenuationDistance = std::numeric_limits<float>::infinity();
         math::Vec3 attenuationColor{1.0F, 1.0F, 1.0F};
     };

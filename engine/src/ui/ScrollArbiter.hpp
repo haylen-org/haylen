@@ -188,7 +188,7 @@ class ScrollArbiter final {
         float size = 0.0F;
         bool movable = false;
         bool horizontal = false;
-        std::optional<DragRoom> room;
+        std::optional<DragRoom> room{};
     };
 
     // An area of the chain of the drag, with its room as it will be once it moved by its share of this frame, the speed it flings with as the finger lifts and the fling that an inner area handed it.
@@ -199,7 +199,7 @@ class ScrollArbiter final {
         bool pulls = false;
         double share = 0.0;
         double velocity = 0.0;
-        std::optional<Fling> handed;
+        std::optional<Fling> handed{};
     };
 
     // A gesture ends once the wheel rests this long, or sooner once the pointer traveled away from where it last scrolled.

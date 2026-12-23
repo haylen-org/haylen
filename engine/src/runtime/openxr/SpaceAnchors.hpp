@@ -28,7 +28,7 @@ class SpaceAnchors final : public Anchors {
     struct Entry {
         std::uint64_t id = 0;
         XrSpatialAnchorMSFT anchor = XR_NULL_HANDLE;
-        Handle<XrSpace, &xrDestroySpace> space;
+        Handle<XrSpace, &xrDestroySpace> space{};
         haylen::xr::SessionClient::Location location;
     };
 

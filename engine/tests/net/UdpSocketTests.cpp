@@ -22,7 +22,7 @@ namespace haylen::net {
 class UdpSocketTest : public ::testing::Test {
   protected:
     struct Datagram {
-        std::string data;
+        std::string data{};
         std::string host;
         int port = 0;
     };

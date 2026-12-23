@@ -73,8 +73,8 @@ struct EmbeddedRuntime::State {
         std::shared_ptr<const EmbeddedRecording> recording;
         std::size_t next = 0;
         std::uint64_t start = 0;
-        std::function<void(bool completed)> done;
-        core::ScopedConnection ending;
+        std::function<void(bool completed)> done{};
+        core::ScopedConnection ending{};
     };
 
     // A line for the console of the app, which its debug plugin answers in a frame of the app and whose answer the app around it hears once that frame ended.

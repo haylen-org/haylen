@@ -17,7 +17,7 @@ class ActionSourceBinding final {
     struct Source {
         std::uint64_t id = 0;
         std::string action;
-        std::vector<std::string> layouts;
+        std::vector<std::string> layouts{};
     };
 
     static void install(lua_State* L);

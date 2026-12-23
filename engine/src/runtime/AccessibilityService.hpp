@@ -29,8 +29,8 @@ class AccessibilityService final : public AccessibilityProvider {
 
     // The trees of the GUIs on outputs, which a platform that holds elements in the windows of its outputs reads: whether it wants the tree of an output, and the changes of that tree. A platform whose screen reader reaches no window of an output, such as iOS and iPadOS, mirrors them instead, and then reads the tree of each output in the tree of the window, as one group after the elements of the window, while the mirror of `setOutputMirror` is on.
     struct OutputTrees {
-        std::function<bool(std::uint32_t output)> wanted;
-        std::function<void(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes)> show;
+        std::function<bool(std::uint32_t output)> wanted{};
+        std::function<void(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes)> show{};
         bool mirrored = false;
     };
 

@@ -51,7 +51,7 @@ class CodeTyping final {
             Wrap,
         };
 
-        std::vector<text::ChangeSet::Change> changes;
+        std::vector<text::ChangeSet::Change> changes{};
         Place place = Place::Map;
         std::size_t caret = 0;
     };

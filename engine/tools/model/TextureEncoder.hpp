@@ -50,8 +50,8 @@ class TextureEncoder final {
         int width = 0;
         int height = 0;
         std::size_t levels = 0;
-        std::string encoding;
-        std::vector<std::uint8_t> file;
+        std::string encoding{};
+        std::vector<std::uint8_t> file{};
     };
 
     // Encodes the data of an image of at most `maxSide` pixels on a side. The name of the file only names it in the errors. Throws `std::runtime_error` with a sentence that names the file for an image that is damaged, that Haylen does not read or that is too large, and `std::invalid_argument` for ETC1S of an image of high dynamic range.

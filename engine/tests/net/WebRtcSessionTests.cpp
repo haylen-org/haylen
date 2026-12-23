@@ -64,8 +64,8 @@ class WebRtcSessionTest : public ::testing::Test {
             int to = 0;
             EventKind kind = EventKind::Signal;
             Channel channel = Channel::ReliableOrdered;
-            std::vector<std::byte> data;
-            std::string text;
+            std::vector<std::byte> data{};
+            std::string text{};
         };
 
         class Connection final : public platform::PeerConnectionProvider {

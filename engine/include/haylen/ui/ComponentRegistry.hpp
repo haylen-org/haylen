@@ -34,7 +34,7 @@ class ComponentRegistry final {
         const core::TypeDescriptor* type = nullptr;
         std::function<std::unique_ptr<Component>()> create;
         std::vector<std::string> parts;
-        std::vector<std::string> states;
+        std::vector<std::string> states{};
         std::vector<StyleProperty> styleProperties;
         Theme::KindStyles styles;
         bool replaces = false;
@@ -120,7 +120,7 @@ class ComponentRegistry final {
     struct Entry {
         std::shared_ptr<KindDescriptor> descriptor;
         std::function<std::unique_ptr<Component>()> create;
-        std::shared_ptr<Added> added;
+        std::shared_ptr<Added> added{};
 
         [[nodiscard]] bool isLive() const noexcept {
             return added == nullptr || added->isConnected();

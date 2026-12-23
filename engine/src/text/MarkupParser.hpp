@@ -59,19 +59,19 @@ class MarkupParser final {
         std::optional<Direction> direction;
         float indent = 0.0F;
         float hang = 0.0F;
-        std::optional<RichTextDocument::ListKind> list;
-        std::u32string bullet;
+        std::optional<RichTextDocument::ListKind> list{};
+        std::u32string bullet{};
         std::size_t items = 0;
         bool filled = false;
     };
 
     // An open tag with what it replaced, so closing it restores the state before it.
     struct OpenTag {
-        std::string name;
+        std::string name{};
         TagKind kind = TagKind::Inline;
         std::size_t offset = 0;
         RichTextDocument::Style style;
-        std::optional<std::size_t> styleIndex;
+        std::optional<std::size_t> styleIndex{};
         std::optional<std::size_t> link{};
         bool captures = false;
         std::string captured{};

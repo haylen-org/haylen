@@ -77,8 +77,8 @@ struct Mesh {
     // The solid that `EXT_mesh_manifold` marks a mesh as: the primitive of triangles whose indices join the positions of the mesh into a closed surface, where every edge of a triangle meets the same edge of exactly one other triangle the other way, and the merges that turn the indices of the primitives into those indices, the place in the indices of the primitives one after another and the vertex that takes its place there, both or none.
     struct Manifold {
         Primitive primitive;
-        std::optional<std::size_t> mergeIndices;
-        std::optional<std::size_t> mergeValues;
+        std::optional<std::size_t> mergeIndices{};
+        std::optional<std::size_t> mergeValues{};
     };
 
     std::string name;

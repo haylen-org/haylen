@@ -69,14 +69,14 @@ class Inspector final : public Collection {
     // A property as the app describes it, with the storage that the field of its editor views.
     struct Property {
         std::string name;
-        std::string type;
-        TextValue label;
-        TextValue group;
-        TextValue hint;
+        std::string type{};
+        TextValue label{};
+        TextValue group{};
+        TextValue hint{};
         bool readOnly = false;
-        std::optional<core::TypeDescriptor::Range> range;
-        std::string unit;
-        std::vector<std::string> choices;
+        std::optional<core::TypeDescriptor::Range> range{};
+        std::string unit{};
+        std::vector<std::string> choices{};
     };
 
     // A change that the person made in the editor of a row, which the inspector reads once the collection drew.

@@ -126,11 +126,11 @@ void PathTessellation::resolveOutlines(const Path::Outlines& outlines, Path::Fil
 
 // Outlines with an area that neither cross nor touch themselves, and whose bounds share no point, are the simple outlines that their union gives by either rule, so a fill skips the union for them.
 bool PathTessellation::isSimple(const Path::Outlines& outlines) {
-    const std::span<const math::Vec2> points = outlines.points;
+    const std::span<const math::Vec2> corners = outlines.points;
     boxes.clear();
     std::size_t first = 0;
     for (const std::uint32_t count : outlines.counts) {
-        const std::span<const math::Vec2> outline = points.subspan(first, count);
+        const std::span<const math::Vec2> outline = corners.subspan(first, count);
         if (count < 3 || math::Geometry2D::signedArea(outline) == 0.0F) {
             return false;
         }
@@ -146,7 +146,7 @@ bool PathTessellation::isSimple(const Path::Outlines& outlines) {
 
     first = 0;
     for (const std::uint32_t count : outlines.counts) {
-        if (crossesItself(points.subspan(first, count))) {
+        if (crossesItself(corners.subspan(first, count))) {
             return false;
         }
 

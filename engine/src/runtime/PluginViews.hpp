@@ -33,7 +33,7 @@ class PluginViews final : public NativeViewsProvider {
         std::function<void(std::uint32_t output)> blur;
         std::function<void()> commit;
         std::function<bool()> canOverlay;
-        std::function<NativeOverlayClient(std::uint32_t output)> openOverlay;
+        std::function<NativeOverlayClient(std::uint32_t output)> openOverlay{};
     };
 
     PluginViews(std::shared_ptr<NativeViewMakersService> registry, Children value);

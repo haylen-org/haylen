@@ -107,8 +107,8 @@ class Accessibility final {
         unsigned long window = 0;
         math::Vec2 pixels{};
         float pixelDensity = 1.0F;
-        std::shared_ptr<const AccessibilityElements> elements;
-        ToldElements told;
+        std::shared_ptr<const AccessibilityElements> elements{};
+        ToldElements told{};
         std::uint64_t focused = 0;
     };
 

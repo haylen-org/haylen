@@ -19,9 +19,9 @@ struct DeviceState {
     HaylenHandle id = 0;
     std::string layout;
     std::string name;
-    std::vector<Control> controls;
-    std::vector<math::Vec4> values;
-    std::vector<math::Vec4> previousValues;
+    std::vector<Control> controls{};
+    std::vector<math::Vec4> values{};
+    std::vector<math::Vec4> previousValues{};
 };
 
 } // namespace haylen::input

@@ -31,7 +31,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
         std::string url;
         std::uint32_t serverPlayer = 1;
         // The SHA-256 hashes in hexadecimal of the certificates that the connection trusts without a certificate authority, such as the one of a server for development.
-        std::vector<std::string> serverCertificateHashes;
+        std::vector<std::string> serverCertificateHashes{};
         // The `ws://` or `wss://` address of the WebSocket server of the same session, which the session reaches where the platform has no WebTransport client.
         std::string fallbackUrl{};
     };

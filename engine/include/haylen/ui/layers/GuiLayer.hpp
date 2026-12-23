@@ -170,7 +170,7 @@ class GuiLayer final : public Layer {
         std::weak_ptr<PointerRegion> region{};
         std::optional<math::Rect2D> clip{};
         math::Rect2D area{};
-        std::optional<Panes::Id> pane;
+        std::optional<Panes::Id> pane{};
         bool inert = false;
     };
 
