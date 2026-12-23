@@ -3260,7 +3260,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Três partes estão escritas em uma branch local, sem nenhuma rodada em GPU: os filtros de upscale com a altura de pixel art, o upscale temporal e a resolução dinâmica pelo tempo de GPU. Falta o VRS e o MetalFX.
+- **Progress:** Na `main`, revisadas por leitura e sem nenhuma rodada em GPU: os filtros de ampliação com a altura de pixel art, a ampliação temporal e a resolução dinâmica pelo tempo de GPU. Falta corrigir a resolução dinâmica, que conta uma mesma medida mais de uma vez, escrever a taxa de sombreamento variável no Direct3D 12 e no Vulkan e a página `G3D-065`. Nas outras APIs essa taxa responde `unsupported` com o motivo. O MetalFX fica para um plugin do repositório `haylen-plugins`, porque o motor não liga um framework que só alguns apps usam.
 
 #### Description
 
