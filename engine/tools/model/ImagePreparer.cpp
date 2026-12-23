@@ -134,7 +134,10 @@ void ImagePreparer::nameTextures(const std::set<std::size_t>& encoded) {
         const std::optional<std::size_t> image = findImage(texture);
         if (image && encoded.contains(*image)) {
             texture.erase("source");
-            texture["extensions"].erase("EXT_texture_webp");
+            if (texture.contains("extensions")) {
+                texture["extensions"].erase("EXT_texture_webp");
+            }
+
             texture["extensions"]["KHR_texture_basisu"] = {{"source", *image}};
             continue;
         }
