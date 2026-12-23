@@ -106,17 +106,23 @@ CloudLayers3D::Shadow CloudLayers3D::findShadow(const lighting3d::Environment3D&
 }
 
 // The clouds draw from the farthest layer to the closest one, and each layer takes the light that the layers over it let through.
-CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale, bool marches) noexcept {
+CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale, Share share) noexcept {
     std::array<std::size_t, lighting3d::Environment3D::kMaxCloudLayers> order{0, 1};
-    if (std::abs(sight.clouds[1].y) > std::abs(sight.clouds[0].y)) {
+    if (getAway(options.clouds[1].value_or(Layer{}), sight.clouds[1].y) > getAway(options.clouds[0].value_or(Layer{}), sight.clouds[0].y)) {
         std::swap(order[0], order[1]);
     }
 
+    const bool veiled = isVeiled(options, sight);
     Block block{.air = AirOptics3D(options.atmosphere).getNumbers()};
     std::size_t count = 0;
     for (const std::size_t index : order) {
         const std::optional<Layer>& layer = options.clouds[index];
         if (!layer || !layer->isVisible()) {
+            continue;
+        }
+
+        const bool before = veiled && !layer->isVolume();
+        if (share != Share::Flat && before != (share == Share::Before)) {
             continue;
         }
 
@@ -129,7 +135,7 @@ CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::O
         const math::Color color = layer->color.getLinear();
         block.place[count] = {getSharedOffset(sight.clouds[index].x, area, index), getSharedOffset(sight.clouds[index].z, area, index), static_cast<float>(1.0 / area), layer->height};
         block.shape[count] = {layer->coverage, layer->density, getMeanThickness(*layer), above};
-        block.color[count] = {color.r, color.g, color.b, marches && layer->isVolume() ? 1.0F : 0.0F};
+        block.color[count] = {color.r, color.g, color.b, share == Share::Behind && layer->isVolume() ? 1.0F : 0.0F};
         ++count;
     }
 
@@ -142,6 +148,24 @@ CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::O
         ++place;
     }
     return block;
+}
+
+bool CloudLayers3D::isVeiled(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept {
+    const std::optional<Layer>& first = options.clouds[0];
+    const std::optional<Layer>& second = options.clouds[1];
+    if (!first || !second || !first->isVisible() || !second->isVisible() || first->isVolume() == second->isVolume()) {
+        return false;
+    }
+
+    const std::size_t body = first->isVolume() ? 0 : 1;
+    const std::size_t flat = 1 - body;
+    return getAway(*options.clouds[flat], sight.clouds[flat].y) <= getAway(*options.clouds[body], sight.clouds[body].y);
+}
+
+// The meters between the height of an eye and the closest part of a layer, whose base stands at a rise over the eye.
+double CloudLayers3D::getAway(const Layer& layer, double rise) noexcept {
+    const double top = rise + static_cast<double>(layer.thickness);
+    return rise <= 0.0 && top >= 0.0 && layer.isVolume() ? 0.0 : std::min(std::abs(rise), std::abs(top));
 }
 
 void CloudLayers3D::bind(gpu::Device::Bindings& bindings, const AirTables3D::Sky& sky) const {
