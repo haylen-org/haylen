@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/PointOctree3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -48,17 +49,44 @@ class PointCloud3DTest : public ::testing::Test {
         // clang-format on
     }
 
-    // A square wall one meter wide and high from the zero of the world, with so many points along each side.
-    [[nodiscard]] static std::shared_ptr<const PointCloudData3D> makeWall(int side) {
-        PointCloudData3D::Points wall;
+    // The points of a square wall one meter wide and high from the zero of the world, with so many along each side.
+    [[nodiscard]] static std::vector<math::Vec3> placeWall(int side) {
+        std::vector<math::Vec3> points;
         const float gap = 1.0F / static_cast<float>(side);
         for (int row = 0; row < side; ++row) {
             for (int column = 0; column < side; ++column) {
-                wall.points.push_back({static_cast<float>(column) * gap, static_cast<float>(row) * gap, 0.0F});
+                points.push_back({static_cast<float>(column) * gap, static_cast<float>(row) * gap, 0.0F});
             }
         }
 
-        return PointCloudData3D::create(wall);
+        return points;
+    }
+
+    [[nodiscard]] static std::shared_ptr<const PointCloudData3D> makeWall(int side) {
+        return PointCloudData3D::create({.points = placeWall(side)});
+    }
+
+    // A file with the octree of a wall, whose nodes are many more than the kit reads at once.
+    [[nodiscard]] static test::GltfFiles::File makeScan() {
+        const std::vector<math::Vec3> points = placeWall(kScanSide);
+        const PointOctree3D::Build made = PointOctree3D::build(points);
+        std::vector<float> positions;
+        for (const std::uint32_t point : made.order) {
+            positions.insert(positions.end(), {points[point].x, points[point].y, points[point].z});
+        }
+
+        test::GltfFiles::File file = test::GltfFiles::pointOctree();
+        core::Json& primitive = file.document["meshes"][0]["primitives"][0];
+        primitive["attributes"] = {{"POSITION", test::GltfFiles::addAccessor(file, positions, "VEC3", made.order.size())}};
+
+        const std::vector<std::uint8_t> table = made.octree.write();
+        file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", file.binary.size()}, {"byteLength", table.size()}});
+        file.binary.insert(file.binary.end(), table.begin(), table.end());
+        file.document["buffers"][0]["byteLength"] = file.binary.size();
+
+        const PointOctree3D::Node& root = made.octree.getNodes().front();
+        primitive["extensions"]["HAYLEN_point_octree"] = {{"bufferView", file.document["bufferViews"].size() - 1}, {"corner", {root.corner.x, root.corner.y, root.corner.z}}, {"size", root.size}};
+        return file;
     }
 
     std::shared_ptr<PointCloud3D> add(PointCloud3D::Options options) {
@@ -72,10 +100,12 @@ class PointCloud3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
-        const std::vector<std::uint8_t> glb = test::GltfFiles::glb(test::GltfFiles::pointOctree());
-        return {{"content/models/cloud.glb", std::string(glb.begin(), glb.end())}};
+        const std::vector<std::uint8_t> cloud = test::GltfFiles::glb(test::GltfFiles::pointOctree());
+        const std::vector<std::uint8_t> scan = test::GltfFiles::glb(makeScan());
+        return {{"content/models/cloud.glb", std::string(cloud.begin(), cloud.end())}, {"content/models/scan.glb", std::string(scan.begin(), scan.end())}};
     }
 
+    static constexpr int kScanSide = 200;
     test::EngineFixture app{makeFiles()};
 
     // What the app does in a frame before its view, once the points have made room for others.
@@ -117,6 +147,31 @@ TEST_F(PointCloud3DTest, BringsThePointsOfAStreamedFileOnceAViewNeedsThem) {
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
     EXPECT_TRUE(shoot({1.0F, 0.0F, 0.0F}).has_value());
     EXPECT_TRUE(shoot({0.0F, 1.0F, 0.0F}).has_value());
+}
+
+// A view that holds still goes on until every point that it needs came from the file, also where all the reads at once end in one frame.
+TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAStillView) {
+    const Model3D model = app.engine().getAssets().load<Model3D>("model3d", "models/scan.glb", core::Json{{"stream", true}});
+    add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
+
+    // clang-format off
+    const auto drawsEveryPoint = [this] {
+        for (int step = 0; step < kScanSide; ++step) {
+            const math::Vec3 rising{static_cast<float>(step) / kScanSide, static_cast<float>(step) / kScanSide, 0.0F};
+            const math::Vec3 falling{rising.x, static_cast<float>(kScanSide - 1 - step) / kScanSide, 0.0F};
+            for (const math::Vec3 point : {rising, falling}) {
+                const std::optional<RenderWorld3D::Hit> hit = shoot(point);
+                if (!hit || (hit->point - point).getLength() > 1e-4F) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    };
+    // clang-format on
+    EXPECT_TRUE(app.frameUntil(drawsEveryPoint));
+    ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
 }
 
 // Between two frames a cloud may lose points that the last frame drew, to other data or to a smaller count of the app, and a ray then meets only those that are still there.
