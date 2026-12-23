@@ -92,7 +92,7 @@ class GltfTests:
         self.context.terminal.step("Preparing the sample models of glTF with the model tool")
         for model in samples.models():
             file = model.files[0]
-            if samples.is_archived(file):
+            if samples.is_refused(file):
                 continue
             target = output / posixpath.dirname(file) / "model.glb"
             target.parent.mkdir(parents=True)

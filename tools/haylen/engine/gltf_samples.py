@@ -21,6 +21,8 @@ class GltfSamples:
     MODELS = "Models"
     INDEX = "model-index.json"
     SUFFIXES = frozenset({".glb", ".gltf"})
+    # The models that the engine refuses, each with its folder, the reason and a part of the sentence of the engine, which the test program expects.
+    REFUSED = Repository.ENGINE / "tests" / "data" / "gltf" / "refused-samples.json"
 
     @dataclass(frozen=True)
     class Model:
@@ -58,6 +60,11 @@ class GltfSamples:
         # The index leaves some files out, so the files come from the folders of the variants.
         files = (file for file in folder.glob("*/*") if file.suffix in GltfSamples.SUFFIXES)
         return GltfSamples.Model(entry["label"], folder / entry["screenshot"], tuple(sorted(file.relative_to(self.content).as_posix() for file in files)))
+
+    @staticmethod
+    def is_refused(file: str) -> bool:
+        """Whether the engine refuses the file, as the list of the refused models says."""
+        return any(file.startswith(entry["folder"]) for entry in json.loads(GltfSamples.REFUSED.read_text(encoding="utf-8")))
 
     def is_archived(self, file: str) -> bool:
         """Whether a file requires the extension that glTF archived, so the engine refuses it and Blender converts it for an app."""

@@ -1,0 +1,12 @@
+[
+  {
+    "folder": "Models/AnimationPointerUVs/",
+    "reason": "The animation of the file moves four properties through two channels each, and glTF 2.0 lets one channel of an animation move a property.",
+    "sentence": "animates the property \"/materials/18/pbrMetallicRoughness/metallicRoughnessTexture/extensions/KHR_texture_transform/rotation\" in two channels"
+  },
+  {
+    "folder": "Models/SpecGlossVsMetalRough/",
+    "reason": "The file requires an extension that glTF archived, which Blender converts for an app.",
+    "sentence": "KHR_materials_pbrSpecularGlossiness"
+  }
+]

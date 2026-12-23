@@ -1,5 +1,6 @@
 #include "gpu/support/GpuFixture.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
@@ -175,6 +176,11 @@ void GpuFixture::drawPlane(math::Color color, float depth) {
 GpuFixture::Pixels GpuFixture::read(gpu::Device::Image image, int width, int height) {
     const std::unique_ptr<gpu::Device::Readback> copy = made->readImage(image, width, height, gpu::Device::ReadbackLayout::Rgba8);
     return {.width = width, .height = height, .bytes = finishCopy(*copy)};
+}
+
+bool GpuFixture::isProcessor(std::string_view adapter) {
+    constexpr std::array<std::string_view, 3> kProcessors{"llvmpipe", "SwiftShader", "Microsoft Basic Render Driver"};
+    return std::ranges::any_of(kProcessors, [adapter](std::string_view name) { return adapter.find(name) != std::string_view::npos; });
 }
 
 std::vector<std::uint8_t> GpuFixture::finishCopy(gpu::Device::Readback& copy) {

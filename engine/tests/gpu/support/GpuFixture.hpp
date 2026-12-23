@@ -52,6 +52,9 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
     // The options the tests make devices with: validation on, the software rasterizer of the API when the environment variable `HAYLEN_TEST_GPU_SOFTWARE` is `1`, and the GPU that uses the least power when `HAYLEN_TEST_GPU_LOW_POWER` is `1`, and it throws when both are.
     [[nodiscard]] static gpu::DeviceOptions getDeviceOptions();
 
+    // Whether the adapter of a device is a software rasterizer, llvmpipe of Mesa, SwiftShader or the Basic Render Driver of Windows, which draws on the processor.
+    [[nodiscard]] static bool isProcessor(std::string_view adapter);
+
     // Makes what the API draws into and the device of the API with its validation on, once the API is ready to make it. The API prepares before the surface opens, since the drivers of a laptop with two GPUs pick the GPU of OpenGL when its first context opens.
     [[nodiscard]] static std::unique_ptr<gpu::Device> makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface, const gpu::DeviceOptions& options = getDeviceOptions());
 

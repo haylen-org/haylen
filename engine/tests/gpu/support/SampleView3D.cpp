@@ -54,8 +54,13 @@ SampleView3D::SampleView3D(gpu::Api api, std::shared_ptr<const io::Package> samp
 void SampleView3D::place(const std::string& file) {
     core::Engine& engine = fixture->engine();
     auto& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
-    // The meshes keep their triangles in memory, since `write` puts them into a file.
-    const graphics3d::Model3D model = engine.getAssets().load<graphics3d::Model3D>("model3d", file, core::Json{{"keepData", true}});
+    // The meshes keep their triangles in memory, since `write` puts them into a file, and a processor, which filters each of the 16 samples of a device itself, takes one.
+    core::Json options{{"keepData", true}};
+    if (GpuFixture::isProcessor(engine.getGraphics().getAdapterName())) {
+        options["anisotropy"] = 1;
+    }
+
+    const graphics3d::Model3D model = engine.getAssets().load<graphics3d::Model3D>("model3d", file, options);
 
     world = engine.getService<nodes::NodesPlugin>().createWorld();
     root = graphics.instantiate(model, *world->getTree<nodes3d::NodeTree3D>(), {}, {});

@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <cstdint>
 #include <exception>
@@ -21,6 +20,7 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "gpu/support/SampleView3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
@@ -49,14 +49,14 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
     }
 
   protected:
-    // A model whose files require an extension that Haylen does not read, so each of them fails with a sentence that names it.
+    // A model whose files Haylen refuses, with the reason and a part of the sentence that each of them fails with.
     struct Refused {
-        std::string_view folder;
-        std::string_view extension;
+        std::string folder;
+        std::string reason;
+        std::string sentence;
     };
 
     static constexpr std::string_view kModels = "Models";
-    static constexpr std::array<Refused, 1> kRefused{{{.folder = "Models/SpecGlossVsMetalRough/", .extension = "KHR_materials_pbrSpecularGlossiness"}}};
 
     // The fewest pixels that a model changes in the view without it.
     static constexpr int kFewestPixels = 64;
@@ -89,9 +89,17 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
         return io::Package::openDirectory(std::filesystem::path(folder));
     }
 
-    [[nodiscard]] static const Refused* findRefused(std::string_view file) {
-        const auto* const found = std::ranges::find_if(kRefused, [file](const Refused& refused) { return file.starts_with(refused.folder); });
-        return found == kRefused.end() ? nullptr : found;
+    // The list of the refused models, which the command reads too, since it prepares none of them.
+    [[nodiscard]] static std::optional<Refused> findRefused(std::string_view file) {
+        const core::Json list = core::Json::parse(test::TestFiles::readText(test::TestPaths::getData() / "gltf" / "refused-samples.json"));
+        for (const core::Json& entry : list) {
+            Refused refused{.folder = entry.at("folder"), .reason = entry.at("reason"), .sentence = entry.at("sentence")};
+            if (file.starts_with(refused.folder)) {
+                return refused;
+            }
+        }
+
+        return std::nullopt;
     }
 
     // Whether the file is the first one of its model, whose other files hold the same model in other encodings.
@@ -101,13 +109,14 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
         return *std::ranges::find_if(files, [folder](const std::string& other) { return other.starts_with(folder); }) == file;
     }
 
-    static void expectRefusal(const std::string& file, std::string_view extension) {
+    // A file that loads again fails the test, so a corrected sample leaves the list.
+    static void expectRefusal(const std::string& file, const Refused& refused) {
         test::SampleView3D view(apis.front(), openSamples());
         try {
             view.place(file);
-            ADD_FAILURE() << "The file loaded, although it requires the extension \"" << extension << "\".";
+            ADD_FAILURE() << "The file loaded, although \"refused-samples.json\" lists it as refused: " << refused.reason;
         } catch (const std::exception& error) {
-            EXPECT_NE(std::string_view(error.what()).find(extension), std::string_view::npos) << error.what();
+            EXPECT_NE(std::string_view(error.what()).find(refused.sentence), std::string_view::npos) << error.what();
         }
     }
 
@@ -124,8 +133,8 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
 
 TEST_P(SampleModels3DTest, LoadsAndDrawsAlikeOnEveryGraphicsApi) {
     const std::string& file = GetParam();
-    if (const Refused* refused = findRefused(file)) {
-        expectRefusal(file, refused->extension);
+    if (const std::optional<Refused> refused = findRefused(file)) {
+        expectRefusal(file, *refused);
         return;
     }
 
