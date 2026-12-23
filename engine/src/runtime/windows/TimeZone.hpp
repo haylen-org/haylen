@@ -20,6 +20,7 @@ class TimeZone final : public SystemObserver, Messages::Listener {
 
   private:
     using TimeZoneForWindowsId = std::int32_t(__cdecl*)(const wchar_t* windowsId, std::int32_t length, const char* region, wchar_t* id, std::int32_t capacity, int* status);
+    using SetDefaultZone = void(__cdecl*)(const wchar_t* id, int* status);
 
     [[nodiscard]] std::string read() const;
     void receive(UINT message, WPARAM wParam, LPARAM lParam) override;
@@ -27,6 +28,8 @@ class TimeZone final : public SystemObserver, Messages::Listener {
     std::shared_ptr<Messages> messages;
     HMODULE icu = nullptr;
     TimeZoneForWindowsId convert = nullptr;
+    SetDefaultZone setDefault = nullptr;
+    std::string known;
 };
 
 } // namespace haylen::platform::windows

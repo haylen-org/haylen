@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cstddef>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include "core/WideText.hpp"
 #include "runtime/Process.hpp"
@@ -15,15 +17,19 @@ void TimeZone::observe() {
     if (icu != nullptr) {
         const FARPROC found = GetProcAddress(icu, "ucal_getTimeZoneIDForWindowsID");
         convert = reinterpret_cast<TimeZoneForWindowsId>(reinterpret_cast<void (*)()>(found));
+        const FARPROC foundDefault = GetProcAddress(icu, "ucal_setDefaultTimeZone");
+        setDefault = reinterpret_cast<SetDefaultZone>(reinterpret_cast<void (*)()>(foundDefault));
     }
 
     messages->add(*this);
-    Process::getCurrent().getSystemState().reportTimeZone(read());
+    known = read();
+    Process::getCurrent().getSystemState().reportTimeZone(known);
 }
 
 void TimeZone::stop() {
     messages->remove(*this);
     convert = nullptr;
+    setDefault = nullptr;
     if (icu != nullptr) {
         FreeLibrary(icu);
         icu = nullptr;
@@ -46,10 +52,24 @@ std::string TimeZone::read() const {
     return core::WideText::toUtf8(std::wstring_view(id.data(), static_cast<std::size_t>(length)));
 }
 
+// Windows sends the same message for a new time and for a new zone. ICU keeps the zone that it read first for the process, which the formatter of the dates of the device writes in, so it takes each new zone from here.
 void TimeZone::receive(UINT message, WPARAM, LPARAM) {
-    if (message == WM_TIMECHANGE) {
-        Process::getCurrent().getSystemState().reportTimeZone(read());
+    if (message != WM_TIMECHANGE) {
+        return;
     }
+
+    std::string zone = read();
+    if (zone == known) {
+        return;
+    }
+
+    known = std::move(zone);
+    if (setDefault != nullptr && !known.empty()) {
+        int status = 0;
+        setDefault(core::WideText::toWide(known).c_str(), &status);
+    }
+
+    Process::getCurrent().getSystemState().reportTimeZone(known);
 }
 
 } // namespace haylen::platform::windows
