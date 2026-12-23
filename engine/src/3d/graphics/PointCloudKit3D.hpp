@@ -63,7 +63,7 @@ class PointCloudKit3D final {
     // Lets go of the points of the clouds that ended, and of those that the streamed memory of the device no longer has room for. The plugin calls it at the start of each frame.
     void beginFrame();
 
-    // Goes on with the reads whose bytes arrived, and answers whether the next frame draws something new.
+    // Goes on with the reads whose bytes arrived, lets go of those that nothing waits for anymore, and answers whether the next frame has something to do for it.
     [[nodiscard]] bool settle();
 
     // Whether a cloud that a view of the last frame saw still waits for its first points.
@@ -122,8 +122,8 @@ class PointCloudKit3D final {
     void placeNodes();
     void showNodes();
 
-    // Lets go of the points that arrived for a node that nothing picks anymore, or that the pool holds.
-    void dropReadings();
+    // Lets go of the reads for nodes that the last plan left out, and answers whether there were any.
+    bool dropReadings();
 
     // Copies or reads the points of a node that the pool lacks.
     void bring(const std::shared_ptr<PointNodes3D>& nodes, std::uint32_t node);
@@ -157,6 +157,9 @@ class PointCloudKit3D final {
     std::uint64_t plan = 0;
     std::size_t copies = 0;
     bool changed = false;
+
+    // Whether the last plan picked a node that found every read taken.
+    bool lacking = false;
 
     // Whether a view saw a cloud since the frame began.
     bool looked = false;

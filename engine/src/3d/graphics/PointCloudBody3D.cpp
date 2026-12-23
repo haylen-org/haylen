@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "3d/graphics/FrustumCut3D.hpp"
@@ -20,6 +21,8 @@
 namespace haylen::graphics3d {
 
 void PointCloudBody3D::setNodes(std::shared_ptr<PointNodes3D> value) {
+    std::ranges::transform(placed, std::back_inserter(replaced), &Placed::instance);
+    placed.clear();
     nodes = std::move(value);
     shown.clear();
     table.reset();
@@ -197,12 +200,17 @@ void PointCloudBody3D::leave(RenderWorld3D& world) noexcept {
         world.remove(one.instance);
     }
 
+    for (const MeshInstance3D instance : replaced) {
+        world.remove(instance);
+    }
+
     placed.clear();
+    replaced.clear();
     nodesChanged = true;
 }
 
 bool PointCloudBody3D::holds(MeshInstance3D instance) const noexcept {
-    return std::ranges::find(placed, instance, &Placed::instance) != placed.end();
+    return std::ranges::find(placed, instance, &Placed::instance) != placed.end() || std::ranges::find(replaced, instance) != replaced.end();
 }
 
 float PointCloudBody3D::getGap(Drawn drawn, math::Vec3 place) const noexcept {
@@ -230,7 +238,7 @@ std::optional<RenderWorld3D::Hit> PointCloudBody3D::raycast(const RenderWorld3D&
     const float scale = getScale(transform);
     std::optional<RenderWorld3D::Hit> nearest;
     StrokeRank3D rank;
-    for (const Placed& one : placed) {
+    for (const Placed& one : getStanding()) {
         const PointOctree3D::Node& node = getNode(one.drawn);
         const math::Mat4 cube = getCube(node, transform);
         const float widest = cloud.size ? *cloud.size * scale : nodes->getOctree().getSpacing(node) * kPointShare * scale;
@@ -277,7 +285,8 @@ std::optional<RenderWorld3D::Hit> PointCloudBody3D::raycast(const RenderWorld3D&
 
 std::optional<MeshInstance3D> PointCloudBody3D::findInside(const PointCloudKit3D& kit, const PointCloud3D::Options& cloud, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
     const DrawOptions3D& draw = cloud.draw;
-    if (placed.empty() || !draw.pickable || !kit.isRunning() || (draw.layers & options.reach.layers) == 0 || (!draw.visible && !options.reach.hidden)) {
+    auto standing = getStanding();
+    if (standing.empty() || !draw.pickable || !kit.isRunning() || (draw.layers & options.reach.layers) == 0 || (!draw.visible && !options.reach.hidden)) {
         return std::nullopt;
     }
 
@@ -291,8 +300,8 @@ std::optional<MeshInstance3D> PointCloudBody3D::findInside(const PointCloudKit3D
         return FrustumCut3D(frustum, getCube(node, transform)).reaches(node.count, getTriangle, options.whole);
     };
     // clang-format on
-    const bool reached = options.whole ? std::ranges::all_of(placed, reaches) : std::ranges::any_of(placed, reaches);
-    return reached != options.inverted ? std::optional(placed.front().instance) : std::nullopt;
+    const bool reached = options.whole ? std::ranges::all_of(standing, reaches) : std::ranges::any_of(standing, reaches);
+    return reached != options.inverted ? std::optional(standing.front().instance) : std::nullopt;
 }
 
 } // namespace haylen::graphics3d
