@@ -58,7 +58,7 @@ class EmbeddedRuntime final {
     // How the embedded app runs: its package, the application that plays it, which is the application of the program unless another one is named, the size of its surface in points, the pixels of each point, its safe area in points, its launch arguments, whether it reaches native code through `ffi`, `process` and `haylen.native`, the budget of its Lua, the bus of the mixer of the app around it that its sound plays through, the address of the development server that gives it a development session of its own, or none, and whether its console runs the lines of `runCommand`, which without a choice it does while the console of the app around it is on.
     struct Options {
         std::shared_ptr<io::Package> package;
-        std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create;
+        std::function<std::unique_ptr<core::Application>()> createApplication{};
         math::Vec2 size{640.0F, 360.0F};
         float density = 1.0F;
         math::Insets safeArea{};

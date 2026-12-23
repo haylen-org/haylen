@@ -14,6 +14,7 @@
 
 namespace haylen::core {
 
+class Application;
 class Applications;
 class BackgroundTasks;
 class EngineHolds;
@@ -38,8 +39,9 @@ class Kernel final {
         std::string reason;
     };
 
-    // What the program of the process gives the process and the engines of its apps, which the player and the embedded apps follow alike: the optional built-in plugins that it links, which every engine adds at their places among the built-ins, the plugins of the contract of the process scope, which join the plugins of the process after the plugin of the runtime, and those of the engine scope, which every engine adds after the built-ins, each of them those that the executable links in and then those of the libraries that the player loaded, and whether the frames of its apps may halt, such as at a breakpoint of the Lua debugger, which a page never lets them do.
+    // What the program of the process gives the process and the engines of its apps, which the player and the embedded apps follow alike: the application of its apps of the kinds `lua` and `cpp`, the optional built-in plugins that it links, which every engine adds at their places among the built-ins, the plugins of the contract of the process scope, which join the plugins of the process after the plugin of the runtime, and those of the engine scope, which every engine adds after the built-ins, each of them those that the executable links in and then those of the libraries that the player loaded, and whether the frames of its apps may halt, such as at a breakpoint of the Lua debugger, which a page never lets them do.
     struct Program {
+        std::function<std::unique_ptr<Application>()> createApplication{};
         std::vector<AppPlugins::BuiltIn> builtIns{};
         std::vector<AppPlugins::Entry> processPlugins;
         std::vector<AppPlugins::Entry> appPlugins{};

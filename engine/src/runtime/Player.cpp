@@ -434,7 +434,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
 // The program of the process makes the application of the kinds `lua` and `cpp` itself, and a language runtime of the process the application of its kind.
 std::unique_ptr<core::Application> Player::createApplication(std::string_view kind) {
     if (kind == core::Applications::kLua || kind == core::Applications::kCpp) {
-        return Process::getCurrent().createApplication();
+        return getKernel().getProgram().createApplication();
     }
 
     return getKernel().getApplications().create(kind);

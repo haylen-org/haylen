@@ -97,11 +97,6 @@ class Process final {
         return std::move(runtimePlugin);
     }
 
-    // Makes the application of the next app that the player starts.
-    [[nodiscard]] std::unique_ptr<core::Application> createApplication() const {
-        return applications();
-    }
-
     // Why an engine starts for the window of the runtime.
     [[nodiscard]] std::string_view getWindowLaunchReason() const noexcept {
         return windowLaunchReason;
@@ -257,7 +252,6 @@ class Process final {
     ScreenOpenersService screenOpeners;
     std::unique_ptr<core::Plugin> runtimePlugin;
     std::function<std::shared_ptr<io::Package>()> bundledPackage;
-    std::function<std::unique_ptr<core::Application>()> applications;
     std::function<void(core::PluginSet& set)> processPlugins;
     std::string windowLaunchReason;
     core::Engine::AppVariant appVariant;

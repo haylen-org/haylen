@@ -23,8 +23,9 @@ namespace haylen::platform {
 Process* Process::current = nullptr;
 
 // The runtime provides the services of its capabilities before the plugin joins the process, and the services that every platform provides are checked whole before the process starts.
-Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().getClient()), screenOpeners(kernel.getLifetimes().getClient()), bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess), windowLaunchReason(value.windowLaunchReason), appVariant(value.appVariant) {
+Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().getClient()), screenOpeners(kernel.getLifetimes().getClient()), bundledPackage(value.openBundledPackage), processPlugins(value.configureProcess), windowLaunchReason(value.windowLaunchReason), appVariant(value.appVariant) {
     core::Kernel::Program& program = kernel.getProgram();
+    program.createApplication = value.createApplication;
     if (value.builtIns) {
         const std::span<const core::AppPlugins::BuiltIn> linked = value.builtIns();
         program.builtIns.assign(linked.begin(), linked.end());

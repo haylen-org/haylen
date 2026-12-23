@@ -13,7 +13,7 @@ set(haylen_gpu_metal_sources
 )
 set_source_files_properties(${haylen_gpu_metal_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_sources(haylen-gpu PRIVATE ${haylen_gpu_metal_sources})
-target_link_libraries(haylen-gpu PRIVATE "-framework CoreVideo" "-framework Foundation" "-framework Metal" "-framework QuartzCore")
+target_link_libraries(haylen-gpu PRIVATE "-framework CoreGraphics" "-framework CoreVideo" "-framework Foundation" "-framework Metal" "-framework QuartzCore")
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_METAL)
 
 # On visionOS the device draws the immersive spaces of the app into the drawables of the compositor of the system.

@@ -526,7 +526,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     std::optional<core::PluginSet> plugins;
     core::AppConfig config;
     try {
-        application = current.options.createApplication();
+        application = current.options.createApplication ? current.options.createApplication() : program.createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*current.package);
         const std::vector<core::AppPlugins::Entry> appPlugins = current.findAppPlugins(*current.package);
         plugins.emplace(core::Engine::createPlugins(setup, *application, program.builtIns, enginePlugins, appPlugins, current.package));

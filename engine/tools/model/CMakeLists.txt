@@ -33,7 +33,7 @@ set(haylen_basis_encoder_sse 0)
 if(HAYLEN_X64_INSTRUCTIONS OR (MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|X64)$"))
   set(haylen_basis_encoder_sse 1)
 endif()
-target_compile_definitions(haylen-basis-encoder PUBLIC BASISU_USE_WUFFS_LDR_LOADER=0 BASISU_DISABLE_ANDROID_ASTC_DECOMP=1 BASISU_SUPPORT_OPENCL=0 BASISU_SUPPORT_SSE=${haylen_basis_encoder_sse})
+target_compile_definitions(haylen-basis-encoder PUBLIC BASISU_USE_WUFFS_LDR_LOADER=0 BASISU_SUPPORT_OPENCL=0 BASISU_SUPPORT_SSE=${haylen_basis_encoder_sse})
 haylen_disable_warnings(haylen-basis-encoder)
 
 # The encoder of ASTC compiles its core in a library of its own without the warnings of the engine, without its command line, with the instructions of x86-64-v2 on x64 and of NEON on arm64, which every build of the engine runs on, named for each architecture, since MSVC defines no macro that tells SSE4.2 and POPCNT.
