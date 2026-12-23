@@ -11,6 +11,7 @@
 
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/nodes/Inheritance3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -21,14 +22,18 @@
 
 namespace haylen::animation3d {
 
-// The `boneAttachment3d` component type of 3D nodes. In the late phase, after the animators moved their poses, each attachment places its node where a bone of the pose of the nearest animator above it stands, moved and turned by its offset in the space of the bone, so a sword follows a hand or a hat follows a head.
+// The `boneAttachment3d` component type of 3D nodes. In the late phase, after the animators moved their poses, each attachment places its node where a bone of the pose of an animator stands, the nearest one above it or that of a node it names, moved and turned by its offset in the space of the bone, so a sword follows a hand or a hat follows a head.
 class BoneAttachmentComponent3D final : public nodes::ComponentType {
   public:
-    // One attachment, which is the values of its component: the bone it follows by name and its offset in the space of the bone, with the bone it found in the last skeleton it followed, and whether it already told that it finds no bone.
+    // One attachment, which is the values of its component: the node of the animator by its path, or the nearest one above for an empty text, the bone it follows by name, its offset in the space of the bone and the parts of the transform of the bone it takes, with the node it found and the text that found it, the bone it found in the last skeleton it followed, and whether it already told that it finds no bone.
     struct Attachment {
+        std::string target{};
         std::string bone{};
         math::Vec3 offsetPosition{};
         math::Quat offsetRotation{};
+        nodes3d::Inheritance3D parts{};
+        nodes3d::Node3D holder{};
+        std::string found{};
         std::shared_ptr<const Skeleton3D> skeleton{};
         std::optional<std::size_t> index{};
         bool warned = false;
@@ -57,8 +62,11 @@ class BoneAttachmentComponent3D final : public nodes::ComponentType {
         void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
-        // Places the node at its bone, or tells once that no animator above it holds the bone and leaves the node where it is.
-        void follow(Attachment& attachment, nodes3d::Node3D node);
+        // Places the node at its bone, or tells once that no animator holds the bone and leaves the node where it is.
+        void follow(Attachment& attachment, const nodes3d::Node3D& node);
+
+        // Finds the node of the animator that the attachment follows, or an invalid node.
+        [[nodiscard]] nodes3d::Node3D findHolder(Attachment& attachment, const nodes3d::Node3D& node) const;
 
         std::shared_ptr<const AnimatorComponent3D> animators;
         nodes::NodeTree& tree;

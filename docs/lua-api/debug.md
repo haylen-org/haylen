@@ -213,6 +213,8 @@ Drawings show what the app draws and simulates. They draw over every canvas that
 | `'bounds3d'` | The box of every visible mesh of the world of each view of 3D, and the sphere that holds a skinned or morphed mesh, a cloud of splats or a batch of copies, which the view culls by. |
 | `'skeletons3d'` | The bones of the pose that bends each skinned mesh of a node, with their axes, through every surface, in every view of 3D of the world. |
 | `'cameras3d'` | The space that every camera component of the nodes of the world of each view of 3D sees, with the name of its node. |
+| `'paths3d'` | The curve of every `path3d` component of the world of each view of 3D, with its up, the name of its node and an arrow at its start, as the [guide of paths](../3d/paths.md#marking-places) describes. |
+| `'markers3d'` | The axes, a ball and the name of every `marker3d` component of the world of each view of 3D. |
 | Any other name | The drawers that the app or a plugin adds with [`debug.addDrawer`](#debugadddrawername-fn-options) for the canvases of 2D and with [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) for the views of 3D. |
 
 The key F4 turns every drawing off while any is on, and otherwise turns on every drawing that the engine and the app know, and so does the key `p` in the terminal of `haylen app run`. The function `debug.setDrawKey` picks another key, and `debug.setDrawing` switches one drawing from Lua. The setting `"debug": {"drawings": ["physics2d", "bounds2d"]}` in `haylen.json` starts the app with drawings on, as the [Lua guide](../core/lua.md#haylenjson) lists. When an app gives both shortcuts the same key, the key of the statistics wins.

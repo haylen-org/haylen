@@ -1,17 +1,14 @@
 #include "3d/animation/BoneAttachmentComponent3D.hpp"
 
-#include <cmath>
 #include <memory>
-#include <stdexcept>
+#include <string>
 #include <utility>
 
+#include "3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Transform3D.hpp"
-#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -23,9 +20,13 @@ void BoneAttachmentComponent3D::Attachment::describe(core::TypeBuilder<Attachmen
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
     type.name("BoneAttachmentComponent3D");
     type.defaults();
+    type.field<&Attachment::target>("target", saved);
     type.field<&Attachment::bone>("bone", saved);
     type.field<&Attachment::offsetPosition>("offsetPosition", {.flags = saved.flags, .unit = "meters"});
     type.field<&Attachment::offsetRotation>("offsetRotation", saved);
+    type.nested<&Attachment::parts, &nodes3d::Inheritance3D::position>("followPosition", saved);
+    type.nested<&Attachment::parts, &nodes3d::Inheritance3D::rotation>("followRotation", saved);
+    type.nested<&Attachment::parts, &nodes3d::Inheritance3D::scale>("followScale", saved);
 }
 
 std::unique_ptr<nodes::ComponentPool> BoneAttachmentComponent3D::createPool(nodes::NodeTree& tree) const {
@@ -45,18 +46,8 @@ void BoneAttachmentComponent3D::Pool::remove(std::size_t index) {
 
 void BoneAttachmentComponent3D::Pool::apply(std::size_t index) {
     Attachment& attachment = attachments[index];
-    const math::Vec3 offset = attachment.offsetPosition;
-    if (!std::isfinite(offset.x) || !std::isfinite(offset.y) || !std::isfinite(offset.z)) {
-        throw std::invalid_argument("The bone attachment property \"offsetPosition\" takes finite numbers.");
-    }
-
-    const math::Quat rotation = attachment.offsetRotation;
-    const float length = std::sqrt((rotation.x * rotation.x) + (rotation.y * rotation.y) + (rotation.z * rotation.z) + (rotation.w * rotation.w));
-    if (!std::isfinite(length) || length <= 0.0F) {
-        throw std::invalid_argument("The bone attachment property \"offsetRotation\" takes a rotation with a length.");
-    }
-
-    attachment.offsetRotation = rotation.getNormalized();
+    nodes3d::NodePlacer3D::checkPosition("The bone attachment", attachment.offsetPosition);
+    attachment.offsetRotation = nodes3d::NodePlacer3D::checkRotation("The bone attachment", attachment.offsetRotation);
     attachment.skeleton.reset();
     attachment.warned = false;
 }
@@ -69,12 +60,21 @@ void BoneAttachmentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     }
 }
 
-void BoneAttachmentComponent3D::Pool::follow(Attachment& attachment, nodes3d::Node3D node) {
-    nodes3d::Node3D holder = node.getParent();
-    while (holder.isValid() && !tree.getComponents().has(holder, *animators)) {
-        holder = holder.getParent();
+nodes3d::Node3D BoneAttachmentComponent3D::Pool::findHolder(Attachment& attachment, const nodes3d::Node3D& node) const {
+    if (attachment.target.empty()) {
+        return nodes3d::NodePlacer3D::findHolder(node, *animators);
     }
 
+    if (!attachment.holder.isValid() || attachment.found != attachment.target) {
+        attachment.holder = nodes3d::NodePlacer3D::findNode(node, attachment.target);
+        attachment.found = attachment.target;
+    }
+
+    return attachment.holder.isValid() && tree.getComponents().has(attachment.holder, *animators) ? attachment.holder : nodes3d::Node3D{};
+}
+
+void BoneAttachmentComponent3D::Pool::follow(Attachment& attachment, const nodes3d::Node3D& node) {
+    const nodes3d::Node3D holder = findHolder(attachment, node);
     const AnimatorComponent3D::Animator* animator = holder.isValid() ? &AnimatorComponent3D::find(nodes::Component(holder, animators)).animator : nullptr;
     if (animator != nullptr && animator->skeleton && animator->skeleton != attachment.skeleton) {
         attachment.skeleton = animator->skeleton;
@@ -83,7 +83,7 @@ void BoneAttachmentComponent3D::Pool::follow(Attachment& attachment, nodes3d::No
 
     if (animator == nullptr || !animator->pose || animator->skeleton != attachment.skeleton || !attachment.index) {
         if (!attachment.warned) {
-            core::Log::warning("The bone attachment of \"{}\" finds no animator above it whose skeleton holds the bone \"{}\", so it stays where it is.", node.getPath(), attachment.bone);
+            core::Log::warning("The bone attachment of \"{}\" finds no animator {} whose skeleton holds the bone \"{}\", so it stays where it is.", node.getPath(), attachment.target.empty() ? "above it" : "at the node \"" + attachment.target + "\"", attachment.bone);
             attachment.warned = true;
         }
 
@@ -91,27 +91,10 @@ void BoneAttachmentComponent3D::Pool::follow(Attachment& attachment, nodes3d::No
     }
 
     attachment.warned = false;
-    const math::Mat4 offset = math::Transform3D{.position = attachment.offsetPosition, .rotation = attachment.offsetRotation, .scale = {1.0F, 1.0F, 1.0F}}.toMatrix();
-    const math::Mat4 bone = animator->pose->getModelMatrices()[*attachment.index] * offset;
+    const math::Mat4 offset = math::Mat4::compose(attachment.offsetPosition, attachment.offsetRotation, {1.0F, 1.0F, 1.0F});
 
-    // A parent scaled to zero shows none of its nodes, and no place in the world lies in its space.
-    const nodes3d::Node3D parent = node.getParent();
-    const math::Vec3 above = parent.getWorldScale();
-    if (parent != holder && (above.x == 0.0F || above.y == 0.0F || above.z == 0.0F)) {
-        return;
-    }
-
-    // A node right under its animator takes the matrix of the bone as it is, and a node deeper down takes it through the space of its parent.
-    const math::Mat4 local = parent == holder ? bone : parent.getWorldMatrix().getAffineInverse() * holder.getWorldMatrix() * bone;
-    const math::Mat3 axes = local.getLinear();
-    const math::Vec3 scale{axes.getColumn(0).getLength(), axes.getColumn(1).getLength(), axes.getColumn(2).getLength()};
-    if (scale.x == 0.0F || scale.y == 0.0F || scale.z == 0.0F) {
-        // A clip hides a part by scaling its bone to zero, which leaves no rotation to read, so the node hides with the bone and keeps its own.
-        node.setTransform({local.getTranslation(), node.getRotation(), scale});
-        return;
-    }
-
-    node.setTransform(math::Transform3D::fromMatrix(local));
+    // A clip hides a part by scaling its bone to zero, which the node takes and keeps its own rotation.
+    nodes3d::NodePlacer3D::place(node, holder, animator->pose->getModelMatrices()[*attachment.index] * offset, attachment.parts);
 }
 
 } // namespace haylen::animation3d

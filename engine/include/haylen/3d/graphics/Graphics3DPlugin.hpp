@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -71,6 +72,7 @@ class ReflectionProbeComponent3D;
 class SpriteComponent3D;
 class StrokeKit3D;
 class TextComponent3D;
+class VisibilityComponent3D;
 class WorldInspector3D;
 class WorldPointers3D;
 } // namespace haylen::graphics3d
@@ -91,6 +93,7 @@ namespace haylen::nodes {
 class Component;
 class ComponentType;
 class NodesPlugin;
+class NodeTree;
 class World;
 } // namespace haylen::nodes
 
@@ -107,6 +110,7 @@ namespace haylen::graphics3d {
 
 class Antialiasings3DService;
 class BehaviorOperations3DService;
+class DebugDraw3D;
 class Materials3DService;
 class MaterialTrack3D;
 class ModelCopies3D;
@@ -120,7 +124,7 @@ class SoundTrack3D;
 class ToneMappings3DService;
 class VideoTrack3D;
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d`, `guiPanel3d`, `lines3d` and `points3d` component types, whose sprites, texts, panels of GUIs, lines and points show in that render world, the `environment3d` component type, whose environment surrounds that render world, and the `pointer3d` component type, whose nodes hear the pointers over what they show, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d`, `guiPanel3d`, `lines3d` and `points3d` component types, whose sprites, texts, panels of GUIs, lines and points show in that render world, the `environment3d` component type, whose environment surrounds that render world, the `pointer3d` component type, whose nodes hear the pointers over what they show, and the `visibility3d` component type, whose nodes tell when they come on the screen and leave it, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -391,8 +395,11 @@ class Graphics3DPlugin final : public core::Plugin {
     void addSplatsType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
 
-    // Adds the debug drawings `skeletons3d` and `cameras3d` of what the nodes of the worlds hold.
+    // Adds the debug drawings `skeletons3d`, `cameras3d`, `paths3d` and `markers3d` of what the nodes of the worlds hold.
     void addNodeDrawers(nodes::NodesPlugin& plugin);
+
+    // Calls the body with each tree whose render world the view of a debug drawing shows.
+    void forEachDrawnTree(nodes::NodesPlugin& plugin, const DebugDraw3D& draw, const std::function<void(nodes::NodeTree&)>& body) const;
     void addDebugViewCommand(core::Engine& engine);
     [[nodiscard]] std::string runDebugViewCommand(const core::Json& arguments);
 
@@ -450,6 +457,7 @@ class Graphics3DPlugin final : public core::Plugin {
     text::FontLibrary* fonts = nullptr;
     std::shared_ptr<WorldPointers3D> worldPointers;
     std::shared_ptr<PointerComponent3D> nodePointers;
+    std::shared_ptr<VisibilityComponent3D> visibility;
     std::shared_ptr<GuiPanels3D> panels;
     std::shared_ptr<GuiPanelComponent3D> guiPanels;
     std::shared_ptr<WorldInspector3D> worldInspector;

@@ -226,10 +226,18 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/BehaviorSetup3D.cpp
   src/3d/nodes/BehaviorValue3D.cpp
   src/3d/nodes/BehaviorVectors3D.cpp
+  src/3d/nodes/FollowComponent3D.cpp
   src/3d/nodes/ListenerComponent3D.cpp
+  src/3d/nodes/MarkerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeObjects3D.cpp
+  src/3d/nodes/NodePlacer3D.cpp
   src/3d/nodes/NodeTree3D.cpp
+  src/3d/nodes/Path3D.cpp
+  src/3d/nodes/PathComponent3D.cpp
+  src/3d/nodes/PathCurve3D.cpp
+  src/3d/nodes/PathFollower3D.cpp
+  src/3d/nodes/PathFollowerComponent3D.cpp
   src/3d/nodes/WorldCells3D.cpp
   src/3d/nodes/SoundComponent3D.cpp
   src/3d/spatial/AabbTree3D.cpp
@@ -1911,6 +1919,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/WaterPushers3D.cpp
     src/3d/graphics/WaterWaves3D.cpp
     src/3d/graphics/WorldInspector3D.cpp
+    src/3d/graphics/NodeDrawings3D.cpp
+    src/3d/graphics/Visibility3D.cpp
+    src/3d/graphics/VisibilityComponent3D.cpp
     src/3d/graphics/WorldPointers3D.cpp
     src/3d/graphics/Wind3D.cpp
     src/3d/graphics/WrittenCopies3D.cpp

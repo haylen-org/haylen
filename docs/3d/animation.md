@@ -481,13 +481,15 @@ C++ joins an animator through `core::StatePart<animation3d::Animator3D>`, which 
 
 ## Nodes that follow a bone
 
-A bone attachment is a component of the type `boneAttachment3d` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent. A clip that scales the bone to zero to hide it hides the node with it, until the bone has a size again.
+A bone attachment is a component of the type `boneAttachment3d` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node, or the one of the node that `target` names, and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, or anywhere in the tree with a `target`, since the attachment works through the space of its parent. A clip that scales the bone to zero to hide it hides the node with it, until the bone has a size again.
 
 | Property | Kind | Default | Meaning |
 | --- | --- | --- | --- |
+| `target` | string | `''` | The path of the node with the animator, looked for from the nearest node above and then from the roots. An empty text takes the nearest animator above the node. |
 | `bone` | string | `''` | The name of the bone in the skeleton of the animator. |
 | `offsetPosition` | vec3 | `{0, 0, 0}` | How far the node lies from the bone, in meters in the space of the bone. |
 | `offsetRotation` | quat | no turn | How the node turns from the bone. |
+| `followPosition`, `followRotation`, `followScale` | boolean | `true` | Which parts of the bone the node takes. It keeps its own value of the others, such as a camera that rides on a head without its turns. |
 
 An attachment whose animator has no skeleton, or whose skeleton has no bone of its name, leaves its node where it is and logs once which node and bone it misses.
 

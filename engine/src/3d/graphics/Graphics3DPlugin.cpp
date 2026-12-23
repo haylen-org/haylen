@@ -34,6 +34,7 @@
 #include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelPrefabs3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
+#include "3d/graphics/NodeDrawings3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
@@ -48,6 +49,7 @@
 #include "3d/graphics/TextComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
+#include "3d/graphics/VisibilityComponent3D.hpp"
 #include "3d/graphics/WorldInspector3D.hpp"
 #include "3d/graphics/WorldPointers3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -218,6 +220,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     nodePointers = std::make_shared<PointerComponent3D>(engine.getTypes(), mesh);
+    visibility = std::make_shared<VisibilityComponent3D>(engine.getTypes(), mesh);
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
@@ -232,6 +235,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(lines);
         plugin->getComponentTypes().add(points);
         plugin->getComponentTypes().add(nodePointers);
+        plugin->getComponentTypes().add(visibility);
         if (texts) {
             plugin->getComponentTypes().add(texts);
         }
@@ -316,13 +320,25 @@ void Graphics3DPlugin::addNodeDrawers(nodes::NodesPlugin& plugin) {
     static_cast<void>(renderer.addDebugDrawer("skeletons3d", [this](DebugDraw3D& draw) { mesh->drawSkeletons(draw, kDrawnNodesColor); }, getLifetime()));
     // clang-format off
     static_cast<void>(renderer.addDebugDrawer("cameras3d", [this, &plugin](DebugDraw3D& draw) {
-        plugin.forEachTree(false, [this, &draw](nodes::NodeTree& tree) {
-            const std::shared_ptr<RenderWorld3D> world = tree.getDimension() == nodes::Dimension::ThreeD ? mesh->find(static_cast<nodes3d::NodeTree3D&>(tree)) : nullptr;
-            if (world && world == draw.getWorld()) {
-                camera->drawCameras(tree, draw, kDrawnNodesColor);
-            }
-        });
+        forEachDrawnTree(plugin, draw, [this, &draw](nodes::NodeTree& tree) { camera->drawCameras(tree, draw, kDrawnNodesColor); });
     }, getLifetime()));
+    static_cast<void>(renderer.addDebugDrawer("paths3d", [this, &plugin](DebugDraw3D& draw) {
+        forEachDrawnTree(plugin, draw, [&draw](nodes::NodeTree& tree) { NodeDrawings3D::drawPaths(tree, draw, kDrawnNodesColor); });
+    }, getLifetime()));
+    static_cast<void>(renderer.addDebugDrawer("markers3d", [this, &plugin](DebugDraw3D& draw) {
+        forEachDrawnTree(plugin, draw, [&draw](nodes::NodeTree& tree) { NodeDrawings3D::drawMarkers(tree, draw); });
+    }, getLifetime()));
+    // clang-format on
+}
+
+void Graphics3DPlugin::forEachDrawnTree(nodes::NodesPlugin& plugin, const DebugDraw3D& draw, const std::function<void(nodes::NodeTree&)>& body) const {
+    // clang-format off
+    plugin.forEachTree(false, [this, &draw, &body](nodes::NodeTree& tree) {
+        const std::shared_ptr<RenderWorld3D> world = tree.getDimension() == nodes::Dimension::ThreeD ? mesh->find(static_cast<nodes3d::NodeTree3D&>(tree)) : nullptr;
+        if (world && world == draw.getWorld()) {
+            body(tree);
+        }
+    });
     // clang-format on
 }
 
@@ -605,6 +621,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         nodePointers->stop();
     }
 
+    if (visibility) {
+        visibility->stop();
+    }
+
     prefabs.reset();
     copies.reset();
     media.reset();
@@ -651,6 +671,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
+    visibility->beginFrame();
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
     nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getWindow().getDpiScale());
 }
@@ -681,6 +702,10 @@ math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& c
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer.drawDebug(worldInspector ? Renderer3D::DebugDrawer([this](DebugDraw3D& draw) { worldInspector->mark(draw); }) : nullptr);
     renderer.drawCaptures();
+    if (engine.isDrawing()) {
+        visibility->endViews();
+    }
+
     if (panels && engine.isDrawing()) {
         worldPointers->endViews();
         if (!panels->endViews()) {
@@ -710,7 +735,7 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
     const double elapsed = time - std::exchange(linesTime, time);
     const bool ended = renderer.getDebugDraw().advance(static_cast<float>(elapsed));
     renderer.advanceReflectionProbes(elapsed);
-    if (settled || ended || isMoving()) {
+    if (settled || ended || isMoving() || visibility->hasNews()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }

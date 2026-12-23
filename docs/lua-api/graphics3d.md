@@ -86,6 +86,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
 | [`graphics3d.pointer(component)`](#graphics3dpointercomponent) | A [`Pointer3D`](#pointer3d) | [Pointer3D](#pointer3d) |
+| [`graphics3d.visibility(component)`](#graphics3dvisibilitycomponent) | A [`Visibility3D`](#visibility3d) | [Visibility3D](#visibility3d) |
 | [`graphics3d.selectNode(world, ray, options)`](#graphics3dselectnodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.hoverNode(world, ray, options)`](#graphics3dhovernodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.addBehaviorOperation(extension, name, definition, options)`](#graphics3daddbehavioroperationextension-name-definition-options) | A `Connection` | [BehaviorCall3D](#behaviorcall3d) |
@@ -917,6 +918,26 @@ graphics3d.pointer(component):on('dragEnd', function(event) print(event.travel) 
 | `feedsBehavior` | boolean | `true` | Whether its clicks and hovers reach the [behavior graph](#behavior3d) of the copy of a model that holds the node. |
 
 A `direction` without a length raises `The direction of a "pointer3d" component must be a finite vector with a length.`, and a `snap` below 0 raises `The "snap" of a "pointer3d" component must be a finite number of meters of 0 or more.`.
+
+### The visibility component
+
+The `visibility3d` component of a [3D node](nodes.md#component) tells when a box around its node comes on the screen and leaves it, as the [guide](../3d/paths.md#knowing-what-the-screen-shows) explains. The function [`graphics3d.visibility`](#graphics3dvisibilitycomponent) returns the [`Visibility3D`](#visibility3d) that tells its events.
+
+```lua
+local component = guard:addComponent('visibility3d', {center = m.vec3(0, 1, 0), size = m.vec3(1, 2, 1)})
+graphics3d.visibility(component):on('exit', function() self:rest() end, {owner = self})
+```
+
+#### Visibility component properties
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `center` | `Vec3` | `(0, 0, 0)` | The middle of the box in meters in the space of the node. |
+| `size` | `Vec3` | `(1, 1, 1)` | The size of the box in meters along each axis of the node. |
+| `renderTargets` | boolean | `false` | Whether the views into render targets count beside those on the screen. |
+| `onScreen` | boolean | `false` | Whether the last frame that drew saw the box. Read-only. |
+
+A box that is not finite or that has a size below 0 raises `The box of a "visibility3d" component takes a finite "center" and a finite "size" of at least 0.`.
 
 ### The environment component
 
@@ -3497,6 +3518,35 @@ Ends every press, drag and pinch on the component as cancelled, and puts a node 
 if input.pressed('cancel') and pointer.dragging then
     pointer:cancel()
 end
+```
+
+## Visibility3D
+
+What the screen shows of a node with a [`visibility3d`](#the-visibility-component) component, which the [guide](../3d/paths.md#knowing-what-the-screen-shows) explains. Every member but `component` raises a sentence once the node or its component is gone.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `component` | [`Component`](nodes.md#component) | The component `visibility3d`. Read-only. |
+| `onScreen` | boolean | Whether the last frame that drew saw the box. Read-only. |
+
+### graphics3d.visibility(component)
+
+Returns the `Visibility3D` of a [`Component`](nodes.md#component) of the type `visibility3d`. A component of another type raises `The visibility of a node needs a component of the type "visibility3d".`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local visibility = graphics3d.visibility(coin:addComponent('visibility3d'))
+print(visibility.onScreen)
+```
+
+### visibility:on(event, listener, options)
+
+Calls the listener without arguments at the start of the frame after the one that changed what the screen shows, and returns a [`Connection`](events.md#connection), which ends with the `owner` of the options. The event `'enter'` comes when the box comes on the screen and `'exit'` when it leaves. Another event raises `The visibility of a node has no event "<event>". Listen to "enter" or "exit".`.
+
+```lua
+visibility:on('enter', function() coin:addTag('shining') end, {owner = self})
+visibility:on('exit', function() coin:removeTag('shining') end, {owner = self})
 ```
 
 ## BehaviorCall3D
@@ -6680,6 +6730,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A pointer handle needs a "pointer3d" component.` | Raised by `graphics3d.pointer`, as its section explains. |
 | `The direction of a "pointer3d" component must be a finite vector with a length.` | Raised by the [pointer component](#pointer-component-properties), as its section explains. |
 | `The "snap" of a "pointer3d" component must be a finite number of meters of 0 or more.` | Raised by the [pointer component](#pointer-component-properties), as its section explains. |
+| `The visibility of a node needs a component of the type "visibility3d".` | Raised by `graphics3d.visibility`, as its section explains. |
+| `The visibility of a node has no event "<event>". Listen to "enter" or "exit".` | Raised by `visibility:on`, as its section explains. |
+| `The box of a "visibility3d" component takes a finite "center" and a finite "size" of at least 0.` | Raised by the [visibility component](#visibility-component-properties), as its section explains. |
 | `A behavior handle needs a "behavior3d" component.` | Raised by `graphics3d.behavior`, as its section explains. |
 | `The model "<file>" has no behavior graph "<name>". Pick one of the names of its "behaviors".` | Raised by `behavior.graph`, as its section explains. |
 | `The node "<node>" holds a behavior and is no root of a copy of a model with behavior graphs. Place the model with "model:instantiate", which adds the component to each copy of such a model.` | Raised by [Behavior3D](#behavior3d), as its section explains. |

@@ -81,9 +81,11 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/StyleEffects3DTests.cpp
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
+  3d/graphics/Visibility3DTests.cpp
   3d/lighting/Environment3DTests.cpp
   3d/navigation/Navigation3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/nodes/Path3DTests.cpp
   3d/nodes/WorldCells3DTests.cpp
   3d/particles/Particles3DTests.cpp
   3d/physics/ArticulationTests.cpp

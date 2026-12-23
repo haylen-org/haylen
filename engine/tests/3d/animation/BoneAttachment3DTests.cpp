@@ -126,6 +126,22 @@ TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
     EXPECT_THROW(attachment.set("length", core::Variant::fromNumber(2.0)), std::invalid_argument);
 }
 
+// A camera beside the character rides on the hand by the path of its node and takes the place alone, so it keeps its own turn and size.
+TEST_F(BoneAttachment3DTest, FollowsABoneOfTheNodeItNamesWithTheChosenParts) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    Character character = addCharacter(*tree);
+    character.root.setScale({2.0F, 2.0F, 2.0F});
+    const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3::up(), 1.0F);
+    nodes3d::Node3D rig = tree->add({.name = "Rig", .position = {0.0F, 4.0F, 0.0F}});
+    nodes3d::Node3D camera = rig.add({.name = "Camera", .rotation = turned});
+    static_cast<void>(camera.addComponent(plugin().getBoneAttachmentType(), {{"target", "Character"}, {"bone", "Hand"}, {"followRotation", false}, {"followScale", false}}));
+    character.root.setRotation(math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, std::numbers::pi_v<float> / 2.0F));
+    app.frames(30, 1.0 / 60.0);
+    expectNear(camera.getWorldPosition(), {10.0F, 3.0F, 0.0F});
+    EXPECT_TRUE(math::Quat::approximately(camera.getRotation(), turned, 1e-4F));
+    expectNear(camera.getScale(), {1.0F, 1.0F, 1.0F});
+}
+
 // A clone of an animated character shares its skeleton and clips, poses its own copy of the pose from the time of the original, and its attachments follow the bones of the clone.
 TEST_F(BoneAttachment3DTest, AClonedCharacterFollowsItsOwnPose) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();

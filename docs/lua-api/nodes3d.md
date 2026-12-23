@@ -13,6 +13,8 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`nodes3d.newWorldCells(world, options)`](#nodes3dnewworldcellsworld-options) | The cells of a large world, which load around its viewers | [WorldCells3D](#worldcells3d) |
+| [`nodes3d.path(component)`](#nodes3dpathcomponent) | The path of a `path3d` component | [Path3D](#path3d) |
+| [`nodes3d.pathFollower(component)`](#nodes3dpathfollowercomponent) | The follower of a `pathFollower3d` component | [PathFollower3D](#pathfollower3d) |
 | [`nodes3d.tree(world)`](#nodes3dtreeworld) | The 3D tree of a world | [NodeTree3D](#nodetree3d) |
 
 The descriptions, prefabs and components that trees of both dimensions share belong to [`haylen.nodes`](nodes.md).
@@ -522,6 +524,136 @@ scene.push({
 })
 ```
 
+## Path3D
+
+A `Path3D` is the curve of a node with a component `path3d`, as the [guide of paths](../3d/paths.md#a-path) explains. Every member but `component` raises a sentence once the node or its component is gone.
+
+### nodes3d.path(component)
+
+Returns the `Path3D` of a [`Component`](nodes.md#component) of the type `path3d`. A component of another type raises `A path needs a component of the type "path3d".`.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+
+local road = tree:add({name = 'Road'})
+local path = nodes3d.path(road:addComponent('path3d', {points = {{0, 0, 0}, {20, 1, -5}, {40, 0, 0}}}))
+print(path.length)
+```
+
+### Properties of the path
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `component` | [`Component`](nodes.md#component) | read | The component `path3d`. |
+| `spline` | [`Spline3D`](math.md#spline3d) or `nil` | read and write | A copy of the curve in the space of the node, or `nil` for a path without points. Setting it writes the points and the options of the curve into the component, which keeps its `tilts` and its `orientation`. |
+| `length` | number | read | The length of the curve in meters in the space of the node, and `0` without points. |
+
+### Properties of the path component
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of `Vec3` | `{}` | The points of the curve in the space of the node, as [`m.spline3d`](math.md#mspline3dpoints-options) takes them for the `kind`. No point makes no path. |
+| `kind`, `closed`, `alpha`, `tension`, `weights`, `knots`, `degree` | as in [`m.spline3d`](math.md#mspline3dpoints-options) | as in `m.spline3d` | The options of the curve, with the same errors. |
+| `tilts` | list of numbers | `{}` | How far the path leans about its way ahead at each of its joints in radians, where a positive angle leans to the right. The joints are the points that the segments of the curve meet at, and the ones without an angle do not lean. |
+| `orientation` | string | `'upright'` | What up means along the curve: `'upright'` keeps the up of the node as far as the slope allows, and `'carried'` takes the up of the start along with as little turn as possible, such as through a loop. |
+
+More angles than joints raise `The curve of a path has <count> joints, and its "tilts" hold <count> angles. Give at most one for each joint.`, and an angle that is not finite raises `The "tilts" of a path take finite numbers.`. Points on one spot give the curve no direction there and raise `The spline stands still at this parameter, so it has no direction.`. A refused value leaves the path as it was.
+
+### path:place(distance)
+
+Returns the table `{position, rotation}` of what stands `distance` meters from the start, in the world: the `-z` of the rotation looks ahead along the path and its `y` is the up of the path with its tilts. A closed path goes around, and an open one ends at its ends. A path without points raises `The path of "<path>" has no points. Give it "points" first.`, and a distance that is not finite raises `The distance along a path must be a finite number.`.
+
+```lua
+local place = path:place(12)
+sign.position, sign.rotation = place.position, place.rotation
+```
+
+### path:closestDistance(point)
+
+Returns how many meters from the start the point of the path nearest to the `point` of the world lies. A path without points raises the sentence of [`path:place`](#pathplacedistance), and a point that is not finite raises `The point near a path must hold finite numbers.`.
+
+## PathFollower3D
+
+A `PathFollower3D` is the trip of a node with a component `pathFollower3d` along a path, as the [guide of paths](../3d/paths.md#moving-along-a-path) explains. Every member but `component` raises a sentence once the node or its component is gone.
+
+### nodes3d.pathFollower(component)
+
+Returns the `PathFollower3D` of a [`Component`](nodes.md#component) of the type `pathFollower3d`. A component of another type raises `A path follower needs a component of the type "pathFollower3d".`.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+
+local cart = tree:add({name = 'Cart'})
+local follower = nodes3d.pathFollower(cart:addComponent('pathFollower3d', {path = 'Road', speed = 4, loop = 'pingPong'}))
+```
+
+### Properties of the follower
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `component` | [`Component`](nodes.md#component) | read | The component `pathFollower3d`, whose properties change the trip. |
+| `path` | [`Path3D`](#path3d) or `nil` | read | The path that the node travels, or `nil` while it finds none. |
+
+### Properties of the follower component
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `path` | string | `''` | The path of the node that holds the `path3d`, looked for as [`node:find`](#nodefindpath) does, from the nearest node above and then from the roots. An empty text takes the nearest `path3d` above the node. |
+| `distance` | number | `0` | Where the node stands, in meters from the start. |
+| `speed` | number | `0` | The meters per second, backward below 0. |
+| `loop` | string | `'loop'` | What the end does: `'loop'` starts over, `'once'` stays there and `'pingPong'` turns back. |
+| `returning` | boolean | `false` | Whether a `'pingPong'` trip is on its way back. |
+| `turning` | string | `'full'` | How the node turns with the path: `'full'` as the path does with its tilts, `'direction'` along it with level sides, `'yaw'` around the up of the space of the path alone and `'none'` not at all. |
+| `facesTravel` | boolean | `false` | Whether the node looks where it goes when it goes backward. |
+| `offsetPosition` | `Vec3` | `{0, 0, 0}` | How far the node keeps from the curve in meters: `x` to the right, `y` up and `z` back. |
+| `fixedStep` | boolean | `false` | Whether it moves with the fixed steps, as what carries a kinematic body does. |
+
+A `distance` or a `speed` that is not finite raises `The properties "distance" and "speed" of a path follower take finite numbers.`, and such an offset raises `The path follower property "offsetPosition" takes finite numbers.`. A follower without a path stays where it is and logs `The path follower of "<path>" finds no "path3d" with points above it, so it stays where it is.` once, or names the node that it looks for.
+
+### follower:on(event, listener, options)
+
+Calls the listener with the table `{distance, passes}` and returns a [`Connection`](events.md#connection), which ends with the `owner` of the options. Another event raises `A path follower has no event "<event>". Listen to "complete" or "loop".`.
+
+| Event | When |
+| --- | --- |
+| `'complete'` | A trip with `loop = 'once'` reached the end that it goes to. The field `distance` tells where, and `passes` is `0`. |
+| `'loop'` | A trip started over or came back to its start. The field `passes` counts how often in this step. |
+
+```lua
+follower:on('loop', function(event) laps = laps + event.passes end, {owner = self})
+```
+
+## Follow and marker components
+
+These components of a [`Node3D`](#node3d) have no handle of their own, so [`node:addComponent`](nodes.md#nodeaddcomponenttype-options) and the [`Component`](nodes.md#component) do everything.
+
+### Properties of the follow component
+
+The component `follow3d` places its node where another node of the tree stands, at the end of the phase `lateUpdate`, as the [guide](../3d/paths.md#following-another-node) explains.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `target` | string | `''` | The path of the node to follow, looked for from the nearest node above and then from the roots. An empty text follows nothing. |
+| `followPosition` | boolean | `true` | Whether it takes the position. |
+| `followRotation` | boolean | `true` | Whether it takes the rotation. |
+| `followScale` | boolean | `false` | Whether it takes the scale. |
+| `offsetPosition` | `Vec3` | `{0, 0, 0}` | The offset in the space of the target, in meters. |
+| `offsetRotation` | `Quat` | no turn | The turn from the target. |
+
+An offset that is not finite raises `The follower property "offsetPosition" takes finite numbers.`, and a rotation without a length raises `The follower property "offsetRotation" takes a rotation with a length.`. A component whose target is not there leaves its node where it is and logs `The "follow3d" of "<path>" finds no node at "<target>", so it stays where it is.` once.
+
+### Properties of the marker component
+
+The component `marker3d` marks the place of its node for people who build the app, and the debug drawing `markers3d` shows it, as the [guide](../3d/paths.md#marking-places) explains.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | number | `0.25` | The length of the axes that the drawing shows, in meters. |
+| `color` | [`Color`](math.md#color) | an amber | The color of the ball and the name. |
+| `label` | boolean | `true` | Whether the drawing shows the name of the node. |
+
+A `size` of 0 or less raises `The size of a marker must be a finite number above 0.`.
+
 ## WorldCells3D
 
 The type `WorldCells3D` holds the cells of a world that is too large to load at once, such as the districts of a city. Each cell is a prefab in its place, which loads as a viewer comes near and leaves as every viewer goes away. The [world cells guide](../3d/world-cells.md) explains the states, the far views and how to keep what changed.
@@ -695,6 +827,20 @@ end
 | `A node scaled to nothing has no local space to convert a point into.` | Raised by `node:toLocal`, as its section explains. |
 | `A node cannot look at a target at its own place in the world. Give it a target away from the node.` | Raised by `node:lookAt`, as its section explains. |
 | `The node has no event "<event>". Its events are "destroyed", "parentChanged", "childAdded", "childRemoved" and "enabledChanged".` | Raised by `node:on`, as its section explains. |
+| `A path needs a component of the type "path3d".` | Raised by `nodes3d.path` for a component of another type. |
+| `The curve of a path has <count> joints, and its "tilts" hold <count> angles. Give at most one for each joint.` | Raised by the [path component](#properties-of-the-path-component) for too many `tilts`. |
+| `The spline stands still at this parameter, so it has no direction.` | Raised by the [path component](#properties-of-the-path-component) for a curve whose points share one spot. |
+| `The "tilts" of a path take finite numbers.` | Raised by the [path component](#properties-of-the-path-component) for an angle that is not finite. |
+| `The path of "<path>" has no points. Give it "points" first.` | Raised by `path:place` and `path:closestDistance` for a path without points. |
+| `The distance along a path must be a finite number.` | Raised by `path:place`. |
+| `The point near a path must hold finite numbers.` | Raised by `path:closestDistance`. |
+| `A path follower needs a component of the type "pathFollower3d".` | Raised by `nodes3d.pathFollower` for a component of another type. |
+| `The properties "distance" and "speed" of a path follower take finite numbers.` | Raised by the [follower component](#properties-of-the-follower-component). |
+| `The path follower property "offsetPosition" takes finite numbers.` | Raised by the [follower component](#properties-of-the-follower-component). |
+| `A path follower has no event "<event>". Listen to "complete" or "loop".` | Raised by `follower:on`, as its section explains. |
+| `The follower property "offsetPosition" takes finite numbers.` | Raised by the [follow component](#properties-of-the-follow-component). |
+| `The follower property "offsetRotation" takes a rotation with a length.` | Raised by the [follow component](#properties-of-the-follow-component). |
+| `The size of a marker must be a finite number above 0.` | Raised by the [marker component](#properties-of-the-marker-component). |
 | `The parent of the cells of a world must be a node of the tree that holds them.` | Raised by `nodes3d.newWorldCells` for a node of another tree. |
 | `The distances of the cells of a world must be numbers of meters from 0 up, of which only the far distance may be infinite.` | Raised by `nodes3d.newWorldCells` and its properties for a distance out of range. |
 | `The cells of a world need room for at least one load at a time.` | Raised by `nodes3d.newWorldCells` and its properties for a `maxLoads` of `0`. |

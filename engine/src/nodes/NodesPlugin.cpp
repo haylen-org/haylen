@@ -12,9 +12,13 @@
 
 #include "2d/nodes/ListenerComponent2D.hpp"
 #include "2d/nodes/NodeObjects2D.hpp"
+#include "3d/nodes/FollowComponent3D.hpp"
 #include "3d/nodes/ListenerComponent3D.hpp"
+#include "3d/nodes/MarkerComponent3D.hpp"
 #include "3d/nodes/NodeObjects3D.hpp"
 #include "3d/nodes/Origins3DService.hpp"
+#include "3d/nodes/PathComponent3D.hpp"
+#include "3d/nodes/PathFollowerComponent3D.hpp"
 #include "3d/nodes/SoundComponent3D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -73,6 +77,13 @@ void NodesPlugin::start(core::Engine& engine) {
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
+
+    const auto paths = std::make_shared<nodes3d::PathComponent3D>(engine.getTypes());
+    follows = std::make_shared<nodes3d::FollowComponent3D>(engine.getTypes());
+    types.add(paths);
+    types.add(std::make_shared<nodes3d::PathFollowerComponent3D>(engine.getTypes(), paths));
+    types.add(std::make_shared<nodes3d::MarkerComponent3D>(engine.getTypes()));
+    types.add(follows);
 
     // The listeners of 2D and 3D nodes place the listener of whichever mixer the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
     if (const audio::MixerClient mixer(mixerObject); mixer.isPresent()) {
@@ -281,10 +292,11 @@ void NodesPlugin::update(core::Engine&, const core::Plugin::StageContext& contex
     run(Phase::Update, deltaSeconds);
 }
 
-// The components that move nodes run before the scenes update late, so a camera of a scene follows a body where it is in this frame.
+// The components that move nodes run before the scenes update late, so a camera of a scene follows a body where it is in this frame. The nodes that follow others run after every one of them, whichever plugin or script added it.
 void NodesPlugin::moveNodes(core::Engine& engine, const core::Plugin::StageContext& context) {
     const float deltaSeconds = context.delta;
     run(Phase::LateUpdate, deltaSeconds);
+    run(*follows, Phase::LateUpdate, deltaSeconds);
     updateTrees(engine);
 }
 
@@ -311,16 +323,19 @@ void NodesPlugin::run(Phase phase, float seconds) {
     }
 
     for (const std::shared_ptr<const ComponentType>& type : phaseTypes) {
-        // clang-format off
-        forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
-            if (clock->canProcess(tree.getProcessMode())) {
-                runType(tree, *type, phase, seconds);
-            }
-        });
-        // clang-format on
-
+        run(*type, phase, seconds);
         type->finishPhase(phase, seconds);
     }
+}
+
+void NodesPlugin::run(const ComponentType& type, Phase phase, float seconds) {
+    // clang-format off
+    forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
+        if (clock->canProcess(tree.getProcessMode())) {
+            runType(tree, type, phase, seconds);
+        }
+    });
+    // clang-format on
 }
 
 void NodesPlugin::runType(NodeTree& tree, const ComponentType& type, Phase phase, float seconds) {

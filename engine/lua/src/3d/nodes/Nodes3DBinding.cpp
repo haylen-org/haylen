@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "3d/nodes/NodeList3DBinding.hpp"
+#include "3d/nodes/Path3DBinding.hpp"
 #include "3d/nodes/WorldCells3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -166,6 +167,8 @@ int Nodes3DBinding::nodeLookAt(lua_State* L) {
 int Nodes3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newWorldCells", &lua::Binding::native<&WorldCells3DBinding::create>},
+        {"path", &lua::Binding::native<&Path3DBinding::createPath>},
+        {"pathFollower", &lua::Binding::native<&Path3DBinding::createFollower>},
         {"tree", &lua::Binding::native<&tree>},
         {nullptr, nullptr},
     });
@@ -182,6 +185,7 @@ void Nodes3DBinding::install(lua_State* L) {
     trees.property("origin", &lua::Binding::method<&NodeTree3D::getOrigin>).function("toGlobal", &lua::Binding::method<&NodeTree3D::toGlobal>).function("toLocal", &lua::Binding::method<&NodeTree3D::toLocal>).function("shiftOrigin", &lua::Binding::method<&NodeTree3D::shiftOrigin>).function("followOrigin", &lua::Binding::native<&treeFollowOrigin>).install();
     NodeList3D::install(L);
     WorldCells3DBinding::install(L);
+    Path3DBinding::install(L);
 
     lua::ClassBuilder<Node3D> nodes(L);
     NodeBinding::addNodeMembers(nodes);

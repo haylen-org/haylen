@@ -39,15 +39,17 @@ The field [`animation3d.faceExpressions`](#animation3dfaceexpressions) lists the
 
 ### The boneAttachment component
 
-A component of the type `boneAttachment3d` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of the nearest [`Animator3D`](#animator3d) above it, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment3d', properties)` and the members of `Component3D`, with these properties:
+A component of the type `boneAttachment3d` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of an [`Animator3D`](#animator3d), the nearest one above it or that of the node that `target` names, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment3d', properties)` and the members of `Component3D`, with these properties:
 
 | Property | Kind | Default | Meaning |
 | --- | --- | --- | --- |
+| `target` | string | `''` | The path of the node with the animator, looked for from the nearest node above and then from the roots, or an empty text for the nearest animator above. |
 | `bone` | string | `''` | The name of the bone it follows. |
 | `offsetPosition` | vec3 | `{0, 0, 0}` | The offset in meters in the space of the bone. |
+| `followPosition`, `followRotation`, `followScale` | boolean | `true` | Whether it takes the position, the rotation and the scale of the bone, or keeps its own. |
 | `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The bone attachment property "offsetRotation" takes a rotation with a length.`. |
 
-Another property raises `The "boneAttachment3d" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
+Another property raises `The "boneAttachment3d" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once, with `at the node "<target>"` instead of `above it` for one with a `target`.
 
 ```lua
 local animation3d = require('haylen.animation3d')

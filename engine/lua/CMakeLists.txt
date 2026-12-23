@@ -55,6 +55,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/nodes/NodeList3DBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
   src/3d/nodes/OwnedWorldCells3D.cpp
+  src/3d/nodes/Path3DBinding.cpp
   src/3d/nodes/WorldCells3DBinding.cpp
   src/3d/spatial/MeshBvhBinding.cpp
   src/3d/spatial/Spatial3DBinding.cpp
@@ -475,6 +476,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/Parameters3DBinding.cpp
   src/3d/graphics/PlanarCamera3DBinding.cpp
   src/3d/graphics/Pointer3DBinding.cpp
+  src/3d/graphics/Visibility3DBinding.cpp
   src/3d/graphics/Points3DBinding.cpp
   src/3d/graphics/PostEffects3D.cpp
   src/3d/graphics/PostMaterial3DBinding.cpp

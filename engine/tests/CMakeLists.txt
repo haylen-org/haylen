@@ -147,6 +147,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/OcclusionBuffer3DTests.cpp
   3d/graphics/PlanarCamera3DTests.cpp
   3d/graphics/Pointer3DTests.cpp
+  3d/graphics/Visibility3DTests.cpp
   3d/graphics/Parameters3DTests.cpp
   3d/graphics/PostMasks3DTests.cpp
   3d/graphics/PostMaterial3DTests.cpp
@@ -211,6 +212,7 @@ set(HAYLEN_TEST_SOURCES
   3d/nodes/Component3DTests.cpp
   3d/nodes/HostileBehaviorGraphs3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/nodes/Path3DTests.cpp
   3d/nodes/WorldCells3DTests.cpp
   3d/physics/ArticulationTests.cpp
   3d/physics/BackendRegistryTests.cpp
