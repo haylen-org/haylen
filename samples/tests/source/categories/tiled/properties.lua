@@ -49,8 +49,13 @@ function Properties.items(prefix, properties, types)
         if type(value) == 'table' then
             result[#result + 1] = {id = id, text = tostring(name), caption = kind == 'table' and (#value > 0 and 'list' or 'class') or kind, children = Properties.items(id, value)}
         else
-            local color = type(value) == 'userdata' and value.toHex
-            result[#result + 1] = {id = id, text = string.format('%s = %s', tostring(name), tostring(value)), caption = color and 'color' or kind, image = color and Properties.swatch(value) or nil, iconColor = color and false or nil}
+            local item = {id = id, text = string.format('%s = %s', tostring(name), tostring(value)), caption = kind}
+            if type(value) == 'userdata' and value.toHex then
+                item.caption = 'color'
+                item.image = Properties.swatch(value)
+                item.iconColor = false
+            end
+            result[#result + 1] = item
         end
     end
     return result
