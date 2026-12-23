@@ -26,6 +26,7 @@ RenderWorld3D::~RenderWorld3D() {
 }
 
 void RenderWorld3D::addPart(std::shared_ptr<Part> part) {
+    checkThread();
     if (!part) {
         throw std::invalid_argument("A render world needs a part to add.");
     }
@@ -198,6 +199,7 @@ bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray,
 }
 
 MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
+    checkThread();
     if (!options.mesh.isValid()) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
     }
@@ -258,6 +260,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
 }
 
 void RenderWorld3D::remove(MeshInstance3D instance) {
+    checkThread();
     if (!contains(instance)) {
         return;
     }
@@ -327,6 +330,7 @@ bool RenderWorld3D::contains(MeshInstance3D instance) const noexcept {
 }
 
 void RenderWorld3D::setTransform(MeshInstance3D instance, const math::Mat4& value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkTransform(value);
     holdScale(place, value);
@@ -334,6 +338,7 @@ void RenderWorld3D::setTransform(MeshInstance3D instance, const math::Mat4& valu
 }
 
 void RenderWorld3D::teleport(MeshInstance3D instance, const math::Mat4& value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkTransform(value);
     if (transforms[place] == value) {
@@ -346,6 +351,7 @@ void RenderWorld3D::teleport(MeshInstance3D instance, const math::Mat4& value) {
 }
 
 void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std::span<const math::Mat4> values) {
+    checkThread();
     if (instances.size() != values.size()) {
         throw std::invalid_argument(std::format("Placing mesh instances needs one transform for each instance, {} transforms against {} instances.", values.size(), instances.size()));
     }
@@ -364,6 +370,7 @@ void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std
 }
 
 void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values) {
+    checkThread();
     if (values.size() != instances.size() * 16) {
         throw std::invalid_argument(std::format("Placing mesh instances needs 16 floats for each instance, {} floats against {} instances.", values.size(), instances.size()));
     }
@@ -384,6 +391,7 @@ void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std
 }
 
 void RenderWorld3D::writeTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values, const TransformOptions& options) {
+    checkThread();
     if (!std::isfinite(options.scale) || options.scale <= 0.0F) {
         throw std::invalid_argument("The scale of placed mesh instances must be a finite number above 0.");
     }
@@ -415,6 +423,7 @@ void RenderWorld3D::writeTransforms(std::span<const MeshInstance3D> instances, s
 }
 
 void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     if (!value.isValid()) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
@@ -433,6 +442,7 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
 }
 
 void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D> value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     if (splats[place]) {
         throw std::invalid_argument("A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.");
@@ -444,6 +454,7 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
 }
 
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     if (tints[place] == value) {
         return;
@@ -454,6 +465,7 @@ void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
 }
 
 void RenderWorld3D::setCustomData(MeshInstance3D instance, math::Vec4 value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkCustomData(value);
     if (customData[place] == value) {
@@ -465,6 +477,7 @@ void RenderWorld3D::setCustomData(MeshInstance3D instance, math::Vec4 value) {
 }
 
 void RenderWorld3D::setAttributes(MeshInstance3D instance, std::span<const math::Vec4> values) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     Copies3D::checkAttributes(values);
     if (std::ranges::equal(attributes[place], values)) {
@@ -494,38 +507,46 @@ void RenderWorld3D::checkCustomData(math::Vec4 value) {
 }
 
 void RenderWorld3D::setLayers(MeshInstance3D instance, std::uint32_t value) {
+    checkThread();
     layers[placeOf(instance)] = value;
 }
 
 void RenderWorld3D::setStencil(MeshInstance3D instance, std::uint8_t value) {
+    checkThread();
     stencils[placeOf(instance)] = value;
 }
 
 // A cloud of splats casts no shadow, whatever its instance asks.
 void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     castsShadows[place] = value && !splats[place] ? 1 : 0;
 }
 
 void RenderWorld3D::setShadowOnly(MeshInstance3D instance, bool value) {
+    checkThread();
     shadowOnly[placeOf(instance)] = value ? 1 : 0;
 }
 
 void RenderWorld3D::setCulled(MeshInstance3D instance, bool value) {
+    checkThread();
     culled[placeOf(instance)] = value ? 1 : 0;
 }
 
 void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
+    checkThread();
     visible[placeOf(instance)] = value ? 1 : 0;
 }
 
 void RenderWorld3D::setDrawDistance(MeshInstance3D instance, float minDistance, float maxDistance) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkDrawDistance(minDistance, maxDistance);
     drawDistances[place] = {minDistance, maxDistance};
 }
 
 void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkLodBias(value);
     lodBiases[place] = value;
@@ -533,6 +554,7 @@ void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
 
 // The way the skin bends takes a new version, so the renderer sends the palette again in the form that the skin reads.
 void RenderWorld3D::setDualQuaternions(MeshInstance3D instance, bool value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     const std::uint8_t flag = value ? 1 : 0;
     if (value) {
@@ -546,6 +568,7 @@ void RenderWorld3D::setDualQuaternions(MeshInstance3D instance, bool value) {
 }
 
 void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const math::Mat4> value) {
+    checkThread();
     const std::uint32_t place = placeSkinned(instance, value.size());
     for (const math::Mat4& matrix : value) {
         if (!isFinite(matrix)) {
@@ -563,6 +586,7 @@ void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const math::Ma
 }
 
 void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const float> rows) {
+    checkThread();
     if (rows.size() % animation3d::Skin3D::kRowFloats != 0) {
         throw std::invalid_argument(std::format("The palette of a mesh instance takes {} floats for each joint, while {} were given.", animation3d::Skin3D::kRowFloats, rows.size()));
     }
@@ -581,6 +605,7 @@ void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const float> r
 }
 
 void RenderWorld3D::setPose(MeshInstance3D instance, const animation3d::Skin3D& skin, const animation3d::Pose3D& pose) {
+    checkThread();
     const std::uint32_t place = placeSkinned(instance, skin.getJointCount());
     if (poseMatrices.size() != skin.getJointCount()) {
         poseMatrices.resize(skin.getJointCount());
@@ -597,6 +622,7 @@ void RenderWorld3D::setPose(MeshInstance3D instance, const animation3d::Skin3D& 
 }
 
 void RenderWorld3D::setMorphWeights(MeshInstance3D instance, std::span<const float> value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     const std::uint32_t targets = meshes[place].getDeformation().morphTargetCount;
     if (targets == 0) {
@@ -636,6 +662,7 @@ bool RenderWorld3D::hasDualQuaternions(MeshInstance3D instance) const {
 }
 
 void RenderWorld3D::setOutline(MeshInstance3D instance, const std::optional<Outline>& value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkOutline(value);
     if (value && splats[place]) {
@@ -652,6 +679,7 @@ const std::optional<RenderWorld3D::Outline>& RenderWorld3D::getOutline(MeshInsta
 }
 
 void RenderWorld3D::setSplats(MeshInstance3D instance, const Splats3D& value) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     if (!value.isValid()) {
         throw std::invalid_argument("A mesh instance needs a cloud that holds splats. Make one from its splats or load a \".spz\" file.");
@@ -877,6 +905,7 @@ bool RenderWorld3D::isVisible(MeshInstance3D instance) const {
 }
 
 void RenderWorld3D::setBatch(MeshInstance3D instance, const Copies3D& copies) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkBatchable(place);
     copies.check();
@@ -889,6 +918,7 @@ void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const math::Mat4
 }
 
 void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const float> matrices, const Copies3D::Floats& floats) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     checkBatchable(place);
     batches[place].copies.read(matrices, floats);
@@ -903,6 +933,7 @@ void RenderWorld3D::checkBatchable(std::uint32_t place) const {
 }
 
 void RenderWorld3D::clearBatch(MeshInstance3D instance) {
+    checkThread();
     const std::uint32_t place = placeOf(instance);
     Batch& batch = batches[place];
     batch.copies.clear();
@@ -933,6 +964,7 @@ RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
+    checkThread();
     const LightOptions checked = checkLight(options);
     takeProfile(checked.profile);
     const auto place = static_cast<std::uint32_t>(lights.size());
@@ -943,6 +975,7 @@ LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
 }
 
 void RenderWorld3D::removeLight(LightInstance3D light) {
+    checkThread();
     if (!containsLight(light)) {
         return;
     }
@@ -966,6 +999,7 @@ bool RenderWorld3D::containsLight(LightInstance3D light) const noexcept {
 }
 
 void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
+    checkThread();
     const std::uint32_t place = placeOf(light);
     const LightOptions checked = checkLight(value);
     if (lights[place] == checked) {
@@ -1033,6 +1067,7 @@ const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light
 }
 
 DecalInstance3D RenderWorld3D::addDecal(const DecalOptions& options) {
+    checkThread();
     const DecalOptions checked = checkDecal(options);
     const auto place = static_cast<std::uint32_t>(decals.size());
     decals.push_back({.options = checked, .turn = ++lastDecalTurn});
@@ -1041,6 +1076,7 @@ DecalInstance3D RenderWorld3D::addDecal(const DecalOptions& options) {
 }
 
 void RenderWorld3D::removeDecal(DecalInstance3D decal) {
+    checkThread();
     if (!containsDecal(decal)) {
         return;
     }
@@ -1062,6 +1098,7 @@ bool RenderWorld3D::containsDecal(DecalInstance3D decal) const noexcept {
 }
 
 void RenderWorld3D::setDecal(DecalInstance3D decal, const DecalOptions& value) {
+    checkThread();
     const std::uint32_t place = placeOf(decal);
     decals[place].options = checkDecal(value);
 }
@@ -1071,6 +1108,7 @@ const RenderWorld3D::DecalOptions& RenderWorld3D::getDecal(DecalInstance3D decal
 }
 
 OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
+    checkThread();
     const Occluder placed = placeOccluder(options);
     const auto place = static_cast<std::uint32_t>(occluders.size());
     occluders.push_back(options);
@@ -1080,6 +1118,7 @@ OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
 }
 
 void RenderWorld3D::removeOccluder(OccluderInstance3D occluder) {
+    checkThread();
     if (!containsOccluder(occluder)) {
         return;
     }
@@ -1103,6 +1142,7 @@ bool RenderWorld3D::containsOccluder(OccluderInstance3D occluder) const noexcept
 }
 
 void RenderWorld3D::setOccluder(OccluderInstance3D occluder, const OccluderOptions& value) {
+    checkThread();
     const std::uint32_t place = placeOf(occluder);
     placedOccluders[place] = placeOccluder(value);
     occluders[place] = value;
@@ -1113,10 +1153,12 @@ const RenderWorld3D::OccluderOptions& RenderWorld3D::getOccluder(OccluderInstanc
 }
 
 LodGroup3D RenderWorld3D::addLodGroup(const LodGroups3D::Options& options) {
+    checkThread();
     return lodGroups.add(options);
 }
 
 void RenderWorld3D::removeLodGroup(LodGroup3D group) {
+    checkThread();
     lodGroups.remove(group);
 }
 
@@ -1125,6 +1167,7 @@ bool RenderWorld3D::containsLodGroup(LodGroup3D group) const noexcept {
 }
 
 void RenderWorld3D::setLodGroup(LodGroup3D group, const LodGroups3D::Options& value) {
+    checkThread();
     lodGroups.set(group, value);
 }
 
@@ -1142,6 +1185,7 @@ std::uint32_t RenderWorld3D::getLodGroupLevel(LodGroup3D group) const {
 }
 
 void RenderWorld3D::joinLodGroup(MeshInstance3D instance, const LodGroups3D::Membership& value) {
+    checkThread();
     static_cast<void>(placeOf(instance));
     lodGroups.join(instance.slot, value);
 }
@@ -1165,6 +1209,7 @@ void RenderWorld3D::clearChanged() noexcept {
 }
 
 void RenderWorld3D::setTime(double value) {
+    checkThread();
     if (!std::isfinite(value)) {
         throw std::invalid_argument("The time of a render world must be a finite number of seconds.");
     }
@@ -1173,6 +1218,7 @@ void RenderWorld3D::setTime(double value) {
 }
 
 void RenderWorld3D::setTimeScale(float value) {
+    checkThread();
     if (!(std::isfinite(value) && value >= 0.0F)) {
         throw std::invalid_argument("The time scale of a render world must be a finite number of 0 or more.");
     }
@@ -1181,6 +1227,7 @@ void RenderWorld3D::setTimeScale(float value) {
 }
 
 void RenderWorld3D::setEnvironmentRotation(const math::Quat& value) {
+    checkThread();
     const float length = value.getLength();
     if (!std::isfinite(length) || std::abs(length - 1.0F) > lighting3d::Environment3D::kRotationTolerance) {
         throw std::invalid_argument("The environment rotation of a render world must be a quaternion of length one.");

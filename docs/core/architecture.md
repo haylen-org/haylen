@@ -835,7 +835,7 @@ A plugin may also provide a display of its own, such as the car display of CarPl
 
 The frame thread owns the GPU, the Lua state, scenes, UI, audio control and physics. It never blocks. Between two frames the frame thread of an Apple app, the main thread, waits in the run loop of AppKit or UIKit until the display link, a timer or an event wakes it, so the system and its tools, such as XCUITest, see the app idle there.
 
-A job reads what it was given and hands its result back, and the frame thread makes the change. A call from another thread that adds, moves, changes or destroys a node, or that makes, changes or reads a texture, a render target or a buffer of the GPU, throws `std::logic_error` with a sentence that says so, before it touches anything. The class `core::FrameThread` of `haylen/core/FrameThread.hpp` is the one check behind both, and a plugin that keeps state for the frame thread alone asks it the same way:
+A job reads what it was given and hands its result back, and the frame thread makes the change. A call from another thread that adds, moves, changes or destroys a node, that changes a render world of 3D, or that makes, changes or reads a texture, a render target or a buffer of the GPU, throws `std::logic_error` with a sentence that says so, before it touches anything. The class `core::FrameThread` of `haylen/core/FrameThread.hpp` is the one check behind all of them, and a plugin that keeps state for the frame thread alone asks it the same way:
 
 ```cpp
 #include "haylen/core/FrameThread.hpp"

@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -50,7 +51,7 @@ namespace haylen::graphics3d {
 
 class Camera3D;
 
-// What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread.
+// What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
 class RenderWorld3D final {
   public:
     // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do.
@@ -714,7 +715,8 @@ class RenderWorld3D final {
     }
 
     // The environment of the world, whose sky lights and reflects in its lit surfaces and shows behind the views whose cameras clear to the environment, unless a camera names an environment of its own. A world without one takes the light of its ambient and hemisphere lights alone.
-    void setEnvironment(std::optional<lighting3d::Environment3D> value) noexcept {
+    void setEnvironment(std::optional<lighting3d::Environment3D> value) {
+        checkThread();
         environment = std::move(value);
     }
     [[nodiscard]] const std::optional<lighting3d::Environment3D>& getEnvironment() const noexcept {
@@ -829,6 +831,10 @@ class RenderWorld3D final {
     void resetDeformation(std::uint32_t place);
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
     void placeDeformation(std::uint32_t place);
+    static void checkThread() {
+        core::FrameThread::check("The render world of a scene changes");
+    }
+
     static void checkCustomData(math::Vec4 value);
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
 
