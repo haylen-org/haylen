@@ -2290,6 +2290,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** A tabela de capacidades de `docs/graphics/rhi.md` está no `main` com as comparações filtradas, os subgrupos e os quadros da plataforma. Faltam as duas linhas das consultas da GPU, o tempo de cada passe e as consultas de oclusão, que entram com o [KB-056](#kb-056).
 
 #### Description
 
