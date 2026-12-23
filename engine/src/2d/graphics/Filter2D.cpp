@@ -51,7 +51,11 @@ void Filter2D::add(const Function& function) {
         throw std::invalid_argument(std::format("The filter function \"{}\" needs an amount of zero or more{}.", core::EnumNames<Kind>::name(function.kind), unit ? ", up to 1" : ""));
     }
 
-    if (function.kind == Kind::Blur && function.map) {
+    if (function.map && function.kind != Kind::Blur) {
+        throw std::invalid_argument(std::format("The filter function \"{}\" takes no map. Only the function \"blur\" changes over the group by a map.", core::EnumNames<Kind>::name(function.kind)));
+    }
+
+    if (function.map) {
         if (blurMap) {
             throw std::invalid_argument("A filter takes one progressive blur. Draw the group inside another group to give it a second one.");
         }

@@ -71,7 +71,7 @@ struct Filter2D {
     std::optional<BlurMap2D> blurMap{};
     std::optional<DropShadow> dropShadow{};
 
-    // Folds a function into the filter: a color function grades the colors after those before it, blurs add up as one blur whose radius is the root of the sum of their squares, as Gaussian blurs do, and the drop shadow falls under the blurred group. Throws `std::invalid_argument` for a negative or not finite amount, blur or color, an amount of `grayscale`, `invert` or `sepia` past 1, a map that `BlurMap2D::check` refuses, or a second drop shadow or map.
+    // Folds a function into the filter: a color function grades the colors after those before it, blurs add up as one blur whose radius is the root of the sum of their squares, as Gaussian blurs do, and the drop shadow falls under the blurred group. Throws `std::invalid_argument` for a negative or not finite amount, blur or color, an amount of `grayscale`, `invert` or `sepia` past 1, a map that `BlurMap2D::check` refuses, a map of another function than `blur`, or a second drop shadow or map.
     void add(const Function& function);
 
     // Returns the filter that the functions make in their order.
