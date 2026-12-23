@@ -105,7 +105,7 @@ class Inspector final : public Collection {
     [[nodiscard]] static double readNumber(const PropertyReader& reader, std::string_view name, const core::Json& entry, const std::string& property, std::string_view key);
     [[nodiscard]] static PropertyEditors::Field getField(const Property& property);
     [[nodiscard]] core::Variant getValue(const Property& property) const;
-    [[nodiscard]] const Property* findProperty(std::string_view name) const;
+    [[nodiscard]] static const Property* findProperty(const std::vector<Property>& list, std::string_view name);
 
     // Makes the types of the rows again once the editors or the width of the labels changed.
     void followEditors();
@@ -119,7 +119,8 @@ class Inspector final : public Collection {
     void store(const std::string& property, const core::Variant& value);
     void travel(bool undo);
 
-    std::vector<Property> properties;
+    // The editors of apps run while the inspector walks its properties, so each walk holds the list it began with.
+    std::shared_ptr<const std::vector<Property>> properties = std::make_shared<const std::vector<Property>>();
     core::Json values = core::Json::object();
     float labelWidth = 160.0F;
 

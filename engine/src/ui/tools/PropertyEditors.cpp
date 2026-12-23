@@ -141,18 +141,18 @@ PropertyEditors::Found PropertyEditors::find(const Field& field, const core::Var
     for (const bool byName : {true, false}) {
         const std::string_view wanted = byName ? field.name : field.type;
         for (std::size_t index = count; index > 0; --index) {
-            const Entry& entry = *entries[index - 1];
-            const std::string& target = byName ? entry.match.property : entry.match.type;
-            if (!wanted.empty() && target == wanted && accepts(entry, field, value)) {
-                return {.cellType = entry.cellType, .editor = &entry.editor};
+            const std::shared_ptr<Entry> entry = entries[index - 1];
+            const std::string& target = byName ? entry->match.property : entry->match.type;
+            if (!wanted.empty() && target == wanted && accepts(*entry, field, value)) {
+                return {.cellType = entry->cellType, .editor = std::shared_ptr<const Editor>(entry, &entry->editor)};
             }
         }
     }
 
     for (std::size_t index = count; index > 0; --index) {
-        const Entry& entry = *entries[index - 1];
-        if (entry.match.type == kText && accepts(entry, field, value)) {
-            return {.cellType = entry.cellType, .editor = &entry.editor};
+        const std::shared_ptr<Entry> entry = entries[index - 1];
+        if (entry->match.type == kText && accepts(*entry, field, value)) {
+            return {.cellType = entry->cellType, .editor = std::shared_ptr<const Editor>(entry, &entry->editor)};
         }
     }
 

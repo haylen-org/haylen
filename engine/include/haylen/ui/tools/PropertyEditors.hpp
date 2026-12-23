@@ -55,9 +55,10 @@ class PropertyEditors final {
     };
 
     // An editor that a lookup found, with the name of the type of cell that its template makes, which no other editor shares.
+    // It lasts while the lookup is held, so an editor that removes itself while it shows or reads a value finishes.
     struct Found {
         std::string_view cellType;
-        const Editor* editor = nullptr;
+        std::shared_ptr<const Editor> editor;
     };
 
     // The types of the kinds of values, of the enums, of the values of styles, and the type of the editor of every value, which shows any value as JSON text.

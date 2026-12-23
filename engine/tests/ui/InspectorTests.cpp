@@ -65,9 +65,9 @@ TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     auto gui = mountInspector();
     const auto& source = *gui->getCollection("inspector").getSource();
     ASSERT_EQ(source.getCount(), 5U);
-    EXPECT_EQ(source.getId(0), "#group/Motion");
+    EXPECT_EQ(source.getId(0), "#group/speed");
     EXPECT_EQ(source.getId(1), "speed");
-    EXPECT_EQ(source.getId(2), "#group/Look");
+    EXPECT_EQ(source.getId(2), "#group/tint");
     EXPECT_EQ(source.getId(3), "tint");
     EXPECT_EQ(source.getId(4), "title");
 
@@ -82,6 +82,17 @@ TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     EXPECT_EQ(value, "");
     source.readValue(4, "editable", value);
     EXPECT_EQ(value, false);
+}
+
+// A group whose properties do not follow each other shows its title above each part of it.
+TEST_F(InspectorTest, ShowsAGroupThatComesBackFurtherDown) {
+    auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "height": 400, "properties": [{"name": "a", "type": "number", "group": "One"}, {"name": "b", "type": "number", "group": "Two"}, {"name": "c", "type": "number", "group": "One"}]})");
+    const auto& source = *gui->getCollection("inspector").getSource();
+    ASSERT_EQ(source.getCount(), 6U);
+
+    core::Json label;
+    source.readValue(4, "label", label);
+    EXPECT_EQ(label, "One");
 }
 
 // An edit changes the value at once and reports it with the events of the next frame, quick edits of one property take one undo, and redo applies them again.

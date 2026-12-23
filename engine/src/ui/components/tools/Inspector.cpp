@@ -107,7 +107,7 @@ void Inspector::readProperties(PropertyReader& reader, std::string_view name, In
         parsed.push_back(std::move(property));
     }
 
-    properties = std::move(parsed);
+    properties = std::make_shared<const std::vector<Property>>(std::move(parsed));
 }
 
 Inspector::Property Inspector::readProperty(const PropertyReader& reader, std::string_view name, const core::Json& entry) {
@@ -201,7 +201,7 @@ double Inspector::readNumber(const PropertyReader& reader, std::string_view name
 
 core::Json Inspector::writeProperties(std::string_view) const {
     core::Json list = core::Json::array();
-    for (const Property& property : properties) {
+    for (const Property& property : *properties) {
         core::Json entry{{"name", property.name}, {"type", property.type}, {"label", PropertyWriter::toJson(property.label)}, {"readOnly", property.readOnly}};
         if (!property.group.isEmpty()) {
             entry["group"] = PropertyWriter::toJson(property.group);
@@ -264,7 +264,7 @@ void Inspector::completeProperties(const PropertyReader& reader) {
     }
 
     rowsStale = true;
-    for (const Property& property : properties) {
+    for (const Property& property : *properties) {
         const auto found = values.find(property.name);
         if (found != values.end() && !EditorValue::read(*found, property.type)) {
             reader.fail("values", "gives the property \"" + property.name + "\" a value that its type \"" + property.type + "\" does not take");
@@ -325,14 +325,15 @@ void Inspector::refreshTypes() {
     setTypes(std::move(rowTypes));
 }
 
-// A group row stands before the first property of each group that differs from the group before it.
+// A group row stands before the first property of each group that differs from the group before it, and takes its id from that property, so a group that comes back further down takes a row of its own.
 void Inspector::refreshRows() {
+    const std::shared_ptr<const std::vector<Property>> listed = properties;
     std::vector<CollectionItems::Item> rows;
     std::string_view lastGroup;
-    for (const Property& property : properties) {
+    for (const Property& property : *listed) {
         const std::string_view group = property.group.literal.empty() ? std::string_view(property.group.key) : std::string_view(property.group.literal);
         if (!property.group.isEmpty() && group != lastGroup) {
-            rows.push_back({.id = std::string(kGroupPrefix) + std::string(group), .type = std::string(kGroupType), .fields = {{"label", PropertyWriter::toJson(property.group)}}});
+            rows.push_back({.id = std::string(kGroupPrefix) + property.name, .type = std::string(kGroupType), .fields = {{"label", PropertyWriter::toJson(property.group)}}});
         }
 
         lastGroup = group;
@@ -369,9 +370,9 @@ core::Variant Inspector::getValue(const Property& property) const {
     return EditorValue::read(*found, property.type).value_or(core::Variant());
 }
 
-const Inspector::Property* Inspector::findProperty(std::string_view name) const {
-    const auto found = std::ranges::find(properties, name, &Property::name);
-    return found == properties.end() ? nullptr : &*found;
+const Inspector::Property* Inspector::findProperty(const std::vector<Property>& list, std::string_view name) {
+    const auto found = std::ranges::find(list, name, &Property::name);
+    return found == list.end() ? nullptr : &*found;
 }
 
 void Inspector::noteChange(std::size_t index, std::string_view field, const core::Json& value) {
@@ -395,7 +396,8 @@ void Inspector::render(Context& context, const math::Rect2D& bounds) {
 // The editor of a property reads the change into a value, and a change that makes no value, such as text that is no number, shows the value as it was again.
 void Inspector::applyChanges() {
     for (Change& change : std::exchange(changes, {})) {
-        const Property* property = findProperty(change.item);
+        const std::shared_ptr<const std::vector<Property>> listed = properties;
+        const Property* property = findProperty(*listed, change.item);
         if (property == nullptr || property->readOnly) {
             continue;
         }
