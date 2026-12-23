@@ -179,7 +179,7 @@ std::shared_ptr<const ReleasePackage::Content> ReleasePackage::load(std::vector<
         return nullptr;
     }, domain == Manifest::Domain::Content ? store : nullptr);
     // clang-format on
-    auto package = std::make_shared<const HpakPackage>(std::string(getManifestFile(domain)), catalog, shards);
+    auto package = std::make_shared<const HpakPackage>(std::string(getManifestFile(domain)), catalog, shards, domain == Manifest::Domain::Content ? lost : nullptr);
     return std::make_shared<const Content>(Content{.manifest = std::move(manifest), .catalog = std::move(catalog), .shards = std::move(shards), .package = std::move(package)});
 }
 

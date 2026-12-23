@@ -1,6 +1,7 @@
 #include "content/HpakFileReader.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <utility>
 
 #include "haylen/content/Error.hpp"
@@ -8,7 +9,7 @@
 
 namespace haylen::content {
 
-HpakFileReader::HpakFileReader(std::shared_ptr<const Catalog> fileCatalog, std::shared_ptr<const ShardSet> fileShards, const Catalog::File& catalogFile) : catalog(std::move(fileCatalog)), shards(std::move(fileShards)), file(catalogFile) {}
+HpakFileReader::HpakFileReader(std::shared_ptr<const Catalog> fileCatalog, std::shared_ptr<const ShardSet> fileShards, std::shared_ptr<LostChunks> lostChunks, const Catalog::File& catalogFile) : catalog(std::move(fileCatalog)), shards(std::move(fileShards)), lost(std::move(lostChunks)), file(catalogFile) {}
 
 HpakFileReader::~HpakFileReader() {
     SecureMemory::wipe(plain);
@@ -31,6 +32,10 @@ std::size_t HpakFileReader::read(std::uint64_t offset, std::span<std::uint8_t> t
                 shards->readChunk(catalog->getChunk(piece.chunk), scratch, plain);
             } catch (Error& error) {
                 error.getDetails().path = file.path;
+                if (bringBack(offset + filled, offset + count)) {
+                    throw Waiting(error.what(), offset + filled);
+                }
+
                 throw;
             }
 
@@ -44,6 +49,36 @@ std::size_t HpakFileReader::read(std::uint64_t offset, std::span<std::uint8_t> t
     }
 
     return count;
+}
+
+// A shard that does not open answers false, so the read that follows throws why.
+bool HpakFileReader::isWaiting(std::uint64_t offset) noexcept {
+    try {
+        return offset < file.size && bringBack(offset, std::min(file.size, offset + kReadyBytes));
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool HpakFileReader::bringBack(std::uint64_t offset, std::uint64_t end) const {
+    if (!lost) {
+        return false;
+    }
+
+    std::vector<Catalog::Chunk> gone;
+    for (std::uint64_t part = catalog->findPart(file, offset); part < file.firstPart + file.partCount; ++part) {
+        const Catalog::Part piece = catalog->getPart(part);
+        if (piece.offset >= end) {
+            break;
+        }
+
+        const Catalog::Chunk chunk = catalog->getChunk(piece.chunk);
+        if (!shards->hasChunk(chunk)) {
+            gone.push_back(chunk);
+        }
+    }
+
+    return !gone.empty() && lost->ask(shards, gone);
 }
 
 } // namespace haylen::content

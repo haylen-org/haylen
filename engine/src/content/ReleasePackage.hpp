@@ -81,6 +81,11 @@ class ReleasePackage final : public io::Package {
     [[nodiscard]] const std::shared_ptr<LocalStore>& getStore() const noexcept {
         return store;
     }
+    // What the open readers of the content found gone from the device.
+    [[nodiscard]] const std::shared_ptr<LostChunks>& getLostChunks() const noexcept {
+        return lost;
+    }
+
     // The keys the release decrypts with now, which grow as `acquireKey` brings keys that later content needs. Content opened before keeps the keys it opened with.
     [[nodiscard]] std::shared_ptr<const KeyRing> getKeys() const;
 
@@ -144,6 +149,7 @@ class ReleasePackage final : public io::Package {
     std::vector<VerifyingKey> trusted;
     Compatibility compatibility;
     std::shared_ptr<LocalStore> store;
+    std::shared_ptr<LostChunks> lost = std::make_shared<LostChunks>();
     std::shared_ptr<const Content> app;
     std::shared_ptr<const Content> bundled;
     mutable std::mutex mutex;

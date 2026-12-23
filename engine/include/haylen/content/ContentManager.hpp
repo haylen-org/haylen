@@ -37,6 +37,7 @@ class Package;
 
 namespace haylen::content {
 
+class ContentRestorer;
 class Downloader;
 class ReleasePackage;
 class ShardReference;
@@ -296,6 +297,7 @@ class ContentManager final {
     core::AppConfig::Content settings;
     std::unique_ptr<Downloader> downloader;
     std::unique_ptr<Updater> updater;
+    std::unique_ptr<ContentRestorer> restorer;
     std::unique_ptr<UpdateOffer> offer;
     std::shared_ptr<core::LifetimeSource> startHold;
     core::ScopedConnection recoveryReport;

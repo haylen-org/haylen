@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "content/ContentRestorer.hpp"
 #include "content/Downloader.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/ShardSet.hpp"
@@ -129,6 +130,10 @@ void ContentManager::start(Transport& network) {
         updater = std::make_unique<Updater>(release, engine.getJobs(), network, *downloader, settings);
     }
 
+    if (downloader && hasServer()) {
+        restorer = std::make_unique<ContentRestorer>(engine.getJobs(), *downloader, release->getLostChunks(), [this](const ShardReference& pack) { return locate(pack); });
+    }
+
     // The app hears of a fall back once it runs, so the listeners that its main module adds receive it.
     if (const std::optional<ReleasePackage::Recovery> recovery = release->takeRecovery()) {
         // clang-format off
@@ -168,6 +173,10 @@ void ContentManager::resumeOnline() {
         return;
     }
 
+    if (restorer) {
+        restorer->resume();
+    }
+
     if (prefetchWanted && !prefetching && !inBackground) {
         prefetchRules();
     }
@@ -189,6 +198,9 @@ void ContentManager::pauseBackground() {
 void ContentManager::resumeBackground() {
     inBackground = false;
     bringBackLost();
+    if (restorer) {
+        restorer->resume();
+    }
 
     if (prefetchWanted && !prefetching) {
         prefetchRules();
@@ -522,6 +534,7 @@ void ContentManager::prefetchRules() {
 }
 
 void ContentManager::stop() {
+    restorer.reset();
     updater.reset();
     downloader.reset();
 }
@@ -754,7 +767,13 @@ void ContentManager::fetchFromServer(std::vector<std::string> wanted, ProgressCa
                     onProgress({.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes});
                 }
             },
-            .onComplete = std::move(done),
+            .onComplete = [this, owner, done = std::move(done)](std::optional<Error> failure) {
+                if (!owner.isEnded() && !failure && restorer) {
+                    restorer->resume();
+                }
+
+                done(std::move(failure));
+            },
         }, Downloader::Priority::Foreground, readIn ? Downloader::Use::Read : Downloader::Use::Keep);
     });
     // clang-format on

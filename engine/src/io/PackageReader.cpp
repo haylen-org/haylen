@@ -23,6 +23,23 @@ void PackageReader::readExactly(std::uint64_t offset, std::span<std::uint8_t> ta
     }
 }
 
+void PackageReader::readOrWait(std::uint64_t offset, std::span<std::uint8_t> target) {
+    try {
+        readExactly(offset, target);
+    } catch (const Waiting&) {
+        throw;
+    } catch (const std::exception& failure) {
+        const std::uint64_t end = offset + target.size();
+        for (std::uint64_t at = offset; at < end; at += kReadyBytes) {
+            if (isWaiting(at)) {
+                throw Waiting(failure.what(), at);
+            }
+        }
+
+        throw;
+    }
+}
+
 std::vector<std::uint8_t> PackageReader::readRange(std::uint64_t offset, std::uint64_t length) {
     const std::uint64_t size = getSize();
     if (offset > size || length > size - offset) {

@@ -342,6 +342,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/CompositeKeyProvider.cpp
   src/content/ContentManager.cpp
   src/content/ContentPlugin.cpp
+  src/content/ContentRestorer.cpp
   src/content/ContractKeyProvider.cpp
   src/content/ContractPackSource.cpp
   src/content/ContractStoreFiles.cpp
@@ -380,6 +381,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/HttpTransport.cpp
   src/content/HttpTransportPlugin.cpp
   src/content/LocalStore.cpp
+  src/content/LostChunks.cpp
   src/content/PackSourcesService.cpp
   src/content/ProcessKeyProviders.cpp
   src/content/ProcessStores.cpp

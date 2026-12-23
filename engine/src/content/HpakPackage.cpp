@@ -8,7 +8,7 @@
 
 namespace haylen::content {
 
-HpakPackage::HpakPackage(std::string packageName, std::shared_ptr<const Catalog> packageCatalog, std::shared_ptr<const ShardSet> packageShards) : name(std::move(packageName)), catalog(std::move(packageCatalog)), shards(std::move(packageShards)) {}
+HpakPackage::HpakPackage(std::string packageName, std::shared_ptr<const Catalog> packageCatalog, std::shared_ptr<const ShardSet> packageShards, std::shared_ptr<LostChunks> lostChunks) : name(std::move(packageName)), catalog(std::move(packageCatalog)), shards(std::move(packageShards)), lost(std::move(lostChunks)) {}
 
 Catalog::File HpakPackage::find(std::string_view path) const {
     const std::string entry = io::Path::normalize(path);
@@ -29,7 +29,7 @@ std::uint64_t HpakPackage::getFileSize(std::string_view path) const {
 }
 
 std::unique_ptr<io::PackageReader> HpakPackage::openReader(std::string_view path) const {
-    return std::make_unique<HpakFileReader>(catalog, shards, find(path));
+    return std::make_unique<HpakFileReader>(catalog, shards, lost, find(path));
 }
 
 bool HpakPackage::isLuaBytecode(std::string_view path) const {

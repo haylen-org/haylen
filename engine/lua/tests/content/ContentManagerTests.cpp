@@ -2,6 +2,8 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -276,21 +278,40 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     EXPECT_EQ(statistics.activeTransfers, 0U);
 }
 
-// A streamed texture of a protected release takes its large levels out of the encrypted shards by their ranges.
-TEST_F(ContentManagerTest, StreamsTheLevelsOfATextureOfAProtectedRelease) {
-    game["content/walls/brick.ktx2"] = test::TestFiles::ktxTexture(512);
+// A streamed texture reads its large levels long after it loaded, when the system may have removed them, and they come back once the server is within reach again.
+TEST_F(ContentManagerTest, BringsBackTheLevelsOfAStreamedTextureThatLeftTheDevice) {
+    game["content/levels/brick.ktx2"] = test::TestFiles::ktxTexture(1024);
     release.build(haylen::io::MemoryPackage("source", game));
     run(ship());
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
 
-    const auto brick = engine->getAssets().load<haylen::graphics::Texture>("texture", "walls/brick.ktx2", haylen::core::Json{{"stream", true}});
-    EXPECT_EQ(brick.getLoadedLevel(), 3);
+    const haylen::assets::Handle<haylen::graphics::Texture> loaded = engine->getAssets().loadAsync<haylen::graphics::Texture>("texture", "levels/brick.ktx2", {.options = {{"stream", true}}});
+    ASSERT_TRUE(frameUntil([&loaded] { return loaded.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_EQ(loaded.getError(), nullptr) << loaded.getError()->what();
+    const haylen::graphics::Texture brick = loaded.get();
+    EXPECT_EQ(brick.getLoadedLevel(), 4);
+
+    setPacksStatus(503);
+    engine->handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    std::filesystem::remove_all(storeFolder.getPath() / "segments");
+    engine->handleEvent({.type = haylen::platform::Event::Type::Resumed});
+    ASSERT_TRUE(frameUntil([this] { return !engine->getContent().isLocal("levels/brick.ktx2"); }));
+    server.clearExchanges();
     // clang-format off
-    EXPECT_TRUE(frameUntil([&] {
-        engine->getGraphics().requestLevels(brick);
-        return brick.getLoadedLevel() == 0;
-    }));
+    const auto show = [&](const std::function<bool()>& condition) {
+        return frameUntil([&] {
+            engine->getGraphics().requestLevels(brick);
+            return condition();
+        });
+    };
     // clang-format on
+    ASSERT_TRUE(show([this] { return !server.getExchanges().empty() && engine->getContent().getStatistics().pendingDownloads == 0; }));
+    EXPECT_EQ(brick.getLoadedLevel(), 4);
+
+    setPacksStatus(0);
+    engine->handleEvent({.type = haylen::platform::Event::Type::NetworkChanged, .online = false});
+    engine->handleEvent({.type = haylen::platform::Event::Type::NetworkChanged, .online = true});
+    EXPECT_TRUE(show([&brick] { return brick.getLoadedLevel() == 0; }));
 }
 
 TEST_F(ContentManagerTest, PreloadsAGroupWhoseAssetsDownload) {

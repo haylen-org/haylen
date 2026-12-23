@@ -159,7 +159,7 @@ std::vector<std::uint8_t> KtxLevels::readRange(std::uint64_t offset, std::uint64
     }
 
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
-    reader->readExactly(start + offset, bytes);
+    reader->readOrWait(start + offset, bytes);
     return bytes;
 }
 
