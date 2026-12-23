@@ -152,9 +152,7 @@ void BridgeBinding::pushConnection(lua_State* L, const std::string& event, int l
         });
     }, lifetime);
     // clang-format on
-    lua::Owners::add(L, owner, connection);
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::pushConnection(L, owner, std::move(connection));
 }
 
 // Calls a native method with `callAsync(method, payload, {owner, cancel, timeout})` and returns the promise of its result.

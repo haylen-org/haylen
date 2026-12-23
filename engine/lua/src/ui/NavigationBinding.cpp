@@ -253,6 +253,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
     }
 
     pushStack(L, stack);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -314,6 +315,7 @@ int NavigationBinding::navigationTabs(lua_State* L) {
     }
 
     pushObject(L, tabs);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -353,6 +355,7 @@ int NavigationBinding::navigationSplit(lua_State* L) {
     }
 
     pushObject(L, split);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -547,6 +550,7 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
     }
 
     pushPresentation(L, presentation);
+    lua::Owners::hold(L, owner);
     pushResult<haylen::ui::Presentation>(L, -1);
     lua_pop(L, 1);
 }
@@ -744,6 +748,7 @@ int NavigationBinding::showMessage(lua_State* L) {
     connectMessage(L, message->tapped, tapHandler, owner);
     connectMessage(L, message->dismissed, dismissHandler, owner);
     pushObject(L, message);
+    lua::Owners::hold(L, owner);
     pushResult<haylen::ui::Message>(L, -1);
     lua_pop(L, 1);
     return 1;
@@ -863,6 +868,7 @@ int NavigationBinding::router(lua_State* L) {
     }
 
     pushObject(L, created);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

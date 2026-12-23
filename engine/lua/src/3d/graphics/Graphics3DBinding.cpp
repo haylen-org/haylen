@@ -558,9 +558,7 @@ haylen::core::Lifetime Graphics3DBinding::getLifetime(lua_State* L, int owner) {
 }
 
 void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Connection connection) {
-    lua::Owners::add(L, owner, connection);
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::pushConnection(L, owner, std::move(connection));
 }
 
 // A script that requires the module is about to use 3D, so the shader packages of 3D start reading while it loads, before its first view, in an engine whose plugins keep the 3D graphics plugin.

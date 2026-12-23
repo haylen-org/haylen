@@ -43,6 +43,7 @@ int TileCollision2DBinding::addTileCollision(lua_State* L) {
     lua::Userdata::emplace<Scripted>(L, std::move(collision));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

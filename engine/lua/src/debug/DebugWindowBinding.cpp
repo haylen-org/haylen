@@ -83,6 +83,7 @@ int DebugWindowBinding::addWindow(lua_State* L) {
 
     window->setConnection(std::move(connection));
     lua::Userdata::emplace<ScriptedWindow>(L, window);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

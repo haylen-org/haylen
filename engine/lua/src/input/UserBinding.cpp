@@ -61,6 +61,7 @@ int UserBinding::addUser(lua_State* L) {
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     const std::uint32_t added = getUsers(L).add(map, engine.getService<haylen::input::Input>(), lifetime).id;
     push(L, added);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

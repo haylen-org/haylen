@@ -53,7 +53,8 @@ int LanguageProviderBinding::add(lua_State* L) {
     const haylen::ui::LanguageProviderClient::Capabilities capabilities{.services = services, .suggestionTriggers = suggestionTriggers, .signatureTriggers = signatureTriggers, .cancels = hasMethod(L, 1, "cancel")};
 
     HaylenOwner owner = 0;
-    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, optionFields), owner);
+    const int holder = lua::Owners::pushOwner(L, optionFields);
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
     auto provider = std::make_unique<ScriptedLanguageProviderProvider>();
     provider->bindTable(lua::Reference(L, 1));
     const haylen::ui::LanguageProviderClient object(provider->getProvidedObject());
@@ -69,6 +70,7 @@ int LanguageProviderBinding::add(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::hold(L, holder);
     return 1;
 }
 

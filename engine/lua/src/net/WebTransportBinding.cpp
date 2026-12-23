@@ -121,9 +121,7 @@ WebTransportBinding::Listener WebTransportBinding::readListener(lua_State* L) {
 }
 
 int WebTransportBinding::pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection) {
-    lua::Owners::add(L, listener.owner, connection);
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::pushConnection(L, listener.owner, std::move(connection));
     return 1;
 }
 

@@ -103,10 +103,10 @@ int WorldBinding::create(lua_State* L) {
     std::shared_ptr<World> world = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().createWorld();
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<OwnedWorld>(world));
-        lua_remove(L, owner);
     }
 
     push(L, std::move(world));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

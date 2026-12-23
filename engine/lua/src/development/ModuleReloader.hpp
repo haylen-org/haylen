@@ -66,6 +66,9 @@ class ModuleReloader final {
     void mergeGlobals(int staging, int base);
     void pushPreviousGlobals(int base);
     [[nodiscard]] bool isClaimed(int index, bool byModule);
+
+    // Whether the value at index is an engine object that the last load of the module registered, which ends with that load.
+    [[nodiscard]] bool isEnding(int index);
     [[nodiscard]] bool isOfModule(int function);
 
     lua_State* state;

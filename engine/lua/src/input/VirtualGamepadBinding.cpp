@@ -72,6 +72,7 @@ int VirtualGamepadBinding::addGamepad(lua_State* L) {
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     const std::uint64_t id = getGamepads(L).add(std::move(gamepad), lifetime);
     lua::Userdata::emplace<Handle>(L, Handle{.id = id});
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

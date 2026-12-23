@@ -65,9 +65,7 @@ int PropertyEditorBinding::add(lua_State* L) {
 
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     haylen::core::Connection connection = UiBinding::getUi(L).getComponents().getPropertyEditors().add(std::move(match), std::move(editor), lifetime);
-    lua::Owners::add(L, owner, connection);
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::pushConnection(L, owner, std::move(connection));
     return 1;
 }
 

@@ -206,6 +206,7 @@ void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween
     }
 
     pushHandle(L, tween);
+    lua::Owners::hold(L, owner);
 }
 
 haylen::tweens::TweensClient TweenBinding::getClient(lua_State* L) {
@@ -1137,6 +1138,7 @@ int TweenBinding::startStep(lua_State* L, haylen::core::TweenProperty::Mode mode
     haylen::core::Connection connection = scheduler.add(lua::Owners::getLifetime(L, target), std::move(stepValues), seconds, std::move(stepOptions));
     lua::Owners::add(L, owner, connection);
     lua::Userdata::emplace<StepTween>(L, StepTween{.connection = std::move(connection)});
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

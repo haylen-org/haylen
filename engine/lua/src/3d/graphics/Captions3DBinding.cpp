@@ -40,7 +40,9 @@ int Captions3DBinding::addCaptions(lua_State* L) {
 
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    return Billboard3DBinding::add(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().createCaptions(options, lifetime));
+    const int results = Billboard3DBinding::add(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().createCaptions(options, lifetime));
+    lua::Owners::hold(L, owner);
+    return results;
 }
 
 // Shows a caption with `captions:show(text[, {speaker, duration}])` and returns its number, which `captions:remove` takes.

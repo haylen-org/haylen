@@ -44,7 +44,8 @@ int SessionBinding::addSessionRequest(lua_State* L) {
         throw;
     }
 
-    lua::Owners::pushConnection(L, {}, std::move(connection));
+    lua::Owners::pushConnection(L, 0, std::move(connection));
+    lua::Owners::hold(L, listener.owner);
     return 1;
 }
 

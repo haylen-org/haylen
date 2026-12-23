@@ -51,7 +51,9 @@ int GuiPanel3DBinding::addGuiPanel(lua_State* L) {
 
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    return Billboard3DBinding::add(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().createGuiPanel(options, lifetime));
+    const int results = Billboard3DBinding::add(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().createGuiPanel(options, lifetime));
+    lua::Owners::hold(L, owner);
+    return results;
 }
 
 int GuiPanel3DBinding::guiPanel(lua_State* L) {

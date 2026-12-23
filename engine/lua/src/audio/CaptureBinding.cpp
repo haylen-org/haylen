@@ -30,6 +30,7 @@ int CaptureBinding::openInput(lua_State* L) {
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     std::shared_ptr<haylen::audio::Capture> capture = haylen::audio::Capture::open(lua::Runtime::getEngine(L), options, lifetime);
     lua::Userdata::emplace<haylen::audio::Capture>(L, std::move(capture));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

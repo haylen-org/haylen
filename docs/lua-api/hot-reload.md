@@ -115,10 +115,11 @@ A module that ran without errors joins its new code to the state of the app:
 - Tables of the module and classes of `haylen.class` keep their identity and merge field by field, so every instance sees the new methods.
 - Arrays that `json.decode` of Varn returns, and tables of `json.array` and `json.object`, are tables of data like any other, although Varn marks them with a metatable of its own.
 - A field keyed by a table of the module, such as `labels[Kind]`, merges under the live table of its key, whatever the order of the fields.
-- Engine objects, such as signals, worlds and GUIs, and instances of classes keep their identity. The ones that the new load created are dropped.
+- An engine object that the module registered at its top level, such as a GUI, a timer, a tween or a world, ends with the last load, as the paragraph below says. So a field or a variable that holds it takes the object of the new load, and goes away when the new load has nothing there.
+- Every other engine object, such as a signal, an image or what [`hotReload.keep`](#hotreloadkeepkey-create) keeps, and every instance of a class keep their identity. The ones that the new load created are dropped.
 - The globals that the module writes merge into the globals by the same rules.
 
-What the module registered at its top level without an `owner` belongs to the module. So its new load replaces those things and nothing runs twice. That covers listeners of `haylen.events`, listeners of the sockets of `haylen.net`, connections of `haylen.signal`, timers, tweens, GUIs of `haylen.ui` and monitors of `haylen.debug`. Two things outlive the reload, because neither runs again:
+What the module registered at its top level without an `owner` belongs to the module. So its new load replaces those things and nothing runs twice. That covers worlds of `haylen.nodes`, listeners of `haylen.events`, listeners of the sockets of `haylen.net`, connections of `haylen.signal`, timers, tweens, GUIs of `haylen.ui` and monitors of `haylen.debug`. Two things outlive the reload, because neither runs again:
 
 - What the `create` of [`hotReload.keep`](#hotreloadkeepkey-create) registers belongs to the kept value.
 - What the `start` of an autoload that the module adds with `haylen.autoload` registers lives as long as the autoload.

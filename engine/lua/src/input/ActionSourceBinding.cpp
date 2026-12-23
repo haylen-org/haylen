@@ -37,6 +37,7 @@ int ActionSourceBinding::add(lua_State* L) {
     haylen::input::ActionSources& sources = lua::Runtime::getEngine(L).getService<haylen::input::Input>().getActionSources();
     source.id = sources.add(source.action, source.layouts, owner.lifetime);
     lua::Userdata::emplace<Source>(L, std::move(source));
+    lua::Owners::hold(L, owner.owner);
     return 1;
 }
 

@@ -79,6 +79,7 @@ int TapBinding::tapMaster(lua_State* L) {
     }
 
     lua::Userdata::emplace<AudioTap>(L, std::move(tap));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

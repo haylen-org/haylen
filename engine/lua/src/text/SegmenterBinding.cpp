@@ -148,7 +148,8 @@ int SegmenterBinding::addLanguageSegmenter(lua_State* L) {
 
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kOwnerOptions});
     HaylenOwner owner = 0;
-    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    const int holder = lua::Owners::pushOwner(L, fields);
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
     auto segmenter = std::make_unique<ScriptedLanguageSegmenterProvider>();
     segmenter->bindTable(lua::Reference(L, 1));
     const haylen::text::LanguageSegmenterClient object(segmenter->getProvidedObject());
@@ -164,6 +165,7 @@ int SegmenterBinding::addLanguageSegmenter(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::hold(L, holder);
     return 1;
 }
 

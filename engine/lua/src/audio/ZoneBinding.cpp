@@ -37,7 +37,8 @@ int ZoneBinding::addZone(lua_State* L) {
     readZone(fields, zone);
 
     HaylenOwner owner = 0;
-    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    const int holder = lua::Owners::pushOwner(L, fields);
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
     HaylenHandle id = 0;
     try {
         id = getClient(L).addZone(zone, owner);
@@ -47,6 +48,7 @@ int ZoneBinding::addZone(lua_State* L) {
     }
 
     lua::Userdata::emplace<AudioZone>(L, AudioZone{.id = id, .zone = zone, .owner = std::move(connection)});
+    lua::Owners::hold(L, holder);
     return 1;
 }
 

@@ -56,6 +56,7 @@ int SurfaceBinding::create(lua_State* L) {
     fields->read("decorative", decorative);
     surface->setDecorative(decorative);
     lua::Userdata::emplace<haylen::ui::Surface>(L, std::move(surface));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

@@ -86,6 +86,13 @@ class Owners final {
 
     // Ends the connection of the listener with its owner, or with the scripts of the app without one, and pushes the connection, which the binding returns.
     static void pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection);
+    static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
+
+    // Notes that the object at the top of the stack, which a function returns, ends with the owner at index, or does nothing with an owner index of 0. Only an object of the default owner is noted, since a reload of a module asks `isHeld` which objects of the module end with its last load.
+    static void hold(lua_State* L, int owner);
+
+    // Returns whether `hold` noted that the object at index ends with the owner at index.
+    [[nodiscard]] static bool isHeld(lua_State* L, int owner, int object);
 
     // Pushes the owner that a registration without an `owner` option belongs to and returns its index, or returns 0 and pushes nothing when it belongs to none. In development, what a module registers while it runs its top level belongs to the owner of the module, so a reload of the module ends it.
     static int pushDefault(lua_State* L);
@@ -128,6 +135,7 @@ class Owners final {
     static constexpr const char* kScopeType = "haylen.OwnerScope";
     static constexpr const char* kDefault = "haylen.defaultOwner";
     static constexpr const char* kScripts = "haylen.scriptsOwner";
+    static constexpr const char* kHeld = "haylen.heldObjects";
 
     struct Scope {
         haylen::core::ConnectionScope connections{};

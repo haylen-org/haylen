@@ -117,9 +117,7 @@ int FontBinding::addFontFamily(lua_State* L) {
     const int owner = pushOwner(L, 3);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     haylen::core::Connection connection = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().addFamily(std::move(name), std::move(family), lifetime);
-    lua::Owners::add(L, owner, connection);
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::pushConnection(L, owner, std::move(connection));
     return 1;
 }
 

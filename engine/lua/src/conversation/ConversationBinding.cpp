@@ -247,7 +247,8 @@ int ConversationBinding::addFunction(lua_State* L) {
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kExtensionOptions});
     HaylenOwner owner = 0;
-    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    const int holder = lua::Owners::pushOwner(L, fields);
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
     auto function = std::make_unique<ScriptedFunctionProvider>();
     function->bindTable(makeAdapter(L, 2, "call", &lua::Binding::native<&callFunction>));
     const haylen::conversation::FunctionClient object(function->getProvidedObject());
@@ -263,6 +264,7 @@ int ConversationBinding::addFunction(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::hold(L, holder);
     return 1;
 }
 
@@ -272,7 +274,8 @@ int ConversationBinding::addStepType(lua_State* L) {
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kExtensionOptions});
     HaylenOwner owner = 0;
-    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    const int holder = lua::Owners::pushOwner(L, fields);
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
     auto type = std::make_unique<ScriptedStepTypeProvider>();
     type->bindTable(makeAdapter(L, 2, "run", &lua::Binding::native<&runStep>));
     const haylen::conversation::StepTypeClient object(type->getProvidedObject());
@@ -288,6 +291,7 @@ int ConversationBinding::addStepType(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::hold(L, holder);
     return 1;
 }
 

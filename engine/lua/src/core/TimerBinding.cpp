@@ -57,6 +57,7 @@ int TimerBinding::start(lua_State* L, bool repeating) {
 
     haylen::core::Connection connection = startService(L, owner, options, seconds, repeating, std::move(run));
     lua::Userdata::emplace<Timer>(L, Timer{.connection = std::move(connection)});
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -96,6 +97,7 @@ int TimerBinding::startScheduled(lua_State* L, bool repeating) {
     haylen::core::Connection connection = repeating ? timers.every(seconds, std::move(callback), count, std::move(options)) : timers.after(seconds, std::move(callback), std::move(options));
     lua::Owners::add(L, owner, connection);
     lua::Userdata::emplace<Timer>(L, Timer{.connection = std::move(connection)});
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

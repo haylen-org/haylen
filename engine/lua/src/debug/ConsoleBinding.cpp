@@ -92,9 +92,7 @@ int ConsoleBinding::addCommand(lua_State* L) {
     // clang-format on
 
     haylen::core::Connection connection = getConsole(L).addCommand(std::move(command));
-    lua::Owners::add(L, owner, connection);
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::pushConnection(L, owner, std::move(connection));
     return 1;
 }
 

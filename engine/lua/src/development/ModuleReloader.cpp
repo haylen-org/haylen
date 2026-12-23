@@ -196,7 +196,7 @@ void ModuleReloader::finish() {
     lua_settop(state, map);
 }
 
-// Code always comes from the new load, unless the app put another function in place of the one of the last load. Engine objects and instances keep their identity, tables of the module merge field by field, and any other value takes the edited literal only while the app left it as the last load made it.
+// Code always comes from the new load, unless the app put another function in place of the one of the last load. An engine object that the last load of the module registered ends with it, so the one of the new load takes its place, or nothing where the new load has none. Every other engine object and every instance keep their identity, tables of the module merge field by field, and any other value takes the edited literal only while the app left it as the last load made it.
 void ModuleReloader::pushMerged(int base, int live, int fresh, const std::string& field) {
     luaL_checkstack(state, 8, kDepthMessage);
     const int previous = lua_absindex(state, base);
@@ -216,7 +216,7 @@ void ModuleReloader::pushMerged(int base, int live, int fresh, const std::string
     }
 
     if (liveType == LUA_TUSERDATA || liveType == LUA_TTHREAD) {
-        lua_pushvalue(state, current);
+        lua_pushvalue(state, isEnding(current) ? next : current);
         return;
     }
 
@@ -287,7 +287,7 @@ void ModuleReloader::mergeTable(int live, int fresh, int base, const std::string
         lua_settop(state, key);
     }
 
-    // A field that the new source no longer has goes away, unless the app changed it since the last load.
+    // A field that the new source no longer has goes away, unless the app changed it since the last load to something that does not end with that load.
     if (hasBase) {
         lua_newtable(state);
         const int removed = lua_gettop(state);
@@ -302,7 +302,7 @@ void ModuleReloader::mergeTable(int live, int fresh, int base, const std::string
                 lua_pushvalue(state, key);
                 lua_rawget(state, previous);
 
-                if (absent && !lua_isnil(state, -1) && ModuleSnapshot::equals(state, key + 1, -1)) {
+                if (absent && ((!lua_isnil(state, -1) && ModuleSnapshot::equals(state, key + 1, -1)) || isEnding(key + 1))) {
                     lua_pushvalue(state, key);
                     lua_rawseti(state, removed, ++count);
                 }
@@ -485,6 +485,19 @@ bool ModuleReloader::isOfModule(int function) {
     lua_pushvalue(state, function);
     lua_getinfo(state, ">S", &info);
     return info.source[0] == '@' && path == info.source + 1;
+}
+
+// The owner of the module stays the one of its last load until the merge ended.
+bool ModuleReloader::isEnding(int index) {
+    if (lua_type(state, index) != LUA_TUSERDATA) {
+        return false;
+    }
+
+    const int object = lua_absindex(state, index);
+    ModuleGraph::pushOwner(state, path);
+    const bool ending = Owners::isHeld(state, -1, object);
+    lua_pop(state, 1);
+    return ending;
 }
 
 bool ModuleReloader::isClaimed(int index, bool byModule) {

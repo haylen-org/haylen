@@ -95,6 +95,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     }
 
     lua::Userdata::emplace<EmbeddedRuntime>(L, std::move(runtime));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

@@ -98,6 +98,7 @@ int GamepadMotionBinding::startGamepadMotion(lua_State* L) {
     }
 
     lua::Userdata::emplace<Request>(L, Request{.id = id, .sensors = sensors});
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

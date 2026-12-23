@@ -227,8 +227,39 @@ int Owners::pushNamedOwner(lua_State* L, const std::optional<Options>& fields) {
 }
 
 void Owners::pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection) {
-    add(L, listener.owner, connection);
+    pushConnection(L, listener.owner, std::move(connection));
+}
+
+void Owners::pushConnection(lua_State* L, int owner, haylen::core::Connection connection) {
+    add(L, owner, connection);
     Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    hold(L, owner);
+}
+
+void Owners::hold(lua_State* L, int owner) {
+    if (owner == 0) {
+        return;
+    }
+
+    const int object = lua_gettop(L);
+    const int holder = lua_absindex(L, owner);
+    if (pushDefault(L) != 0 && lua_rawequal(L, -1, holder) != 0) {
+        pushWeakTable(L, kHeld, "k");
+        lua_pushvalue(L, object);
+        lua_pushvalue(L, holder);
+        lua_rawset(L, -3);
+    }
+
+    lua_settop(L, object);
+}
+
+bool Owners::isHeld(lua_State* L, int owner, int object) {
+    const StackScope stack(L);
+    const int holder = lua_absindex(L, owner);
+    const int held = lua_absindex(L, object);
+    pushWeakTable(L, kHeld, "k");
+    lua_pushvalue(L, held);
+    return lua_rawget(L, -2) != LUA_TNIL && lua_rawequal(L, -1, holder) != 0;
 }
 
 void Owners::add(lua_State* L, int owner, haylen::core::Connection connection) {

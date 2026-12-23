@@ -283,6 +283,7 @@ int SessionBinding::addLayer(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     lua::Userdata::emplace<haylen::xr::Layer>(L, session.addLayer(shape, lifetime));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -488,6 +489,7 @@ int SessionBinding::addAnchor(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     lua::Userdata::emplace<haylen::xr::Anchor>(L, session.addAnchor(pose, lifetime));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -525,6 +527,7 @@ int SessionBinding::addHitTest(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     lua::Userdata::emplace<haylen::xr::HitTest>(L, session.addHitTest(options, lifetime));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

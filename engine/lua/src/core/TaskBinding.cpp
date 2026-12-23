@@ -41,6 +41,7 @@ int TaskBinding::spawn(lua_State* L) {
     // clang-format on
 
     lua::Userdata::emplace<Handle>(L, Handle{.work = std::move(task), .promise = promise});
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

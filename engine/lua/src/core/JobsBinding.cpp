@@ -41,6 +41,7 @@ int JobsBinding::spawn(lua_State* L) {
     lua_pushvalue(L, 1);
     std::shared_ptr<Work> job = getJobs(L).spawn(L, owner, promise);
     Userdata::emplace<TaskBinding::Handle>(L, TaskBinding::Handle{.work = std::move(job), .promise = promise});
+    Owners::hold(L, owner);
     return 1;
 }
 
