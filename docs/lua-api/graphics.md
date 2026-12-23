@@ -2216,7 +2216,7 @@ end
 
 ### simulation:step(options)
 
-Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step.
+Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step. A frame that fails before it renders runs none of its steps, and the next ones go on from the last step of each state or the one before it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

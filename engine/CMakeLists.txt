@@ -550,6 +550,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Gradient.cpp
   src/graphics/GraphicsPlugin.cpp
   src/graphics/HdrImage.cpp
+  src/graphics/ImageClears.cpp
   src/graphics/ImageDecoders.cpp
   src/graphics/ImageDecodersService.cpp
   src/graphics/ImageComparison.cpp

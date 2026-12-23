@@ -174,6 +174,7 @@ Device::~Device() {
     state->retained.clear();
     state->streams.clear();
     state->textureReads.clear();
+    state->imageClears.clear();
     state->graveyard->collect(*state->gpu);
     state->graveyard.reset();
 }
@@ -955,6 +956,10 @@ void Device::validateReadTexture(const Texture& texture, TextureLayer place) {
     if (place.layer < 0 || place.layer >= layers) {
         throw std::invalid_argument(std::format("The mip level {} of the texture has {} layers, counted from 0, so a read of the layer {} finds none.", place.mipLevel, layers, place.layer));
     }
+}
+
+void Device::drawImageClears(FrameComposer& composer) {
+    state->imageClears.draw(composer);
 }
 
 void Device::drawTextureReads() {

@@ -111,7 +111,9 @@ TextureSimulation::TextureSimulation(FrameComposer& composer, Options options) :
         TextureResource& shown = *slot.texture.getResource();
         shown.simulated = true;
         shown.tracked.setBytes(shown.getBytes() * 2);
-        composer.addImagePass({.image = shown.getImage(), .width = width, .height = height, .label = "haylen-simulation-clear", .owner = data}, {}, {});
+        for (const gpu::Device::Image image : {shown.getImage(), slot.next.get()}) {
+            device.state->imageClears.add(data, image, "haylen-simulation-clear");
+        }
     }
 
     bindStates();

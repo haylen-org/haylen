@@ -33,6 +33,7 @@ class Device;
 
 namespace haylen::graphics {
 
+class FrameComposer;
 struct DeviceState;
 struct ShaderResource;
 
@@ -250,6 +251,9 @@ class Device final {
 
     // Reads the light of one layer of a texture the way `readTexture` reads its pixels, with every channel exactly as the format of the texture holds it, above 1, below 0 or infinite, such as the half floats of an environment or the data that a renderer keeps in a texture. A format of 8 bits a channel gives its bytes over 255.
     void readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner = {});
+
+    // Clears the images that start at zero and that no frame cleared yet, such as the states of a new simulation. The composer calls it once per frame, before its first pass.
+    void drawImageClears(FrameComposer& composer);
 
     // Draws the layers of the textures that the frame asked to read into the targets that `processReads` copies. The composer calls it once per frame, after the passes of the frame that render into textures.
     void drawTextureReads();

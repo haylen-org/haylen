@@ -66,12 +66,31 @@ TEST_F(TextureSimulationTest, StepsItsStatesInOrderWithTheValuesOfEachCall) {
     }
 
     EXPECT_EQ(seconds, (std::vector<float>{0.25F, 0.25F, 0.25F, 0.25F, 0.5F}));
-    // Two clears, five steps and the pass of the window.
-    EXPECT_EQ(device.getLastFrame().passes.size(), 8U);
+    // The clears of both images of each state, five steps and the pass of the window.
+    EXPECT_EQ(device.getLastFrame().passes.size(), 10U);
     EXPECT_TRUE(device.getLastFrame().passes.back().swapchain);
 
     playFrame();
     EXPECT_EQ(device.getLastFrame().passes.size(), 1U) << "A frame without a step draws nothing of the simulation.";
+}
+
+// A simulation that starts in a frame that never renders, such as one of an embedded app whose outer frame failed, still starts at zero in the next frame, since its images hold undefined memory until then.
+TEST_F(TextureSimulationTest, ClearsItsStatesInTheFirstFrameThatRenders) {
+    FrameComposer inner(fixture.engine().getGraphics(), fixture.engine().getJobs());
+    inner.joinFrames(composer, [&inner] { inner.renderFrame(); });
+    TextureSimulation simulation(inner, makeOptions());
+    simulation.step(inner);
+    inner.beginFrame(fixture.engine().getService<Viewport>(), math::Color::black());
+    inner.endFrame(false);
+    inner.dropFrame();
+
+    playFrame();
+    const auto& passes = fixture.device().getGpu().getLastFrame().passes;
+    // The clears of both images of each state and the pass of the window, without the step of the dropped frame.
+    ASSERT_EQ(passes.size(), 5U);
+    for (std::size_t index = 0; index < 4; ++index) {
+        EXPECT_EQ(passes[index].load, gpu::Device::Load::Clear);
+    }
 }
 
 // A device that draws into no float texture refuses the simulation with the extension that its driver lacks.

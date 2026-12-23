@@ -420,7 +420,7 @@ gl_Position = haylen_raw_clip((haylen_raw_model() * vec4(position + place, 1.0))
 
 A step can name the states that it updates and a program for each one, with `programs` in Lua and `TextureSimulation::Update` in C++. That suits a solver that repeats one program, such as the pressure of a fluid, and a state that needs what another state holds after the step, as waves do when the height reads the new velocity: step the velocity alone, then the height alone.
 
-The steps run on the GPU in the order of the calls, before the dispatches and every pass of the frame, with the uniforms as they were at each call. A step never waits for the GPU. A device draws into textures of floats when `graphics.formatSupport` tells `render` and `sample` for the format, which WebGL2 and OpenGL ES do through the extension `EXT_color_buffer_float`. Where it is missing, making the simulation fails with the code `unsupported` and a sentence that says so.
+The steps run on the GPU in the order of the calls, before the dispatches and every pass of the frame, with the uniforms as they were at each call. A step never waits for the GPU. A frame that never renders, such as one that fails or the frame of an embedded app whose outer app failed, runs none of its steps and copies: each state then shows its last step or the one before it, and the next steps go on from there, while a new simulation still starts at zero. A device draws into textures of floats when `graphics.formatSupport` tells `render` and `sample` for the format, which WebGL2 and OpenGL ES do through the extension `EXT_color_buffer_float`. Where it is missing, making the simulation fails with the code `unsupported` and a sentence that says so.
 
 ## Compiling
 

@@ -433,25 +433,21 @@ void FrameComposer::runImagePasses() {
     gpu::Device& gpu = current.device.getGpu();
     for (const State::QueuedImagePass& queued : current.imagePasses) {
         const ImagePass& pass = queued.pass;
-        const bool draws = pass.pipeline.isValid();
-        const gpu::Device::ColorAttachment color{.image = pass.image, .load = draws ? gpu::Device::Load::DontCare : gpu::Device::Load::Clear};
+        const gpu::Device::ColorAttachment color{.image = pass.image, .load = gpu::Device::Load::DontCare};
         beginPass({.colors = std::span(&color, 1), .label = pass.label});
-        if (draws) {
-            const math::Rect2D area{0.0F, 0.0F, static_cast<float>(pass.width), static_cast<float>(pass.height)};
-            gpu.applyViewport(area);
-            gpu.applyScissor(area);
-            gpu.applyPipeline(pass.pipeline);
-            gpu.applyBindings(pass.bindings);
+        const math::Rect2D area{0.0F, 0.0F, static_cast<float>(pass.width), static_cast<float>(pass.height)};
+        gpu.applyViewport(area);
+        gpu.applyScissor(area);
+        gpu.applyPipeline(pass.pipeline);
+        gpu.applyBindings(pass.bindings);
 
-            for (std::size_t index = queued.blockBegin; index < queued.blockEnd; ++index) {
-                const State::QueuedBlock& block = current.imagePassBlocks[index];
-                gpu.applyUniforms(block.slot, std::span<const std::byte>(current.imagePassBytes).subspan(block.offset, block.size));
-            }
-
-            gpu.draw(0, 3, 1);
-            ++current.stats.drawCalls;
+        for (std::size_t index = queued.blockBegin; index < queued.blockEnd; ++index) {
+            const State::QueuedBlock& block = current.imagePassBlocks[index];
+            gpu.applyUniforms(block.slot, std::span<const std::byte>(current.imagePassBytes).subspan(block.offset, block.size));
         }
 
+        gpu.draw(0, 3, 1);
+        ++current.stats.drawCalls;
         endPass();
     }
 }
@@ -594,6 +590,7 @@ void FrameComposer::renderFrame() {
 
         current.submitting = true;
         renderJoined();
+        current.device.drawImageClears(*this);
         runImagePasses();
         runDispatches();
         renderOffscreen();

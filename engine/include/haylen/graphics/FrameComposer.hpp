@@ -71,7 +71,7 @@ class FrameComposer final : public debug::StatsSource {
         math::Vec2 size;
     };
 
-    // A pass that draws one triangle over a whole image of the device with a pipeline and what it reads, such as a step of a simulation. A pass without a pipeline clears the image to zeros, and any other keeps nothing of what the image held. The owner keeps the image and the images of the bindings that no texture holds.
+    // A pass that draws one triangle over a whole image of the device with a pipeline and what it reads, such as a step of a simulation. The pass keeps nothing of what the image held. The owner keeps the image and the images of the bindings that no texture holds.
     struct ImagePass {
         // The bytes of a uniform block of the pipeline and its slot, which the composer copies.
         struct Block {
@@ -152,7 +152,7 @@ class FrameComposer final : public debug::StatsSource {
     // The algorithms that sort, sum and count the numbers of storage buffers with dispatches of the frame.
     [[nodiscard]] GpuAlgorithms& getAlgorithms() noexcept;
 
-    // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. Throws `std::logic_error` once the frame renders.
+    // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that is dropped or that fails before them draws none of them. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
 
     // Begins and ends a compute pass for a source, which ends a compute pass left open when the frame fails.

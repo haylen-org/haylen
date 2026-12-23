@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "graphics/CaptureRequest.hpp"
+#include "graphics/ImageClears.hpp"
 #include "graphics/Readbacks.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/SamplerCache.hpp"
@@ -29,7 +30,7 @@ class ShaderPackage;
 class TextureResource;
 struct ShaderResource;
 
-// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads with the textures they draw first, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
+// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
     DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), pipelineWrites(jobs, core::JobSystem::Pool::Io), samplers(*gpu) {}
 
@@ -63,6 +64,7 @@ struct DeviceState {
     StreamFrames streams;
     Readbacks readbacks;
     TextureReads textureReads;
+    ImageClears imageClears;
     CaptureRequest capture;
     Texture white;
 
